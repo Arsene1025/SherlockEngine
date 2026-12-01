@@ -154,7 +154,7 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 		};
 		GpuProfileScope gpuScope(cmd, "GBuffer");
 		cmd.BeginRenderPass(pass);
-		DrawItems(cmd, scene, camera, ObjectCullCamera(camera, viewIndex), DrawMode::GBuffer);
+		DrawItems(cmd, scene, camera, ObjectCullCamera(camera, viewIndex), DrawMode::GBuffer, viewIndex == 0 && m_gpuCullThisFrame);
 		cmd.EndRenderPass();
 	}
 
@@ -212,7 +212,7 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 			.debugName = name.c_str(),
 		};
 		cmd.BeginRenderPass(pass);
-		DrawItems(cmd, scene, camera, ObjectCullCamera(camera, viewIndex), DrawMode::ForwardRest);   // 셋 1 을 오브젝트 셋으로 되돌려 꽂음 (라이팅이 G-buffer 셋을 꽂았음)
+		DrawItems(cmd, scene, camera, ObjectCullCamera(camera, viewIndex), DrawMode::ForwardRest, viewIndex == 0 && m_gpuCullThisFrame);   // 셋 1 을 오브젝트 셋으로 되돌려 꽂음 (라이팅이 G-buffer 셋을 꽂았음)
 		cmd.EndRenderPass();
 	}
 
@@ -223,19 +223,20 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 	}
 }
 
-PipelineHandle Renderer::GetGBufferPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean)
+PipelineHandle Renderer::GetGBufferPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean, bool instanced)
 {
 	// 메인 PSO (GetPipelineFor) 와 같은 키에서 블렌딩 비트만 뺀 것 — 블렌딩 재질은 G-buffer 로 오지 않음. 비트 12 = 바다 VS.
 	const bool wireframe = m_settings.wireframe || material.wireframe;
 	const bool cullBack = m_settings.cullBack && !material.doubleSided;
 	const bool skinned = vertexFormat == VertexFormat::PositionColorNormalTexcoordTangentSkin;
 	const bool oceanVs = ocean && !skinned;
-	const uint32_t key = static_cast<uint32_t>(vertexFormat) | (mirrored ? 1u << 8 : 0u) | (wireframe ? 1u << 9 : 0u) | (cullBack ? 1u << 10 : 0u) | (oceanVs ? 1u << 12 : 0u);
+	const bool instancedVs = instanced && !skinned && !oceanVs;   // 인스턴스 변형 (3단계, 비트 13. 메인과 같음)
+	const uint32_t key = static_cast<uint32_t>(vertexFormat) | (mirrored ? 1u << 8 : 0u) | (wireframe ? 1u << 9 : 0u) | (cullBack ? 1u << 10 : 0u) | (oceanVs ? 1u << 12 : 0u) | (instancedVs ? 1u << 13 : 0u);
 	auto found = m_gbufferPipelines.find(key);
 	if (found != m_gbufferPipelines.end()) return found->second;
 
-	PipelineStateDesc desc = m_passDesc[skinned ? Pass_GBufferSkin : (oceanVs ? Pass_GBufferOcean : Pass_GBuffer)];
-	desc.vertexLayout = GetVertexLayout(vertexFormat);
+	PipelineStateDesc desc = m_passDesc[skinned ? Pass_GBufferSkin : (oceanVs ? Pass_GBufferOcean : (instancedVs ? Pass_GBufferInstanced : Pass_GBuffer))];
+	desc.vertexLayout = instancedVs ? kVertexLayoutPCNTTInstanced : GetVertexLayout(vertexFormat);
 	desc.rasterizer.frontCounterClockwise = mirrored ? !desc.rasterizer.frontCounterClockwise : desc.rasterizer.frontCounterClockwise;
 	desc.rasterizer.fill = wireframe ? FillMode::Wireframe : FillMode::Solid;
 	desc.rasterizer.cull = cullBack ? CullMode::Back : CullMode::None;

@@ -85,6 +85,9 @@ enum class ResourceState : uint8_t
 	Present,
 	UnorderedAccess,    // 컴퓨트가 UAV 로 씀. Dispatch 전에 이 상태로, 결과를 읽기 전에 ShaderResource 로 전이
 	IndirectArgument,   // DrawInstancedIndirect / DispatchIndirect 가 인자를 읽음 (BufferBind_IndirectArgs 버퍼 전용)
+	// 정점 버퍼로 읽음 (상태 추적 버퍼 중 BufferBind_Vertex 가 있는 것 — 컴퓨트가 UAV 로 쓴 뒤 IA 가 읽을 때).
+	// D3D12: VERTEX_AND_CONSTANT_BUFFER. D3D11: 겹치는 UAV 바인딩을 풂. 보통 정점 버퍼(상태 추적 안 함)에는 쓰지 않음.
+	VertexBuffer,
 	// 깊이를 읽기만 함: 읽기 전용 DSV(DepthAttachment::readOnly) 와 SRV(모든 스테이지, 컴퓨트 포함)를 동시에.
 	// TextureBind_DepthStencil 텍스처 전용. D3D12: DEPTH_READ | PIXEL_SHADER_RESOURCE | NON_PIXEL_SHADER_RESOURCE
 	// (TextureBind_ShaderResource 가 없는 깊이는 DENY_SHADER_RESOURCE 라 DEPTH_READ 만).
@@ -104,6 +107,7 @@ inline const char* ToString(ResourceState state)
 	case ResourceState::Present:          return "Present";
 	case ResourceState::UnorderedAccess:  return "UnorderedAccess";
 	case ResourceState::IndirectArgument: return "IndirectArgument";
+	case ResourceState::VertexBuffer:     return "VertexBuffer";
 	case ResourceState::DepthRead:        return "DepthRead";
 	default:                              return "?";
 	}

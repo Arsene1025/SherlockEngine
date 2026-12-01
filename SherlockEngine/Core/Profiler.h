@@ -43,7 +43,8 @@ namespace Profiler
 	void EndCpu();
 
 	// GPU 구간. 시작·끝 슬롯을 하나씩 소비함 (kMaxTimestamps / 2 구간까지). 열려 있는 구간들의 끝 슬롯을
-	// 남겨 둘 수 없으면 새 구간은 건너뜀 (경고 한 번).
+	// 남겨 둘 수 없으면 새 구간은 건너뜀 (경고 한 번). 같은 이름의 디버그 마커(CommandList::BeginEvent)는
+	// 프로파일러가 꺼져 있거나 구간을 건너뛰어도 항상 열고 닫음 — 마커에는 개수 제한이 없음.
 	void BeginGpu(RHI::CommandList& cmd, const char* name);
 	void EndGpu(RHI::CommandList& cmd);
 

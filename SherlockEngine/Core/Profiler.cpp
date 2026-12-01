@@ -161,6 +161,9 @@ namespace Profiler
 
 	void BeginGpu(RHI::CommandList& cmd, const char* name)
 	{
+		// 디버그 마커는 프로파일러 켜짐·슬롯 부족과 상관없이 항상 엶 (캡처의 이벤트 트리에서 구간이 빠지지 않게).
+		// 짝은 EndGpu 의 EndEvent — 호출자가 BeginGpu·EndGpu 짝을 맞추므로 마커 짝도 맞음.
+		cmd.BeginEvent(name);
 		State& s = S();
 		if (!s.enabled) return;
 		// 이 구간의 시작·끝 2 칸에 더해, 이미 열려 있는 구간(gpuDepth 개)의 끝 슬롯도 남겨 둠. 그러지 않으면 바깥
@@ -189,6 +192,7 @@ namespace Profiler
 
 	void EndGpu(RHI::CommandList& cmd)
 	{
+		cmd.EndEvent();   // BeginGpu 가 항상 연 마커
 		State& s = S();
 		if (s.gpuOpen.empty()) return;
 		const uint32_t index = s.gpuOpen.back();

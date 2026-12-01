@@ -20,13 +20,16 @@ public:
 	bool IsInRenderPass() const override { return m_inPass; }
 
 	void SetPipelineState(PipelineHandle handle) override;
+	void SetStencilRef(uint8_t ref) override;   // 값을 기억하고 현재 깊이·스텐실 상태로 OMSetDepthStencilState 를 다시 부름
 	void SetResourceSet(uint32_t setIndex, ResourceSetHandle handle) override;
 	void SetVertexBuffer(BufferHandle handle, uint32_t slot = 0, uint32_t offset = 0) override;
 	void SetIndexBuffer(BufferHandle handle, Format indexFormat = Format::R32_UINT) override;
 
 	void DrawIndexed(uint32_t indexCount, uint32_t startIndex = 0, int32_t baseVertex = 0) override;
+	void DrawIndexedInstanced(uint32_t indexCount, uint32_t instanceCount, uint32_t startIndex, int32_t baseVertex, uint32_t startInstance) override;
 	void Draw(uint32_t vertexCount, uint32_t startVertex = 0) override;
 	void DrawInstancedIndirect(BufferHandle args, uint32_t offsetBytes = 0) override;
+	void DrawIndexedInstancedIndirect(BufferHandle args, uint32_t offsetBytes = 0) override;
 
 	void SetComputePipeline(ComputePipelineHandle handle) override;
 	void SetComputeResourceSet(uint32_t setIndex, ResourceSetHandle handle) override;
@@ -40,12 +43,24 @@ public:
 	void CopyBuffer(BufferHandle dst, BufferHandle src) override;
 
 	void WriteTimestamp(uint32_t slot) override;   // Device 의 쿼리 세트에 위임
+	void BeginEvent(const char* name) override;    // ID3DUserDefinedAnnotation::BeginEvent (UTF-16)
+	void EndEvent() override;
+	void SetEventLog(std::vector<std::string>* log) override { m_eventLog = log; }
 	const Stats& GetStats() const override { return m_stats; }
 	void ResetStats() override { m_stats = Stats{}; }
 	void SetViewport(const Viewport& viewport) override;
 
 	// 이번 프레임에 상태가 바뀐 버퍼를 Common 으로 되돌림. D3D11Device::EndFrame 이 부름.
 	void ResetBufferStates();
+	// 프레임 끝까지 열린 디버그 마커를 닫음 (에러 로그 1회). D3D11Device::EndFrame 이 부름.
+	void CloseOpenEvents();
+	// 쥐고 있는 COM 참조를 놓음. D3D11Device::ReleaseDevice 가 살아 있는 객체 보고 전에 부름 (커맨드 리스트는 장치의 멤버라
+	// 장치보다 늦게 소멸하므로, 놓지 않으면 컨텍스트·깊이스텐실 상태가 "Live" 로 보고됨).
+	void Release()
+	{
+		m_annotation.Reset();
+		m_boundDepthStencilState.Reset();
+	}
 
 private:
 	void UnbindShaderResourcesOf(TextureHandle texture);   // VS·PS·CS 의 SRV 슬롯에서 풂
@@ -96,8 +111,23 @@ private:
 	// 마지막 SetPipelineState 의 PSO 가 깊이를 쓰는지 (depthEnable && depthWrite). D3D11 의 PSO 는 패스를 넘어 남으므로
 	// 패스 밖에서 설정한 PSO 도 드로우 때 검사함.
 	bool m_pipelineDepthWrite = false;
+	// 정점 버퍼 슬롯마다 꽂힌 버퍼 (GPU 컬링 4단계). 컴퓨트가 UAV 로 쓰려는 버퍼가 IA 에 남아 있으면 런타임이 겹치는 바인딩 하나를
+	// NULL 로 만들고 경고하므로, Barrier(buf, UnorderedAccess) 가 그 슬롯을 먼저 풂. 앞 두 슬롯만 기록 (메시 0, 인스턴스 스트림 1).
+	static constexpr uint32_t kTrackedVertexSlots = 2;
+	BufferHandle m_vertexBuffers[kTrackedVertexSlots];
+	// 스텐실 참조값. D3D11 은 참조값이 OMSetDepthStencilState 의 인자라, PSO 를 바인딩할 때 이 값을 같이 넘기고
+	// SetStencilRef 는 마지막 PSO 의 깊이·스텐실 상태로 다시 부름 (D3D12 의 OMSetStencilRef 와 같은 동작이 되게).
+	uint8_t m_stencilRef = 0;
+	ComPtr<ID3D11DepthStencilState> m_boundDepthStencilState;
 
 	// 이 패스의 기본 뷰포트 크기
 	uint32_t m_passWidth = 0;
 	uint32_t m_passHeight = 0;
+
+	// 디버그 마커. 즉시 컨텍스트에서 얻은 주석 인터페이스 (11.1 런타임이 없으면 null — 마커는 아무 일도 안 함).
+	// 이름 스택은 짝 검사와 "바로 바깥 마커와 같은 이름의 패스 마커는 열지 않음" 규칙에 씀.
+	ComPtr<ID3DUserDefinedAnnotation> m_annotation;
+	std::vector<std::string> m_eventNames;
+	bool m_passEventOpen = false;   // 이 패스가 마커를 열었는지 (EndRenderPass 가 닫음)
+	std::vector<std::string>* m_eventLog = nullptr;   // SetEventLog (검증용)
 };

@@ -139,6 +139,7 @@ namespace D3D11Convert
 		case VertexSemantic::Tangent:      return "TANGENT";
 		case VertexSemantic::BlendIndices: return "BLENDINDICES";
 		case VertexSemantic::BlendWeights: return "BLENDWEIGHT";
+		case VertexSemantic::Instance:     return "INSTANCE";
 		default:
 			Log::Error("D3D11Convert : 알 수 없는 VertexSemantic %d", static_cast<int>(semantic));
 			return "POSITION";
@@ -199,12 +200,33 @@ namespace D3D11Convert
 		dd.StencilReadMask = desc.stencilReadMask;
 		dd.StencilWriteMask = desc.stencilWriteMask;
 
-		// 스텐실 연산은 아직 Desc에 없음. D3D11 기본값(KEEP / ALWAYS)으로 채움.
-		const D3D11_DEPTH_STENCILOP_DESC defaultOp = {
-			D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, D3D11_COMPARISON_ALWAYS
+		// 면별 연산. Desc 기본값(KEEP / KEEP / KEEP / ALWAYS)은 예전에 여기서 채우던 값과 같음.
+		const auto toOp = [](StencilOp op)
+		{
+			switch (op)
+			{
+			case StencilOp::Keep:    return D3D11_STENCIL_OP_KEEP;
+			case StencilOp::Zero:    return D3D11_STENCIL_OP_ZERO;
+			case StencilOp::Replace: return D3D11_STENCIL_OP_REPLACE;
+			case StencilOp::IncrSat: return D3D11_STENCIL_OP_INCR_SAT;
+			case StencilOp::DecrSat: return D3D11_STENCIL_OP_DECR_SAT;
+			case StencilOp::Invert:  return D3D11_STENCIL_OP_INVERT;
+			case StencilOp::Incr:    return D3D11_STENCIL_OP_INCR;
+			case StencilOp::Decr:    return D3D11_STENCIL_OP_DECR;
+			}
+			return D3D11_STENCIL_OP_KEEP;
 		};
-		dd.FrontFace = defaultOp;
-		dd.BackFace = defaultOp;
+		const auto toFace = [&](const StencilFaceDesc& face)
+		{
+			D3D11_DEPTH_STENCILOP_DESC op = {};
+			op.StencilFailOp = toOp(face.failOp);
+			op.StencilDepthFailOp = toOp(face.depthFailOp);
+			op.StencilPassOp = toOp(face.passOp);
+			op.StencilFunc = ToD3D11(face.func);
+			return op;
+		};
+		dd.FrontFace = toFace(desc.front);
+		dd.BackFace = toFace(desc.back);
 		return dd;
 	}
 

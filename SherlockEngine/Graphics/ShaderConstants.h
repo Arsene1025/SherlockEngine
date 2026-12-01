@@ -131,6 +131,27 @@ constexpr uint32_t kSRVSlotUITexture = 0;
 // b8 (비 셋 Layout_Rain, VS·PS): 빗줄기·튐 상수. 파티클 이미터 b8 과 같은 번호, 같은 패스에 묶이지 않음 (b9·b13 공유와 같은 규칙).
 constexpr uint32_t kSRVSlotRainOcclusion = 24;
 constexpr uint32_t kCBSlotRain = 8;
+
+// ---- 선택 외곽선 (docs/plan/rhi-features-plan.html 2단계) ----
+// b4 (외곽선 셋 Layout_Outline, VS·PS). 후처리 b4·UI b4 와 같은 번호지만 한 패스에 같이 묶이지 않음 (b9·b13 공유와 같은 규칙).
+// D3D11 의 상수 버퍼 슬롯은 b0~b13 열네 개뿐이고 모두 어떤 셋이 쓰고 있어서, 외곽선 패스가 묶지 않는 번호 중 "패스 파라미터"
+// 자리인 b4 를 씀.
+constexpr uint32_t kCBSlotOutline = 4;
+
+// ---- 인스턴싱 (docs/plan/rhi-features-plan.html 3단계) ----
+// t21 (오브젝트 셋, VS): 오브젝트마다 행렬 셋 (InstanceData, m_objects 순서). 인스턴스 VS 변형(INSTANCED)만 읽음 — 인스턴스 단위 정점
+// 속성(슬롯 1, INSTANCE)이 이 버퍼의 번호. 파티클 그리기 셋의 t21 과 같은 번호지만 파티클 패스는 오브젝트 셋을 묶지 않음.
+constexpr uint32_t kSRVSlotInstances = 21;
+
+// ---- GPU 컬링 (docs/plan/rhi-features-plan.html 4단계) ----
+// 컴퓨트 두 패스(리셋·컬링)가 같이 쓰는 셋 하나 (Layout_InstanceCull, Shaders/InstanceCull.hlsli). 메인 뷰의 인스턴스 배치만.
+constexpr uint32_t kCBSlotInstanceCull = 0;        // b0 InstanceCullConstants (절두체 평면, 개수). 그래픽스 b0(프레임)과 번호만 같고 이 셋은 CS 전용
+constexpr uint32_t kSRVSlotCullCandidates = 0;     // t0 StructuredBuffer<CullCandidate> (Dynamic) — 배치에 든 항목 전부 (컬링 전)
+constexpr uint32_t kSRVSlotCullBatches = 1;        // t1 StructuredBuffer<CullBatch> (Dynamic) — 배치마다 드로우 인자 원본
+constexpr uint32_t kUAVSlotCullArgs = 0;           // u0 RWByteAddressBuffer 간접 인자 (배치마다 20 B = D3D12_DRAW_INDEXED_ARGUMENTS)
+constexpr uint32_t kUAVSlotCullStream = 1;         // u1 RWByteAddressBuffer 인스턴스 스트림 (uint 오브젝트 번호). 그리기 때는 슬롯 1 정점 버퍼
+constexpr uint32_t kInstanceCullGroupSize = 64;    // 두 CS 의 numthreads (Shaders/InstanceCull.hlsli 의 INSTANCE_CULL_GROUP_SIZE)
+constexpr uint32_t kCullArgsStride = 20;           // 배치 하나의 인자 바이트 {IndexCount, InstanceCount, StartIndex, BaseVertex, StartInstance}
 constexpr uint32_t kSamplerSlotUI = 0;
 constexpr uint32_t kMaxUICanvases = 32;   // Shaders/UI.hlsli 의 MAX_UI_CANVASES, UI/UIDrawList.h 의 kUIMaxCanvases 와 같아야 함
 
@@ -254,6 +275,22 @@ struct alignas(16) RainConstants
 	float splashRadius;             // 튐이 생기는 원의 반지름 (m, 카메라 xz 중심)
 	float splashPeriod;             // 튐 하나의 수명 (초)
 	float splashSize;               // 튐 크기 (m)
+};
+
+// t21 InstanceData — 인스턴싱 (Shaders/Mesh.hlsli 의 StructuredBuffer<InstanceData>, 오브젝트 셋). 프레임에 한 번 m_objects 전체를
+// 올림. 행렬 관례는 b1 PerObject 와 같음 (world 는 전치, worldInvTranspose 칸에는 W⁻¹).
+struct InstanceData
+{
+	DirectX::XMFLOAT4X4 world;
+	DirectX::XMFLOAT4X4 worldInvTranspose;
+	DirectX::XMFLOAT4X4 prevWorld;
+};
+
+// b4 Outline — 선택 외곽선 (Shaders/Outline.hlsli 의 cbuffer Outline, Layout_Outline). 찍기·외곽선 드로우 전에 한 번씩 올림.
+struct alignas(16) OutlineConstants
+{
+	DirectX::XMFLOAT4 color;    // rgb = 선 색 (선형), a = 미사용
+	DirectX::XMFLOAT4 params;   // x = 두께 (픽셀, 0 = 찍기), yz = 출력 크기 (픽셀), w = 미사용
 };
 
 // 후처리 패스 파라미터 (b4). 패스마다 올림 — 업로드 링을 쓰므로 프레임 안에서 여러 번 올려도 됨 (b0 가
@@ -523,6 +560,8 @@ static_assert(sizeof(PerFrameConstants) == 640, "PerFrameConstants: 64*3 + 16 * 
 static_assert(offsetof(PerFrameConstants, rainParams) == 576, "PerFrameConstants.rainParams");
 static_assert(offsetof(PerFrameConstants, rainSurface) == 624, "PerFrameConstants.rainSurface");
 static_assert(sizeof(RainConstants) == 96, "RainConstants: 16 * 6");
+static_assert(sizeof(OutlineConstants) == 32, "OutlineConstants: 16 * 2");
+static_assert(sizeof(InstanceData) == 192, "InstanceData: 64 * 3 (구조체 버퍼 stride)");
 static_assert(offsetof(RainConstants, nearFade) == 64, "RainConstants.nearFade");
 static_assert(offsetof(RainConstants, splashGrid) == 80, "RainConstants.splashGrid");
 static_assert(offsetof(PerFrameConstants, unjitteredViewProj) == 432, "PerFrameConstants.unjitteredViewProj");
@@ -592,6 +631,38 @@ static_assert(offsetof(ShadowConstants, cascadeOrigin) == 1936, "ShadowConstants
 static_assert(offsetof(ShadowConstants, cascadeForward) == 1952, "ShadowConstants.cascadeForward");
 static_assert(offsetof(ShadowConstants, atlasParams) == 1968, "ShadowConstants.atlasParams");
 static_assert(offsetof(ShadowConstants, csmAtlasParams) == 1984, "ShadowConstants.csmAtlasParams");
+
+// GPU 컬링 (b0, t0, t1 — Layout_InstanceCull). 평면은 CPU Frustum 의 값을 그대로 (같은 식으로 검사해 CPU 컬링과 결과를 맞춤).
+struct alignas(16) InstanceCullConstants
+{
+	DirectX::XMFLOAT4 planes[6];   // xyz = 안쪽을 향한 단위 법선, w = d (Frustum::planes)
+	uint32_t planeCount;           // Frustum::count (퇴화한 평면은 빠짐)
+	uint32_t candidateCount;
+	uint32_t batchCount;
+	uint32_t pad;
+};
+static_assert(sizeof(InstanceCullConstants) == 112, "InstanceCullConstants: 16*6 + 16");
+
+// 후보 하나 = 배치에 든 항목 하나. 구는 ObjectData::sphere (월드), object 는 m_objects 번호 (t21·스트림 값), batch 는 배치 번호.
+struct CullCandidate
+{
+	DirectX::XMFLOAT4 sphere;
+	uint32_t object;
+	uint32_t batch;
+	uint32_t pad[2];
+};
+static_assert(sizeof(CullCandidate) == 32, "CullCandidate: 32");
+
+// 배치 하나. 리셋 CS 가 인자 {indexCount, 0, startIndex, baseVertex, streamBase} 로 씀. streamBase = 스트림에서 이 배치 구간의 시작
+// (= DrawIndexedInstanced 의 StartInstanceLocation). 구간 크기는 배치의 항목 수 (CPU 가 앎).
+struct CullBatch
+{
+	uint32_t indexCount;
+	uint32_t startIndex;
+	int32_t baseVertex;
+	uint32_t streamBase;
+};
+static_assert(sizeof(CullBatch) == 16, "CullBatch: 16");
 
 // UI 캔버스 행렬 (b4, UI 셋). 캔버스 좌표 → 클립. 메인·미리보기 두 뷰의 캔버스를 한 배열에 (전치해서 올림)
 struct alignas(16) UIConstants

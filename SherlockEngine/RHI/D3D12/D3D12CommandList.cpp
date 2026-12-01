@@ -64,6 +64,83 @@ void D3D12CommandList::BeginFrame(ID3D12GraphicsCommandList* list)
 	{
 		bound.tablesDirty = true;
 	}
+	m_eventNames.clear();   // 지난 프레임 리스트는 EndFrame 이 마커를 모두 닫고 Close 했음
+	m_passEventOpen = false;
+	m_stencilRef = 0;       // Reset 한 리스트의 스텐실 참조값은 0
+}
+
+// ------------------------------------------------------------------ 디버그 마커
+
+namespace
+{
+	// PIX 이벤트 런타임(WinPixEventRuntime)의 옛 형식과 같음: metadata 0 = "UTF-16 문자열" (WINPIX_EVENT_UNICODE_VERSION),
+	// data = 널 종료 UTF-16, size = 널 포함 바이트 수. RenderDoc·PIX 둘 다 이 형식을 읽음. 라이브러리 없이 쓰려고 직접 만듦.
+	constexpr UINT kPixEventUnicodeVersion = 0;
+
+	// UTF-8 → UTF-16. 마커 이름은 짧으므로 고정 버퍼 (127 자가 넘으면 빈 이름).
+	UINT ToWide(const char* name, wchar_t (&out)[128])
+	{
+		out[0] = L'\0';
+		int written = 0;
+		if (name != nullptr && name[0] != '\0')
+		{
+			written = MultiByteToWideChar(CP_UTF8, 0, name, -1, out, 127);   // 성공하면 널 포함 글자 수
+		}
+		if (written <= 0)
+		{
+			out[0] = L'\0';
+			written = 1;
+		}
+		out[127] = L'\0';
+		return static_cast<UINT>(written) * sizeof(wchar_t);
+	}
+}
+
+void D3D12CommandList::BeginEvent(const char* name)
+{
+	const char* safeName = name ? name : "";
+	if (m_eventLog != nullptr)
+	{
+		m_eventLog->push_back(std::string(m_eventNames.size() * 2, ' ') + safeName);
+	}
+	m_eventNames.emplace_back(safeName);
+	++m_stats.events;
+	if (m_list != nullptr)
+	{
+		wchar_t wide[128];
+		const UINT bytes = ToWide(safeName, wide);
+		m_list->BeginEvent(kPixEventUnicodeVersion, wide, bytes);
+	}
+}
+
+void D3D12CommandList::EndEvent()
+{
+	static bool warned = false;
+	if (m_eventNames.empty())
+	{
+		ErrorOnce(warned, "EndEvent : 열린 디버그 마커가 없음. BeginEvent·EndEvent 짝이 맞지 않음.");
+		return;
+	}
+	m_eventNames.pop_back();
+	if (m_list != nullptr)
+	{
+		m_list->EndEvent();
+	}
+}
+
+void D3D12CommandList::CloseOpenEvents()
+{
+	if (m_eventNames.empty()) return;
+	static bool warned = false;
+	if (!warned)
+	{
+		warned = true;
+		Log::Error("EndFrame : 디버그 마커 %zu 개가 열린 채 프레임이 끝남 (가장 안쪽 '%s'). EndEvent 를 빠뜨렸다.", m_eventNames.size(), m_eventNames.back().c_str());
+	}
+	while (!m_eventNames.empty())
+	{
+		EndEvent();
+	}
 }
 
 // ------------------------------------------------------------------ 렌더 패스
@@ -80,6 +157,18 @@ void D3D12CommandList::BeginRenderPass(const RenderPassDesc& desc)
 	m_inPass = true;
 	m_passDepthReadOnly = false;   // 아래에서 읽기 전용 DSV 를 실제로 바인딩할 때만 켬
 	++m_stats.renderPasses;
+
+	// 패스 마커. 바로 바깥 마커와 이름이 같으면 (GpuProfileScope("MainPass") 안의 "MainPass") 겹쳐 열지 않음.
+	m_passEventOpen = desc.debugName != nullptr && desc.debugName[0] != '\0' && (m_eventNames.empty() || m_eventNames.back() != desc.debugName);
+	if (m_passEventOpen)
+	{
+		BeginEvent(desc.debugName);
+	}
+	// 스텐실 참조값은 패스마다 0 에서 시작 (CommandList::SetStencilRef 규칙, D3D11 과 같게).
+	if (m_stencilRef != 0)
+	{
+		SetStencilRef(0);
+	}
 
 	D3D12_CPU_DESCRIPTOR_HANDLE rtvs[kMaxRenderTargets] = {};
 	uint32_t rtvCount = 0;
@@ -213,11 +302,26 @@ void D3D12CommandList::ApplyViewport(const Viewport& viewport)
 void D3D12CommandList::EndRenderPass()
 {
 	// D3D12 의 OMSetRenderTargets 는 참조를 보유하지 않으므로 해제할 것이 없음. Store op 로 할 일도 없음.
+	if (!m_inPass) return;
 	m_inPass = false;
 	m_passDepthReadOnly = false;
+	if (m_passEventOpen)
+	{
+		m_passEventOpen = false;
+		EndEvent();
+	}
 }
 
 // ------------------------------------------------------------------ 상태·바인딩
+
+void D3D12CommandList::SetStencilRef(uint8_t ref)
+{
+	m_stencilRef = ref;
+	if (m_list != nullptr)
+	{
+		m_list->OMSetStencilRef(ref);   // 커맨드 리스트 상태. PSO 를 바꿔도 유지됨
+	}
+}
 
 void D3D12CommandList::SetPipelineState(PipelineHandle handle)
 {
@@ -474,6 +578,20 @@ void D3D12CommandList::DrawIndexed(uint32_t indexCount, uint32_t startIndex, int
 	m_list->DrawIndexedInstanced(indexCount, 1, startIndex, baseVertex, 0);
 }
 
+void D3D12CommandList::DrawIndexedInstanced(uint32_t indexCount, uint32_t instanceCount, uint32_t startIndex, int32_t baseVertex, uint32_t startInstance)
+{
+	static bool warnedOutside = false;
+	if (!m_inPass)
+	{
+		ErrorOnce(warnedOutside, "DrawIndexedInstanced : 렌더 패스 밖에서 드로우. BeginRenderPass 가 필요하다.");
+		return;
+	}
+	if (m_list == nullptr || m_currentPso == nullptr) return;
+	if (!CheckReadOnlyDepthDraw("DrawIndexedInstanced")) return;
+	ApplyBindings(false, "DrawIndexedInstanced");
+	m_list->DrawIndexedInstanced(indexCount, instanceCount, startIndex, baseVertex, startInstance);
+}
+
 void D3D12CommandList::Draw(uint32_t vertexCount, uint32_t startVertex)
 {
 	static bool warnedOutside = false;
@@ -541,6 +659,29 @@ void D3D12CommandList::DrawInstancedIndirect(BufferHandle args, uint32_t offsetB
 	ID3D12Resource* resource = GetIndirectArgs(args, offsetBytes, static_cast<uint32_t>(sizeof(D3D12_DRAW_ARGUMENTS)), "DrawInstancedIndirect");
 	if (resource == nullptr) return;
 	ApplyBindings(false, "DrawInstancedIndirect");
+	m_list->ExecuteIndirect(signature, 1, resource, offsetBytes, nullptr, 0);
+}
+
+void D3D12CommandList::DrawIndexedInstancedIndirect(BufferHandle args, uint32_t offsetBytes)
+{
+	static bool warnedOutside = false;
+	static bool warnedSignature = false;
+	if (!m_inPass)
+	{
+		ErrorOnce(warnedOutside, "DrawIndexedInstancedIndirect : 렌더 패스 밖에서 드로우. BeginRenderPass 가 필요하다.");
+		return;
+	}
+	if (m_list == nullptr || m_currentPso == nullptr) return;
+	if (!CheckReadOnlyDepthDraw("DrawIndexedInstancedIndirect")) return;
+	ID3D12CommandSignature* signature = m_device->GetDrawIndexedIndirectSignature();
+	if (signature == nullptr)
+	{
+		ErrorOnce(warnedSignature, "DrawIndexedInstancedIndirect : draw indexed 커맨드 시그니처가 없음 (장치 초기화 때 생성 실패).");
+		return;
+	}
+	ID3D12Resource* resource = GetIndirectArgs(args, offsetBytes, static_cast<uint32_t>(sizeof(D3D12_DRAW_INDEXED_ARGUMENTS)), "DrawIndexedInstancedIndirect");
+	if (resource == nullptr) return;
+	ApplyBindings(false, "DrawIndexedInstancedIndirect");
 	m_list->ExecuteIndirect(signature, 1, resource, offsetBytes, nullptr, 0);
 }
 
@@ -758,14 +899,24 @@ void D3D12CommandList::Barrier(BufferHandle handle, ResourceState after)
 		return;
 	}
 	if (after != ResourceState::Common && after != ResourceState::ShaderResource && after != ResourceState::UnorderedAccess &&
-		after != ResourceState::IndirectArgument)
+		after != ResourceState::IndirectArgument && after != ResourceState::VertexBuffer)
 	{
 		static bool warnedState = false;
 		if (!warnedState)
 		{
-			Log::Error("Barrier : 버퍼 '%s' 에 쓸 수 없는 상태 %s (Common · ShaderResource · UnorderedAccess · IndirectArgument 만).", buffer->name.c_str(), ToString(after));
+			Log::Error("Barrier : 버퍼 '%s' 에 쓸 수 없는 상태 %s (Common · ShaderResource · UnorderedAccess · IndirectArgument · VertexBuffer 만).", buffer->name.c_str(), ToString(after));
 		}
 		warnedState = true;
+		return;
+	}
+	if (after == ResourceState::VertexBuffer && !(buffer->desc.bindFlags & BufferBind_Vertex))
+	{
+		static bool warnedVertex = false;
+		if (!warnedVertex)
+		{
+			Log::Error("Barrier : 버퍼 '%s' 는 BufferBind_Vertex 로 만들지 않았음.", buffer->name.c_str());
+		}
+		warnedVertex = true;
 		return;
 	}
 	if (after == ResourceState::UnorderedAccess && !(buffer->desc.bindFlags & BufferBind_UnorderedAccess))

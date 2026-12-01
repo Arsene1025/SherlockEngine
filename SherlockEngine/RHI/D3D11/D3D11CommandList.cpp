@@ -67,6 +67,82 @@ void D3D11CommandList::Init(D3D11Device* device)
 	m_touchedBuffers.clear();
 	m_computePipelineSet = false;
 	m_pipelineDepthWrite = false;
+	m_stencilRef = 0;
+	m_boundDepthStencilState.Reset();
+
+	// 디버그 마커. 11.1 런타임의 즉시 컨텍스트는 ID3DUserDefinedAnnotation 을 구현함. 없으면 마커 없이 감.
+	m_annotation.Reset();
+	m_eventNames.clear();
+	m_passEventOpen = false;
+	if (ID3D11DeviceContext* context = m_device ? m_device->GetContext() : nullptr)
+	{
+		if (FAILED(context->QueryInterface(IID_PPV_ARGS(m_annotation.GetAddressOf()))))
+		{
+			Log::Warn("D3D11CommandList : ID3DUserDefinedAnnotation 을 얻지 못함. 디버그 마커 없이 진행.");
+		}
+	}
+}
+
+// ------------------------------------------------------------------ 디버그 마커
+
+namespace
+{
+	// UTF-8 → UTF-16. 마커 이름은 짧으므로 고정 버퍼 (넘치면 자름).
+	void ToWide(const char* name, wchar_t (&out)[128])
+	{
+		out[0] = L'\0';
+		if (name == nullptr || name[0] == '\0') return;
+		const int written = MultiByteToWideChar(CP_UTF8, 0, name, -1, out, 127);
+		out[written > 0 ? written - 1 : 0] = L'\0';
+		out[127] = L'\0';
+	}
+}
+
+void D3D11CommandList::BeginEvent(const char* name)
+{
+	const char* safeName = name ? name : "";
+	if (m_eventLog != nullptr)
+	{
+		m_eventLog->push_back(std::string(m_eventNames.size() * 2, ' ') + safeName);
+	}
+	m_eventNames.emplace_back(safeName);
+	++m_stats.events;
+	if (m_annotation)
+	{
+		wchar_t wide[128];
+		ToWide(safeName, wide);
+		m_annotation->BeginEvent(wide);
+	}
+}
+
+void D3D11CommandList::EndEvent()
+{
+	static bool warned = false;
+	if (m_eventNames.empty())
+	{
+		ErrorOnce(warned, "EndEvent : 열린 디버그 마커가 없음. BeginEvent·EndEvent 짝이 맞지 않음.");
+		return;
+	}
+	m_eventNames.pop_back();
+	if (m_annotation)
+	{
+		m_annotation->EndEvent();
+	}
+}
+
+void D3D11CommandList::CloseOpenEvents()
+{
+	if (m_eventNames.empty()) return;
+	static bool warned = false;
+	if (!warned)
+	{
+		warned = true;
+		Log::Error("EndFrame : 디버그 마커 %zu 개가 열린 채 프레임이 끝남 (가장 안쪽 '%s'). EndEvent 를 빠뜨렸다.", m_eventNames.size(), m_eventNames.back().c_str());
+	}
+	while (!m_eventNames.empty())
+	{
+		EndEvent();
+	}
 }
 
 bool D3D11CommandList::CheckReadOnlyDepthDraw(const char* caller)
@@ -98,6 +174,18 @@ void D3D11CommandList::BeginRenderPass(const RenderPassDesc& desc)
 	m_currentPass = desc;
 	m_inPass = true;
 	++m_stats.renderPasses;
+
+	// 패스 마커. 바로 바깥 마커와 이름이 같으면 (GpuProfileScope("MainPass") 안의 "MainPass") 겹쳐 열지 않음.
+	m_passEventOpen = desc.debugName != nullptr && desc.debugName[0] != '\0' && (m_eventNames.empty() || m_eventNames.back() != desc.debugName);
+	if (m_passEventOpen)
+	{
+		BeginEvent(desc.debugName);
+	}
+	// 스텐실 참조값은 패스마다 0 에서 시작 (CommandList::SetStencilRef 규칙, D3D12 와 같게).
+	if (m_stencilRef != 0)
+	{
+		SetStencilRef(0);
+	}
 
 	// (1) 타깃이 될 텍스처가 SRV·UAV 슬롯에 남아 있으면 먼저 풂.
 	for (uint32_t i = 0; i < desc.colorCount; ++i)
@@ -216,6 +304,11 @@ void D3D11CommandList::EndRenderPass()
 	// Store op 는 D3D11에서 할 일이 없음. 타깃을 풀어 다음 패스가 SRV 로 읽어도 경고가 나지 않게 함.
 	context->OMSetRenderTargets(0, nullptr, nullptr);
 	m_inPass = false;
+	if (m_passEventOpen)
+	{
+		m_passEventOpen = false;
+		EndEvent();
+	}
 }
 
 void D3D11CommandList::UnbindShaderResourcesOf(TextureHandle texture)
@@ -388,9 +481,22 @@ void D3D11CommandList::SetPipelineState(PipelineHandle handle)
 		ErrorOnce(warned, "SetPipelineState : 유효하지 않은 PipelineHandle.");
 		return;
 	}
-	state->Bind(m_device->GetContext());
+	state->Bind(m_device->GetContext(), m_stencilRef);
+	m_boundDepthStencilState = state->GetDepthStencilState();   // SetStencilRef 가 다시 바인딩할 상태 (AddRef)
 	const DepthStencilDesc& ds = state->GetDesc().depthStencil;
 	m_pipelineDepthWrite = ds.depthEnable && ds.depthWrite;   // 테스트를 끄면 쓰기도 일어나지 않음
+}
+
+void D3D11CommandList::SetStencilRef(uint8_t ref)
+{
+	ID3D11DeviceContext* context = m_device ? m_device->GetContext() : nullptr;
+	m_stencilRef = ref;
+	// 참조값만 바꾸는 D3D11 호출은 없음 — 깊이·스텐실 상태를 같은 값으로 다시 바인딩함. 아직 PSO 를 바인딩하지
+	// 않았으면 기억만 하고, 다음 SetPipelineState 가 이 값을 넘김.
+	if (context != nullptr && m_boundDepthStencilState)
+	{
+		context->OMSetDepthStencilState(m_boundDepthStencilState.Get(), ref);
+	}
 }
 
 void D3D11CommandList::SetResourceSet(uint32_t setIndex, ResourceSetHandle handle)
@@ -694,6 +800,10 @@ void D3D11CommandList::SetVertexBuffer(BufferHandle handle, uint32_t slot, uint3
 	ID3D11Buffer* d3dBuffer = buffer->Get(m_device->GetFrameIndex());
 	const UINT stride = buffer->desc.stride;
 	m_device->GetContext()->IASetVertexBuffers(slot, 1, &d3dBuffer, &stride, &offset);
+	if (slot < kTrackedVertexSlots)
+	{
+		m_vertexBuffers[slot] = handle;
+	}
 }
 
 void D3D11CommandList::SetIndexBuffer(BufferHandle handle, Format indexFormat)
@@ -722,6 +832,18 @@ void D3D11CommandList::DrawIndexed(uint32_t indexCount, uint32_t startIndex, int
 	m_device->GetContext()->DrawIndexed(indexCount, startIndex, baseVertex);
 }
 
+void D3D11CommandList::DrawIndexedInstanced(uint32_t indexCount, uint32_t instanceCount, uint32_t startIndex, int32_t baseVertex, uint32_t startInstance)
+{
+	static bool warnedOutside = false;
+	if (!m_inPass)
+	{
+		ErrorOnce(warnedOutside, "DrawIndexedInstanced : 렌더 패스 밖에서 드로우. BeginRenderPass 가 필요하다.");
+		return;
+	}
+	if (!CheckReadOnlyDepthDraw("DrawIndexedInstanced")) return;
+	m_device->GetContext()->DrawIndexedInstanced(indexCount, instanceCount, startIndex, baseVertex, startInstance);
+}
+
 void D3D11CommandList::Draw(uint32_t vertexCount, uint32_t startVertex)
 {
 	static bool warnedOutside = false;
@@ -746,6 +868,20 @@ void D3D11CommandList::DrawInstancedIndirect(BufferHandle args, uint32_t offsetB
 	const D3D11Buffer* buffer = GetIndirectArgs(args, offsetBytes, 16, "DrawInstancedIndirect");
 	if (buffer == nullptr) return;
 	m_device->GetContext()->DrawInstancedIndirect(buffer->buffers[0].Get(), offsetBytes);
+}
+
+void D3D11CommandList::DrawIndexedInstancedIndirect(BufferHandle args, uint32_t offsetBytes)
+{
+	static bool warnedOutside = false;
+	if (!m_inPass)
+	{
+		ErrorOnce(warnedOutside, "DrawIndexedInstancedIndirect : 렌더 패스 밖에서 드로우. BeginRenderPass 가 필요하다.");
+		return;
+	}
+	if (!CheckReadOnlyDepthDraw("DrawIndexedInstancedIndirect")) return;
+	const D3D11Buffer* buffer = GetIndirectArgs(args, offsetBytes, 20, "DrawIndexedInstancedIndirect");
+	if (buffer == nullptr) return;
+	m_device->GetContext()->DrawIndexedInstancedIndirect(buffer->buffers[0].Get(), offsetBytes);
 }
 
 // ------------------------------------------------------------------ 전이·복사
@@ -806,14 +942,24 @@ void D3D11CommandList::Barrier(BufferHandle handle, ResourceState after)
 		return;
 	}
 	if (after != ResourceState::Common && after != ResourceState::ShaderResource && after != ResourceState::UnorderedAccess &&
-		after != ResourceState::IndirectArgument)
+		after != ResourceState::IndirectArgument && after != ResourceState::VertexBuffer)
 	{
 		static bool warnedState = false;
 		if (!warnedState)
 		{
-			Log::Error("Barrier : 버퍼 '%s' 에 쓸 수 없는 상태 %s (Common · ShaderResource · UnorderedAccess · IndirectArgument 만).", buffer->name.c_str(), ToString(after));
+			Log::Error("Barrier : 버퍼 '%s' 에 쓸 수 없는 상태 %s (Common · ShaderResource · UnorderedAccess · IndirectArgument · VertexBuffer 만).", buffer->name.c_str(), ToString(after));
 		}
 		warnedState = true;
+		return;
+	}
+	if (after == ResourceState::VertexBuffer && !(buffer->desc.bindFlags & BufferBind_Vertex))
+	{
+		static bool warnedVertex = false;
+		if (!warnedVertex)
+		{
+			Log::Error("Barrier : 버퍼 '%s' 는 BufferBind_Vertex 로 만들지 않았음.", buffer->name.c_str());
+		}
+		warnedVertex = true;
 		return;
 	}
 	if (after == ResourceState::UnorderedAccess && !(buffer->desc.bindFlags & BufferBind_UnorderedAccess))
@@ -842,8 +988,19 @@ void D3D11CommandList::Barrier(BufferHandle handle, ResourceState after)
 	if (after == ResourceState::UnorderedAccess)
 	{
 		UnbindShaderResourcesOf(handle);
+		// 정점 버퍼로 꽂혀 있던 것도 풂 (GPU 컬링의 인스턴스 스트림: 지난 프레임 IA 슬롯 1 → 이번 프레임 CS u#).
+		for (uint32_t slot = 0; slot < kTrackedVertexSlots; ++slot)
+		{
+			if (m_vertexBuffers[slot] == handle)
+			{
+				ID3D11Buffer* none = nullptr;
+				const UINT zero = 0;
+				m_device->GetContext()->IASetVertexBuffers(slot, 1, &none, &zero, &zero);
+				m_vertexBuffers[slot] = BufferHandle{};
+			}
+		}
 	}
-	if (buffer->state == ResourceState::UnorderedAccess || after == ResourceState::IndirectArgument)
+	if (buffer->state == ResourceState::UnorderedAccess || after == ResourceState::IndirectArgument || after == ResourceState::VertexBuffer)
 	{
 		UnbindUavsOf(handle);
 	}

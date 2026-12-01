@@ -31,7 +31,8 @@ enum BufferBind : uint8_t
 	// 추적하므로 쓰기 전 Barrier(buf, UnorderedAccess), 읽기 전 Barrier(buf, ShaderResource) 가 필요함.
 	BufferBind_UnorderedAccess = 1 << 4,
 	// ByteAddressBuffer / RWByteAddressBuffer 뷰 (BindingType::RawBufferResource / RawBufferUnorderedAccess). 구조체
-	// 버퍼가 아님: stride 0, 크기는 4 의 배수, Default 전용. ShaderResource · UnorderedAccess · IndirectArgs 와만 겸함.
+	// 버퍼가 아님: stride 0, 크기는 4 의 배수, Default 전용. ShaderResource · UnorderedAccess · IndirectArgs 와 겸하고,
+	// Vertex 와도 겸할 수 있음 (그때 stride = 정점 크기. 컴퓨트가 쓴 것을 IA 가 읽음 — Barrier(buf, VertexBuffer)).
 	// 따로 둔 이유: D3D11 은 간접 인자 버퍼(DRAWINDIRECT_ARGS)를 구조체 버퍼로 만들 수 없음 — GPU 가 인자를 쓰려면 raw UAV 여야 함.
 	BufferBind_Raw = 1 << 5,
 	// DrawInstancedIndirect / DispatchIndirect 의 인자 버퍼가 될 수 있음. Default 전용, 이 엔진에서는 BufferBind_Raw 필수
@@ -58,9 +59,11 @@ constexpr const char* ValidateBufferDesc(const BufferDesc& desc)
 	if (raw)
 	{
 		if (desc.usage != BufferUsage::Default) return "Raw 버퍼는 Default usage 만 가능";
-		if (desc.stride != 0) return "Raw 버퍼는 stride 가 0 이어야 함 (구조체 버퍼를 겸할 수 없음)";
+		// 정점 버퍼를 겸하면 stride 는 정점 크기 (raw 뷰는 stride 를 쓰지 않음). 컴퓨트가 쓰고 IA 가 읽는 버퍼 (GPU 컬링의 인스턴스 스트림).
+		if (desc.stride != 0 && !(desc.bindFlags & BufferBind_Vertex)) return "Raw 버퍼는 stride 가 0 이어야 함 (구조체 버퍼를 겸할 수 없음. 정점 버퍼를 겸할 때만 정점 크기)";
 		if (desc.size % 4 != 0) return "Raw 버퍼 크기는 4 의 배수여야 함";
-		if (desc.bindFlags & (BufferBind_Vertex | BufferBind_Index | BufferBind_Constant)) return "Raw·IndirectArgs 버퍼는 정점·인덱스·상수 버퍼를 겸할 수 없음";
+		if (desc.bindFlags & (BufferBind_Index | BufferBind_Constant)) return "Raw·IndirectArgs 버퍼는 인덱스·상수 버퍼를 겸할 수 없음";
+		if ((desc.bindFlags & BufferBind_Vertex) && (desc.bindFlags & BufferBind_IndirectArgs)) return "IndirectArgs 버퍼는 정점 버퍼를 겸할 수 없음";
 	}
 	if (desc.bindFlags & BufferBind_UnorderedAccess)
 	{

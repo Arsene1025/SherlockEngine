@@ -91,6 +91,22 @@ void D3D12Device::CreateIndirectSignatures()
 		SetDebugName(m_drawIndirectSignature.Get(), "DrawIndirectSignature");
 	}
 
+	D3D12_INDIRECT_ARGUMENT_DESC drawIndexedArg = {};
+	drawIndexedArg.Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED;
+	D3D12_COMMAND_SIGNATURE_DESC drawIndexedDesc = {};
+	drawIndexedDesc.ByteStride = sizeof(D3D12_DRAW_INDEXED_ARGUMENTS);   // 20: {IndexCount, InstanceCount, StartIndex, BaseVertex, StartInstance}
+	drawIndexedDesc.NumArgumentDescs = 1;
+	drawIndexedDesc.pArgumentDescs = &drawIndexedArg;
+	hr = m_device->CreateCommandSignature(&drawIndexedDesc, nullptr, IID_PPV_ARGS(m_drawIndexedIndirectSignature.GetAddressOf()));
+	if (FAILED(hr))
+	{
+		Log::Error("CreateCommandSignature (draw indexed) 실패. DrawIndexedInstancedIndirect 를 쓸 수 없음. %s", Log::HrToString(hr).c_str());
+	}
+	else
+	{
+		SetDebugName(m_drawIndexedIndirectSignature.Get(), "DrawIndexedIndirectSignature");
+	}
+
 	D3D12_INDIRECT_ARGUMENT_DESC dispatchArg = {};
 	dispatchArg.Type = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH;
 	D3D12_COMMAND_SIGNATURE_DESC dispatchDesc = {};
@@ -397,6 +413,7 @@ void D3D12Device::ReleaseDevice()
 	m_timestampReadback.Reset();
 	m_readbackBuffer.Reset();
 	m_drawIndirectSignature.Reset();
+	m_drawIndexedIndirectSignature.Reset();
 	m_dispatchIndirectSignature.Reset();
 	m_rtvHeap.Release();
 	m_dsvHeap.Release();
@@ -597,6 +614,7 @@ void D3D12Device::EndFrame()
 		ErrorOnce(warned, "EndFrame : 렌더 패스가 열린 채 Present. EndRenderPass 를 빠뜨렸다.");
 		m_commandList.EndRenderPass();
 	}
+	m_commandList.CloseOpenEvents();   // 열린 디버그 마커는 리스트를 Close 하기 전에 닫아야 함 (BeginEvent·EndEvent 짝은 리스트 안에서)
 	if (m_uploadListOpen)
 	{
 		// 묶음을 닫지 않고 프레임을 끝냄. 이 프레임의 드로우가 업로드 결과를 읽으므로 먼저 제출해야 함.
@@ -1877,6 +1895,10 @@ void D3D12Device::RenderImGui()
 void D3D12Device::ShutdownImGui()
 {
 	if (!m_imguiInitialized) return;
+	// imgui_impl_dx12 는 폰트 텍스처·프레임별 정점 버퍼·PSO 를 바로 Release 함. Engine::Shutdown 은 장치를 놓기(ReleaseDevice 의
+	// WaitForGpu) 전에 이것을 부르므로, 여기서 먼저 GPU 를 기다리지 않으면 무거운 프레임 뒤에 "쓰는 중인 객체 삭제" (디버그 레이어가
+	// 예외 0x87D 로 프로세스를 끝냄) 가 남.
+	WaitForGpu();
 	ImGui_ImplDX12_Shutdown();
 	m_imguiInitialized = false;
 }

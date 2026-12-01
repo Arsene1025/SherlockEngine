@@ -188,7 +188,8 @@ m_allocators[m_frameIndex]-&gt;Reset();  m_list-&gt;Reset(...);</code></pre>
 <tr><td><code>DepthRead</code></td><td><code>DEPTH_READ | PIXEL_SR | NON_PIXEL_SR</code> (SRV 없는 깊이는 <code>DEPTH_READ</code> 만)</td><td>읽기 전용 DSV + 같은 깊이를 SRV 로 (파티클·후처리)</td></tr>
 <tr><td><code>ShaderResource</code></td><td><code>PIXEL_SHADER_RESOURCE | NON_PIXEL_SHADER_RESOURCE</code></td><td>모든 스테이지의 SRV 읽기</td></tr>
 <tr><td><code>UnorderedAccess</code></td><td><code>UNORDERED_ACCESS</code></td><td>컴퓨트 UAV 쓰기</td></tr>
-<tr><td><code>IndirectArgument</code></td><td><code>INDIRECT_ARGUMENT</code></td><td><code>DrawInstancedIndirect</code>·<code>DispatchIndirect</code> 의 인자 버퍼</td></tr>
+<tr><td><code>IndirectArgument</code></td><td><code>INDIRECT_ARGUMENT</code></td><td><code>DrawInstancedIndirect</code>·<code>DrawIndexedInstancedIndirect</code>·<code>DispatchIndirect</code> 의 인자 버퍼</td></tr>
+<tr><td><code>VertexBuffer</code></td><td><code>VERTEX_AND_CONSTANT_BUFFER</code></td><td>컴퓨트가 쓴 버퍼를 IA 가 정점 버퍼로 읽을 때. <code>BufferBind_Vertex</code> 로 만든 버퍼만 (2026-12-01, <a href="gpu-culling-study.html">GPU 컬링</a>의 인스턴스 스트림)</td></tr>
 <tr><td><code>CopySource</code> · <code>CopyDest</code></td><td><code>COPY_SOURCE</code> · <code>COPY_DEST</code></td><td><code>CopyBuffer</code> 가 기록 (암묵 승격과 같게)</td></tr>
 <tr><td><code>Present</code></td><td><code>PRESENT</code> (= <code>COMMON</code>)</td><td>스왑체인 백버퍼의 시작·끝</td></tr>
 </table>
@@ -198,7 +199,7 @@ m_allocators[m_frameIndex]-&gt;Reset();  m_list-&gt;Reset(...);</code></pre>
 <ul>
 <li><b>텍스처 상태는 프레임을 넘어 유지됩니다.</b> 프레임 끝에 되돌리지 않으므로, 다음 프레임 첫 배리어의 before 는 지난 프레임의 마지막 상태입니다.</li>
 <li><b>버퍼 상태는 프레임마다 <code>Common</code> 으로 돌아갑니다.</b> D3D12 에서 버퍼는 <code>ExecuteCommandLists</code> 가 끝나면 <code>COMMON</code> 으로 감쇠(decay)하므로, <code>EndFrame</code> 이 <code>D3D12CommandList::ResetBufferStates</code> 로 이번 프레임에 건드린 버퍼(<code>m_touchedBuffers</code>)를 <code>Common</code> 으로 돌립니다. D3D11 도 같게 맞춥니다. 그래서 <code>m_blurWeights</code> 같은 버퍼는 매 프레임 처음 쓰기 전에 다시 Barrier 합니다.</li>
-<li><b>버퍼 배리어는 상태 추적 버퍼만.</b> <code>Barrier(BufferHandle)</code> 는 <code>Common · ShaderResource · UnorderedAccess · IndirectArgument</code> 만 받고, 리소스가 없는 Dynamic 버퍼는 거부합니다. 그 밖의 Default 버퍼(정점·인덱스)는 쓰기가 없어 <code>Common</code> 그대로 읽힙니다(<code>ResourceDesc.h</code> 의 <code>IsStateTrackedBuffer</code>).</li>
+<li><b>버퍼 배리어는 상태 추적 버퍼만.</b> <code>Barrier(BufferHandle)</code> 는 <code>Common · ShaderResource · UnorderedAccess · IndirectArgument · VertexBuffer</code> 만 받고(<code>VertexBuffer</code> 는 2026-12-01), 리소스가 없는 Dynamic 버퍼는 거부합니다. 그 밖의 Default 버퍼(정점·인덱스)는 쓰기가 없어 <code>Common</code> 그대로 읽힙니다(<code>ResourceDesc.h</code> 의 <code>IsStateTrackedBuffer</code>).</li>
 <li><b>배리어는 호출마다 하나씩 기록합니다.</b> 여러 전이를 모아 한 번의 <code>ResourceBarrier</code> 로 보내는 묶음도, 시작과 끝을 나누는 split 배리어(<code>BEGIN_ONLY</code>/<code>END_ONLY</code>)도 없습니다. <code>Flags</code> 는 늘 <code>NONE</code>, 서브리소스는 늘 <code>ALL_SUBRESOURCES</code> 입니다(<code>D3D12Convert::TransitionBarrier</code>).</li>
 </ul>
 <p>UAV 를 연달아 쓰는 두 Dispatch 사이의 <code>UavBarrier</code>(상태는 그대로, 앞 쓰기가 보이게만 함)와 클러스터 비닝·파티클의 전이 순서는 <a href="../study/compute-uav-study.html">컴퓨트·UAV 학습</a>에 있습니다.</p>
@@ -226,7 +227,7 @@ m_allocators[m_frameIndex]-&gt;Reset();  m_list-&gt;Reset(...);</code></pre>
 <table>
 <tr><th>호출</th><th>D3D12CommandList</th><th>D3D11CommandList</th></tr>
 <tr><td><code>Barrier(tex, after)</code></td><td><code>ResourceBarrier(Transition)</code></td><td><code>state = after</code> 기록. UAV 로 들어갈 때 <code>UnbindShaderResourcesOf</code>, UAV 에서 나올 때 <code>UnbindUavsOf</code></td></tr>
-<tr><td><code>Barrier(buf, after)</code></td><td>같음 + <code>m_touchedBuffers</code></td><td>같은 풀기. <code>IndirectArgument</code> 로 갈 때도 CS UAV 를 풂</td></tr>
+<tr><td><code>Barrier(buf, after)</code></td><td>같음 + <code>m_touchedBuffers</code></td><td>같은 풀기. <code>IndirectArgument</code>·<code>VertexBuffer</code> 로 갈 때도 CS UAV 를 풀고, UAV 로 들어갈 때 IA 정점 슬롯 0·1 에 꽂힌 것도 풂</td></tr>
 <tr><td><code>UavBarrier</code></td><td><code>ResourceBarrier(UAV)</code></td><td>상태 검사만 (<code>CheckUavState</code>). 드라이버가 같은 UAV 를 쓰는 Dispatch 사이에 대기를 넣음</td></tr>
 <tr><td><code>BeginRenderPass</code></td><td>-</td><td>attachment 와 겹치는 SRV·UAV 슬롯을 풂 (<code>Stats::srvUnbinds</code>·<code>uavUnbinds</code>, 읽기 전용 깊이는 풀지 않음)</td></tr>
 <tr><td><code>EndRenderPass</code></td><td><code>m_inPass</code> 만 내림</td><td><code>OMSetRenderTargets(0, …)</code> 로 타깃을 풂</td></tr>

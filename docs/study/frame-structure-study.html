@@ -32,6 +32,9 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 figure { margin:14px 0; } figcaption { color:var(--ink2); font-size:13.5px; margin-top:4px; }
 svg { max-width:100%; height:auto; background:var(--fill); border-radius:8px; border:1px solid var(--line); }
 svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3); fill:none; stroke-width:1.2; }
+.copyrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:10px 0 0; }
+.copybtn { font-family:inherit; font-size:13px; line-height:1.4; color:var(--accent); background:var(--accent-bg); border:1px solid var(--accent); border-radius:6px; padding:3px 10px; cursor:pointer; }
+.copybtn:hover { filter:brightness(1.05); }
 @media (max-width:700px) { header, section { padding:16px; } }
 </style>
 </head>
@@ -41,7 +44,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <h1>한 프레임의 구조 학습 문서</h1>
   <p>엔진 루프에서 Present까지 — 우리 렌더러가 한 프레임에 무엇을 어떤 순서로 하고, 각 단계 문서가 그 안의 어디에 붙는가</p>
   <p>2026-11-25 · 다른 공부 문서들을 이어 주는 지도 문서입니다. 프레임 흐름은 지금까지 <a href="../overview/rendering-analysis.html#c4">rendering-analysis 4장</a>(메시지 펌프에서 Present까지)과 <a href="../overview/rendering-analysis.html#c14">14장</a>(드로우 목록·씬 타깃·디버그 뷰)에 있었습니다. 두 장은 HDR·디퍼드·후처리가 들어오기 전 구조(<code>RenderMainPass</code>, 백버퍼에 바로 그리는 메인 패스)를 많이 남기고 있어서, 이 문서는 지금 코드를 기준으로 처음부터 다시 정리합니다. 단계 하나하나의 원리는 단계별 문서로 넘기고, 여기서는 순서·소유·수명만 다룹니다.</p>
-  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 프레임 셋을 다시 만드는 조건, <code>DrawItem::occluderPipeline</code>, 그림 2의 비 차폐 맵·Effects 설명, 깊이 상태 전이, 프레임 단위 목록, 디버그 뷰 18, GPU 구간 수(비가 있으면 35개), <code>--rain-time</code>, 코드 지도의 <code>DrawDepthView</code>·<code>RendererRain.cpp</code>를 고쳤고, GPU 타임스탬프 지연을 백엔드별(D3D12 2프레임, D3D11 6프레임)로 고쳤습니다.</p>
+  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 프레임 셋을 다시 만드는 조건, <code>DrawItem::occluderPipeline</code>, 그림 2의 비 차폐 맵·Effects 설명, 깊이 상태 전이, 프레임 단위 목록, 디버그 뷰 18, GPU 구간 수(비가 있으면 35개), <code>--rain-time</code>, 코드 지도의 <code>DrawDepthView</code>·<code>RendererRain.cpp</code>를 고쳤고, GPU 타임스탬프 지연을 백엔드별(D3D12 2프레임, D3D11 6프레임)로 고쳤습니다. 2026-12-01: RHI 기능 계획(<a href="../plan/rhi-features-plan.html">rhi-features-plan</a>)의 선택 외곽선·인스턴싱·GPU 컬링에 맞춰 준비 단계 11, <code>DrawItem</code> 필드, 6-2의 배치·간접 드로우, 패스 표의 <code>InstanceCull</code>·<code>OutlinePass</code>, 그림 2 설명, 프레임 단위 목록, 통계·프로파일러 구간, 자동화 인자, 코드 지도를 고쳤습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b> 1장은 왜 프레임 지도가 필요한가, 2장은 엔진 루프(시간·고정 스텝·에디터와 게임), 3장은 <code>Engine::Render</code>, 4장은 뷰와 <code>ViewTarget</code>, 5장은 프레임 준비, 6장은 드로우 목록, 7장은 패스 순서(이 문서의 중심 그림), 8장은 프레임 단위와 뷰 단위의 구분, 9장은 디버그 뷰·통계·프로파일러, 10장은 자동화 인자, 11장은 코드 지도, 12장은 실험, 13장은 함정과 한계, 14장은 공부할 개념과 참고 문서입니다. 단계마다 두세 문장과 해당 문서 링크만 두었습니다.</div>
   <div class="box warn"><b>숫자에 대해.</b> 메모리 크기와 슬롯 수는 코드의 포맷·상수로 계산한 값입니다 <span class="tag chk">계산값</span>. 이 문서를 쓰면서 새로 잰 시간은 없습니다. 패스별 시간은 실험(12장)에서 직접 재 보도록 적었고, 결과를 예상한 곳에는 <span class="tag chk">예상</span>을 붙였습니다.</div>
 </header>
@@ -150,7 +153,8 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <section id="prepare">
 <h2>5. 프레임 준비 — Renderer::Render의 앞부분</h2>
 <p>패스를 하나라도 기록하기 전에, 이번 프레임에 필요한 상수와 GPU 리소스를 모두 준비합니다. 순서가 곧 의존 관계입니다.</p>
-<table>
+<p class="copyrow"><button type="button" class="copybtn" data-copy-table="prepare-table">노션용 복사</button><span class="foot">스타일 없는 표(HTML)와 마크다운 표를 같이 클립보드에 넣습니다. 링크는 글자만 남깁니다.</span></p>
+<table id="prepare-table">
 <tr><th>순서</th><th>단계</th><th>하는 일</th><th>자세히</th></tr>
 <tr><td>0</td><td>앞정리</td><td>셰이더 핫리로드 확인, 게임 모드면 <code>EnsureGameTarget</code>, 메인 뷰가 유효하지 않으면 프레임을 건너뜀. 후처리 단계 썸네일 요청 확인, <code>Stats</code> 초기화</td><td></td></tr>
 <tr><td>1</td><td><code>BuildGpuLights</code></td><td>씬의 <code>Light</code>를 GPU 배치로. 방향광을 앞으로 모음(안정 정렬)</td><td><a href="../study/clustered-lighting-study.html">클러스터드</a></td></tr>
@@ -163,10 +167,10 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>8</td><td>클러스터</td><td>GPU 비닝이면 입력(경계 구, 뷰마다 b13 <code>ClusterBinConstants</code>, CS 전용 비닝 셋)만 올림. CPU 비닝이면 메인과 미리보기를 지금 둘 다 만들고 용량을 한 번에 맞춤</td><td><a href="../study/clustered-lighting-study.html">클러스터드</a></td></tr>
 <tr><td>9</td><td><code>UploadSsaoConstants</code></td><td>b12 (두 뷰가 같은 값)</td><td><a href="../study/ssao-study.html">SSAO</a></td></tr>
 <tr><td>10</td><td><code>BuildDrawList</code></td><td>6장</td><td></td></tr>
-<tr><td>11</td><td>그 밖의 업로드</td><td>디버그 선 정점, 파티클 이미터 버퍼·b8(<code>UpdateParticleEmitters</code>), 바다 b9(<code>UploadOceanConstants</code>), 비 b8(<code>UploadRainConstants</code>, 비가 있을 때만), 게임 UI 정점·텍스처(<code>UploadUI</code>)</td><td><a href="../study/gpu-particles-study.html">파티클</a>, <a href="../study/ocean-gerstner-study.html">바다</a>, <a href="../study/ui-canvas-study.html">UI 캔버스</a></td></tr>
+<tr><td>11</td><td>그 밖의 업로드</td><td>디버그 선 정점, 파티클 이미터 버퍼·b8(<code>UpdateParticleEmitters</code>), 바다 b9(<code>UploadOceanConstants</code>), 오브젝트 행렬 t21(<code>UploadInstanceData</code>, 인스턴싱이 켜져 있을 때), GPU 컬링 배치·후보·절두체 평면(<code>BuildInstanceCull</code>, 켜져 있을 때), 비 b8(<code>UploadRainConstants</code>, 비가 있을 때만), 게임 UI 정점·텍스처(<code>UploadUI</code>)</td><td><a href="../study/gpu-particles-study.html">파티클</a>, <a href="../study/ocean-gerstner-study.html">바다</a>, <a href="../study/instancing-study.html">인스턴싱</a>, <a href="../study/gpu-culling-study.html">GPU 컬링</a>, <a href="../study/ui-canvas-study.html">UI 캔버스</a></td></tr>
 <tr><td>12</td><td><code>EndResourceUploads</code>, <code>UpdateFrameSet</code></td><td>업로드 제출. 프레임 셋(b0, b2, t8 그림자, t9~t12 환경 …)을 꽂힌 텍스처가 바뀌거나 GPU 비닝 켜짐·꺼짐이 바뀔 때(t30·t31이 가리킬 버퍼가 달라짐, <code>m_frameSetClusterGpu</code>), t24가 비 차폐 맵과 흰 텍스처 사이에서 바뀔 때(<code>m_frameSetRainMap</code>)만 다시 만듦</td><td><a href="../study/binding-study.html">바인딩</a></td></tr>
 </table>
-<p>CPU 프로파일러에서는 1~9가 <code>Prepare</code>, 10이 <code>BuildDrawList</code>로 보입니다(<code>BuildClusters</code>는 <code>Prepare</code> 안). 이 구조의 규칙은 코드 주석 그대로 "드로우 루프 안에서는 아무것도 만들지 않음"입니다. D3D12에서 리소스마다 GPU를 기다리지 않으려는 것이 기록된 이유입니다.</p>
+<p>CPU 프로파일러에서는 1~9가 <code>Prepare</code>, 10이 <code>BuildDrawList</code>, 11의 GPU 컬링 준비가 <code>InstanceCullBuild</code>로 보입니다(<code>BuildClusters</code>는 <code>Prepare</code> 안). 이 구조의 규칙은 코드 주석 그대로 "드로우 루프 안에서는 아무것도 만들지 않음"입니다. D3D12에서 리소스마다 GPU를 기다리지 않으려는 것이 기록된 이유입니다.</p>
 <p>그림자 뷰와 조명 컬링은 메인 카메라 기준으로 한 번만 만듭니다. 미리보기 패스는 같은 그림자 맵을 그대로 씁니다. 미리보기 카메라만 보는 곳의 지역광은 그림자 타일을 받지 못할 수 있습니다(13장).</p>
 </section>
 
@@ -180,6 +184,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td><code>occluderPipeline</code></td><td>비 차폐 맵 PSO. 비가 있는 프레임에만, 그림자 PSO가 있는 항목에 같은 키 + <code>noBias</code>(깊이 바이어스 없음)로 만듦</td></tr>
 <tr><td><code>gbufferPipeline</code>, <code>deferred</code></td><td><code>CanUseDeferred</code>가 참인 재질(블렌딩·unlit·투과·코팅 노멀 맵이 아님)만. 디퍼드를 꺼도 만들어 둠 — 토글할 때 목록을 다시 만들지 않으려고</td></tr>
 <tr><td><code>blended</code></td><td><code>IsBlended</code> = <code>alphaBlend</code> 또는 투과. 알파 컷아웃(MASK)은 불투명으로 분류되고 셰이더의 <code>clip</code>으로 처리됨</td></tr>
+<tr><td><code>instanceable</code>, <code>mirrored</code></td><td>인스턴싱 배치에 넣을 수 있는 항목(불투명, 스키닝·바다 아님, 강조·디졸브 없음). 인스턴스 PSO는 배치가 실제로 생길 때 얻으므로 키에 필요한 미러 여부를 함께 들고 다님 (2026-12-01)</td></tr>
 </table>
 <p><code>Pass_*</code>(<code>Pass_Main</code>, <code>Pass_GBuffer</code>, <code>Pass_Shadow</code> …)는 실행 단계 이름이 아니라 PSO 설명의 틀(<code>m_passDesc</code>)입니다. 셰이더·셋 레이아웃·래스터·블렌드의 기본값을 정하고, <code>GetPipelineFor</code> 같은 함수가 재질에 맞게 고쳐 실제 PSO를 만듭니다(<a href="../study/rhi-pso-study.html">RHI·PSO 문서</a>).</p>
 <h3>6-1. 정렬 키</h3>
@@ -193,6 +198,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td><code>ForwardRest</code></td><td>디퍼드의 <code>Forward</code></td><td><code>!deferred || blended</code></td><td>G-buffer에 못 담는 불투명 → 하늘 → 블렌딩</td></tr>
 </table>
 <p>하늘은 별도 패스가 아니라 같은 렌더 패스 안에서 불투명 다음에 그려집니다. 깊이가 채워진 뒤라 가려진 픽셀은 깊이 테스트에서 떨어집니다. 파티클, 빗줄기·튐, 디버그 선은 <code>DrawItems</code> 밖, 뒤의 Effects 패스에서 그립니다(7장). 오브젝트 컬링은 각 항목의 경계 구를 컬링 카메라 절두체와 비교하고, 밖이면 <code>Stats::culled</code>를 올리고 건너뜁니다. 그림자 패스는 같은 목록을 그림자 뷰마다 그 뷰의 절두체(지역광이면 광원 범위 구까지)로 다시 컬링합니다. 비 차폐 맵 패스도 같은 함수(<code>DrawDepthView</code>)로 같은 목록을 그립니다. 원리는 <a href="../study/culling-study.html">컬링 문서</a>에 있습니다.</p>
+<p>인스턴싱(기본 켬, <code>--instancing=</code>)이 켜져 있으면 불투명 항목을 바로 그리지 않고, 컬링을 통과한 것을 정렬 순서대로 모은 뒤 <code>PrepareInstanceRuns</code>가 같은 PSO·재질·메시·인덱스 범위가 이어지는 구간으로 나눕니다. 둘 이상인 구간은 인스턴스 PSO와 <code>DrawIndexedInstanced</code> 한 번으로 그립니다. 그림자·비 차폐의 <code>DrawDepthView</code>도 같습니다(<a href="../study/instancing-study.html">인스턴싱</a>). GPU 컬링(기본 꺼짐, <code>--gpu-culling=</code>)을 켜면 메인 뷰의 G-buffer·포워드 패스는 배치를 CPU 컬링 없이 <code>DrawIndexedInstancedIndirect</code>로 그리고, 보이는 개수는 MainPass 앞의 컴퓨트가 정합니다(<a href="../study/gpu-culling-study.html">GPU 컬링</a>).</p>
 </section>
 
 <section id="passes">
@@ -234,14 +240,16 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <rect x="180.60000000000002" y="557" width="14" height="14" rx="3" style="fill:var(--ok-bg);stroke:var(--ok)"/><text x="200.60000000000002" y="568">읽기 (SRV·읽기 전용 깊이)</text>
   <rect x="385.40000000000003" y="557" width="14" height="14" rx="3" style="fill:var(--warn-bg);stroke:var(--warn)"/><text x="405.40000000000003" y="568">읽고 씀 (Load 후 덧그림·제자리)</text>
 </svg>
-<figcaption>그림 2. GPU 비닝과 디퍼드가 켜진 에디터 프레임의 GPU 작업 순서(위에서 아래)와 각 작업이 읽고 쓰는 타깃. 점선은 이 프레임에서 일어나지 않는 쪽입니다. 점선 행(<code>MainPass</code>)은 포워드 경로에서 GBuffer~Forward 네 행 대신 들어갑니다. "뷰마다" 묶음은 미리보기가 켜져 있으면 메인 뷰의 <code>UICanvasPass</code> 뒤에 미리보기 <code>ViewTarget</code>으로 한 번 더 돕니다(ParticleSim 제외). <code>TonemapPass</code>와 <code>UICanvasPass</code>는 에디터에서는 출력 color에만 쓰고, 점선인 백버퍼 칸은 게임에서 color 대신 쓰는 곳입니다. CPU 비닝이면 <code>ClusterBin</code> 행이 없습니다. <code>ParticleSort</code>(CS, 뷰마다)는 ParticleSim과 Effects 사이에서 돌지만 그림의 타깃을 건드리지 않아 행을 두지 않았습니다. 씬에 <code>Rain</code>이 있으면 그림자 행 뒤(렌더 패스 전 묶음의 끝)에 <code>RainOcclusion</code>이 프레임에 한 번 비 차폐 맵(t24, 그림에 열 없음)을 쓰고, Effects 행이 빗줄기·튐도 그립니다. "뷰마다" 묶음의 패스는 그림자·클러스터를 읽기만 하고, 미리보기 차례 앞에서 클러스터만 미리보기 카메라로 다시 비닝합니다(GPU 비닝이면 <code>PreviewClusterBin</code>, CPU 비닝이면 <code>UploadClusters(1)</code>). 그림자는 다시 그리지 않습니다.</figcaption>
+<figcaption>그림 2. GPU 비닝과 디퍼드가 켜진 에디터 프레임의 GPU 작업 순서(위에서 아래)와 각 작업이 읽고 쓰는 타깃. 점선은 이 프레임에서 일어나지 않는 쪽입니다. 점선 행(<code>MainPass</code>)은 포워드 경로에서 GBuffer~Forward 네 행 대신 들어갑니다. "뷰마다" 묶음은 미리보기가 켜져 있으면 메인 뷰의 <code>UICanvasPass</code> 뒤에 미리보기 <code>ViewTarget</code>으로 한 번 더 돕니다(ParticleSim 제외). <code>TonemapPass</code>와 <code>UICanvasPass</code>는 에디터에서는 출력 color에만 쓰고, 점선인 백버퍼 칸은 게임에서 color 대신 쓰는 곳입니다. CPU 비닝이면 <code>ClusterBin</code> 행이 없습니다. <code>ParticleSort</code>(CS, 뷰마다)는 ParticleSim과 Effects 사이에서 돌지만 그림의 타깃을 건드리지 않아 행을 두지 않았습니다. 씬에 <code>Rain</code>이 있으면 그림자 행 뒤(렌더 패스 전 묶음의 끝)에 <code>RainOcclusion</code>이 프레임에 한 번 비 차폐 맵(t24, 그림에 열 없음)을 쓰고, Effects 행이 빗줄기·튐도 그립니다. "뷰마다" 묶음의 패스는 그림자·클러스터를 읽기만 하고, 미리보기 차례 앞에서 클러스터만 미리보기 카메라로 다시 비닝합니다(GPU 비닝이면 <code>PreviewClusterBin</code>, CPU 비닝이면 <code>UploadClusters(1)</code>). 그림자는 다시 그리지 않습니다. GPU 컬링이 켜져 있으면 <code>RainOcclusion</code> 다음, <code>MainPass</code> 앞에서 <code>InstanceCull</code> 컴퓨트가 돌고(그림의 타깃을 건드리지 않아 행 없음), 에디터에서 오브젝트를 선택했으면 <code>TonemapPass</code> 다음에 <code>OutlinePass</code>가 출력 color와 메인 깊이의 스텐실에 씁니다. 둘 다 메인 뷰만입니다.</figcaption>
 </figure>
 <h3>7-1. 단계별 요약</h3>
-<table>
+<p class="copyrow"><button type="button" class="copybtn" data-copy-table="passes-table" data-copy-blank="3">노션용 복사</button><span class="foot">스타일 없는 표(HTML)와 마크다운 표를 같이 클립보드에 넣습니다. 문서 칸은 비워 둡니다.</span></p>
+<table id="passes-table">
 <tr><th>패스</th><th>코드</th><th>요약</th><th>문서</th></tr>
 <tr><td>ClusterBin</td><td><code>DispatchClusterBinning</code></td><td>GPU 비닝이 켜져 있으면 렌더 패스 밖에서 컴퓨트로 클러스터별 조명 목록(t30·t31)을 만듦. 미리보기는 같은 버퍼에 미리보기 카메라로 다시 비닝(<code>PreviewClusterBin</code>)</td><td><a href="../study/clustered-lighting-study.html">클러스터드</a></td></tr>
 <tr><td>ShadowPass, CsmShadowPass</td><td><code>RenderShadowPass</code> → <code>RenderShadowAtlasPass(0/1)</code></td><td>아틀라스 텍스처마다 패스 하나. 전체를 한 번 클리어하고 뷰마다 뷰포트를 바꿔 그림. 그릴 뷰가 없는 아틀라스는 패스를 열지 않고 SRV 상태만 맞춤</td><td><a href="../study/shadow-map-study.html">그림자 맵</a>, <a href="../study/shadow-atlas-study.html">아틀라스</a>, <a href="../study/csm-study.html">CSM</a></td></tr>
 <tr><td>RainOcclusion</td><td><code>RenderRainOcclusionPass</code></td><td>씬에 <code>Rain</code> 이 있을 때만. 카메라 위에서 바로 아래로 내려다본 직교 깊이를 차폐 맵(t24)에 그림. 그림자 뷰와 같은 <code>DrawDepthView</code> 로 그리고, PSO 는 그림자 PSO 의 바이어스 없는 변형</td><td><a href="../plan/rain-record.html">비 구현 기록</a></td></tr>
+<tr><td>InstanceCull</td><td><code>DispatchInstanceCull</code></td><td>GPU 컬링이 켜져 있을 때만, 렌더 패스 밖에서 컴퓨트 두 개(인자 리셋 → 절두체 컬링). 배치마다 보이는 오브젝트 번호를 인스턴스 스트림에 모으고 <code>InstanceCount</code>를 간접 인자 버퍼에 씀. 끝나면 인자 버퍼는 IndirectArgument, 스트림은 VertexBuffer 상태. 메인 뷰만</td><td><a href="../study/gpu-culling-study.html">GPU 컬링</a></td></tr>
 <tr><td>GBuffer</td><td><code>RenderDeferredScene</code> 1단계</td><td>MRT 6장(hdr 발광, GB0~GB3, 속도) + 깊이를 지우고 디퍼드 불투명을 그림. 조명 계산 없음</td><td><a href="../study/deferred-gbuffer-study.html">디퍼드 G-buffer</a></td></tr>
 <tr><td>Ssao</td><td><code>RenderSsao</code></td><td>깊이·노멀 → <code>ssaoRaw</code> → 블러 → <code>ssaoBlur</code>. 풀스크린 패스 두 개</td><td><a href="../study/ssao-study.html">SSAO</a></td></tr>
 <tr><td>DeferredLight</td><td><code>RenderDeferredScene</code> 4단계</td><td>풀스크린 삼각형 하나. 픽셀마다 G-buffer에서 표면을 복원해 포워드와 같은 조명 함수로 hdr에 가산</td><td><a href="../study/deferred-gbuffer-study.html">디퍼드 G-buffer</a></td></tr>
@@ -252,6 +260,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>MotionBlurPass</td><td><code>ApplyHdrEffects</code></td><td>hdr·깊이·속도 → temp → hdr. TAA 뒤라 지터가 정리된 이미지를 번지게 함</td><td><a href="../study/motion-blur-study.html">모션 블러</a></td></tr>
 <tr><td>BlurPass, BloomPass</td><td><code>ApplyHdrEffects</code></td><td>가우시안 블러(PS 또는 컴퓨트), 블룸 축소·확대 체인 후 hdr에 가산</td><td><a href="../study/post-process-study.html">후처리</a>, <a href="../study/compute-uav-study.html">컴퓨트·UAV</a></td></tr>
 <tr><td>TonemapPass</td><td><code>RenderTonemapPass</code></td><td>hdr → 노출·ACES → sRGB RTV(출력 color 또는 백버퍼)</td><td><a href="../study/hdr-tonemapping-study.html">HDR·톤매핑</a>, <a href="../study/color-space-study.html">색공간</a></td></tr>
+<tr><td>OutlinePass</td><td><code>RenderOutlinePass</code></td><td>에디터에서 오브젝트를 선택했을 때만. 톤 패스 출력에 바로, 선택한 오브젝트를 스텐실에 찍은 뒤 부풀린 껍질을 스텐실이 비어 있는 곳에만 그림(깊이 테스트 없음). 메인 뷰만</td><td><a href="../study/stencil-outline-study.html">선택 외곽선</a></td></tr>
 <tr><td>UICanvasPass</td><td><code>RenderCanvasPass</code></td><td>게임 UI. World 캔버스(읽기 전용 깊이 검사) → Overlay 캔버스, UNORM 뷰에 감마 공간으로. 명령이 없으면 아무것도 안 함</td><td><a href="../study/ui-canvas-study.html">UI 캔버스</a></td></tr>
 <tr><td>PreviewPass</td><td><code>Render</code> 끝</td><td>b0를 미리보기 카메라로 다시 올리고 위의 "뷰마다" 묶음을 미리보기 타깃에 반복. 후처리 썸네일 캡처는 하지 않음</td><td></td></tr>
 <tr><td>UIPass</td><td><code>BeginUIPass</code>, <code>RenderImGui</code></td><td>에디터는 백버퍼를 지우고 ImGui(씬 창 이미지, 기즈모, 조명 아이콘, 컬링 고정 오버레이)를 그림. 게임은 톤 패스 결과 위에 Load</td><td><a href="../study/color-space-study.html">색공간</a></td></tr>
@@ -275,6 +284,9 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li>b2 조명, b12 SSAO, b8 파티클·비, b9 바다</li>
 <li><code>BuildDrawList</code>(목록·<code>ObjectData</code>·PSO 고르기)</li>
 <li>CPU 클러스터 비닝(두 뷰를 같이 만들고 올리기만 뷰마다)</li>
+<li>오브젝트 행렬 t21 업로드(인스턴싱)</li>
+<li>GPU 컬링의 배치·후보 빌드와 컴퓨트(메인 뷰만 — 미리보기는 CPU 경로)</li>
+<li>선택 외곽선 패스(메인 뷰만)</li>
 <li>파티클 시뮬레이션(메인 뷰 깊이로 충돌)</li>
 <li>게임 UI 빌드·업로드</li>
 <li>ImGui UI 패스, Present</li>
@@ -283,7 +295,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <ul>
 <li>b0 PerFrame — 이름과 달리 뷰마다 다시 올림(업로드 링이라 한 프레임에 여러 번 가능)</li>
 <li>클러스터 업로드 또는 GPU 비닝</li>
-<li>오브젝트 컬링(<code>DrawItems</code>)과 블렌딩 거리 정렬</li>
+<li>오브젝트 컬링(<code>DrawItems</code>)과 블렌딩 거리 정렬, 인스턴싱 배치 나누기(<code>PrepareInstanceRuns</code>)</li>
 <li>씬 패스(디퍼드 또는 포워드), Effects 패스, 파티클 정렬</li>
 <li><code>ApplyHdrEffects</code>, 톤 패스, 캔버스 패스</li>
 <li><code>TemporalState</code>: 지난 viewProj, TAA 지터 위상, 히스토리</li>
@@ -304,12 +316,12 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li>16·17: <code>ApplyHdrEffects</code>가 속도 버퍼를 hdr에 그리고 나머지 후처리를 모두 건너뜀.</li>
 </ul>
 <h3>9-2. 통계 (<code>Renderer::Stats</code>)</h3>
-<p>드로우·삼각형·PSO·셋·메시 전환 수, 컬링 수, 그림자 뷰 수, G-buffer·포워드 불투명 드로우 수, 클러스터 통계, 이번 프레임이 디퍼드였는지·SSAO를 그렸는지가 들어 있습니다. <code>Render</code> 첫머리에서 지우지만 렌더 패스 수와 배리어 수는 <code>EndUIPass</code>가 UI 패스까지 센 값이라 한 프레임 늦게 보입니다. GPU 비닝의 클러스터 통계는 기다리지 않는 리드백이라 몇 프레임(≥ <code>kFrameCount</code>) 전 값입니다.</p>
+<p>드로우·삼각형·PSO·셋·메시 전환 수, 컬링 수, 그림자 뷰 수, G-buffer·포워드 불투명 드로우 수, 클러스터 통계, 이번 프레임이 디퍼드였는지·SSAO를 그렸는지가 들어 있습니다. 2026-12-01부터는 외곽선 드로우 수(<code>outlineDraws</code>), 인스턴싱 배치·항목 수(메인 <code>instancedBatches</code>·<code>instancedItems</code>, 깊이 뷰 <code>instancedDepth*</code>), GPU 컬링 배치·후보·간접 드로우 수(<code>gpuCullBatches</code>·<code>gpuCullCandidates</code>·<code>gpuCullDraws</code>)와 검증 리드백 수(<code>gpuCullVisible</code>·<code>gpuCullExpected</code>, 몇 프레임 전 값)도 있습니다. <code>Render</code> 첫머리에서 지우지만 렌더 패스 수와 배리어 수는 <code>EndUIPass</code>가 UI 패스까지 센 값이라 한 프레임 늦게 보입니다. GPU 비닝의 클러스터 통계는 기다리지 않는 리드백이라 몇 프레임(≥ <code>kFrameCount</code>) 전 값입니다.</p>
 <h3>9-3. 프로파일러 구간</h3>
-<p>CPU 구간은 <code>ProfileScope</code>(QueryPerformanceCounter), GPU 구간은 <code>GpuProfileScope</code>(<code>CommandList::WriteTimestamp</code> 두 개)입니다. GPU 결과는 몇 프레임 늦게 돌아옵니다. D3D12는 같은 프레임 슬롯의 펜스를 기다린 뒤 읽어 <code>kFrameCount</code>(2) 프레임 뒤, D3D11은 쿼리 세트 6개를 돌려 써서 6프레임 뒤에 읽습니다(<code>RHI/D3D11/D3D11Device.h</code>의 <code>kTimestampSets</code> 주석). <code>Core/Profiler.h</code> 머리 주석도 2026-11-27에 이 두 값으로 고쳤습니다(예전에는 "2~3 프레임"). 타임스탬프 슬롯은 <code>kMaxTimestamps = 64</code>라 한 프레임에 GPU 구간 32개까지입니다 <span class="tag chk">계산값</span>(상수는 <code>RHI/GraphicsConfig.h</code>). 넘으면 경고를 한 번 남기고 그 구간을 건너뜁니다(<code>Profiler::BeginGpu</code>). 이때 <code>BeginGpu</code>는 새 구간의 시작·끝 2칸에 더해 이미 열려 있는 구간 수(<code>gpuDepth</code>)만큼 끝 슬롯을 남겨 둡니다. 그래서 바깥 구간의 끝 번호가 64를 넘지 않습니다. GPU 비닝(타일 단계 포함), 디퍼드, SSAO, 파티클, 후처리 네 개, 게임 UI, 미리보기(미리보기에도 UI 명령이 있을 때)를 모두 켠 에디터 프레임은 메인 쪽 20개(<code>Frame</code> 포함), 미리보기 11개, <code>UIPass</code> 1개로 정확히 32개를 씁니다 <span class="tag chk">계산값</span>. 여기에 비까지 있으면 <code>RainOcclusion</code> 1개와 뷰마다 <code>Rain</code> 1개가 더해져 35개가 되고, 기록 순서상 뒤쪽 구간 3개가 빠집니다 <span class="tag chk">계산값</span>. 2026-11-27 전에는 시작 슬롯만 검사해서, 이 경우 이미 열려 있던 <code>PreviewPass</code>·<code>Frame</code>의 끝 번호가 64·65가 되었고, 결과를 읽는 <code>Profiler::BeginFrame</code>이 길이 64인 <code>ticks</code> 배열 밖을 읽었습니다. 비닝 단계 구간(<code>Bin*</code>)은 <code>DispatchClusterBinning</code>의 <code>run</code> 람다가 메인 뷰에서만 남기고, 미리보기는 바깥 <code>PreviewClusterBin</code> 하나입니다.</p>
+<p>CPU 구간은 <code>ProfileScope</code>(QueryPerformanceCounter), GPU 구간은 <code>GpuProfileScope</code>(<code>CommandList::WriteTimestamp</code> 두 개)입니다. GPU 결과는 몇 프레임 늦게 돌아옵니다. D3D12는 같은 프레임 슬롯의 펜스를 기다린 뒤 읽어 <code>kFrameCount</code>(2) 프레임 뒤, D3D11은 쿼리 세트 6개를 돌려 써서 6프레임 뒤에 읽습니다(<code>RHI/D3D11/D3D11Device.h</code>의 <code>kTimestampSets</code> 주석). <code>Core/Profiler.h</code> 머리 주석도 2026-11-27에 이 두 값으로 고쳤습니다(예전에는 "2~3 프레임"). 타임스탬프 슬롯은 <code>kMaxTimestamps = 64</code>라 한 프레임에 GPU 구간 32개까지입니다 <span class="tag chk">계산값</span>(상수는 <code>RHI/GraphicsConfig.h</code>). 넘으면 경고를 한 번 남기고 그 구간을 건너뜁니다(<code>Profiler::BeginGpu</code>). 이때 <code>BeginGpu</code>는 새 구간의 시작·끝 2칸에 더해 이미 열려 있는 구간 수(<code>gpuDepth</code>)만큼 끝 슬롯을 남겨 둡니다. 그래서 바깥 구간의 끝 번호가 64를 넘지 않습니다. GPU 비닝(타일 단계 포함), 디퍼드, SSAO, 파티클, 후처리 네 개, 게임 UI, 미리보기(미리보기에도 UI 명령이 있을 때)를 모두 켠 에디터 프레임은 메인 쪽 20개(<code>Frame</code> 포함), 미리보기 11개, <code>UIPass</code> 1개로 정확히 32개를 씁니다 <span class="tag chk">계산값</span>. 여기에 비까지 있으면 <code>RainOcclusion</code> 1개와 뷰마다 <code>Rain</code> 1개가 더해져 35개가 되고, 기록 순서상 뒤쪽 구간 3개가 빠집니다 <span class="tag chk">계산값</span>. 2026-12-01부터는 GPU 컬링(<code>InstanceCull</code>)과 선택 외곽선(<code>OutlinePass</code>)도 켜졌을 때 메인 쪽에 1개씩 더하므로, 32개를 다 쓰는 프레임에서는 그만큼 뒤쪽 구간이 빠질 것입니다 <span class="tag chk">예상</span>(정확히 몇 개가 빠지는지는 세어 보지 않음). 2026-11-27 전에는 시작 슬롯만 검사해서, 이 경우 이미 열려 있던 <code>PreviewPass</code>·<code>Frame</code>의 끝 번호가 64·65가 되었고, 결과를 읽는 <code>Profiler::BeginFrame</code>이 길이 64인 <code>ticks</code> 배열 밖을 읽었습니다. 비닝 단계 구간(<code>Bin*</code>)은 <code>DispatchClusterBinning</code>의 <code>run</code> 람다가 메인 뷰에서만 남기고, 미리보기는 바깥 <code>PreviewClusterBin</code> 하나입니다.</p>
 <table>
 <tr><th>CPU 구간</th><th>GPU 구간 (중첩은 들여 적음)</th></tr>
-<tr><td><code>Update</code>, <code>GUI</code>, <code>Engine::Render</code> › <code>Renderer::Render</code> › <code>UI Build</code>, <code>Prepare</code>(› <code>BuildClusters</code>), <code>BuildDrawList</code>, <code>ShadowPass</code>, <code>RainOcclusion</code>, <code>MainPass</code>; <code>UIPass</code>, <code>Present</code></td><td><code>Frame</code> › <code>ClusterBin</code>(› <code>BinView</code>, <code>BinTile</code>, <code>BinCount</code>, <code>BinScan</code>, <code>BinFill</code>; 메인 뷰만), <code>ShadowPass</code>, <code>RainOcclusion</code>, <code>MainPass</code>(› <code>GBuffer</code>, <code>Ssao</code>, <code>DeferredLight</code>, <code>ParticleSim</code>, <code>ParticleSort</code>, <code>Rain</code>), <code>TaaPass</code>, <code>MotionBlurPass</code>, <code>BlurPass</code>, <code>BloomPass</code>, <code>TonemapPass</code>, <code>UICanvasPass</code>, <code>PreviewPass</code>(› <code>PreviewClusterBin</code>, 미리보기의 같은 구간들), <code>UIPass</code></td></tr>
+<tr><td><code>Update</code>, <code>GUI</code>, <code>Engine::Render</code> › <code>Renderer::Render</code> › <code>UI Build</code>, <code>Prepare</code>(› <code>BuildClusters</code>), <code>BuildDrawList</code>, <code>InstanceCullBuild</code>, <code>ShadowPass</code>, <code>RainOcclusion</code>, <code>InstanceCull</code>, <code>MainPass</code>; <code>UIPass</code>, <code>Present</code></td><td><code>Frame</code> › <code>ClusterBin</code>(› <code>BinView</code>, <code>BinTile</code>, <code>BinCount</code>, <code>BinScan</code>, <code>BinFill</code>; 메인 뷰만), <code>ShadowPass</code>, <code>RainOcclusion</code>, <code>InstanceCull</code>, <code>MainPass</code>(› <code>GBuffer</code>, <code>Ssao</code>, <code>DeferredLight</code>, <code>ParticleSim</code>, <code>ParticleSort</code>, <code>Rain</code>), <code>TaaPass</code>, <code>MotionBlurPass</code>, <code>BlurPass</code>, <code>BloomPass</code>, <code>TonemapPass</code>, <code>OutlinePass</code>, <code>UICanvasPass</code>, <code>PreviewPass</code>(› <code>PreviewClusterBin</code>, 미리보기의 같은 구간들), <code>UIPass</code></td></tr>
 </table>
 <p>후처리 구간과 <code>TonemapPass</code>는 <code>MainPass</code>가 끝난 뒤 같은 깊이에서 열리는 형제 구간입니다. 디퍼드의 <code>Forward</code> 패스와 Effects 패스(빗줄기·튐의 <code>Rain</code> 말고)에는 따로 GPU 구간이 없어서 <code>MainPass</code>에서 자식 구간을 뺀 나머지로 봐야 합니다.</p>
 </section>
@@ -323,7 +335,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td><code>--screenshot=경로</code></td><td>프레임 N−1의 <code>OnUpdate</code>에서 요청 → 그 프레임 UI 패스 뒤 백버퍼 리드백 → Present 뒤 PNG 저장</td></tr>
 <tr><td><code>--avg-frames=K</code></td><td>종료 전 K 프레임 동안 프로파일러 구간 시간을 이름별로 평균 내 로그에 남김</td></tr>
 <tr><td><code>--frame-dt=초</code></td><td>재생 dt와 모션 블러 보정 dt를 고정(실행 속도와 무관한 결과)</td></tr>
-<tr><td><code>--deferred</code>, <code>--clustered</code>, <code>--cluster-gpu</code>, <code>--ssao</code>, <code>--taa</code>, <code>--taa-jitter</code>, <code>--motion-blur</code>, <code>--ocean-time</code>, <code>--rain-time</code>(비 시간 고정, 젖음은 바로 목표값)</td><td>경로 스위치와 씬 값 덮어쓰기(<code>ApplyRenderPathOptions</code>)</td></tr>
+<tr><td><code>--deferred</code>, <code>--clustered</code>, <code>--cluster-gpu</code>, <code>--ssao</code>, <code>--taa</code>, <code>--taa-jitter</code>, <code>--motion-blur</code>, <code>--ocean-time</code>, <code>--rain-time</code>(비 시간 고정, 젖음은 바로 목표값), <code>--instancing</code>, <code>--gpu-culling</code>, <code>--verify-gpu-culling</code>(GPU 컬링 결과를 리드백해 CPU 컬링 수와 비교, 로그)</td><td>경로 스위치와 씬 값 덮어쓰기(<code>ApplyRenderPathOptions</code>)</td></tr>
 <tr><td><code>--debug-view</code>, <code>--post-stages</code>, <code>--select</code>, <code>--freeze-culling</code></td><td>디버그 뷰, 후처리 단계 썸네일 창, 오브젝트 선택(카메라를 고르면 미리보기 뷰가 생김), 컬링 고정</td></tr>
 </table>
 </section>
@@ -338,6 +350,9 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>프레임 뼈대</td><td><code>Core/Engine.cpp</code> 의 <code>Engine::BeginFrame</code>·<code>Render</code>·<code>EndFrame</code></td><td>카메라 컷, UI 빌드, 렌더러, ImGui 패스, 스크린샷, Present</td></tr>
 <tr><td>렌더러 입구</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::Render</code></td><td>5장의 준비와 7장의 순서 전부</td></tr>
 <tr><td>드로우 목록</td><td><code>Renderer::BuildDrawList</code>, <code>Renderer::DrawItems</code>, <code>DrawMode</code></td><td>목록·정렬 / 패스별 필터·컬링·블렌딩 정렬</td></tr>
+<tr><td>인스턴싱</td><td><code>Renderer::UploadInstanceData</code>, <code>Renderer::PrepareInstanceRuns</code></td><td>t21 오브젝트 행렬, 보이는 항목을 배치로 나누고 인스턴스 스트림을 올림</td></tr>
+<tr><td>GPU 컬링</td><td><code>Graphics/RendererInstanceCull.cpp</code> 의 <code>BuildInstanceCull</code>, <code>DispatchInstanceCull</code>, <code>ReadInstanceCullVerify</code></td><td>메인 뷰 배치·후보, 컴퓨트 컬링, 검증 리드백</td></tr>
+<tr><td>선택 외곽선</td><td><code>Graphics/RendererOutline.cpp</code> 의 <code>RenderOutlinePass</code>, <code>GetOutlinePipeline</code></td><td>스텐실 찍기 → 외곽선</td></tr>
 <tr><td>뷰 씬 패스</td><td><code>Renderer::RenderScenePass</code>, <code>Graphics/RendererDeferred.cpp</code> 의 <code>RenderDeferredScene</code>·<code>UseDeferred</code></td><td>경로 선택, 씬 패스, Effects 패스</td></tr>
 <tr><td>뷰 타깃</td><td><code>Graphics/Renderer.h</code> 의 <code>ViewTarget</code>, <code>Graphics/RendererTargets.cpp</code> 의 <code>CreateViewTarget</code>·<code>DestroyViewTarget</code>·<code>SetSceneTarget</code>·<code>SetPreviewTarget</code>·<code>EnsureGameTarget</code>·<code>BeginUIPass</code>·<code>EndUIPass</code></td><td>4장</td></tr>
 <tr><td>그림자</td><td><code>Graphics/RendererShadow.cpp</code> 의 <code>BuildShadowViews</code>, <code>RenderShadowPass</code>, <code>RenderShadowAtlasPass</code>, <code>DrawDepthView</code></td><td>그림자 뷰 배정과 아틀라스 패스. 깊이 전용 뷰 하나를 그리는 본문(<code>DrawDepthView</code>)은 비 차폐 맵 패스와 같이 씀</td></tr>
@@ -359,7 +374,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <h3>E3. 디버그 뷰 5로 경로 바꾸기 <span class="tag chk">예상</span></h3>
 <p>Render Settings에서 디버그 뷰를 5(UV)로 바꾸면 통계의 디퍼드 표시가 꺼지고 GPU 구간에서 <code>GBuffer</code>·<code>Ssao</code>·<code>DeferredLight</code>가 사라질 것입니다. 1(알베도)로 바꾸면 디퍼드는 남고 <code>TaaPass</code>·<code>MotionBlurPass</code>만 사라집니다(9-1).</p>
 <h3>E4. 통계의 draws와 drawItems <span class="tag chk">예상</span></h3>
-<p><code>Stats::drawItems</code> 주석은 "메인 패스 draws + culled 와 같음"이라고 적지만, <code>m_stats.draws</code>는 <code>DrawItems</code>의 드로우 말고도 하늘(<code>DrawSkybox</code>), 디버그 선, 디퍼드 라이팅, SSAO, 파티클, 모든 후처리·톤 패스(<code>RenderPostPass</code>), 게임 UI 드로우에서 올라갑니다. 미리보기가 켜지면 미리보기 패스 몫도 더해집니다. 그래서 톤 패스 하나만으로도 항등식은 맞지 않습니다. <code>draws + culled</code>와 <code>drawItems</code>의 차이를 보고, 하늘·후처리·미리보기를 하나씩 꺼 가며 차이가 위 목록만큼 줄어드는지 확인합니다.</p>
+<p><code>Stats::drawItems</code>(컬링 전 목록 크기)와 <code>draws + culled</code>는 같지 않습니다(지금 <code>Renderer.h</code> 주석도 그렇게 적음). <code>m_stats.draws</code>는 <code>DrawItems</code>의 드로우 말고도 하늘(<code>DrawSkybox</code>), 디버그 선, 디퍼드 라이팅, SSAO, 파티클, 모든 후처리·톤 패스(<code>RenderPostPass</code>), 게임 UI 드로우에서 올라갑니다. 미리보기가 켜지면 미리보기 패스 몫도 더해집니다. 그래서 톤 패스 하나만으로도 항등식은 맞지 않습니다. 인스턴싱(기본 켬)은 반대쪽으로 어긋나게 합니다. 항목 N개짜리 배치가 드로우 1로 세어지므로 <code>instancedItems − instancedBatches</code>만큼 <code>draws</code>가 적습니다. GPU 컬링을 켜면 메인 뷰 배치의 항목은 CPU 컬링을 거치지 않아 <code>culled</code>에도 들어가지 않고, 배치마다 간접 드로우 1(<code>gpuCullDraws</code>)만 셉니다. 그래서 <code>--instancing=0</code>으로 시작해 <code>draws + culled</code>와 <code>drawItems</code>의 차이를 보고, 하늘·후처리·미리보기를 하나씩 꺼 가며 차이가 위 목록만큼 줄어드는지 확인합니다.</p>
 <h3>E5. 창 크기 바꾸기와 지연 생성 <span class="tag chk">예상</span></h3>
 <p>씬 창 경계를 끌면 프레임마다 <code>SetSceneTarget</code>이 크기를 비교해 뷰를 다시 만들고 로그에 "씬 뷰 텍스처 W×H"가 찍힙니다. 블룸을 켠 상태라면 다시 만든 뒤 첫 프레임에 스크래치가 지연 생성되고, TAA는 히스토리가 새로 생겨 한 프레임 동안 지난 결과 없이 시작합니다.</p>
 </section>
@@ -405,5 +420,62 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 </ul>
 </section>
 </main>
+<script>
+// 노션용 복사: 표를 스타일 없는 HTML 표와 마크다운 표로 바꿔 클립보드에 넣는다.
+(function () {
+  function cellHtml(td) {
+    var c = td.cloneNode(true);
+    c.querySelectorAll('a').forEach(function (a) { a.replaceWith(document.createTextNode(a.textContent)); });
+    c.querySelectorAll('*').forEach(function (e) {
+      if (e.tagName !== 'CODE' && e.tagName !== 'B') e.replaceWith(document.createTextNode(e.textContent));
+      else { while (e.attributes.length) e.removeAttribute(e.attributes[0].name); }
+    });
+    return c.innerHTML.trim();
+  }
+  function cellMd(td) {
+    var out = '';
+    td.childNodes.forEach(function walk(n) {
+      if (n.nodeType === 3) { out += n.textContent; return; }
+      if (n.tagName === 'CODE') { out += '`' + n.textContent + '`'; return; }
+      if (n.tagName === 'B') { out += '**' + n.textContent + '**'; return; }
+      n.childNodes.forEach(walk);
+    });
+    return out.replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|');
+  }
+  // blank: 본문에서 비울 열 번호 목록(머리 행은 그대로).
+  function build(table, blank) {
+    var rows = Array.prototype.slice.call(table.rows);
+    var head = rows[0], body = rows.slice(1);
+    var empty = document.createElement('td');
+    function cells(r) {
+      return Array.prototype.slice.call(r.cells).map(function (c, i) { return r !== head && blank.indexOf(i) >= 0 ? empty : c; });
+    }
+    var html = '<table><thead><tr>' + cells(head).map(function (c) { return '<th>' + cellHtml(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      body.map(function (r) { return '<tr>' + cells(r).map(function (c) { return '<td>' + cellHtml(c) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '</tbody></table>';
+    var mdRow = function (r) { return '| ' + cells(r).map(cellMd).join(' | ') + ' |'; };
+    var md = [mdRow(head), '|' + cells(head).map(function () { return ' --- '; }).join('|') + '|'].concat(body.map(mdRow)).join('\n');
+    return { html: html, md: md };
+  }
+  document.querySelectorAll('[data-copy-table]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var blank = (btn.getAttribute('data-copy-blank') || '').split(',').filter(Boolean).map(Number);
+      var data = build(document.getElementById(btn.getAttribute('data-copy-table')), blank);
+      var onCopy = function (e) {
+        e.clipboardData.setData('text/html', data.html);
+        e.clipboardData.setData('text/plain', data.md);
+        e.preventDefault();
+      };
+      document.addEventListener('copy', onCopy);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) {}
+      document.removeEventListener('copy', onCopy);
+      var label = btn.textContent;
+      btn.textContent = ok ? '복사됨' : '복사 실패';
+      setTimeout(function () { btn.textContent = label; }, 1500);
+    });
+  });
+})();
+</script>
 </body>
 </html>

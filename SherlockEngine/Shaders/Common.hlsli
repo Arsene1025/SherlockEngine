@@ -18,6 +18,7 @@
 //   Temporal.hlsli      Layout_Temporal (t23 깊이, t7 속도, t24 히스토리 + Post.hlsli 의 b4·t13·s6) — 속도 디버그·모션 블러·TAA
 //   Velocity.hlsli      속도 버퍼 값 계산 (셋 선언 없음)
 //   UI.hlsli            게임 UI 셋 (Layout_UICommon·Layout_UITexture). 이 파일을 include 하지 않음
+//   Outline.hlsli       Layout_Outline 의 b4 (선택 외곽선) 와 화면 공간 부풀리기
 // 깊이 → 뷰 z·월드 위치·뷰 위치 복원과 옥타헤드럴 노멀 인코딩은 디퍼드 라이팅·SSAO 가 함께 쓰므로 이 파일에 둠.
 // 셰이더가 include 하는 헤더는 (재귀로) .cso 신선도 검사와 핫리로드 감시 대상 (ShaderCompiler::ListIncludeFiles).
 //

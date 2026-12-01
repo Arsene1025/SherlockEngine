@@ -30,13 +30,16 @@ public:
 	bool IsInRenderPass() const override { return m_inPass; }
 
 	void SetPipelineState(PipelineHandle handle) override;
+	void SetStencilRef(uint8_t ref) override;   // OMSetStencilRef (PSO 와 무관하게 유지됨)
 	void SetResourceSet(uint32_t setIndex, ResourceSetHandle handle) override;
 	void SetVertexBuffer(BufferHandle handle, uint32_t slot = 0, uint32_t offset = 0) override;
 	void SetIndexBuffer(BufferHandle handle, Format indexFormat = Format::R32_UINT) override;
 
 	void DrawIndexed(uint32_t indexCount, uint32_t startIndex = 0, int32_t baseVertex = 0) override;
+	void DrawIndexedInstanced(uint32_t indexCount, uint32_t instanceCount, uint32_t startIndex, int32_t baseVertex, uint32_t startInstance) override;
 	void Draw(uint32_t vertexCount, uint32_t startVertex = 0) override;
 	void DrawInstancedIndirect(BufferHandle args, uint32_t offsetBytes = 0) override;   // ExecuteIndirect(draw 시그니처)
+	void DrawIndexedInstancedIndirect(BufferHandle args, uint32_t offsetBytes = 0) override;   // ExecuteIndirect(draw indexed 시그니처)
 
 	void SetComputePipeline(ComputePipelineHandle handle) override;
 	void SetComputeResourceSet(uint32_t setIndex, ResourceSetHandle handle) override;
@@ -50,6 +53,11 @@ public:
 	void CopyBuffer(BufferHandle dst, BufferHandle src) override;
 
 	void WriteTimestamp(uint32_t slot) override;   // Device 의 쿼리 힙에 위임
+	void BeginEvent(const char* name) override;    // ID3D12GraphicsCommandList::BeginEvent (PIX 의 UTF-16 문자열 형식)
+	void EndEvent() override;
+	void SetEventLog(std::vector<std::string>* log) override { m_eventLog = log; }
+	// 프레임 끝까지 열린 디버그 마커를 닫음 (에러 로그 1회). D3D12Device::EndFrame 이 리스트를 Close 하기 전에 부름.
+	void CloseOpenEvents();
 	const Stats& GetStats() const override { return m_stats; }
 	void ResetStats() override { m_stats = Stats{}; }
 	void SetViewport(const Viewport& viewport) override;
@@ -84,6 +92,7 @@ private:
 	ID3D12GraphicsCommandList* m_list = nullptr;   // 소유권 없음 (Device 의 것)
 	bool m_inPass = false;
 	bool m_passDepthReadOnly = false;   // 이 패스의 깊이가 읽기 전용 DSV 로 바인딩됨
+	uint8_t m_stencilRef = 0;           // 마지막 OMSetStencilRef 값 (리스트 Reset 뒤 0)
 	Stats m_stats;
 
 	PipelineHandle m_currentPipeline;
@@ -100,4 +109,9 @@ private:
 	// 이 패스의 기본 뷰포트 크기
 	uint32_t m_passWidth = 0;
 	uint32_t m_passHeight = 0;
+
+	// 디버그 마커 이름 스택 (짝 검사, 같은 이름의 패스 마커 생략). 리스트가 프레임마다 Reset 되므로 BeginFrame 이 비움.
+	std::vector<std::string> m_eventNames;
+	bool m_passEventOpen = false;   // 이 패스가 마커를 열었는지 (EndRenderPass 가 닫음)
+	std::vector<std::string>* m_eventLog = nullptr;   // SetEventLog (검증용)
 };

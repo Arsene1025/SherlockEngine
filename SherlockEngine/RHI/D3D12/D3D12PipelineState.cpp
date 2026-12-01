@@ -54,8 +54,8 @@ bool D3D12PipelineState::Create(D3D12Device& device, const PipelineStateDesc& de
 		elements[i].Format = D3D12Convert::ToDXGI(a.format);
 		elements[i].InputSlot = a.inputSlot;
 		elements[i].AlignedByteOffset = a.offset;
-		elements[i].InputSlotClass = D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA;
-		elements[i].InstanceDataStepRate = 0;
+		elements[i].InputSlotClass = a.perInstance ? D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA : D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA;
+		elements[i].InstanceDataStepRate = a.perInstance ? 1 : 0;
 	}
 
 	// PSO Desc 의 rtvFormats / dsvFormat / sampleCount 는 D3D11 은 안 쓰지만 D3D12 는 필수라서 여기서 쓰임.

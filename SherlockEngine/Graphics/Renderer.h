@@ -78,6 +78,12 @@ struct RenderSettings
 	bool clusterGpuTiles = true;
 	// 3a: 그림자 타일을 "화면에 보이는 조명" 중 점수 높은 순으로 줌. 끄면 예전처럼 씬 순서대로 앞에서부터. --shadow-priority=1|0.
 	bool shadowPriority = true;
+	// 인스턴싱 (docs/plan/rhi-features-plan.html 3단계): 같은 PSO·재질·메시·범위의 연속 항목을 DrawIndexedInstanced 한 번으로. --instancing=1|0.
+	bool instancing = true;
+	// GPU 컬링 (4단계): 메인 뷰의 인스턴스 배치를 컴퓨트가 컬링하고 간접 드로우로 그림. 인스턴싱이 켜져 있어야 함. --gpu-culling=1|0.
+	bool gpuCulling = false;
+	// GPU 컬링 검증: 간접 인자를 몇 프레임 뒤 CPU 로 읽어 배치마다 CPU 컬링 수와 비교, 로그. --verify-gpu-culling=1.
+	bool verifyGpuCulling = false;
 	// SSAO 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.ssao.enabled), 0 = 끔, 1 = 켬. --ssao= 실행 인자가 씀 (저장하지 않음).
 	int ssaoOverride = -1;
 	// 모션 블러 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.post.motionBlurEnabled), 0 = 끔, 1 = 켬. --motion-blur= (저장하지 않음).
@@ -146,10 +152,25 @@ public:
 		uint32_t meshSwitches = 0;
 		uint32_t renderPasses = 0;
 		uint32_t barriers = 0;
+		uint32_t events = 0;             // 디버그 마커 수 (CommandList::BeginEvent, 렌더 패스 마커 포함). renderPasses 와 같이 지난 프레임 값
 		uint32_t shaderReloads = 0;      // 누적
 		uint32_t shadowViews = 0;        // 이번 프레임에 그린 그림자 뷰(아틀라스 타일) 수
 		uint32_t shadowCulled = 0;       // 그 뷰의 절두체나 지역광 범위 밖이라 그림자 패스에서 건너뛴 (뷰, 드로우) 쌍 수
 		uint32_t culled = 0;             // 카메라 절두체 밖이라 메인·미리보기 패스에서 건너뛴 드로우 수
+		uint32_t outlineDraws = 0;       // 선택 외곽선 패스의 드로우 수 (찍기 + 외곽선, 서브메시 단위)
+		// 인스턴싱. draws·shadowDraws 는 드로우 호출 수라 배치 하나 = 1. 아래는 배치 수와 배치로 그린 항목 수 —
+		// 카메라 뷰(G-buffer·포워드·미리보기)와 깊이 전용 뷰(그림자 타일·캐스케이드·비 차폐 맵)를 따로 셈.
+		uint32_t instancedBatches = 0;
+		uint32_t instancedItems = 0;
+		uint32_t instancedDepthBatches = 0;
+		uint32_t instancedDepthItems = 0;
+		// GPU 컬링 (4단계, 메인 뷰). 배치·후보 수는 이번 프레임, 보인 수는 리드백이라 몇 프레임 전 값 (--verify-gpu-culling 일 때만).
+		// GPU 경로의 항목은 CPU 가 컬링하지 않으므로 culled·instancedItems·triangles 에 들어가지 않음.
+		uint32_t gpuCullBatches = 0;     // 컴퓨트가 컬링한 배치 수 (간접 드로우 하나씩)
+		uint32_t gpuCullCandidates = 0;  // 그 배치에 든 항목 수 (컬링 전)
+		uint32_t gpuCullDraws = 0;       // 간접 드로우 호출 수 (G-buffer·포워드 합. draws 에도 들어감)
+		uint32_t gpuCullVisible = 0;     // 리드백: GPU 가 보인다고 센 수 (InstanceCount 합)
+		uint32_t gpuCullExpected = 0;    // 리드백과 같은 프레임의 CPU 컬링 수
 		uint32_t drawItems = 0;          // 이번 프레임 드로우 목록 크기 (서브메시 단위, 컬링 전). draws·culled 는 미리보기 뷰와 풀스크린·파티클·UI 드로우까지 세므로 draws + culled 와 같지 않음
 		uint32_t particleEmitters = 0;   // 이번 프레임에 시뮬레이션한 이미터 수
 		uint32_t particleCapacity = 0;   // 그 이미터들의 버퍼 원소 합 (용량. 그리는 쿼드는 간접 드로우라 생존 수만큼)
@@ -293,6 +314,9 @@ public:
 		m_previewSourceId = sourceId;
 	}
 	TextureHandle GetPreviewTexture() const { return m_previewView.color; }
+	// 선택 외곽선 (docs/plan/rhi-features-plan.html 2단계). ids = GameObject::GetId, 자식까지 함께 그림. 비우면 외곽선 패스를 열지
+	// 않음. 에디터가 프레임마다 선택을 넘김 (편집 모드만). 메인 뷰에만 그림.
+	void SetOutlineObjects(const std::vector<uint64_t>& ids) { m_outlineIds = ids; }
 	// 이번 프레임에 미리보기를 그릴 수 있는 상태면 그 크기를 돌려줌 (Render 의 previewActive 와 같은 조건). UI 시스템이 미리보기용
 	// 레이아웃을 만들 때 씀.
 	bool GetPreviewSize(uint32_t& width, uint32_t& height) const;
@@ -392,6 +416,8 @@ private:
 		DirectX::XMFLOAT4 highlightRim = {};
 		// 디졸브 (b1 의 dissolveEdge: rgb 경계 빛, a 진행도. 경계 폭은 highlightFlash.w). 자기나 조상의 Dissolve 에서 옴. 없으면 0.
 		DirectX::XMFLOAT4 dissolveEdge = {};
+		// 선택 외곽선 대상 (SetOutlineObjects 의 id 가 자기나 조상). RenderOutlinePass 가 이 오브젝트의 드로우를 다시 그림.
+		bool outlined = false;
 	};
 	// 오브젝트 하나의 "지난 프레임" (GameObject::GetId 로 찾음). 팔레트는 MotionHistory::palettes 안의 위치.
 	struct PrevObject
@@ -434,6 +460,18 @@ private:
 		uint32_t object = 0;              // m_objects 인덱스
 		uint32_t indexStart = 0;          // 서브메시 범위
 		uint32_t indexCount = 0;
+		// 인스턴싱 (3단계): 배치에 넣을 수 있는 항목 — 불투명, 스키닝·바다 아님, 강조·디졸브 없음. 인스턴스 PSO 는 배치가 실제로
+		// 생길 때 GetPipelineFor(…, instanced) 로 얻으므로 키에 필요한 미러 여부를 들고 다님.
+		bool instanceable = false;
+		bool mirrored = false;
+	};
+	// 인스턴싱의 배치 하나: 보이는 항목 목록(m_visibleScratch)의 [first, first + count). count 가 1 이면 일반 드로우,
+	// 2 이상이면 인스턴스 스트림의 [streamStart, streamStart + count) 에 오브젝트 번호가 있음.
+	struct InstanceRun
+	{
+		uint32_t first = 0;
+		uint32_t count = 1;
+		uint32_t streamStart = 0;
 	};
 
 	// 뷰 하나(메인 씬 뷰, 카메라 미리보기)가 그리는 데 필요한 텍스처 묶음. 메인과 미리보기가 같은 함수로
@@ -491,6 +529,14 @@ private:
 		Shader_RainPS,
 		Shader_RainSplashVS,
 		Shader_RainSplashPS,
+		Shader_OutlineVS,           // 선택 외곽선 (docs/plan/rhi-features-plan.html 2단계, Shaders/Outline.hlsli)
+		Shader_OutlineSkinVS,
+		Shader_OutlinePS,
+		Shader_BasicInstancedVS,         // 인스턴싱 (3단계): BasicVS 에 INSTANCED — 행렬을 t21 에서 인스턴스 번호로 읽음
+		Shader_ShadowInstancedVS,
+		Shader_ShadowAlphaInstancedVS,
+		Shader_InstanceCullResetCS,      // GPU 컬링 (4단계, Shaders/InstanceCull.hlsli)
+		Shader_InstanceCullCS,
 		Shader_Count
 	};
 	enum LayoutId : uint32_t
@@ -515,6 +561,8 @@ private:
 		Layout_UICommon,    // b4 UI 상수 + s0 (UI 패스에 하나)
 		Layout_UITexture,   // t0 (텍스처마다 하나)
 		Layout_Rain,        // b8 비 상수 (빗줄기·튐 패스의 셋 1)
+		Layout_Outline,     // b4 외곽선 상수 (외곽선 패스의 셋 2)
+		Layout_InstanceCull,   // GPU 컬링 컴퓨트 { b0, t0, t1, u0, u1 } (4단계)
 		Layout_Count
 	};
 	// 패스 = (VS, PS, 레이아웃 목록). PSO Desc 의 셰이더·bindingLayouts 가 이 표에서 나오고, 바인딩 대조도 패스
@@ -549,6 +597,12 @@ private:
 		Pass_ShadowAlphaSkin,   // ShadowAlphaSkinVS + ShadowAlphaPS
 		Pass_Rain,              // RainVS + RainPS { 프레임, 비, 파티클 깊이 } — 가산, 깊이 테스트만
 		Pass_RainSplash,        // RainSplashVS + RainSplashPS (같은 셋)
+		Pass_Outline,           // OutlineVS + OutlinePS { 프레임, 오브젝트, 외곽선 } — 톤 패스 뒤 출력에, 스텐실로 테두리만 (RendererOutline.cpp)
+		Pass_OutlineSkin,       // OutlineSkinVS + OutlinePS (같은 셋)
+		Pass_MainInstanced,           // 인스턴싱 (3단계): BasicInstancedVS + BasicPS. 셋은 Main 과 같음 (t21 은 오브젝트 셋)
+		Pass_GBufferInstanced,        // BasicInstancedVS + GBufferPS
+		Pass_ShadowInstanced,         // ShadowInstancedVS (PS 없음)
+		Pass_ShadowAlphaInstanced,    // ShadowAlphaInstancedVS + ShadowAlphaPS
 		Pass_Count
 	};
 	// 셋 인덱스 = 그 패스의 PipelineStateDesc::bindingLayouts 인덱스 (CommandList::SetResourceSet 의 첫 인자).
@@ -564,6 +618,7 @@ private:
 	static constexpr uint32_t kSetTemporal = 0;                       // 속도 디버그·모션 블러·TAA { 시간 }
 	static constexpr uint32_t kSetUICommon = 0;                       // 게임 UI { UI 공통, UI 텍스처 }
 	static constexpr uint32_t kSetUITexture = 1;
+	static constexpr uint32_t kSetOutline = 2;                        // 외곽선 { 프레임, 오브젝트, 외곽선 }
 	static constexpr Format kVelocityFormat = Format::R16G16_FLOAT;   // 속도 RT. uv(이번) − uv(지난), Shaders/Velocity.hlsli
 	// 컴퓨트 패스 = (CS, 레이아웃 목록). 그래픽스 패스 표와 따로 둠 — PSO Desc 가 다르고 (ComputePipelineDesc),
 	// 바인딩 대조의 스테이지가 Compute 임.
@@ -582,6 +637,8 @@ private:
 		ComputePass_ClusterCount,
 		ComputePass_ClusterScan,
 		ComputePass_ClusterFill,
+		ComputePass_InstanceCullReset,
+		ComputePass_InstanceCull,
 		ComputePass_Count
 	};
 	static constexpr uint32_t kSetBlurCompute = 0;
@@ -590,6 +647,7 @@ private:
 	static constexpr uint32_t kSetParticleCollide = 1;    // 적분 패스만 { 적분, 충돌 }
 	static constexpr uint32_t kSetParticleSortStep = 1;   // 정렬 패스 { 정렬, 단계 }
 	static constexpr uint32_t kSetClusterBin = 0;         // GPU 클러스터 비닝 { 비닝 } (뷰마다 한 벌)
+	static constexpr uint32_t kSetInstanceCull = 0;       // GPU 컬링 { 컬링 } (리셋·컬링 두 패스)
 	static constexpr uint32_t kMaxParticleViews = 2;      // 알파 이미터의 정렬 결과를 따로 두는 뷰: 0 메인, 1 카메라 미리보기
 	struct ShaderInfo;                                    // 파일·진입점·스테이지·이름
 	struct PassInfo;                                      // 이름·VS·PS·레이아웃 목록
@@ -629,6 +687,17 @@ private:
 	};
 	void DrawDepthView(RHI::CommandList& cmd, const DirectX::XMFLOAT4X4& viewProj, const DirectX::XMFLOAT4& cullSphere, bool perspective, bool occluder,
 					   DepthDrawState& state, uint32_t& draws, uint32_t& culled);
+	// ---- 인스턴싱 (3단계, docs/plan/rhi-features-plan.html) ----
+	// UploadInstanceData: BuildDrawList 뒤 프레임에 한 번 — m_objects 의 행렬을 t21 에, 인스턴스 스트림 용량을 맞춤.
+	// PrepareInstanceRuns: 패스(뷰)마다 보이는 항목 목록을 배치로 나누고 스트림을 올린 뒤 슬롯 1 에 꽂음.
+	void UploadInstanceData();
+	ResourceSetHandle CreateObjectSet(BufferHandle instances);   // Layout_Object { b1, b7, b13, b9, t21 }
+	void PrepareInstanceRuns(RHI::CommandList& cmd);
+	static bool SameInstanceKey(const DrawItem& a, const DrawItem& b)
+	{
+		return a.instanceable && b.instanceable && a.pipeline == b.pipeline && a.gpuMaterial == b.gpuMaterial && a.gpuMesh == b.gpuMesh &&
+			   a.indexStart == b.indexStart && a.indexCount == b.indexCount;
+	}
 	// 뷰 하나의 씬 패스 (메인·미리보기 공통): view.hdr + view.depth 에 불투명 드로우와 스카이박스를 그림.
 	// b0 는 호출 전에 그 카메라로 올려 둘 것. 끝나면 view.hdr 는 ShaderResource 상태.
 	// 패스 두 개: (1) 불투명·하늘·블렌딩 항목 (깊이 씀) (2) 파티클·디버그 선 (깊이 읽기 전용 — 셰이더가 깊이를 SRV 로도
@@ -646,7 +715,17 @@ private:
 		ForwardRest
 	};
 	// camera = 그리는 카메라 (반투명 정렬의 눈 위치), cullCamera = 오브젝트 절두체 컬링 카메라 (보통 같음, 고정 중 메인 뷰는 사본).
-	void DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera& camera, const Camera& cullCamera, DrawMode mode);
+	// gpuCulled: 메인 뷰이고 이번 프레임 GPU 컬링을 디스패치했음 — BuildInstanceCull 의 배치는 CPU 컬링 없이 간접 드로우로 그림.
+	void DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera& camera, const Camera& cullCamera, DrawMode mode, bool gpuCulled = false);
+	// ---- GPU 컬링 (4단계, Graphics/RendererInstanceCull.cpp) ----
+	// BuildInstanceCull: UploadInstanceData 뒤 프레임에 한 번 — 정렬된 전체 목록에서 배치(같은 키 2 개 이상)와 후보를 만들어 올림.
+	// DispatchInstanceCull: 렌더 패스 밖, MainPass 앞 — 리셋 CS → 컬링 CS → 인자는 IndirectArgument, 스트림은 VertexBuffer.
+	// 둘 중 하나라도 못 하면 m_gpuCullThisFrame = false 로 두고 3단계 CPU 경로로 그림.
+	void BuildInstanceCull(const Camera& cullCamera);
+	void DispatchInstanceCull(RHI::CommandList& cmd);
+	void ReadInstanceCullVerify();   // --verify-gpu-culling: kFrameCount 프레임 이상 지난 리드백을 읽어 비교 (기다리지 않음)
+	bool EnsureInstanceCullCapacity(uint32_t candidates, uint32_t batches);
+	void DestroyInstanceCull();
 	// 이 뷰가 오브젝트 컬링에 쓸 카메라: 고정 중이고 objects 항목이 켜져 있으면 메인 뷰(viewIndex 0)만 사본.
 	const Camera& ObjectCullCamera(const Camera& drawCamera, uint32_t viewIndex) const
 	{
@@ -662,7 +741,7 @@ private:
 	void DestroyGBuffer(ViewTarget& view);
 	// 디퍼드 씬 패스: G-buffer 패스 → (SSAO) → 라이팅 패스 → 포워드 패스. RenderScenePass 가 디퍼드일 때 부름.
 	void RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, ViewTarget& view, const Camera& camera, const char* debugName, uint32_t viewIndex);
-	PipelineHandle GetGBufferPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean = false);
+	PipelineHandle GetGBufferPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean = false, bool instanced = false);
 	PipelineHandle GetDeferredLightPipeline();
 
 	// ---- 3a·3b: 조명 컬링·그림자 우선순위·클러스터 (RendererClusters.cpp) ----
@@ -747,6 +826,12 @@ private:
 	void DrawRain(RHI::CommandList& cmd, const ViewTarget& view);
 	PipelineHandle GetRainPipeline(bool splash);
 	void DestroyRainResources();
+
+	// ---- 선택 외곽선 (RendererOutline.cpp, docs/plan/rhi-features-plan.html 2단계) ----
+	// 톤 패스 뒤 출력(output)에 스텐실 두 번 그리기: 찍기(스텐실 = 1) → 부풀린 외곽선(스텐실 ≠ 1 인 곳만). 깊이는 메인 뷰의 D24S8
+	// (스텐실을 쓰므로 쓰기 가능한 DSV). 대상이 없으면 아무것도 안 함.
+	void RenderOutlinePass(RHI::CommandList& cmd, TextureHandle output, uint32_t width, uint32_t height);
+	PipelineHandle GetOutlinePipeline(bool skinned, bool mark);
 	struct GpuEmitter;
 	void DestroyGpuEmitter(GpuEmitter& gpu, bool includeConstants);   // includeConstants = false: 크기 변경 (b8 버퍼는 다시 씀)
 	void DrawSkybox(RHI::CommandList& cmd);                           // 전체 화면 삼각형 하나 (Draw(3), 정점 버퍼 없음)
@@ -931,10 +1016,10 @@ private:
 	// PSO 핸들은 "Desc 를 가르는 몇 비트"를 키로 여기서 한 번 더 캐시함 — 드로우마다 Desc 전체를 복사·해시해
 	// Device 캐시를 찾지 않음. 셰이더 핫리로드(BuildPassDescs)가 비움.
 	// ocean: Gerstner 바다 드로우 (Pass_Ocean·Pass_GBufferOcean 에서 시작, 키 비트 12). 스킨 정점 포맷이면 무시함.
-	PipelineHandle GetPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored = false, bool ocean = false);
+	PipelineHandle GetPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored = false, bool ocean = false, bool instanced = false);
 	// alphaTest: 알파 테스트 변형 (Pass_ShadowAlpha·Pass_ShadowAlphaSkin, 키 비트 10). 컷아웃 재질이나 디졸브 중인 오브젝트.
 	// noBias: 깊이 바이어스 없는 변형 (키 비트 11) — 비 차폐 맵. 그림자의 기울기 바이어스는 위에서 본 경사 지붕을 수십 cm 아래로 밀어냄.
-	PipelineHandle GetShadowPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored = false, bool alphaTest = false, bool noBias = false);
+	PipelineHandle GetShadowPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored = false, bool alphaTest = false, bool noBias = false, bool instanced = false);
 	PipelineHandle GetSkyPipeline();   // 정점 속성 0개, 깊이 LessEqual + 쓰기 끔, 컬링 없음
 	PipelineHandle GetTonemapPipeline();
 	SamplerHandle GetSampler(SamplerPreset preset) const;
@@ -968,7 +1053,7 @@ private:
 	//   Layout_Post      b0, b4, t13, s6, t20 가중치 (모두 PS)
 	//   Layout_BlurCompute b4, t13 입력, u0 출력, t20 가중치 (모두 CS)
 	//   Layout_BlurWeights b4, u0 가중치 버퍼 (모두 CS)
-	//   나머지 (파티클·G-buffer·SSAO·시간·클러스터 비닝·UI) 는 CreateLayouts 에 적음. 모두 Layout_Count = 20 개.
+	//   나머지 (파티클·G-buffer·SSAO·시간·클러스터 비닝·UI) 는 CreateLayouts 에 적음. 모두 Layout_Count = 22 개 (Layout_Outline 은 2단계 외곽선, Layout_InstanceCull 은 4단계 GPU 컬링).
 	BindingLayoutHandle m_layouts[Layout_Count];
 	BindingLayoutDesc m_layoutDescs[Layout_Count];
 	ResourceSetHandle m_frameSet;
@@ -1123,6 +1208,14 @@ private:
 	FrameRain m_frameRain;
 	BufferHandle m_rainCB;                 // b8 Dynamic (RainConstants). 비가 있는 프레임에 한 번
 	ResourceSetHandle m_rainSet;           // Layout_Rain { b8 }
+	// 선택 외곽선
+	std::vector<uint64_t> m_outlineIds;    // SetOutlineObjects (GameObject id)
+	std::vector<uint32_t> m_outlineItems;  // 이번 프레임 외곽선을 그릴 m_drawList 인덱스 (RenderOutlinePass 가 채움, 할당 재사용)
+	BufferHandle m_outlineCB;              // b4 Dynamic (OutlineConstants). 찍기·외곽선 드로우 전에 한 번씩
+	ResourceSetHandle m_outlineSet;        // Layout_Outline { b4 }
+	PipelineHandle m_outlinePipelines[2][2][2];   // [skinned][mark][srgbOutput]. 핫리로드·InvalidatePipelines 때 비움
+	DirectX::XMFLOAT3 m_outlineColor = { 1.0f, 0.42f, 0.03f };   // 선형 주황 (출력이 sRGB 뷰면 약 (255, 173, 49))
+	float m_outlineWidth = 2.0f;           // 픽셀
 	TextureHandle m_rainMap;               // 차폐 맵 (D32, DSV + SRV). 비가 처음 생길 때·해상도가 바뀔 때 만듦
 	uint32_t m_rainMapResolution = 0;
 	TextureHandle m_frameSetRainMap;       // 프레임 셋 t24 에 지금 꽂힌 텍스처 (바뀌면 UpdateFrameSet 이 셋을 다시 만듦)
@@ -1215,6 +1308,45 @@ private:
 	std::unordered_map<const Material*, GpuMaterial> m_gpuMaterials;
 	std::vector<DrawItem> m_drawList;
 	std::vector<const DrawItem*> m_blendedScratch;   // DrawItems 가 뷰마다 거리순으로 다시 정렬하는 블렌딩 항목 (재사용 버퍼)
+	std::vector<const DrawItem*> m_visibleScratch;   // 패스(뷰)마다 컬링을 통과한 불투명 항목 (정렬 순서 유지). 인스턴싱 배치의 입력
+	// 인스턴싱 (3단계)
+	std::vector<InstanceRun> m_instanceRuns;         // PrepareInstanceRuns 의 결과 (m_visibleScratch 를 나눈 것)
+	std::vector<InstanceData> m_instanceData;        // t21 에 올릴 행렬 (m_objects 순서)
+	std::vector<uint32_t> m_instanceStreamData;      // 이번 패스의 인스턴스 스트림 (배치마다 오브젝트 번호)
+	BufferHandle m_instanceBuffer;                   // t21 StructuredBuffer<InstanceData>, Dynamic. 오브젝트 셋에 꽂힘 — 키우면 셋도 다시 만듦
+	uint32_t m_instanceCapacity = 0;
+	BufferHandle m_instanceStream;                   // 슬롯 1 정점 버퍼 (uint, Dynamic). 패스마다 통째로 다시 올림
+	uint32_t m_instanceStreamCapacity = 0;
+	// GPU 컬링 (4단계). 배치는 m_drawList 의 [firstItem, firstItem + itemCount), 스트림 구간은 CullBatch::streamBase 부터 itemCount 칸.
+	struct CullBatchRange
+	{
+		uint32_t firstItem = 0;
+		uint32_t itemCount = 0;
+	};
+	std::vector<CullBatchRange> m_cullRanges;
+	std::vector<int32_t> m_itemCullBatch;            // m_drawList 번호 → 배치 번호 (−1 = CPU 경로)
+	std::vector<CullCandidate> m_cullCandidateData;
+	std::vector<CullBatch> m_cullBatchData;
+	std::vector<uint32_t> m_cullExpectedScratch;     // 검증: 이번 프레임 배치마다 CPU 컬링 수
+	std::vector<uint32_t> m_cullDrawScratch;         // DrawItems 가 이번 패스에 그릴 배치 번호
+	BufferHandle m_cullCB;                           // b0 InstanceCullConstants (Dynamic)
+	BufferHandle m_cullCandidates;                   // t0 (Dynamic)
+	BufferHandle m_cullBatches;                      // t1 (Dynamic)
+	BufferHandle m_cullArgs;                         // u0 Raw | UAV | IndirectArgs (Default) — 배치마다 20 B
+	BufferHandle m_cullStream;                       // u1 Raw | UAV | Vertex (Default, stride 4) — 그리기 때 슬롯 1
+	uint32_t m_cullCandidateCapacity = 0;
+	uint32_t m_cullBatchCapacity = 0;
+	ResourceSetHandle m_cullSet;                     // Layout_InstanceCull. 버퍼를 키우면 다시 만듦
+	bool m_gpuCullThisFrame = false;
+	static constexpr uint32_t kCullReadbackSlots = kFrameCount + 1;
+	BufferHandle m_cullReadback[kCullReadbackSlots]; // Staging, m_cullArgs 와 같은 크기 (키우면 다시 만들고 대기 중인 것은 버림)
+	std::vector<uint32_t> m_cullExpected[kCullReadbackSlots];   // 복사한 프레임의 CPU 컬링 수 (배치마다)
+	uint64_t m_cullCopyFrame[kCullReadbackSlots] = {};
+	bool m_cullPending[kCullReadbackSlots] = {};
+	uint32_t m_cullReadbackCursor = 0;
+	uint64_t m_cullFrame = 0;
+	uint32_t m_cullVerifyFrames = 0;                 // 검증한 프레임 수 / 그중 배치 수가 하나라도 다른 프레임 수
+	uint32_t m_cullVerifyMismatchFrames = 0;
 	std::vector<ObjectData> m_objects;               // 이번 프레임에 그릴 오브젝트 (DrawItem::object 가 가리킴). BuildDrawList 가 채움
 	MotionHistory m_motion[2];                       // 속도 버퍼의 오브젝트 상태. [m_motionCurrent] = 이번 프레임, 나머지 = 지난 프레임
 	uint32_t m_motionCurrent = 0;

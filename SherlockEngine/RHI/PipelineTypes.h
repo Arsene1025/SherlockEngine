@@ -138,6 +138,7 @@ enum class VertexSemantic : uint8_t
 	Tangent,        // TANGENT   탄젠트 (노멀맵)
 	BlendIndices,   // BLENDINDICES  스키닝 조인트 번호 (uint4)
 	BlendWeights,   // BLENDWEIGHT   스키닝 가중치 (float4)
+	Instance,       // INSTANCE      인스턴스 단위 값 (인스턴싱의 오브젝트 번호, uint). perInstance 속성에 씀
 };
 
 enum class ShaderStage : uint8_t
@@ -167,6 +168,30 @@ struct RasterizerDesc
 	bool operator==(const RasterizerDesc&) const = default;
 };
 
+// 스텐실 테스트 결과에 따라 스텐실 값을 어떻게 바꿀지. 참조값(ref)은 PSO 가 아니라 CommandList::SetStencilRef.
+enum class StencilOp : uint8_t
+{
+	Keep,      // 그대로 둠
+	Zero,      // 0
+	Replace,   // 참조값으로 바꿈
+	IncrSat,   // +1 (255 에서 멈춤)
+	DecrSat,   // −1 (0 에서 멈춤)
+	Invert,    // 비트 반전
+	Incr,      // +1 (255 다음은 0)
+	Decr,      // −1 (0 다음은 255)
+};
+
+// 면(앞·뒤) 하나의 스텐실 설정. 테스트: (ref & readMask) func (stencil & readMask). 기본값 = 아무것도 바꾸지 않음.
+struct StencilFaceDesc
+{
+	StencilOp failOp = StencilOp::Keep;        // 스텐실 테스트 실패
+	StencilOp depthFailOp = StencilOp::Keep;   // 스텐실 통과, 깊이 테스트 실패
+	StencilOp passOp = StencilOp::Keep;        // 둘 다 통과
+	CompareFunc func = CompareFunc::Always;    // 스텐실 비교 함수
+
+	bool operator==(const StencilFaceDesc&) const = default;
+};
+
 struct DepthStencilDesc
 {
 	bool depthEnable = true;                     // 깊이 테스트 수행 여부
@@ -175,7 +200,8 @@ struct DepthStencilDesc
 	bool stencilEnable = false;                  // 스텐실 테스트 수행 여부
 	uint8_t stencilReadMask = 0xFF;              // 스텐실 비교 전에 AND 할 마스크
 	uint8_t stencilWriteMask = 0xFF;             // 스텐실 기록 시 바꿀 비트
-	// 스텐실 연산(StencilOp)은 이를 쓰는 단계가 오면 추가함.
+	StencilFaceDesc front;                       // 앞면 (RasterizerDesc::frontCounterClockwise 로 정해짐)
+	StencilFaceDesc back;                        // 뒷면 (컬링을 끈 PSO 에서 뒷면 삼각형)
 
 	bool operator==(const DepthStencilDesc&) const = default;
 };
@@ -213,6 +239,9 @@ struct VertexAttribute
 	Format format = Format::Unknown;                      // 데이터 형식 (float3 = R32G32B32_FLOAT)
 	uint16_t offset = 0;                                  // 정점 구조체 안의 바이트 오프셋 (offsetof)
 	uint8_t inputSlot = 0;                                // 정점 버퍼 슬롯 번호 (버퍼 하나면 0)
+	// true = 정점마다가 아니라 인스턴스마다 한 칸씩 나아감 (step rate 1). DrawIndexedInstanced 의 startInstance 가 더해짐.
+	// D3D11 D3D11_INPUT_PER_INSTANCE_DATA, D3D12 D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA.
+	bool perInstance = false;
 
 	bool operator==(const VertexAttribute&) const = default;
 };

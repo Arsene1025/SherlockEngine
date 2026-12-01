@@ -649,7 +649,8 @@ void Renderer::DrawDepthView(RHI::CommandList& cmd, const XMFLOAT4X4& viewProj, 
 	// 남김 (비 차폐 맵은 near 위의 물체가 어차피 잘리므로 상관없음).
 	const Frustum frustum = Frustum::FromViewProj(XMLoadFloat4x4(&viewProj), !perspective);
 
-	// ④ 드로우 루프
+	// ④ 컬링: 통과한 항목을 정렬 순서 그대로 모음 (인스턴싱 배치의 입력)
+	m_visibleScratch.clear();
 	for (const DrawItem& item : m_drawList)
 	{
 		const PipelineHandle pipeline = occluder ? item.occluderPipeline : item.shadowPipeline;
@@ -674,6 +675,26 @@ void Renderer::DrawDepthView(RHI::CommandList& cmd, const XMFLOAT4X4& viewProj, 
 			++culled;
 			continue;
 		}
+		m_visibleScratch.push_back(&item);
+	}
+
+	// ⑤ 드로우. 같은 키가 이어지면 인스턴스 PSO 로 한 번에 (3단계). 메인 PSO·재질·메시·범위가 같으면 그림자·차폐 PSO 도 같음
+	// (모두 재질·정점 형식·미러·알파 테스트에서 나오고, 알파 테스트를 바꾸는 디졸브는 배치에서 빠짐).
+	PrepareInstanceRuns(cmd);
+	for (const InstanceRun& run : m_instanceRuns)
+	{
+		const DrawItem& item = *m_visibleScratch[run.first];
+		PipelineHandle pipeline = occluder ? item.occluderPipeline : item.shadowPipeline;
+		const bool instanced = run.count > 1;
+		if (instanced)
+		{
+			pipeline = GetShadowPipelineFor(*item.material, VertexFormat::PositionColorNormalTexcoordTangent, item.mirrored, item.shadowAlpha, occluder, true);
+			if (!pipeline.IsValid())
+			{
+				pipeline = occluder ? item.occluderPipeline : item.shadowPipeline;   // 인스턴스 PSO 가 없으면 아래 루프가 하나씩 그림
+			}
+		}
+		const bool asBatch = instanced && pipeline != (occluder ? item.occluderPipeline : item.shadowPipeline);
 
 		if (pipeline != state.pipeline)
 		{
@@ -694,8 +715,22 @@ void Renderer::DrawDepthView(RHI::CommandList& cmd, const XMFLOAT4X4& viewProj, 
 			state.mesh = item.gpuMesh;
 			++m_stats.meshSwitches;
 		}
-		UploadObjectConstants(item.object, false);   // 깊이 전용 뷰는 속도를 쓰지 않음 (b13 업로드 생략)
-		cmd.DrawIndexed(item.indexCount, item.indexStart, 0);
-		++draws;
+		if (asBatch)
+		{
+			// b1 은 첫 오브젝트 것 (알파 테스트 PS 가 읽는 디졸브 칸은 배치에서 모두 0). 행렬은 VS 가 t21 에서.
+			UploadObjectConstants(item.object, false);
+			cmd.DrawIndexedInstanced(item.indexCount, run.count, item.indexStart, 0, run.streamStart);
+			++draws;
+			++m_stats.instancedDepthBatches;
+			m_stats.instancedDepthItems += run.count;
+			continue;
+		}
+		for (uint32_t k = run.first; k < run.first + run.count; ++k)
+		{
+			const DrawItem& single = *m_visibleScratch[k];
+			UploadObjectConstants(single.object, false);   // 깊이 전용 뷰는 속도를 쓰지 않음 (b13 업로드 생략)
+			cmd.DrawIndexed(single.indexCount, single.indexStart, 0);
+			++draws;
+		}
 	}
 }

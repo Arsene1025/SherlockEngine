@@ -257,4 +257,5 @@ void Renderer::EndUIPass()
 	// UI 패스와 마지막 Present 전이까지 센 프레임 전체 값. 패널은 UI 패스 안에서 그려 이 값이 한 프레임 늦게 보임.
 	m_stats.renderPasses = cmd.GetStats().renderPasses;
 	m_stats.barriers = cmd.GetStats().barriers;
+	m_stats.events = cmd.GetStats().events;
 }

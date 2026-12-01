@@ -1,7 +1,7 @@
 // 메시 그리기: 오브젝트 셋 (Layout_Object) 과 정점 입출력.
 // 상수버퍼 배치는 Graphics/ShaderConstants.h 와 바이트 단위로 같아야 함.
 //
-//   b1 PerObject (VS·PS), b7 Skin (스킨 VS), b13 PrevSkin (스킨 VS, 속도 버퍼)
+//   b1 PerObject (VS·PS), b7 Skin (스킨 VS), b13 PrevSkin (스킨 VS, 속도 버퍼), t21 인스턴스 행렬 (INSTANCED VS 변형만)
 #ifndef SHERLOCK_MESH_HLSLI
 #define SHERLOCK_MESH_HLSLI
 
@@ -19,6 +19,45 @@ cbuffer PerObject : register(b1)
     float4 highlightRim;        // rgb = 가장자리 빛 색 × 세기, a = 지수 (C++ 가 0.1 이상으로 자름)
     // 디졸브 (C++ Scene/Dissolve.h, Dissolve.hlsli). 디졸브가 없으면 모두 0.
     float4 dissolveEdge;        // rgb = 경계 빛 색 × 세기, a = 진행도 [0, 1] (0 = 끔)
+}
+
+// t21: 인스턴싱 (docs/plan/rhi-features-plan.html 3단계). INSTANCED 를 정의한 VS 변형(Basic·Shadow·ShadowAlpha Instanced)만 선언하고
+// 읽음. 원소는 오브젝트 하나 (C++ InstanceData, m_objects 순서), 행렬 관례는 b1 과 같음. 번호는 인스턴스 단위 정점 속성 INSTANCE
+// (슬롯 1) — DrawIndexedInstanced 의 startInstance 가 더해진 값이라 배치마다 오프셋을 따로 넘기지 않음.
+#ifdef INSTANCED
+struct InstanceData
+{
+    matrix world;
+    matrix worldInvTranspose;
+    matrix prevWorld;
+};
+StructuredBuffer<InstanceData> instances : register(t21);
+#define INSTANCE_INDEX(input) (input).instanceIndex
+#else
+#define INSTANCE_INDEX(input) 0u
+#endif
+
+// 오브젝트 행렬 셋: 일반 VS 는 b1 에서, 인스턴스 VS 는 t21[인스턴스 번호] 에서. VS 본문은 이 함수 하나로 두 변형을 같이 씀.
+struct ObjectMatrices
+{
+    matrix world;
+    matrix worldInvTranspose;
+    matrix prevWorld;
+};
+ObjectMatrices LoadObjectMatrices(uint instanceIndex)
+{
+    ObjectMatrices m;
+#ifdef INSTANCED
+    const InstanceData d = instances[instanceIndex];
+    m.world = d.world;
+    m.worldInvTranspose = d.worldInvTranspose;
+    m.prevWorld = d.prevWorld;
+#else
+    m.world = world;
+    m.worldInvTranspose = worldInvTranspose;
+    m.prevWorld = prevWorld;
+#endif
+    return m;
 }
 
 // b7: 스키닝 조인트 행렬 팔레트. 스킨 VS(BasicSkinVertexShader, ShadowSkinVertexShader)만 읽음. (16384바이트)
@@ -60,6 +99,9 @@ struct VSInput
     float3 normal : NORMAL0;
     float2 uv : TEXCOORD0;
     float4 tangent : TANGENT0;   // xyz = u 증가 방향, w = 손잡이. B = cross(N, T) * w
+#ifdef INSTANCED
+    uint instanceIndex : INSTANCE;   // 슬롯 1, 인스턴스마다 (t21 의 번호)
+#endif
 };
 
 struct VSOutput

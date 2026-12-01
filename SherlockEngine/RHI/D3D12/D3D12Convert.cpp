@@ -163,6 +163,7 @@ namespace D3D12Convert
 		case ResourceState::Present:          return D3D12_RESOURCE_STATE_PRESENT;
 		case ResourceState::UnorderedAccess:  return D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 		case ResourceState::IndirectArgument: return D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT;
+		case ResourceState::VertexBuffer:     return D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
 		// 읽기 상태끼리는 OR 로 합칠 수 있음 — 읽기 전용 DSV 와 SRV(PS·CS) 를 전이 없이 함께 씀.
 		// DENY_SHADER_RESOURCE 깊이(SRV 없음)는 셰이더 비트를 빼야 함 — D3D12CommandList::Barrier 가 처리.
 		case ResourceState::DepthRead: return D3D12_RESOURCE_STATE_DEPTH_READ | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
@@ -181,6 +182,7 @@ namespace D3D12Convert
 		case VertexSemantic::Tangent:      return "TANGENT";
 		case VertexSemantic::BlendIndices: return "BLENDINDICES";
 		case VertexSemantic::BlendWeights: return "BLENDWEIGHT";
+		case VertexSemantic::Instance:     return "INSTANCE";
 		default:                           return "POSITION";
 		}
 	}
@@ -211,11 +213,33 @@ namespace D3D12Convert
 		dd.StencilEnable = desc.stencilEnable;
 		dd.StencilReadMask = desc.stencilReadMask;
 		dd.StencilWriteMask = desc.stencilWriteMask;
-		const D3D12_DEPTH_STENCILOP_DESC defaultOp = {
-			D3D12_STENCIL_OP_KEEP, D3D12_STENCIL_OP_KEEP, D3D12_STENCIL_OP_KEEP, D3D12_COMPARISON_FUNC_ALWAYS
+		// 면별 연산. Desc 기본값(KEEP / KEEP / KEEP / ALWAYS)은 예전에 여기서 채우던 값과 같음.
+		const auto toOp = [](StencilOp op)
+		{
+			switch (op)
+			{
+			case StencilOp::Keep:    return D3D12_STENCIL_OP_KEEP;
+			case StencilOp::Zero:    return D3D12_STENCIL_OP_ZERO;
+			case StencilOp::Replace: return D3D12_STENCIL_OP_REPLACE;
+			case StencilOp::IncrSat: return D3D12_STENCIL_OP_INCR_SAT;
+			case StencilOp::DecrSat: return D3D12_STENCIL_OP_DECR_SAT;
+			case StencilOp::Invert:  return D3D12_STENCIL_OP_INVERT;
+			case StencilOp::Incr:    return D3D12_STENCIL_OP_INCR;
+			case StencilOp::Decr:    return D3D12_STENCIL_OP_DECR;
+			}
+			return D3D12_STENCIL_OP_KEEP;
 		};
-		dd.FrontFace = defaultOp;
-		dd.BackFace = defaultOp;
+		const auto toFace = [&](const StencilFaceDesc& face)
+		{
+			D3D12_DEPTH_STENCILOP_DESC op = {};
+			op.StencilFailOp = toOp(face.failOp);
+			op.StencilDepthFailOp = toOp(face.depthFailOp);
+			op.StencilPassOp = toOp(face.passOp);
+			op.StencilFunc = ToD3D12(face.func);
+			return op;
+		};
+		dd.FrontFace = toFace(desc.front);
+		dd.BackFace = toFace(desc.back);
 		return dd;
 	}
 

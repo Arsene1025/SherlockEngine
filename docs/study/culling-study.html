@@ -355,7 +355,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>Lights 고정을 켰는데 빛이 안 꺼짐</td><td>클러스터드를 끈 <code>ShadeAllLights</code> 경로는 경계 구를 보지 않음</td><td>정답 비교용 경로라 게이트를 넣지 않음 (<a href="../plan/freeze-culling-camera-plan.html#d-table">결정 표</a>)</td></tr>
 <tr><td><code>drawItems</code> 와 <code>draws + culled</code> 가 안 맞음</td><td><code>draws</code> 에 패스 드로우가 섞이고 <code>culled</code> 에 미리보기가 섞임</td><td>7장</td></tr>
 </table>
-<div class="box"><b>대안을 고르는 기준.</b> 지금 씬 규모(오브젝트 수백 개, 그림자 뷰 20 개 이하)에서는 선형 구 검사가 단순하고 빠르며, 결정적이라 스크린샷 비교에 유리합니다. 오브젝트가 수천~수만 개가 되면 BVH나 격자로 검사 횟수를 줄이고, 실내처럼 가림이 많은 씬이면 Hi-Z 가림 컬링, 큰 메시가 많으면 메시렛 단위 GPU 컬링(간접 드로우)이 다음 후보입니다. 간접 드로우 쪽 기반은 <a href="gpu-particles-study.html">GPU 파티클 학습</a>의 인자 버퍼와 같습니다.</div>
+<div class="box"><b>대안을 고르는 기준.</b> 지금 씬 규모(오브젝트 수백 개, 그림자 뷰 20 개 이하)에서는 선형 구 검사가 단순하고 빠르며, 결정적이라 스크린샷 비교에 유리합니다. 오브젝트가 수천~수만 개가 되면 BVH나 격자로 검사 횟수를 줄이고, 실내처럼 가림이 많은 씬이면 Hi-Z 가림 컬링, 큰 메시가 많으면 메시렛 단위 GPU 컬링(간접 드로우)이 다음 후보입니다. 간접 드로우 쪽 기반은 <a href="gpu-particles-study.html">GPU 파티클 학습</a>의 인자 버퍼와 같습니다. 오브젝트 단위 GPU 컬링(인스턴스 배치의 절두체 검사를 컴퓨트로 옮기고 <code>DrawIndexedInstancedIndirect</code> 로 그림)은 2026-12-01 에 들어왔습니다(<a href="gpu-culling-study.html">GPU 컬링</a>, 기본 꺼짐).</div>
 </section>
 
 <section id="study">

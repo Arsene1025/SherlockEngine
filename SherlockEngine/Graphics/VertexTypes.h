@@ -78,6 +78,18 @@ consteval VertexLayoutDesc MakeVertexLayoutPCNTTSkin()
 }
 
 inline constexpr VertexLayoutDesc kVertexLayoutPCNTTSkin = MakeVertexLayoutPCNTTSkin();
+
+// 인스턴싱 (docs/plan/rhi-features-plan.html 3단계): PCNTT 속성 5개 + 슬롯 1 의 인스턴스 단위 오브젝트 번호 (uint, INSTANCE).
+// 슬롯 1 버퍼(인스턴스 스트림)의 stride 는 그 버퍼 Desc 의 stride (4) 를 씀 — 레이아웃의 stride 는 슬롯 0 의 것.
+consteval VertexLayoutDesc MakeVertexLayoutPCNTTInstanced()
+{
+	VertexLayoutDesc layout = MakeVertexLayoutPCNTT();
+	layout.attributes[5] = { .semantic = VertexSemantic::Instance, .format = Format::R32_UINT, .offset = 0, .inputSlot = 1, .perInstance = true };
+	layout.attributeCount = 6;
+	return layout;
+}
+
+inline constexpr VertexLayoutDesc kVertexLayoutPCNTTInstanced = MakeVertexLayoutPCNTTInstanced();
 static_assert(kVertexLayoutPCNTTSkin.stride == sizeof(VERTEX) + sizeof(VertexSkin), "스키닝 정점은 VERTEX 바로 뒤에 VertexSkin 이 붙음");
 
 static_assert(kVertexLayoutPCNTT.stride == sizeof(VERTEX), "VertexPCNTT 레이아웃의 stride 가 정점 구조체 크기와 다름");

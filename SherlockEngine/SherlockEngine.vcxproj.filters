@@ -215,6 +215,9 @@
     <ClCompile Include="Graphics\RendererRain.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\RendererOutline.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="Graphics\RendererOcean.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
@@ -225,6 +228,9 @@
       <Filter>Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Graphics\RendererClusters.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\RendererInstanceCull.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Graphics\RendererClusterBin.cpp">
@@ -688,6 +694,30 @@
     <FxCompile Include="Shaders\RainSplashPixelShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Shaders\OutlineVertexShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\OutlineSkinVertexShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\OutlinePixelShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\BasicInstancedVertexShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\ShadowInstancedVertexShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\ShadowAlphaInstancedVertexShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\InstanceCullResetComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\InstanceCullComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
     <FxCompile Include="Shaders\ParticleVertexShader.hlsl">
       <Filter>Shaders\Particle</Filter>
     </FxCompile>
@@ -732,6 +762,9 @@
     <None Include="Shaders\Clusters.hlsli">
       <Filter>Shaders</Filter>
     </None>
+    <None Include="Shaders\InstanceCull.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
     <None Include="Shaders\ClusterBin.hlsli">
       <Filter>Shaders</Filter>
     </None>
@@ -772,6 +805,9 @@
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\Rain.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\Outline.hlsli">
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\Particle.hlsli">

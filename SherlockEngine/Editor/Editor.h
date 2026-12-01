@@ -258,6 +258,7 @@ private:
 	uint32_t m_sceneWidth = 0;
 	uint32_t m_sceneHeight = 0;
 	int m_selected = -1;
+	std::vector<uint64_t> m_outlineIds;   // 선택 외곽선으로 넘기는 id (프레임마다 다시 채움, 할당 재사용)
 	int m_selectedPrev = -2;   // 지난 프레임 끝의 m_selected. -2 = "밖에서 바꿨으니 인덱스에서 ID 를 다시 구하라"
 	uint64_t m_selectedId = 0;
 	void SyncSelection(Scene& scene);

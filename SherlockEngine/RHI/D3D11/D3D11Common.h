@@ -8,6 +8,7 @@
 // 어디까지인가"에 폴더 경계 하나로 답하기 위함.
 
 #include <d3d11.h>
+#include <d3d11_1.h>   // ID3DUserDefinedAnnotation (디버그 마커)
 #include <dxgi.h>
 #include <dxgi1_5.h>   // IDXGIFactory2(CreateSwapChainForHwnd), IDXGIFactory5(ALLOW_TEARING 확인)
 #include <d3dcompiler.h>

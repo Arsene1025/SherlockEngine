@@ -30,6 +30,7 @@
 //   --cluster-gpu=1|0     클러스터 비닝을 컴퓨트로 (1 = 기본). 0 이면 CPU 비닝 — 결과가 같은지 비교용. 게임 exe 도 같은 인자
 //   --cluster-tiles=1|0   GPU 비닝의 타일 단계 (1 = 기본, 2단계 비닝). 0 이면 상자마다 조명 전체 (1단계) — 비용 비교용
 //   --avg-frames=N        종료 직전 N 프레임의 구간 시간(cpu:·gpu:) 평균을 "구간 평균 ms" 줄로 남김 (측정용)
+//   --log-markers=1       종료 직전 한 프레임의 디버그 마커 트리를 "marker|" 줄로 남김 (RenderDoc 없이 이벤트 트리 확인)
 //   --shadow-priority=1|0 그림자 타일을 화면 기여도 순으로 (1 = 기본). 0 이면 조명 번호 순 (예전 방식)
 //   --ssao=1|0            씬 파일의 SSAO 켜짐 값을 덮어씀 (없으면 씬 값). 디퍼드 프레임에서만 효과가 있음
 //   --freeze-culling=N    N 프레임째 에디터 카메라로 컬링 고정 (Renderer::SetCullFreeze). --cam-look 은 N+1 프레임째
@@ -40,6 +41,7 @@ struct EditorAutomation
 	bool active = false;
 	uint64_t exitAfter = 0;
 	uint32_t avgFrames = 0;   // --avg-frames=N. 종료 직전 N 프레임의 Profiler 구간 시간 평균을 따로 로그 (한 프레임 샘플은 흔들림)
+	bool logMarkers = false;  // --log-markers=1. 종료 직전 한 프레임의 디버그 마커 트리를 로그 (캡처 도구 없이 이벤트 트리 확인)
 	bool pick = false;
 	float pickU = 0.5f, pickV = 0.5f;
 	std::string selectName;   // --select=<오브젝트 이름>. 이름이 같은 첫 오브젝트를 선택함 (카메라 미리보기 검증 등)

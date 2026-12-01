@@ -20,7 +20,9 @@ class PipelineState
 {
 public:
 	bool Create(D3D11Device& device, const PipelineStateDesc& desc);
-	void Bind(ID3D11DeviceContext* context) const;
+	// stencilRef: 커맨드 리스트가 기억하는 현재 스텐실 참조값 (D3D11 은 깊이·스텐실 상태와 같은 호출로 넘김).
+	void Bind(ID3D11DeviceContext* context, uint8_t stencilRef) const;
+	ID3D11DepthStencilState* GetDepthStencilState() const { return m_depthStencilState.Get(); }
 
 	const PipelineStateDesc& GetDesc() const { return m_desc; }
 

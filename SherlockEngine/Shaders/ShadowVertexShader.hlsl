@@ -7,10 +7,13 @@
 struct ShadowVSInput
 {
     float3 position : POSITION;
+#ifdef INSTANCED
+    uint instanceIndex : INSTANCE;   // 인스턴스 변형 (ShadowInstancedVertexShader): t21 의 번호
+#endif
 };
 
 float4 VS_Shadow(ShadowVSInput input) : SV_POSITION
 {
-    const float4 worldPosition = mul(float4(input.position, 1.0f), world);
+    const float4 worldPosition = mul(float4(input.position, 1.0f), LoadObjectMatrices(INSTANCE_INDEX(input)).world);
     return mul(worldPosition, shadowViewProj);   // b5: 지금 그리는 그림자 뷰
 }

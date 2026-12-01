@@ -97,6 +97,13 @@ namespace
 		h = HashCombine(h, d.stencilEnable);
 		h = HashCombine(h, d.stencilReadMask);
 		h = HashCombine(h, d.stencilWriteMask);
+		for (const StencilFaceDesc* face : { &d.front, &d.back })
+		{
+			h = HashCombine(h, static_cast<uint8_t>(face->failOp));
+			h = HashCombine(h, static_cast<uint8_t>(face->depthFailOp));
+			h = HashCombine(h, static_cast<uint8_t>(face->passOp));
+			h = HashCombine(h, static_cast<uint8_t>(face->func));
+		}
 		return h;
 	}
 
@@ -149,6 +156,7 @@ uint64_t PipelineStateDesc::Hash() const
 		h = HashCombine(h, static_cast<uint8_t>(a.format));
 		h = HashCombine(h, a.offset);
 		h = HashCombine(h, a.inputSlot);
+		h = HashCombine(h, a.perInstance);
 	}
 
 	h = HashRasterizer(h, rasterizer);

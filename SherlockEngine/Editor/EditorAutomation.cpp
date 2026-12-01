@@ -46,6 +46,7 @@ void EditorApp::ParseAutomation()
 	m_auto.active = true;
 	m_auto.exitAfter = static_cast<uint64_t>(_wtoi64(exitAfter.c_str()));
 	m_auto.avgFrames = static_cast<uint32_t>(_wtoi(GetCommandLineOption(L"avg-frames").c_str()));
+	m_auto.logMarkers = GetCommandLineOption(L"log-markers") == L"1";
 	m_auto.selectName = Log::ToUtf8(GetCommandLineOption(L"select").c_str());
 	const std::wstring pick = GetCommandLineOption(L"pick");
 	if (!pick.empty())
@@ -850,6 +851,22 @@ void EditorApp::RunAutomation()
 	{
 		engine.RequestScreenshot(a.screenshotPath);
 	});
+	// --log-markers: 종료 두 프레임 전 프레임의 렌더링 동안 열린 마커를 모아 다음 프레임에 로그 (깊이만큼 들여씀).
+	static std::vector<std::string> markerLog;
+	at(a.exitAfter - 2, a.logMarkers && a.exitAfter > 2, [&]
+	{
+		markerLog.clear();
+		engine.GetDevice().GetCommandList().SetEventLog(&markerLog);
+	});
+	at(a.exitAfter - 1, a.logMarkers && a.exitAfter > 2, [&]
+	{
+		engine.GetDevice().GetCommandList().SetEventLog(nullptr);
+		Log::Info("자동 검증: 디버그 마커 트리 (%zu 개)", markerLog.size());
+		for (const std::string& line : markerLog)
+		{
+			Log::Info("  marker| %s", line.c_str());
+		}
+	});
 	// --avg-frames: 종료 전 N 프레임 동안 구간 시간을 이름별로 더함 (CPU 샘플은 지난 프레임, GPU 는 몇 프레임 전 결과). 처음 본 순서를 유지함.
 	static std::vector<std::pair<std::string, std::pair<double, uint32_t>>> averages;
 	if (a.avgFrames > 0 && frame < a.exitAfter && frame + a.avgFrames >= a.exitAfter)
@@ -880,7 +897,7 @@ void EditorApp::RunAutomation()
 	{
 		// 렌더 경로 통계 (디퍼드·클러스터드·SSAO 검증용 — docs/plan/deferred-clustered-ssao-record.html 의 검증 절).
 		const Renderer::Stats& s = engine.GetRenderer().GetStats();
-		Log::Info("자동 검증: 렌더 통계 path=%s ssao=%d draws=%u culled=%u gbuffer=%u forwardOpaque=%u lightsVisible=%u lightsCulled=%u clusterRefs=%u clusterMax=%u overflow=%u clusterGpu=%d tileRefs=%u tileMax=%u shadowViews=%u offscreenShadowViews=%u skippedShadowLights=%u", s.deferredPath ? "deferred" : "forward", s.ssao ? 1 : 0, s.draws, s.culled, s.gbufferDraws, s.forwardOpaqueDraws, s.lightsVisible, s.lightsCulled, s.clusterLightRefs, s.clusterMaxLights, s.clusterOverflow, s.clusterGpu ? 1 : 0, s.clusterTileRefs, s.clusterTileMaxLights, s.shadowViews, s.shadowViewsOffscreen, engine.GetRenderer().GetSkippedShadowLights());
+		Log::Info("자동 검증: 렌더 통계 path=%s ssao=%d passes=%u markers=%u draws=%u outline=%u instancedBatches=%u instancedItems=%u instancedDepthBatches=%u instancedDepthItems=%u gpuCullBatches=%u gpuCullCandidates=%u gpuCullDraws=%u gpuCullVisible=%u gpuCullExpected=%u culled=%u gbuffer=%u forwardOpaque=%u lightsVisible=%u lightsCulled=%u clusterRefs=%u clusterMax=%u overflow=%u clusterGpu=%d tileRefs=%u tileMax=%u shadowViews=%u offscreenShadowViews=%u skippedShadowLights=%u", s.deferredPath ? "deferred" : "forward", s.ssao ? 1 : 0, s.renderPasses, s.events, s.draws, s.outlineDraws, s.instancedBatches, s.instancedItems, s.instancedDepthBatches, s.instancedDepthItems, s.gpuCullBatches, s.gpuCullCandidates, s.gpuCullDraws, s.gpuCullVisible, s.gpuCullExpected, s.culled, s.gbufferDraws, s.forwardOpaqueDraws, s.lightsVisible, s.lightsCulled, s.clusterLightRefs, s.clusterMaxLights, s.clusterOverflow, s.clusterGpu ? 1 : 0, s.clusterTileRefs, s.clusterTileMaxLights, s.shadowViews, s.shadowViewsOffscreen, engine.GetRenderer().GetSkippedShadowLights());
 		std::string timings;
 		for (const Profiler::CpuSample& sample : Profiler::GetCpuSamples())
 		{

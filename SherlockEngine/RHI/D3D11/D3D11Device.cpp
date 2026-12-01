@@ -46,6 +46,7 @@ void D3D11Device::ReleaseDevice()
 		m_context->ClearState();
 		m_context->Flush();
 	}
+	m_commandList.Release();   // 커맨드 리스트가 쥔 COM 참조 (주석 인터페이스 = 컨텍스트, 마지막 깊이·스텐실 상태) — 아래 보고 전에 놓음
 
 	// 장치가 만든 객체를 먼저 해제함. 장치보다 오래 살아 있으면 Live Object 경고가 발생함.
 	m_pipelines.Clear();
@@ -218,6 +219,7 @@ void D3D11Device::EndFrame()
 		ErrorOnce(warned, "EndFrame : 렌더 패스가 열린 채 Present. EndRenderPass 를 빠뜨렸다.");
 		m_commandList.EndRenderPass();
 	}
+	m_commandList.CloseOpenEvents();   // 열린 디버그 마커가 남았으면 에러 로그 후 닫음 (D3D12 는 Close 전에 닫아야 함 — 같게 맞춤)
 	if (m_readbackRequested)
 	{
 		ReadBackBuffer();   // Present 전에 읽음 (flip 모델은 Present 후 백버퍼 내용을 버림)

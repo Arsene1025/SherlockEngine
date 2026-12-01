@@ -72,6 +72,9 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	flag(L"cluster-gpu", settings.clusterGpu);                 // 클러스터 비닝을 컴퓨트로 (docs/plan/gpu-cluster-binning-record.html)
 	flag(L"cluster-tiles", settings.clusterGpuTiles);          // GPU 비닝의 타일 단계 (0 = 1단계 비닝, 비교 측정용)
 	flag(L"shadow-priority", settings.shadowPriority);         // 그림자 타일 우선순위 (3a)
+	flag(L"instancing", settings.instancing);                  // 인스턴싱 (docs/plan/rhi-features-plan.html 3단계, 0 = 비교 측정용)
+	flag(L"gpu-culling", settings.gpuCulling);                 // GPU 컬링 (4단계, 메인 뷰 인스턴스 배치를 컴퓨트로 컬링 + 간접 드로우)
+	flag(L"verify-gpu-culling", settings.verifyGpuCulling);    // GPU 컬링 결과를 리드백해 CPU 컬링 수와 비교 (로그)
 	const std::wstring ssao = GetCommandLineOption(L"ssao");   // SSAO (5단계) — 씬 값 덮어쓰기
 	if (!ssao.empty())
 	{

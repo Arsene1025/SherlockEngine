@@ -574,6 +574,16 @@ void Editor::DrawSceneView(Engine& engine, const Callbacks& callbacks)
 	{
 		DrawWorldCanvasOutlines(engine);
 	}
+	// 선택 외곽선 (Renderer::RenderOutlinePass, 스텐실 두 번 그리기). 편집 중에만 — 고른 오브젝트와 그 자식을 다음 Render 가 그림.
+	{
+		const auto& objects = engine.GetScene().GetObjects();
+		m_outlineIds.clear();
+		if (editing && m_selected >= 0 && m_selected < static_cast<int>(objects.size()))
+		{
+			m_outlineIds.push_back(objects[m_selected]->GetId());
+		}
+		renderer.SetOutlineObjects(m_outlineIds);
+	}
 
 	// 재생 중 표시 — 언리얼 PIE 처럼 씬 뷰에 테두리를 그림 (재생 초록, 일시정지 노랑)
 	if (playState != PlayState::Editing)

@@ -104,6 +104,7 @@ public:
 	D3D12DescriptorHeap& GetSamplerHeap() { return m_samplerHeap; }
 	// ExecuteIndirect 용 커맨드 시그니처. 만들지 못했으면 nullptr (*Indirect 가 에러 로그 후 무시함).
 	ID3D12CommandSignature* GetDrawIndirectSignature() const { return m_drawIndirectSignature.Get(); }
+	ID3D12CommandSignature* GetDrawIndexedIndirectSignature() const { return m_drawIndexedIndirectSignature.Get(); }
 	ID3D12CommandSignature* GetDispatchIndirectSignature() const { return m_dispatchIndirectSignature.Get(); }
 
 	// 뷰는 처음 요청될 때 만듦.
@@ -234,6 +235,7 @@ private:
 	bool CreateTimestampResources();
 	// 간접 드로우·Dispatch 의 커맨드 시그니처 (인자 하나짜리, 루트 인자를 바꾸지 않음). 장치 초기화 때 한 번 만듦.
 	ComPtr<ID3D12CommandSignature> m_drawIndirectSignature;
+	ComPtr<ID3D12CommandSignature> m_drawIndexedIndirectSignature;   // 4단계 GPU 컬링 (D3D12_DRAW_INDEXED_ARGUMENTS 20 B)
 	ComPtr<ID3D12CommandSignature> m_dispatchIndirectSignature;
 	void CreateIndirectSignatures();
 	// 백버퍼 리드백. EndFrame 이 Close 전에 복사를 기록하고, 실행 뒤 GPU 를 기다려 읽음.

@@ -673,7 +673,7 @@ h2,h3,.decision,.phase,tr[id],.part{scroll-margin-top:16px}
 <div class="tbl"><table>
 <thead><tr><th>프로젝트</th><th>종류와 산출물</th><th>컴파일하는 것</th></tr></thead>
 <tbody>
-<tr><td class="mono">SherlockEngine</td><td><code>DynamicLibrary</code><span class="sub">x64\&lt;구성&gt;\SherlockEngine.dll + 가져오기 라이브러리 .lib</span></td><td><code>Core/</code>, <code>RHI/</code>(두 백엔드와 <code>DXBC/</code> 포함), <code>Graphics/</code>, <code>Scene/</code>, <code>Scene/</code>, 그리고 <code>App/</code> 전부(<code>AppBase</code>·<code>GameApp</code>, 에디터의 <code>EditorApp</code>·<code>Editor</code>·<code>ContentBrowser</code>·<code>ScriptCreator</code>·<code>GameBuilder</code>·<code>DebugUI</code>·<code>ProjectLauncher</code>·<code>ProjectGenerator</code>, 진입점 함수 <code>EntryPoints</code>). <code>SHERLOCK_ENGINE_EXPORTS</code> 를 정의합니다. 셰이더 46개(2026-11-26 기준)의 <code>FxCompile</code> 과 <code>Shaders\</code>·<code>Assets\</code> 복사 타깃도 이 프로젝트에 있습니다.</td></tr>
+<tr><td class="mono">SherlockEngine</td><td><code>DynamicLibrary</code><span class="sub">x64\&lt;구성&gt;\SherlockEngine.dll + 가져오기 라이브러리 .lib</span></td><td><code>Core/</code>, <code>RHI/</code>(두 백엔드와 <code>DXBC/</code> 포함), <code>Graphics/</code>, <code>Scene/</code>, <code>Scene/</code>, 그리고 <code>App/</code> 전부(<code>AppBase</code>·<code>GameApp</code>, 에디터의 <code>EditorApp</code>·<code>Editor</code>·<code>ContentBrowser</code>·<code>ScriptCreator</code>·<code>GameBuilder</code>·<code>DebugUI</code>·<code>ProjectLauncher</code>·<code>ProjectGenerator</code>, 진입점 함수 <code>EntryPoints</code>). <code>SHERLOCK_ENGINE_EXPORTS</code> 를 정의합니다. 셰이더 54개(2026-12-01 기준)의 <code>FxCompile</code> 과 <code>Shaders\</code>·<code>Assets\</code> 복사 타깃도 이 프로젝트에 있습니다.</td></tr>
 <tr><td class="mono">SherlockEditor</td><td><code>Application</code><span class="sub">SherlockEditor.exe</span></td><td><code>SherlockEditor/EditorMain.cpp</code> 하나. <code>wWinMain</code> 이 엔진 DLL 의 <code>RunEditor()</code> 를 부릅니다.</td></tr>
 <tr><td class="mono">SherlockGame</td><td><code>Application</code><span class="sub">SherlockGame.exe</span></td><td><code>SherlockGame/GameMain.cpp</code> 하나. <code>wWinMain</code> 이 <code>RunGame()</code> 을 부르고, <code>GameApp</code> 은 엔진 DLL 안에 있습니다.</td></tr>
 <tr><td class="mono">SampleScripts</td><td><code>DynamicLibrary</code><span class="sub">Projects\Sample\Binaries\&lt;구성&gt;\SampleScripts.dll</span></td><td><code>Projects\Sample\Scripts\**\*.cpp</code>. 에디터의 생성기가 Sample 폴더에 만든 프로젝트 파일(<a href="#c17-13">17.13절</a>)을 엔진 솔루션에도 넣은 것이라 엔진과 함께 빌드됩니다.</td></tr>
@@ -992,7 +992,7 @@ vcpkg_installed\, docs\, images\, logs\
   <dt>GameApp</dt><dd>게임 런타임입니다. <code>WantsGUI()</code> 가 <code>false</code> 를 돌려주어 ImGui 를 전혀 쓰지 않고, 시작 씬을 로드해 바로 재생합니다. 멤버는 창 제목과 자동 검증 인자 몇 개뿐입니다. <code>EditorApp</code> 과 같은 <code>AppBase</code>·<code>Engine</code> 위에 올라가는 두 번째 앱입니다.</dd>
   <dt>Editor</dt><dd>에디터 UI 입니다. 도킹 공간, 메뉴, 씬 뷰, Hierarchy, Inspector, 설정, 통계, 콘솔, 콘텐츠 브라우저 창을 그립니다. 씬·카메라·렌더러를 <strong>소유하지 않고</strong> 매 프레임 <code>Editor::Draw(Engine&amp;, …)</code> 의 인자로 받아 편집합니다. 씬 전환·저장·재생처럼 앱의 상태를 바꾸는 일은 <code>Callbacks</code> 의 <code>std::function</code> 으로 <code>EditorApp</code> 에 되돌려 보냅니다. 소유하는 GPU 자원은 <code>ContentBrowser</code> 의 썸네일 텍스처 핸들뿐입니다.</dd>
   <dt>Engine</dt><dd><code>std::unique_ptr&lt;RHI::Device&gt;</code>, <code>Renderer</code>, <code>AssetManager</code>, <code>Scene</code>, <code>Camera</code>, <code>Input</code>, <code>Time</code>, 그리고 <code>Config</code> 사본을 소유합니다. <code>Initialize</code>·<code>Shutdown</code> 과 프레임 함수 <code>BeginFrame</code>·<code>Render</code>·<code>EndFrame</code>·<code>OnResize</code> 만 있고, 나머지는 각 시스템의 참조를 돌려주는 접근자입니다.</dd>
-  <dt>Renderer</dt><dd><code>RHI::Device* m_device</code> 를 소유하지 않는 포인터로 갖습니다. 자기가 만든 것은 전부 핸들입니다: 셰이더 46개, 상수버퍼 12개와 구조체 버퍼, BindingLayout 20개, 프레임·오브젝트·블러 가중치·UI 공통 ResourceSet, 샘플러 프리셋 다섯 개, 그림자 맵과 비교 샘플러, 뷰 타깃, 그리고 캐시(<code>Mesh*</code> → GPU 버퍼, <code>Material*</code> → 상수버퍼와 ResourceSet, 이름 → 텍스처). 핸들이므로 <code>Graphics/Renderer.h</code> 에는 D3D 타입이 없습니다.</dd>
+  <dt>Renderer</dt><dd><code>RHI::Device* m_device</code> 를 소유하지 않는 포인터로 갖습니다. 자기가 만든 것은 전부 핸들입니다: 셰이더 54개, 상수버퍼 13개와 구조체 버퍼, BindingLayout 22개, 프레임·오브젝트·블러 가중치·UI 공통·비·외곽선 ResourceSet, 샘플러 프리셋 다섯 개, 그림자 맵과 비교 샘플러, 뷰 타깃, 그리고 캐시(<code>Mesh*</code> → GPU 버퍼, <code>Material*</code> → 상수버퍼와 ResourceSet, 이름 → 텍스처). 핸들이므로 <code>Graphics/Renderer.h</code> 에는 D3D 타입이 없습니다.</dd>
   <dt>Scene</dt><dd><code>Mesh</code>·<code>Material</code>·<code>GameObject</code> 를 <code>std::unique_ptr</code> 벡터로 소유합니다. 벡터가 늘어나도 각 객체의 주소가 바뀌지 않으므로, <code>GameObject</code> 가 메시·재질·부모를 포인터로 가리키고 <code>Renderer</code> 의 캐시가 그 포인터를 키로 쓸 수 있습니다. <code>GameObject</code> 는 자기 컴포넌트(<code>Behaviour</code>)를 <code>unique_ptr</code> 로 소유하고, 컴포넌트는 소유자를 포인터로 되가리킵니다.</dd>
   <dt>RHI::Device</dt><dd>순수 가상 인터페이스이고 실제 객체는 <code>D3D11Device</code> 또는 <code>D3D12Device</code> 입니다. 백엔드는 리소스 종류별 풀(<code>ResourcePool</code>, 버퍼·텍스처·샘플러·셰이더·BindingLayout·ResourceSet 여섯 개)과 PSO 캐시, 커맨드 리스트, 스왑체인, 백버퍼를 소유합니다. 깊이 버퍼는 장치가 아니라 Renderer 의 뷰 타깃(<code>ViewTarget::depth</code>)이 가집니다. 호출자에게 나가는 것은 <code>{index, generation}</code> 값인 핸들뿐입니다(<a href="#c5">5장</a>).</dd>
 </dl>
@@ -1286,13 +1286,13 @@ Time m_time;
 <div class="tbl"><table>
 <thead><tr><th></th><th>만드는 것</th><th>내용</th><th>상세</th></tr></thead>
 <tbody>
-<tr><td class="n">1</td><td>상수버퍼 11개와 버퍼 5개</td><td><code>makeCB</code> 로 만드는 상수버퍼(<code>CB_PerFrame</code>, <code>CB_PerObject</code>, <code>CB_Skin</code>, <code>CB_PrevSkin</code>, <code>CB_Ocean</code>, <code>CB_Lights</code>, <code>CB_PostParams</code>, <code>CB_ShadowPass</code>, <code>CB_Shadows</code>, <code>CB_Ssao</code>, <code>CB_UI</code>)는 전부 Dynamic(통째로 교체)입니다. 그 밖에 정점 버퍼 <code>VB_DebugLines</code>, 구조체 버퍼 <code>SB_Lights</code>·<code>SB_ClusterGrid</code>·<code>SB_ClusterLights</code>(Dynamic)와 <code>SB_BlurWeights</code>(Default, UAV)를 만듭니다</td><td><a href="#c10">10장</a></td></tr>
+<tr><td class="n">1</td><td>상수버퍼 13개와 버퍼 5개</td><td><code>makeCB</code> 로 만드는 상수버퍼(<code>CB_PerFrame</code>, <code>CB_PerObject</code>, <code>CB_Skin</code>, <code>CB_PrevSkin</code>, <code>CB_Ocean</code>, <code>CB_Lights</code>, <code>CB_PostParams</code>, <code>CB_ShadowPass</code>, <code>CB_Shadows</code>, <code>CB_Ssao</code>, <code>CB_UI</code>, <code>CB_Rain</code>, <code>CB_Outline</code>)는 전부 Dynamic(통째로 교체)입니다. 그 밖에 정점 버퍼 <code>VB_DebugLines</code>, 구조체 버퍼 <code>SB_Lights</code>·<code>SB_ClusterGrid</code>·<code>SB_ClusterLights</code>(Dynamic)와 <code>SB_BlurWeights</code>(Default, UAV)를 만듭니다</td><td><a href="#c10">10장</a></td></tr>
 <tr><td class="n">2</td><td>샘플러 프리셋 5개</td><td><code>CreateSamplers</code>: LinearWrap, LinearClamp, AnisotropicWrap, PointWrap, PointNoMip</td><td><a href="#c12">12장</a></td></tr>
 <tr><td class="n">3</td><td>내장 텍스처 3개</td><td><code>m_textures.Initialize</code>(<code>Graphics/TextureCache.cpp</code> 의 <code>TextureCache::Initialize</code>): <code>builtin:white</code>(텍스처 없음의 기본값), <code>builtin:flatnormal</code>, 검은 큐브 <code>builtin:black</code>(환경이 없을 때 t9~t11)</td><td><a href="#c12">12장</a></td></tr>
 <tr><td class="n">4</td><td>그림자 맵과 비교 샘플러</td><td><code>CreateShadowResources</code>(<code>Graphics/RendererShadow.cpp</code>): 메인 아틀라스(지역광)와 CSM 아틀라스(방향광), 각각 2048×2048 <code>D32_FLOAT</code>, 깊이로 쓰고 셰이더에서도 읽음</td><td><a href="#c11">11장</a></td></tr>
-<tr><td class="n">5</td><td>BindingLayout 20개</td><td><code>CreateLayouts</code> 가 <code>m_layoutDescs[Layout_Count]</code> 를 채우고 만듭니다. 그래픽 패스의 세 가지는 프레임(b0, b2, t8, s4, t9, s5, t10, t11, t12, b5, b6, t14, t15, t30, t31, t24), 오브젝트(b1, b7, b13, b9), 재질(b3, t0~t6, t16~t20, s0)이고, 나머지는 후처리·블러·파티클·G-buffer·SSAO·TAA·클러스터 비닝·UI 용입니다. "이 파이프라인이 어떤 슬롯을 쓰는가"의 선언</td><td><a href="#c7">7장</a></td></tr>
+<tr><td class="n">5</td><td>BindingLayout 22개</td><td><code>CreateLayouts</code> 가 <code>m_layoutDescs[Layout_Count]</code> 를 채우고 만듭니다. 그래픽 패스의 세 가지는 프레임(b0, b2, t8, s4, t9, s5, t10, t11, t12, b5, b6, t14, t15, t30, t31, t24), 오브젝트(b1, b7, b13, b9, t21), 재질(b3, t0~t6, t16~t20, s0)이고, 나머지는 후처리·블러·파티클·G-buffer·SSAO·TAA·클러스터 비닝·UI·비·외곽선·GPU 컬링 용입니다. "이 파이프라인이 어떤 슬롯을 쓰는가"의 선언</td><td><a href="#c7">7장</a></td></tr>
 <tr><td class="n">6</td><td>ResourceSet 4개</td><td>프레임 셋(1·4에서 만든 상수버퍼·구조체 버퍼·그림자 맵·비교 샘플러와 빈 환경 — 검은 큐브 셋·흰 LUT — 을 꽂음. <code>ResolveEnvironment</code> → <code>UpdateFrameSet</code>), 오브젝트 셋(b1, b7, b13, b9), 블러 가중치 셋, UI 공통 셋</td><td><a href="#c7">7장</a></td></tr>
-<tr><td class="n">7</td><td>셰이더 46개</td><td><code>LoadShaders(false)</code>: 셰이더 표 <code>kShaders</code>(<code>Shader_Count</code> 개)를 돌며 <code>.cso</code> 를 읽거나 소스를 컴파일해 바이트코드를 얻고 <code>CreateShader</code> 로 <code>m_shaders[]</code> 를 채움</td><td><a href="#c10">10장</a></td></tr>
+<tr><td class="n">7</td><td>셰이더 54개</td><td><code>LoadShaders(false)</code>: 셰이더 표 <code>kShaders</code>(<code>Shader_Count</code> 개)를 돌며 <code>.cso</code> 를 읽거나 소스를 컴파일해 바이트코드를 얻고 <code>CreateShader</code> 로 <code>m_shaders[]</code> 를 채움</td><td><a href="#c10">10장</a></td></tr>
 <tr><td class="n">8</td><td>PSO Desc 의 고정 부분</td><td><code>BuildPassDescs</code>: 패스 표 <code>kPasses</code> 를 돌며 <code>m_passDesc[Pass_Count]</code> 를 채움. 예: <code>m_passDesc[Pass_Main]</code>(메인 패스: VS·PS·레이아웃 셋), <code>m_passDesc[Pass_Shadow]</code>(그림자 패스: VS 만, 렌더 타깃 없음, 깊이 바이어스), <code>m_passDesc[Pass_Sky]</code>(스카이박스: 프레임 레이아웃 하나, 정점 입력 없음, 깊이 쓰기 끔)</td><td><a href="#c6">6장</a></td></tr>
 <tr><td class="n">9</td><td>기본 PSO 10개</td><td>기본 재질로 <code>GetPipelineFor</code>·<code>GetShadowPipelineFor</code>·<code>GetGBufferPipelineFor</code> 를 한 번씩, 그리고 <code>GetSkyPipeline</code>, <code>GetTonemapPipeline</code>, <code>GetPostPipeline</code>(두 가지), <code>GetDeferredLightPipeline</code>, <code>GetSsaoPipeline</code>(두 가지)을 호출</td><td><a href="#c6">6장</a></td></tr>
 </tbody></table></div>
@@ -1360,7 +1360,7 @@ Time m_time;
   <dt>설정·로그</dt><dd><code>Config</code> 가 파일 값과 실행 인자를 합쳐 갖고 있고(<code>AppBase</code> 와 <code>Engine</code> 에 각각 사본), 로그가 네 출력처로 나갑니다.</dd>
   <dt>창</dt><dd>클라이언트 영역이 설정 크기인 창이 떠 있습니다. 아직 아무것도 그려지지 않았습니다.</dd>
   <dt>Device</dt><dd>장치, 스왑체인, 백버퍼의 텍스처 핸들, 비어 있지 않은 PSO 캐시(Renderer 가 요청한 기본 PSO 10개). D3D12 면 프레임 슬롯·펜스·힙까지. 깊이 버퍼는 장치에 없고, Renderer 가 뷰 타깃을 만들 때(<code>CreateViewTarget</code>) 함께 만듭니다.</dd>
-  <dt>Renderer</dt><dd>상수버퍼 12개와 구조체 버퍼, 샘플러 다섯, 내장 텍스처 셋(흰색·평평한 노멀·검은 큐브), 그림자 아틀라스 둘, 레이아웃 20개, 프레임·오브젝트·블러 가중치·UI 공통·비 셋, 셰이더 46개, 패스 Desc(<a href="#c3-6">3.6절</a>). 메시·재질·씬 텍스처의 캐시는 비어 있습니다.</dd>
+  <dt>Renderer</dt><dd>상수버퍼 12개와 구조체 버퍼, 샘플러 다섯, 내장 텍스처 셋(흰색·평평한 노멀·검은 큐브), 그림자 아틀라스 둘, 레이아웃 22개, 프레임·오브젝트·블러 가중치·UI 공통·비·외곽선 셋, 셰이더 54개, 패스 Desc(<a href="#c3-6">3.6절</a>). 메시·재질·씬 텍스처의 캐시는 비어 있습니다.</dd>
   <dt>Scene · Camera</dt><dd>시작 씬의 CPU 데이터와 카메라 자세. 에디터에서는 편집 상태, 게임에서는 재생 상태.</dd>
   <dt>ImGui</dt><dd>에디터에서만: 컨텍스트, 렌더러 백엔드, Win32 백엔드. 창 배치는 첫 프레임의 <code>Editor::Draw</code> 가 만듭니다.</dd>
   <dt>Time</dt><dd>시계가 0 에서 시작했고 프레임 카운터는 0 입니다. 첫 <code>Engine::BeginFrame</code> 의 <code>Time::Tick</code> 이 1 로 올립니다.</dd>
@@ -1519,7 +1519,7 @@ Time m_time;
   <g class="box"><rect x="215" y="704" width="230" height="26" rx="4"/><text x="330" y="722" text-anchor="middle" class="m">Engine::EndFrame</text></g>
   <text x="465" y="722" class="s">Input::EndFrame — 현재 상태를 이전 상태로, 델타 0</text>
 </svg>
-<div class="cap">그림 4-1. 한 프레임의 타임라인. 위에서 아래로 시간이 흐릅니다. GPU 클러스터 비닝이 켜져 있으면 그림자 패스 앞에 <code>ClusterBin</code> 디스패치가 있습니다. 미리보기 패스(PreviewPass)는 에디터에서 카메라 오브젝트를 선택했을 때만 캔버스 패스와 UIPass 사이에 들어가, 씬 → 후처리 → 톤 → 캔버스를 미리보기 뷰에 한 번 더 그립니다.</div>
+<div class="cap">그림 4-1. 한 프레임의 타임라인. 위에서 아래로 시간이 흐릅니다. GPU 클러스터 비닝이 켜져 있으면 그림자 패스 앞에 <code>ClusterBin</code> 디스패치가 있습니다. 그림자 패스와 MainPass 사이에는 씬에 비가 있으면 <code>RainOcclusion</code>(비 차폐 맵), GPU 컬링이 켜져 있으면 <code>InstanceCull</code> 디스패치(2026-12-01, <a href="../study/gpu-culling-study.html">GPU 컬링</a>)가 이 순서로 들어갑니다. 에디터에서 오브젝트를 선택했으면 톤 패스 바로 뒤에 <code>OutlinePass</code>(2026-12-01, <a href="../study/stencil-outline-study.html">선택 외곽선</a>)가 같은 출력에 그립니다. 미리보기 패스(PreviewPass)는 에디터에서 카메라 오브젝트를 선택했을 때만 캔버스 패스와 UIPass 사이에 들어가, 씬 → 후처리 → 톤 → 캔버스를 미리보기 뷰에 한 번 더 그립니다.</div>
 </div>
 
 <!-- c04-2.html -->
@@ -1709,6 +1709,9 @@ UploadObjectConstants(item.object, <span class="kw">true</span>);          <span
 cmd.DrawIndexed(item.indexCount, item.indexStart, 0);
 </code></pre>
 
+<p>2026-12-01 부터는 불투명 항목을 바로 그리지 않고, 컬링을 통과한 것을 정렬 순서 그대로 모은 뒤 <code>PrepareInstanceRuns</code> 가 같은 PSO·재질·메시·인덱스 범위가 이어지는 구간으로 나눕니다. 하나짜리 구간은 위 람다로, 둘 이상이면 인스턴스 PSO(<code>Pass_MainInstanced</code>·<code>Pass_GBufferInstanced</code>, 키 비트 13)와 <code>DrawIndexedInstanced</code> 한 번으로 그립니다. 오브젝트 번호는 정점 슬롯 1 의 인스턴스 스트림, 행렬은 오브젝트 셋의 t21 에서 옵니다. 그림자·비 차폐의 <code>DrawDepthView</code> 도 같습니다. 블렌딩·스키닝·바다·강조·디졸브 항목은 배치에 들어가지 않습니다. 자세한 것은 <a href="../study/instancing-study.html">인스턴싱 공부 문서</a>.</p>
+<p>GPU 컬링(<code>--gpu-culling=1</code>, 기본 꺼짐, 2026-12-01)을 켜면 메인 뷰의 배치는 다르게 그립니다. <code>BuildInstanceCull</code> 이 프레임에 한 번, 컬링 전의 정렬된 전체 목록에서 배치를 자르고 후보(구·오브젝트 번호·배치 번호)를 올립니다. MainPass 앞에서 컴퓨트 두 개(<code>DispatchInstanceCull</code>)가 배치마다 보이는 것만 스트림에 모으고 <code>InstanceCount</code> 를 간접 인자 버퍼에 씁니다. <code>DrawItems</code> 는 그 배치를 CPU 절두체 검사 없이 <code>DrawIndexedInstancedIndirect</code> 한 번씩으로 그립니다. 배치가 아닌 항목과 그림자·미리보기 뷰는 위 경로 그대로입니다. 자세한 것은 <a href="../study/gpu-culling-study.html">GPU 컬링 공부 문서</a>.</p>
+
 <p>GPU 메시·재질과 PSO 는 <code>BuildDrawList</code> 가 항목을 만들 때 미리 찾아 <code>DrawItem</code> 에 넣어 둡니다(<code>gpuMesh</code>, <code>gpuMaterial</code>, <code>pipeline</code>, <code>gbufferPipeline</code>, <code>shadowPipeline</code>). <code>GetOrCreateGpuMesh</code> 와 <code>GetOrCreateGpuMaterial</code> 은 처음 보는 메시·재질일 때만 GPU 버퍼와 리소스 셋을 만들고, 재질 상수(b3)는 <code>GetOrCreateGpuMaterial</code> 이 그 재질을 프레임에 처음 찾을 때만(<code>uploadedFrame</code>) <code>UpdateBuffer</code> 로 올립니다(<a href="#c14">14장</a>).</p>
 
 <p>불투명 항목을 다 그린 뒤 씬에 스카이박스가 있으면(<code>scene.environment.skybox</code> 가 비어 있지 않으면) <code>DrawSkybox</code> 가 스카이박스 PSO 를 걸고 <code>cmd.Draw(3)</code> 을 한 번 부릅니다. 정점 버퍼 없이 정점 셰이더가 화면을 덮는 삼각형을 만들고, 깊이를 1.0 으로 두어 불투명 물체가 그려지지 않은 픽셀에만 하늘이 남습니다. 불투명 드로우 <em>뒤에</em> 그리는 이유와 수식은 <a href="#c12-14">12.14절</a>에 있습니다.</p>
@@ -1738,11 +1741,11 @@ cmd.DrawIndexed(item.indexCount, item.indexStart, 0);
 <tr><td>정점·인덱스</td><td>VB 슬롯 0, IB(<code>R16_UINT</code> 또는 <code>R32_UINT</code>)</td><td>메시가 바뀔 때</td><td>—</td></tr>
 </tbody></table></div>
 
-<p>루트 파라미터 번호는 레이아웃 조합에서 <code>D3D12Device::GetOrCreateRootLayout</code> 이 셋 순서대로 쌓아 정하므로 여기 적지 않습니다. 메인 패스의 번호(16개, 28 DWORD)는 <a href="#c7-9">7.9절</a>의 표에 있습니다.</p>
+<p>루트 파라미터 번호는 레이아웃 조합에서 <code>D3D12Device::GetOrCreateRootLayout</code> 이 셋 순서대로 쌓아 정하므로 여기 적지 않습니다. 메인 패스의 번호(17개, 30 DWORD)는 <a href="#c7-9">7.9절</a>의 표에 있습니다.</p>
 
 <p>불투명 패스를 닫은 뒤 파티클이나 디버그 선이 있으면 깊이를 <code>DepthRead</code> 로 바꾸고(메인 뷰는 이때 파티클 시뮬레이션 컴퓨트를 돌리고, 알파 이미터 정렬은 뷰마다 합니다), 같은 hdr 을 <code>Load</code> 로, 깊이를 읽기 전용으로 여는 두 번째 패스(<code>MainPassEffects</code>)에서 파티클과 디버그 선을 그립니다. 끝에 hdr 을 <code>ShaderResource</code> 로 전이합니다.</p>
 
-<p>그다음은 <code>Renderer::Render</code> 가 이어 갑니다. <code>ApplyHdrEffects</code>(<code>Graphics/RendererPost.cpp</code>)가 켜진 효과만 TAA → 모션 블러 → 블러 → 블룸 순으로 hdr 에 제자리로 적용하고, <code>RenderTonemapPass</code> 가 노출·ACES·sRGB 인코딩을 거쳐 최종 출력에 씁니다. 출력은 에디터면 씬 뷰 텍스처 <code>m_mainView.color</code>(끝 상태 <code>ShaderResource</code>, UI 패스에서 ImGui 가 샘플링), 게임이면 백버퍼(끝 상태 <code>RenderTarget</code>, UI 패스가 이어서 그림)입니다. sRGB 출력 설정(<code>srgbOutput</code>)은 이 톤 패스의 RTV 뷰와 PSO 포맷만 정합니다. 이어서 <code>RenderCanvasPass</code> 가 같은 출력에 게임 UI 를 덧그립니다(<a href="#c4-10">4.10절</a>). 미리보기가 켜져 있으면 <code>UploadPerFrameConstants</code> 를 선택한 카메라로 한 번 더 부르고 같은 순서(<code>RenderScenePass</code> → <code>ApplyHdrEffects</code> → 톤 → 캔버스)를 미리보기 뷰에 반복합니다. 그림자 맵은 다시 만들지 않습니다.</p>
+<p>그다음은 <code>Renderer::Render</code> 가 이어 갑니다. <code>ApplyHdrEffects</code>(<code>Graphics/RendererPost.cpp</code>)가 켜진 효과만 TAA → 모션 블러 → 블러 → 블룸 순으로 hdr 에 제자리로 적용하고, <code>RenderTonemapPass</code> 가 노출·ACES·sRGB 인코딩을 거쳐 최종 출력에 씁니다. 출력은 에디터면 씬 뷰 텍스처 <code>m_mainView.color</code>(끝 상태 <code>ShaderResource</code>, UI 패스에서 ImGui 가 샘플링), 게임이면 백버퍼(끝 상태 <code>RenderTarget</code>, UI 패스가 이어서 그림)입니다. sRGB 출력 설정(<code>srgbOutput</code>)은 이 톤 패스의 RTV 뷰와 PSO 포맷만 정합니다. 에디터에서 오브젝트를 골랐으면 <code>RenderOutlinePass</code>(<code>Graphics/RendererOutline.cpp</code>)가 같은 출력에 스텐실로 선택 외곽선을 그립니다(2026-12-01, <a href="../study/stencil-outline-study.html">선택 외곽선 공부 문서</a>). 이어서 <code>RenderCanvasPass</code> 가 같은 출력에 게임 UI 를 덧그립니다(<a href="#c4-10">4.10절</a>). 미리보기가 켜져 있으면 <code>UploadPerFrameConstants</code> 를 선택한 카메라로 한 번 더 부르고 같은 순서(<code>RenderScenePass</code> → <code>ApplyHdrEffects</code> → 톤 → 캔버스)를 미리보기 뷰에 반복합니다. 그림자 맵은 다시 만들지 않습니다.</p>
 
 <h3 id="c4-10">4.10 UI 패스</h3>
 
@@ -2366,7 +2369,7 @@ PipelineStateCache m_pipelines;   <span class="cm">// PSO 만 풀이 아니라 �
 <tr><td>정점·픽셀 셰이더</td><td>정점·인덱스 버퍼 <span class="sub"><code>SetVertexBuffer</code>, <code>SetIndexBuffer</code></span></td></tr>
 <tr><td>정점 입력 레이아웃</td><td>렌더 타깃 바인딩과 클리어 <span class="sub"><code>BeginRenderPass</code></span></td></tr>
 <tr><td>래스터라이저·깊이스텐실·블렌드 상태</td><td>뷰포트, 시저 사각형 <span class="sub"><code>BeginRenderPass</code>가 설정</span></td></tr>
-<tr><td>토폴로지</td><td>스텐실 참조값, 블렌드 팩터 <span class="sub">지금은 기본값 고정</span></td></tr>
+<tr><td>토폴로지</td><td>스텐실 참조값 <span class="sub"><code>SetStencilRef</code> (2026-12-01)</span>, 블렌드 팩터 <span class="sub">지금은 기본값 고정</span></td></tr>
 <tr><td>렌더 타깃 포맷과 개수, 깊이 포맷, 샘플 수</td><td>상수버퍼·텍스처·샘플러 바인딩 <span class="sub"><code>SetResourceSet</code></span></td></tr>
 <tr><td>바인딩 레이아웃 목록(루트 시그니처)</td><td></td></tr>
 </tbody></table></div>
@@ -2375,7 +2378,8 @@ PipelineStateCache m_pipelines;   <span class="cm">// PSO 만 풀이 아니라 �
 <ul>
   <li><strong>뷰포트</strong>: 두 백엔드의 <code>BeginRenderPass</code>가 <code>RSSetViewports</code>를 부릅니다. <code>RenderPassDesc</code>의 뷰포트 크기가 0 이면 첫 attachment 의 크기를 씁니다.</li>
   <li><strong>시저</strong>: <code>D3D12CommandList::BeginRenderPass</code>가 뷰포트와 같은 사각형으로 <code>RSSetScissorRects</code>를 부릅니다. D3D12 는 시저 테스트가 항상 켜져 있어서 사각형이 없으면 아무것도 그려지지 않습니다. D3D11 은 <code>RasterizerDesc::scissorEnable</code>(기본 false)이 꺼져 있어 사각형을 설정하지 않습니다. 이 필드는 D3D11 변환에만 쓰이고 <code>D3D12Convert::ToD3D12(const RasterizerDesc&amp;)</code>에는 대응 항목이 없습니다.</li>
-  <li><strong>스텐실 참조값·블렌드 팩터·샘플 마스크</strong>: 설정하는 RHI 호출이 아직 없습니다. D3D11 은 <code>PipelineState::Bind</code>가 <code>OMSetDepthStencilState(state, 0)</code>, <code>OMSetBlendState(state, nullptr, 0xFFFFFFFF)</code>로 기본값을 넘기고, D3D12 는 PSO 의 <code>SampleMask = UINT_MAX</code>만 채웁니다. 스텐실을 쓰게 되면 이 값들은 Desc 가 아니라 <code>CommandList</code>의 별도 호출이 됩니다.</li>
+  <li><strong>스텐실 참조값</strong>: 2026-12-01 부터 <code>CommandList::SetStencilRef</code> 로 바꿉니다(<a href="../study/stencil-outline-study.html">선택 외곽선</a>). D3D12 는 <code>OMSetStencilRef</code> 값이 PSO 를 바꿔도 남고, D3D11 은 참조값이 <code>OMSetDepthStencilState</code> 의 인자라 <code>D3D11CommandList</code> 가 값을 기억해 PSO 를 바인딩할 때마다 넘기고, <code>SetStencilRef</code> 는 마지막 깊이·스텐실 상태로 다시 부릅니다. 스텐실 비교 함수·연산·마스크는 PSO 쪽(<code>DepthStencilDesc::front</code>·<code>back</code>)입니다.</li>
+  <li><strong>블렌드 팩터·샘플 마스크</strong>: 설정하는 RHI 호출이 아직 없습니다. D3D11 은 <code>PipelineState::Bind</code>가 <code>OMSetBlendState(state, nullptr, 0xFFFFFFFF)</code>로 기본값을 넘기고, D3D12 는 PSO 의 <code>SampleMask = UINT_MAX</code>만 채웁니다.</li>
   <li><strong>토폴로지</strong>: D3D12 의 PSO 는 도형의 종류(점·선·삼각형)만 알고, 리스트인지 스트립인지는 커맨드 리스트의 <code>IASetPrimitiveTopology</code>가 정합니다. RHI 에서는 토폴로지 전체를 Desc 에 두고, D3D12 백엔드가 <code>SetPipelineState</code> 안에서 <code>IASetPrimitiveTopology</code>도 함께 부릅니다.</li>
 </ul>
 
@@ -2623,7 +2627,7 @@ D3D11_PRIMITIVE_TOPOLOGY m_topology;</code></pre>
 </ol>
 
 <pre><code><span class="cm">// RHI/D3D11/PipelineState.cpp — D3D12 의 SetPipelineState 한 번에 해당하는 일곱 번의 호출</span>
-<span class="kw">void</span> PipelineState::Bind(ID3D11DeviceContext* context) <span class="kw">const</span>
+<span class="kw">void</span> PipelineState::Bind(ID3D11DeviceContext* context, uint8_t stencilRef) <span class="kw">const</span>
 {
     …
     context-&gt;IASetInputLayout(m_inputLayout.Get());
@@ -2631,7 +2635,7 @@ D3D11_PRIMITIVE_TOPOLOGY m_topology;</code></pre>
     context-&gt;VSSetShader(m_vs.Get(), <span class="kw">nullptr</span>, 0);
     context-&gt;PSSetShader(m_ps.Get(), <span class="kw">nullptr</span>, 0);              <span class="cm">// m_ps 가 비어 있으면 nullptr → 픽셀 셰이더 없음</span>
     context-&gt;RSSetState(m_rasterizerState.Get());
-    context-&gt;OMSetDepthStencilState(m_depthStencilState.Get(), 0);         <span class="cm">// 스텐실 참조값 기본</span>
+    context-&gt;OMSetDepthStencilState(m_depthStencilState.Get(), stencilRef); <span class="cm">// 커맨드 리스트가 기억한 참조값 (SetStencilRef)</span>
     context-&gt;OMSetBlendState(m_blendState.Get(), <span class="kw">nullptr</span>, 0xFFFFFFFF);     <span class="cm">// 블렌드 팩터·샘플 마스크 기본</span>
 }</code></pre>
 <p>엔진 전체에서 이런 개별 상태 호출은 이 일곱 줄에만 있습니다. Renderer 에 <code>RSSetState</code>나 <code>VSSetShader</code> 같은 호출이 남지 않는 것이 이 설계의 기준입니다.</p>
@@ -2780,7 +2784,7 @@ m_currentPipeline = handle;  m_currentPso = pso;</code></pre>
   <dt><code>RHI/Device.h</code> · <code>RHI/CommandList.h</code></dt><dd><code>CreateBindingLayout</code>, <code>CreateResourceSet</code>, <code>SetResourceSet</code></dd>
   <dt><code>RHI/D3D11/D3D11Device.cpp</code> · <code>D3D11CommandList.cpp</code> · <code>D3D11Resources.h</code></dt><dd>D3D11 구현: 선언을 보관했다가 슬롯별 <code>*SSet*</code> 호출로 풉니다</dd>
   <dt><code>RHI/D3D12/D3D12Device.cpp</code> · <code>D3D12CommandList.cpp</code> · <code>D3D12PipelineState.h</code> · <code>D3D12DescriptorHeap.h</code> · <code>D3D12Resources.h</code></dt><dd>D3D12 구현: 루트 시그니처(<code>D3D12RootLayout</code>), 디스크립터 힙, 드로우 직전 바인딩(<code>ApplyBindings</code>)</dd>
-  <dt><code>Graphics/Renderer.cpp</code> · <code>Graphics/ShaderConstants.h</code></dt><dd>레이아웃 20개(<code>CreateLayouts</code>)와 셋의 생성(<code>Renderer::Initialize</code>, <code>GetOrCreateGpuMaterial</code>), 바인딩 자리(<code>Render</code>, <code>DrawItems</code>), 레지스터 번호 상수</dd>
+  <dt><code>Graphics/Renderer.cpp</code> · <code>Graphics/ShaderConstants.h</code></dt><dd>레이아웃 22개(<code>CreateLayouts</code>)와 셋의 생성(<code>Renderer::Initialize</code>, <code>GetOrCreateGpuMaterial</code>), 바인딩 자리(<code>Render</code>, <code>DrawItems</code>), 레지스터 번호 상수</dd>
 </dl>
 
 <h3 id="c7-1">7.1 풀려는 문제: 셰이더의 레지스터에 무엇을 연결하나</h3>
@@ -2897,12 +2901,12 @@ context-&gt;PSSetSamplers(0, 1, &amp;sampler);            <span class="cm">// PS
 
 <!-- c07-3.html -->
 <h3 id="c7-7">7.7 갱신 빈도별 셋 세 개: 프레임 / 오브젝트 / 재질</h3>
-<p><code>Renderer::CreateLayouts</code> 는 레이아웃 20개(<code>Graphics/Renderer.h</code> 의 <code>LayoutId</code>, <code>Layout_Frame</code> ~ <code>Layout_Rain</code>)를 <code>m_layouts[Layout_Count]</code> 에 만듭니다. 메인 패스가 쓰는 것은 그 가운데 프레임·오브젝트·재질 셋이고, 나머지는 아래 두 번째 표에 있습니다. 셋을 나누는 기준은 <strong>내용이 바뀌는 빈도</strong>입니다. 자주 바뀌는 것과 드물게 바뀌는 것이 서로 다른 루트 파라미터에 있어야, 재질만 바뀔 때 프레임 단위 자원을 다시 넘기지 않습니다. 드로우 목록의 정렬 순서(PSO, 재질, 메시 순. <a href="#c14">14장</a>)도 이 단위를 따릅니다. 레지스터 번호는 <code>Graphics/ShaderConstants.h</code> 의 상수(<code>kCBSlotPerFrame</code> 등)에서 옵니다.</p>
+<p><code>Renderer::CreateLayouts</code> 는 레이아웃 22개(<code>Graphics/Renderer.h</code> 의 <code>LayoutId</code>, <code>Layout_Frame</code> ~ <code>Layout_InstanceCull</code>)를 <code>m_layouts[Layout_Count]</code> 에 만듭니다. 메인 패스가 쓰는 것은 그 가운데 프레임·오브젝트·재질 셋이고, 나머지는 아래 두 번째 표에 있습니다. 셋을 나누는 기준은 <strong>내용이 바뀌는 빈도</strong>입니다. 자주 바뀌는 것과 드물게 바뀌는 것이 서로 다른 루트 파라미터에 있어야, 재질만 바뀔 때 프레임 단위 자원을 다시 넘기지 않습니다. 드로우 목록의 정렬 순서(PSO, 재질, 메시 순. <a href="#c14">14장</a>)도 이 단위를 따릅니다. 레지스터 번호는 <code>Graphics/ShaderConstants.h</code> 의 상수(<code>kCBSlotPerFrame</code> 등)에서 옵니다.</p>
 <div class="tbl"><table>
 <thead><tr><th>레이아웃 / 셋</th><th>슬롯 (Add 순서 = bindings 순서)</th><th>내용 갱신</th><th>셋을 바인딩하는 자리</th></tr></thead>
 <tbody>
 <tr><td class="mono">Layout_Frame<br>Set_Frame</td><td>[0] <code>b0</code> PerFrame (VS|PS) ← <code>m_perFrameCB</code><br>[1] <code>b2</code> Lights (PS) ← <code>m_lightCB</code><br>[2] <code>t8</code> 그림자 아틀라스(지역광) (PS) ← <code>m_shadowMap</code><br>[3] <code>s4</code> 비교 샘플러 (PS) ← <code>m_shadowSampler</code><br>[4] <code>t9</code> 스카이박스 (PS) ← 씬의 스카이박스 또는 <code>m_blackCube</code><br>[5] <code>s5</code> 환경 샘플러 (PS) ← LinearClamp 프리셋<br>[6] <code>t10</code> IBL 확산 조도 (PS)<br>[7] <code>t11</code> IBL 반사 프리필터 (PS)<br>[8] <code>t12</code> BRDF LUT (PS) ← 없으면 <code>m_textures.GetWhite()</code><br>[9] <code>b5</code> 그림자 패스 행렬 (VS) ← <code>m_shadowPassCB</code> <span class="sub">(2026-10-29)</span><br>[10] <code>b6</code> 그림자 뷰 배열 (PS) ← <code>m_shadowsCB</code><br>[11] <code>t14</code> CSM 아틀라스 (PS) ← <code>m_csmMap</code> <span class="sub">(2026-11-03)</span><br>[12] <code>t15</code> 조명 구조체 버퍼 (PS)<br>[13] <code>t30</code> 클러스터 격자 (PS)<br>[14] <code>t31</code> 클러스터 조명 목록 (PS)<br>[15] <code>t24</code> 비 차폐 맵 (VS|PS) ← <code>m_rainMap</code>, 비가 없으면 <code>m_textures.GetWhite()</code> <span class="sub">(2026-11-26)</span></td><td>프레임에 한 번. 카메라 미리보기 패스가 있으면 b0 만 한 번 더. 셋 자체는 t9~t12 의 텍스처나 t24 에 꽂을 텍스처가 바뀔 때만 다시 만듦</td><td><code>Renderer::Render</code> 의 패스 시작 전, 그리고 <code>DrawItems</code> 첫머리(패스마다)</td></tr>
-<tr><td class="mono">Layout_Object<br>Set_Object</td><td>[0] <code>b1</code> PerObject (VS|PS) ← <code>m_perObjectCB</code><br>[1] <code>b7</code> 스킨 팔레트 (VS)<br>[2] <code>b13</code> 지난 프레임 스킨 팔레트 (VS)<br>[3] <code>b9</code> 바다 파도 (VS|PS)</td><td>드로우마다 내용만 (<code>UploadObjectConstants</code>)</td><td>프레임 셋과 같은 자리. 드로우마다 다시 바인딩하지 않습니다</td></tr>
+<tr><td class="mono">Layout_Object<br>Set_Object</td><td>[0] <code>b1</code> PerObject (VS|PS) ← <code>m_perObjectCB</code><br>[1] <code>b7</code> 스킨 팔레트 (VS)<br>[2] <code>b13</code> 지난 프레임 스킨 팔레트 (VS)<br>[3] <code>b9</code> 바다 파도 (VS|PS)<br>[4] <code>t21</code> 인스턴스 행렬 (VS) ← <code>m_instanceBuffer</code> (2026-12-01)</td><td>드로우마다 내용만 (<code>UploadObjectConstants</code>). t21 은 프레임에 한 번(<code>UploadInstanceData</code>), 버퍼가 커지면 셋을 다시 만듦(<code>CreateObjectSet</code>)</td><td>프레임 셋과 같은 자리. 드로우마다 다시 바인딩하지 않습니다</td></tr>
 <tr><td class="mono">Layout_Material<br>Set_Material × 재질 수</td><td>[0] <code>b3</code> Material (VS|PS) ← 재질별 상수버퍼<br>[1] <code>t0</code> 알베도 (PS)<br>[2] <code>t1</code> 노멀 (PS)<br>[3] <code>t2</code> 금속성/거칠기 (PS)<br>[4] <code>t3</code> AO (PS)<br>[5] <code>t4</code> 발광 (PS)<br>[6] <code>t5</code> 반사 세기 (PS)<br>[7] <code>t6</code> 반사 색 (PS)<br>[8] <code>t16</code> 클리어코트 (PS)<br>[9] <code>t17</code> 클리어코트 거칠기 (PS)<br>[10] <code>t18</code> 클리어코트 노멀 (PS)<br>[11] <code>t19</code> 투과 (PS)<br>[12] <code>t20</code> 디졸브 노이즈 (PS) ← 비면 <code>builtin:noise</code><br>[13] <code>s0</code> 재질 샘플러 (PS)</td><td>재질당 프레임에 한 번 (<code>GetOrCreateGpuMaterial</code>)</td><td><code>DrawItems</code> 에서 재질이 직전 드로우와 다를 때. 그림자 패스는 알파 테스트 항목(<code>shadowAlpha</code>)에서만</td></tr>
 </tbody></table></div>
 <div class="tbl"><table>
@@ -2922,6 +2926,8 @@ context-&gt;PSSetSamplers(0, 1, &amp;sampler);            <span class="cm">// PS
 <tr><td class="mono">Layout_ClusterBin</td><td><code>b13</code>, <code>t7</code> 조명 경계 구, <code>u0</code>~<code>u5</code> (CS)</td><td>GPU 클러스터 비닝</td></tr>
 <tr><td class="mono">Layout_UICommon<br>Layout_UITexture</td><td><code>b4</code> (VS), <code>s0</code> (PS) / <code>t0</code> (PS)</td><td>게임 UI 캔버스</td></tr>
 <tr><td class="mono">Layout_Rain</td><td><code>b8</code> <code>RainConstants</code> (VS|PS)</td><td>빗줄기·튐 (2026-11-26, <a href="../plan/rain-record.html">비 구현 기록</a>)</td></tr>
+<tr><td class="mono">Layout_Outline</td><td><code>b4</code> <code>OutlineConstants</code> (VS|PS)</td><td>선택 외곽선의 셋 2 — 프레임·오브젝트 셋과 같이 묶임 (2026-12-01, <a href="../study/stencil-outline-study.html">선택 외곽선</a>)</td></tr>
+<tr><td class="mono">Layout_InstanceCull</td><td><code>b0</code> <code>InstanceCullConstants</code>, <code>t0</code> 후보, <code>t1</code> 배치 표, <code>u0</code> 간접 인자, <code>u1</code> 인스턴스 스트림 (CS)</td><td>GPU 컬링의 리셋·컬링 컴퓨트 (2026-12-01, <a href="../study/gpu-culling-study.html">GPU 컬링</a>)</td></tr>
 </tbody></table></div>
 <p>패스가 어떤 레이아웃을 몇 번째 셋으로 쓰는지는 패스 표 <code>kPasses</code> 가 정하고, <code>BuildPassDescs</code> 가 그 목록을 <code>m_passDesc[패스].bindingLayouts</code> 에 넣습니다. 메인 패스(<code>Pass_Main</code>. 스킨·바다·G-buffer 변형도 같음)는 <code>{ Layout_Frame, Layout_Object, Layout_Material }</code> 셋을 쓰고, 그림자 패스는 재질을 읽지 않으므로 <code>{ Layout_Frame, Layout_Object }</code> 둘만 씁니다(알파 테스트 변형 <code>Pass_ShadowAlpha</code>·<code>Pass_ShadowAlphaSkin</code> 은 알베도 알파와 노이즈를 읽으므로 메인과 같은 세 개). 스카이박스와 디버그 선은 <code>{ Layout_Frame }</code>, 디퍼드 라이팅은 <code>{ Layout_Frame, Layout_GBuffer }</code>, 파티클 그리기는 <code>{ Layout_Frame, Layout_ParticleDraw, Layout_ParticleDepth }</code>, 빗줄기·튐은 셋 번호가 같은 <code>{ Layout_Frame, Layout_Rain, Layout_ParticleDepth }</code>, 톤·후처리는 <code>{ Layout_Post }</code>, 게임 UI 는 <code>{ Layout_UICommon, Layout_UITexture }</code> 입니다. b3 이 정점 셰이더에도 보이는 것은 정점 셰이더가 재질의 <code>uvScale</code> 을 읽기 때문이고, b1 이 픽셀 셰이더에도 보이는 것은 픽셀 셰이더가 강조·디졸브 값을 읽기 때문입니다(2026-11-26).</p>
 <p>오브젝트 셋은 초기화 때 한 번 만들어 계속 씁니다. 프레임 셋은 <code>UpdateFrameSet</code> 이 만들고, 씬의 환경이 바뀌어 t9~t12 에 꽂을 텍스처가 달라질 때만 다시 만듭니다(<a href="#c12-14">12.14절</a>). 재질 셋은 재질마다 하나이고 <code>GetOrCreateGpuMaterial</code> 이 만듭니다. <code>ResourceSet</code> 에는 부분 갱신 기능이 없으므로, 재질이 가리키는 알베도·노멀 텍스처나 샘플러가 바뀌면 이 함수가 이전 셋을 <code>DestroyResourceSet</code> 하고 새로 만듭니다. 노멀 텍스처가 없는 재질에는 내장 평면 노멀 텍스처(<code>m_textures.GetFlatNormal()</code>)를 꽂아 슬롯이 비지 않게 합니다.</p>
@@ -2973,7 +2979,7 @@ context-&gt;PSSetSamplers(0, 1, &amp;sampler);            <span class="cm">// PS
 <p>이렇게 채운 <code>D3D12_ROOT_SIGNATURE_DESC</code>(그래픽스는 플래그 <code>ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT</code>, 컴퓨트는 플래그 없음)를 <code>D3D12SerializeRootSignature</code> 로 직렬화하고 <code>ID3D12Device::CreateRootSignature</code> 로 객체를 만듭니다. 결과는 <code>D3D12RootLayout</code> 에 담깁니다. 이 구조체는 루트 시그니처와 함께 "셋 s 의 슬롯 i 가 루트 파라미터 몇 번인가"(<code>SetBinding::descriptorRoot[i]</code>, <code>srvTableRoot</code>, <code>samplerTableRoot</code>)를 기록해 두어, 드로우 때 번호를 다시 계산하지 않게 합니다.</p>
 
 <!-- c07-4.html -->
-<p>메인 패스 PSO(<code>Renderer::kPasses</code> 의 Main: 프레임·오브젝트·재질 셋)는 루트 파라미터 16개가 됩니다. 셋 안에서는 상수버퍼·구조체 버퍼가 슬롯 순서대로 먼저 나오고 그 셋의 SRV 테이블, 샘플러 테이블이 뒤따릅니다(<code>Renderer::CreateLayouts</code> 의 선언 순서).</p>
+<p>메인 패스 PSO(<code>Renderer::kPasses</code> 의 Main: 프레임·오브젝트·재질 셋)는 루트 파라미터 17개가 됩니다. 셋 안에서는 상수버퍼·구조체 버퍼가 슬롯 순서대로 먼저 나오고 그 셋의 SRV 테이블, 샘플러 테이블이 뒤따릅니다(<code>Renderer::CreateLayouts</code> 의 선언 순서).</p>
 <div class="tbl"><table>
 <thead><tr><th>루트 인덱스</th><th>종류</th><th>레지스터</th><th>가시성</th><th>출처</th><th>크기</th></tr></thead>
 <tbody>
@@ -2987,11 +2993,12 @@ context-&gt;PSSetSamplers(0, 1, &amp;sampler);            <span class="cm">// PS
 <tr><td class="n">9</td><td>루트 CBV</td><td class="mono">b1</td><td>ALL</td><td>오브젝트 셋(오브젝트. 2026-11-26 부터 PS 도 읽음)</td><td class="n">2</td></tr>
 <tr><td class="n">10~11</td><td>루트 CBV</td><td class="mono">b7, b13</td><td>VERTEX</td><td>오브젝트 셋(스킨, 지난 프레임 스킨)</td><td class="n">2 × 2</td></tr>
 <tr><td class="n">12</td><td>루트 CBV</td><td class="mono">b9</td><td>ALL</td><td>오브젝트 셋(바다)</td><td class="n">2</td></tr>
-<tr><td class="n">13</td><td>루트 CBV</td><td class="mono">b3</td><td>ALL</td><td>재질 셋</td><td class="n">2</td></tr>
-<tr><td class="n">14</td><td>SRV 테이블</td><td class="mono">t0~t6, t16~t20</td><td>PIXEL</td><td>재질 셋(텍스처 12장)</td><td class="n">1</td></tr>
-<tr><td class="n">15</td><td>샘플러 테이블</td><td class="mono">s0</td><td>PIXEL</td><td>재질 셋</td><td class="n">1</td></tr>
+<tr><td class="n">13</td><td>루트 SRV</td><td class="mono">t21</td><td>VERTEX</td><td>오브젝트 셋(인스턴스 행렬, 2026-12-01)</td><td class="n">2</td></tr>
+<tr><td class="n">14</td><td>루트 CBV</td><td class="mono">b3</td><td>ALL</td><td>재질 셋</td><td class="n">2</td></tr>
+<tr><td class="n">15</td><td>SRV 테이블</td><td class="mono">t0~t6, t16~t20</td><td>PIXEL</td><td>재질 셋(텍스처 12장)</td><td class="n">1</td></tr>
+<tr><td class="n">16</td><td>샘플러 테이블</td><td class="mono">s0</td><td>PIXEL</td><td>재질 셋</td><td class="n">1</td></tr>
 </tbody></table></div>
-<p>크기는 프레임 셋 16 + 오브젝트 셋 8 + 재질 셋 4 = 28 DWORD 로, 64 DWORD 예산의 절반이 안 됩니다. 텍스처는 몇 장이든 테이블 하나라 비용은 상수버퍼와 구조체 버퍼 수가 정합니다. 그림자 패스 PSO 는 프레임·오브젝트 레이아웃만 쓰므로 인덱스 0~12 의 13개만 있는 <strong>다른 루트 시그니처</strong>(24 DWORD)가 됩니다. 알파 테스트 그림자 PSO(<code>Pass_ShadowAlpha</code>·<code>Pass_ShadowAlphaSkin</code>)는 메인과 같은 세 레이아웃이라 메인의 루트 시그니처를 같이 씁니다. 실행 로그(Debug, <code>--backend=d3d12</code>)에는 "루트 시그니처 생성: 셋 3개, 루트 파라미터 16개, 28 / 64 DWORD" 같은 줄이 조합마다 한 번 찍히고, 이 줄이 기준입니다. 예전 판의 "8개·12 DWORD", 기록의 18·24 는 슬롯이 더 적던 때의 값입니다.</p>
+<p>크기는 프레임 셋 16 + 오브젝트 셋 10 + 재질 셋 4 = 30 DWORD 로, 64 DWORD 예산의 절반이 안 됩니다. 텍스처는 몇 장이든 테이블 하나라 비용은 상수버퍼와 구조체 버퍼 수가 정합니다. 그림자 패스 PSO 는 프레임·오브젝트 레이아웃만 쓰므로 인덱스 0~13 의 14개만 있는 <strong>다른 루트 시그니처</strong>(26 DWORD)가 됩니다. 알파 테스트 그림자 PSO(<code>Pass_ShadowAlpha</code>·<code>Pass_ShadowAlphaSkin</code>)는 메인과 같은 세 레이아웃이라 메인의 루트 시그니처를 같이 씁니다. 실행 로그(Debug, <code>--backend=d3d12</code>)에는 "루트 시그니처 생성: 셋 3개, 루트 파라미터 17개, 30 / 64 DWORD" 같은 줄이 조합마다 한 번 찍히고, 이 줄이 기준입니다(2026-12-01 확인, 그림자는 "셋 2개, 루트 파라미터 14개, 26 / 64 DWORD"). 예전 판의 "8개·12 DWORD", 기록의 18·24, 인스턴싱 전의 16개·28 은 슬롯이 더 적던 때의 값입니다.</p>
 <p>레이아웃 조합이 같은 PSO 끼리는 루트 시그니처를 공유합니다. <code>m_rootLayouts</code> 가 레이아웃 핸들들(index, generation)과 컴퓨트 여부의 64비트 해시를 키로 하는 캐시이고, 와이어프레임·컬링 변형과 같은 세 레이아웃을 쓰는 Main·GBuffer·Ocean·ShadowAlpha 계열 PSO 는 모두 같은 <code>D3D12RootLayout</code> 을 <code>shared_ptr</code> 로 가리킵니다. 캐시에서 찾은 뒤에는 <code>sets[].layout</code> 과 셋 수·컴퓨트 여부를 다시 대조하므로 해시가 충돌해도 다른 조합을 돌려주지 않습니다.</p>
 
 <h3 id="c7-10">7.10 D3D12 구현 ②: ResourceSet 은 힙에 복사해 둔 테이블이다</h3>
@@ -3263,7 +3270,11 @@ m_list-&gt;IASetPrimitiveTopology(pso-&gt;GetTopology());</code></pre>
 <tr><td class="mono">DrawIndexed(count, start, base)</td><td><code>DrawIndexed</code></td><td><code>ApplyBindings</code> 로 루트 CBV 와 테이블을 넘긴 뒤 <code>DrawIndexedInstanced(count, 1, start, base, 0)</code></td></tr>
 <tr><td class="mono">Draw(count, start)<br><span class="sub">2026-10-08</span></td><td><code>Draw</code></td><td><code>ApplyBindings</code> 뒤 <code>DrawInstanced(count, 1, start, 0)</code>. 정점 버퍼 없이 <code>SV_VertexID</code> 로 그리는 스카이박스용</td></tr>
 <tr><td class="mono">DrawInstancedIndirect(args, offset)<br>DispatchIndirect(args, offset)<br><span class="sub">2026-11-17</span></td><td><code>DrawInstancedIndirect</code> / <code>DispatchIndirect</code>. 인자 버퍼는 <code>DRAWINDIRECT_ARGS</code> + raw 뷰</td><td>명령 시그니처(루트 시그니처 없이 인자 하나짜리)로 <code>ExecuteIndirect</code>. 인자 버퍼는 <code>IndirectArgument</code> 상태여야 함. GPU 가 센 파티클 수로 그리고 디스패치함</td></tr>
-<tr><td class="mono">Barrier(tex, after)<br>Barrier(buf, after)</td><td>상태 기록만 갱신. 이미 그 상태면 아무것도 하지 않음</td><td>기록된 상태를 before 로 <code>ResourceBarrier</code>(전이). 이미 그 상태면 생략</td></tr>
+<tr><td class="mono">DrawIndexedInstanced(count, instances, start, base, startInstance)<br><span class="sub">2026-12-01</span></td><td><code>DrawIndexedInstanced</code></td><td><code>ApplyBindings</code> 뒤 <code>DrawIndexedInstanced</code>. 인스턴싱 배치 (<a href="../study/instancing-study.html">인스턴싱</a>)</td></tr>
+<tr><td class="mono">DrawIndexedInstancedIndirect(args, offset)<br><span class="sub">2026-12-01</span></td><td><code>DrawIndexedInstancedIndirect</code>. 인자 20 바이트</td><td>draw indexed 명령 시그니처(stride 20)로 <code>ExecuteIndirect</code>. GPU 컬링 배치의 보이는 수로 그림 (<a href="../study/gpu-culling-study.html">GPU 컬링</a>)</td></tr>
+<tr><td class="mono">SetStencilRef(ref)<br><span class="sub">2026-12-01</span></td><td>값을 기억하고 현재 깊이·스텐실 상태로 <code>OMSetDepthStencilState</code> 를 다시 부름. PSO 를 바인딩할 때도 이 값을 넘김</td><td><code>OMSetStencilRef</code></td></tr>
+<tr><td class="mono">BeginEvent(name) / EndEvent()<br><span class="sub">2026-12-01</span></td><td><code>ID3DUserDefinedAnnotation::BeginEvent</code>·<code>EndEvent</code> (UTF-16)</td><td><code>ID3D12GraphicsCommandList::BeginEvent</code>·<code>EndEvent</code> (PIX 형식). 프레임 끝에 열린 마커를 닫음</td></tr>
+<tr><td class="mono">Barrier(tex, after)<br>Barrier(buf, after)</td><td>상태 기록만 갱신. 이미 그 상태면 아무것도 하지 않음. UAV 에 드나들 때 겹치는 SRV·UAV·정점 버퍼 바인딩을 풂</td><td>기록된 상태를 before 로 <code>ResourceBarrier</code>(전이). 이미 그 상태면 생략</td></tr>
 <tr><td class="mono">CopyBuffer(dst, src)</td><td><code>CopyResource</code></td><td><code>CopyResource</code>. 버퍼는 암묵적 상태 승격이 있어 배리어 없음. Dynamic 버퍼는 리소스가 없어 대상이 될 수 없음</td></tr>
 <tr><td class="mono">WriteTimestamp(slot)</td><td colspan="2">장치의 타임스탬프 쿼리에 위임합니다 (<a href="#c15">15장</a>)</td></tr>
 <tr><td class="mono">GetStats / ResetStats</td><td colspan="2"><code>renderPasses</code>, <code>barriers</code>, <code>srvUnbinds</code>(D3D11 에서만 증가). <code>BeginFrame</code> 이 0 으로 돌립니다</td></tr>
@@ -3281,10 +3292,11 @@ m_list-&gt;IASetPrimitiveTopology(pso-&gt;GetTopology());</code></pre>
 <!-- c08-3.html -->
 <h3 id="c8-7">8.7 리소스 상태와 배리어</h3>
 <p>D3D12 에서 리소스는 매 순간 하나의 <strong>상태</strong>(<code>D3D12_RESOURCE_STATES</code>)에 있고, 상태가 허용하는 용도로만 쓸 수 있습니다. 렌더 타깃으로 쓰려면 <code>RENDER_TARGET</code>, 셰이더가 읽으려면 <code>PIXEL_SHADER_RESOURCE</code>, 화면에 내려면 <code>PRESENT</code> 여야 합니다. 용도를 바꾸는 지점에는 애플리케이션이 <strong>전이 배리어</strong>(<code>ResourceBarrier</code> 의 Transition)를 넣어 이전 상태와 다음 상태를 적습니다. 드라이버는 이 지점에서 필요한 일(캐시 비우기, 압축 해제 등)을 합니다. D3D11 은 같은 일을 드라이버가 바인딩을 보고 알아서 하므로 호출이 없습니다. 8.3절의 해저드 규칙이 그 대신입니다.</p>
-<p>엔진의 상태 열거 <code>ResourceState</code>(<code>RHI/RenderPassTypes.h</code>)는 D3D12 상태의 부분집합 열 개입니다. <code>D3D12Convert::ToD3D12</code> 가 1:1 로 바꾸고, <code>ShaderResource</code> 만 <code>PIXEL_SHADER_RESOURCE | NON_PIXEL_SHADER_RESOURCE</code> 둘을 합칩니다.</p>
+<p>엔진의 상태 열거 <code>ResourceState</code>(<code>RHI/RenderPassTypes.h</code>)는 D3D12 상태의 부분집합 열한 개입니다. <code>D3D12Convert::ToD3D12</code> 가 1:1 로 바꾸고, <code>ShaderResource</code> 만 <code>PIXEL_SHADER_RESOURCE | NON_PIXEL_SHADER_RESOURCE</code> 둘을 합칩니다.</p>
 <pre><code><span class="kw">enum class</span> ResourceState : uint8_t { Common, RenderTarget, DepthWrite, ShaderResource, CopySource, CopyDest, Present,
                                        UnorderedAccess,     <span class="cm">// 2026-11-16 컴퓨트</span>
                                        IndirectArgument,    <span class="cm">// 2026-11-17 간접 그리기·디스패치 인자</span>
+                                       VertexBuffer,        <span class="cm">// 2026-12-01 컴퓨트가 쓴 버퍼를 IA 가 읽음 (GPU 컬링 스트림). D3D12: VERTEX_AND_CONSTANT_BUFFER</span>
                                        DepthRead };         <span class="cm">// 2026-11-17 D3D12: DEPTH_READ | PIXEL_SR | NON_PIXEL_SR</span>
 
 <span class="kw">virtual void</span> Barrier(TextureHandle texture, ResourceState after) = 0;
@@ -3330,7 +3342,7 @@ m_list-&gt;IASetPrimitiveTopology(pso-&gt;GetTopology());</code></pre>
 </tbody></table></div>
 <p><b>(2026-11-17 주)</b> 파티클이나 디버그 선이 있는 프레임에는 뷰마다 깊이 전이가 하나 더 있습니다: 메인 패스 뒤 <code>DepthWrite → DepthRead</code>(두 번째 패스와 파티클 컴퓨트가 같은 깊이를 읽음), 다음 프레임 메인 패스 앞에서 <code>DepthRead → DepthWrite</code>. 파티클 버퍼들의 <code>UnorderedAccess</code> / <code>ShaderResource</code> / <code>IndirectArgument</code> 전이도 더해집니다(<a href="#c20-24">20.24</a>).</p>
 <p>프레임당 배리어 수는 켜진 기능(그림자 아틀라스 두 장, 디퍼드·SSAO, 파티클, 후처리 단계, 게임 UI, 미리보기)에 따라 달라지고, 이미 목표 상태인 호출은 세지 않습니다. 디버그 패널(<code>Editor/DebugUI.cpp</code>)의 passes·barriers 값은 <code>EndUIPass</code> 가 UI 패스와 마지막 Present 전이까지 센 뒤 <code>m_stats</code> 에 옮긴 값이라, 패널은 지난 프레임 전체를 보여 줍니다.</p>
-<p>엔진의 <code>Barrier</code> 를 거치지 않는 전이도 있습니다. 로드 시점의 업로드 전이(위 표의 마지막 행)와, 스크린샷을 요청한 프레임에 <code>D3D12Device::RecordBackBufferReadback</code> 이 백버퍼에 직접 거는 <code>PRESENT → COPY_SOURCE → PRESENT</code> 입니다. 버퍼는 컴퓨트·간접 인자가 들어온 뒤 <code>Barrier(BufferHandle, after)</code> 를 씁니다. 쓸 수 있는 상태는 <code>Common</code>·<code>ShaderResource</code>·<code>UnorderedAccess</code>·<code>IndirectArgument</code> 넷이고, 리소스가 없는 Dynamic 버퍼는 에러 로그를 남기고 거부합니다. D3D12 의 버퍼는 실행이 끝나면 <code>COMMON</code> 으로 돌아가므로(감쇠) D3D11 도 프레임마다 상태를 <code>Common</code> 으로 맞추고, Renderer 는 프레임마다 처음 쓰기 전에 다시 전이합니다(예: <code>Renderer::Render</code> 의 <code>Barrier(m_blurWeights, ShaderResource)</code>). 복사 상태는 <code>CopyBuffer</code> 가 정합니다.</p>
+<p>엔진의 <code>Barrier</code> 를 거치지 않는 전이도 있습니다. 로드 시점의 업로드 전이(위 표의 마지막 행)와, 스크린샷을 요청한 프레임에 <code>D3D12Device::RecordBackBufferReadback</code> 이 백버퍼에 직접 거는 <code>PRESENT → COPY_SOURCE → PRESENT</code> 입니다. 버퍼는 컴퓨트·간접 인자가 들어온 뒤 <code>Barrier(BufferHandle, after)</code> 를 씁니다. 쓸 수 있는 상태는 <code>Common</code>·<code>ShaderResource</code>·<code>UnorderedAccess</code>·<code>IndirectArgument</code>·<code>VertexBuffer</code>(2026-12-01, <code>BufferBind_Vertex</code> 버퍼만) 다섯이고, 리소스가 없는 Dynamic 버퍼는 에러 로그를 남기고 거부합니다. D3D12 의 버퍼는 실행이 끝나면 <code>COMMON</code> 으로 돌아가므로(감쇠) D3D11 도 프레임마다 상태를 <code>Common</code> 으로 맞추고, Renderer 는 프레임마다 처음 쓰기 전에 다시 전이합니다(예: <code>Renderer::Render</code> 의 <code>Barrier(m_blurWeights, ShaderResource)</code>). 복사 상태는 <code>CopyBuffer</code> 가 정합니다.</p>
 <div class="callout">
   <div class="t">D3D12 에서 그림자 맵의 읽기·쓰기 충돌은 누가 막나</div>
   <p>D3D11 은 런타임이 SRV 를 강제로 풀어 막았습니다. D3D12 에는 그런 장치가 없고, 상태가 기준입니다. 그림자 패스용 PSO 의 루트 시그니처에도 프레임 셋의 t8 테이블이 들어 있어 그림자 패스 동안 그 테이블이 넘겨지지만, 깊이 전용 PSO 에는 픽셀 셰이더가 없고 알파 테스트 변형의 픽셀 셰이더도 재질 텍스처만 읽으므로 그림자 맵을 읽는 셰이더가 없습니다. 메인 패스가 읽을 때는 배리어가 이미 <code>ShaderResource</code> 로 돌려 놓은 뒤입니다. 배리어의 위치가 맞는지는 Debug Layer 와 GPU 기반 검증으로 확인했습니다(<a href="#p8">8단계</a>).</p>
@@ -3567,15 +3579,16 @@ device-&gt;EndFrame();                  <span class="cm">// Present</span>
 <span class="kw">if</span> (스크린샷 요청) device-&gt;TakeReadbackResult(pixels, width, height);</code></pre>
 
 <h3 id="c9-3">9.3 RHI::CommandList 와 "핸들은 값, Device 만 가상"</h3>
-<p><code>RHI::CommandList</code>(<code>RHI/CommandList.h</code>)는 GPU 명령을 기록하는 곳이고 메서드는 2026-11-25 기준 순수 가상 23개입니다. Device 가 소유하며 <code>GetCommandList()</code> 로 참조를 빌려줍니다. 지금은 프레임에 하나뿐입니다.</p>
+<p><code>RHI::CommandList</code>(<code>RHI/CommandList.h</code>)는 GPU 명령을 기록하는 곳이고 메서드는 2026-12-01 기준 순수 가상 29개입니다(디버그 마커 셋, <code>SetStencilRef</code>, <code>DrawIndexedInstanced</code>, <code>DrawIndexedInstancedIndirect</code> 이 11-25 의 23개에 더해짐). Device 가 소유하며 <code>GetCommandList()</code> 로 참조를 빌려줍니다. 지금은 프레임에 하나뿐입니다.</p>
 <div class="tbl"><table>
 <thead><tr><th>묶음</th><th>메서드</th><th>약속</th></tr></thead>
 <tbody>
 <tr><td>렌더 패스</td><td class="mono">BeginRenderPass · EndRenderPass · IsInRenderPass</td><td>타깃 바인딩, Load op(클리어), 뷰포트 설정을 한 번에 합니다. 패스 밖의 드로우는 에러 로그를 한 번 남기고 무시됩니다(<a href="#c8">8장</a>).</td></tr>
-<tr><td>상태·바인딩</td><td class="mono">SetPipelineState · SetResourceSet · SetVertexBuffer · SetIndexBuffer</td><td>파이프라인 상태는 PSO 핸들 하나로만 바꿉니다. 정점 버퍼의 stride 는 <code>BufferDesc::stride</code> 를 씁니다. 인덱스 포맷 기본값은 <code>R32_UINT</code> 입니다.</td></tr>
-<tr><td>드로우·컴퓨트</td><td class="mono">DrawIndexed · Draw · DrawInstancedIndirect<br>SetComputePipeline · SetComputeResourceSet · Dispatch · DispatchIndirect</td><td>인덱스·비인덱스 드로우와 GPU 가 쓴 인자로 그리는 간접 드로우, 컴퓨트 디스패치입니다. 간접이 아닌 인스턴싱 드로우는 없습니다.</td></tr>
-<tr><td>전이·복사</td><td class="mono">Barrier · CopyBuffer</td><td><code>Barrier(texture, after)</code>·<code>Barrier(buffer, after)</code> 는 용도 전환을 선언합니다(현재 상태는 백엔드가 기록). <code>CopyBuffer</code> 는 크기가 같은 두 버퍼의 전체 복사입니다.</td></tr>
+<tr><td>상태·바인딩</td><td class="mono">SetPipelineState · SetStencilRef · SetResourceSet · SetVertexBuffer · SetIndexBuffer · SetViewport</td><td>파이프라인 상태는 PSO 핸들 하나로만 바꿉니다. PSO 밖에 남는 동적 상태는 스텐실 참조값(2026-12-01, <a href="../study/stencil-outline-study.html">선택 외곽선</a>)과 패스 안 뷰포트입니다. 정점 버퍼의 stride 는 <code>BufferDesc::stride</code> 를 씁니다. 인덱스 포맷 기본값은 <code>R32_UINT</code> 입니다.</td></tr>
+<tr><td>드로우·컴퓨트</td><td class="mono">DrawIndexed · DrawIndexedInstanced · Draw · DrawInstancedIndirect · DrawIndexedInstancedIndirect<br>SetComputePipeline · SetComputeResourceSet · Dispatch · DispatchIndirect</td><td>인덱스·비인덱스 드로우, 인스턴싱 드로우(2026-12-01, <a href="../study/instancing-study.html">인스턴싱</a>), GPU 가 쓴 인자로 그리는 간접 드로우(인덱스 간접은 2026-12-01, <a href="../study/gpu-culling-study.html">GPU 컬링</a>), 컴퓨트 디스패치입니다.</td></tr>
+<tr><td>전이·복사</td><td class="mono">Barrier · UavBarrier · CopyBuffer</td><td><code>Barrier(texture, after)</code>·<code>Barrier(buffer, after)</code> 는 용도 전환을 선언합니다(현재 상태는 백엔드가 기록). <code>CopyBuffer</code> 는 크기가 같은 두 버퍼의 전체 복사입니다.</td></tr>
 <tr><td>타임스탬프</td><td class="mono">WriteTimestamp</td><td>이 시점의 GPU 시각을 슬롯(0 이상 <code>kMaxTimestamps</code> 미만)에 기록합니다. 패스 안팎 어디서든 부를 수 있습니다.</td></tr>
+<tr><td>디버그 마커</td><td class="mono">BeginEvent · EndEvent · SetEventLog</td><td>PIX·RenderDoc 에 보이는 이름 구간을 엽니다(2026-12-01, <a href="../plan/rhi-features-plan.html">RHI 기능 계획</a> 1단계). 짝이 맞지 않으면 프레임 끝에 닫고 에러 로그를 한 번 남기며, <code>SetEventLog</code> 는 검증용으로 연 이름을 모읍니다.</td></tr>
 <tr><td>통계</td><td class="mono">GetStats · ResetStats</td><td><code>Stats { renderPasses, barriers, srvUnbinds }</code>. Device 의 <code>BeginFrame</code> 이 비웁니다.</td></tr>
 </tbody></table></div>
 
@@ -4018,7 +4031,7 @@ Garbage m_garbage[kFrameCount];</code></pre>
 <tbody>
 <tr><td class="mono">Common.hlsli</td><td>(전부)</td><td><code>EPSILON</code>·<code>PI</code>, b0 <code>PerFrame</code>(프레임 셋·후처리 셋·SSAO 셋이 함께 씀), <code>SafeNormalize</code>, 깊이 복원 <code>ViewDepthFromDevice</code>·<code>ReconstructWorldPosition</code>·<code>ViewPositionFromDevice</code>, 노멀 인코딩 <code>EncodeOct</code>·<code>DecodeOct</code>(2026-11-18). 머리 주석에 헤더 목록</td></tr>
 <tr><td class="mono">Lighting.hlsli</td><td>Layout_Frame</td><td><code>LightData</code>·<code>LIGHT_*</code>·<code>MAX_SHADOW_VIEWS</code>, b2 <code>Lights</code>, t15 조명 구조체 버퍼, b5 <code>ShadowPass</code>, b6 <code>Shadows</code>, t8·s4·t14(그림자), t9·s5(환경), t10~t12(IBL)</td></tr>
-<tr><td class="mono">Mesh.hlsli</td><td>Layout_Object</td><td>b1 <code>PerObject</code>(2026-11-23 부터 <code>prevWorld</code>, 2026-11-26 부터 PS 가 읽는 강조·디졸브 칸 포함), b7 <code>Skin</code>·<code>SkinMatrix</code>, b13 <code>PrevSkin</code>·<code>PrevSkinMatrix</code>(지난 프레임 팔레트), <code>VSInput</code>/<code>VSOutput</code>(<code>currClip</code>·<code>prevClip</code> — 속도용 두 클립 좌표), <code>TangentHandedness</code></td></tr>
+<tr><td class="mono">Mesh.hlsli</td><td>Layout_Object</td><td>b1 <code>PerObject</code>(2026-11-23 부터 <code>prevWorld</code>, 2026-11-26 부터 PS 가 읽는 강조·디졸브 칸 포함), b7 <code>Skin</code>·<code>SkinMatrix</code>, b13 <code>PrevSkin</code>·<code>PrevSkinMatrix</code>(지난 프레임 팔레트), <code>VSInput</code>/<code>VSOutput</code>(<code>currClip</code>·<code>prevClip</code> — 속도용 두 클립 좌표), <code>TangentHandedness</code>, 2026-12-01 부터 <code>LoadObjectMatrices</code>(일반 VS 는 b1, <code>INSTANCED</code> 변형은 t21 <code>instances</code>[<code>INSTANCE</code> 속성])</td></tr>
 <tr><td class="mono">Material.hlsli</td><td>Layout_Material</td><td>b3 <code>Material</code>, t0~t6·t16~t20, s0</td></tr>
 <tr><td class="mono">Post.hlsli</td><td>Layout_Post · BlurCompute · BlurWeights</td><td>b4 <code>PostParams</code>, t13 입력 <code>postInput</code>, s6, t20 블러 가중치, <code>ApplyExposureToneMap</code></td></tr>
 <tr><td class="mono">Sky.hlsli</td><td>—</td><td>스카이박스 VS → PS 구조체 <code>SkyVSOutput</code></td></tr>
@@ -4032,6 +4045,8 @@ Garbage m_garbage[kFrameCount];</code></pre>
 <tr><td class="mono">Velocity.hlsli</td><td>— (셋 선언 없음)</td><td><code>VelocityUV</code>(두 클립 좌표 → UV 속도, w ≤ 0 이면 0, ±2 UV 로 자름), <code>CameraVelocityUV</code>(깊이 재투영 — 디버그 뷰 17) (2026-11-23)</td></tr>
 <tr><td class="mono">Temporal.hlsli</td><td>Layout_Temporal</td><td>t23 깊이, t7 속도, t24 TAA 히스토리, <code>LoadVelocityPixels</code>·<code>LoadDeviceDepth</code>·<code>LinearViewDepth</code>·<code>InterleavedGradientNoise</code>. 속도 디버그·모션 블러·TAA 가 함께 씀 (2026-11-23)</td></tr>
 <tr><td class="mono">Ocean.hlsli</td><td>Layout_Object (b9)</td><td>b9 <code>Ocean</code>(파도 8 개, 이번·지난 위상, 감쇠, 원점), <code>OceanFade</code>, <code>GerstnerPosition</code>·<code>GerstnerSample</code>·<code>GerstnerSampleFiltered</code>(대역 제한 <code>OceanBandLimit</code>), 바다 VS 출력 <code>OceanVSOutput</code>(<code>VSOutput</code> + <code>TEXCOORD4</code>), PS 용 <code>OceanPixelInput</code>. 바다 VS·PS 만 include (2026-11-23, <a href="#c20-29">20.29</a>)</td></tr>
+<tr><td class="mono">InstanceCull.hlsli</td><td>Layout_InstanceCull</td><td>b0 <code>InstanceCull</code>(평면 6 개·개수), 후보·배치 구조체, <code>SphereInFrustum</code>(CPU <code>Frustum::Intersects</code> 와 같은 식). 리셋·컬링 CS 만 include (2026-12-01, <a href="../study/gpu-culling-study.html">GPU 컬링</a>)</td></tr>
+<tr><td class="mono">Outline.hlsli</td><td>Layout_Outline (b4)</td><td>b4 <code>Outline</code>(색, 두께·출력 크기), 화면 공간에서 법선 방향으로 미는 <code>ExtrudeOutline</code> (2026-12-01, <a href="../study/stencil-outline-study.html">선택 외곽선</a>)</td></tr>
 <tr><td class="mono">Rain.hlsli</td><td>Layout_Frame (t24) · Layout_Rain (b8)</td><td>t24 <code>rainOcclusionMap</code>, 해시 <code>RainHash</code>, 차폐 판정 <code>RainOccluderHeight</code>·<code>RainExposed</code>·<code>RainExposure</code>, 젖음 <code>RainWetAmount</code>, 웅덩이 <code>RainPuddle</code>, 물결 <code>RainRipple</code>. <code>RAIN_DRAW</code> 를 정의한 빗줄기·튐 셰이더에만 b8 <code>Rain</code>·t23 깊이·<code>RainVSOutput</code>. <code>Shading.hlsli</code> 가 include 하므로 재질 PS 도 씀 (2026-11-26, <a href="../plan/rain-record.html">비 구현 기록</a>)</td></tr>
 <tr><td class="mono">UI.hlsli</td><td>Layout_UICommon · Layout_UITexture</td><td>b4 <code>UIConstants</code>(캔버스 → 클립 행렬 32 개), t0 <code>uiTexture</code>, s0, 정점 입력 <code>UIVSInput</code>(위치·uv·색·클립 사각형·캔버스 번호와 글자 비트 16). <code>Common.hlsli</code> 를 include 하지 않음 — UI 패스는 프레임 셋(b0)을 묶지 않음. <code>UIVertexShader.hlsl</code>·<code>UIPixelShader.hlsl</code> 만 include (2026-11-24, <a href="#c20-31">20.31</a>)</td></tr>
 <tr><td class="mono">ParticleSort.hlsli</td><td>Layout_ParticleSort · SortStep</td><td>t24, u0·u1(키·번호), b10·b11. <code>ParticleSim.hlsli</code> 와 u0·u1 의 뜻이 달라 같이 include 하면 <code>#error</code></td></tr>
@@ -4230,7 +4245,7 @@ compileFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
 <p>리플렉션은 컴파일된 바이트코드에서 "이 셰이더가 어떤 cbuffer 를 어떤 크기로, 어떤 레지스터의 리소스를 쓰는가"를 읽어 내는 기능입니다. <code>D3DReflect</code> 가 <code>ID3D11ShaderReflection</code> 을 돌려줍니다. 이 엔진은 리플렉션으로 무언가를 자동 생성하지 않고, C++ 쪽에 손으로 적은 선언이 셰이더의 사실과 맞는지 <strong>대조</strong>하는 데만 씁니다. 대조는 <code>LoadShaders</code> 안에서 일어나므로 초기화 때와 핫리로드 때 모두 수행됩니다.</p>
 
 <h4>cbuffer 크기 — ReflectConstantBuffers 와 kConstantBuffers 표</h4>
-<p>Debug 빌드의 <code>LoadShaders</code> 는 셰이더 46개 각각에 대해 <code>ShaderCompiler::ReflectConstantBuffers</code> 로 그 셰이더가 쓰는 cbuffer 를 전부(이름, <code>D3D11_SHADER_BUFFER_DESC::Size</code>, 변수 수) 읽고, 이름으로 <code>Graphics/Renderer.cpp</code> 의 표 <code>kConstantBuffers</code> 에서 찾아 C++ 구조체의 <code>sizeof</code> 와 비교합니다. 셰이더마다 "무엇을 검사할지"를 손으로 적지 않으므로 셰이더를 더해도 검사 코드는 그대로이고, 새 cbuffer 는 표에 (이름, <code>sizeof</code>) 한 줄만 더하면 됩니다. 결과는 네 가지입니다.</p>
+<p>Debug 빌드의 <code>LoadShaders</code> 는 셰이더 54개 각각에 대해 <code>ShaderCompiler::ReflectConstantBuffers</code> 로 그 셰이더가 쓰는 cbuffer 를 전부(이름, <code>D3D11_SHADER_BUFFER_DESC::Size</code>, 변수 수) 읽고, 이름으로 <code>Graphics/Renderer.cpp</code> 의 표 <code>kConstantBuffers</code> 에서 찾아 C++ 구조체의 <code>sizeof</code> 와 비교합니다. 셰이더마다 "무엇을 검사할지"를 손으로 적지 않으므로 셰이더를 더해도 검사 코드는 그대로이고, 새 cbuffer 는 표에 (이름, <code>sizeof</code>) 한 줄만 더하면 됩니다. 결과는 네 가지입니다.</p>
 <div class="tbl"><table>
 <thead><tr><th>상황</th><th>로그</th><th>결과</th></tr></thead>
 <tbody>
@@ -4239,7 +4254,7 @@ compileFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
 <tr><td>크기 불일치</td><td>Error "cbuffer '…' 크기 불일치: HLSL N 바이트, C++ M 바이트. 패킹 규칙(float3 뒤 스칼라)을 확인할 것."</td><td>실패</td></tr>
 <tr><td>일치</td><td>Info "cbuffer '…' 크기 일치: N 바이트 (변수 K개, 셰이더 이름)"</td><td>통과</td></tr>
 </tbody></table></div>
-<p>2026-11-25 기준 표에는 17개 이름(<code>PerFrame</code>, <code>PerObject</code>, <code>Lights</code>, <code>Material</code>, <code>PostParams</code>, <code>ShadowPass</code>, <code>Shadows</code>, <code>Skin</code>, <code>ParticleEmitter</code>, <code>ParticleCollision</code>, <code>ParticleSortView</code>, <code>ParticleSortStep</code>, <code>SsaoParams</code>, <code>PrevSkin</code>, <code>ClusterBin</code>, <code>Ocean</code>, <code>UIConstants</code>)이 있습니다. 셰이더가 선언만 하고 읽지 않는 cbuffer 는 컴파일러가 지우므로 리플렉션에 나오지 않고, 따라서 검사되지도 않습니다. 공용 헤더를 include 한 셰이더에는 헤더의 cbuffer 가 모두 선언되지만 쓰지 않는 것은 리플렉션에 없습니다. 예를 들어 <code>BasicPixelShader</code> 와 <code>ShadowVertexShader</code> 는 둘 다 <code>Lighting.hlsli</code> 를 include 하지만, 그림자 VS 의 리플렉션에는 <code>Lights</code> 가 없습니다.</p>
+<p>2026-12-01 기준 표에는 20개 이름(<code>PerFrame</code>, <code>PerObject</code>, <code>Lights</code>, <code>Material</code>, <code>PostParams</code>, <code>ShadowPass</code>, <code>Shadows</code>, <code>Skin</code>, <code>ParticleEmitter</code>, <code>ParticleCollision</code>, <code>ParticleSortView</code>, <code>ParticleSortStep</code>, <code>SsaoParams</code>, <code>PrevSkin</code>, <code>ClusterBin</code>, <code>Ocean</code>, <code>UIConstants</code>, <code>Rain</code>, <code>Outline</code>, <code>InstanceCull</code>)이 있습니다. 셰이더가 선언만 하고 읽지 않는 cbuffer 는 컴파일러가 지우므로 리플렉션에 나오지 않고, 따라서 검사되지도 않습니다. 공용 헤더를 include 한 셰이더에는 헤더의 cbuffer 가 모두 선언되지만 쓰지 않는 것은 리플렉션에 없습니다. 예를 들어 <code>BasicPixelShader</code> 와 <code>ShadowVertexShader</code> 는 둘 다 <code>Lighting.hlsli</code> 를 include 하지만, 그림자 VS 의 리플렉션에는 <code>Lights</code> 가 없습니다.</p>
 <p>하나라도 어긋나면 "상수버퍼 레이아웃 불일치" 오류와 함께 <code>LoadShaders</code> 가 실패합니다. 이름 하나로 cbuffer 를 찾아 비교하던 <code>ShaderCompiler::ValidateConstantBufferSize</code>(<code>RHI/ShaderCompiler.h</code>)는 남아 있지만 <code>LoadShaders</code> 는 더 이상 부르지 않습니다. 이 검사가 보는 것은 전체 크기뿐이며, 필드별 오프셋은 C++ 쪽 <code>offsetof</code> 단언이 맡습니다(<a href="#c10-8">10.8절</a>).</p>
 
 <h4>바인딩 — ReflectBindings 와 ValidateBindings</h4>
@@ -4261,6 +4276,7 @@ compileFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
 <tr><td class="mono">b2</td><td class="mono">Lights</td><td class="mono">LightConstants</td><td class="n">32</td><td>프레임에 한 번. 조명 자체는 t15 구조체 버퍼(원소 80 바이트, 개수 제한 없음)</td><td>PS</td><td class="mono">m_lightCB</td></tr>
 <tr><td class="mono">b3</td><td class="mono">Material</td><td class="mono">MaterialConstants</td><td class="n">112</td><td>재질마다 프레임에 한 번</td><td>VS(<code>uvScale</code>) + PS</td><td class="mono">GpuMaterial::constants</td></tr>
 <tr><td class="mono">b4</td><td class="mono">UIConstants</td><td class="mono">UIConstants</td><td class="n">2048</td><td>프레임에 한 번, UI 명령이 있을 때만 (2026-11-24). 메인·미리보기 뷰의 캔버스가 번호 32 개를 나눠 씀. 게임 UI 패스 전용 셋 <code>Layout_UICommon</code>(b4 + s0)</td><td>VS</td><td class="mono">m_uiCB</td></tr>
+<tr><td class="mono">b4</td><td class="mono">Outline</td><td class="mono">OutlineConstants</td><td class="n">32</td><td>선택한 오브젝트가 있을 때 외곽선 패스에서 두 번 (찍기: 두께 0, 외곽선: 두께 픽셀) (2026-12-01, <a href="../study/stencil-outline-study.html">선택 외곽선</a>). 외곽선 셋 <code>Layout_Outline</code> 전용</td><td>VS|PS</td><td class="mono">m_outlineCB</td></tr>
 <tr><td class="mono">b5</td><td class="mono">ShadowPass</td><td class="mono">ShadowPassConstants</td><td class="n">64</td><td>그림자 뷰마다 (2026-10-29)</td><td>VS</td><td class="mono">m_shadowPassCB</td></tr>
 <tr><td class="mono">b6</td><td class="mono">Shadows</td><td class="mono">ShadowConstants</td><td class="n">2000</td><td>프레임에 한 번 (2026-10-29). 뷰 20개 × 96 + 16 × 5</td><td>PS</td><td class="mono">m_shadowsCB</td></tr>
 <tr><td class="mono">b8</td><td class="mono">Rain</td><td class="mono">RainConstants</td><td class="n">96</td><td>비가 있는 프레임에 한 번 (2026-11-26). 비 셋 <code>Layout_Rain</code> 전용이라 비가 없으면 올리지 않음. 같은 번호의 <code>ParticleEmitter</code> 는 파티클 셋 전용</td><td>VS + PS (빗줄기·튐 셰이더만)</td><td class="mono">m_rainCB</td></tr>
@@ -6463,8 +6479,8 @@ QuaternionLookTestEditor.exe --scene=quat_roll_world.json --play=1 --exit-after=
   <thead><tr><th>묶음</th><th>멤버</th><th>만들어지는 때</th><th>수명</th></tr></thead>
   <tbody>
     <tr><td>셰이더</td><td class="mono">m_shaders[Shader_Count] <span class="sub">인덱스 ShaderId, 표 kShaders. 2026-11-26 기준 46개</span></td><td><code>LoadShaders</code></td><td>핫리로드 때 교체, <code>Shutdown</code> 까지</td></tr>
-    <tr><td>공통 상수버퍼·버퍼</td><td class="mono">상수버퍼 12개: m_perFrameCB(b0), m_perObjectCB(b1), m_lightCB(b2), m_postParamsCB(b4), m_uiCB(b4, UI 셋), m_shadowPassCB(b5), m_shadowsCB(b6), m_skinCB(b7), m_rainCB(b8, 비 셋), m_oceanCB(b9), m_ssaoCB(b12), m_prevSkinCB(b13)<br>버퍼: m_lightBuffer(t15), m_clusterGridBuffer(t30), m_clusterIndexBuffer(t31), m_blurWeights, m_debugLineVB</td><td><code>Initialize</code></td><td><code>Shutdown</code> 까지. 상수버퍼는 <code>Dynamic</code>. 조명·클러스터 목록 버퍼는 용량이 모자라면 키워 다시 만듦</td></tr>
-    <tr><td>바인딩 레이아웃</td><td class="mono">m_layouts[Layout_Count] <span class="sub">20개, 인덱스 LayoutId</span><br>m_layoutDescs[Layout_Count] <span class="sub">선언 사본 (바인딩 대조용)</span></td><td><code>CreateLayouts</code></td><td><code>Shutdown</code> 까지</td></tr>
+    <tr><td>공통 상수버퍼·버퍼</td><td class="mono">상수버퍼 13개: m_perFrameCB(b0), m_perObjectCB(b1), m_lightCB(b2), m_postParamsCB(b4), m_uiCB(b4, UI 셋), m_outlineCB(b4, 외곽선 셋), m_shadowPassCB(b5), m_shadowsCB(b6), m_skinCB(b7), m_rainCB(b8, 비 셋), m_oceanCB(b9), m_ssaoCB(b12), m_prevSkinCB(b13)<br>버퍼: m_lightBuffer(t15), m_clusterGridBuffer(t30), m_clusterIndexBuffer(t31), m_blurWeights, m_debugLineVB</td><td><code>Initialize</code></td><td><code>Shutdown</code> 까지. 상수버퍼는 <code>Dynamic</code>. 조명·클러스터 목록 버퍼는 용량이 모자라면 키워 다시 만듦</td></tr>
+    <tr><td>바인딩 레이아웃</td><td class="mono">m_layouts[Layout_Count] <span class="sub">22개, 인덱스 LayoutId</span><br>m_layoutDescs[Layout_Count] <span class="sub">선언 사본 (바인딩 대조용)</span></td><td><code>CreateLayouts</code></td><td><code>Shutdown</code> 까지</td></tr>
     <tr><td>리소스 셋</td><td class="mono">m_frameSet, m_objectSet, m_blurWeightsSet, m_uiCommonSet</td><td><code>Initialize</code></td><td><code>Shutdown</code> 까지. 프레임 셋은 t9 의 큐브가 바뀌면 <code>UpdateFrameSet</code> 이 다시 만듦. 재질 셋은 재질마다 따로(14.4절)</td></tr>
     <tr><td>PSO Desc 의 고정 부분·PSO 핸들</td><td class="mono">m_passDesc[Pass_Count], m_postAddDesc<br>m_mainPipelines, m_shadowPipelines, m_gbufferPipelines <span class="sub">키 → 핸들</span><br>m_skyPipeline, m_tonemapPipelines[2], m_postPipelines[2] …</td><td><code>BuildPassDescs</code>(<code>Initialize</code>, 핫리로드 뒤). 핸들은 처음 쓸 때</td><td>Desc 는 값. PSO 객체는 Device 캐시가 소유하고 Renderer 는 핸들을 기억합니다. <code>BuildPassDescs</code> 가 기억을 비움(14.5절)</td></tr>
     <tr><td>샘플러</td><td class="mono">m_samplers[5], m_shadowSampler</td><td><code>CreateSamplers</code>, <code>CreateShadowResources</code></td><td><code>Shutdown</code> 까지</td></tr>
@@ -6654,7 +6670,7 @@ std::sort(m_drawList.begin(), m_drawList.end(), [](<span class="kw">const</span>
 
 <div class="callout amber">
   <div class="t">이 목록이 하지 않는 것</div>
-  <p><strong>목록 단계에서는 컬링하지 않습니다.</strong> 메시가 있는 오브젝트는 카메라 절두체 밖에 있어도 목록에 들어갑니다. 걸러 내는 일은 그리는 루프 <code>DrawItems</code> 가 합니다. 오브젝트 경계 구가 <em>컬링 카메라</em>의 절두체(<code>Frustum::FromViewProj</code>) 밖이면 상수 업로드와 드로우를 건너뛰고 <code>m_stats.culled</code> 를 셉니다. 컬링 카메라는 보통 그리는 카메라와 같고, 컬링 고정 중에는 메인 뷰만 고정된 사본입니다(<code>ObjectCullCamera</code>, <a href="#c20-30">20.30</a>). 그래서 목록 하나를 여러 뷰가 함께 씁니다. <strong>불투명 물체는 깊이로 정렬하지 않습니다.</strong> 앞에서 뒤로 그리는 최적화는 없습니다. 블렌딩 재질 항목은 하늘을 그린 뒤 그리는 카메라에서 먼 것부터 다시 정렬해 그립니다. <strong>인스턴싱이 없습니다.</strong> 같은 메시·재질을 쓰는 오브젝트도 드로우마다 b1 을 올리고 따로 그립니다. 셋 다 아직 구현하지 않은 기능입니다(남은 일은 <a href="#c22">22장</a>).</p>
+  <p><strong>목록 단계에서는 컬링하지 않습니다.</strong> 메시가 있는 오브젝트는 카메라 절두체 밖에 있어도 목록에 들어갑니다. 걸러 내는 일은 그리는 루프 <code>DrawItems</code> 가 합니다. 오브젝트 경계 구가 <em>컬링 카메라</em>의 절두체(<code>Frustum::FromViewProj</code>) 밖이면 상수 업로드와 드로우를 건너뛰고 <code>m_stats.culled</code> 를 셉니다. 컬링 카메라는 보통 그리는 카메라와 같고, 컬링 고정 중에는 메인 뷰만 고정된 사본입니다(<code>ObjectCullCamera</code>, <a href="#c20-30">20.30</a>). 그래서 목록 하나를 여러 뷰가 함께 씁니다. <strong>불투명 물체는 깊이로 정렬하지 않습니다.</strong> 앞에서 뒤로 그리는 최적화는 없습니다. 블렌딩 재질 항목은 하늘을 그린 뒤 그리는 카메라에서 먼 것부터 다시 정렬해 그립니다. 앞의 둘은 아직 구현하지 않은 기능입니다(남은 일은 <a href="#c22">22장</a>). 인스턴싱은 2026-12-01 에 들어왔습니다. 컬링을 통과한 불투명 항목 중 같은 PSO·재질·메시·인덱스 범위가 이어지는 것을 <code>DrawIndexedInstanced</code> 한 번으로 그립니다(<a href="../study/instancing-study.html">인스턴싱</a>, GPU 컬링은 <a href="../study/gpu-culling-study.html">GPU 컬링</a>).</p>
 </div>
 
 <h3 id="c14-7">14.7 드로우 루프, 상태 캐시, 통계</h3>
@@ -6770,6 +6786,7 @@ ApplyHdrEffects(cmd, m_mainView, m_postCapture);                    <span class=
 <span class="kw">const</span> TextureHandle output = IsOffscreen() ? m_mainView.color : m_device-&gt;GetBackBuffer();
 <span class="kw">const</span> ResourceState after = IsOffscreen() ? ResourceState::ShaderResource : ResourceState::RenderTarget;
 RenderTonemapPass(cmd, m_mainView.hdrSet, output, after, <span class="str">"TonemapPass"</span>, …);   <span class="cm">// output → RenderTarget 으로 그리고 after 로 둠</span>
+<span class="kw">if</span> (!m_outlineIds.empty()) RenderOutlinePass(cmd, output, …);          <span class="cm">// 선택 외곽선 (에디터 편집 모드). 깊이 → DepthWrite(스텐실) → DepthRead</span>
 RenderCanvasPass(cmd, 0, output, m_mainView.depth, after, …);                <span class="cm">// 게임 UI. 같은 상태로 돌려놓음</span></code></pre>
 
 <p><code>Barrier(handle, after)</code> 는 다음 상태만 받습니다(<a href="#c8-7">8.7절</a>). 현재 상태는 RHI 가 텍스처마다 기록하므로 Renderer 는 상태 멤버를 두지 않습니다. 새로 만든 텍스처는 <code>Common</code> 에서 시작하고, 이미 목표 상태인 호출은 아무 일도 하지 않습니다.</p>
@@ -9303,7 +9320,7 @@ BasicVertexShader.hlsl(13,5-10): error X3000: unrecognized identifier flaot4
   <p><b>갈 수 있었던 방향.</b> 1단계에서 바로 PSO 를 만듭니다. <code>PipelineStateDesc</code>(값 타입, 해시 가능)에 D3D12 가 요구하는 항목을 <em>전부</em> 넣습니다. D3D11 이 쓰지 않는 RTV/DSV 포맷과 샘플 수도 포함합니다. D3D11 구현은 Desc 에서 상태 객체들을 만들어 보관하고 Bind 에서 Set 호출을 한 번에 합니다. 캐시가 Desc 해시로 중복 생성을 막습니다. 드로우 루프에는 "PSO 바꿈, ResourceSet 바꿈, 버퍼 바꿈, Draw"만 남습니다.</p>
   <div class="pc">
     <div><h5>장점</h5><ul><li>상태 오염 버그가 구조적으로 사라짐. 모든 드로우의 상태가 Desc 하나로 설명됨</li><li>D3D12 백엔드에서는 Desc 를 <code>D3D12_GRAPHICS_PIPELINE_STATE_DESC</code> 로 옮기기만 하면 됨</li><li>상태 전환 비용이 "PSO 비교 한 번"이 되어 드로우 정렬과 상태 캐시(<a href="#d5">D5</a>)가 따라옴</li><li>PSO 수·전환 수가 통계로 나옴. 셰이더 핫리로드가 "PSO 무효화"로 정의됨</li></ul></div>
-    <div><h5>단점 · 주의</h5><ul><li>조합 폭발(재질 × 정점 포맷 × 렌더 모드 × 패스). D3D12 도 같은 문제라 회피가 아닌 관리가 답</li><li>D3D11 에서 성능 이득은 없음. 이득은 정확성과 이식성</li><li>뷰포트, 시저, 스텐실 참조값, 블렌드 팩터는 PSO 가 아니라 CommandList 의 동적 상태</li><li>Desc 의 해시·비교 코드를 직접 써야 하고 float 필드 비교에 주의</li><li>처음 만나는 조합에서 생성 지연(hitch). 미리 만드는 경로를 남겨 둘 것</li></ul></div>
+    <div><h5>단점 · 주의</h5><ul><li>조합 폭발(재질 × 정점 포맷 × 렌더 모드 × 패스). D3D12 도 같은 문제라 회피가 아닌 관리가 답</li><li>D3D11 에서 성능 이득은 없음. 이득은 정확성과 이식성</li><li>뷰포트, 시저, 스텐실 참조값(<code>SetStencilRef</code>), 블렌드 팩터는 PSO 가 아니라 CommandList 의 동적 상태</li><li>Desc 의 해시·비교 코드를 직접 써야 하고 float 필드 비교에 주의</li><li>처음 만나는 조합에서 생성 지연(hitch). 미리 만드는 경로를 남겨 둘 것</li></ul></div>
   </div>
   <div class="applied">
     <div class="t">최종 결론</div>
@@ -10971,7 +10988,7 @@ ResourcePool* p3 = <span class="kw">const_cast</span>&lt;ResourcePool*&gt;(cp); 
 <tr><td class="n">7</td><td>샘플러 테이블</td><td class="mono">s0</td></tr>
 </tbody></table></div>
 
-<p>비용은 CBV 4개 × 2 + 테이블 4개 × 1 = 12 DWORD 입니다 <span class="sub">(2026-11-25 기준: 메인 16개·28 DWORD, 그림자 13개·24 DWORD)</span>. 그림자 PSO 는 <code>{ m_frameLayout, m_objectLayout }</code> 만 쓰므로 인덱스 0~4 만 있는 다른 루트 시그니처가 됩니다. <code>SetResourceSet</code> 이 바로 바인딩하지 못하고 기억만 하는 이유가 여기에 있습니다. "재질 셋의 SRV 테이블이 루트 인덱스 몇 번인가"가 현재 PSO 의 루트 시그니처에 따라 달라지기 때문입니다. 셋을 프레임·오브젝트·재질로 나눈 것도 이 구조 때문입니다. 자주 바뀌는 것과 드물게 바뀌는 것이 다른 루트 파라미터에 있어야 재질만 바뀔 때 프레임 테이블을 다시 넘기지 않습니다.</p>
+<p>비용은 CBV 4개 × 2 + 테이블 4개 × 1 = 12 DWORD 입니다 <span class="sub">(2026-12-01 기준: 메인 17개·30 DWORD, 그림자 14개·26 DWORD)</span>. 그림자 PSO 는 <code>{ m_frameLayout, m_objectLayout }</code> 만 쓰므로 인덱스 0~4 만 있는 다른 루트 시그니처가 됩니다. <code>SetResourceSet</code> 이 바로 바인딩하지 못하고 기억만 하는 이유가 여기에 있습니다. "재질 셋의 SRV 테이블이 루트 인덱스 몇 번인가"가 현재 PSO 의 루트 시그니처에 따라 달라지기 때문입니다. 셋을 프레임·오브젝트·재질로 나눈 것도 이 구조 때문입니다. 자주 바뀌는 것과 드물게 바뀌는 것이 다른 루트 파라미터에 있어야 재질만 바뀔 때 프레임 테이블을 다시 넘기지 않습니다.</p>
 
 <p>자세히: <a href="#c7">7장</a>.</p>
 

@@ -210,6 +210,10 @@ void DebugUI::DrawRenderSettingsPanel(Renderer& renderer, RHI::Device& device)
 	ImGui::Checkbox("Tile pre-pass", &settings.clusterGpuTiles);   // GPU 비닝의 1단계 (끄면 상자마다 조명 전체)
 	SameLineIfFits(CheckboxWidth("Shadow priority"));
 	ImGui::Checkbox("Shadow priority", &settings.shadowPriority);
+	SameLineIfFits(CheckboxWidth("Instancing"));
+	ImGui::Checkbox("Instancing", &settings.instancing);   // 같은 PSO·재질·메시를 DrawIndexedInstanced 한 번으로 (끄면 하나씩 — 비교용)
+	ImGui::SameLine();
+	ImGui::Checkbox("GPU culling", &settings.gpuCulling);   // 메인 뷰 인스턴스 배치를 컴퓨트가 컬링 → 간접 드로우 (4단계. 인스턴싱이 켜져 있어야 함)
 	bool vsync = device.IsVSync();
 	if (ImGui::Checkbox("VSync", &vsync))
 	{
@@ -233,8 +237,8 @@ void DebugUI::DrawRenderSettingsPanel(Renderer& renderer, RHI::Device& device)
 	}
 
 	const Renderer::Stats& stats = renderer.GetStats();
-	ImGui::TextWrapped("draws %u (+%u shadow, %u views)   draw items %u, culled main %u / shadow %u   PSO switches %u   set switches %u   mesh switches %u", stats.draws, stats.shadowDraws, stats.shadowViews, stats.drawItems, stats.culled, stats.shadowCulled, stats.pipelineSwitches, stats.resourceSetSwitches, stats.meshSwitches);
-	ImGui::TextWrapped("passes %u   barriers %u   PSO cache %zu   GPU meshes %zu   GPU materials %zu   textures %zu   reloads %u   frame slot %u", stats.renderPasses, stats.barriers, renderer.GetPipelineCount(), renderer.GetGpuMeshCount(), renderer.GetGpuMaterialCount(), renderer.GetTextureCount(), stats.shaderReloads, device.GetFrameIndex());
+	ImGui::TextWrapped("draws %u (+%u shadow, %u views)   draw items %u, culled main %u / shadow %u   PSO switches %u   set switches %u   mesh switches %u   instanced %u batches / %u items (+%u / %u depth)   gpu cull %u batches / %u candidates / %u indirect draws", stats.draws, stats.shadowDraws, stats.shadowViews, stats.drawItems, stats.culled, stats.shadowCulled, stats.pipelineSwitches, stats.resourceSetSwitches, stats.meshSwitches, stats.instancedBatches, stats.instancedItems, stats.instancedDepthBatches, stats.instancedDepthItems, stats.gpuCullBatches, stats.gpuCullCandidates, stats.gpuCullDraws);
+	ImGui::TextWrapped("passes %u   barriers %u   markers %u   PSO cache %zu   GPU meshes %zu   GPU materials %zu   textures %zu   reloads %u   frame slot %u", stats.renderPasses, stats.barriers, stats.events, renderer.GetPipelineCount(), renderer.GetGpuMeshCount(), renderer.GetGpuMaterialCount(), renderer.GetTextureCount(), stats.shaderReloads, device.GetFrameIndex());
 	ImGui::TextWrapped("path %s%s   G-buffer draws %u   forward opaque %u   lights visible %u / culled %u   cluster refs %u (max %u per cluster, overflow %u, %s)   offscreen shadow views %u", stats.deferredPath ? "deferred" : "forward", stats.ssao ? " + SSAO" : "", stats.gbufferDraws, stats.forwardOpaqueDraws, stats.lightsVisible, stats.lightsCulled, stats.clusterLightRefs, stats.clusterMaxLights, stats.clusterOverflow, stats.clusterGpu ? "GPU" : "CPU", stats.shadowViewsOffscreen);
 	if (stats.clusterGpu)
 	{
