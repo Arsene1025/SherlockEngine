@@ -6,6 +6,7 @@
 #include <vector>
 #include "Scene/Transform.h"
 #include "Scene/Behaviour.h"
+#include "Core/RenderRevision.h"   // 구조 번호 (그리기 목록 캐시, docs/plan/draw-list-cache-plan.html)
 
 class Mesh;
 struct Material;
@@ -41,13 +42,14 @@ public:
 	const Transform& GetTransform() const { return transform; }
 
 	const Mesh* GetMesh() const { return mesh; }
-	void SetMesh(const Mesh* value) { mesh = value; }
+	// 메시·재질·슬롯 재질·컴포넌트를 바꾸는 함수는 구조 번호를 올림 (렌더러가 그리기 목록을 다시 만듦).
+	void SetMesh(const Mesh* value) { mesh = value; RenderRevision::BumpStructure(); }
 
 	const Material* GetMaterial() const { return material; }   // nullptr이면 Renderer의 기본 재질
-	void SetMaterial(const Material* value) { material = value; }
+	void SetMaterial(const Material* value) { material = value; RenderRevision::BumpStructure(); }
 
 	// 서브메시 재질 슬롯. 비어 있으면 모든 서브메시가 material 을 씀.
-	void SetSlotMaterials(std::vector<const Material*>&& slots) { slotMaterials = std::move(slots); }
+	void SetSlotMaterials(std::vector<const Material*>&& slots) { slotMaterials = std::move(slots); RenderRevision::BumpStructure(); }
 	const std::vector<const Material*>& GetSlotMaterials() const { return slotMaterials; }
 	const Material* GetMaterialForSlot(uint32_t slot) const
 	{
@@ -86,6 +88,7 @@ public:
 	{
 		behaviour->Attach(this);
 		behaviours.push_back(std::move(behaviour));
+		RenderRevision::BumpStructure();
 		return *behaviours.back();
 	}
 	Behaviour* AddBehaviour(const std::string& typeName)   // 레지스트리에 등록된 이름으로 추가함. 모르는 이름이면 nullptr
@@ -99,6 +102,7 @@ public:
 		if (index < behaviours.size())
 		{
 			behaviours.erase(behaviours.begin() + index);
+			RenderRevision::BumpStructure();
 		}
 	}
 	std::vector<std::unique_ptr<Behaviour>>& GetBehaviours() { return behaviours; }

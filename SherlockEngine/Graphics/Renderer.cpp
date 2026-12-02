@@ -18,6 +18,8 @@
 #include "Core/Paths.h"
 #include "Core/Log.h"
 #include "Core/Profiler.h"   // GPU 구간
+#include "Core/RenderRevision.h"   // 그리기 목록 캐시의 구조 번호
+#include <cstring>
 #include <algorithm>
 #include <cmath>
 
@@ -803,6 +805,7 @@ void Renderer::BuildPassDescs()
 	m_mainPipelines.clear();
 	m_shadowPipelines.clear();
 	m_gbufferPipelines.clear();
+	InvalidateDrawListCache();   // 캐시의 DrawItem 이 옛 PSO 핸들을 들고 있음
 	m_deferredLightPipeline = PipelineHandle{};
 	for (PipelineHandle& handle : m_ssaoPipelines)
 	{
@@ -1324,6 +1327,7 @@ void Renderer::Shutdown()
 	m_gpuMaterials.clear();
 	m_drawList.clear();
 	m_objects.clear();
+	m_drawCache = DrawListCache{};
 	m_gpuLights.clear();
 	m_lightCapacity = 0;
 	m_instanceCapacity = m_instanceStreamCapacity = 0;
@@ -1376,6 +1380,7 @@ void Renderer::Shutdown()
 	m_mainPipelines.clear();
 	m_shadowPipelines.clear();
 	m_gbufferPipelines.clear();
+	InvalidateDrawListCache();   // 캐시의 DrawItem 이 옛 PSO 핸들을 들고 있음
 	m_clusterIndexCapacity = 0;
 	m_ssaoKernel.clear();
 	m_device = nullptr;
@@ -1393,6 +1398,7 @@ void Renderer::InvalidateMesh(const Mesh* mesh)
 	m_device->DestroyBuffer(found->second.vertexBuffer);
 	m_device->DestroyBuffer(found->second.indexBuffer);
 	m_gpuMeshes.erase(found);
+	InvalidateDrawListCache();   // 캐시의 DrawItem 이 이 GpuMesh 를 가리킴
 }
 
 void Renderer::InvalidateMaterial(const Material* material)
@@ -1402,6 +1408,7 @@ void Renderer::InvalidateMaterial(const Material* material)
 	m_device->DestroyResourceSet(found->second.set);
 	m_device->DestroyBuffer(found->second.constants);
 	m_gpuMaterials.erase(found);
+	InvalidateDrawListCache();   // 캐시의 DrawItem 이 이 GpuMaterial 을 가리킴
 }
 
 void Renderer::ResetTemporalHistory()
@@ -1418,6 +1425,9 @@ void Renderer::ResetTemporalHistory()
 	{
 		palettes.clear();
 	}
+	// 그리기 목록 캐시: 표를 비웠으므로 다음 프레임은 반드시 다시 만듦 (캐시 칸이 들고 있는 지난 월드를 쓰면 안 됨 — 리셋 뒤는 속도 0).
+	m_drawCache.valid = false;
+	m_drawCache.motionStale = false;
 	m_oceanHasPrev = false;   // 바다: 다음 프레임은 지난 위상 = 이번 위상 (속도 0)
 	m_rainSnapWetness = true; // 비: 씬 불러오기·재생 시작/정지 직후는 젖음을 바로 목표값으로 (천천히 젖어 가는 연출은 같은 씬 안에서만)
 }
@@ -1798,8 +1808,102 @@ bool Renderer::UploadLights(const Scene& scene)
 	return uploaded == count;
 }
 
-void Renderer::BuildDrawList(const Scene& scene)
+void Renderer::ComputeObjectPose(ObjectData& data, const GameObject& object, const Mesh& mesh, const XMMATRIX& world, const Highlight* highlight, const Dissolve* dissolve) const
 {
+	// 월드 행렬은 호출한 쪽이 계층을 따라 내려오며 구해 줌. 여기서는 역행렬·경계 구를 만들어 둠 —
+	// 그림자 뷰 N 개 + 메인 + 미리보기 패스가 모두 이 결과를 씀. 그리기 목록 캐시의 자세 패스(ReuseDrawList)도 이 함수를 써서
+	// 다시 만들 때와 비트 단위로 같은 값을 냄.
+	XMStoreFloat4x4(&data.world, XMMatrixTranspose(world));
+	// 노멀 변환 행렬은 (W⁻¹)ᵀ. 전치해서 올려야 하므로 ((W⁻¹)ᵀ)ᵀ = W⁻¹ 를 그대로 저장함.
+	XMStoreFloat4x4(&data.worldInvTranspose, XMMatrixInverse(nullptr, world));
+	// 경계 구: 중심 = 메시 경계 중심을 월드 행렬로 변환, 반지름 = 메시 경계 반지름 × 월드 행렬 세 축 길이의
+	// 최댓값 (비균등 스케일 대비).
+	const XMFLOAT3 localCenter = mesh.GetBounds().Center();
+	XMFLOAT3 center;
+	XMStoreFloat3(&center, XMVector3TransformCoord(XMLoadFloat3(&localCenter), world));
+	const float scale = (std::max)({ XMVectorGetX(XMVector3Length(world.r[0])), XMVectorGetX(XMVector3Length(world.r[1])),
+									 XMVectorGetX(XMVector3Length(world.r[2])) });
+	data.sphere = XMFLOAT4(center.x, center.y, center.z, mesh.GetBounds().Radius() * scale);
+	if (mesh.IsSkinned())
+	{
+		// 스키닝 메시의 실제 경계는 포즈마다 바뀜 (바인드 포즈 경계는 휘어진 팔을 못 덮음). 정확한 경계를 구하기 전까지
+		// 컬링하지 않음 — 큰 반지름을 줘서 모든 절두체(메인·그림자)를 통과시킴.
+		data.sphere.w = 1.0e9f;
+		data.skinned = true;
+		data.skinPalette = &object.GetSkinPalette();
+	}
+	// 오브젝트별 강조 (b1). 값의 범위는 여기서 자름: 섞는 양 [0, 1], 세기 ≥ 0, 가장자리 지수 ≥ 0.1 (셰이더 pow 의 0 지수 방지).
+	if (highlight != nullptr)
+	{
+		const float tintAmount = std::clamp(highlight->tintAmount, 0.0f, 1.0f);
+		const float flash = (std::max)(highlight->flashIntensity, 0.0f);
+		const float rim = (std::max)(highlight->rimIntensity, 0.0f);
+		data.highlightTint = XMFLOAT4(highlight->tintColor.x, highlight->tintColor.y, highlight->tintColor.z, tintAmount);
+		data.highlightFlash = XMFLOAT4(highlight->flashColor.x * flash, highlight->flashColor.y * flash, highlight->flashColor.z * flash, 0.0f);
+		data.highlightRim = XMFLOAT4(highlight->rimColor.x * rim, highlight->rimColor.y * rim, highlight->rimColor.z * rim,
+									 (std::max)(highlight->rimPower, 0.1f));
+	}
+	// 디졸브 (b1). 진행도 [0, 1], 경계 폭·세기 ≥ 0. 진행도 0 이면 셰이더가 아무것도 하지 않고 그림자도 빠른 경로 그대로.
+	if (dissolve != nullptr)
+	{
+		const float amount = std::clamp(dissolve->amount, 0.0f, 1.0f);
+		const float edge = (std::max)(dissolve->edgeIntensity, 0.0f);
+		data.dissolveEdge = XMFLOAT4(dissolve->edgeColor.x * edge, dissolve->edgeColor.y * edge, dissolve->edgeColor.z * edge, amount);
+		data.highlightFlash.w = (std::max)(dissolve->edgeWidth, 0.0f);   // b1 을 256 B 로 맞추려고 번쩍임의 남는 칸에 둠 (ShaderConstants.h)
+	}
+}
+
+bool Renderer::ExchangeMotion(ObjectData& data, uint64_t id)
+{
+	// 속도 버퍼: 이번 값을 표에 남기고 지난 프레임의 이 오브젝트 값을 받음 (id 는 씬 안에서 고유). 없으면 이번 값 = 속도 0.
+	std::vector<XMFLOAT4X4>& palettesNow = m_motionPalettes[m_motionCurrent];
+	MotionTable::Value now{ .world = data.world };
+	if (data.skinned && !data.skinPalette->empty())
+	{
+		now.paletteOffset = static_cast<uint32_t>(palettesNow.size());
+		now.paletteCount = static_cast<uint32_t>((std::min)(data.skinPalette->size(), static_cast<size_t>(kMaxSkinJoints)));
+		palettesNow.insert(palettesNow.end(), data.skinPalette->begin(), data.skinPalette->begin() + now.paletteCount);
+	}
+	MotionTable::Value prev;
+	const bool motionHit = m_motionTable.Exchange(id, now, prev);
+	if (motionHit)
+	{
+		data.prevWorld = prev.world;
+		data.prevPaletteOffset = prev.paletteOffset;
+		data.prevPaletteCount = prev.paletteCount;
+	}
+	else
+	{
+		data.prevWorld = data.world;
+	}
+	return motionHit;
+}
+
+void Renderer::RebuildDrawList(const Scene& scene)
+{
+	// 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html 4.5): 캐시를 쓴 프레임에는 정적인 오브젝트를 속도 버퍼 표에 쓰지 않았음.
+	// 표를 "지난 프레임 = 캐시가 들고 있던 값"으로 채워, 매 프레임 다시 만들었을 때와 같은 지난 값을 받게 함 (m_objects 를 비우기 전에).
+	// 스키닝 오브젝트는 캐시 프레임에도 표에 썼으므로 건너뜀.
+	DrawListCache& cache = m_drawCache;
+	if (cache.motionStale)
+	{
+		for (const DrawCacheNode& node : cache.nodes)
+		{
+			if (node.objectIndex >= 0 && !node.skinned && static_cast<size_t>(node.objectIndex) < m_objects.size())
+			{
+				m_motionTable.Refresh(node.id, MotionTable::Value{ .world = m_objects[node.objectIndex].world });
+			}
+		}
+		cache.motionStale = false;
+	}
+	cache.valid = false;
+	cache.recording = m_settings.drawListCache;   // 끄면 칸 정보도 남기지 않음 (이 기능 전과 같은 일만 함)
+	cache.buildFailed = false;
+	cache.nodes.clear();
+	cache.materials.clear();
+	cache.lastTouched.clear();
+	++cache.rebuilds;
+
 	m_drawList.clear();
 	m_farItems.clear();
 	m_objects.clear();
@@ -1833,36 +1937,41 @@ void Renderer::BuildDrawList(const Scene& scene)
 
 	// 속도 버퍼: 오브젝트 표는 한 벌에 이번 값을 덮어쓰며 지난 값을 받아 감 (MotionTable). 팔레트는 두 벌을 맞바꾸고 이번 벌만 비움.
 	m_motionCurrent ^= 1u;
-	std::vector<XMFLOAT4X4>& palettesNow = m_motionPalettes[m_motionCurrent];
-	palettesNow.clear();
+	m_motionPalettes[m_motionCurrent].clear();
 	m_motionTable.BeginFrame();
-	// b13 PrevSkin 도 b7 처럼 오브젝트 셋에 항상 묶임 — 스키닝 드로우가 없는 프레임에도 한 번 씀 (D3D12 Dynamic CB 규칙)
-	XMStoreFloat4x4(&m_skinScratch[0], XMMatrixIdentity());
-	m_device->UpdateBuffer(m_prevSkinCB, m_skinScratch.data(), static_cast<uint32_t>(sizeof(XMFLOAT4X4)));
-
-	// b7 Skin 은 오브젝트 셋에 항상 묶여 있음. D3D12 의 Dynamic 상수버퍼는 프레임마다 한 번은 써야 하므로(안 쓰면
-	// ApplyBindings 가 에러를 한 번 남기고 옛 링 조각이나 빈 루트 CBV 로 그대로 그림) 스키닝 드로우가 없는 프레임에도 단위행렬 하나로 채워 둠. 스키닝 드로우는 그리기 직전에 다시 씀.
-	XMStoreFloat4x4(&m_skinScratch[0], XMMatrixIdentity());
-	m_device->UpdateBuffer(m_skinCB, m_skinScratch.data(), static_cast<uint32_t>(sizeof(XMFLOAT4X4)));
 
 	m_frameEmitters.clear();
 	m_frameOcean.active = false;
-	const auto addObject = [&](const GameObject& object, const XMMATRIX& world, const Highlight* highlight, const Dissolve* dissolve)
+	// 반환: 그리기 목록 캐시의 칸 번호 (기록하지 않으면 −1). parentNode = 부모 칸 번호.
+	const auto addObject = [&](const GameObject& object, const XMMATRIX& world, const Highlight* highlight, const Dissolve* dissolve, int32_t parentNode) -> int32_t
 	{
+		int32_t nodeIndex = -1;
+		if (cache.recording)
+		{
+			nodeIndex = static_cast<int32_t>(cache.nodes.size());
+			DrawCacheNode& node = cache.nodes.emplace_back();
+			node.object = &object;
+			node.id = object.GetId();
+			node.stamp = object.GetTransform().GetStamp();
+			XMStoreFloat4x4(&node.world, world);
+			node.parent = parentNode;
+			node.highlight = highlight;
+			node.dissolve = dissolve;
+			node.hasBehaviours = !object.GetBehaviours().empty();
+			node.perFrame = node.hasBehaviours || highlight != nullptr || dissolve != nullptr;
+		}
 		CollectEmitter(object, world);   // 메시가 없는 오브젝트도 이미터일 수 있으므로 아래 return 보다 먼저
 		const Mesh* mesh = object.GetMesh();
-		if (mesh == nullptr || !mesh->IsValid()) return;
+		if (mesh == nullptr || !mesh->IsValid()) return nodeIndex;
 		const GpuMesh* gpuMesh = GetOrCreateGpuMesh(*mesh);
-		if (gpuMesh == nullptr) return;
+		if (gpuMesh == nullptr)
+		{
+			cache.buildFailed = true;   // 다음 프레임에 다시 시도해야 하므로 캐시하지 않음
+			return nodeIndex;
+		}
 
-		// 월드 행렬은 호출한 쪽이 계층을 따라 내려오며 구해 줌. 여기서는 역행렬·경계 구를 만들어 둠 —
-		// 그림자 뷰 N 개 + 메인 + 미리보기 패스가 모두 이 결과를 씀.
 		ObjectData data;
-		XMStoreFloat4x4(&data.world, XMMatrixTranspose(world));
-		// 노멀 변환 행렬은 (W⁻¹)ᵀ. 전치해서 올려야 하므로 ((W⁻¹)ᵀ)ᵀ = W⁻¹ 를 그대로 저장함.
-		XMStoreFloat4x4(&data.worldInvTranspose, XMMatrixInverse(nullptr, world));
-		// 경계 구: 중심 = 메시 경계 중심을 월드 행렬로 변환, 반지름 = 메시 경계 반지름 × 월드 행렬 세 축 길이의
-		// 최댓값 (비균등 스케일 대비).
+		ComputeObjectPose(data, object, *mesh, world, highlight, dissolve);
 		// 선택 외곽선: 자기나 조상이 SetOutlineObjects 의 대상이면 (대상은 몇 개뿐이라 조상을 따라 올라가며 찾음).
 		for (const GameObject* node = &object; node != nullptr && !m_outlineIds.empty(); node = node->GetParent())
 		{
@@ -1872,81 +1981,57 @@ void Renderer::BuildDrawList(const Scene& scene)
 				break;
 			}
 		}
-		const XMFLOAT3 localCenter = mesh->GetBounds().Center();
-		XMFLOAT3 center;
-		XMStoreFloat3(&center, XMVector3TransformCoord(XMLoadFloat3(&localCenter), world));
-		const float scale = (std::max)({ XMVectorGetX(XMVector3Length(world.r[0])), XMVectorGetX(XMVector3Length(world.r[1])),
-										 XMVectorGetX(XMVector3Length(world.r[2])) });
-		data.sphere = XMFLOAT4(center.x, center.y, center.z, mesh->GetBounds().Radius() * scale);
-		if (mesh->IsSkinned())
-		{
-			// 스키닝 메시의 실제 경계는 포즈마다 바뀜 (바인드 포즈 경계는 휘어진 팔을 못 덮음). 정확한 경계를 구하기 전까지
-			// 컬링하지 않음 — 큰 반지름을 줘서 모든 절두체(메인·그림자)를 통과시킴.
-			data.sphere.w = 1.0e9f;
-			data.skinned = true;
-			data.skinPalette = &object.GetSkinPalette();
-		}
 		// 바다 (첫 번째 하나): 경계 구에 감쇠 전 최대 변위를 더해 화면 가장자리에서 파도 마루가 잘리지 않게 함. 스킨 메시는 바다로 그리지 않음.
 		const bool ocean = !data.skinned && CollectOcean(object, world);
 		if (ocean)
 		{
 			data.sphere.w += Ocean::MaxDisplacement(m_frameOcean.waves, m_frameOcean.waveCount);
 		}
-		// 오브젝트별 강조 (b1). 값의 범위는 여기서 자름: 섞는 양 [0, 1], 세기 ≥ 0, 가장자리 지수 ≥ 0.1 (셰이더 pow 의 0 지수 방지).
-		if (highlight != nullptr)
-		{
-			const float tintAmount = std::clamp(highlight->tintAmount, 0.0f, 1.0f);
-			const float flash = (std::max)(highlight->flashIntensity, 0.0f);
-			const float rim = (std::max)(highlight->rimIntensity, 0.0f);
-			data.highlightTint = XMFLOAT4(highlight->tintColor.x, highlight->tintColor.y, highlight->tintColor.z, tintAmount);
-			data.highlightFlash = XMFLOAT4(highlight->flashColor.x * flash, highlight->flashColor.y * flash, highlight->flashColor.z * flash, 0.0f);
-			data.highlightRim = XMFLOAT4(highlight->rimColor.x * rim, highlight->rimColor.y * rim, highlight->rimColor.z * rim,
-										 (std::max)(highlight->rimPower, 0.1f));
-		}
-		// 디졸브 (b1). 진행도 [0, 1], 경계 폭·세기 ≥ 0. 진행도 0 이면 셰이더가 아무것도 하지 않고 그림자도 빠른 경로 그대로.
-		bool dissolving = false;
-		if (dissolve != nullptr)
-		{
-			const float amount = std::clamp(dissolve->amount, 0.0f, 1.0f);
-			const float edge = (std::max)(dissolve->edgeIntensity, 0.0f);
-			data.dissolveEdge = XMFLOAT4(dissolve->edgeColor.x * edge, dissolve->edgeColor.y * edge, dissolve->edgeColor.z * edge, amount);
-			data.highlightFlash.w = (std::max)(dissolve->edgeWidth, 0.0f);   // b1 을 256 B 로 맞추려고 번쩍임의 남는 칸에 둠 (ShaderConstants.h)
-			dissolving = amount > 0.0f;
-		}
-		// 속도 버퍼: 이번 값을 표에 남기고 지난 프레임의 이 오브젝트 값을 받음 (id 는 씬 안에서 고유). 없으면 이번 값 = 속도 0.
-		MotionTable::Value now{ .world = data.world };
-		if (data.skinned && !data.skinPalette->empty())
-		{
-			now.paletteOffset = static_cast<uint32_t>(palettesNow.size());
-			now.paletteCount = static_cast<uint32_t>((std::min)(data.skinPalette->size(), static_cast<size_t>(kMaxSkinJoints)));
-			palettesNow.insert(palettesNow.end(), data.skinPalette->begin(), data.skinPalette->begin() + now.paletteCount);
-		}
-		MotionTable::Value prev;
-		const bool motionHit = m_motionTable.Exchange(object.GetId(), now, prev);
-		if (motionHit)
-		{
-			data.prevWorld = prev.world;
-			data.prevPaletteOffset = prev.paletteOffset;
-			data.prevPaletteCount = prev.paletteCount;
-		}
-		else
-		{
-			data.prevWorld = data.world;
-		}
+		const bool dissolving = dissolve != nullptr && data.dissolveEdge.w > 0.0f;   // 진행도 (ComputeObjectPose 가 [0, 1] 로 자른 값)
+		const bool motionHit = ExchangeMotion(data, object.GetId());
 		const uint32_t objectIndex = static_cast<uint32_t>(m_objects.size());
 		m_objects.push_back(data);
 
 		// 월드 행렬식이 음수(scale -1 미러)면 화면에서 삼각형 감기 순서가 뒤집혀 뒷면 컬링이 앞면을 자름.
 		// 오브젝트마다 한 번만 판정.
 		const bool mirrored = XMVectorGetX(XMMatrixDeterminant(world)) < 0.0f;
+		if (cache.recording)
+		{
+			DrawCacheNode& node = cache.nodes[nodeIndex];
+			node.objectIndex = static_cast<int32_t>(objectIndex);
+			node.mesh = mesh;
+			node.mirrored = mirrored;
+			node.dissolving = dissolving;
+			node.ocean = ocean;
+			node.skinned = data.skinned;
+			node.perFrame = node.perFrame || data.skinned;
+			// 지난 값이 이번 값과 다르면 (이번 프레임에 움직임) 다음 캐시 프레임이 prevWorld 를 되돌려야 함
+			if (motionHit && !data.skinned && std::memcmp(&data.prevWorld, &data.world, sizeof(XMFLOAT4X4)) != 0)
+			{
+				cache.lastTouched.push_back(static_cast<uint32_t>(nodeIndex));
+			}
+		}
 
 		// 서브메시 하나의 DrawItem 을 채움 (메시·범위는 호출자가). PSO·재질을 못 만들면 false.
 		const auto fillItem = [&](DrawItem& item, const Material* material, const Mesh* source) -> bool
 		{
 			item.pipeline = GetPipelineFor(*material, source->GetVertexFormat(), mirrored, ocean);
-			if (!item.pipeline.IsValid()) return false;
-			item.gpuMaterial = GetOrCreateGpuMaterial(*material, &scene);
-			if (item.gpuMaterial == nullptr) return false;
+			item.gpuMaterial = item.pipeline.IsValid() ? GetOrCreateGpuMaterial(*material, &scene) : nullptr;
+			if (item.gpuMaterial == nullptr)
+			{
+				cache.buildFailed = true;   // 셰이더 오류·자원 생성 실패 — 고쳐지면 다음 프레임에 다시 만들어야 하므로 캐시하지 않음
+				return false;
+			}
+			// 그리기 목록 캐시: 이번에 처음 본 재질을 남김. 캐시 프레임은 이 재질들만 확인함 (구조 키·GPU 재질·상수 업로드).
+			if (cache.recording)
+			{
+				GpuMaterial& gpu = const_cast<GpuMaterial&>(*item.gpuMaterial);   // m_gpuMaterials 의 원소 (표식 칸만 씀)
+				if (gpu.cacheBuild != cache.rebuilds)
+				{
+					gpu.cacheBuild = cache.rebuilds;
+					cache.materials.push_back(DrawCacheMaterial{ material, MaterialStructureKey(*material), item.gpuMaterial });
+				}
+			}
 			// 감마 검증 카드처럼 조명을 받지 않는 물체는 그림자도 만들지 않음 (빈 핸들 = 그림자 패스에서 건너뜀).
 			// 블렌딩 재질(유리·반투명)도 그림자를 만들지 않음: 그림자 맵은 불투명한 차폐만 담고, 반투명은 알파가 없어 통째로 가림.
 			item.blended = IsBlended(*material);
@@ -2064,6 +2149,7 @@ void Renderer::BuildDrawList(const Scene& scene)
 				m_farItems.resize(farFirst);
 			}
 		}
+		return nodeIndex;
 	};
 
 	// 부모 → 자식 순으로 내려가며 월드 행렬을 오브젝트당 한 번씩만 구함. 예전에는 오브젝트마다
@@ -2078,12 +2164,12 @@ void Renderer::BuildDrawList(const Scene& scene)
 		const XMMATRIX rootWorld = root.GetTransform().GetLocalMatrix();   // 루트는 로컬 = 월드
 		const Highlight* rootHighlight = ResolveInherited<Highlight>(root, nullptr);
 		const Dissolve* rootDissolve = ResolveInherited<Dissolve>(root, nullptr);
-		addObject(root, rootWorld, rootHighlight, rootDissolve);
+		const int32_t rootNode = addObject(root, rootWorld, rootHighlight, rootDissolve, -1);
 		++visited;
 		if (root.GetChildren().empty()) continue;
 
 		m_hierarchyStack.clear();
-		m_hierarchyStack.push_back(HierarchyFrame{ &root, 0, {}, rootHighlight, rootDissolve });
+		m_hierarchyStack.push_back(HierarchyFrame{ &root, 0, {}, rootHighlight, rootDissolve, rootNode });
 		XMStoreFloat4x4(&m_hierarchyStack.back().world, rootWorld);
 		while (!m_hierarchyStack.empty())
 		{
@@ -2099,11 +2185,11 @@ void Renderer::BuildDrawList(const Scene& scene)
 			const XMMATRIX world = child.GetTransform().GetLocalMatrix() * XMLoadFloat4x4(&frame.world);
 			const Highlight* childHighlight = ResolveInherited<Highlight>(child, frame.highlight);
 			const Dissolve* childDissolve = ResolveInherited<Dissolve>(child, frame.dissolve);
-			addObject(child, world, childHighlight, childDissolve);
+			const int32_t childNode = addObject(child, world, childHighlight, childDissolve, frame.cacheNode);
 			++visited;
 			if (!child.GetChildren().empty())
 			{
-				HierarchyFrame next{ &child, 0, {}, childHighlight, childDissolve };
+				HierarchyFrame next{ &child, 0, {}, childHighlight, childDissolve, childNode };
 				XMStoreFloat4x4(&next.world, world);
 				m_hierarchyStack.push_back(next);   // frame 참조는 이 뒤로 쓰지 않음 (벡터가 늘어나며 무효가 될 수 있음)
 			}
@@ -2130,6 +2216,21 @@ void Renderer::BuildDrawList(const Scene& scene)
 		return a.instanceable && !b.instanceable;
 	};
 	std::sort(m_drawList.begin(), m_drawList.end(), drawOrder);   // m_farItems 의 farFirst 번호는 m_farItems 안의 번호라 정렬해도 그대로
+
+	// 그리기 목록 캐시: 이 목록을 만든 조건을 남김. 다음 프레임에 이 중 하나라도 다르면 다시 만듦 (ReuseDrawList).
+	if (cache.recording)
+	{
+		cache.recording = false;
+		cache.valid = !cache.buildFailed && visited == scene.GetObjects().size();
+		cache.scene = &scene;
+		cache.structure = RenderRevision::GetStructure();
+		cache.wireframe = m_settings.wireframe;
+		cache.cullBack = m_settings.cullBack;
+		cache.meshLod = m_settings.meshLod;
+		cache.lodFade = m_settings.lodFade;
+		cache.rain = m_frameRain.active;
+		cache.outlineIds = m_outlineIds;
+	}
 }
 
 ResourceSetHandle Renderer::CreateObjectSet(BufferHandle instances)
@@ -3123,6 +3224,16 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 }
 
 // ------------------------------------------------------------------ PSO
+
+uint32_t Renderer::MaterialStructureKey(const Material& material)
+{
+	// 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html 4.3): 재질 필드 중 DrawItem 의 PSO·플래그를 가르는 것. 아래 GetPipelineFor·
+	// GetShadowPipelineFor·GetGBufferPipelineFor·CanUseDeferred·IsBlended 와 RebuildDrawList 의 fillItem 이 읽는 재질 필드를 바꾸거나
+	// 늘리면 여기도 고칠 것 (빠뜨리면 재질을 편집해도 캐시가 옛 PSO 로 그림 — --verify-draw-list-cache 가 잡음).
+	return (material.wireframe ? 1u : 0u) | (material.doubleSided ? 2u : 0u) | (material.alphaBlend ? 4u : 0u) | (material.transmissionFactor > 0.0f ? 8u : 0u) |
+		   (material.alphaCutoff > 0.0f ? 16u : 0u) | (material.unlit ? 32u : 0u) | (material.castShadows ? 64u : 0u) |
+		   (material.clearcoatFactor > 0.0f ? 128u : 0u) | (material.clearcoatNormalTexture.empty() ? 0u : 256u);
+}
 
 PipelineHandle Renderer::GetPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean, bool instanced, bool lodFade)
 {

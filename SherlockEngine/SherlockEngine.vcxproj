@@ -189,6 +189,7 @@
     <ClInclude Include="Core\Config.h" />
     <ClInclude Include="Core\Time.h" />
     <ClInclude Include="Core\Profiler.h" />
+    <ClInclude Include="Core\RenderRevision.h" />
     <ClInclude Include="Core\AssetManager.h" />
     <ClInclude Include="Core\Engine.h" />
     <ClInclude Include="Graphics\DebugDraw.h" />
@@ -286,6 +287,7 @@
     <ClCompile Include="Core\Config.cpp" />
     <ClCompile Include="Core\Time.cpp" />
     <ClCompile Include="Core\Profiler.cpp" />
+    <ClCompile Include="Core\RenderRevision.cpp" />
     <ClCompile Include="Core\AssetManager.cpp" />
     <ClCompile Include="Core\Engine.cpp" />
     <ClCompile Include="Scene\SkeletonDebug.cpp" />
@@ -312,6 +314,7 @@
     <ClCompile Include="Graphics\RendererOcean.cpp" />
     <ClCompile Include="Graphics\RendererRain.cpp" />
     <ClCompile Include="Graphics\RendererOutline.cpp" />
+    <ClCompile Include="Graphics\RendererDrawListCache.cpp" />
     <ClCompile Include="Graphics\RendererUI.cpp" />
     <ClCompile Include="Graphics\RendererShadow.cpp" />
     <ClCompile Include="Graphics\RendererSsao.cpp" />

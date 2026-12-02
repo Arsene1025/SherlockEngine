@@ -81,6 +81,13 @@ struct EditorAutomation
 	bool setRotation = false;
 	DirectX::XMFLOAT3 rotationDeg = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);   // --set-rotation=p,y,r (도, 8 프레임째 선택 오브젝트, 11-F)
 	std::string parentChild, parentName;                                   // --set-parent=자식;부모 (7 프레임째 재부모화, 부모가 비면 루트로, 11-F)
+	// 그리기 목록 캐시 검증 (docs/plan/draw-list-cache-plan.html): 13 프레임째 선택 오브젝트에 캐시를 다시 만들게 하는 변경을 줌 (RunCommand — 되돌릴 수 있음)
+	//   --toggle-material=필드   재질의 PSO 필드를 뒤집음 (doubleSided·alphaBlend·castShadows·unlit·wireframe·alphaCutoff)
+	//   --mirror=1               로컬 스케일 x 부호를 뒤집음 (월드 행렬식 부호 → 감기 순서)
+	//   --toggle-component=타입  그 타입의 첫 컴포넌트 enabled 를 뒤집음 (알림 없는 public 필드)
+	std::string toggleMaterial;
+	bool mirror = false;
+	std::string toggleComponent;
 	// 되돌리기·프리팹. 입력을 주입하지 못하므로 같은 코드 경로(RunCommand / UndoRedo / SavePrefabOf …)를 직접 부름
 	//   --delete=이름          6 프레임째 그 오브젝트 삭제 (Delete 키와 같은 DeleteObject 를 RunCommand 로)
 	//   --duplicate=이름       11 프레임째 그 오브젝트 복제 (Ctrl+D)

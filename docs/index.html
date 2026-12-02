@@ -68,6 +68,7 @@ li span{display:block;color:var(--ink-2);font-size:14px}
   <li><a href="plan/rhi-features-plan.html">계획 · RHI 기능 추가 계획</a><span>쓰는 곳과 짝지은 RHI 호출 넷 — 디버그 마커(캡처 이벤트 트리), 스텐실 연산·참조값(선택 외곽선), 인스턴싱(인스턴스 단위 정점 스트림), 인덱스 간접 드로우(GPU 절두체 컬링).</span></li>
   <li><a href="plan/rain-plan.html">계획 · 비 구현 계획</a><span>위에서 내려다본 차폐 맵 하나를 같이 쓰는 빗줄기(정점 셰이더가 위치를 계산하는 절차적 파티클)와 젖은 표면 — 차폐 맵·빗줄기, 젖음, 튐·물결(선택) 3단계와 부하 예상.</span></li>
   <li><a href="plan/foliage-billboard-lod-plan.html">계획 · 먼 풀을 카드로 바꾸는 메시 LOD</a><span>먼 풀 덤불을 같은 재질의 교차 판(카드)으로 바꾸는 범용 "거리 밖 먼 메시" 기능. 풀 텍스처에 이미 있는 덤불 그림을 UV 로 씀, 씬 패스에서 뷰마다 거리로 고름, 2단계 디더 크로스페이드. 0단계 측정: 15 m 밖이 풀의 89%, 28 삼각형 상한 222 → 304 FPS 에서 CPU 가 병목</span></li>
+  <li><a href="plan/draw-list-cache-plan.html">계획 · 그리기 목록 캐시 (바뀐 오브젝트만 다시 계산)</a><span>BuildDrawList 가 매 프레임 모든 오브젝트를 다시 만드는 것을, Transform 바뀜 번호 + 구조 바뀜 감지로 움직인 칸만 고치게 바꾸는 계획. 0단계 상한: 풀 씬 1.6 ms → 재사용 0 / 순회만 0.24 ms, frame 4.2 → 2.9 ms. static 플래그는 나중(8장). 1단계 구현됨, 2단계 보류</span></li>
 </ul>
 
 <h2>보고서<small>report/</small></h2>
@@ -78,6 +79,7 @@ li span{display:block;color:var(--ink-2);font-size:14px}
   <li><a href="report/hierarchy-world-matrix-before-after.html">보고서 · 월드 행렬 계층 순회 비포/애프터</a><span>BuildDrawList 의 월드 행렬 계산을 루트에서 내려가는 방식으로 바꾼 전후: 계층 7,000개 씬 루프 0.82→0.59ms, 결과 비트 동일.</span></li>
   <li><a href="report/foliage-shadow-before-after.html">보고서 · 풀 그림자 제외 비포/애프터</a><span>풀 1만·돌 150 씬(InstancingFoliage)의 66 FPS 원인을 CSM 단마다 풀 1천만 삼각형을 다시 그리는 GPU 그림자 패스(12 ms)로 좁히고, 재질 castShadows 로 풀만 빼서 약 211 FPS. BuildDrawList 구간 분해, 캐스케이드 수·LOD 상한 측정.</span></li>
   <li><a href="report/builddrawlist-cpu-before-after.html">보고서 · BuildDrawList CPU 줄이기 비포/애프터</a><span>풀 1만 개 씬의 BuildDrawList 를 다시 재서 PSO 조회 캐시를 접고, 재질 검사를 재질당 프레임 한 번으로, 속도 버퍼 해시맵 두 벌을 ID 키 그대로의 할당 없는 표(MotionTable)로 바꿈. 2.30 → 1.74 ms, 비트 대조 378만 건 불일치 0, CPU 가 프레임을 정하는 Instancing 씬 595 → 689 FPS</span></li>
+  <li><a href="report/draw-list-cache-before-after.html">보고서 · 그리기 목록 캐시 비포/애프터</a><span>그리기 목록을 프레임 사이에 들고 있다가 Transform 이 바뀐 오브젝트만 다시 계산. 풀 1만 개 씬 BuildDrawList 1.56 → 0.07 ms, 프레임 4.21 → 3.05 ms(약 237 → 328 FPS, 이제 GPU 가 프레임을 정함), 10 % 움직여도 0.17 ms. 같은 프레임 비트 대조 불일치 0, 캐시를 끈 경로 +0.13~0.16 ms 는 원인 미확정.</span></li>
   <li><a href="report/foliage-lod-before-after.html">보고서 · 먼 풀 카드 LOD 비포/애프터</a><span>풀 1만 개 씬에서 15 m 보다 먼 덤불을 교차 판 카드(8 삼각형)로 바꾸는 메시 LOD. 1단계(바로 바꿈)·2단계(14~16 m 디더 크로스페이드)를 Before 와 비교: GPU 4.48 → 2.76~2.82 ms, 약 222 → 266 / 258 FPS, 이제 CPU 가 프레임을 정함. 카드 만들기에서 고른 값, 정렬을 없앤 효과, 재지 못한 튐 비교</span></li>
   <li><a href="report/hierarchy-world-matrix-decision.html">보고서 · GetWorldMatrix 를 거치지 않기로 한 결정</a><span>결정 이유, 고려한 선택지 6가지, 7,000개 실측 근거, 잠재 위험 9건과 후속 작업.</span></li>
 </ul>
@@ -120,6 +122,7 @@ li span{display:block;color:var(--ink-2);font-size:14px}
   <li><a href="study/stencil-outline-study.html">공부 · 스텐실과 선택 외곽선</a></li>
   <li><a href="study/instancing-study.html">공부 · 인스턴싱</a></li>
   <li><a href="study/gpu-culling-study.html">공부 · GPU 컬링</a></li>
+  <li><a href="study/draw-list-cache-study.html">공부 · 그리기 목록 캐시 (바뀐 것만 다시 계산)</a></li>
 </ul>
 
 <div class="rule">

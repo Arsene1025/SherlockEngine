@@ -69,6 +69,30 @@ public:
 		}
 	}
 
+	// 그리기 목록 캐시 (Renderer::RebuildDrawList): 캐시 프레임 동안 건너뛴 오브젝트의 값을 "바로 전 프레임에 쓴 것"으로 채움.
+	// BeginFrame 전에 부름 — 다음 프레임의 Exchange 가 이 값을 지난 값으로 받음. 이번 프레임 개수(m_touched)에는 넣지 않음.
+	void Refresh(uint64_t id, const Value& value)
+	{
+		if ((m_count + 1) * 2 > m_keys.size())
+		{
+			Grow();
+		}
+		const size_t mask = m_keys.size() - 1;
+		for (size_t i = Hash(id) & mask;; i = (i + 1) & mask)
+		{
+			Key& key = m_keys[i];
+			if (key.id == id || key.id == 0)
+			{
+				if (key.id == 0)
+				{
+					++m_count;
+				}
+				key = Key{ id, m_frame };
+				m_values[i] = value;
+				return;
+			}
+		}
+	}
 	// BuildDrawList 끝에서 한 번. 지운 오브젝트의 항목이 이번 프레임에 본 수의 두 배를 넘게 쌓였으면, 이번 프레임에 본 것만 남기고
 	// 다시 만듦 (많이 지운 직후에 한 번 일어나는 정도).
 	void EndFrame()

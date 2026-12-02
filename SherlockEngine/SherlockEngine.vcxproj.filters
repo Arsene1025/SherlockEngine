@@ -119,6 +119,9 @@
     <ClCompile Include="Core\Profiler.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="Core\RenderRevision.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="Core\AssetManager.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -216,6 +219,9 @@
       <Filter>Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Graphics\RendererOutline.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\RendererDrawListCache.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Graphics\RendererOcean.cpp">
@@ -372,6 +378,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="Core\Profiler.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\RenderRevision.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="Core\AssetManager.h">

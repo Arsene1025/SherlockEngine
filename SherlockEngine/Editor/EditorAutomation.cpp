@@ -139,6 +139,9 @@ void EditorApp::ParseAutomation()
 	{
 		m_auto.setRotation = swscanf_s(rotation.c_str(), L"%f,%f,%f", &m_auto.rotationDeg.x, &m_auto.rotationDeg.y, &m_auto.rotationDeg.z) == 3;
 	}
+	m_auto.toggleMaterial = Log::ToUtf8(GetCommandLineOption(L"toggle-material").c_str());
+	m_auto.mirror = !GetCommandLineOption(L"mirror").empty();
+	m_auto.toggleComponent = Log::ToUtf8(GetCommandLineOption(L"toggle-component").c_str());
 	const std::wstring setParent = GetCommandLineOption(L"set-parent");
 	if (!setParent.empty())
 	{
@@ -707,6 +710,70 @@ void EditorApp::RunAutomation()
 		Log::Info("자동 검증: '%s' 회전 → (%.1f, %.1f, %.1f) deg", object->GetName().c_str(), a.rotationDeg.x, a.rotationDeg.y, a.rotationDeg.z);
 	});
 
+	// ---- 그리기 목록 캐시 검증: 캐시를 다시 만들게 하는 변경 (13 프레임째, 선택 오브젝트) ----
+	at(13, !a.toggleMaterial.empty(), [&]
+	{
+		GameObject* object = selectedObject();
+		Material* material = nullptr;
+		for (auto& m : scene.GetMaterials())
+		{
+			if (object != nullptr && m.get() == object->GetMaterial())
+			{
+				material = m.get();
+			}
+		}
+		if (material == nullptr)
+		{
+			Log::Warn("자동 검증: 선택 오브젝트에 편집 가능한 재질이 없어 toggle-material 을 건너뜀");
+			return;
+		}
+		RunCommand("Toggle material", [&]()
+		{
+			const std::string& f = a.toggleMaterial;
+			if (f == "doubleSided") material->doubleSided = !material->doubleSided;
+			else if (f == "alphaBlend") material->alphaBlend = !material->alphaBlend;
+			else if (f == "castShadows") material->castShadows = !material->castShadows;
+			else if (f == "unlit") material->unlit = !material->unlit;
+			else if (f == "wireframe") material->wireframe = !material->wireframe;
+			else if (f == "alphaCutoff") material->alphaCutoff = material->alphaCutoff > 0.0f ? 0.0f : 0.5f;
+			else Log::Warn("자동 검증: toggle-material 이 모르는 필드 '%s'", f.c_str());
+		});
+		Log::Info("자동 검증: '%s' 재질 '%s' 의 %s 뒤집음", object->GetName().c_str(), material->name.c_str(), a.toggleMaterial.c_str());
+	});
+	at(13, a.mirror, [&]
+	{
+		GameObject* object = selectedObject();
+		if (object == nullptr)
+		{
+			Log::Warn("자동 검증: 선택된 오브젝트가 없어 mirror 를 건너뜀");
+			return;
+		}
+		RunCommand("Mirror", [&]()
+		{
+			XMFLOAT3 scale = object->GetTransform().GetScale();
+			scale.x = -scale.x;
+			object->GetTransform().SetScale(scale);
+		});
+		Log::Info("자동 검증: '%s' 스케일 x 부호 뒤집음", object->GetName().c_str());
+	});
+	at(13, !a.toggleComponent.empty(), [&]
+	{
+		GameObject* object = selectedObject();
+		Behaviour* target = nullptr;
+		for (size_t i = 0; object != nullptr && target == nullptr && i < object->GetBehaviours().size(); ++i)
+		{
+			Behaviour* behaviour = object->GetBehaviours()[i].get();
+			target = a.toggleComponent == behaviour->GetTypeName() ? behaviour : nullptr;
+		}
+		if (target == nullptr)
+		{
+			Log::Warn("자동 검증: 선택 오브젝트에 '%s' 컴포넌트가 없어 toggle-component 를 건너뜀", a.toggleComponent.c_str());
+			return;
+		}
+		target->enabled = !target->enabled;   // 재생 중에도 쓰도록 되돌리기 이력에 넣지 않음
+		Log::Info("자동 검증: '%s' 의 %s enabled → %d", object->GetName().c_str(), a.toggleComponent.c_str(), target->enabled ? 1 : 0);
+	});
+
 	at(5, a.reloadScripts, [&]
 	{
 		Log::Info("자동 검증: reload-scripts → %s", ReloadScripts() ? "성공" : "실패");
@@ -904,7 +971,8 @@ void EditorApp::RunAutomation()
 	{
 		// 렌더 경로 통계 (디퍼드·클러스터드·SSAO 검증용 — docs/plan/deferred-clustered-ssao-record.html 의 검증 절).
 		const Renderer::Stats& s = engine.GetRenderer().GetStats();
-		Log::Info("자동 검증: 렌더 통계 path=%s ssao=%d passes=%u markers=%u draws=%u outline=%u instancedBatches=%u instancedItems=%u instancedDepthBatches=%u instancedDepthItems=%u gpuCullBatches=%u gpuCullCandidates=%u gpuCullDraws=%u gpuCullVisible=%u gpuCullExpected=%u culled=%u lodFar=%u lodFade=%u triangles=%u gbuffer=%u forwardOpaque=%u lightsVisible=%u lightsCulled=%u clusterRefs=%u clusterMax=%u overflow=%u clusterGpu=%d tileRefs=%u tileMax=%u shadowViews=%u offscreenShadowViews=%u skippedShadowLights=%u", s.deferredPath ? "deferred" : "forward", s.ssao ? 1 : 0, s.renderPasses, s.events, s.draws, s.outlineDraws, s.instancedBatches, s.instancedItems, s.instancedDepthBatches, s.instancedDepthItems, s.gpuCullBatches, s.gpuCullCandidates, s.gpuCullDraws, s.gpuCullVisible, s.gpuCullExpected, s.culled, s.lodFarItems, s.lodFadeItems, s.triangles, s.gbufferDraws, s.forwardOpaqueDraws, s.lightsVisible, s.lightsCulled, s.clusterLightRefs, s.clusterMaxLights, s.clusterOverflow, s.clusterGpu ? 1 : 0, s.clusterTileRefs, s.clusterTileMaxLights, s.shadowViews, s.shadowViewsOffscreen, engine.GetRenderer().GetSkippedShadowLights());
+		Log::Info("자동 검증: 렌더 통계 path=%s ssao=%d passes=%u markers=%u draws=%u outline=%u instancedBatches=%u instancedItems=%u instancedDepthBatches=%u instancedDepthItems=%u gpuCullBatches=%u gpuCullCandidates=%u gpuCullDraws=%u gpuCullVisible=%u gpuCullExpected=%u culled=%u lodFar=%u lodFade=%u drawListReused=%d drawListTouched=%u drawListRebuilds=%llu drawListVerify=%llu/%llu triangles=%u gbuffer=%u forwardOpaque=%u lightsVisible=%u lightsCulled=%u clusterRefs=%u clusterMax=%u overflow=%u clusterGpu=%d tileRefs=%u tileMax=%u shadowViews=%u offscreenShadowViews=%u skippedShadowLights=%u", s.deferredPath ? "deferred" : "forward", s.ssao ? 1 : 0, s.renderPasses, s.events, s.draws, s.outlineDraws, s.instancedBatches, s.instancedItems, s.instancedDepthBatches, s.instancedDepthItems, s.gpuCullBatches, s.gpuCullCandidates, s.gpuCullDraws, s.gpuCullVisible, s.gpuCullExpected, s.culled, s.lodFarItems, s.lodFadeItems, s.drawListReused ? 1 : 0, s.drawListTouched, static_cast<unsigned long long>(engine.GetRenderer().GetDrawListRebuilds()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyMismatchFrames()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyFrames()), s.triangles, s.gbufferDraws, s.forwardOpaqueDraws, s.lightsVisible, s.lightsCulled, s.clusterLightRefs, s.clusterMaxLights, s.clusterOverflow, s.clusterGpu ? 1 : 0, s.clusterTileRefs, s.clusterTileMaxLights, s.shadowViews, s.shadowViewsOffscreen, engine.GetRenderer().GetSkippedShadowLights());
+		Log::Info("자동 검증: 그리기 목록 캐시 %s", engine.GetRenderer().GetDrawListCacheSummary().c_str());
 		std::string timings;
 		for (const Profiler::CpuSample& sample : Profiler::GetCpuSamples())
 		{

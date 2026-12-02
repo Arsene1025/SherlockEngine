@@ -32,6 +32,7 @@ bool GameObject::SetParent(GameObject* newParent, bool keepWorld)
 	{
 		parent->children.push_back(this);
 	}
+	RenderRevision::BumpStructure();   // 순회 순서·부모가 바뀜
 
 	if (keepWorld)
 	{
@@ -57,6 +58,7 @@ void GameObject::SetSiblingIndex(size_t index)
 	siblings.erase(found);
 	index = (std::min)(index, siblings.size());
 	siblings.insert(siblings.begin() + static_cast<std::ptrdiff_t>(index), this);
+	RenderRevision::BumpStructure();
 }
 
 XMMATRIX GameObject::GetParentWorldMatrix() const
@@ -110,6 +112,7 @@ bool GameObject::SetWorldRotation(const XMMATRIX& rotation)
 
 void GameObject::DetachFromHierarchy()
 {
+	RenderRevision::BumpStructure();
 	if (parent != nullptr)
 	{
 		auto& siblings = parent->children;

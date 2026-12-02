@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>보고서 · 그리기 목록 캐시 비포/애프터 — SherlockEngine</title>
+<style>
+:root { --bg:#f6f5f1; --paper:#fff; --ink:#1d1f24; --ink2:#4a505c; --ink3:#8a909c; --line:#d9dce3; --fill:#f1f3f7; --accent:#1d5fbf; --accent-bg:#e4ecf8; --warn:#a8620a; --warn-bg:#fdf3e2; --ok:#1f7a3d; --ok-bg:#e5f4ea; --bad:#b3261e; --code-bg:#14171c; --code-fg:#e6e9ef; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101216; --paper:#181b21; --ink:#e8eaee; --ink2:#aab0bb; --ink3:#6f7683; --line:#2b303a; --fill:#1f232b; --accent:#6ea8ff; --accent-bg:#16305a; --warn:#f0b14a; --warn-bg:#3a2a10; --ok:#5fcf85; --ok-bg:#12301f; --bad:#ff8a80; --code-bg:#0b0d10; --code-fg:#dfe3ea; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15.5px/1.75 -apple-system,"Segoe UI","Malgun Gothic",Roboto,sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 80px; }
+header, section { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:22px 26px; margin-bottom:18px; }
+h1 { margin:0 0 6px; font-size:26px; line-height:1.3; } h2 { margin:0 0 12px; font-size:21px; padding-bottom:8px; border-bottom:1px solid var(--line); } h3 { margin:22px 0 6px; font-size:16.5px; }
+p { margin:8px 0; } ul, ol { padding-left:22px; } li { margin:4px 0; }
+code { font:13.5px/1.5 ui-monospace,Consolas,monospace; background:var(--fill); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); color:var(--code-fg); padding:12px 14px; border-radius:8px; overflow-x:auto; font:13px/1.6 ui-monospace,Consolas,monospace; }
+pre code { background:none; padding:0; color:inherit; }
+table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14px; display:block; overflow-x:auto; }
+th,td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; } th { background:var(--fill); white-space:nowrap; }
+.box { border-left:4px solid var(--accent); background:var(--accent-bg); padding:8px 14px; border-radius:0 8px 8px 0; margin:12px 0; }
+.box.warn { border-left-color:var(--warn); background:var(--warn-bg); }
+.box.ok { border-left-color:var(--ok); background:var(--ok-bg); }
+.foot { color:var(--ink3); font-size:13px; }
+.sub { color:var(--ink3); font-size:12.5px; }
+@media (max-width:700px) { header, section { padding:16px; } }
+.bar { display:flex; align-items:center; gap:8px; margin:3px 0; font-size:13.5px; } .bar .lbl { width:64px; color:var(--ink2); } .bar .fill { height:16px; border-radius:3px; background:var(--accent); } .bar .fill.before { background:var(--ink3); } .bar .v { color:var(--ink2); font:12.5px ui-monospace,Consolas,monospace; }
+.up { color:var(--ok); font-weight:600; }
+.down { color:var(--bad); font-weight:600; }
+figure { margin:14px 0; } figure img { width:100%; height:auto; border:1px solid var(--line); border-radius:6px; display:block; } figcaption { color:var(--ink2); font-size:13.5px; margin-top:6px; }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; } @media (max-width:700px) { .pair { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>그리기 목록 캐시 비포/애프터</h1>
+  <p>2026-12-02 · <code>Renderer::BuildDrawList</code> 가 매 프레임 씬의 모든 오브젝트를 처음부터 다시 훑어 그리기 목록을 만들던 것을, 목록을 프레임 사이에 들고 있다가 <b>Transform 이 바뀐 오브젝트(와 컴포넌트가 붙은 오브젝트)의 자세만 고치도록</b> 바꿨습니다. 목록의 모양이 바뀌는 변경(추가·삭제·메시·재질·컴포넌트·재질의 PSO 필드 등)이 있으면 예전과 같은 코드로 전부 다시 만듭니다. <a href="../plan/draw-list-cache-plan.html">계획</a>의 1단계이고, 2단계는 보류했습니다(5절). 개념 정리는 <a href="../study/draw-list-cache-study.html">공부 문서</a>에 있습니다.</p>
+  <p class="foot">조건: Release x64, 에디터 창 1280×720(씬 뷰 732×445), vsync 끔, 씬 파일의 기본 카메라, 디퍼드, 인스턴싱 켬, 메시 LOD 켬. 변형 셋을 같은 라운드에서 번갈아 실행했습니다: <b>Before</b> = 커밋 <code>ca55476</code> 을 따로 꺼내 빌드한 에디터, <b>Off</b> = 이번 빌드 <code>--draw-list-cache=0</code>, <b>On</b> = 이번 빌드 기본. 6 라운드(D3D11·D3D12 각 3), 실행마다 마지막 2000 프레임 평균. 원자료는 <code>docs/report/data/2026-12-02-draw-list-cache/</code>. 아직 커밋하지 않았습니다.</p>
+</header>
+
+<section>
+  <h2>1. 한눈에 보기</h2>
+  <div class="box ok"><b>풀 1만 개 씬에서 <code>BuildDrawList</code> 1.56 → 0.07 ms, 프레임 4.21 → 3.05 ms (약 237 → 328 FPS).</b> 오브젝트 10 % 가 움직여도 0.17 ms 입니다. 이제 프레임 간격(3.05 ms)이 GPU 프레임(3.01 ms)과 같아져 GPU 가 프레임을 정하고, 남은 CPU 시간은 GPU 를 기다리는 데 씁니다(D3D11 은 <code>Present</code> 에서).</div>
+  <table>
+    <tr><th>씬 (오브젝트 11,030)</th><th>다시 계산한 칸<br><span class="sub">On, 프레임당</span></th><th><code>BuildDrawList</code><br><span class="sub">Before → On (ms)</span></th><th>On − Before</th><th>프레임 간격<br><span class="sub">Before → On (ms)</span></th><th>On − Before</th><th>FPS<br><span class="sub">Before → On</span></th></tr>
+    <tr><td><code>InstancingFoliage</code> <span class="sub">편집 모드, 안 움직임</span></td><td>0</td><td>1.557 → 0.068</td><td class="up">−1.489 ± 0.056</td><td>4.212 → 3.046</td><td class="up">−1.166 ± 0.031</td><td>237 → 328</td></tr>
+    <tr><td><code>InstancingFoliageMoving1</code> <span class="sub">재생, 1 % 회전</span></td><td>118</td><td>1.576 → 0.080</td><td class="up">−1.496 ± 0.062</td><td>4.376 → 3.070</td><td class="up">−1.306 ± 0.071</td><td>229 → 326</td></tr>
+    <tr><td><code>InstancingFoliageMoving10</code> <span class="sub">재생, 10 % 회전</span></td><td>1,111</td><td>1.629 → 0.171</td><td class="up">−1.457 ± 0.084</td><td>4.509 → 3.068</td><td class="up">−1.441 ± 0.129</td><td>222 → 326</td></tr>
+  </table>
+  <p>차이 칸은 같은 라운드의 짝 차이 평균 ± 표준오차(6 라운드)입니다. 움직이는 씬은 오브젝트의 1 % / 10 % 에 Rotator 를 붙인 변형으로, 반은 Rotator 를 직접 단 풀·돌(컴포넌트가 있어 매 프레임 다시 계산하는 칸), 반은 회전하는 축 8 개의 자식(자기에게는 컴포넌트가 없고 부모 때문에 움직이는 칸)입니다. "다시 계산한 칸" 118 = 움직이는 110 + 축 8.</p>
+  <p><b>FPS, 풀 씬 (높을수록 좋음)</b></p>
+<div class="bar"><span class="lbl">Before</span><span class="fill before" style="width:72.3%"></span><span class="v">237</span></div>
+<div class="bar"><span class="lbl">Off</span><span class="fill before" style="width:69.5%"></span><span class="v">228</span></div>
+<div class="bar"><span class="lbl">On</span><span class="fill " style="width:100%"></span><span class="v">328</span></div>
+  <p><b><code>BuildDrawList</code> ms, 풀 씬 (낮을수록 좋음)</b></p>
+<div class="bar"><span class="lbl">Before</span><span class="fill before" style="width:92.1%"></span><span class="v">1.557</span></div>
+<div class="bar"><span class="lbl">Off</span><span class="fill before" style="width:100%"></span><span class="v">1.690</span></div>
+<div class="bar"><span class="lbl">On</span><span class="fill " style="width:4.0%"></span><span class="v">0.068</span></div>
+  <div class="box warn"><b>캐시를 끈 경로(Off)가 Before 보다 느려졌습니다.</b> <code>BuildDrawList</code> +0.13 ~ +0.16 ms(세 씬 모두, 짝 차이 18 개 중 17 개가 양수), 프레임 +0.16 ~ +0.20 ms. Off 는 "전부 다시 만들기"라 캐시를 켠 상태에서도 구조가 바뀐 프레임은 이 비용을 냅니다. 원인은 확정하지 못했습니다(4-2).</div>
+</section>
+
+<section>
+  <h2>2. 무엇을 바꿨나</h2>
+  <h3>2-1. 바뀜을 아는 방법</h3>
+  <ul>
+    <li><b>Transform 바뀜 번호.</b> <code>Transform</code> 의 값을 바꾸는 함수(설정 함수, <code>Translate</code>·<code>Rotate</code>·<code>LookAt</code>, <code>SetLocalMatrix</code>, <code>Set/ClearPreTransform</code>, 생성자)가 엔진 전역 카운터에서 새 번호를 받아 <code>stamp</code> 에 적습니다(<code>Core/RenderRevision.h</code>). 오브젝트마다 +1 이 아니라 전역에서 받으므로, 설정 함수를 거치지 않는 복사 대입도 원본의 번호를 가져와 렌더러가 들고 있던 옛 번호와 반드시 다릅니다.</li>
+    <li><b>구조 번호.</b> 전역 카운터 하나를 <code>Scene</code> 의 오브젝트 추가·삭제·<code>ClearObjects</code>·<code>Clear</code>·<code>SetObjectId</code>·<code>SetMeshLod</code>, <code>GameObject</code> 의 <code>SetParent</code>·<code>SetSiblingIndex</code>·<code>DetachFromHierarchy</code> 와 헤더 인라인 <code>SetMesh</code>·<code>SetMaterial</code>·<code>SetSlotMaterials</code>·<code>AddBehaviour</code>·<code>RemoveBehaviour</code> 가 올립니다. 인라인 함수는 스크립트 DLL 안에 컴파일되므로 <code>SHERLOCK_SCRIPT_API_VERSION</code> 을 2 → 3 으로 올렸습니다(<code>Transform</code> 에 멤버가 생겨 <code>GameObject</code> 배치도 바뀜).</li>
+    <li><b>알림이 없는 값은 매 프레임 확인.</b> 재질 값(public 필드)은 목록에 쓰인 재질마다 PSO·플래그를 가르는 필드로 만든 키(<code>MaterialStructureKey</code>)를 비교하고 <code>GetOrCreateGpuMaterial</code> 을 불러 상수를 올립니다(D3D12 Dynamic 상수버퍼는 매 프레임 써야 함). 컴포넌트가 있는 오브젝트는 강조·디졸브·바다를 다시 찾고, 디졸브가 걸린 오브젝트는 진행도가 0 을 넘나드는지 봅니다. 렌더 설정(와이어프레임·컬링·메시 LOD·크로스페이드), 비가 오는지, 외곽선 대상도 비교합니다.</li>
+  </ul>
+  <h3>2-2. 캐시 경로 (<code>RendererDrawListCache.cpp</code>)</h3>
+  <ul>
+    <li><b><code>RebuildDrawList</code></b> = 예전 <code>BuildDrawList</code> 본문. 매번 처음부터 만들고, 방문한 오브젝트마다 칸(부모 칸 번호, 마지막 Transform 번호, 월드 행렬, <code>m_objects</code> 번호, 거울·디졸브·바다·스키닝 여부)과 쓰인 재질 목록을 남깁니다. 유일한 정답입니다.</li>
+    <li><b><code>ReuseDrawList</code></b> 는 두 단계입니다. (1) 확인: 위 조건을 보고 칸을 앞에서부터(부모 → 자식) 돌며 번호가 바뀌었거나 부모가 움직인 칸의 월드 행렬을 다시 구합니다. 거울 뒤집힘이나 컴포넌트 변화를 만나면 아무것도 반영하지 않고 다시 만들기로 넘어갑니다. (2) 반영: 다시 계산할 칸만 <code>ComputeObjectPose</code>(두 경로가 같이 쓰는 함수)로 <code>m_objects</code> 칸을 고치고, 이미터·바다를 모읍니다. <code>m_drawList</code>·<code>m_farItems</code> 는 손대지 않습니다(자세는 정렬 키에 없음).</li>
+    <li><b>속도 버퍼.</b> 칸이 지난 월드를 직접 들고 있어 움직였으면 바뀌기 전 값, 아니면 이번 값을 <code>prevWorld</code> 로 씁니다. 정적인 오브젝트는 <code>MotionTable</code> 에 쓰지 않으므로, 캐시 프레임 다음에 다시 만들 때는 먼저 칸의 값으로 표를 채웁니다(<code>MotionTable::Refresh</code>). 스키닝 오브젝트는 팔레트 때문에 캐시 프레임에도 표를 씁니다.</li>
+    <li><b>캐시를 버리는 곳.</b> <code>InvalidateScene</code>·<code>InvalidateMesh</code>·<code>InvalidateMaterial</code>, 속도 버퍼 리셋(<code>ResetTemporalHistory</code>), PSO 캐시를 비우는 셰이더 다시 읽기, GPU 메시·재질·PSO 생성 실패(다음 프레임에 다시 시도해야 하므로).</li>
+  </ul>
+  <h3>2-3. 플래그·통계</h3>
+  <ul>
+    <li><code>--draw-list-cache=0|1</code>(기본 1), <code>--verify-draw-list-cache=1</code>(같은 프레임에 두 경로를 모두 돌려 비트 대조, 느림). 에디터·게임 공용(<code>AppBase::ApplyRenderPathOptions</code>).</li>
+    <li>에디터 통계 줄: <code>draw list cached/rebuilt (N touched, 이유)</code>. 자동 검증 로그: 렌더 통계 줄의 <code>drawListReused·drawListTouched·drawListRebuilds·drawListVerify=불일치/비교</code>, 그리고 <code>그리기 목록 캐시 reused=… structure=… material=…</code>(이유별 누적).</li>
+    <li>검증용 자동 조작(13 프레임째, 선택 오브젝트): <code>--toggle-material=필드</code>, <code>--mirror=1</code>, <code>--toggle-component=타입</code>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>3. 결과가 맞는지 확인한 것</h2>
+  <h3>3-1. 같은 프레임 비트 대조 — 불일치 0</h3>
+  <p><code>--verify-draw-list-cache=1</code> 은 프레임마다 지금 상태(캐시·속도 버퍼 표·목록)를 떠 두고 <code>RebuildDrawList</code> 로 정답을 만든 뒤, 상태를 되돌려 캐시 경로를 돌리고 <code>m_objects</code>(모든 필드), <code>m_drawList</code>, <code>m_farItems</code>, 이미터, 바다를 비트 단위로 비교합니다. 남는 것은 캐시 경로의 결과라 캐시가 수천 프레임 이어지는 경우도 시험됩니다.</p>
+  <table>
+    <tr><th>씬 · 모드</th><th>시험하는 것</th><th>비교 프레임</th><th>불일치</th></tr>
+    <tr><td><code>InstancingFoliage</code> 편집</td><td>정적 1.1만 개, 메시 LOD 먼 항목</td><td>298</td><td>0</td></tr>
+    <tr><td><code>InstancingFoliageMoving1</code>·<code>10</code> 재생</td><td>컴포넌트로 도는 칸, 부모 때문에 움직이는 칸, 멈춤 → 움직임의 <code>prevWorld</code></td><td>397 / 397</td><td>0</td></tr>
+    <tr><td><code>Instancing</code>·<code>InstancingRain</code>·<code>InstancingPreview</code> 재생</td><td>강조·디졸브·Rotator, 비 차폐 PSO, 카메라 미리보기</td><td>297 × 3</td><td>0</td></tr>
+    <tr><td><code>DissolveOut</code>·<code>DissolveHierarchy</code>·<code>HighlightHierarchy</code>·<code>HighlightHitFlash</code> 재생</td><td>조상에게서 물려받는 강조·디졸브, 진행도가 0 을 넘나듦</td><td>297 × 4, DissolveOut 긴 실행 5,995</td><td>0</td></tr>
+    <tr><td><code>MasterChiefWalk</code>·<code>TaaSkin</code> 재생</td><td>스키닝 팔레트·지난 팔레트</td><td>297 × 2</td><td>0</td></tr>
+    <tr><td><code>Ocean</code>·<code>ParticleAll</code>·<code>ParticleSpawn</code>·<code>Spawn</code> 재생</td><td>바다 파도 경계, 이미터, 실행 중 생성·삭제</td><td>297 / 297 / 2,956 / 2,920</td><td>0</td></tr>
+    <tr><td><code>DemoScene</code>·<code>demo_components</code>·<code>MotionBlur</code>·<code>Tree</code> 재생</td><td>여러 컴포넌트, 카메라</td><td>297 × 4</td><td>0</td></tr>
+    <tr><td><code>Instancing</code> 편집 + 조작</td><td>선택(외곽선), 텍스처 드롭, 위치·회전, 컴포넌트 추가, 복제, 부모 바꾸기, 되돌리기 3·다시 하기 1</td><td>73 / 72</td><td>0</td></tr>
+    <tr><td><code>InstancingFoliageMoving10</code> 재생 → 정지</td><td>재생 정지(스냅샷 복원)</td><td>115</td><td>0</td></tr>
+    <tr><td>편집 모드 + 셰이더 핫리로드 (Debug 빌드, 셰이더 파일 수정 1 회)</td><td>PSO 캐시 비움 → 캐시 버림</td><td>1,497</td><td>0</td></tr>
+  </table>
+  <h3>3-2. 대조가 틀린 것을 잡는지</h3>
+  <p>캐시 경로에서 움직인 칸의 <code>prevWorld</code> 를 일부러 이번 값으로 쓰게 바꾼 빌드로 <code>InstancingFoliageMoving1</code> 을 돌리자 8 프레임째부터 <code>다름 … objects 110/11030</code>, <code>첫 오브젝트 31: … prevWorld 0</code> 이 찍혔습니다(117 프레임 중 110 프레임). 움직이는 직접 회전 55 + 축 자식 55 = 110 칸이 정확히 잡혔습니다. 바꾼 줄은 되돌렸습니다.</p>
+  <h3>3-3. 다시 만드는 경로마다</h3>
+  <p>검증 모드에서 이유별 누적 수를 남겨, 각 경로가 실제로 밟혔고 그 뒤 캐시 프레임들이 정답과 같았는지 봤습니다.</p>
+  <table>
+    <tr><th>이유</th><th>어떻게 일으켰나</th><th>찍힌 수</th><th>불일치</th></tr>
+    <tr><td><code>invalid</code></td><td>첫 프레임, 재생 시작·정지, 되돌리기(재질 GPU 자원을 버림), 셰이더 핫리로드</td><td>실행마다 1~4</td><td>0</td></tr>
+    <tr><td><code>structure</code></td><td>복제·컴포넌트 추가·부모 바꾸기·되돌리기 / <code>Spawn</code>·<code>ParticleSpawn</code> 재생 중 생성·삭제</td><td>3 / 77 / 41</td><td>0</td></tr>
+    <tr><td><code>material</code></td><td><code>--toggle-material=</code> doubleSided·alphaBlend·alphaCutoff·castShadows·unlit (각각 따로)</td><td>각 1</td><td>0</td></tr>
+    <tr><td><code>mirror</code></td><td><code>--mirror=1</code> (스케일 x 부호)</td><td>1</td><td>0</td></tr>
+    <tr><td><code>component</code></td><td><code>--toggle-component=</code> Highlight·Dissolve (편집·재생)</td><td>각 1</td><td>0</td></tr>
+    <tr><td><code>dissolve</code></td><td><code>DissolveOut</code> 재생 (진행도 0 → 양수, 다시 0)</td><td>2</td><td>0</td></tr>
+    <tr><td><code>ocean</code></td><td><code>--toggle-component=Ocean</code></td><td>1</td><td>0</td></tr>
+    <tr><td><code>rain</code></td><td><code>--toggle-component=Rain</code></td><td>1</td><td>0</td></tr>
+    <tr><td><code>outline</code></td><td><code>--select=</code></td><td>1</td><td>0</td></tr>
+    <tr><td><code>settings</code>·<code>scene</code></td><td colspan="3">밟지 못함. 실행 중 렌더 설정을 바꾸는 자동 조작이 없고, 씬 교체는 <code>InvalidateScene</code> 을 거쳐 <code>invalid</code> 로 잡힘. 코드 검토로만 확인.</td></tr>
+  </table>
+  <h3>3-4. 화면 — 켬·끔 같음</h3>
+  <table>
+    <tr><th>씬 (편집 모드, 60 프레임)</th><th>D3D11 켬 vs 끔</th><th>D3D12 켬 vs 끔</th><th>같은 바이너리 반복 (끔 vs 끔)</th></tr>
+    <tr><td><code>InstancingFoliage</code></td><td>4 px</td><td>1 px</td><td>2 px</td></tr>
+    <tr><td><code>Instancing</code></td><td>0 px</td><td>0 px</td><td></td></tr>
+    <tr><td><code>InstancingRain</code> <span class="sub"><code>--rain-time=3</code></span></td><td>0 px</td><td>0 px</td><td>시간 고정 없이는 6,515 px (빗방울이 실제 시간으로 움직임)</td></tr>
+    <tr><td><code>MotionBlur</code> + <code>--spin</code>·<code>--move</code> <span class="sub">(헬멧·바닥이 매 프레임 움직임, 모션 블러 켬, <code>--frame-dt=0.016</code>)</span></td><td>0 px</td><td>0 px</td><td></td></tr>
+  </table>
+  <p>스키닝 씬(<code>TaaSkin</code>, 재생 90 프레임, <code>--frame-dt</code> 고정)은 캐시를 끈 채 두 번 찍어도 45,777 px 가 달라(켬 vs 끔 D3D11 46,102 · D3D12 1,567 px) 화면으로는 판정할 수 없었습니다. 스키닝은 3-1 의 비트 대조(<code>TaaSkin</code>·<code>MasterChiefWalk</code> 불일치 0)로만 확인했습니다.</p>
+  <p>씬 뷰 영역(x 233~963, y 72~515)만 비교했습니다. 풀 씬의 1~4 px 는 같은 바이너리를 두 번 찍어도 나오는 잡음 크기입니다. 켬 D3D11 vs D3D12 는 3 px.</p>
+  <h3>3-5. 검증 없이 캐시만 켠 실제 경로 — Debug 디버그 레이어</h3>
+  <p>검증 모드는 매 프레임 <code>RebuildDrawList</code> 를 먼저 돌리므로 그 부수 효과(GpuMesh LOD 칸, 재질 업로드)가 늘 일어납니다. 그래서 검증 없이 Debug 빌드로도 돌렸습니다: D3D12 디버그 레이어로 <code>InstancingFoliageMoving10</code>(재생 → 60 프레임째 정지), <code>MasterChiefWalk</code>(재생 → 정지), <code>TaaSkin</code>, <code>InstancingRain</code>(+ 선택). <code>D3D12:</code> 오류·경고는 종료 때의 <code>Live ID3D12Device</code> 한 줄뿐인데 캐시를 꺼도 똑같이 나옵니다. <code>MasterChiefWalk</code> 의 D3D12 샘플러 힙 부족 570 줄(<code>CreateResourceSet : 샘플러 힙 부족 (Set_Material)</code>)도 캐시를 끈 실행에서 같은 570 줄이라 이번 변경과 무관합니다. Debug D3D11 디버그 레이어로 돌린 <code>InstancingFoliageMoving10</code> 도 깨끗했습니다.</p>
+</section>
+
+<section>
+  <h2>4. 성능 자세히</h2>
+  <h3>4-1. 풀 씬 (<code>InstancingFoliage</code>, 편집 모드)</h3>
+  <table>
+    <tr><th>항목 (ms, 6 라운드 평균)</th><th>Before</th><th>Off</th><th>On</th><th>Off − Before</th><th>On − Before</th></tr>
+    <tr><td><b>프레임 간격</b> <span class="sub">실제 시계</span></td><td>4.212</td><td>4.386</td><td>3.046</td><td class="down">+0.174 ± 0.059</td><td class="up">−1.166 ± 0.031</td></tr>
+    <tr><td>GPU 프레임</td><td>3.037</td><td>3.049</td><td>3.008</td><td>+0.012 ± 0.010</td><td>−0.028 ± 0.037</td></tr>
+    <tr><td>CPU <code>Engine::Render</code></td><td>2.450</td><td>2.604</td><td>1.339</td><td class="down">+0.154 ± 0.045</td><td class="up">−1.111 ± 0.025</td></tr>
+    <tr><td>└ <code>BuildDrawList</code></td><td>1.557</td><td>1.690</td><td>0.068</td><td class="down">+0.132 ± 0.021</td><td class="up">−1.489 ± 0.056</td></tr>
+    <tr><td>└ <code>Present</code> (GPU 대기)</td><td>0.115</td><td>0.120</td><td>0.302</td><td>+0.005</td><td>+0.186 ± 0.094</td></tr>
+    <tr><td>CPU GUI</td><td>1.716</td><td>1.732</td><td>1.664</td><td>+0.017</td><td>−0.051 ± 0.010</td></tr>
+  </table>
+  <p>On 에서 <code>BuildDrawList</code> 가 1.49 ms 줄었지만 프레임은 1.17 ms 만 줄었습니다. 프레임 간격(3.05 ms)이 GPU 프레임(3.01 ms)에 닿아, 줄어든 CPU 시간이 GPU 를 기다리는 시간으로 바뀌었기 때문입니다. 기다리는 자리는 백엔드마다 다릅니다: D3D11 은 <code>Present</code> 가 0.05 → 0.44 ms 로 늘었고, D3D12 는 <code>Present</code> 가 늘지 않았으므로(0.18 → 0.16 ms) 다른 자리(프레임 시작의 펜스 대기 등, 따로 재지 않음)에서 기다립니다. 0단계에서 잰 상한(목록을 통째로 재사용: 프레임 2.84~2.95 ms, 같은 조건 다른 세션)과 같은 자리입니다.</p>
+  <h3>4-2. 끈 경로가 느려진 것</h3>
+  <p>Off − Before 의 <code>BuildDrawList</code> 짝 차이는 풀 씬 +0.132 ± 0.021, 1 % +0.158 ± 0.020, 10 % +0.155 ± 0.043 ms 이고 18 개 중 17 개가 양수입니다. GPU 는 같습니다. 끈 경로에서 바뀐 것은 다음 셋인데, 어느 것이 몫인지는 재지 않았습니다.</p>
+  <ul>
+    <li>자세 계산과 속도 버퍼 교환을 람다 안 코드에서 멤버 함수(<code>ComputeObjectPose</code>·<code>ExchangeMotion</code>)로 뺐음 — 월드 행렬을 참조로 넘기며 레지스터 대신 메모리를 거침.</li>
+    <li><code>Transform</code> 에 8 바이트(<code>stamp</code>)가 생겨 <code>GameObject</code> 의 메시·재질·자식 등 뒤쪽 멤버가 밀림 — 오브젝트당 캐시 라인 경계가 달라짐.</li>
+    <li>칸 기록 여부 분기(<code>cache.recording</code>)와 실패 표시. 끈 경로에서는 늘 거짓.</li>
+  </ul>
+  <p>캐시를 켠 상태에서 이 비용은 구조가 바뀐 프레임에만 듭니다. 그 프레임은 칸 정보도 기록하므로 더 큽니다: 캐시를 켠 채 매 프레임 다시 만들게 한 임시 빌드로 잰 값은 Off 1.462 → 1.558 ms(+0.10 ms, 4 라운드, <code>rebuild-record.csv</code>). 캐시 프레임 다음의 첫 다시 만들기는 여기에 속도 버퍼 표 채우기(정적인 오브젝트 1.1만 개 <code>Refresh</code>)가 더해지는데 따로 재지 않았습니다 — <a href="builddrawlist-cpu-before-after.html">앞 보고서</a>에서 풀 씬의 <code>MotionTable::Exchange</code> 전체가 약 0.39 ms 였으므로 그보다 작을 것으로 예상합니다.</p>
+  <h3>4-3. 움직이는 씬의 비용</h3>
+  <p>On 의 <code>BuildDrawList</code> 는 정적 0.068, 118 칸 0.080, 1,111 칸 0.171 ms 입니다. 다시 계산하는 칸 하나에 약 0.1 µs (역행렬·경계 구·강조 값, Rotator 가 있는 칸은 컴포넌트 찾기 포함). 정적 씬의 0.068 ms 는 칸 1.1만 개의 Transform 번호 비교 + 재질 셋 확인입니다. 재생 모드의 <code>Update</code>(스크립트)는 세 변형이 같습니다(0.17~0.21 ms).</p>
+  <h3>4-4. 측정 방법</h3>
+  <p><code>bench.sh</code>: 라운드마다 세 씬 × 세 변형, 변형 순서를 돌림, 홀수 라운드 D3D11·짝수 D3D12. 실행마다 <code>--exit-after=2500 --avg-frames=2000</code> 의 Profiler 구간 평균과 같은 창의 실제 시계 프레임 간격(<code>frame=</code>). Before 는 <code>git worktree</code> 로 <code>ca55476</code> 을 꺼내 Release 로 빌드했고, 그 작업 트리의 테스트 프로젝트 스크립트 DLL 도 그 헤더로 빌드했습니다(API 2). 같은 세션에서도 실행 묶음에 따라 Off 의 <code>BuildDrawList</code> 가 1.46~1.69 ms 로 달라, 변형 사이 비교는 같은 라운드 짝으로만 했습니다.</p>
+</section>
+
+<section>
+  <h2>5. 2단계 판단 — 보류</h2>
+  <p>계획의 2단계는 Transform 설정 함수가 바뀐 오브젝트를 목록에 밀어 넣어 칸 1.1만 개 순회 자체를 없애는 것이고, 조건은 "1단계 뒤 순회가 0.1 ms 이상 남으면"이었습니다.</p>
+  <ul>
+    <li>순회 몫 = 정적 풀 씬의 <code>BuildDrawList</code> 0.068 ms (재질 확인 포함). 기준 아래입니다.</li>
+    <li>더 중요한 근거: On 의 프레임 간격(3.05 ms)이 GPU 프레임(3.01 ms)과 같아 GPU 가 프레임을 정합니다. 0단계에서도 순회만 남긴 경우(0.24 ms)와 통째 재사용(0 ms)의 프레임이 같았습니다(D3D11 / D3D12 2.86 / 2.93 vs 2.84 / 2.95 ms). 0.07 ms 를 더 줄여도 이 씬에서는 프레임에 드러나지 않습니다.</li>
+    <li>다시 볼 조건: 오브젝트가 몇 배 많은 씬, GPU 가 가벼운 씬, 에디터 GUI 비용(약 1.7 ms)이 없는 게임 exe 에서 CPU 가 다시 프레임을 정할 때.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>6. 남은 것</h2>
+  <ul>
+    <li><b>끈 경로 +0.13~0.16 ms 의 원인</b> (4-2). 구조가 자주 바뀌는 씬(<code>Spawn</code>: 3,000 프레임에 77 번)에서는 이 비용이 그 프레임마다 듭니다.</li>
+    <li><b>게임 exe 에서 재지 않음.</b> 에디터에서만 쟀습니다.</li>
+    <li><b>t21 인스턴스 버퍼는 여전히 매 프레임 전부 올림</b>(<code>UploadInstanceData</code>). 바뀐 칸 범위만 올릴 수 있습니다.</li>
+    <li><b>static 플래그</b>(언리얼 Mobility·유니티 Static)는 계획 8장에 "나중에"로 남겨 둠. 정적 그림자 캐시 같은 사전 계산 기능을 만들 때 같이 넣습니다.</li>
+    <li><b>Nereides-Engine 으로 옮기기.</b> 스크립트 API 가 3 으로 올라 그 저장소의 스크립트 DLL 도 모두 다시 빌드해야 합니다. 이 저장소의 세 프로젝트(SherlockTestScenes·Sample·QuaternionLookTest)는 Release·Debug 모두 다시 빌드했습니다.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>7. 재현 방법</h2>
+  <ol>
+    <li>움직이는 씬 생성: <code>python Projects/SherlockTestScenes/Scripts/Tests/make_foliage_test_scene.py moving</code> (InstancingFoliage.json 을 먼저 만들어 둘 것).</li>
+    <li>성능: Before 빌드 폴더를 <code>HEAD_DIR</code> 로 주고 <code>bash docs/report/data/2026-12-02-draw-list-cache/bench.sh out.csv 1 6</code> → <code>python docs/report/data/2026-12-02-draw-list-cache/stats.py out.csv</code>.</li>
+    <li>비트 대조: <code>x64\Release\SherlockEditor.exe --project=Projects\SherlockTestScenes\SherlockTestScenes.sherlock --scene=InstancingFoliageMoving10.json --play=1 --exit-after=400 --verify-draw-list-cache=1</code>, 로그의 <code>drawListVerify=불일치/비교</code> 와 <code>그리기 목록 캐시 reused=…</code> 줄.</li>
+    <li>경로별: 위에 <code>--scene=Instancing.json --select=I_4_29 --toggle-material=doubleSided</code> / <code>--mirror=1</code>, <code>--select=I_6_22 --toggle-component=Highlight</code> 등.</li>
+  </ol>
+</section>
+
+<p class="foot"><a href="../index.html">← 문서 목록</a> · <a href="../plan/draw-list-cache-plan.html">계획 · 그리기 목록 캐시</a> · <a href="../study/draw-list-cache-study.html">공부 · 그리기 목록 캐시</a> · <a href="builddrawlist-cpu-before-after.html">BuildDrawList CPU 비포/애프터</a> · <a href="foliage-lod-before-after.html">먼 풀 카드 LOD 비포/애프터</a></p>
+</main>
+</body>
+</html>

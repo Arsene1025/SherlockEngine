@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "Core/EngineApi.h"   // SHERLOCK_API (엔진 DLL 내보내기)
 #include <DirectXMath.h>
+#include <cstdint>
 
 // 오브젝트 하나의 로컬 자세: 위치·오일러 회전·스케일 (+ 모델 노드의 고정 행렬).
 //
@@ -28,7 +29,7 @@ public:
 	// 그대로 보관함. local = pre × S × R × T. 인스턴스 전체를 옮기려면 position/rotation/scale 을 쓰면 됨.
 	void SetPreTransform(const DirectX::XMMATRIX& value);
 	DirectX::XMMATRIX GetPreTransform() const { return DirectX::XMLoadFloat4x4(&preTransform); }
-	void ClearPreTransform() { hasPreTransform = false; }
+	void ClearPreTransform();
 	bool HasPreTransform() const { return hasPreTransform; }
 
 	// 부모 기준 행렬 = pre × S × R × T. 월드 행렬이 필요하면 GameObject::GetWorldMatrix 를 쓸 것.
@@ -55,10 +56,16 @@ public:
 	DirectX::XMVECTOR GetRight() const;
 	DirectX::XMVECTOR GetUp() const;
 
+	// 바뀜 번호 (Core/RenderRevision.h). 위의 값을 바꾸는 함수가 부를 때마다 전역에서 새 번호를 받음. 렌더러의 그리기 목록 캐시가
+	// 지난 프레임에 본 번호와 비교해 이 오브젝트의 자세만 다시 계산함 (docs/plan/draw-list-cache-plan.html). 같은 값을 다시 넣어도 바뀜.
+	uint64_t GetStamp() const { return stamp; }
+
 private:
 	DirectX::XMFLOAT3 position;
 	DirectX::XMFLOAT3 rotation;
 	DirectX::XMFLOAT3 scale;
 	DirectX::XMFLOAT4X4 preTransform;
 	bool hasPreTransform = false;
+	uint64_t stamp = 0;
+	void Touch();
 };

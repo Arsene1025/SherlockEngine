@@ -91,6 +91,12 @@ struct RenderSettings
 	bool lodFade = true;
 	// GPU 컬링 검증: 간접 인자를 몇 프레임 뒤 CPU 로 읽어 배치마다 CPU 컬링 수와 비교, 로그. --verify-gpu-culling=1.
 	bool verifyGpuCulling = false;
+	// 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html): 구조가 그대로인 프레임에는 BuildDrawList 가 목록을 다시 만들지 않고
+	// Transform 이 바뀐 오브젝트(와 컴포넌트가 붙은 오브젝트)의 자세만 고침. 끄면 매 프레임 전부 다시 만듦 (이 기능 전과 같음). --draw-list-cache=1|0.
+	bool drawListCache = true;
+	// 캐시 검증: 캐시를 쓸 수 있는 프레임마다 같은 프레임에 전부 다시 만든 결과와 m_objects·m_drawList·m_farItems·이미터·바다를
+	// 비트 단위로 비교해 로그 (느림). --verify-draw-list-cache=1.
+	bool verifyDrawListCache = false;
 	// SSAO 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.ssao.enabled), 0 = 끔, 1 = 켬. --ssao= 실행 인자가 씀 (저장하지 않음).
 	int ssaoOverride = -1;
 	// 모션 블러 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.post.motionBlurEnabled), 0 = 끔, 1 = 켬. --motion-blur= (저장하지 않음).
@@ -206,6 +212,10 @@ public:
 		bool clusterGpu = false;             // 이번 프레임 비닝을 컴퓨트로 했는가
 		uint32_t shadowViewsOffscreen = 0;   // 메인 카메라 절두체 밖 지역광에 간 그림자 뷰 수 (3a 를 끄면 늘어남 — 낭비된 아틀라스 타일)
 		bool ssao = false;                   // 이번 프레임 메인 뷰에 SSAO 를 그렸는가
+		// ---- 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html) ----
+		bool drawListReused = false;            // 이번 프레임에 목록을 다시 만들지 않고 자세만 고쳤는가
+		uint32_t drawListTouched = 0;           // 그때 다시 계산한 오브젝트 수 (움직인 것 + 컴포넌트가 붙은 것)
+		const char* drawListRebuildReason = ""; // 다시 만들었으면 그 이유 (캐시를 끈 경우 "off")
 	};
 
 	// 2048² 메인 아틀라스는 지역광(스팟·포인트) 전용: 512² 타일 16개를 4×4 로 배치 (D32 약 16MB). 스팟 =
@@ -407,6 +417,7 @@ private:
 		TextureHandle boundDissolveNoise;  // t20 디졸브 노이즈 (비면 builtin:noise)
 		SamplerHandle boundSampler;
 		uint64_t uploadedFrame = UINT64_MAX;   // 이번 프레임에 셋 검사와 상수 업로드를 마쳤는지 (같은 프레임의 다음 호출은 바로 돌려줌)
+		uint64_t cacheBuild = 0;               // 그리기 목록 캐시: 이 재질을 마지막으로 재질 목록에 넣은 RebuildDrawList 번호 (중복 없이 한 번만)
 
 		// 셋을 만들 때 본 입력의 사본. 프레임마다 이것과 재질을 비교해, 같으면 텍스처 이름 → 핸들 조회를
 		// 통째로 건너뜀 (바뀌는 것은 재질 편집·샘플러 덮어쓰기·텍스처 캐시 비우기뿐).
@@ -691,6 +702,16 @@ private:
 	// 그릴 것을 모음: 오브젝트마다 월드 행렬·경계 구를 한 번 계산하고(m_objects), 서브메시마다 DrawItem 을 만듦.
 	// GPU 메시·재질(텍스처 포함)도 여기서 만들어 둠 — Render 가 이 구간을 업로드 묶음으로 감쌈.
 	void BuildDrawList(const Scene& scene);
+	// 그리기 목록 캐시 (RendererDrawListCache.cpp). RebuildDrawList 는 예전의 BuildDrawList 본문 — 매번 처음부터 만들고, 캐시가 쓸
+	// 칸 정보(m_drawCache)를 함께 남김. 이것이 유일한 정답이고, 캐시 경로(ReuseDrawList)는 구조가 그대로일 때 자세만 고침.
+	void RebuildDrawList(const Scene& scene);
+	bool ReuseDrawList(const Scene& scene);   // 캐시를 쓸 수 없으면 아무것도 바꾸지 않고 false (이유는 m_stats.drawListRebuildReason)
+	void VerifyDrawListCache(const Scene& scene);
+	void InvalidateDrawListCache() { m_drawCache.valid = false; }
+	// 오브젝트 하나의 자세 값 (world·역행렬·경계 구·스키닝·강조·디졸브)을 채움. 두 경로가 같은 함수를 써서 결과가 비트 단위로 같음.
+	// 속도 버퍼 표에 이번 값을 남기고 지난 값을 data.prev* 에 넣음. 지난 프레임에 있던 오브젝트면 true.
+	bool ExchangeMotion(ObjectData& data, uint64_t id);
+	void ComputeObjectPose(ObjectData& data, const GameObject& object, const Mesh& mesh, const DirectX::XMMATRIX& world, const Highlight* highlight, const Dissolve* dissolve) const;
 	// b0: view/proj·화면 크기·클러스터 깊이 분할은 이 카메라·타깃 기준, 나머지는 프레임 공통 값. ssaoReady = 이 뷰에 SSAO 결과가 있음.
 	// view: 지난 프레임 카메라 행렬을 읽고 이번 것을 남김 (속도 버퍼). 뷰마다 프레임에 한 번만 부를 것.
 	void UploadPerFrameConstants(const Camera& camera, ViewTarget& target, float totalTime, bool ssaoReady);
@@ -1399,8 +1420,67 @@ private:
 		DirectX::XMFLOAT4X4 world;
 		const Highlight* highlight;   // node 에 적용되는 강조 (node 자신 또는 가장 가까운 조상의 것). 자식이 물려받음
 		const Dissolve* dissolve;     // 같은 규칙의 디졸브
+		int32_t cacheNode;            // node 의 그리기 목록 캐시 칸 번호 (기록하지 않으면 −1)
 	};
 	std::vector<HierarchyFrame> m_hierarchyStack;
+
+	// ---- 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html, RendererDrawListCache.cpp) ----
+	// 칸 하나 = RebuildDrawList 가 방문한 오브젝트 하나 (메시가 없는 것도 — 자식에게 월드 행렬을 넘기고 이미터일 수 있음). 순서는 방문 순서
+	// (부모 → 자식)라 앞에서부터 돌면 부모가 항상 먼저 처리됨.
+	struct DrawCacheNode
+	{
+		const GameObject* object = nullptr;   // 구조 번호가 그대로인 동안만 유효 (지우면 번호가 오름)
+		uint64_t id = 0;                      // 속도 버퍼 표 동기화용 (object 가 지워졌어도 읽을 수 있게 따로 둠)
+		uint64_t stamp = 0;                   // 마지막으로 본 Transform 바뀜 번호
+		DirectX::XMFLOAT4X4 world;            // 마지막 월드 행렬 (전치 전). 자식의 부모 행렬
+		const Mesh* mesh = nullptr;           // objectIndex 가 있으면 그 메시
+		const Highlight* highlight = nullptr; // 만들 때 적용된 강조·디졸브 (자기나 조상의 것)
+		const Dissolve* dissolve = nullptr;
+		int32_t parent = -1;                  // 부모 칸 번호
+		int32_t objectIndex = -1;             // m_objects 번호. 그리지 않는 오브젝트면 −1
+		bool hasBehaviours = false;           // 컴포넌트가 있음 — 매 프레임 강조·디졸브·바다를 다시 찾고 이미터를 모음
+		bool perFrame = false;                // 매 프레임 자세를 다시 계산 (컴포넌트, 물려받은 강조·디졸브, 스키닝)
+		bool mirrored = false;                // 월드 행렬식 < 0 (PSO 키). 바뀌면 다시 만듦
+		bool dissolving = false;              // 디졸브 진행도 > 0 (그림자 PSO). 바뀌면 다시 만듦
+		bool ocean = false;                   // 이 프레임의 바다 (CollectOcean 이 참)
+		bool skinned = false;
+		bool moved = false;                   // 이번 프레임 처리 중 표시 (자식이 부모가 움직였는지 봄)
+	};
+	struct DrawCacheMaterial
+	{
+		const Material* material = nullptr;
+		uint32_t key = 0;                     // MaterialStructureKey — PSO·플래그에 들어가는 필드
+		const GpuMaterial* gpu = nullptr;
+	};
+	struct DrawListCache
+	{
+		bool valid = false;
+		bool recording = false;               // RebuildDrawList 중 (GetOrCreateGpuMaterial 이 처음 본 재질을 materials 에 넣음)
+		bool buildFailed = false;             // 만드는 중 GPU 메시·재질·PSO 를 못 만든 항목이 있음 → 캐시하지 않음 (다음 프레임에 다시 시도)
+		bool motionStale = false;             // 캐시 프레임이 있었음: 정적인 오브젝트는 속도 버퍼 표에 쓰지 않았으므로 다시 만들 때 먼저 채움
+		const Scene* scene = nullptr;
+		uint64_t structure = 0;
+		bool wireframe = false, cullBack = false, meshLod = false, lodFade = false, rain = false;
+		std::vector<uint64_t> outlineIds;
+		std::vector<DrawCacheNode> nodes;
+		std::vector<DrawCacheMaterial> materials;
+		std::vector<uint32_t> touched;        // 이번 프레임에 다시 계산한 칸
+		std::vector<uint32_t> lastTouched;    // 지난 프레임에 prevWorld ≠ world 였을 수 있는 칸 (이번에 안 움직이면 prevWorld 를 되돌림)
+		uint64_t rebuilds = 0;                // 누적 RebuildDrawList 호출 수 (검증 모드의 정답 만들기 포함). GpuMaterial::cacheBuild 표식으로도 씀
+		uint64_t reusedFrames = 0;            // 누적: 캐시를 쓴 프레임 / 이유별로 다시 만든 프레임 (kDrawListReasons 순서)
+		uint64_t reasonCounts[16] = {};
+		uint64_t verifyFrames = 0;            // --verify-draw-list-cache: 비교한 프레임 수 / 다른 값이 나온 프레임 수
+		uint64_t verifyMismatchFrames = 0;
+	};
+	DrawListCache m_drawCache;
+	static uint32_t MaterialStructureKey(const Material& material);
+public:
+	uint64_t GetDrawListVerifyFrames() const { return m_drawCache.verifyFrames; }
+	uint64_t GetDrawListVerifyMismatchFrames() const { return m_drawCache.verifyMismatchFrames; }
+	uint64_t GetDrawListRebuilds() const { return m_drawCache.rebuilds; }
+	// "reused=N structure=N material=N …" (0 인 이유는 뺌). 자동 검증 로그·보고서용
+	std::string GetDrawListCacheSummary() const;
+private:
 
 	// 핫리로드: 감시하는 소스 파일과 마지막 수정 시각
 	struct WatchedFile

@@ -1,5 +1,6 @@
 ﻿#include "pch.h"
 #include "Scene/Transform.h"
+#include "Core/RenderRevision.h"
 #include <algorithm>
 #include <cmath>
 
@@ -11,49 +12,69 @@ Transform::Transform()
 	, scale(1.0f, 1.0f, 1.0f)
 {
 	XMStoreFloat4x4(&preTransform, XMMatrixIdentity());
+	Touch();
+}
+
+void Transform::Touch()
+{
+	stamp = RenderRevision::NextTransformStamp();
 }
 
 void Transform::SetPosition(const XMFLOAT3& value)
 {
+	Touch();
 	position = value;
 }
 
 void Transform::SetPosition(float x, float y, float z)
 {
+	Touch();
 	position = XMFLOAT3(x, y, z);
 }
 
 void Transform::SetRotation(const XMFLOAT3& value)
 {
+	Touch();
 	rotation = value;
 }
 
 void Transform::SetRotation(float x, float y, float z)
 {
+	Touch();
 	rotation = XMFLOAT3(x, y, z);
 }
 
 void Transform::SetScale(const XMFLOAT3& value)
 {
+	Touch();
 	scale = value;
 }
 
 void Transform::SetScale(float x, float y, float z)
 {
+	Touch();
 	scale = XMFLOAT3(x, y, z);
 }
 
 void Transform::SetPreTransform(const XMMATRIX& value)
 {
+	Touch();
 	XMStoreFloat4x4(&preTransform, value);
 	hasPreTransform = true;
 }
 
 void Transform::Translate(float x, float y, float z)
 {
+	Touch();
 	position.x += x;
 	position.y += y;
 	position.z += z;
+}
+
+void Transform::ClearPreTransform()
+{
+	Touch();
+	hasPreTransform = false;
 }
 
 void Transform::Translate(const XMFLOAT3& delta)
@@ -63,6 +84,7 @@ void Transform::Translate(const XMFLOAT3& delta)
 
 void Transform::TranslateLocal(float forward, float right, float up)
 {
+	Touch();
 	XMVECTOR p = XMLoadFloat3(&position);
 	p += GetForward() * forward + GetRight() * right + GetUp() * up;
 	XMStoreFloat3(&position, p);
@@ -70,6 +92,7 @@ void Transform::TranslateLocal(float forward, float right, float up)
 
 void Transform::Rotate(float pitch, float yaw, float roll)
 {
+	Touch();
 	rotation.x += pitch;
 	rotation.y += yaw;
 	rotation.z += roll;
@@ -83,6 +106,7 @@ void Transform::LookAt(const XMFLOAT3& target)
 	const float dz = target.z - position.z;
 	const float length = sqrtf(dx * dx + dy * dy + dz * dz);
 	if (length < 1e-6f) return;
+	Touch();
 	rotation = XMFLOAT3(-asinf(dy / length), atan2f(dx, dz), 0.0f);
 }
 
@@ -132,6 +156,7 @@ bool Transform::SetLocalMatrix(const XMMATRIX& localWithPre)
 	if (!XMMatrixDecompose(&s, &q, &t, srt)) return false;   // 스케일 0 이거나 행렬이 퇴화하면 실패
 	XMFLOAT4X4 rot;
 	XMStoreFloat4x4(&rot, XMMatrixRotationQuaternion(q));
+	Touch();
 	XMStoreFloat3(&scale, s);
 	XMStoreFloat3(&position, t);
 	rotation = EulerFromRotationMatrix(rot);

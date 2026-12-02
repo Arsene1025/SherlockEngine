@@ -1,5 +1,6 @@
 ﻿#include "pch.h"
 #include "Scene/Scene.h"
+#include "Core/RenderRevision.h"
 #include "Scene/Camera.h"
 #include "Core/Log.h"
 #include "Graphics/Mesh.h"
@@ -54,6 +55,7 @@ const MeshSource* Scene::GetMeshSource(const Mesh* mesh) const
 
 void Scene::SetMeshLod(const Mesh* nearMesh, const Mesh* farMesh, float distance, float fadeBand)
 {
+	RenderRevision::BumpStructure();   // 렌더러가 LOD 연결을 그리기 목록을 다시 만들 때 읽음
 	const auto found = std::find_if(m_meshLods.begin(), m_meshLods.end(), [&](const MeshLod& lod) { return lod.nearMesh == nearMesh; });
 	if (nearMesh == nullptr || farMesh == nullptr || farMesh == nearMesh || !(distance > 0.0f))
 	{
@@ -154,6 +156,7 @@ Material* Scene::AddMaterial(const Material& material)
 GameObject& Scene::AddObject(const Mesh* mesh, const Material* material, const char* name)
 {
 	m_objects.push_back(std::make_unique<GameObject>(mesh, material, name));
+	RenderRevision::BumpStructure();   // 오브젝트 추가·삭제·ID 변경은 렌더러의 그리기 목록 캐시를 무효로 함
 	GameObject& object = *m_objects.back();
 	object.SetId(m_nextId++);   // 안정 ID. 씬 파일에서 읽은 오브젝트는 직렬화가 곧바로 파일의 값으로 바꿈 (SetObjectId)
 	m_objectsById[object.GetId()] = &object;
@@ -174,6 +177,7 @@ bool Scene::SetObjectId(GameObject& object, uint64_t id)
 	if (m_objectsById.find(id) != m_objectsById.end()) return false;   // 다른 오브젝트가 쓰는 ID — 유일성을 지킴
 	m_objectsById.erase(object.GetId());
 	object.SetId(id);
+	RenderRevision::BumpStructure();
 	m_objectsById[id] = &object;
 	return true;
 }
@@ -209,6 +213,7 @@ void Scene::RemoveObject(size_t index)
 	};
 	GameObject* root = m_objects[index].get();
 	collect(root, collect);
+	RenderRevision::BumpStructure();
 	// 활성 카메라의 주인이 지워지면 포인터가 dangling 이 되므로 비움 (다음 ApplyActiveCamera 가 남은 카메라
 	// 중에서 다시 고름).
 	for (GameObject* object : doomed)
@@ -240,6 +245,7 @@ void Scene::ClearObjects()
 	m_destroyPending = false;
 	m_objects.clear();
 	m_objectsById.clear();
+	RenderRevision::BumpStructure();
 }
 
 GameObject* Scene::Instantiate(const std::string& prefabPath)
@@ -677,6 +683,7 @@ void Scene::Clear()
 	m_playing = false;
 	m_activeCamera = nullptr;
 	m_objects.clear();
+	RenderRevision::BumpStructure();
 	m_objectsById.clear();
 	m_destroyPending = false;
 	m_prefabResources.clear();   // 프리팹 자원 (메시·재질 포인터)은 m_meshes/m_materials 와 함께 사라짐

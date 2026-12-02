@@ -1,0 +1,9 @@
+round,backend,variant,cpu:BuildDrawList,frame
+1,d3d11,off,1.437,3.8713
+1,d3d11,forced,1.494,3.9530
+2,d3d12,off,1.455,4.0330
+2,d3d12,forced,1.539,4.1794
+3,d3d11,off,1.394,3.8004
+3,d3d11,forced,1.619,4.1816
+4,d3d12,off,1.561,4.2748
+4,d3d12,forced,1.578,4.2820

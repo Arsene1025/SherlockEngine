@@ -15,12 +15,20 @@
 #     먼 풀 카드 (docs/plan/foliage-billboard-lod-plan.html): GRASS_CARDS 면 풀 메시 항목마다 farMesh(같은 종류의 카드 메시,
 #     Models/GrassCards01 — make_grass_cards.py 로 먼저 생성)·farDistance(GRASS_CARD_DISTANCE m)를 씀. 비교: --mesh-lod=0/1.
 #
+#   InstancingFoliageMoving1.json / InstancingFoliageMoving10.json  위 씬에서 오브젝트의 1 % / 10 % 가 움직이는 변형
+#     (그리기 목록 캐시 측정·검증, docs/plan/draw-list-cache-plan.html). 움직이는 것의 절반은 Rotator 를 직접 붙인 풀·돌
+#     (컴포넌트가 있어 매 프레임 다시 계산하는 경로), 나머지 절반은 Rotator 가 붙은 축(Pivot) 8 개의 자식으로 옮긴 풀·돌
+#     (자기에게는 컴포넌트가 없고 부모의 Transform 이 바뀌어 움직이는 경로). 자식은 월드 자리가 같도록 축 기준 로컬 위치로 바꿈.
+#     재생(--play=1) 중에만 움직임. InstancingFoliage.json 을 읽어 만드므로 그것을 먼저 생성.
+#
 # 배치는 시드 고정 난수라 다시 실행해도 같은 씬이 나옴.
-# 실행: python make_foliage_test_scene.py  (이 파일 기준으로 ../../Assets/Scenes 에 씀)
+# 실행: python make_foliage_test_scene.py         (이 파일 기준으로 ../../Assets/Scenes 에 씀)
+#       python make_foliage_test_scene.py moving  (움직이는 변형 둘)
 import json
 import math
 import os
 import random
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.normpath(os.path.join(HERE, "..", "..", "Assets"))
@@ -192,5 +200,42 @@ def make():
     save("InstancingFoliage.json", scene)
 
 
+def make_moving(percent, pivots=8):
+    scene = load("InstancingFoliage.json")
+    objects = scene["objects"]
+    rng = random.Random(SEED + percent)
+    candidates = [i for i, o in enumerate(objects) if o["name"] != "Ground"]
+    moving = rng.sample(candidates, round(len(objects) * percent / 100.0))
+    direct, grouped = moving[: len(moving) // 2], moving[len(moving) // 2:]
+    for i in direct:
+        objects[i]["components"] = [{"type": "Rotator", "enabled": True, "degreesPerSecond": [0.0, rng.uniform(30.0, 120.0), 0.0]}]
+    # 축: 묶인 오브젝트를 x 기준으로 나눠 무리마다 중심에 둠. 축은 메시 없는 빈 오브젝트 (배열 끝에 붙임).
+    grouped.sort(key=lambda i: objects[i]["position"][0])
+    next_id = max(o["id"] for o in objects) + 1
+    for p in range(pivots):
+        members = grouped[p * len(grouped) // pivots:(p + 1) * len(grouped) // pivots]
+        if not members:
+            continue
+        cx = sum(objects[i]["position"][0] for i in members) / len(members)
+        cz = sum(objects[i]["position"][2] for i in members) / len(members)
+        pivot_index = len(objects)
+        objects.append({"id": next_id, "material": -1, "mesh": -1, "name": f"Pivot_{p}", "position": [round(cx, 3), 0.0, round(cz, 3)],
+                        "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0],
+                        "components": [{"type": "Rotator", "enabled": True, "degreesPerSecond": [0.0, 10.0 + 5.0 * p, 0.0]}]})
+        next_id += 1
+        for sibling, i in enumerate(members):
+            o = objects[i]
+            o["position"] = [round(o["position"][0] - cx, 3), o["position"][1], round(o["position"][2] - cz, 3)]
+            o["parent"] = pivot_index
+            o["sibling"] = sibling
+    name = f"InstancingFoliageMoving{percent}.json"
+    print(name, "direct", len(direct), "grouped", len(grouped))
+    save(name, scene)
+
+
 if __name__ == "__main__":
-    make()
+    if len(sys.argv) > 1 and sys.argv[1] == "moving":
+        make_moving(1)
+        make_moving(10)
+    else:
+        make()
