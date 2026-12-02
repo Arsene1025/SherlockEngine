@@ -808,6 +808,8 @@ void DebugUI::DrawMaterialPanel(Scene& scene, Renderer& renderer)
 			ImGui::Checkbox("Wireframe", &material.wireframe);
 			SameLineIfFits(CheckboxWidth("Double sided"));
 			ImGui::Checkbox("Double sided", &material.doubleSided);
+			SameLineIfFits(CheckboxWidth("Cast shadows"));
+			ImGui::Checkbox("Cast shadows", &material.castShadows);
 			ImGui::TreePop();
 		}
 		ImGui::PopID();

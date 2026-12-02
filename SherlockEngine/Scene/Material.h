@@ -87,6 +87,9 @@ struct Material
 	// 파이프라인 상태에 영향을 주는 옵션. 값이 다르면 다른 PSO를 사용함.
 	bool wireframe = false;
 	bool doubleSided = false;   // 뒷면 컬링 끔
+	// 그림자를 드리움. 끄면 그림자 맵(과 비 차폐 맵)에 그리지 않고 받기만 함 — 빽빽한 풀처럼 작고 많은 물체의 그림자 비용을 덜 때.
+	// PSO 에는 영향이 없음 (그림자 PSO 를 아예 만들지 않음).
+	bool castShadows = true;
 
 	// 모델에서 온 공유 재질의 출처 (Assets 기준 모델 경로 + 모델 안 재질 번호). Scene::AddModel 이 같은
 	// 모델을 다시 놓을 때 이 키로 기존 재질을 찾아 공유함. 비어 있으면(-1) 공유 대상이 아님 — 직접 만든

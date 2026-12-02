@@ -115,7 +115,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>1</td><td>GPU 정점 버퍼 (한 번)</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::GetOrCreateGpuMesh</code></td><td><code>VERTEX</code> 뒤에 <code>VertexSkin</code> 을 붙인 <code>VERTEX_SKINNED</code>(84 B) 배열</td></tr>
 <tr><td>2</td><td>포즈 (재생 중)</td><td><code>Scene/Animator.cpp</code> 의 <code>Animator::UpdateSkin</code></td><td>채널 샘플링 → 노드 TRS → <code>EvaluateNodeGlobals</code> → 메시 오브젝트마다 <code>BuildSkinPalette</code> → <code>GameObject::SetSkinPalette</code></td></tr>
 <tr><td>2'</td><td>포즈 (편집 모드)</td><td><code>Scene/SkinPose.cpp</code> 의 <code>ApplyRestSkinPoses</code>(<code>Engine::Render</code> 가 매 프레임 부름)</td><td>팔레트가 빈 스킨 오브젝트만 기본 자세로 채움. Animator 값이 있으면 건드리지 않음</td></tr>
-<tr><td>3</td><td>오브젝트 수집</td><td><code>Renderer::BuildDrawList</code></td><td><code>ObjectData::skinPalette</code> 포인터, 경계 구 반지름 1e9, 이번 팔레트를 다음 프레임용으로 <code>MotionHistory::palettes</code> 에 복사하고, 지난 프레임 팔레트 위치(<code>prevPaletteOffset</code>)를 찾음</td></tr>
+<tr><td>3</td><td>오브젝트 수집</td><td><code>Renderer::BuildDrawList</code></td><td><code>ObjectData::skinPalette</code> 포인터, 경계 구 반지름 1e9, 이번 팔레트를 다음 프레임용으로 <code>m_motionPalettes</code> 에 복사하고, <code>MotionTable</code> 에서 지난 프레임 팔레트 위치(<code>prevPaletteOffset</code>)를 받음</td></tr>
 <tr><td>4</td><td>드로우마다 업로드</td><td><code>Renderer::UploadObjectConstants</code></td><td>b1 PerObject, b7 Skin(전치), 속도를 쓰는 패스면 b13 PrevSkin</td></tr>
 <tr><td>5</td><td>정점 셰이더</td><td><code>Shaders/BasicSkinVertexShader.hlsl</code> 의 <code>VS_MainSkin</code>, <code>Shaders/ShadowSkinVertexShader.hlsl</code> 의 <code>VS_ShadowSkin</code>, <code>Shaders/ShadowAlphaSkinVertexShader.hlsl</code> 의 <code>VS_ShadowAlphaSkin</code></td><td>스킨 → world → viewProj. 픽셀 셰이더는 스킨이 아닌 메시와 같음</td></tr>
 </table>
@@ -174,7 +174,7 @@ pose.jointToObject[j] = jointWorld[j] · inverse(meshRest)   // 본 디버그용
 <h3>6-1. 지난 프레임 팔레트 (b13 PrevSkin)</h3>
 <p>속도 버퍼는 같은 정점의 이번·지난 화면 위치 차이입니다(<a href="velocity-buffer-study.html">속도 버퍼 학습</a>). 스킨 메시는 오브젝트가 가만히 있어도 정점이 움직이므로 지난 World 만으로는 부족합니다. <code>VS_MainSkin</code> 은 같은 정점을 <code>PrevSkinMatrix</code>(b13)로 한 번 더 스킨하고 <code>prevWorld</code>·<code>prevUnjitteredViewProj</code> 로 투영해 <code>prevClip</code> 을 만듭니다.</p>
 <ul>
-<li><code>BuildDrawList</code> 가 오브젝트 id 마다 이번 팔레트를 <code>MotionHistory::palettes</code> 에 복사해 두고, 다음 프레임에 그 위치(<code>prevPaletteOffset</code>·<code>prevPaletteCount</code>)를 찾습니다. <code>m_motion[2]</code> 를 번갈아 씁니다.</li>
+<li><code>BuildDrawList</code> 가 오브젝트마다 이번 팔레트를 <code>m_motionPalettes[이번]</code> 에 복사하고 그 위치를 <code>MotionTable</code> 의 그 id 항목에 남깁니다. 다음 프레임에 같은 항목에서 지난 위치(<code>prevPaletteOffset</code>·<code>prevPaletteCount</code>)를 받아 <code>m_motionPalettes[지난]</code> 에서 읽습니다. 팔레트 벡터 두 벌을 번갈아 씁니다(<a href="velocity-buffer-study.html#history">속도 버퍼 학습 5-1</a>).</li>
 <li>지난 팔레트가 없거나 조인트 수가 다르면(첫 프레임, 모델 교체) 이번 팔레트를 b13 에도 올립니다. 스킨 때문에 생기는 속도는 0 이고, World 변화로 생기는 속도는 남습니다.</li>
 <li><code>ResetTemporalHistory</code> 가 지난 팔레트를 버립니다(씬이 바뀌면 같은 id 가 다른 물체일 수 있음).</li>
 <li>b7 을 32 KB 로 늘려 두 팔레트를 한 버퍼에 넣는 안은 스킨이 아닌 드로우에도 크기가 따라와서 쓰지 않았습니다(<a href="../plan/velocity-motionblur-taa-plan.html#d-table">속도 버퍼 계획 3.2 결정 표</a>).</li>

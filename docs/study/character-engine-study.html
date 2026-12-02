@@ -94,7 +94,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
   <ul>
   <li>애니메이션에 따라 갱신되는 <b>바운딩 볼륨</b>(CPU 라이트 컬링이 쓰는 값) <span class="sub">(지금은 <code>Renderer::BuildDrawList</code> 가 스킨 메시의 경계 구 반지름을 1e9 로 두어 컬링하지 않습니다)</span></li>
   <li><b>CSM 그림자 패스</b>의 스킨 경로(그림자도 같은 포즈로 그려야 함) <span class="sub">(<code>ShadowSkinVertexShader.hlsl</code> 의 <code>VS_ShadowSkin</code>)</span></li>
-  <li>모션 벡터용 <b>이전 프레임 본 행렬</b> <span class="sub">(<code>cbuffer PrevSkin</code> b13, <code>MotionHistory::palettes</code>)</span></li>
+  <li>모션 벡터용 <b>이전 프레임 본 행렬</b> <span class="sub">(<code>cbuffer PrevSkin</code> b13, <code>Renderer::m_motionPalettes</code>)</span></li>
   <li>업데이트 순서 고정: 애니메이션 → 물리 → 렌더</li>
   <li>스킨용 <b>input layout / PSO 변형</b> <span class="sub">(<code>MakeVertexLayoutPCNTTSkin</code>, <code>Pass_*Skin</code>)</span></li>
   </ul></li>

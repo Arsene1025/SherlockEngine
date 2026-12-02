@@ -1,0 +1,106 @@
+diff --git a/SherlockEngine/Graphics/Renderer.cpp b/SherlockEngine/Graphics/Renderer.cpp
+index e40c5df..fff05b4 100644
+--- a/SherlockEngine/Graphics/Renderer.cpp
++++ b/SherlockEngine/Graphics/Renderer.cpp
+@@ -20,6 +20,20 @@
+ #include "Core/Profiler.h"   // GPU 구간
+ #include <algorithm>
+ #include <cmath>
++#include <unordered_map>   // [임시 검증] 옛 속도 버퍼 해시맵을 옆에서 같이 돌려 새 표와 비교
++#include <cstring>
++namespace
++{
++	struct VerifyHistory
++	{
++		std::unordered_map<uint64_t, MotionTable::Value> objects;
++		std::vector<DirectX::XMFLOAT4X4> palettes;
++	};
++	VerifyHistory g_vh[2];
++	uint32_t g_vcur = 0;
++	uint64_t g_vFrames = 0, g_vObjects = 0, g_vHits = 0, g_vMismatch = 0, g_vPaletteChecks = 0, g_vResets = 0, g_vRebuilds = 0;
++	size_t g_vLastCount = 0;
++}
+ 
+ using namespace DirectX;   // 이 파일 안에서만
+ 
+@@ -1407,6 +1421,9 @@ void Renderer::ResetTemporalHistory()
+ 	}
+ 	// 오브젝트: 지난 World·팔레트를 버림 (id 가 같아도 씬이 바뀌었으면 다른 물체일 수 있음).
+ 	m_motionTable.Clear();
++	for (VerifyHistory& vh : g_vh) { vh.objects.clear(); vh.palettes.clear(); }
++	++g_vResets;
++	g_vLastCount = 0;
+ 	for (std::vector<XMFLOAT4X4>& palettes : m_motionPalettes)
+ 	{
+ 		palettes.clear();
+@@ -1801,6 +1818,10 @@ void Renderer::BuildDrawList(const Scene& scene)
+ 	std::vector<XMFLOAT4X4>& palettesNow = m_motionPalettes[m_motionCurrent];
+ 	palettesNow.clear();
+ 	m_motionTable.BeginFrame();
++	g_vcur ^= 1u;
++	g_vh[g_vcur].objects.clear();
++	g_vh[g_vcur].palettes.clear();
++	++g_vFrames;
+ 	// b13 PrevSkin 도 b7 처럼 오브젝트 셋에 항상 묶임 — 스키닝 드로우가 없는 프레임에도 한 번 씀 (D3D12 Dynamic CB 규칙)
+ 	XMStoreFloat4x4(&m_skinScratch[0], XMMatrixIdentity());
+ 	m_device->UpdateBuffer(m_prevSkinCB, m_skinScratch.data(), static_cast<uint32_t>(sizeof(XMFLOAT4X4)));
+@@ -1898,6 +1919,43 @@ void Renderer::BuildDrawList(const Scene& scene)
+ 		{
+ 			data.prevWorld = data.world;
+ 		}
++		{
++			// [임시 검증] 옛 방식 그대로: 지난 벌에서 찾고 이번 벌에 넣음
++			VerifyHistory& vNow = g_vh[g_vcur];
++			const VerifyHistory& vPrev = g_vh[g_vcur ^ 1u];
++			const auto found = vPrev.objects.find(object.GetId());
++			XMFLOAT4X4 oldPrevWorld = data.world;
++			uint32_t oldOffset = 0, oldCount = 0;
++			if (found != vPrev.objects.end())
++			{
++				oldPrevWorld = found->second.world;
++				oldOffset = found->second.paletteOffset;
++				oldCount = found->second.paletteCount;
++				++g_vHits;
++			}
++			MotionTable::Value vValue{ .world = data.world };
++			if (data.skinned && !data.skinPalette->empty())
++			{
++				vValue.paletteOffset = static_cast<uint32_t>(vNow.palettes.size());
++				vValue.paletteCount = static_cast<uint32_t>((std::min)(data.skinPalette->size(), static_cast<size_t>(kMaxSkinJoints)));
++				vNow.palettes.insert(vNow.palettes.end(), data.skinPalette->begin(), data.skinPalette->begin() + vValue.paletteCount);
++			}
++			vNow.objects[object.GetId()] = vValue;
++			bool same = motionHit == (found != vPrev.objects.end()) && std::memcmp(&oldPrevWorld, &data.prevWorld, sizeof(XMFLOAT4X4)) == 0 && oldOffset == data.prevPaletteOffset && oldCount == data.prevPaletteCount;
++			if (same && oldCount > 0)
++			{
++				++g_vPaletteChecks;
++				const std::vector<XMFLOAT4X4>& newPrevPalettes = m_motionPalettes[m_motionCurrent ^ 1u];
++				same = oldOffset + oldCount <= vPrev.palettes.size() && data.prevPaletteOffset + data.prevPaletteCount <= newPrevPalettes.size()
++					&& std::memcmp(&vPrev.palettes[oldOffset], &newPrevPalettes[data.prevPaletteOffset], oldCount * sizeof(XMFLOAT4X4)) == 0;
++			}
++			++g_vObjects;
++			if (!same)
++			{
++				if (g_vMismatch < 5) Log::Error("[MVERIFY] 불일치 id=%llu frame=%llu", static_cast<unsigned long long>(object.GetId()), static_cast<unsigned long long>(g_vFrames));
++				++g_vMismatch;
++			}
++		}
+ 		const uint32_t objectIndex = static_cast<uint32_t>(m_objects.size());
+ 		m_objects.push_back(data);
+ 
+@@ -2006,6 +2064,15 @@ void Renderer::BuildDrawList(const Scene& scene)
+ 		Log::Error("BuildDrawList: 계층 순회가 %zu 개만 방문함 (씬 오브젝트 %zu 개). parent/children 불일치?", visited, scene.GetObjects().size());
+ 	}
+ 	m_motionTable.EndFrame();   // 지운 오브젝트의 낡은 항목이 많이 쌓였으면 정리
++	if (m_motionTable.GetCount() < g_vLastCount) ++g_vRebuilds;
++	g_vLastCount = m_motionTable.GetCount();
++	if (g_vFrames % 10 == 0)
++	{
++		Log::Info("[MVERIFY] frames=%llu objects=%llu hits=%llu paletteChecks=%llu mismatches=%llu resets=%llu shrinks=%llu tableCount=%zu capacity=%zu",
++			static_cast<unsigned long long>(g_vFrames), static_cast<unsigned long long>(g_vObjects), static_cast<unsigned long long>(g_vHits),
++			static_cast<unsigned long long>(g_vPaletteChecks), static_cast<unsigned long long>(g_vMismatch), static_cast<unsigned long long>(g_vResets),
++			static_cast<unsigned long long>(g_vRebuilds), m_motionTable.GetCount(), m_motionTable.GetCapacity());
++	}
+ 
+ 	// ---- 정렬: PSO → Material → Mesh → 인덱스 범위. 같은 상태가 연속되면 바인딩을 건너뛸 수 있음 ----
+ 	std::sort(m_drawList.begin(), m_drawList.end(), [](const DrawItem& a, const DrawItem& b)

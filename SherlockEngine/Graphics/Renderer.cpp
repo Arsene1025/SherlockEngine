@@ -1406,10 +1406,10 @@ void Renderer::ResetTemporalHistory()
 		view->temporal.historyValid = false;
 	}
 	// 오브젝트: 지난 World·팔레트를 버림 (id 가 같아도 씬이 바뀌었으면 다른 물체일 수 있음).
-	for (MotionHistory& history : m_motion)
+	m_motionTable.Clear();
+	for (std::vector<XMFLOAT4X4>& palettes : m_motionPalettes)
 	{
-		history.objects.clear();
-		history.palettes.clear();
+		palettes.clear();
 	}
 	m_oceanHasPrev = false;   // 바다: 다음 프레임은 지난 위상 = 이번 위상 (속도 0)
 	m_rainSnapWetness = true; // 비: 씬 불러오기·재생 시작/정지 직후는 젖음을 바로 목표값으로 (천천히 젖어 가는 연출은 같은 씬 안에서만)
@@ -1796,12 +1796,11 @@ void Renderer::BuildDrawList(const Scene& scene)
 	m_drawList.clear();
 	m_objects.clear();
 
-	// 속도 버퍼: 지난 프레임 오브젝트 상태(prev)를 읽고 이번 것(current)을 새로 채움. 두 벌을 맞바꾸기만 함.
+	// 속도 버퍼: 오브젝트 표는 한 벌에 이번 값을 덮어쓰며 지난 값을 받아 감 (MotionTable). 팔레트는 두 벌을 맞바꾸고 이번 벌만 비움.
 	m_motionCurrent ^= 1u;
-	MotionHistory& motionNow = m_motion[m_motionCurrent];
-	const MotionHistory& motionPrev = m_motion[m_motionCurrent ^ 1u];
-	motionNow.objects.clear();
-	motionNow.palettes.clear();
+	std::vector<XMFLOAT4X4>& palettesNow = m_motionPalettes[m_motionCurrent];
+	palettesNow.clear();
+	m_motionTable.BeginFrame();
 	// b13 PrevSkin 도 b7 처럼 오브젝트 셋에 항상 묶임 — 스키닝 드로우가 없는 프레임에도 한 번 씀 (D3D12 Dynamic CB 규칙)
 	XMStoreFloat4x4(&m_skinScratch[0], XMMatrixIdentity());
 	m_device->UpdateBuffer(m_prevSkinCB, m_skinScratch.data(), static_cast<uint32_t>(sizeof(XMFLOAT4X4)));
@@ -1879,23 +1878,26 @@ void Renderer::BuildDrawList(const Scene& scene)
 			data.highlightFlash.w = (std::max)(dissolve->edgeWidth, 0.0f);   // b1 을 256 B 로 맞추려고 번쩍임의 남는 칸에 둠 (ShaderConstants.h)
 			dissolving = amount > 0.0f;
 		}
-		// 속도 버퍼: 지난 프레임의 이 오브젝트 (id 는 씬 안에서 고유). 없으면 이번 값 = 속도 0.
-		data.prevWorld = data.world;
-		const auto prevFound = motionPrev.objects.find(object.GetId());
-		if (prevFound != motionPrev.objects.end())
-		{
-			data.prevWorld = prevFound->second.world;
-			data.prevPaletteOffset = prevFound->second.paletteOffset;
-			data.prevPaletteCount = prevFound->second.paletteCount;
-		}
-		PrevObject now{ .world = data.world };
+		// 속도 버퍼: 이번 값을 표에 남기고 지난 프레임의 이 오브젝트 값을 받음 (id 는 씬 안에서 고유). 없으면 이번 값 = 속도 0.
+		MotionTable::Value now{ .world = data.world };
 		if (data.skinned && !data.skinPalette->empty())
 		{
-			now.paletteOffset = static_cast<uint32_t>(motionNow.palettes.size());
+			now.paletteOffset = static_cast<uint32_t>(palettesNow.size());
 			now.paletteCount = static_cast<uint32_t>((std::min)(data.skinPalette->size(), static_cast<size_t>(kMaxSkinJoints)));
-			motionNow.palettes.insert(motionNow.palettes.end(), data.skinPalette->begin(), data.skinPalette->begin() + now.paletteCount);
+			palettesNow.insert(palettesNow.end(), data.skinPalette->begin(), data.skinPalette->begin() + now.paletteCount);
 		}
-		motionNow.objects[object.GetId()] = now;
+		MotionTable::Value prev;
+		const bool motionHit = m_motionTable.Exchange(object.GetId(), now, prev);
+		if (motionHit)
+		{
+			data.prevWorld = prev.world;
+			data.prevPaletteOffset = prev.paletteOffset;
+			data.prevPaletteCount = prev.paletteCount;
+		}
+		else
+		{
+			data.prevWorld = data.world;
+		}
 		const uint32_t objectIndex = static_cast<uint32_t>(m_objects.size());
 		m_objects.push_back(data);
 
@@ -1924,7 +1926,8 @@ void Renderer::BuildDrawList(const Scene& scene)
 			// 바다도 그림자를 만들지 않음 (받기만 함): 넓고 거의 평평한 면이 그림자 맵에 들어가면 비용만 들고 자기 그림자 여드름이 생김.
 			// 컷아웃 재질과 디졸브 중인 오브젝트는 알파 테스트 그림자 (PS 가 같은 알파·노이즈로 구멍을 냄). 나머지는 PS 없는 빠른 경로.
 			item.shadowAlpha = material->alphaCutoff > 0.0f || dissolving;
-			item.shadowPipeline = (material->unlit || item.blended || ocean) ? PipelineHandle{} : GetShadowPipelineFor(*material, mesh->GetVertexFormat(), mirrored, item.shadowAlpha);
+			// 재질의 castShadows 를 끈 물체(빽빽한 풀 등)도 그림자를 만들지 않음. 비 차폐 맵도 이 핸들을 따르므로 비를 가리지 않음.
+			item.shadowPipeline = (material->unlit || !material->castShadows || item.blended || ocean) ? PipelineHandle{} : GetShadowPipelineFor(*material, mesh->GetVertexFormat(), mirrored, item.shadowAlpha);
 			// 비 차폐 맵: 그림자를 만드는 항목과 같은 것 (바이어스 없는 변형). 비가 없는 프레임에는 만들지 않음 (PSO 생성을 늘리지 않게).
 			if (m_frameRain.active && item.shadowPipeline.IsValid())
 			{
@@ -2002,6 +2005,7 @@ void Renderer::BuildDrawList(const Scene& scene)
 		warnedMismatch = true;
 		Log::Error("BuildDrawList: 계층 순회가 %zu 개만 방문함 (씬 오브젝트 %zu 개). parent/children 불일치?", visited, scene.GetObjects().size());
 	}
+	m_motionTable.EndFrame();   // 지운 오브젝트의 낡은 항목이 많이 쌓였으면 정리
 
 	// ---- 정렬: PSO → Material → Mesh → 인덱스 범위. 같은 상태가 연속되면 바인딩을 건너뛸 수 있음 ----
 	std::sort(m_drawList.begin(), m_drawList.end(), [](const DrawItem& a, const DrawItem& b)
@@ -2189,12 +2193,12 @@ void Renderer::UploadObjectConstants(uint32_t object, bool withHistory)
 		{
 			// b13 PrevSkin: 지난 프레임 팔레트. 없거나 조인트 수가 다르면 (첫 프레임·모델 교체) 방금 만든 이번 팔레트를 그대로 —
 			// 스키닝 때문에 생기는 속도는 0 (World 변화로 생기는 속도는 그대로 남음).
-			const MotionHistory& prev = m_motion[m_motionCurrent ^ 1u];
+			const std::vector<XMFLOAT4X4>& prevPalettes = m_motionPalettes[m_motionCurrent ^ 1u];
 			if (data.prevPaletteCount > 0 && data.prevPaletteCount == count)
 			{
 				for (uint32_t j = 0; j < count; ++j)
 				{
-					XMStoreFloat4x4(&m_skinScratch[j], XMMatrixTranspose(XMLoadFloat4x4(&prev.palettes[data.prevPaletteOffset + j])));
+					XMStoreFloat4x4(&m_skinScratch[j], XMMatrixTranspose(XMLoadFloat4x4(&prevPalettes[data.prevPaletteOffset + j])));
 				}
 			}
 			m_device->UpdateBuffer(m_prevSkinCB, m_skinScratch.data(), uploaded * static_cast<uint32_t>(sizeof(XMFLOAT4X4)));
@@ -2746,6 +2750,14 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 	if (found != m_gpuMaterials.end())
 	{
 		gpuMaterial = &found->second;
+		// 이번 프레임에 이 재질을 이미 검사·업로드했으면 바로 돌려줌. 같은 재질을 쓰는 드로우가 많을 때 (풀 1만 개가 재질 하나) 아래
+		// 검사(텍스처 이름 문자열 열셋 비교)를 1만 번 되풀이하던 것을 재질당 한 번으로 줄임 — 1.1만 개 씬에서 약 0.16 ms/프레임
+		// (docs/report/builddrawlist-cpu-before-after.html). 검사 입력(재질 편집·샘플러 덮어쓰기·텍스처 세대)은 프레임 사이에만
+		// 바뀌고 이 함수는 BuildDrawList 한 곳에서만 불리므로, 같은 프레임 안의 두 번째 호출부터는 결과가 첫 호출과 같음.
+		if (gpuMaterial->uploadedFrame == m_frameNumber)
+		{
+			return gpuMaterial;
+		}
 	}
 	else
 	{

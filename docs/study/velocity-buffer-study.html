@@ -191,8 +191,8 @@ velocity = valid ? clamp((currClip.xy / currClip.w − prevClip.xy / prevClip.w)
 <table>
 <tr><th>움직임</th><th>지난 값의 출처</th><th>셰이더</th><th>지난 값이 없을 때</th></tr>
 <tr><td>카메라</td><td>뷰마다 <code>TemporalState::prevUnjitteredViewProj</code> → b0</td><td>모든 메시 VS, 하늘 PS</td><td>이번 행렬 그대로 (속도 0)</td></tr>
-<tr><td>오브젝트 Transform (부모 계층 포함)</td><td><code>MotionHistory::objects[GetId()]</code> 의 World → b1 <code>prevWorld</code></td><td><code>BasicVertexShader</code> 등</td><td><code>prevWorld = world</code></td></tr>
-<tr><td>스키닝</td><td><code>MotionHistory::palettes</code> 에 복사해 둔 지난 팔레트 → b13 <code>PrevSkin</code> (16384 바이트, b7과 같은 배치)</td><td><code>BasicSkinVertexShader</code> 의 <code>PrevSkinMatrix</code></td><td>이번 팔레트를 b13에도 올림. 조인트 수가 달라져도 같음. 이때 World 변화로 생기는 속도는 남음</td></tr>
+<tr><td>오브젝트 Transform (부모 계층 포함)</td><td><code>MotionTable</code> 에서 <code>GetId()</code> 로 찾은 지난 World → b1 <code>prevWorld</code></td><td><code>BasicVertexShader</code> 등</td><td><code>prevWorld = world</code></td></tr>
+<tr><td>스키닝</td><td><code>m_motionPalettes[지난]</code> 에 복사해 둔 지난 팔레트 → b13 <code>PrevSkin</code> (16384 바이트, b7과 같은 배치)</td><td><code>BasicSkinVertexShader</code> 의 <code>PrevSkinMatrix</code></td><td>이번 팔레트를 b13에도 올림. 조인트 수가 달라져도 같음. 이때 World 변화로 생기는 속도는 남음</td></tr>
 <tr><td>바다 파도</td><td>지난 위상(<code>OceanConstants::waveB.z</code>), 지난 프레임에 실제로 쓴 시간 <code>m_oceanPrevTime</code>으로 만듦</td><td><code>OceanVertexShader</code>: <code>GerstnerPosition(basePrev, OCEAN_PHASE_PREV)</code>, <code>basePrev</code>는 <code>prevWorld</code>로 옮긴 위치</td><td>첫 프레임·리셋 뒤·바다 오브젝트가 바뀐 프레임·<code>--ocean-time</code> 고정이면 지난 위상 = 이번 위상</td></tr>
 <tr><td>하늘</td><td>카메라 행렬만</td><td><code>PS_Sky</code>: 방향을 <code>w = 0</code>으로 투영</td><td>이번 행렬 그대로(속도 0). 직교 투영은 늘 0</td></tr>
 </table>
@@ -211,12 +211,14 @@ velocity = valid ? clamp((currClip.xy / currClip.w − prevClip.xy / prevClip.w)
 
 <section id="history">
 <h2>5. 지난 프레임을 기억하는 방법과 리셋</h2>
-<h3>5-1. 오브젝트: <code>MotionHistory</code> 두 벌</h3>
-<p><code>Renderer</code>는 <code>MotionHistory m_motion[2]</code>를 갖고, <code>BuildDrawList</code>가 프레임 처음에 <code>m_motionCurrent ^= 1</code>로 두 벌을 맞바꿉니다. 이번 칸은 비우고 새로 채우고, 다른 칸은 지난 프레임 기록으로 읽기만 합니다.</p>
+<h3>5-1. 오브젝트: <code>MotionTable</code> 한 벌 + 팔레트 두 벌</h3>
+<p><code>Renderer</code>는 오브젝트 World 를 <code>MotionTable m_motionTable</code>(<code>Graphics/MotionTable.h</code>) 한 벌에 두고, <code>BuildDrawList</code>가 오브젝트마다 <code>Exchange(id, 이번 값, 지난 값)</code>을 한 번 부릅니다. 표는 이번 값을 그 칸에 덮어쓰면서, 그 칸을 <b>바로 전 프레임</b>에 썼으면 덮어쓰기 전 값을 돌려줍니다. 항목마다 "마지막으로 쓴 프레임" 번호가 있어서 이것을 가립니다. 프레임 번호는 표가 <code>BeginFrame</code>에서 직접 셉니다.</p>
 <ul>
-<li>키는 <code>GameObject::GetId()</code>(씬 안에서 고유)이고 값은 <code>PrevObject</code>(전치된 World, 팔레트 위치·개수)입니다. 팔레트는 오브젝트마다 따로 두지 않고 <code>MotionHistory::palettes</code> 한 배열에 이어 붙입니다(전치 전, 최대 <code>kMaxSkinJoints</code> 256개).</li>
-<li>맵에 없으면 <code>prevWorld = world</code>라 처음 보는 오브젝트(복제·프리팹 배치·스폰)의 첫 프레임 속도는 0입니다.</li>
-<li>맞바꾸기만 하므로 지워진 오브젝트의 항목은 한 프레임 뒤에 저절로 사라집니다.</li>
+<li>키는 <code>GameObject::GetId()</code>(씬 안에서 고유)이고 값은 <code>MotionTable::Value</code>(전치된 World, 팔레트 위치·개수)입니다. 오픈 어드레싱(선형 탐사) 표라 항목마다 따로 할당하지 않습니다. 키 배열(id·프레임 16 B)과 값 배열을 나눠 탐색은 키 배열만 훑습니다. id 0 은 엔진에서 쓰지 않으므로 빈 칸 표시입니다.</li>
+<li>팔레트는 오브젝트마다 따로 두지 않고 <code>m_motionPalettes[2]</code> 두 벌을 <code>m_motionCurrent ^= 1</code>로 맞바꾸며 이번 벌에 이어 붙입니다(전치 전, 최대 <code>kMaxSkinJoints</code> 256개). 표의 팔레트 위치는 그 프레임의 벌 안 위치입니다.</li>
+<li>표에 없거나 마지막으로 쓴 프레임이 바로 전이 아니면 <code>prevWorld = world</code>라 처음 보는 오브젝트(복제·프리팹 배치·스폰)의 첫 프레임 속도는 0입니다.</li>
+<li>지워진 오브젝트의 항목은 표에 남지만 "마지막으로 쓴 프레임"이 낡아 지난 값으로 쓰이지 않습니다. 쌓이지 않도록 <code>EndFrame</code>이 항목 수가 이번 프레임에 쓴 수의 두 배(그리고 64)를 넘으면 이번 프레임 항목만 남기고 다시 만듭니다.</li>
+<li>예전(2026-12-02 전)에는 <code>std::unordered_map</code> 두 벌을 맞바꾸며 이번 벌을 <code>clear()</code> 하고 오브젝트마다 찾기 + 삽입을 했습니다. 결과는 같고(같은 프로세스에서 두 방식을 나란히 돌려 약 380만 건 비트 대조, 불일치 0), 1.1만 개 씬에서 할당·해제가 없어져 빨라졌습니다(<a href="../report/builddrawlist-cpu-before-after.html">보고서</a>).</li>
 <li><code>BuildDrawList</code>는 프레임에 한 번, 뷰별 컬링보다 먼저 메시가 있는 모든 오브젝트를 돕니다. 그래서 화면 밖에 있던 오브젝트가 들어와도 지난 World가 있습니다. 메인 뷰와 미리보기 뷰가 같은 기록을 씁니다.</li>
 </ul>
 <p>계획은 지난 World를 <code>GameObject</code>에 저장하는 안도 검토했지만, 씬 데이터에 렌더 상태가 섞인다는 이유로 렌더러 쪽 맵을 골랐습니다(<a href="../plan/velocity-motionblur-taa-plan.html#d-table">계획 3.2</a>).</p>
@@ -234,36 +236,36 @@ velocity = valid ? clamp((currClip.xy / currClip.w − prevClip.xy / prevClip.w)
 <p><code>UploadPerFrameConstants</code>는 b0에 지난 값을 넣은 직후 <code>temporal.prevUnjitteredViewProj</code>를 이번 값으로 바꾸고 <code>hasPrev = true</code>로 둡니다.</p>
 
 <figure>
-<svg viewBox="0 0 900 250" role="img" aria-label="프레임마다 MotionHistory 두 벌을 맞바꾸고 리셋하는 시간표">
+<svg viewBox="0 0 900 250" role="img" aria-label="오브젝트 하나의 MotionTable 항목이 프레임마다 덮어쓰이고 리셋되는 시간표">
   <text x="20" y="40" style="fill:var(--ink);font-weight:600">프레임</text>
   <text x="230" y="40" text-anchor="middle" style="fill:var(--ink);font-weight:600">N</text>
   <text x="400" y="40" text-anchor="middle" style="fill:var(--ink);font-weight:600">N+1</text>
   <text x="610" y="40" text-anchor="middle" style="fill:var(--ink);font-weight:600">N+2</text>
   <text x="790" y="40" text-anchor="middle" style="fill:var(--ink);font-weight:600">N+3</text>
-  <text x="20" y="82">이번 칸 (쓰기)</text>
-  <text x="20" y="132">지난 칸 (읽기)</text>
+  <text x="20" y="82">항목 (쓴 뒤)</text>
+  <text x="20" y="132">돌려준 지난 값</text>
   <text x="20" y="182">b1 prevWorld</text>
-  <rect x="160" y="60" width="140" height="36" rx="6" style="fill:var(--accent-bg);stroke:var(--accent)"/><text x="230" y="83" text-anchor="middle">A ← N 기록</text>
-  <rect x="330" y="60" width="140" height="36" rx="6" style="fill:var(--accent-bg);stroke:var(--accent)"/><text x="400" y="83" text-anchor="middle">B ← N+1 기록</text>
-  <rect x="540" y="60" width="140" height="36" rx="6" style="fill:var(--accent-bg);stroke:var(--accent)"/><text x="610" y="83" text-anchor="middle">A ← N+2 기록</text>
-  <rect x="720" y="60" width="140" height="36" rx="6" style="fill:var(--accent-bg);stroke:var(--accent)"/><text x="790" y="83" text-anchor="middle">B ← N+3 기록</text>
-  <rect x="160" y="110" width="140" height="36" rx="6" style="fill:var(--paper);stroke:var(--ink3)"/><text x="230" y="133" text-anchor="middle">B: N−1 기록</text>
-  <rect x="330" y="110" width="140" height="36" rx="6" style="fill:var(--paper);stroke:var(--ink3)"/><text x="400" y="133" text-anchor="middle">A: N 기록</text>
-  <rect x="540" y="110" width="140" height="36" rx="6" style="fill:var(--warn-bg);stroke:var(--warn)"/><text x="610" y="133" text-anchor="middle">B: 비어 있음</text>
-  <rect x="720" y="110" width="140" height="36" rx="6" style="fill:var(--paper);stroke:var(--ink3)"/><text x="790" y="133" text-anchor="middle">A: N+2 기록</text>
+  <rect x="160" y="60" width="140" height="36" rx="6" style="fill:var(--accent-bg);stroke:var(--accent)"/><text x="230" y="83" text-anchor="middle">N 의 World · 프레임 N</text>
+  <rect x="330" y="60" width="140" height="36" rx="6" style="fill:var(--accent-bg);stroke:var(--accent)"/><text x="400" y="83" text-anchor="middle">N+1 · 프레임 N+1</text>
+  <rect x="540" y="60" width="140" height="36" rx="6" style="fill:var(--accent-bg);stroke:var(--accent)"/><text x="610" y="83" text-anchor="middle">N+2 · 새로 넣음</text>
+  <rect x="720" y="60" width="140" height="36" rx="6" style="fill:var(--accent-bg);stroke:var(--accent)"/><text x="790" y="83" text-anchor="middle">N+3 · 프레임 N+3</text>
+  <rect x="160" y="110" width="140" height="36" rx="6" style="fill:var(--paper);stroke:var(--ink3)"/><text x="230" y="133" text-anchor="middle">N−1 의 World</text>
+  <rect x="330" y="110" width="140" height="36" rx="6" style="fill:var(--paper);stroke:var(--ink3)"/><text x="400" y="133" text-anchor="middle">N 의 World</text>
+  <rect x="540" y="110" width="140" height="36" rx="6" style="fill:var(--warn-bg);stroke:var(--warn)"/><text x="610" y="133" text-anchor="middle">없음 (표가 비었음)</text>
+  <rect x="720" y="110" width="140" height="36" rx="6" style="fill:var(--paper);stroke:var(--ink3)"/><text x="790" y="133" text-anchor="middle">N+2 의 World</text>
   <rect x="160" y="160" width="140" height="36" rx="6" style="fill:var(--ok-bg);stroke:var(--ok)"/><text x="230" y="183" text-anchor="middle">N−1 의 World</text>
   <rect x="330" y="160" width="140" height="36" rx="6" style="fill:var(--ok-bg);stroke:var(--ok)"/><text x="400" y="183" text-anchor="middle">N 의 World</text>
   <rect x="540" y="160" width="140" height="36" rx="6" style="fill:var(--warn-bg);stroke:var(--warn)"/><text x="610" y="183" text-anchor="middle">= world (속도 0)</text>
   <rect x="720" y="160" width="140" height="36" rx="6" style="fill:var(--ok-bg);stroke:var(--ok)"/><text x="790" y="183" text-anchor="middle">N+2 의 World</text>
   <line x1="505" y1="50" x2="505" y2="206" style="stroke:var(--warn);stroke-width:2;stroke-dasharray:5 4"/>
   <text x="505" y="226" text-anchor="middle" style="fill:var(--warn)">ResetTemporalHistory</text>
-  <text x="505" y="242" text-anchor="middle">두 칸 모두 비움</text>
+  <text x="505" y="242" text-anchor="middle">표·팔레트 모두 비움</text>
 </svg>
-<figcaption>그림 3. 오브젝트 기록 두 칸(A·B)을 프레임마다 맞바꿉니다. N+1과 N+2 사이에 리셋이 오면 두 칸이 모두 비어, N+2의 모든 오브젝트는 <code>prevWorld = world</code>(속도 0)가 되고 N+3부터 다시 지난 값이 있습니다. 뷰의 <code>TemporalState</code>도 같은 때 <code>hasPrev = false</code>가 됩니다.</figcaption>
+<figcaption>그림 3. 오브젝트 하나의 <code>MotionTable</code> 항목. 프레임마다 <code>Exchange</code>가 덮어쓰기 전 값(바로 전 프레임에 쓴 값)을 돌려주고 이번 값을 남깁니다. N+1과 N+2 사이에 리셋(<code>MotionTable::Clear</code>)이 오면 표가 비어, N+2의 모든 오브젝트는 새로 들어가며 <code>prevWorld = world</code>(속도 0)가 되고 N+3부터 다시 지난 값이 있습니다. 뷰의 <code>TemporalState</code>도 같은 때 <code>hasPrev = false</code>가 됩니다.</figcaption>
 </figure>
 
 <h3>5-3. 리셋이 일어나는 곳</h3>
-<p>화면이 끊기는 프레임에 지난 값을 남겨 두면 그 프레임 하나에 아주 큰 속도가 생기고(모션 블러가 화면 전체를 번지게 함), TAA는 다른 화면의 히스토리를 섞습니다. 리셋 방법은 두 가지입니다. 전부 버리는 <code>Renderer::ResetTemporalHistory</code>(두 뷰의 <code>hasPrev</code>·<code>historyValid</code>, 두 <code>MotionHistory</code>, <code>m_oceanHasPrev</code>)와 뷰 하나만 버리는 <code>lastCamera</code> 비교입니다.</p>
+<p>화면이 끊기는 프레임에 지난 값을 남겨 두면 그 프레임 하나에 아주 큰 속도가 생기고(모션 블러가 화면 전체를 번지게 함), TAA는 다른 화면의 히스토리를 섞습니다. 리셋 방법은 두 가지입니다. 전부 버리는 <code>Renderer::ResetTemporalHistory</code>(두 뷰의 <code>hasPrev</code>·<code>historyValid</code>, <code>MotionTable</code>과 팔레트 두 벌, <code>m_oceanHasPrev</code>)와 뷰 하나만 버리는 <code>lastCamera</code> 비교입니다.</p>
 <table>
 <tr><th>상황</th><th>부르는 곳</th><th>버리는 것</th></tr>
 <tr><td>씬 불러오기, 새 씬, 재생 정지(스냅샷 복원)</td><td><code>Renderer::InvalidateScene</code> → <code>ResetTemporalHistory</code></td><td>전부. id가 같아도 다른 물체일 수 있음</td></tr>
@@ -323,7 +325,7 @@ tolerance = 1e-3 × |cameraVelocity 픽셀| + 0.01              (FP16 반올림 
 <tr><td>디버그 뷰</td><td><code>Shaders/VelocityDebugPixelShader.hlsl</code> 의 <code>PS_VelocityDebug</code>, <code>Graphics/RendererPost.cpp</code> 의 <code>Pass_VelocityDebug</code> 분기</td><td>뷰 16·17을 hdr에 그리고 다른 효과는 건너뜀</td></tr>
 <tr><td>상수 배치</td><td><code>Graphics/ShaderConstants.h</code> 의 <code>PerFrameConstants</code>(640 B), <code>PerObjectConstants</code>(256 B), <code>PrevSkinConstants</code>, <code>kCBSlotPrevSkin</code></td><td><code>static_assert</code>로 오프셋 고정</td></tr>
 <tr><td>뷰 상태</td><td><code>Graphics/Renderer.h</code> 의 <code>TemporalState</code>, <code>Graphics/Renderer.cpp</code> 의 <code>Renderer::UploadPerFrameConstants</code></td><td>지난 ViewProj, 카메라 바뀜 감지, 지터</td></tr>
-<tr><td>오브젝트 상태</td><td><code>Renderer.h</code> 의 <code>MotionHistory</code>·<code>PrevObject</code>·<code>ObjectData::prevWorld</code>, <code>Renderer::BuildDrawList</code>, <code>Renderer::UploadObjectConstants</code></td><td>두 벌 맞바꾸기, id로 찾기, b1·b13 올리기</td></tr>
+<tr><td>오브젝트 상태</td><td><code>Graphics/MotionTable.h</code> 의 <code>MotionTable</code>, <code>Renderer.h</code> 의 <code>m_motionTable</code>·<code>m_motionPalettes</code>·<code>ObjectData::prevWorld</code>, <code>Renderer::BuildDrawList</code>, <code>Renderer::UploadObjectConstants</code></td><td>id로 찾아 덮어쓰기(<code>Exchange</code>), 팔레트 두 벌 맞바꾸기, b1·b13 올리기</td></tr>
 <tr><td>바다 위상</td><td><code>Graphics/RendererOcean.cpp</code> 의 <code>Renderer::UploadOceanConstants</code></td><td>이번·지난 위상, <code>m_oceanHasPrev</code></td></tr>
 <tr><td>속도 RT</td><td><code>Graphics/RendererTargets.cpp</code> 의 <code>Renderer::CreateViewTarget</code>, <code>Renderer::kVelocityFormat</code></td><td>뷰 크기 <code>R16G16_FLOAT</code>, 시간 셋·속도 디버그 셋</td></tr>
 <tr><td>PSO</td><td><code>Renderer::GetPipelineFor</code>(반투명 <code>rt[1].writeMask = 0</code>), <code>Graphics/RendererDeferred.cpp</code>(<code>rtvFormats[5]</code>)</td><td>RT 자리와 쓰기 마스크</td></tr>

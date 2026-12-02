@@ -339,7 +339,7 @@ Consume(dt):        k = 1 − exp(−dt / τ)           // τ ≤ 0 이거나 dt
 <tr><td>dt 전달</td><td><code>Core/Engine.cpp</code> 의 <code>Engine::Render</code>, <code>Graphics/Renderer.h</code> 의 <code>Renderer::SetFrameDeltaTime</code>(<code>m_frameDeltaTime</code>, 기본 1/60)</td><td>기준 fps 보정용 dt</td></tr>
 <tr><td>덮어쓰기</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::ResolveEnvironment</code>, <code>App/AppBase.cpp</code> 의 <code>AppBase::ApplyRenderPathOptions</code></td><td><code>--motion-blur</code>·<code>--motion-blur-fps</code>·<code>--frame-dt</code></td></tr>
 <tr><td>설정</td><td><code>Scene/PostProcessSettings.h</code>, <code>Scene/SceneSerializer.cpp</code>, <code>Editor/DebugUI.cpp</code></td><td>필드·기본값, JSON 키, 슬라이더</td></tr>
-<tr><td>지난 값 버리기</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::ResetTemporalHistory</code></td><td>뷰의 <code>hasPrev</code>, 오브젝트별 <code>MotionHistory</code> 를 비움 → 다음 프레임 속도 0. 씬 교체·되돌리기·카메라 컷 때 한 프레임 크게 번지는 것을 막음</td></tr>
+<tr><td>지난 값 버리기</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::ResetTemporalHistory</code></td><td>뷰의 <code>hasPrev</code>, 오브젝트별 <code>MotionTable</code>·팔레트 두 벌을 비움 → 다음 프레임 속도 0. 씬 교체·되돌리기·카메라 컷 때 한 프레임 크게 번지는 것을 막음</td></tr>
 <tr><td>반투명 속도 끔</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::GetPipelineFor</code>(<code>rt[1].writeMask = 0</code>)</td><td>반투명은 속도를 쓰지 않음 → 뒤 표면의 속도로 번짐</td></tr>
 <tr><td>시선 다듬기</td><td><code>Core/LookSmoother.h</code> 의 <code>LookSmoother::Add</code>·<code>Consume</code>, <code>Editor/EditorApp.cpp</code> 의 <code>EditorApp::UpdateCamera</code></td><td>5장</td></tr>
 </table>

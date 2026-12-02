@@ -179,7 +179,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>포인트 (면 6 개, 연속 타일 6)</td><td>같은 구, 면마다 검사</td><td>원근. 면마다 여섯 평면. 반대쪽 면에 있는 물체가 여기서 빠짐</td></tr>
 </table>
 <p>직교 뷰에서 near 평면을 빼는 이유는 <code>Frustum.h</code> 와 <code>DrawDepthView</code> 주석에 적혀 있습니다. 광원 쪽으로 near 평면보다 더 물러나 있는 캐스터도 그림자를 드리울 수 있으므로 보수적으로 남깁니다. 캐스케이드 상자를 어떻게 잡는지는 <a href="csm-study.html">CSM 학습</a>, 아틀라스 타일 배정은 <a href="shadow-atlas-study.html">그림자 아틀라스 학습</a>에서 다룹니다.</p>
-<p>그림자 패스에 들어가지 않는 항목도 있습니다. unlit 재질, 블렌딩 재질, 바다는 <code>BuildDrawList</code> 가 <code>shadowPipeline</code> 을 빈 핸들로 두어 루프 맨 앞에서 건너뜁니다. 이것은 컬링 통계(<code>shadowCulled</code>)에 세지 않습니다.</p>
+<p>그림자 패스에 들어가지 않는 항목도 있습니다. unlit 재질, 블렌딩 재질, <code>castShadows</code> 를 끈 재질, 바다는 <code>BuildDrawList</code> 가 <code>shadowPipeline</code> 을 빈 핸들로 두어 루프 맨 앞에서 건너뜁니다. 이것은 컬링 통계(<code>shadowCulled</code>)에 세지 않습니다.</p>
 <p>그림자 뷰 하나의 본문(b5 행렬 업로드, 절두체 만들기, 범위 구·절두체 검사, 드로우)은 <code>Renderer::DrawDepthView</code> 하나로 빠져 있고, 같은 렌더 패스 안 뷰끼리 직전 PSO·메시·재질을 <code>DepthDrawState</code> 로 이어 씁니다. 비 차폐 맵도 이 함수를 씁니다. 차폐 맵은 직교 뷰라 near 평면을 뺀 다섯 평면으로 검사하고, 범위 구는 없습니다(<code>cullSphere.w = 0</code>). 그리는 항목은 <code>item.occluderPipeline</code>(그림자 PSO 의 바이어스 없는 변형)이 있는 것, 곧 그림자를 만드는 항목과 같습니다. 개수는 <code>rainOcclusionDraws</code>·<code>rainOcclusionCulled</code> 에 따로 셉니다. 비 자체는 <a href="rain-study.html">비 학습</a>을 봅니다.</p>
 </section>
 

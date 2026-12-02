@@ -10,6 +10,7 @@
 #include "RHI/RenderPassTypes.h"
 #include "Graphics/VertexTypes.h"   // VertexFormat
 #include "Graphics/TextureCache.h"
+#include "Graphics/MotionTable.h"   // 속도 버퍼의 지난 프레임 오브젝트 표
 #include "RHI/BindingTypes.h"   // BindingLayoutDesc (레이아웃 선언 사본)
 #include "Scene/Material.h"
 #include "Scene/Camera.h"   // 컬링 고정용 카메라 사본 (m_cullFreezeCamera)
@@ -386,7 +387,7 @@ private:
 		TextureHandle boundTransmission;   // KHR_materials_transmission
 		TextureHandle boundDissolveNoise;  // t20 디졸브 노이즈 (비면 builtin:noise)
 		SamplerHandle boundSampler;
-		uint64_t uploadedFrame = UINT64_MAX;   // 이번 프레임에 상수를 올렸는지
+		uint64_t uploadedFrame = UINT64_MAX;   // 이번 프레임에 셋 검사와 상수 업로드를 마쳤는지 (같은 프레임의 다음 호출은 바로 돌려줌)
 
 		// 셋을 만들 때 본 입력의 사본. 프레임마다 이것과 재질을 비교해, 같으면 텍스처 이름 → 핸들 조회를
 		// 통째로 건너뜀 (바뀌는 것은 재질 편집·샘플러 덮어쓰기·텍스처 캐시 비우기뿐).
@@ -407,7 +408,7 @@ private:
 		bool skinned = false;                                            // 스키닝 메시면 드로우마다 b7 에 팔레트를 올림
 		// 속도 버퍼: 지난 프레임 World (전치, b1 prevWorld). 지난 프레임에 없던 오브젝트면 world 와 같음.
 		DirectX::XMFLOAT4X4 prevWorld;
-		// 지난 프레임 팔레트의 위치 (m_motion[지난].palettes 안). 없으면 prevPaletteCount = 0 → 이번 팔레트를 b13 에도 올림.
+		// 지난 프레임 팔레트의 위치 (m_motionPalettes[지난] 안). 없으면 prevPaletteCount = 0 → 이번 팔레트를 b13 에도 올림.
 		uint32_t prevPaletteOffset = 0;
 		uint32_t prevPaletteCount = 0;
 		// 오브젝트별 강조 (b1 의 highlight*, Scene/Highlight.h). 자기나 조상의 Highlight 에서 옴. 없으면 0 (강조 없음).
@@ -418,20 +419,6 @@ private:
 		DirectX::XMFLOAT4 dissolveEdge = {};
 		// 선택 외곽선 대상 (SetOutlineObjects 의 id 가 자기나 조상). RenderOutlinePass 가 이 오브젝트의 드로우를 다시 그림.
 		bool outlined = false;
-	};
-	// 오브젝트 하나의 "지난 프레임" (GameObject::GetId 로 찾음). 팔레트는 MotionHistory::palettes 안의 위치.
-	struct PrevObject
-	{
-		DirectX::XMFLOAT4X4 world;   // 전치 (ObjectData::world 와 같은 관례)
-		uint32_t paletteOffset = 0;
-		uint32_t paletteCount = 0;
-	};
-	// 프레임 하나의 오브젝트 상태 모음. 두 벌을 두고 BuildDrawList 가 프레임마다 맞바꿈 — 이번 것을 쓰면서 지난 것을 읽음.
-	// 맞바꾸기만 하므로 지워진 오브젝트의 항목은 한 프레임 뒤 저절로 사라짐.
-	struct MotionHistory
-	{
-		std::unordered_map<uint64_t, PrevObject> objects;
-		std::vector<DirectX::XMFLOAT4X4> palettes;   // 씬의 팔레트 그대로 (전치 전)
 	};
 	// 뷰 하나의 "지난 프레임" (ViewTarget::temporal). 메인과 미리보기는 서로 다른 카메라라 따로 가짐.
 	struct TemporalState
@@ -1348,7 +1335,10 @@ private:
 	uint32_t m_cullVerifyFrames = 0;                 // 검증한 프레임 수 / 그중 배치 수가 하나라도 다른 프레임 수
 	uint32_t m_cullVerifyMismatchFrames = 0;
 	std::vector<ObjectData> m_objects;               // 이번 프레임에 그릴 오브젝트 (DrawItem::object 가 가리킴). BuildDrawList 가 채움
-	MotionHistory m_motion[2];                       // 속도 버퍼의 오브젝트 상태. [m_motionCurrent] = 이번 프레임, 나머지 = 지난 프레임
+	// 속도 버퍼의 오브젝트 상태. 월드 행렬은 id 로 찾는 표 한 벌(MotionTable — 할당 없이 덮어씀), 스키닝 팔레트는 두 벌을 맞바꿈
+	// ([m_motionCurrent] = 이번 프레임, 나머지 = 지난 프레임, 씬의 팔레트 그대로 전치 전). 표의 paletteOffset 은 그 프레임의 벌 안 위치.
+	MotionTable m_motionTable;
+	std::vector<DirectX::XMFLOAT4X4> m_motionPalettes[2];
 	uint32_t m_motionCurrent = 0;
 	// BuildDrawList 의 계층 순회 스택. 프레임마다 재사용함. 칸 하나 = 자식이 있는 오브젝트 하나 + 그 월드 행렬 + 다음에 방문할 자식 번호.
 	struct HierarchyFrame

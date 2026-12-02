@@ -316,7 +316,7 @@ RainExposed(p) = p.y ≥ height(p.xz) − rainMapY.z      // 여유 = 텍셀 2 �
 <tr><td>깊이 바이어스: 받는 면이 자기 자신에게 가려지는 여드름을 막음(<a href="csm-study.html#bias">CSM 학습 3-3</a>)</td><td>필요 없음. 오히려 지붕 높이를 틀리게 만듦</td><td>바이어스 0 인 그림자 PSO 변형(4-2), 비교 여유는 셰이더의 <code>rainMapY.z</code></td></tr>
 <tr><td>PCF: 맵 해상도의 계단을 부드럽게(<a href="pcf-study.html">PCF 학습</a>)</td><td>지붕 가장자리 아래 바닥의 7.8 cm 계단</td><td>젖음은 이웃 네 텍셀 판정을 쌍선형으로 섞음(<code>RainExposure</code>)</td></tr>
 <tr><td>알파 테스트 그림자: 잎 무늬대로 빛이 샘</td><td>잎 판 사이로 비가 샘</td><td>그림자의 알파 테스트 변형(<code>Pass_ShadowAlpha</code>)을 그대로 씀</td></tr>
-<tr><td>그림자를 만들지 않는 재질(unlit·블렌딩·바다)</td><td>비를 막지 않음</td><td>그림자 PSO 가 있는 항목만 차폐 맵에 들어감</td></tr>
+<tr><td>그림자를 만들지 않는 재질(unlit·블렌딩·<code>castShadows</code> 끔·바다)</td><td>비를 막지 않음</td><td>그림자 PSO 가 있는 항목만 차폐 맵에 들어감</td></tr>
 </table>
 <p>방향을 바로 아래로 고정한 것은 b0 칸 몇 개로 "xz → uv, 깊이 → y" 가 끝나게 하려는 선택입니다. 바람에 기운 비를 맞추려면 4×4 행렬이 필요해 b0 가 64 B 커지는데, 차이는 처마 끝 수십 cm 라 후속 작업으로 남겼습니다(<a href="../plan/rain-plan.html#d-table">계획 3.2</a> 차폐 방향 행).</p>
 

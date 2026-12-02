@@ -766,7 +766,7 @@ SherlockEditor.exe --project=..\..\Projects\TestGame --exit-after=40 --play=1 --
       </ul></div>
       <div><h5>함께 볼 소스</h5><ul>
         <li><code>Shaders/Mesh.hlsli</code>의 <code>currClip</code>·<code>prevClip</code> → <code>Velocity.hlsli</code>의 <code>VelocityUV</code> → <code>BasicPixelShader.hlsl</code>·<code>GBufferPixelShader.hlsl</code>의 속도 출력</li>
-        <li><code>Graphics/Renderer.cpp</code>의 <code>BuildDrawList</code>(<code>MotionHistory</code>)·<code>UploadObjectConstants</code>·<code>UploadPerFrameConstants</code>(지터, <code>TemporalState</code>)</li>
+        <li><code>Graphics/Renderer.cpp</code>의 <code>BuildDrawList</code>(<code>MotionTable</code> — <code>Graphics/MotionTable.h</code>)·<code>UploadObjectConstants</code>·<code>UploadPerFrameConstants</code>(지터, <code>TemporalState</code>)</li>
         <li><code>Graphics/RendererPost.cpp</code>의 <code>ApplyHdrEffects</code> → <code>Shaders/TaaPixelShader.hlsl</code>·<code>MotionBlurPixelShader.hlsl</code>·<code>Temporal.hlsli</code></li>
       </ul></div>
     </div>

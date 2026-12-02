@@ -223,6 +223,7 @@
     <ClInclude Include="RHI\PipelineTypes.h" />
     <ClInclude Include="Graphics\Frustum.h" />
     <ClInclude Include="Graphics\Renderer.h" />
+    <ClInclude Include="Graphics\MotionTable.h" />
     <ClInclude Include="Graphics\TextureCache.h" />
     <ClInclude Include="Graphics\TextureImporter.h" />
     <ClInclude Include="RHI\RenderPassTypes.h" />

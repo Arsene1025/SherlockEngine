@@ -150,6 +150,10 @@ namespace
 		}
 		j["wireframe"] = m.wireframe;
 		j["doubleSided"] = m.doubleSided;
+		if (!m.castShadows)   // 기본값(켬)이면 키를 쓰지 않아 이전 파일과 같은 모양
+		{
+			j["castShadows"] = false;
+		}
 		if (m.modelMaterialIndex >= 0 && !m.modelPath.empty())   // 모델 공유 재질의 출처 (없으면 키 자체를 쓰지 않아 이전 파일과 같은 모양)
 		{
 			j["modelPath"] = ToUtf8(m.modelPath);
@@ -207,6 +211,7 @@ namespace
 		m.dissolveNoiseScale = j.value("dissolveNoiseScale", m.dissolveNoiseScale);
 		m.wireframe = j.value("wireframe", false);
 		m.doubleSided = j.value("doubleSided", false);
+		m.castShadows = j.value("castShadows", true);
 		m.modelPath = ToWide(j.value("modelPath", ""));
 		m.modelMaterialIndex = m.modelPath.empty() ? -1 : j.value("modelMaterial", -1);
 		return m;

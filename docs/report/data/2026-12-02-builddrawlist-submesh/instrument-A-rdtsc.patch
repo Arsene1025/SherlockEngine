@@ -1,0 +1,151 @@
+--- a/SherlockEngine/Graphics/Renderer.cpp
++++ b/SherlockEngine/Graphics/Renderer.cpp
+@@ -20,6 +20,20 @@
+ #include "Core/Profiler.h"   // GPU 구간
+ #include <algorithm>
+ #include <cmath>
++#include <intrin.h>   // [임시 계측] BuildDrawList 서브메시 구간
++#include <chrono>
++namespace
++{
++	// 구간 누적 (틱). 프레임 60~179 의 120 프레임만 모음.
++	struct SubTimes
++	{
++		bool active = false;   // BuildDrawList 안에서만 GetOrCreateGpuMaterial 의 내부 구간을 셈
++		uint32_t frame = 0, frames = 0;
++		uint64_t items = 0, pairs = 0, empty = 0;
++		uint64_t slot = 0, mainPso = 0, material = 0, matFind = 0, matCheck = 0, shadowPso = 0, occluder = 0, gbuffer = 0, fill = 0, total = 0;
++		double ms = 0.0;
++	} g_sub;
++}
+ 
+ using namespace DirectX;   // 이 파일 안에서만
+ 
+@@ -1793,6 +1807,10 @@
+ 
+ void Renderer::BuildDrawList(const Scene& scene)
+ {
++	const bool subRecord = g_sub.frame >= 60 && g_sub.frame < 180;
++	g_sub.active = subRecord;
++	const auto subChrono0 = std::chrono::steady_clock::now();
++	const uint64_t subFn0 = __rdtsc();
+ 	m_drawList.clear();
+ 	m_objects.clear();
+ 
+@@ -1907,6 +1925,9 @@
+ 		for (const Submesh& submesh : mesh->GetSubmeshes())
+ 		{
+ 			if (submesh.indexCount == 0) continue;
++			const uint64_t e0 = __rdtsc();   // 빈 쌍: rdtsc 두 번 사이의 비용 (보정용)
++			const uint64_t e1 = __rdtsc();
++			const uint64_t q0 = __rdtsc();
+ 			const Material* material = object.GetMaterialForSlot(submesh.materialSlot);
+ 			if (material == nullptr)
+ 			{
+@@ -1914,10 +1935,13 @@
+ 			}
+ 
+ 			DrawItem item;
++			const uint64_t q1 = __rdtsc();
+ 			item.pipeline = GetPipelineFor(*material, mesh->GetVertexFormat(), mirrored, ocean);
+ 			if (!item.pipeline.IsValid()) continue;
++			const uint64_t q2 = __rdtsc();
+ 			item.gpuMaterial = GetOrCreateGpuMaterial(*material, &scene);
+ 			if (item.gpuMaterial == nullptr) continue;
++			const uint64_t q3 = __rdtsc();
+ 			// 감마 검증 카드처럼 조명을 받지 않는 물체는 그림자도 만들지 않음 (빈 핸들 = 그림자 패스에서 건너뜀).
+ 			// 블렌딩 재질(유리·반투명)도 그림자를 만들지 않음: 그림자 맵은 불투명한 차폐만 담고, 반투명은 알파가 없어 통째로 가림.
+ 			item.blended = IsBlended(*material);
+@@ -1926,11 +1950,13 @@
+ 			item.shadowAlpha = material->alphaCutoff > 0.0f || dissolving;
+ 			// 재질의 castShadows 를 끈 물체(빽빽한 풀 등)도 그림자를 만들지 않음. 비 차폐 맵도 이 핸들을 따르므로 비를 가리지 않음.
+ 			item.shadowPipeline = (material->unlit || !material->castShadows || item.blended || ocean) ? PipelineHandle{} : GetShadowPipelineFor(*material, mesh->GetVertexFormat(), mirrored, item.shadowAlpha);
++			const uint64_t q4 = __rdtsc();
+ 			// 비 차폐 맵: 그림자를 만드는 항목과 같은 것 (바이어스 없는 변형). 비가 없는 프레임에는 만들지 않음 (PSO 생성을 늘리지 않게).
+ 			if (m_frameRain.active && item.shadowPipeline.IsValid())
+ 			{
+ 				item.occluderPipeline = GetShadowPipelineFor(*material, mesh->GetVertexFormat(), mirrored, item.shadowAlpha, true);
+ 			}
++			const uint64_t q5 = __rdtsc();
+ 			// 디퍼드 (2단계): G-buffer 에 담을 수 있는 재질이면 G-buffer PSO 도 만들어 둠. 디퍼드를 꺼도 만들어 두는 이유: 토글할 때
+ 			// 드로우 목록을 다시 만들지 않으려고 (PSO 는 캐시라 한 번만 생성). 실패하면 포워드로 그림.
+ 			item.deferred = CanUseDeferred(*material);
+@@ -1939,6 +1965,7 @@
+ 				item.gbufferPipeline = GetGBufferPipelineFor(*material, mesh->GetVertexFormat(), mirrored, ocean);
+ 				item.deferred = item.gbufferPipeline.IsValid();
+ 			}
++			const uint64_t q6 = __rdtsc();
+ 			item.material = material;
+ 			item.mesh = mesh;
+ 			item.gpuMesh = gpuMesh;
+@@ -1950,6 +1977,15 @@
+ 			item.mirrored = mirrored;
+ 			item.instanceable = !item.blended && !data.skinned && !ocean && highlight == nullptr && dissolve == nullptr;
+ 			m_drawList.push_back(item);
++			const uint64_t q7 = __rdtsc();
++			if (subRecord)
++			{
++				g_sub.items += 1;
++				g_sub.pairs += 9;   // 바깥 7 구간 + 재질 안 2 구간 = rdtsc 쌍 9 개
++				g_sub.empty += e1 - e0;
++				g_sub.slot += q1 - q0; g_sub.mainPso += q2 - q1; g_sub.material += q3 - q2; g_sub.shadowPso += q4 - q3;
++				g_sub.occluder += q5 - q4; g_sub.gbuffer += q6 - q5; g_sub.fill += q7 - q6;
++			}
+ 		}
+ 	};
+ 
+@@ -2015,6 +2051,25 @@
+ 		// 인스턴싱 (3단계): 키가 같은 묶음 안에서 배치에 못 드는 항목(강조·디졸브)을 뒤로. 가운데 끼면 배치가 둘로 끊김.
+ 		return a.instanceable && !b.instanceable;
+ 	});
++	if (subRecord)
++	{
++		g_sub.total += __rdtsc() - subFn0;
++		g_sub.ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - subChrono0).count();
++		++g_sub.frames;
++	}
++	g_sub.active = false;
++	if (++g_sub.frame == 180 && g_sub.frames > 0)
++	{
++		const double perTick = g_sub.ms / static_cast<double>(g_sub.total);   // ms / 틱
++		const double f = 1.0 / g_sub.frames;
++		const double emptyTicks = static_cast<double>(g_sub.empty) / static_cast<double>(g_sub.items);   // 쌍 하나의 비용 (틱)
++		const double n = static_cast<double>(g_sub.items) * f;                 // 프레임당 항목 수
++		const auto ms = [&](uint64_t ticks) { return static_cast<double>(ticks) * perTick * f; };
++		const double pairMs = emptyTicks * perTick * n;                        // 구간 하나에 섞인 쌍 비용 (프레임당 ms)
++		Log::Info("[SUB] frames=%u items=%.0f bdl=%.4f pairNs=%.2f pairMs=%.4f slot=%.4f mainPso=%.4f material=%.4f matFind=%.4f matCheck=%.4f shadowPso=%.4f occluder=%.4f gbuffer=%.4f fill=%.4f",
++			g_sub.frames, n, g_sub.ms * f, emptyTicks * perTick * 1.0e6, pairMs,
++			ms(g_sub.slot), ms(g_sub.mainPso), ms(g_sub.material), ms(g_sub.matFind), ms(g_sub.matCheck), ms(g_sub.shadowPso), ms(g_sub.occluder), ms(g_sub.gbuffer), ms(g_sub.fill));
++	}
+ }
+ 
+ ResourceSetHandle Renderer::CreateObjectSet(BufferHandle instances)
+@@ -2742,6 +2797,7 @@
+ 
+ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& material, const Scene* scene)
+ {
++	const uint64_t m0 = __rdtsc();
+ 	GpuMaterial* gpuMaterial = nullptr;
+ 	auto found = m_gpuMaterials.find(&material);
+ 	if (found != m_gpuMaterials.end())
+@@ -2762,6 +2818,7 @@
+ 		gpuMaterial = &m_gpuMaterials.emplace(&material, created).first->second;
+ 	}
+ 
++	const uint64_t m1 = __rdtsc();
+ 	// 셋에 들어가는 입력(텍스처 이름 열둘·알베도 색공간·샘플러)이 셋을 만들 때와 같고 텍스처 캐시 세대
+ 	// (GetGeneration — ReleaseLoaded·Evict 가 올림)가 그 뒤로 그대로면, 이름 → 핸들 조회를 건너뜀. 대부분의 프레임이 이 경로임 — 재질 편집(ImGui), 샘플러
+ 	// 덮어쓰기, 텍스처 다시 읽기(Evict), 씬 교체 때만 아래로 내려감.
+@@ -2770,6 +2827,12 @@
+ 		: material.sampler;
+ 	const SamplerHandle sampler = GetSampler(preset);
+ 	const bool unchanged = gpuMaterial->set.IsValid() && gpuMaterial->textureGeneration == m_textures.GetGeneration() && gpuMaterial->sampler == sampler && gpuMaterial->albedoSrgb == material.albedoSrgb && gpuMaterial->albedoName == material.albedoTexture && gpuMaterial->normalName == material.normalTexture && gpuMaterial->metallicRoughnessName == material.metallicRoughnessTexture && gpuMaterial->occlusionName == material.occlusionTexture && gpuMaterial->emissiveName == material.emissiveTexture && gpuMaterial->specularName == material.specularTexture && gpuMaterial->specularColorName == material.specularColorTexture && gpuMaterial->clearcoatName == material.clearcoatTexture && gpuMaterial->clearcoatRoughnessName == material.clearcoatRoughnessTexture && gpuMaterial->clearcoatNormalName == material.clearcoatNormalTexture && gpuMaterial->transmissionName == material.transmissionTexture && gpuMaterial->dissolveNoiseName == material.dissolveNoiseTexture;
++	const uint64_t m2 = __rdtsc();
++	if (g_sub.active)
++	{
++		g_sub.matFind += m1 - m0;
++		g_sub.matCheck += m2 - m1;
++	}
+ 	if (!unchanged)
+ 	{
+ 		const TextureHandle albedo = m_textures.Load2D(material.albedoTexture, material.albedoSrgb, scene);

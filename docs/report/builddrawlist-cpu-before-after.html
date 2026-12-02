@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>보고서 · BuildDrawList CPU 줄이기 비포/애프터 — SherlockEngine</title>
+<style>
+:root { --bg:#f6f5f1; --paper:#fff; --ink:#1d1f24; --ink2:#4a505c; --ink3:#8a909c; --line:#d9dce3; --fill:#f1f3f7; --accent:#1d5fbf; --accent-bg:#e4ecf8; --warn:#a8620a; --warn-bg:#fdf3e2; --ok:#1f7a3d; --ok-bg:#e5f4ea; --bad:#b3261e; --code-bg:#14171c; --code-fg:#e6e9ef; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101216; --paper:#181b21; --ink:#e8eaee; --ink2:#aab0bb; --ink3:#6f7683; --line:#2b303a; --fill:#1f232b; --accent:#6ea8ff; --accent-bg:#16305a; --warn:#f0b14a; --warn-bg:#3a2a10; --ok:#5fcf85; --ok-bg:#12301f; --bad:#ff8a80; --code-bg:#0b0d10; --code-fg:#dfe3ea; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15.5px/1.75 -apple-system,"Segoe UI","Malgun Gothic",Roboto,sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 80px; }
+header, section { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:22px 26px; margin-bottom:18px; }
+h1 { margin:0 0 6px; font-size:26px; line-height:1.3; } h2 { margin:0 0 12px; font-size:21px; padding-bottom:8px; border-bottom:1px solid var(--line); } h3 { margin:22px 0 6px; font-size:16.5px; }
+p { margin:8px 0; } ul, ol { padding-left:22px; } li { margin:4px 0; }
+code { font:13.5px/1.5 ui-monospace,Consolas,monospace; background:var(--fill); padding:1px 5px; border-radius:4px; }
+pre { background:var(--code-bg); color:var(--code-fg); padding:12px 14px; border-radius:8px; overflow-x:auto; font:13px/1.6 ui-monospace,Consolas,monospace; }
+pre code { background:none; padding:0; color:inherit; }
+table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14px; display:block; overflow-x:auto; }
+th,td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; } th { background:var(--fill); white-space:nowrap; }
+.box { border-left:4px solid var(--accent); background:var(--accent-bg); padding:8px 14px; border-radius:0 8px 8px 0; margin:12px 0; }
+.box.warn { border-left-color:var(--warn); background:var(--warn-bg); }
+.box.ok { border-left-color:var(--ok); background:var(--ok-bg); }
+.foot { color:var(--ink3); font-size:13px; }
+.sub { color:var(--ink3); font-size:12.5px; }
+@media (max-width:700px) { header, section { padding:16px; } }
+.bar { display:flex; align-items:center; gap:8px; margin:3px 0; font-size:13.5px; } .bar .lbl { width:64px; color:var(--ink2); } .bar .fill { height:16px; border-radius:3px; background:var(--accent); } .bar .fill.before { background:var(--ink3); } .bar .v { color:var(--ink2); font:12.5px ui-monospace,Consolas,monospace; }
+.up { color:var(--ok); font-weight:600; }
+.down { color:var(--bad); font-weight:600; }
+.tag { display:inline-block; font-size:12px; padding:0 7px; border-radius:9px; background:var(--fill); color:var(--ink2); border:1px solid var(--line); }
+.tag.ok { background:var(--ok-bg); color:var(--ok); border-color:var(--ok); }
+.tag.no { background:var(--warn-bg); color:var(--warn); border-color:var(--warn); }
+figure { margin:14px 0; } figcaption { color:var(--ink2); font-size:13.5px; margin-top:6px; }
+svg text { fill:var(--ink); font:13px -apple-system,"Segoe UI","Malgun Gothic",sans-serif; }
+nav.toc ol { columns:2; column-gap:28px; margin:6px 0 0; } @media (max-width:700px) { nav.toc ol { columns:1; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>BuildDrawList CPU 줄이기 비포/애프터</h1>
+  <p>2026-12-02 · <a href="foliage-shadow-before-after.html">풀 그림자 제외</a>로 GPU 가 크게 줄어든 뒤, 풀 1만 개 씬에서 CPU 쪽 가장 큰 구간으로 남은 <code>Renderer::BuildDrawList</code> 를 줄인 기록입니다. 무엇이 비싼지 다시 재고, "해시맵을 배열로 바꾸면 처음 해시맵을 고른 이유가 깨지지 않나" 하는 고민에서 설계를 고르고, 두 단계로 고친 다음 결과가 같은지와 얼마나 빨라졌는지를 비교했습니다.</p>
+  <ol>
+    <li><b>1단계 — 재질 검사를 재질마다 프레임에 한 번.</b> <code>GetOrCreateGpuMaterial</code> 이 같은 재질을 1만 번 받을 때 텍스처 이름 문자열 비교를 1만 번 하던 것을 첫 호출 한 번으로.</li>
+    <li><b>2단계 — 속도 버퍼의 "지난 프레임 오브젝트" 표를 할당 없는 표로.</b> <code>std::unordered_map</code> 두 벌을 맞바꾸던 <code>MotionHistory</code> 를 오브젝트 ID 키 그대로의 오픈 어드레싱 표 <code>MotionTable</code>(<code>Graphics/MotionTable.h</code>) 하나로.</li>
+  </ol>
+  <p class="foot">조건: Release 빌드, 에디터 창 1280×720, vsync 끔, 씬 파일의 기본 카메라, 인스턴싱 켬, GPU 컬링 끔. 풀 재질 <code>castShadows</code> 끔(현재 씬 파일). Before = 이 작업 전 소스(풀 그림자 플래그까지 들어간 작업 트리), 1단계 = 1단계만, 2단계 = 둘 다(최종). 세 바이너리를 따로 두고 번갈아 실행했습니다. 아직 커밋하지 않았습니다.</p>
+  <nav class="toc"><ol>
+    <li><a href="#s1">한눈에 보기</a></li>
+    <li><a href="#s2">출발점 — 남은 CPU</a></li>
+    <li><a href="#s3">고민 — 해시맵을 배열로 바꾸면?</a></li>
+    <li><a href="#s4">다시 재기 — PSO 조회 캐시를 접은 이유</a></li>
+    <li><a href="#s5">1단계 — 재질 검사</a></li>
+    <li><a href="#s6">2단계 — <code>MotionTable</code></a></li>
+    <li><a href="#s7">결과가 같은지 확인한 것</a></li>
+    <li><a href="#s8">전후 측정</a></li>
+    <li><a href="#s9">예상과 다른 점</a></li>
+    <li><a href="#s10">남은 것</a></li>
+    <li><a href="#s11">재현 방법</a></li>
+  </ol></nav>
+</header>
+
+<section id="s1">
+  <h2>1. 한눈에 보기</h2>
+  <div class="box ok"><b>풀 1만 개 씬(<code>InstancingFoliage</code>)의 <code>BuildDrawList</code> 2.30 → 1.74 ms (0.56 ms, 24% 줄어듦).</b> 1단계가 0.16 ms, 2단계가 0.40 ms 입니다. 오브젝트 4천 개 씬(<code>Instancing</code>)에서는 0.69 → 0.43 ms (38%). 화면은 바뀌지 않았고(7절), 2단계의 지난 프레임 값은 옛 방식과 비트 단위로 같았습니다(약 378만 건, 불일치 0).</div>
+  <div class="box warn"><b>풀 1만 개 씬의 FPS 는 그대로입니다</b>(217 → 215). 이 씬은 CPU 와 GPU 가 거의 같은 높이라, CPU 에서 줄인 시간이 GPU 를 기다리는 시간(D3D11 은 <code>Present</code>, D3D12 는 <code>Engine::Render</code> 안의 대기)으로 옮겨 갑니다(8-1). <b>CPU 가 프레임을 정하는 Instancing 씬은 595 → 689 FPS</b> 로 올랐습니다(프레임 간격 1.681 → 1.451 ms, 8-3).</div>
+<table>
+<tr><th>씬 (오브젝트)</th><th>항목 (ms)</th><th>Before</th><th>1단계</th><th>2단계</th><th>줄어든 양<br><span class="sub">2단계 − Before, 짝지은 차이</span></th><th>비율</th></tr>
+<tr><td rowspan="3">InstancingFoliage (11,030)</td><td>CPU <code>BuildDrawList</code></td><td>2.300</td><td>2.136</td><td>1.737</td><td class="up">-0.563 ± 0.042<br><span class="sub">중앙 -0.538</span></td><td>-24%</td></tr>
+<tr><td>CPU <code>Renderer::Render</code></td><td>3.116</td><td>2.979</td><td>2.538</td><td class="up">-0.578 ± 0.063<br><span class="sub">중앙 -0.536</span></td><td>-19%</td></tr>
+<tr><td>GPU 프레임</td><td>5.549</td><td>5.453</td><td>5.607</td><td>+0.058 ± 0.041<br><span class="sub">중앙 +0.047</span></td><td>+1%</td></tr>
+<tr><td rowspan="3">Instancing (4,097)</td><td>CPU <code>BuildDrawList</code></td><td>0.687</td><td>0.594</td><td>0.425</td><td class="up">-0.261 ± 0.022<br><span class="sub">중앙 -0.235</span></td><td>-38%</td></tr>
+<tr><td>CPU <code>Renderer::Render</code></td><td>1.006</td><td>0.909</td><td>0.727</td><td class="up">-0.279 ± 0.033<br><span class="sub">중앙 -0.234</span></td><td>-28%</td></tr>
+<tr><td>GPU 프레임</td><td>0.889</td><td>0.900</td><td>0.888</td><td>-0.001 ± 0.019<br><span class="sub">중앙 +0.011</span></td><td>-0%</td></tr>
+<tr><td rowspan="3">MasterChiefWalk (360, 스킨)</td><td>CPU <code>BuildDrawList</code></td><td>0.149</td><td>0.133</td><td>0.105</td><td class="up">-0.044 ± 0.022<br><span class="sub">중앙 -0.023</span></td><td>-30%</td></tr>
+<tr><td>CPU <code>Renderer::Render</code></td><td>0.383</td><td>0.361</td><td>0.324</td><td>-0.059 ± 0.040<br><span class="sub">중앙 -0.025</span></td><td>-15%</td></tr>
+<tr><td>GPU 프레임</td><td>1.288</td><td>1.271</td><td>1.128</td><td>-0.160 ± 0.187<br><span class="sub">중앙 -0.002</span></td><td>-12%</td></tr>
+</table>
+  <p class="sub">값은 실행 한 번(200 프레임 뒤 종료)의 마지막 120 프레임 평균을 25회(D3D11·D3D12 반씩) 다시 평균낸 것. "줄어든 양"은 같은 라운드에서 연달아 실행한 Before·2단계의 차이를 평균낸 값과 표준오차입니다. 초록 = 표준오차 두 배보다 크게 줄어듦.</p>
+  <p><b>InstancingFoliage <code>BuildDrawList</code></b></p>
+<div class="bar"><span class="lbl">Before</span><span class="fill before" style="width:80.0%"></span><span class="v">2.30 ms</span></div>
+<div class="bar"><span class="lbl">1단계</span><span class="fill " style="width:74.3%"></span><span class="v">2.14 ms</span></div>
+<div class="bar"><span class="lbl">2단계</span><span class="fill " style="width:60.4%"></span><span class="v">1.74 ms</span></div>
+  <p><b>Instancing <code>BuildDrawList</code></b></p>
+<div class="bar"><span class="lbl">Before</span><span class="fill before" style="width:80.0%"></span><span class="v">0.69 ms</span></div>
+<div class="bar"><span class="lbl">1단계</span><span class="fill " style="width:69.2%"></span><span class="v">0.59 ms</span></div>
+<div class="bar"><span class="lbl">2단계</span><span class="fill " style="width:49.5%"></span><span class="v">0.43 ms</span></div>
+</section>
+
+<section id="s2">
+  <h2>2. 출발점 — 풀 그림자를 끈 뒤 남은 CPU</h2>
+  <p><a href="foliage-shadow-before-after.html">풀 그림자 제외</a> 뒤 이 씬은 GPU 4.6~4.7 ms, CPU(GUI + <code>Engine::Render</code>) 약 4.6 ms 로 두 쪽이 거의 같아졌습니다. 그 보고서 3-2 에서 <code>BuildDrawList</code>(Release 약 2.7 ms → 풀 그림자를 끈 뒤 약 1.9~2.0 ms. 그림자 PSO 조회는 4-2 에서 0.04 ms 정도라 이 감소의 원인은 확인하지 못했습니다)를 임시 계측으로 나눈 결과가 출발점입니다.</p>
+  <table>
+    <tr><th>구간 (Release, 11,030개, rdtsc 계측)</th><th>ms</th></tr>
+    <tr><td>속도 버퍼 기록 — 지난 프레임 해시맵 조회 + 이번 프레임 삽입</td><td>0.83~1.25</td></tr>
+    <tr><td>같은 해시맵 <code>clear()</code> (노드 1.1만 개 해제)</td><td>0.39~0.41</td></tr>
+    <tr><td>서브메시 처리 — PSO 조회 3번(메인·그림자·G-buffer), GPU 재질 조회, <code>push_back</code></td><td>0.62~0.70</td></tr>
+    <tr><td>순회 — 강조·디졸브 상속 조회, 로컬 행렬</td><td>0.29~0.40</td></tr>
+    <tr><td>메시 확인, 역행렬·경계 구, 정렬</td><td>각 0.15~0.22</td></tr>
+  </table>
+  <p>여기서 두 후보가 나왔습니다. <b>속도 버퍼 해시맵</b>(합쳐 약 1.3 ms)과, 서브메시 처리 안의 <b>PSO 조회</b>(항목마다 해시맵 조회 세 번이라 캐시를 두면 줄 것 같았음)입니다. 이 표는 계측 코드가 넣은 비용이 섞인 값이라(4절) 순위만 믿을 만합니다.</p>
+</section>
+
+<section id="s3">
+  <h2>3. 고민 — 해시맵을 배열로 바꾸면 처음 이유가 깨지지 않나</h2>
+  <p>첫 제안은 "해시맵을 오브젝트 번호로 찾는 배열로 바꿔 할당을 없앤다" 였고, 여기에 "처음에 해시맵으로 구현한 이유가 있을 텐데 배열로 바꾸면 그 이유가 퇴색되지 않나" 라는 질문이 나왔습니다. 맞는 지적이었습니다. 지난 프레임 상태를 해시맵에 둔 이유를 코드에서 다시 찾았습니다.</p>
+  <table>
+    <tr><th>#</th><th>해시맵을 쓴 이유</th><th>근거 (코드)</th></tr>
+    <tr><td>1</td><td><b>안정 ID 로 찾아야 함.</b> 오브젝트 목록 순서는 삭제·복제·부모 바꾸기로 바뀜. 순서 번호로 찾으면 다른 물체의 지난 World 를 읽어 한 프레임 크게 번짐</td><td><code>Scene::m_objects</code>, 키는 <code>GameObject::GetId()</code></td></tr>
+    <tr><td>2</td><td><b>ID 가 듬성듬성함.</b> 새 오브젝트는 1 부터 차례로 받지만, 씬 파일을 읽을 때 파일의 ID 를 그대로 씀. 지우고 나면 빈 번호가 남음</td><td><code>Scene::AddObject</code>(<code>m_nextId++</code>), <code>Scene::SetObjectId</code>(0 거부·중복 거부)</td></tr>
+    <tr><td>3</td><td><b>지운 오브젝트가 저절로 빠짐.</b> 두 벌을 맞바꾸고 이번 벌을 비우므로, 이번 프레임에 없는 ID 는 다음 프레임 기록에 없음</td><td>옛 <code>MotionHistory m_motion[2]</code></td></tr>
+    <tr><td>4</td><td><b>한 번에 버릴 수 있음.</b> 씬 교체·재생 시작/정지·카메라 컷에서 같은 ID 가 다른 물체일 수 있어 전부 버림</td><td><code>Renderer::ResetTemporalHistory</code></td></tr>
+  </table>
+  <p>그래서 "배열로" 를 "<b>ID 를 키로 그대로 두되 할당이 없는 표</b>" 로 바꿨습니다. 검토한 선택지입니다.</p>
+  <table>
+    <tr><th>방법</th><th>좋은 점</th><th>문제</th><th></th></tr>
+    <tr><td>ID 를 배열 번호로 (<code>vector[id]</code>)</td><td>찾기가 곧 인덱싱</td><td>ID 가 듬성하면 배열이 최대 ID 만큼 커짐(이유 2). 지운 칸을 따로 표시해야 함(이유 3)</td><td><span class="tag no">기각</span></td></tr>
+    <tr><td>목록 순서 번호로</td><td>추가 자료 구조 없음</td><td>순서가 바뀌면 다른 물체 값을 읽음(이유 1)</td><td><span class="tag no">기각</span></td></tr>
+    <tr><td><code>GameObject</code> 에 지난 World 저장</td><td>찾기가 없음</td><td>씬 데이터에 렌더 상태가 섞임 — 속도 버퍼 계획 때 이미 기각(<a href="../plan/velocity-motionblur-taa-plan.html#d-table">계획 3.2</a>)</td><td><span class="tag no">기각</span></td></tr>
+    <tr><td><code>unordered_map</code> + <code>reserve</code></td><td>코드가 거의 그대로</td><td><code>reserve</code> 는 버킷 배열만 잡음. 항목마다 노드를 할당하고 <code>clear()</code> 가 노드를 해제하는 것은 그대로</td><td><span class="tag no">기각</span></td></tr>
+    <tr><td>오픈 어드레싱 표 <b>두 벌</b> 맞바꾸기</td><td>옛 구조와 같은 뜻</td><td>오브젝트마다 찾기 두 번(지난 벌 읽기 + 이번 벌 쓰기), 프레임마다 표 하나를 통째로 비움</td><td><span class="tag">보류</span></td></tr>
+    <tr><td><b>오픈 어드레싱 표 한 벌 + 항목마다 "마지막으로 쓴 프레임"</b></td><td>찾기 한 번에 읽고 덮어씀. 할당·비우기 없음</td><td>지운 오브젝트 항목이 남음 → 가끔 정리 필요</td><td><span class="tag ok">선택</span></td></tr>
+  </table>
+  <p>마지막 안은 네 이유를 모두 지킵니다. 키가 ID 그대로라 1·2 가 유지되고, "마지막으로 쓴 프레임이 바로 전 프레임일 때만 지난 값으로 씀" 이라는 규칙이 3(지운 오브젝트는 다음 프레임부터 지난 값이 없음)과 같은 결과를 내며, 4 는 표를 비우는 <code>Clear</code> 로 그대로입니다.</p>
+</section>
+
+<section id="s4">
+  <h2>4. 다시 재기 — PSO 조회 캐시를 접은 이유</h2>
+  <p>계획을 세우기 전에 서브메시 처리(0.62~0.70 ms)를 연산별로 더 나눴습니다. 1~2 프레임이 아니라 <b>실행 60번 이상의 평균</b>으로 쟀고, 원자료는 <a href="data/2026-12-02-builddrawlist-submesh/README.md"><code>data/2026-12-02-builddrawlist-submesh/</code></a> 에 있습니다.</p>
+  <h3>4-1. 첫 방법 — rdtsc 구간 분해 (60회)</h3>
+  <p>연산 사이사이에 <code>__rdtsc()</code> 를 찍어 누적했습니다. 그런데 <b>rdtsc 한 쌍의 비용(11~19 ns)이 재려는 연산보다 컸습니다.</b> 항목 1.1만 개면 구간마다 약 0.13 ms 가 계측 자체입니다. 아무 일도 하지 않는 구간(비가 없을 때의 분기 하나)이 0.068 ms 로 나와 이것을 "계측 바닥" 으로 읽었고, 계측을 넣은 <code>BuildDrawList</code> 는 넣지 않았을 때보다 약 0.6 ms 부풀었습니다. 결과는 순위만 봤습니다: 재질 검사(샘플러 + 텍스처 이름 13개 비교) 0.28 ms 만 바닥보다 확실히 컸고, PSO 조회 셋과 재질 맵 조회는 바닥 수준이었습니다.</p>
+  <h3>4-2. 둘째 방법 — "한 번 더 호출" (6 구성 × 60회 = 360회)</h3>
+  <p>타이머를 넣지 않고, 고른 연산 하나를 항목마다 <b>결과를 버리고 한 번 더</b> 실행해서 <code>BuildDrawList</code> 평균이 늘어난 만큼을 그 연산의 비용으로 봤습니다. 라운드마다 여섯 구성을 순서를 돌려 가며 실행하고 같은 라운드의 기준과 짝지어 차이를 냈습니다(시간에 따라 PC 상태가 바뀌는 것을 상쇄).</p>
+  <table>
+    <tr><th>한 번 더 하는 연산</th><th>늘어난 시간 (ms/프레임, 평균 ± 표준오차)</th><th>중앙값</th></tr>
+    <tr><td><code>GetPipelineFor</code> (메인 PSO)</td><td>+0.078 ± 0.041</td><td>+0.038</td></tr>
+    <tr><td><b><code>GetOrCreateGpuMaterial</code></b> (맵 조회 + 검사)</td><td><b>+0.338 ± 0.026</b></td><td><b>+0.350</b></td></tr>
+    <tr><td><code>GetShadowPipelineFor</code> (모든 항목에)</td><td>+0.039 ± 0.033</td><td>+0.017</td></tr>
+    <tr><td><code>GetGBufferPipelineFor</code></td><td>+0.023 ± 0.030</td><td>+0.004</td></tr>
+    <tr><td><code>m_gpuMaterials.find</code> 만</td><td>−0.025 ± 0.030</td><td>−0.028</td></tr>
+  </table>
+  <p><b>PSO 조회 셋은 합쳐도 0.1 ms 이하</b>라 "PSO 조회 캐시" 는 얻을 것이 거의 없어 접었습니다. 대신 재질 검사가 드러났습니다. 맵 조회(마지막 줄)는 0 과 구별되지 않으므로 <code>GetOrCreateGpuMaterial</code> 의 비용은 거의 다 "셋을 다시 만들 필요가 없나" 검사입니다. 풀 1만 개가 재질 하나를 쓰니 같은 문자열 비교를 1만 번 되풀이하고 있었습니다.</p>
+  <p>그래서 계획은 <b>1단계 재질 검사(예상 약 0.3 ms) → 2단계 속도 버퍼 표(예상 약 1 ms)</b> 순서가 됐습니다. 1단계가 작고 다른 코드와 얽히지 않아 먼저 하고 따로 검증했습니다.</p>
+</section>
+
+<section id="s5">
+  <h2>5. 1단계 — 재질 검사를 재질마다 프레임에 한 번</h2>
+  <p><code>GpuMaterial</code> 에는 이미 <code>uploadedFrame</code>(재질 상수를 프레임에 한 번만 올리는 표시)이 있었습니다. 검사도 같은 표시로 건너뜁니다. 맵에서 항목을 찾은 직후입니다 (<code>Graphics/Renderer.cpp</code> 의 <code>Renderer::GetOrCreateGpuMaterial</code>).</p>
+<pre><code>gpuMaterial = &amp;found-&gt;second;
+// 이번 프레임에 이 재질을 이미 검사·업로드했으면 바로 돌려줌. ... 검사 입력(재질 편집·샘플러 덮어쓰기·텍스처 세대)은
+// 프레임 사이에만 바뀌고 이 함수는 BuildDrawList 한 곳에서만 불리므로, 같은 프레임 안의 두 번째 호출부터는 결과가 첫 호출과 같음.
+if (gpuMaterial-&gt;uploadedFrame == m_frameNumber)
+{
+    return gpuMaterial;
+}</code></pre>
+  <p>왜 안전한가:</p>
+  <ul>
+    <li><b>호출하는 곳이 하나.</b> <code>GetOrCreateGpuMaterial</code> 은 <code>BuildDrawList</code> 에서만 불립니다(검색으로 확인). 그 사이에 재질을 고치는 코드가 없습니다.</li>
+    <li><b>검사 입력은 프레임 사이에만 바뀜.</b> 인스펙터의 재질 편집, 샘플러 덮어쓰기(<code>samplerOverride</code>), 텍스처 캐시 세대(텍스처 설정 다시 불러오기)는 모두 UI·엔진 갱신 단계에서 바뀌고 렌더 도중에는 바뀌지 않습니다. 첫 호출이 그 프레임의 최신 값으로 검사하므로 결과가 같습니다.</li>
+    <li><b>첫 호출의 일은 그대로.</b> 새 재질 만들기, 셋 다시 만들기, 상수 올리기는 바뀌지 않았습니다. <code>Renderer.h</code> 의 <code>uploadedFrame</code> 주석을 "셋 검사와 상수 업로드를 마쳤는지" 로 고쳤습니다.</li>
+  </ul>
+</section>
+
+<section id="s6">
+  <h2>6. 2단계 — 속도 버퍼 표 <code>MotionTable</code></h2>
+  <h3>6-1. 구조</h3>
+  <figure>
+  <svg viewBox="0 0 900 230" role="img" aria-label="MotionTable 의 키 배열과 값 배열, Exchange 가 지난 값을 돌려주고 이번 값을 덮어쓰는 흐름">
+    <text x="20" y="28" style="font-weight:600">키 배열 m_keys (16 B × 용량)</text>
+    <text x="470" y="28" style="font-weight:600">값 배열 m_values (72 B × 용량, 같은 번호)</text>
+    <g>
+      <rect x="20" y="40" width="80" height="34" rx="4" style="fill:var(--fill);stroke:var(--line)"/><text x="60" y="62" text-anchor="middle">빈 칸</text>
+      <rect x="100" y="40" width="110" height="34" rx="4" style="fill:var(--accent-bg);stroke:var(--accent)"/><text x="155" y="55" text-anchor="middle">id 17</text><text x="155" y="69" text-anchor="middle" style="font-size:11px">frame N−1</text>
+      <rect x="210" y="40" width="110" height="34" rx="4" style="fill:var(--warn-bg);stroke:var(--warn)"/><text x="265" y="55" text-anchor="middle">id 4</text><text x="265" y="69" text-anchor="middle" style="font-size:11px">frame N−5 (지움)</text>
+      <rect x="320" y="40" width="110" height="34" rx="4" style="fill:var(--accent-bg);stroke:var(--accent)"/><text x="375" y="55" text-anchor="middle">id 9</text><text x="375" y="69" text-anchor="middle" style="font-size:11px">frame N</text>
+      <rect x="470" y="40" width="130" height="34" rx="4" style="fill:var(--fill);stroke:var(--line)"/><text x="535" y="62" text-anchor="middle">—</text>
+      <rect x="600" y="40" width="130" height="34" rx="4" style="fill:var(--accent-bg);stroke:var(--accent)"/><text x="665" y="62" text-anchor="middle">World·팔레트 위치</text>
+      <rect x="730" y="40" width="130" height="34" rx="4" style="fill:var(--warn-bg);stroke:var(--warn)"/><text x="795" y="62" text-anchor="middle">낡은 값</text>
+    </g>
+    <text x="20" y="110" style="font-weight:600">프레임 N 에 id 17 의 Exchange(id, 이번 값, 지난 값):</text>
+    <text x="40" y="136">① <tspan style="font-family:ui-monospace,Consolas,monospace">Hash(17) &amp; (용량−1)</tspan> 칸부터 키 배열만 훑음 (선형 탐사, 빈 칸 = id 0 이면 새로 넣음)</text>
+    <text x="40" y="160">② 찾은 칸의 frame 이 N−1 이면 "바로 전 프레임에 있었음" → 값 배열의 옛 값을 지난 값으로 돌려줌 (hit)</text>
+    <text x="40" y="184">③ 같은 칸에 이번 값을 덮어쓰고 frame = N. 할당·해제 없음</text>
+    <text x="40" y="208">id 4 처럼 frame 이 낡은 항목은 지난 값으로 쓰이지 않음. 많이 쌓이면 EndFrame 이 이번 프레임 항목만 남기고 다시 만듦</text>
+  </svg>
+  <figcaption>그림 1. 표 한 벌. 탐색은 16 B 짜리 키 배열만 훑고, 72 B 짜리 값(전치된 World 64 B + 팔레트 위치·개수)은 찾은 칸에서만 읽고 씁니다.</figcaption>
+  </figure>
+  <table>
+    <tr><th>결정</th><th>내용</th><th>이유</th></tr>
+    <tr><td>키</td><td><code>GameObject::GetId()</code> 그대로. id 0 = 빈 칸</td><td>3절 이유 1·2. <code>Scene::SetObjectId</code> 가 0 을 거부하고 새 ID 는 1 부터라 0 은 쓰이지 않음</td></tr>
+    <tr><td>해시</td><td><code>id × 0x9E3779B97F4A7C15</code> 의 위·아래 32비트 XOR, 용량−1 로 마스크</td><td>연속된 ID(1, 2, 3, …)도 칸이 고르게 흩어짐</td></tr>
+    <tr><td>용량</td><td>2 의 거듭제곱, 1024 부터. 항목이 절반을 넘기 전에 두 배로</td><td>선형 탐사가 짧게 끝나도록. 11,030개 씬은 32,768칸(약 2.9 MB)</td></tr>
+    <tr><td>"지난 값" 판정</td><td>항목의 <code>frame + 1 == m_frame</code></td><td>옛 "두 벌 맞바꾸기" 와 같은 뜻 — 바로 전에 만든 목록에 있었을 때만</td></tr>
+    <tr><td>프레임 번호</td><td>표가 <code>BeginFrame</code> 에서 직접 셈</td><td>렌더러 프레임 번호와 묶지 않음. <code>BuildDrawList</code> 를 건너뛴 프레임이 있어도 옛 뜻("지난 = 마지막으로 만든 목록")과 같음</td></tr>
+    <tr><td>정리</td><td><code>EndFrame</code>: 항목 수 &gt; 64 이고 &gt; 이번 프레임에 쓴 수 × 2 면 이번 프레임 항목만 남기고 다시 만듦</td><td>지운 오브젝트 항목이 무한히 쌓이지 않게. 많이 지운 직후 한 번 일어나는 정도</td></tr>
+    <tr><td>리셋</td><td><code>Clear</code>: 키를 모두 빈 칸으로, 용량은 남김</td><td>3절 이유 4 (<code>ResetTemporalHistory</code>)</td></tr>
+    <tr><td>스킨 팔레트</td><td>표 밖의 <code>m_motionPalettes[2]</code> 두 벌을 맞바꿈. 표에는 그 프레임 벌 안의 위치·개수만</td><td>팔레트는 오브젝트마다 길이가 달라(최대 256) 표 칸에 넣지 않음. 벡터 두 벌은 <code>clear()</code> 해도 용량이 남아 할당이 없음</td></tr>
+  </table>
+  <h3>6-2. 바뀐 코드</h3>
+  <p><code>Renderer::BuildDrawList</code> 의 오브젝트 본문입니다 (<code>Graphics/Renderer.cpp</code>).</p>
+<pre><code><span style="color:#8a909c">// 전: 지난 벌에서 찾고, 이번 벌에 넣음. 이번 벌은 프레임 처음에 clear() — 노드 1.1만 개 해제·할당</span>
+const auto prevFound = motionPrev.objects.find(object.GetId());
+if (prevFound != motionPrev.objects.end()) { data.prevWorld = prevFound-&gt;second.world; ... }
+motionNow.objects[object.GetId()] = now;
+
+<span style="color:#8a909c">// 후: 찾기 한 번에 지난 값을 받고 이번 값을 남김</span>
+MotionTable::Value prev;
+const bool motionHit = m_motionTable.Exchange(object.GetId(), now, prev);
+if (motionHit) { data.prevWorld = prev.world; data.prevPaletteOffset = prev.paletteOffset; data.prevPaletteCount = prev.paletteCount; }
+else           { data.prevWorld = data.world; }   // 처음 보는 오브젝트 → 속도 0</code></pre>
+  <ul>
+    <li><code>Renderer.h</code>: <code>PrevObject</code>·<code>MotionHistory</code>·<code>m_motion[2]</code> 를 지우고 <code>MotionTable m_motionTable</code>, <code>m_motionPalettes[2]</code> 로.</li>
+    <li><code>BuildDrawList</code> 처음에 <code>m_motionTable.BeginFrame()</code>, 끝에 <code>EndFrame()</code>. <code>ResetTemporalHistory</code> 는 <code>Clear()</code> 와 팔레트 두 벌 비우기. 스킨 드로우(<code>UploadObjectConstants</code>)는 <code>m_motionPalettes[지난]</code> 에서 읽음.</li>
+    <li>새 파일 <code>Graphics/MotionTable.h</code> (헤더만), <code>SherlockEngine.vcxproj</code>·<code>.filters</code> 에 추가.</li>
+  </ul>
+  <h3>6-3. 옛 방식과 뜻이 다른 곳</h3>
+  <ul>
+    <li><b>같은 ID 를 한 프레임에 두 번 부르면</b> 옛 해시맵은 둘 다 지난 값을 받았고, 새 표는 두 번째가 "없음" 입니다. <code>Scene</code> 이 ID 의 유일성을 지키므로(<code>SetObjectId</code> 가 중복을 거부) 일어나지 않고, 7-1 대조에서도 불일치가 없었습니다.</li>
+    <li><b>지운 오브젝트의 항목</b>이 옛 방식은 한 프레임 뒤 사라졌고, 새 표에는 정리 전까지 남습니다. 지난 값으로는 쓰이지 않으므로 결과는 같습니다.</li>
+    <li><b>메모리</b>: 표 용량은 줄지 않습니다(<code>Clear</code> 도 용량을 남김). 1.1만 개 씬에서 약 2.9 MB 로, 옛 해시맵 두 벌(노드 1.1만 개 × 2 + 버킷 배열)과 비슷한 크기로 봅니다 (추정, 재지 않음).</li>
+  </ul>
+</section>
+
+<section id="s7">
+  <h2>7. 결과가 같은지 확인한 것</h2>
+  <h3>7-1. 2단계 — 옛 방식과 같은 프로세스에서 비트 대조</h3>
+  <p>화면 비교만으로는 부족한 곳이 있습니다. 움직이지 않는 오브젝트는 지난 값을 찾든 못 찾든 <code>prevWorld = world</code> 라 화면이 같고, 재생 모드 애니메이션은 실제 시간으로 돌아 실행마다 화면이 다릅니다. 그래서 임시 코드로 <b>옛 해시맵 두 벌을 새 표 옆에서 그대로 돌리고</b>, 오브젝트마다 다음을 비교했습니다: 찾았는지(hit) 여부, <code>prevWorld</code> (<code>memcmp</code>), 팔레트 위치·개수, 팔레트 내용(<code>memcmp</code>). 임시 코드는 지웠고 패치로 남겼습니다(<a href="data/2026-12-02-builddrawlist-cpu/verify-motion-equivalence.patch"><code>verify-motion-equivalence.patch</code></a>).</p>
+  <table>
+    <tr><th>시나리오</th><th>프레임</th><th>오브젝트 대조</th><th>hit</th><th>팔레트 대조</th><th>불일치</th><th>리셋</th><th>정리</th><th>표 항목 / 용량</th></tr>
+    <tr><td>InstancingFoliage (D3D11)</td><td>200</td><td>2,206,000</td><td>2,194,970</td><td>0</td><td><b>0</b></td><td>1</td><td>0</td><td>11,030 / 32,768</td></tr>
+    <tr><td>Instancing — 회전체 (D3D12)</td><td>200</td><td>819,400</td><td>815,303</td><td>0</td><td><b>0</b></td><td>1</td><td>0</td><td>4,097 / 16,384</td></tr>
+    <tr><td>MasterChiefWalk 재생 (<code>--play=1</code>, 스킨)</td><td>200</td><td>72,000</td><td>71,280</td><td>2,772</td><td><b>0</b></td><td>3</td><td>0</td><td>360 / 1,024</td></tr>
+    <tr><td>TaaSkin 재생 + TAA (D3D12)</td><td>200</td><td>71,200</td><td>70,488</td><td>1,980</td><td><b>0</b></td><td>3</td><td>0</td><td>356 / 1,024</td></tr>
+    <tr><td>MotionBlur + 모션 블러</td><td>120</td><td>240</td><td>238</td><td>0</td><td><b>0</b></td><td>1</td><td>0</td><td>2 / 1,024</td></tr>
+    <tr><td>Instancing + 삭제·복제·부모 바꾸기 (<code>--delete</code>·<code>--duplicate</code>·<code>--set-parent</code>)</td><td>120</td><td>491,635</td><td>487,537</td><td>0</td><td><b>0</b></td><td>1</td><td>0</td><td>4,098 / 16,384</td></tr>
+    <tr><td>MasterChiefWalk 재생 → 80 프레임에 정지 (<code>--stop-at</code>, D3D12)</td><td>200</td><td>72,000</td><td>70,920</td><td>2,758</td><td><b>0</b></td><td>4</td><td>0</td><td>360 / 1,024</td></tr>
+    <tr><td>CameraSwitch 재생 (카메라 컷)</td><td>200</td><td>200</td><td>198</td><td>0</td><td><b>0</b></td><td>3</td><td>0</td><td>1 / 1,024</td></tr>
+    <tr><td>MasterChiefWalk 에서 스킨 모델 하나 삭제</td><td>120</td><td>42,510</td><td>42,150</td><td>1,206</td><td><b>0</b></td><td>1</td><td>0</td><td>360 / 1,024</td></tr>
+    <tr><td>임시 씬: 자식 600개를 가진 빈 부모 삭제</td><td>120</td><td>7,920</td><td>7,279</td><td>0</td><td><b>0</b></td><td>1</td><td><b>1</b></td><td>41 / 2,048</td></tr>
+    <tr><td><b>합</b></td><td></td><td><b>3,783,105</b></td><td>3,760,363</td><td>8,716</td><td><b>0</b></td><td></td><td></td><td></td></tr>
+  </table>
+  <ul>
+    <li>hit 가 오브젝트 수보다 프레임마다 한 번씩 적은 것은 첫 프레임(지난 값 없음)과 리셋 직후 프레임 몫입니다. 예: 11,030 × 200 − 11,030 = 2,194,970.</li>
+    <li>마지막 시나리오는 <code>EndFrame</code> 정리를 일부러 일으킨 것입니다. 641 개 → 41 개가 되자 한 번 다시 만들어졌고, 그 뒤에도 불일치가 없었습니다. 이 임시 씬은 확인 뒤 지웠습니다.</li>
+    <li>"MasterChiefWalk 재생 → 정지" 는 D3D12 에서 <code>CreateResourceSet : 샘플러 힙 부족</code> 실패 로그가 570 줄 나옵니다. Before·1단계 빌드에서도 같은 570 줄이고 비트 대조 빌드(2단계)에서도 같은 메시지가 나왔으므로(줄 수는 세지 않음) 이번 변경과 무관한 것으로 봅니다(정지 때 씬을 다시 불러오며 재질 셋을 새로 만드는 경로의 기존 한계로 보임 — 추정, 원인 미확인).</li>
+  </ul>
+
+  <h3>7-2. 화면 — Before 와 2단계 스크린샷 비교</h3>
+  <p>60 프레임 뒤 스크린샷의 씬 뷰 영역(전체 화면 x 233~963, y 72~515, 실행마다 바뀌는 x 270~300 세로 띠 제외)에서 값이 다른 픽셀 수입니다. <code>--frame-dt=1/60</code> 로 시간을 고정했습니다. Before 는 두 번(b1·b2) 찍어 Before 끼리의 차이도 같이 봤습니다.</p>
+  <table>
+    <tr><th>씬 (편집 모드)</th><th>D3D11</th><th>D3D12</th><th>비고</th></tr>
+    <tr><td>DamagedHelmet, Sponza, Dissolve, Instancing, Cubemap</td><td>0</td><td>0</td><td></td></tr>
+    <tr><td>Ocean (<code>--ocean-time=3</code>), Rain (<code>--rain-time=3</code>)</td><td>0</td><td>0 / 1</td><td>Rain D3D12 의 1 픽셀은 Before 끼리도 나는 잡음</td></tr>
+    <tr><td>ManyLights64</td><td>0</td><td>b1 과 1 · b2 와 0</td><td>Before 끼리 다른 잡음 픽셀</td></tr>
+    <tr><td>InstancingFoliage</td><td>1</td><td>b1 과 1 · b2 와 0</td><td>풀 보고서 7절의 잡음 픽셀(x 233)</td></tr>
+    <tr><td>DeferredMaterials</td><td>1,239</td><td>0</td><td>D3D11 은 Before 끼리도 두 상태로 갈림. 다른 Before 실행(b4)과는 0</td></tr>
+    <tr><td>Highlight</td><td>b1 과 0 · b2 와 1,228</td><td>0</td><td>같은 두 상태 잡음 (b1·b2 가 서로 1,228)</td></tr>
+    <tr><td>MasterChiefWalk</td><td>325</td><td>0</td><td>아래 설명</td></tr>
+  </table>
+  <ul>
+    <li><b>MasterChiefWalk D3D11 의 325 픽셀:</b> 이날 처음 찍은 세 장(Before 두 장, 1단계 한 장)은 한 상태였고, 그 뒤의 실행은 <b>Before 를 포함해</b> 모두 325 픽셀 다른 다른 상태로 고정됐습니다. 같은 시점에 Before 와 2단계를 다섯 번씩 번갈아 찍으면 짝마다 0 픽셀이었으므로 이번 변경 때문은 아닙니다. 그 사이의 다른 시험 실행이 디스크의 무언가를 바꿨을 수 있어 확인했지만, 이 작업에서 생긴 텍스처 캐시 파일 하나(지움) 말고는 프로젝트 파일 변화가 없었습니다. 원인은 확인하지 못했습니다.</li>
+    <li>1단계도 같은 방식으로 13 씬 × 두 백엔드를 비교해 위와 같은 잡음 말고는 같았습니다.</li>
+  </ul>
+  <table>
+    <tr><th>움직임이 있는 경우 (90 프레임)</th><th>Before 끼리</th><th>Before ↔ 2단계</th><th>판단</th></tr>
+    <tr><td>Instancing 속도 버퍼 디버그 뷰 (<code>--debug-view=17</code>, 회전체)</td><td>0 / 0</td><td>0 / 0</td><td>같음</td></tr>
+    <tr><td>Instancing + TAA + 모션 블러</td><td>0 / 0</td><td>0 / 0</td><td>같음</td></tr>
+    <tr><td>MotionBlur + 모션 블러</td><td>0 / 0</td><td>0 / 0</td><td>같음</td></tr>
+    <tr><td>TaaMotionBlur</td><td>0 / 0</td><td>5 / 0</td><td>D3D11 반복 10회: Before 도 기준과 0~63 픽셀(최대 차 3) 다름 → 잡음</td></tr>
+    <tr><td>TaaEdges</td><td>8 / 30</td><td>8 / 105</td><td>Before 끼리도 다름(최대 차 10~14). 다만 D3D12 는 Before 두 장 사이 30, 2단계와는 75·105 라 잡음 범위인지 확정하지 못했습니다. 이 씬은 7-1 비트 대조에도 넣지 않았습니다 — PC 가 안정된 뒤 다시 볼 것</td></tr>
+    <tr><td>MasterChiefWalk 재생 + 속도 디버그 뷰 / + TAA·모션 블러</td><td>25 / 0, 3,088 / 71</td><td>25 / 0, 3,026 / 80</td><td>D3D11 은 Before 끼리도 다름(원인 미확인, <code>--frame-dt</code> 고정인데도), D3D12 속도 뷰는 세 장 모두 같음. 지난 프레임 값 자체는 7-1 비트 대조로 확인</td></tr>
+  </table>
+  <p class="sub">"a / b" = D3D11 / D3D12 다른 픽셀 수.</p>
+
+  <h3>7-3. 1단계 — 텍스처를 도중에 다시 불러올 때</h3>
+  <p>1단계가 건너뛰는 검사는 "텍스처가 바뀌었으면 셋을 다시 만든다" 는 일입니다. 실행 도중(12 프레임)에 텍스처 설정을 바꿔 다시 불러오게 하는 <code>--tex-setting</code> 으로 찍었더니 Before 와 1단계가 0 픽셀로 같았고, 다시 불러오지 않은 화면과는 46,260 픽셀 달라 바뀐 텍스처가 반영된 것도 확인했습니다. 시험으로 바뀐 <code>TextureSettings.json</code> 은 원래대로 되돌렸습니다.</p>
+
+  <h3>7-4. 빌드</h3>
+  <p>Release·Debug 모두 오류·경고 없이 빌드됩니다. Debug 빌드로 실제 실행해 STL 범위 검사를 거치게 하는 확인은, 측정 중 블루스크린이 두 번 나서(10절) 하지 않았습니다.</p>
+</section>
+
+<section id="s8">
+  <h2>8. 전후 측정</h2>
+  <p>방법: 세 바이너리(Before·1단계·2단계)를 따로 두고, 라운드마다 세 씬 × 세 빌드를 순서를 돌려 가며 실행했습니다. 실행 한 번은 200 프레임 뒤 종료, Profiler 의 마지막 120 프레임 평균을 한 값으로 씁니다. 홀수 라운드는 D3D11, 짝수 라운드는 D3D12, 모두 25 라운드(씬마다 빌드당 25회 — D3D11 13, D3D12 12). 60 라운드로 계획했지만 26 라운드째에 PC 가 블루스크린으로 멈춰(10절) 끝난 25 라운드만 씁니다. 라운드마다 세 빌드를 모두 재므로 짝은 깨지지 않았습니다. 효과는 같은 라운드 안에서 짝지은 차이의 평균 ± 표준오차와 중앙값입니다. 스크립트·원자료: <a href="data/2026-12-02-builddrawlist-cpu/README.md"><code>data/2026-12-02-builddrawlist-cpu/</code></a>.</p>
+  <h3>8-1. InstancingFoliage (오브젝트 11,030)</h3>
+<table>
+<tr><th>항목 (ms, 120 프레임 평균의 평균)</th><th>Before</th><th>1단계</th><th>2단계</th><th>1단계 효과<br><span class="sub">1단계 − Before</span></th><th>2단계 효과<br><span class="sub">2단계 − 1단계</span></th><th>합<br><span class="sub">2단계 − Before</span></th></tr>
+<tr><td>CPU <code>BuildDrawList</code></td><td>2.300</td><td>2.136</td><td>1.737</td><td class="up">-0.164<br><span class="sub">± 0.059 · 중앙 -0.204</span></td><td class="up">-0.399<br><span class="sub">± 0.058 · 중앙 -0.378</span></td><td class="up">-0.563<br><span class="sub">± 0.042 · 중앙 -0.538</span></td></tr>
+<tr><td>CPU <code>Renderer::Render</code></td><td>3.116</td><td>2.979</td><td>2.538</td><td>-0.138<br><span class="sub">± 0.092 · 중앙 -0.197</span></td><td class="up">-0.440<br><span class="sub">± 0.090 · 중앙 -0.425</span></td><td class="up">-0.578<br><span class="sub">± 0.063 · 중앙 -0.536</span></td></tr>
+<tr><td>CPU <code>Engine::Render</code> <span class="sub">렌더 + 제출 + D3D12 대기</span></td><td>3.724</td><td>3.700</td><td>3.715</td><td>-0.025<br><span class="sub">± 0.155 · 중앙 +0.078</span></td><td>+0.016<br><span class="sub">± 0.144 · 중앙 -0.063</span></td><td>-0.009<br><span class="sub">± 0.052 · 중앙 +0.050</span></td></tr>
+<tr><td>CPU GUI</td><td>1.916</td><td>1.902</td><td>1.880</td><td>-0.015<br><span class="sub">± 0.036 · 중앙 -0.014</span></td><td>-0.022<br><span class="sub">± 0.039 · 중앙 -0.021</span></td><td>-0.037<br><span class="sub">± 0.023 · 중앙 -0.030</span></td></tr>
+<tr><td>CPU <code>Present</code> <span class="sub">D3D11 대기</span></td><td>0.457</td><td>0.430</td><td>0.707</td><td>-0.027<br><span class="sub">± 0.102 · 중앙 +0.012</span></td><td class="down">+0.277<br><span class="sub">± 0.102 · 중앙 +0.018</span></td><td class="down">+0.250<br><span class="sub">± 0.067 · 중앙 +0.017</span></td></tr>
+<tr><td>GPU 프레임</td><td>5.549</td><td>5.453</td><td>5.607</td><td>-0.096<br><span class="sub">± 0.174 · 중앙 +0.050</span></td><td>+0.154<br><span class="sub">± 0.163 · 중앙 -0.001</span></td><td>+0.058<br><span class="sub">± 0.041 · 중앙 +0.047</span></td></tr>
+</table>
+<table>
+<tr><th><code>BuildDrawList</code> (ms)</th><th>Before</th><th>1단계</th><th>2단계</th><th>1단계 효과</th><th>2단계 효과</th><th>합</th></tr>
+<tr><td>D3D11 <span class="sub">(13회)</span></td><td>2.330</td><td>2.193</td><td>1.802</td><td>-0.137<br><span class="sub">± 0.101 · 중앙 -0.088</span></td><td class="up">-0.392<br><span class="sub">± 0.098 · 중앙 -0.415</span></td><td class="up">-0.528<br><span class="sub">± 0.071 · 중앙 -0.505</span></td></tr>
+<tr><td>D3D12 <span class="sub">(12회)</span></td><td>2.268</td><td>2.074</td><td>1.667</td><td class="up">-0.194<br><span class="sub">± 0.059 · 중앙 -0.205</span></td><td class="up">-0.407<br><span class="sub">± 0.061 · 중앙 -0.303</span></td><td class="up">-0.602<br><span class="sub">± 0.041 · 중앙 -0.567</span></td></tr>
+</table>
+  <p><code>BuildDrawList</code> 와 <code>Renderer::Render</code> 가 같은 만큼(약 0.56~0.58 ms) 줄었고 두 백엔드 모두 같은 방향입니다. 그런데 그 바깥의 <code>Engine::Render</code> 는 거의 그대로이고, D3D11 은 <code>Present</code> 가 약 0.49 ms 늘었습니다. CPU 가 일찍 끝난 만큼 GPU 를 기다리는 시간이 늘어난 것입니다. D3D12 는 <code>Present</code> 가 그대로인 대신 <code>Engine::Render</code> 안, <code>Renderer::Render</code> 밖에서 기다립니다(<code>Renderer::Render</code> −0.61 ms 인데 <code>Engine::Render</code> 는 +0.05 ms). <span class="sub">이 측정은 200 프레임 실행의 80~200 프레임 창이라, 800 프레임 실행의 300 프레임 평균을 쓴 <a href="foliage-shadow-before-after.html">앞 보고서</a>(<code>BuildDrawList</code> 1.92~1.98, GPU 4.6~4.7 ms)보다 값이 큽니다. 실행 초반이라 그런 것으로 보지만(추정) 확인하지 않았습니다. 빌드끼리는 같은 창으로 비교했습니다.</span></p>
+  <h3>8-2. Instancing (4,097) · MasterChiefWalk (360, 스킨)</h3>
+<table>
+<tr><th>항목 (ms, 120 프레임 평균의 평균)</th><th>Before</th><th>1단계</th><th>2단계</th><th>1단계 효과<br><span class="sub">1단계 − Before</span></th><th>2단계 효과<br><span class="sub">2단계 − 1단계</span></th><th>합<br><span class="sub">2단계 − Before</span></th></tr>
+<tr><td>CPU <code>BuildDrawList</code></td><td>0.687</td><td>0.594</td><td>0.425</td><td class="up">-0.093<br><span class="sub">± 0.022 · 중앙 -0.071</span></td><td class="up">-0.169<br><span class="sub">± 0.012 · 중앙 -0.147</span></td><td class="up">-0.261<br><span class="sub">± 0.022 · 중앙 -0.235</span></td></tr>
+<tr><td>CPU <code>Renderer::Render</code></td><td>1.006</td><td>0.909</td><td>0.727</td><td class="up">-0.097<br><span class="sub">± 0.033 · 중앙 -0.068</span></td><td class="up">-0.182<br><span class="sub">± 0.019 · 중앙 -0.148</span></td><td class="up">-0.279<br><span class="sub">± 0.033 · 중앙 -0.234</span></td></tr>
+<tr><td>CPU <code>Engine::Render</code> <span class="sub">렌더 + 제출 + D3D12 대기</span></td><td>1.143</td><td>1.038</td><td>0.850</td><td class="up">-0.105<br><span class="sub">± 0.041 · 중앙 -0.069</span></td><td class="up">-0.188<br><span class="sub">± 0.024 · 중앙 -0.153</span></td><td class="up">-0.293<br><span class="sub">± 0.040 · 중앙 -0.244</span></td></tr>
+<tr><td>CPU GUI</td><td>0.787</td><td>0.757</td><td>0.735</td><td>-0.030<br><span class="sub">± 0.015 · 중앙 -0.024</span></td><td class="up">-0.022<br><span class="sub">± 0.011 · 중앙 -0.013</span></td><td class="up">-0.052<br><span class="sub">± 0.016 · 중앙 -0.030</span></td></tr>
+<tr><td>CPU <code>Present</code> <span class="sub">D3D11 대기</span></td><td>0.102</td><td>0.101</td><td>0.096</td><td>-0.001<br><span class="sub">± 0.006 · 중앙 +0.000</span></td><td>-0.005<br><span class="sub">± 0.004 · 중앙 -0.002</span></td><td>-0.006<br><span class="sub">± 0.005 · 중앙 -0.003</span></td></tr>
+<tr><td>GPU 프레임</td><td>0.889</td><td>0.900</td><td>0.888</td><td>+0.011<br><span class="sub">± 0.014 · 중앙 +0.005</span></td><td>-0.012<br><span class="sub">± 0.029 · 중앙 +0.010</span></td><td>-0.001<br><span class="sub">± 0.019 · 중앙 +0.011</span></td></tr>
+</table>
+<div class="bar"><span class="lbl">Before</span><span class="fill before" style="width:80.0%"></span><span class="v">0.69 ms</span></div>
+<div class="bar"><span class="lbl">1단계</span><span class="fill " style="width:69.2%"></span><span class="v">0.59 ms</span></div>
+<div class="bar"><span class="lbl">2단계</span><span class="fill " style="width:49.5%"></span><span class="v">0.43 ms</span></div>
+<table>
+<tr><th>항목 (ms, 120 프레임 평균의 평균)</th><th>Before</th><th>1단계</th><th>2단계</th><th>1단계 효과<br><span class="sub">1단계 − Before</span></th><th>2단계 효과<br><span class="sub">2단계 − 1단계</span></th><th>합<br><span class="sub">2단계 − Before</span></th></tr>
+<tr><td>CPU <code>BuildDrawList</code></td><td>0.149</td><td>0.133</td><td>0.105</td><td>-0.016<br><span class="sub">± 0.010 · 중앙 -0.003</span></td><td class="up">-0.028<br><span class="sub">± 0.013 · 중앙 -0.019</span></td><td class="up">-0.044<br><span class="sub">± 0.022 · 중앙 -0.023</span></td></tr>
+<tr><td>CPU <code>Renderer::Render</code></td><td>0.383</td><td>0.361</td><td>0.324</td><td>-0.021<br><span class="sub">± 0.016 · 중앙 -0.001</span></td><td>-0.038<br><span class="sub">± 0.025 · 중앙 -0.022</span></td><td>-0.059<br><span class="sub">± 0.040 · 중앙 -0.025</span></td></tr>
+<tr><td>CPU <code>Engine::Render</code> <span class="sub">렌더 + 제출 + D3D12 대기</span></td><td>0.941</td><td>0.888</td><td>0.712</td><td>-0.053<br><span class="sub">± 0.050 · 중앙 +0.000</span></td><td>-0.177<br><span class="sub">± 0.226 · 중앙 +0.017</span></td><td>-0.229<br><span class="sub">± 0.273 · 중앙 +0.006</span></td></tr>
+<tr><td>CPU GUI</td><td>0.473</td><td>0.460</td><td>0.433</td><td>-0.013<br><span class="sub">± 0.007 · 중앙 -0.005</span></td><td>-0.027<br><span class="sub">± 0.013 · 중앙 -0.020</span></td><td>-0.040<br><span class="sub">± 0.020 · 중앙 -0.022</span></td></tr>
+<tr><td>CPU <code>Present</code> <span class="sub">D3D11 대기</span></td><td>0.237</td><td>0.221</td><td>0.261</td><td>-0.016<br><span class="sub">± 0.012 · 중앙 +0.002</span></td><td>+0.040<br><span class="sub">± 0.026 · 중앙 +0.020</span></td><td>+0.024<br><span class="sub">± 0.032 · 중앙 +0.003</span></td></tr>
+<tr><td>GPU 프레임</td><td>1.288</td><td>1.271</td><td>1.128</td><td>-0.017<br><span class="sub">± 0.014 · 중앙 -0.011</span></td><td>-0.143<br><span class="sub">± 0.179 · 중앙 -0.006</span></td><td>-0.160<br><span class="sub">± 0.187 · 중앙 -0.002</span></td></tr>
+</table>
+<div class="bar"><span class="lbl">Before</span><span class="fill before" style="width:80.0%"></span><span class="v">0.15 ms</span></div>
+<div class="bar"><span class="lbl">1단계</span><span class="fill " style="width:71.4%"></span><span class="v">0.13 ms</span></div>
+<div class="bar"><span class="lbl">2단계</span><span class="fill " style="width:56.2%"></span><span class="v">0.10 ms</span></div>
+  <p>Instancing 은 GPU 프레임이 약 0.9 ms 로 CPU 보다 짧아 <b>CPU 가 프레임을 정하는 씬</b>입니다. 여기서는 <code>BuildDrawList</code> 에서 줄인 0.26 ms 가 <code>Engine::Render</code>(0.29 ms 줄어듦)까지 그대로 이어집니다. 오브젝트 360 개인 MasterChiefWalk 는 0.04 ± 0.02 ms 로 작습니다. 두 단계 모두 오브젝트·드로우 수에 비례하는 비용을 줄인 것이라 작은 씬에서는 거의 차이가 없는 것이 예상대로입니다.</p>
+  <h3>8-3. FPS</h3>
+  <p>씬을 200 프레임과 800 프레임에서 각각 끝내고 종료 시각 차이를 600 으로 나눈 프레임 간격입니다(시작 시간은 두 실행에서 같아 빠짐). GPU 가 프레임을 정하는 InstancingFoliage 와 CPU 가 정하는 Instancing 두 씬, 6 라운드(백엔드당 3쌍)로 빌드 순서를 돌려 가며 쟀습니다(<code>fps.sh</code>).</p>
+<table>
+<tr><th>씬</th><th>백엔드</th><th>빌드</th><th>프레임 간격 (ms)</th><th>FPS</th><th>회</th></tr>
+<tr><td rowspan="6">InstancingFoliage</td><td rowspan="3">D3D11</td><td>Before</td><td>4.473 <span class="sub">(4.280 ~ 4.657)</span></td><td>223.5</td><td>3</td></tr>
+<tr><td>1단계</td><td>4.216 <span class="sub">(3.757 ~ 4.460)</span></td><td>237.2</td><td>3</td></tr>
+<tr><td>2단계</td><td>4.584 <span class="sub">(4.348 ~ 4.860)</span></td><td>218.1</td><td>3</td></tr>
+<tr><td rowspan="3">D3D12</td><td>Before</td><td>4.741 <span class="sub">(4.532 ~ 5.070)</span></td><td>210.9</td><td>3</td></tr>
+<tr><td>1단계</td><td>4.674 <span class="sub">(4.520 ~ 4.855)</span></td><td>213.9</td><td>3</td></tr>
+<tr><td>2단계</td><td>4.726 <span class="sub">(4.498 ~ 5.065)</span></td><td>211.6</td><td>3</td></tr>
+<tr><td rowspan="6">Instancing</td><td rowspan="3">D3D11</td><td>Before</td><td>1.614 <span class="sub">(1.570 ~ 1.643)</span></td><td>619.6</td><td>3</td></tr>
+<tr><td>1단계</td><td>1.559 <span class="sub">(1.470 ~ 1.700)</span></td><td>641.5</td><td>3</td></tr>
+<tr><td>2단계</td><td>1.399 <span class="sub">(1.348 ~ 1.480)</span></td><td>714.6</td><td>3</td></tr>
+<tr><td rowspan="3">D3D12</td><td>Before</td><td>1.749 <span class="sub">(1.733 ~ 1.770)</span></td><td>571.8</td><td>3</td></tr>
+<tr><td>1단계</td><td>1.628 <span class="sub">(1.562 ~ 1.688)</span></td><td>614.1</td><td>3</td></tr>
+<tr><td>2단계</td><td>1.502 <span class="sub">(1.477 ~ 1.518)</span></td><td>665.9</td><td>3</td></tr>
+</table>
+  <p>Instancing 은 같은 라운드의 짝 차이로 프레임 간격이 0.231 ± 0.030 ms 줄었고(1단계만은 0.088 ± 0.034), 6 라운드 모두 2단계가 Before 보다 빨랐습니다. InstancingFoliage 는 +0.048 ± 0.044 ms 로 차이가 없습니다. 1라운드 D3D11 의 1단계(3.76 ms)처럼 실행 하나가 튀는 일이 있어 FPS 표는 범위도 같이 적었습니다.</p>
+</section>
+
+<section id="s9">
+  <h2>9. 예상과 다른 점</h2>
+  <h3>9-1. 2단계 — 예상 약 1 ms, 실제 0.40 ms</h3>
+  <p>2절 표에서 속도 버퍼 해시맵은 조회·삽입·<code>clear</code> 합쳐 약 1.3 ms 였는데, 2단계로 줄어든 것은 InstancingFoliage 에서 0.40 ms 입니다. 표 자체가 지금 얼마를 쓰는지 보려고, 2단계 소스에서 <code>Exchange</code> 호출만 빼고 <code>prevWorld = world</code> 로 둔 변형(<b>NoMotion</b>)을 만들어 같은 방식으로 번갈아 쟀습니다.</p>
+  <table>
+    <tr><th><code>BuildDrawList</code> 차이 (ms, 짝 차이 5 라운드)</th><th>InstancingFoliage (11,030)</th><th>Instancing (4,097)</th></tr>
+    <tr><td>옛 해시맵 비용 = 1단계 − NoMotion</td><td>0.758 ± 0.070 <span class="sub">(오브젝트당 약 69 ns)</span></td><td>0.215 ± 0.003 <span class="sub">(약 52 ns)</span></td></tr>
+    <tr><td>새 표 비용 = 2단계 − NoMotion</td><td>0.394 ± 0.044 <span class="sub">(약 36 ns)</span></td><td>0.061 ± 0.007 <span class="sub">(약 15 ns)</span></td></tr>
+    <tr><td>줄어든 양 = 1단계 − 2단계</td><td>0.364 ± 0.044</td><td>0.154 ± 0.005</td></tr>
+  </table>
+  <ul>
+    <li><b>예상이 컸던 이유 (일부만 설명됨):</b> 빼서 잰 옛 해시맵의 비용은 1.3 ms 가 아니라 약 0.76 ms 였습니다. 2절의 조회·삽입 구간(0.83~1.25 ms)은 rdtsc 계측 빌드 값이라 4-1 의 계측 비용이 섞여 있지만, 그 몫은 많아야 약 0.13 ms 입니다. <code>clear()</code> 0.39~0.41 ms 는 오브젝트마다 계측하지 않고 따로 잰 값이라 같은 이유로 깎을 근거도 없습니다. 그러니 계측 비용만으로는 1.3 과 0.76 의 차이(0.5 ms 이상)가 닫히지 않습니다. 나머지는 원인 미확인입니다 — 이 추가 측정이 5 라운드뿐이고, 2절 값과 이 값은 같은 날이지만 다른 세션(재부팅 전후)이라 절대값 차이가 섞입니다. 계측 빌드의 구간 값을 그대로 절감 예상으로 쓴 것이 잘못이었다는 점은 분명합니다.</li>
+    <li><b>새 표도 공짜가 아님:</b> 풀 씬에서 표는 32,768 칸 × (키 16 B + 값 72 B) ≈ 2.9 MB 이고, 오브젝트 ID 가 해시로 흩어지므로 접근이 거의 무작위입니다. 이 CPU(i9-13900KF)의 P 코어 L2 2 MB 보다 커서 칸마다 캐시 미스가 날 수 있습니다. 표가 약 1.4 MB 인 Instancing 은 오브젝트당 15 ns 로 훨씬 싸서 이 설명과 맞지만, 캐시 미스를 직접 세지는 않았습니다(추정).</li>
+    <li><b>한계:</b> 이 추가 측정은 16 라운드로 계획했지만 6 라운드째에 두 번째 블루스크린이 나서 5 라운드만 남았습니다. 첫 블루스크린 뒤 재부팅하고 잰 이 측정은 절대값(1단계 1.65 ms)이 8절(2.14 ms)보다 작게 나왔는데 이유는 확인하지 않았고, 그래서 같은 라운드의 짝 차이만 씁니다. NoMotion 은 <code>Exchange</code> 에 넘길 값을 만드는 일도 컴파일러가 지웠을 수 있어 "표 비용" 에는 그 몫(작음)이 섞일 수 있습니다.</li>
+  </ul>
+  <h3>9-2. 1단계 — 예상 0.34 ms, 실제 0.16 ms</h3>
+  <p>"한 번 더 호출" 측정(4-2)은 재질 검사 한 번을 <b>더하면</b> 0.34 ms 가 는다고 했는데, 검사를 <b>빼서</b> 준 것은 0.16 ± 0.06 ms 입니다(Instancing 은 0.09 ms). 원인은 확인하지 않았습니다. 가능한 설명은, 원래 자리의 검사는 앞뒤 일과 비순차 실행으로 일부 겹쳐 숨어 있었고 바로 뒤에 붙인 두 번째 호출은 그렇게 겹치지 못해 더 비싸게 보였다는 것입니다(추정). 더하는 측정과 빼는 측정이 같지 않을 수 있다는 점은 다음 측정에서 기억해 둘 점입니다.</p>
+</section>
+
+<section id="s10">
+  <h2>10. 남은 것</h2>
+  <ul>
+    <li><b><code>BuildDrawList</code> 의 남은 몫.</b> 풀 씬에서 아직 약 1.74 ms 입니다. 2절 표의 순회·메시 확인·역행렬·정렬과 새 표(약 0.39 ms)가 남았습니다. 표는 값을 줄이면(전치된 World 64 B → 4×3 48 B) 조금 더 작아질 수 있지만 이득은 작을 것으로 봅니다(추정, 재지 않음). 더 큰 다음 수는 움직이지 않은 오브젝트의 목록 항목을 다시 만들지 않는 것인데, 지금 엔진에는 "바뀌었다" 표시가 없어 설계가 먼저 필요합니다.</li>
+    <li><b>풀 씬 FPS 는 GPU 쪽.</b> CPU 를 더 줄여도 이 씬 FPS 는 GPU 와 같이 줄여야 오릅니다. 앞 보고서 8-2 의 메시 LOD(풀 G-buffer 시간이 삼각형 수에 비례)가 그 후보입니다. 먼 풀을 카드로 바꾸는 <a href="../plan/foliage-billboard-lod-plan.html">계획</a>을 세웠습니다.</li>
+    <li><b>확인하지 못한 것.</b> Debug 빌드 실행(STL 검사), 1단계 효과가 예상의 절반인 원인(9-2), 새 표의 캐시 미스(9-1), MasterChiefWalk D3D11 의 상태 전환(7-2).</li>
+    <li><b>측정 중 블루스크린 두 번 (12:16, 12:24).</b> 둘 다 버그체크 <code>0x1E</code>(KMODE_EXCEPTION_NOT_HANDLED, 커널 모드 접근 위반 <code>C0000005</code>)이고, 에디터를 수백 번 연달아 띄우는 측정 도중이었습니다. 사용자 모드 프로그램이 직접 커널을 멈출 수는 없으므로 드라이버나 하드웨어 쪽 문제로 보고, 이번 코드 변경과는 따로 조사합니다. 그래서 구간 측정은 60 라운드 중 25 라운드, 9-1 추가 측정은 5 라운드만 썼습니다.</li>
+  </ul>
+</section>
+
+<section id="s11">
+  <h2>11. 재현 방법</h2>
+  <ol>
+    <li>세 바이너리 준비: 이 작업 전 소스로 Release 를 빌드해 <code>x64/ReleaseBefore</code> 로 복사, 1단계만 넣은 소스로 <code>x64/ReleaseStage1</code>, 최종 소스로 <code>x64/ReleaseStage2</code>. 각 폴더는 실행 파일과 DLL 을 함께 가져야 합니다(<code>x64/</code> 는 git 에서 무시됨).</li>
+    <li>구간 평균: <code>bash docs/report/data/2026-12-02-builddrawlist-cpu/bench.sh M1.csv M2.csv</code> (60 라운드면 약 40분, 25 라운드에서 멈춘 것을 씀. 이 스크립트 뒷부분의 FPS 출력은 쓰지 않았고 FPS 는 아래 <code>fps.sh</code> 로 따로 잼). 로그 <code>자동 검증: 구간 평균 ms (120 프레임)</code> 줄을 모읍니다. FPS 는 <code>fps.sh M2.csv</code>, 9절의 표 비용은 <code>ablation.sh ABL.csv</code>(<code>x64/ReleaseNoMotion</code> 필요 — 2단계 소스에서 <code>Exchange</code> 호출을 <code>false</code> 로 바꿔 빌드).</li>
+    <li>비트 대조: <code>git apply docs/report/data/2026-12-02-builddrawlist-cpu/verify-motion-equivalence.patch</code> 뒤 Release 빌드, 7-1 의 시나리오로 실행해 로그의 마지막 <code>[MVERIFY]</code> 줄을 봄. 끝나면 패치를 되돌림.</li>
+    <li>스크린샷: <code>shots.sh</code>(편집 모드 씬), <code>motion-shots.sh</code>(움직임), 비교는 <code>cmp.py a.png b.png</code>.</li>
+  </ol>
+</section>
+
+<p class="foot"><a href="../index.html">← 문서 목록</a> · <a href="foliage-shadow-before-after.html">풀 그림자 제외 비포/애프터</a> · <a href="hierarchy-world-matrix-before-after.html">월드 행렬 계층 순회 비포/애프터</a> · <a href="../study/velocity-buffer-study.html">공부 · 속도 버퍼</a></p>
+</main>
+</body>
+</html>

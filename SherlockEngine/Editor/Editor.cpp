@@ -1649,6 +1649,8 @@ namespace
 		ImGui::Checkbox("Wireframe", &material.wireframe);
 		DebugUI::SameLineIfFits(DebugUI::CheckboxWidth("Double sided"));
 		ImGui::Checkbox("Double sided", &material.doubleSided);
+		DebugUI::SameLineIfFits(DebugUI::CheckboxWidth("Cast shadows"));
+		ImGui::Checkbox("Cast shadows", &material.castShadows);
 		ImGui::TextDisabled("albedo: %s   normal: %s", material.albedoTexture.empty() ? "(none)" : material.albedoTexture.c_str(), material.normalTexture.empty() ? "(none)" : material.normalTexture.c_str());
 	}
 
@@ -1730,6 +1732,10 @@ namespace
 		if (before.doubleSided != after.doubleSided)
 		{
 			target.doubleSided = after.doubleSided;
+		}
+		if (before.castShadows != after.castShadows)
+		{
+			target.castShadows = after.castShadows;
 		}
 	}
 

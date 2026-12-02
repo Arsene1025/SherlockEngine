@@ -1,0 +1,37 @@
+--- a/SherlockEngine/Graphics/Renderer.cpp
++++ b/SherlockEngine/Graphics/Renderer.cpp
+@@ -20,6 +20,18 @@
+ #include "Core/Profiler.h"   // GPU 구간
+ #include <algorithm>
+ #include <cmath>
++#include <cstdlib>   // [임시 계측] 한 번 더 호출해 비용 재기 (SUB_DOUBLE)
++namespace
++{
++	int ReadSubMode()
++	{
++		char value[16] = {};
++		size_t length = 0;
++		return (getenv_s(&length, value, sizeof(value), "SUB_DOUBLE") == 0 && length > 0) ? std::atoi(value) : 0;
++	}
++	const int g_subMode = ReadSubMode();
++	volatile uintptr_t g_subSink = 0;
++}
+ 
+ using namespace DirectX;   // 이 파일 안에서만
+ 
+@@ -1918,6 +1930,15 @@
+ 			if (!item.pipeline.IsValid()) continue;
+ 			item.gpuMaterial = GetOrCreateGpuMaterial(*material, &scene);
+ 			if (item.gpuMaterial == nullptr) continue;
++			switch (g_subMode)   // [임시 계측] 같은 연산을 결과를 버리고 한 번 더
++			{
++			case 1: g_subSink = GetPipelineFor(*material, mesh->GetVertexFormat(), mirrored, ocean).index; break;
++			case 2: g_subSink = reinterpret_cast<uintptr_t>(GetOrCreateGpuMaterial(*material, &scene)); break;
++			case 3: g_subSink = GetShadowPipelineFor(*material, mesh->GetVertexFormat(), mirrored, material->alphaCutoff > 0.0f).index; break;
++			case 4: g_subSink = GetGBufferPipelineFor(*material, mesh->GetVertexFormat(), mirrored, ocean).index; break;
++			case 5: g_subSink = m_gpuMaterials.find(material) != m_gpuMaterials.end() ? 1u : 0u; break;
++			default: break;
++			}
+ 			// 감마 검증 카드처럼 조명을 받지 않는 물체는 그림자도 만들지 않음 (빈 핸들 = 그림자 패스에서 건너뜀).
+ 			// 블렌딩 재질(유리·반투명)도 그림자를 만들지 않음: 그림자 맵은 불투명한 차폐만 담고, 반투명은 알파가 없어 통째로 가림.
+ 			item.blended = IsBlended(*material);
