@@ -54,6 +54,19 @@ struct MeshSource
 	bool CreatePrimitive(Mesh& out) const;
 };
 
+// 메시 LOD (docs/plan/foliage-billboard-lod-plan.html): 카메라와 오브젝트 경계 구 중심의 거리가 distance(m) 이상이면
+// nearMesh 대신 farMesh 를 그림 (예: 풀 덤불 → 교차 판 카드). 씬 파일 meshes 항목의 farMesh(메시 번호)·farDistance·farFadeBand.
+// distance 앞뒤 fadeBand(m) 구간에서는 두 메시를 디더로 나눠 그려 툭 바뀌지 않게 함 (Renderer 의 크로스페이드, 0 = 바로 바꿈).
+// 메시는 모델 메시를 여러 씬이 함께 쓰므로 연결은 Mesh 가 아니라 씬이 들고 있음. 한 단계만 (farMesh 의 연결은 따라가지 않음).
+// 이름에 near/far 를 그대로 쓰지 않는 이유: Windows 헤더(minwindef.h)가 near·far 를 빈 매크로로 정의함.
+struct MeshLod
+{
+	const Mesh* nearMesh = nullptr;
+	const Mesh* farMesh = nullptr;
+	float distance = 0.0f;
+	float fadeBand = 2.0f;
+};
+
 // 씬의 환경 — 배경(스카이박스)과 환경광(IBL)과 출력(노출·톤매핑).
 //
 // 큐브맵·LUT 는 재질 텍스처처럼 핸들이 아니라 이름으로 참조하고, 이름 → GPU 텍스처 변환은 Renderer 가 함.
@@ -108,6 +121,9 @@ public:
 	// 이미 있는 메시를 복사하지 않고 함께 소유함 (AssetManager 캐시의 모델 메시). 메시는 const 라 씬에서 바꿀 수 없음.
 	const Mesh* AddSharedMesh(std::shared_ptr<const Mesh> mesh, const MeshSource& source);
 	const MeshSource* GetMeshSource(const Mesh* mesh) const;
+	// 메시 LOD (MeshLod). farMesh 가 nullptr·nearMesh 자신이거나 distance ≤ 0 이면 nearMesh 의 연결을 지움. fadeBand 는 0 이상으로 자름.
+	void SetMeshLod(const Mesh* nearMesh, const Mesh* farMesh, float distance, float fadeBand = 2.0f);
+	const std::vector<MeshLod>& GetMeshLods() const { return m_meshLods; }
 	// 모델의 이미지 바이트만 씬에 넣음 (씬 로드 시 재질은 JSON 에서, 이미지는 모델에서 가져옴). 바이트는 복사하지 않고 모델과 함께 소유함.
 	void AddModelImages(const Model& model);
 	Material* AddMaterial(const Material& material);
@@ -231,6 +247,7 @@ public:
 private:
 	std::vector<std::shared_ptr<const Mesh>> m_meshes;
 	std::vector<MeshSource> m_meshSources;   // m_meshes 와 같은 인덱스
+	std::vector<MeshLod> m_meshLods;         // 메시 LOD 연결 (메시 종류 수만큼이라 몇 개뿐)
 	std::vector<std::unique_ptr<Material>> m_materials;
 	std::vector<std::unique_ptr<GameObject>> m_objects;
 	std::vector<Light> m_lights;

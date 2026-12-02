@@ -23,5 +23,8 @@ VSOutput VS_Main(VSInput vsInput)
     // 탄젠트는 표면 "위"의 방향이므로 월드 행렬로 변환함 (방향 벡터, w = 0). 손잡이(w)는 월드 행렬이
     // 반사(행렬식 < 0)이면 뒤집음.
     vsOutput.tangent = float4(normalize(mul(float4(vsInput.tangent.xyz, 0.0f), object.world).xyz), TangentHandedness(vsInput.tangent.w, object.world));
+#ifdef LOD_FADE
+    vsOutput.lodFade = LodFadeFromInstance(vsInput.instanceIndex);   // 메시 LOD 크로스페이드 (BasicLodFadeVertexShader)
+#endif
     return vsOutput;
 }

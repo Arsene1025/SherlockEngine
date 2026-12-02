@@ -75,6 +75,8 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	flag(L"instancing", settings.instancing);                  // 인스턴싱 (docs/plan/rhi-features-plan.html 3단계, 0 = 비교 측정용)
 	flag(L"gpu-culling", settings.gpuCulling);                 // GPU 컬링 (4단계, 메인 뷰 인스턴스 배치를 컴퓨트로 컬링 + 간접 드로우)
 	flag(L"verify-gpu-culling", settings.verifyGpuCulling);    // GPU 컬링 결과를 리드백해 CPU 컬링 수와 비교 (로그)
+	flag(L"mesh-lod", settings.meshLod);                       // 메시 LOD (docs/plan/foliage-billboard-lod-plan.html, 0 = 연결 무시, 비교용)
+	flag(L"lod-fade", settings.lodFade);                       // 메시 LOD 크로스페이드 (2단계, 0 = farDistance 에서 바로 바꿈)
 	const std::wstring ssao = GetCommandLineOption(L"ssao");   // SSAO (5단계) — 씬 값 덮어쓰기
 	if (!ssao.empty())
 	{

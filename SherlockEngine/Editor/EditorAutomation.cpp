@@ -11,6 +11,7 @@
 #include "Core/Input.h"
 #include "UI/UIComponents.h"
 #include "UI/UISystem.h"
+#include <chrono>
 #include <cmath>
 #include <format>   // C++20: 자동 검증 로그 서식
 
@@ -869,6 +870,12 @@ void EditorApp::RunAutomation()
 	});
 	// --avg-frames: 종료 전 N 프레임 동안 구간 시간을 이름별로 더함 (CPU 샘플은 지난 프레임, GPU 는 몇 프레임 전 결과). 처음 본 순서를 유지함.
 	static std::vector<std::pair<std::string, std::pair<double, uint32_t>>> averages;
+	// 같은 창의 실제 시계 프레임 간격 (첫 프레임 시각 ~ 마지막 프레임 시각 / 프레임 수). "frame=" 로 로그에 씀 — FPS = 1000 / frame.
+	static std::chrono::steady_clock::time_point averageStart;
+	if (a.avgFrames > 0 && frame + a.avgFrames == a.exitAfter)
+	{
+		averageStart = std::chrono::steady_clock::now();
+	}
 	if (a.avgFrames > 0 && frame < a.exitAfter && frame + a.avgFrames >= a.exitAfter)
 	{
 		const auto add = [](const std::string& name, float ms)
@@ -897,7 +904,7 @@ void EditorApp::RunAutomation()
 	{
 		// 렌더 경로 통계 (디퍼드·클러스터드·SSAO 검증용 — docs/plan/deferred-clustered-ssao-record.html 의 검증 절).
 		const Renderer::Stats& s = engine.GetRenderer().GetStats();
-		Log::Info("자동 검증: 렌더 통계 path=%s ssao=%d passes=%u markers=%u draws=%u outline=%u instancedBatches=%u instancedItems=%u instancedDepthBatches=%u instancedDepthItems=%u gpuCullBatches=%u gpuCullCandidates=%u gpuCullDraws=%u gpuCullVisible=%u gpuCullExpected=%u culled=%u gbuffer=%u forwardOpaque=%u lightsVisible=%u lightsCulled=%u clusterRefs=%u clusterMax=%u overflow=%u clusterGpu=%d tileRefs=%u tileMax=%u shadowViews=%u offscreenShadowViews=%u skippedShadowLights=%u", s.deferredPath ? "deferred" : "forward", s.ssao ? 1 : 0, s.renderPasses, s.events, s.draws, s.outlineDraws, s.instancedBatches, s.instancedItems, s.instancedDepthBatches, s.instancedDepthItems, s.gpuCullBatches, s.gpuCullCandidates, s.gpuCullDraws, s.gpuCullVisible, s.gpuCullExpected, s.culled, s.gbufferDraws, s.forwardOpaqueDraws, s.lightsVisible, s.lightsCulled, s.clusterLightRefs, s.clusterMaxLights, s.clusterOverflow, s.clusterGpu ? 1 : 0, s.clusterTileRefs, s.clusterTileMaxLights, s.shadowViews, s.shadowViewsOffscreen, engine.GetRenderer().GetSkippedShadowLights());
+		Log::Info("자동 검증: 렌더 통계 path=%s ssao=%d passes=%u markers=%u draws=%u outline=%u instancedBatches=%u instancedItems=%u instancedDepthBatches=%u instancedDepthItems=%u gpuCullBatches=%u gpuCullCandidates=%u gpuCullDraws=%u gpuCullVisible=%u gpuCullExpected=%u culled=%u lodFar=%u lodFade=%u triangles=%u gbuffer=%u forwardOpaque=%u lightsVisible=%u lightsCulled=%u clusterRefs=%u clusterMax=%u overflow=%u clusterGpu=%d tileRefs=%u tileMax=%u shadowViews=%u offscreenShadowViews=%u skippedShadowLights=%u", s.deferredPath ? "deferred" : "forward", s.ssao ? 1 : 0, s.renderPasses, s.events, s.draws, s.outlineDraws, s.instancedBatches, s.instancedItems, s.instancedDepthBatches, s.instancedDepthItems, s.gpuCullBatches, s.gpuCullCandidates, s.gpuCullDraws, s.gpuCullVisible, s.gpuCullExpected, s.culled, s.lodFarItems, s.lodFadeItems, s.triangles, s.gbufferDraws, s.forwardOpaqueDraws, s.lightsVisible, s.lightsCulled, s.clusterLightRefs, s.clusterMaxLights, s.clusterOverflow, s.clusterGpu ? 1 : 0, s.clusterTileRefs, s.clusterTileMaxLights, s.shadowViews, s.shadowViewsOffscreen, engine.GetRenderer().GetSkippedShadowLights());
 		std::string timings;
 		for (const Profiler::CpuSample& sample : Profiler::GetCpuSamples())
 		{
@@ -915,6 +922,8 @@ void EditorApp::RunAutomation()
 			{
 				line += std::format(" {}={:.3f}", entry.first, entry.second.first / entry.second.second);
 			}
+			const double windowMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - averageStart).count();
+			line += std::format(" frame={:.4f}", windowMs / a.avgFrames);
 			Log::Info("자동 검증: 구간 평균 ms (%u 프레임)%s", a.avgFrames, line.c_str());
 		}
 		Log::Info("자동 검증: %llu 프레임 뒤 종료", frame);

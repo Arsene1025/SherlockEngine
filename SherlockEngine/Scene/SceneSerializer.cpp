@@ -436,6 +436,27 @@ namespace
 		return j;
 	}
 
+	// 메시 LOD (docs/plan/foliage-billboard-lod-plan.html): 메시 항목의 farMesh(같은 meshes 배열의 번호)·farDistance(m)·
+	// farFadeBand(m, 크로스페이드 구간 폭. 없으면 2).
+	// 모든 항목을 만든 뒤에 이음 (뒤 항목을 가리킬 수 있음). 잘못된 연결은 경고하고 LOD 없이 씀.
+	void ApplyMeshLods(Scene& scene, const json& entries, const std::vector<const Mesh*>& meshes)
+	{
+		for (size_t i = 0; i < entries.size() && i < meshes.size(); ++i)
+		{
+			const json& j = entries[i];
+			if (!j.is_object() || !j.contains("farMesh")) continue;
+			const int farIndex = j.value("farMesh", -1);
+			const float distance = j.value("farDistance", 0.0f);
+			if (farIndex < 0 || static_cast<size_t>(farIndex) >= meshes.size() || static_cast<size_t>(farIndex) == i || meshes[i] == nullptr ||
+				meshes[farIndex] == nullptr || meshes[farIndex] == meshes[i] || !(distance > 0.0f))
+			{
+				Log::Warn("씬 로드: 메시 %zu 의 farMesh(%d)·farDistance(%.2f) 가 잘못됨 — LOD 없이 씀", i, farIndex, distance);
+				continue;
+			}
+			scene.SetMeshLod(meshes[i], meshes[farIndex], distance, j.value("farFadeBand", 2.0f));
+		}
+	}
+
 	// 출처 JSON 으로 메시를 씬에 만듦. 모델 메시는 AssetManager 에서 복사하고, 모델의 이미지는 모델마다 한
 	// 번만 씬에 넣음(loadedModels 로 추적). 실패하면 nullptr (호출자가 인덱스 자리를 nullptr 로 유지함).
 	const Mesh* MeshFromJson(Scene& scene, AssetManager& assets, const json& j, std::vector<std::wstring>& loadedModels)
@@ -928,6 +949,17 @@ std::string SceneSerializer::SaveToString(const Scene& scene, const Camera& came
 		meshIndex[mesh.get()] = static_cast<int>(meshes.size());
 		meshes.push_back(MeshSourceToJson(*mesh, scene.GetMeshSource(mesh.get())));
 	}
+	// 메시 LOD: 연결이 있는 항목에만 farMesh·farDistance 를 씀 (ApplyMeshLods). 프리팹 파일에는 쓰지 않음 — 모델 메시는 씬에서
+	// 공유되므로 프리팹 인스턴스도 씬의 연결을 그대로 따름.
+	for (const MeshLod& lod : scene.GetMeshLods())
+	{
+		const auto nearIt = meshIndex.find(lod.nearMesh);
+		const auto farIt = meshIndex.find(lod.farMesh);
+		if (nearIt == meshIndex.end() || farIt == meshIndex.end()) continue;
+		meshes[nearIt->second]["farMesh"] = farIt->second;
+		meshes[nearIt->second]["farDistance"] = lod.distance;
+		meshes[nearIt->second]["farFadeBand"] = lod.fadeBand;
+	}
 	root["meshes"] = meshes;
 
 	IndexMap<Material> materialIndex;
@@ -1019,6 +1051,7 @@ bool SceneSerializer::LoadFromString(Scene& scene, Camera& camera, AssetManager&
 	{
 		meshes.push_back(MeshFromJson(scene, assets, j, loadedModels));
 	}
+	ApplyMeshLods(scene, root.value("meshes", json::array()), meshes);
 
 	std::vector<const Material*> materials;
 	for (const json& j : root.value("materials", json::array()))

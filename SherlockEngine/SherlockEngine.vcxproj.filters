@@ -706,6 +706,15 @@
     <FxCompile Include="Shaders\OutlinePixelShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Shaders\BasicLodFadeVertexShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\BasicLodFadePixelShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\GBufferLodFadePixelShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
     <FxCompile Include="Shaders\BasicInstancedVertexShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
@@ -790,6 +799,9 @@
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\Ocean.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\LodFade.hlsli">
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\Dissolve.hlsli">

@@ -33,6 +33,9 @@ float4 ShadeForward(VSOutput input, bool isFrontFace)
     {
         clip(surface.a - alphaCutoff);
     }
+#ifdef LOD_FADE
+    LodFadeClip(input.position, input.lodFade);   // 메시 LOD 크로스페이드 (BasicLodFadePixelShader)
+#endif
     // 디졸브 (Dissolve.hlsli). 진행도 0 이면 아무것도 하지 않음.
     const float dissolveNoise = DissolveNoise(input.uv);
     DissolveClip(dissolveNoise);

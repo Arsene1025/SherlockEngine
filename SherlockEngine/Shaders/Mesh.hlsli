@@ -6,6 +6,9 @@
 #define SHERLOCK_MESH_HLSLI
 
 #include "Common.hlsli"
+#ifdef LOD_FADE
+#include "LodFade.hlsli"   // 메시 LOD 크로스페이드 변형의 VS·PS (BasicLodFade*, GBufferLodFade*)
+#endif
 
 // b1: 드로우마다. 행렬은 VS, 강조 색·디졸브는 PS (MaterialSurface.hlsli, Dissolve.hlsli). (256바이트 — 넘기지 말 것, ShaderConstants.h 참고)
 cbuffer PerObject : register(b1)
@@ -32,7 +35,12 @@ struct InstanceData
     matrix prevWorld;
 };
 StructuredBuffer<InstanceData> instances : register(t21);
+#ifdef LOD_FADE
+// 메시 LOD 크로스페이드 변형: 스트림 번호의 위 비트는 진행도 (LodFade.hlsli). 아래 23 비트만 t21 번호.
+#define INSTANCE_INDEX(input) ((input).instanceIndex & LOD_FADE_OBJECT_MASK)
+#else
 #define INSTANCE_INDEX(input) (input).instanceIndex
+#endif
 #else
 #define INSTANCE_INDEX(input) 0u
 #endif
@@ -115,6 +123,9 @@ struct VSOutput
     // 속도 버퍼: 같은 정점을 이번·지난 프레임의 지터 없는 행렬로 투영한 클립 좌표 (Velocity.hlsli 의 VelocityUV 가 받음)
     float4 currClip : TEXCOORD2;
     float4 prevClip : TEXCOORD3;
+#ifdef LOD_FADE
+    nointerpolation float lodFade : TEXCOORD4;   // 메시 LOD 크로스페이드 진행도 (나타나는 쪽 +f, 사라지는 쪽 −f. LodFade.hlsli)
+#endif
 };
 
 // 월드 행렬이 반사(행렬식 < 0, 예: scale -1 미러)이면 노멀((W⁻¹)ᵀ)과 탄젠트(W)가 따로 변환되어 cross(N, T) 의

@@ -52,6 +52,28 @@ const MeshSource* Scene::GetMeshSource(const Mesh* mesh) const
 	return nullptr;
 }
 
+void Scene::SetMeshLod(const Mesh* nearMesh, const Mesh* farMesh, float distance, float fadeBand)
+{
+	const auto found = std::find_if(m_meshLods.begin(), m_meshLods.end(), [&](const MeshLod& lod) { return lod.nearMesh == nearMesh; });
+	if (nearMesh == nullptr || farMesh == nullptr || farMesh == nearMesh || !(distance > 0.0f))
+	{
+		if (found != m_meshLods.end())
+		{
+			m_meshLods.erase(found);
+		}
+		return;
+	}
+	fadeBand = fadeBand > 0.0f ? fadeBand : 0.0f;   // NaN 도 0
+	if (found != m_meshLods.end())
+	{
+		found->farMesh = farMesh;
+		found->distance = distance;
+		found->fadeBand = fadeBand;
+		return;
+	}
+	m_meshLods.push_back(MeshLod{ .nearMesh = nearMesh, .farMesh = farMesh, .distance = distance, .fadeBand = fadeBand });
+}
+
 void Scene::AddModelImages(const Model& model)
 {
 	for (const ModelImage& image : model.images)
@@ -664,6 +686,7 @@ void Scene::Clear()
 	m_materials.clear();
 	m_meshes.clear();
 	m_meshSources.clear();
+	m_meshLods.clear();
 	environment = SceneEnvironment{};   // 씬 빌더·씬 파일이 다시 정함. 정하지 않으면 스카이박스·IBL 없음
 }
 

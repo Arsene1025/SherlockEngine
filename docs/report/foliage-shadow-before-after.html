@@ -199,7 +199,7 @@ item.shadowPipeline = (material-&gt;unlit || !material-&gt;castShadows || item.b
   <h3>8-3. 다음 순서 (제안)</h3>
   <ol>
     <li>CPU: 속도 버퍼 해시맵을 ID 키 그대로 노드 할당 없는 표로 (약 1ms 예상, 3-2), 그다음 PSO 조회 캐시. → 같은 날 진행. 구간을 더 나눠 재 보니 PSO 조회는 0.1ms 이하라 접고 재질 검사를 줄였습니다(<a href="builddrawlist-cpu-before-after.html">BuildDrawList CPU 비포/애프터</a>).</li>
-    <li>GPU: 메시 LOD — 고르는 일은 GPU 컬링 단계(<code>CS_InstanceCull</code>)에서 거리로 하면 CPU 부담이 없음. LOD 메시는 따로 만들어야 함. → 먼 풀을 카드로 바꾸는 <a href="../plan/foliage-billboard-lod-plan.html">계획</a>을 세움(1단계는 CPU 의 씬 패스에서 고름).</li>
+    <li>GPU: 메시 LOD — 고르는 일은 GPU 컬링 단계(<code>CS_InstanceCull</code>)에서 거리로 하면 CPU 부담이 없음. LOD 메시는 따로 만들어야 함. → 먼 풀을 카드로 바꾸는 <a href="../plan/foliage-billboard-lod-plan.html">계획</a>을 세움(1단계는 CPU 의 씬 패스에서 고름). → 같은 날 1·2단계 구현 (<a href="foliage-lod-before-after.html">먼 풀 카드 LOD 비포/애프터</a>).</li>
     <li>D3D12 업로드 링 한계 (7절).</li>
   </ol>
 </section>

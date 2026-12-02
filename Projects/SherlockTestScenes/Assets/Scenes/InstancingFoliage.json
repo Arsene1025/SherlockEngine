@@ -96,42 +96,58 @@
     {
       "meshIndex": 0,
       "path": "Models\\GrassMedium01\\grass_medium_01.gltf",
-      "type": "model"
+      "type": "model",
+      "farMesh": 15,
+      "farDistance": 15.0
     },
     {
       "meshIndex": 2,
       "path": "Models\\GrassMedium01\\grass_medium_01.gltf",
-      "type": "model"
+      "type": "model",
+      "farMesh": 16,
+      "farDistance": 15.0
     },
     {
       "meshIndex": 3,
       "path": "Models\\GrassMedium01\\grass_medium_01.gltf",
-      "type": "model"
+      "type": "model",
+      "farMesh": 17,
+      "farDistance": 15.0
     },
     {
       "meshIndex": 4,
       "path": "Models\\GrassMedium01\\grass_medium_01.gltf",
-      "type": "model"
+      "type": "model",
+      "farMesh": 18,
+      "farDistance": 15.0
     },
     {
       "meshIndex": 5,
       "path": "Models\\GrassMedium01\\grass_medium_01.gltf",
-      "type": "model"
+      "type": "model",
+      "farMesh": 19,
+      "farDistance": 15.0
     },
     {
       "meshIndex": 6,
       "path": "Models\\GrassMedium01\\grass_medium_01.gltf",
-      "type": "model"
+      "type": "model",
+      "farMesh": 20,
+      "farDistance": 15.0
     },
     {
       "meshIndex": 7,
       "path": "Models\\GrassMedium01\\grass_medium_01.gltf",
-      "type": "model"
+      "type": "model",
+      "farMesh": 21,
+      "farDistance": 15.0
     },
     {
       "meshIndex": 8,
       "path": "Models\\GrassMedium01\\grass_medium_01.gltf",
-      "type": "model"
+      "type": "model",
+      "farMesh": 22,
+      "farDistance": 15.0
     },
     {
       "meshIndex": 0,
@@ -161,6 +177,46 @@
     {
       "meshIndex": 5,
       "path": "Models\\RockMossSet01\\rock_moss_set_01.gltf",
+      "type": "model"
+    },
+    {
+      "meshIndex": 3,
+      "path": "Models\\GrassCards01\\grass_cards.gltf",
+      "type": "model"
+    },
+    {
+      "meshIndex": 6,
+      "path": "Models\\GrassCards01\\grass_cards.gltf",
+      "type": "model"
+    },
+    {
+      "meshIndex": 1,
+      "path": "Models\\GrassCards01\\grass_cards.gltf",
+      "type": "model"
+    },
+    {
+      "meshIndex": 0,
+      "path": "Models\\GrassCards01\\grass_cards.gltf",
+      "type": "model"
+    },
+    {
+      "meshIndex": 2,
+      "path": "Models\\GrassCards01\\grass_cards.gltf",
+      "type": "model"
+    },
+    {
+      "meshIndex": 4,
+      "path": "Models\\GrassCards01\\grass_cards.gltf",
+      "type": "model"
+    },
+    {
+      "meshIndex": 7,
+      "path": "Models\\GrassCards01\\grass_cards.gltf",
+      "type": "model"
+    },
+    {
+      "meshIndex": 5,
+      "path": "Models\\GrassCards01\\grass_cards.gltf",
       "type": "model"
     }
   ],

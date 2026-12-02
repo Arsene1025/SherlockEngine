@@ -83,6 +83,12 @@ struct RenderSettings
 	bool instancing = true;
 	// GPU 컬링 (4단계): 메인 뷰의 인스턴스 배치를 컴퓨트가 컬링하고 간접 드로우로 그림. 인스턴싱이 켜져 있어야 함. --gpu-culling=1|0.
 	bool gpuCulling = false;
+	// 메시 LOD (docs/plan/foliage-billboard-lod-plan.html): 씬의 MeshLod 연결대로 먼 오브젝트를 farMesh 로 그림 (카메라 뷰만, 그림자는
+	// 가까운 메시 그대로). GPU 컬링 패스에는 적용되지 않음. 끄면 연결을 무시함 (이 기능 전과 같은 화면). --mesh-lod=1|0.
+	bool meshLod = true;
+	// 메시 LOD 크로스페이드 (2단계): farDistance 앞뒤 fadeBand 구간에서 두 메시를 디더로 나눠 그림. 끄면 farDistance 에서 바로 바꿈 (1단계).
+	// 배치에 들 수 있는 항목만 (인스턴싱이 켜져 있어야 함, 강조·디졸브·블렌딩 항목은 바로 바꿈). --lod-fade=1|0.
+	bool lodFade = true;
 	// GPU 컬링 검증: 간접 인자를 몇 프레임 뒤 CPU 로 읽어 배치마다 CPU 컬링 수와 비교, 로그. --verify-gpu-culling=1.
 	bool verifyGpuCulling = false;
 	// SSAO 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.ssao.enabled), 0 = 끔, 1 = 켬. --ssao= 실행 인자가 씀 (저장하지 않음).
@@ -172,6 +178,8 @@ public:
 		uint32_t gpuCullDraws = 0;       // 간접 드로우 호출 수 (G-buffer·포워드 합. draws 에도 들어감)
 		uint32_t gpuCullVisible = 0;     // 리드백: GPU 가 보인다고 센 수 (InstanceCount 합)
 		uint32_t gpuCullExpected = 0;    // 리드백과 같은 프레임의 CPU 컬링 수
+		uint32_t lodFarItems = 0;        // 메시 LOD: 카메라 뷰(G-buffer·포워드·미리보기)에서 먼 메시로 그린 항목 수 (경계 구간 포함, 컬링 통과분, 패스마다 셈)
+		uint32_t lodFadeItems = 0;       // 그중 경계 구간이라 가까운 메시와 함께 디더로 그린 먼 항목 수 (가까운 쪽도 같은 수만큼 더 그림)
 		uint32_t drawItems = 0;          // 이번 프레임 드로우 목록 크기 (서브메시 단위, 컬링 전). draws·culled 는 미리보기 뷰와 풀스크린·파티클·UI 드로우까지 세므로 draws + culled 와 같지 않음
 		uint32_t particleEmitters = 0;   // 이번 프레임에 시뮬레이션한 이미터 수
 		uint32_t particleCapacity = 0;   // 그 이미터들의 버퍼 원소 합 (용량. 그리는 쿼드는 간접 드로우라 생존 수만큼)
@@ -365,6 +373,17 @@ private:
 		uint32_t indexCount = 0;
 		Format indexFormat = Format::R32_UINT;   // 정점 65,536개 미만이면 R16_UINT
 		VertexFormat vertexFormat = VertexFormat::PositionColorNormalTexcoordTangent;
+		// 메시 LOD: BuildDrawList 가 프레임 처음에 씬의 MeshLod 를 여기 적어 둠 (lodStamp == m_lodStamp 일 때만 유효).
+		// 오브젝트마다 연결 표를 찾지 않고 이미 구한 GpuMesh 에서 바로 읽으려고.
+		// 거리는 카메라 ↔ 오브젝트 경계 구 중심. [lodStart, lodEnd) 가 크로스페이드 구간 (끄면 둘 다 farDistance), 바로 바꿀 때의 기준은 lodSwitchSq.
+		const Mesh* lodFarMesh = nullptr;
+		const GpuMesh* lodFarGpu = nullptr;
+		float lodStartSq = 0.0f;
+		float lodEndSq = 0.0f;
+		float lodSwitchSq = 0.0f;
+		float lodStart = 0.0f;
+		float lodInvBand = 0.0f;
+		uint64_t lodStamp = 0;
 	};
 
 	// Material = 상수버퍼 + ResourceSet(b3, t0, t1, s0). PSO는 Desc가 캐시 키이므로 여기 저장하지
@@ -451,6 +470,14 @@ private:
 		// 생길 때 GetPipelineFor(…, instanced) 로 얻으므로 키에 필요한 미러 여부를 들고 다님.
 		bool instanceable = false;
 		bool mirrored = false;
+		// 메시 LOD (m_drawList 의 항목만): lod 면 거리 기준은 gpuMesh 의 lod* 칸이고, 이 오브젝트의 먼 메시 항목은 m_farItems 의
+		// [farFirst, farFirst + farCount). 서브메시가 여럿인 오브젝트는 먼 항목을 한 번만 내도록 첫 항목에만 lodLead.
+		uint32_t farFirst = 0;
+		uint16_t farCount = 0;
+		bool lod = false;
+		bool lodLead = false;
+		bool lodFade = false;   // 경계 구간에서 크로스페이드할 수 있음 (이 오브젝트의 가까운·먼 항목이 모두 배치에 들 수 있음)
+		uint8_t lodFarPasses = 0;   // 먼 항목이 들어가는 패스 비트 (1 = G-buffer, 2 = 포워드·블렌딩). 몫이 없는 패스는 거리를 보지 않음
 	};
 	// 인스턴싱의 배치 하나: 보이는 항목 목록(m_visibleScratch)의 [first, first + count). count 가 1 이면 일반 드로우,
 	// 2 이상이면 인스턴스 스트림의 [streamStart, streamStart + count) 에 오브젝트 번호가 있음.
@@ -459,6 +486,7 @@ private:
 		uint32_t first = 0;
 		uint32_t count = 1;
 		uint32_t streamStart = 0;
+		bool fade = false;   // 메시 LOD 크로스페이드 배치 — 개수가 1 이어도 스트림으로 그림 (진행도가 스트림 번호의 위 비트에 있음)
 	};
 
 	// 뷰 하나(메인 씬 뷰, 카메라 미리보기)가 그리는 데 필요한 텍스처 묶음. 메인과 미리보기가 같은 함수로
@@ -524,6 +552,9 @@ private:
 		Shader_ShadowAlphaInstancedVS,
 		Shader_InstanceCullResetCS,      // GPU 컬링 (4단계, Shaders/InstanceCull.hlsli)
 		Shader_InstanceCullCS,
+		Shader_BasicLodFadeVS,           // 메시 LOD 크로스페이드 (docs/plan/foliage-billboard-lod-plan.html 2단계, Shaders/LodFade.hlsli)
+		Shader_BasicLodFadePS,
+		Shader_GBufferLodFadePS,
 		Shader_Count
 	};
 	enum LayoutId : uint32_t
@@ -590,6 +621,8 @@ private:
 		Pass_GBufferInstanced,        // BasicInstancedVS + GBufferPS
 		Pass_ShadowInstanced,         // ShadowInstancedVS (PS 없음)
 		Pass_ShadowAlphaInstanced,    // ShadowAlphaInstancedVS + ShadowAlphaPS
+		Pass_MainLodFade,             // 메시 LOD 크로스페이드: BasicLodFadeVS + BasicLodFadePS (인스턴스 변형과 같은 셋·정점 레이아웃)
+		Pass_GBufferLodFade,          // BasicLodFadeVS + GBufferLodFadePS
 		Pass_Count
 	};
 	// 셋 인덱스 = 그 패스의 PipelineStateDesc::bindingLayouts 인덱스 (CommandList::SetResourceSet 의 첫 인자).
@@ -679,7 +712,8 @@ private:
 	// PrepareInstanceRuns: 패스(뷰)마다 보이는 항목 목록을 배치로 나누고 스트림을 올린 뒤 슬롯 1 에 꽂음.
 	void UploadInstanceData();
 	ResourceSetHandle CreateObjectSet(BufferHandle instances);   // Layout_Object { b1, b7, b13, b9, t21 }
-	void PrepareInstanceRuns(RHI::CommandList& cmd);
+	// withFade: m_visibleFade(같은 길이)의 값을 스트림 번호 위 비트에 실음 — 0 이 아닌 항목은 크로스페이드 배치 (DrawItems 만).
+	void PrepareInstanceRuns(RHI::CommandList& cmd, bool withFade = false);
 	static bool SameInstanceKey(const DrawItem& a, const DrawItem& b)
 	{
 		return a.instanceable && b.instanceable && a.pipeline == b.pipeline && a.gpuMaterial == b.gpuMaterial && a.gpuMesh == b.gpuMesh &&
@@ -728,7 +762,7 @@ private:
 	void DestroyGBuffer(ViewTarget& view);
 	// 디퍼드 씬 패스: G-buffer 패스 → (SSAO) → 라이팅 패스 → 포워드 패스. RenderScenePass 가 디퍼드일 때 부름.
 	void RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, ViewTarget& view, const Camera& camera, const char* debugName, uint32_t viewIndex);
-	PipelineHandle GetGBufferPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean = false, bool instanced = false);
+	PipelineHandle GetGBufferPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean = false, bool instanced = false, bool lodFade = false);
 	PipelineHandle GetDeferredLightPipeline();
 
 	// ---- 3a·3b: 조명 컬링·그림자 우선순위·클러스터 (RendererClusters.cpp) ----
@@ -1003,7 +1037,8 @@ private:
 	// PSO 핸들은 "Desc 를 가르는 몇 비트"를 키로 여기서 한 번 더 캐시함 — 드로우마다 Desc 전체를 복사·해시해
 	// Device 캐시를 찾지 않음. 셰이더 핫리로드(BuildPassDescs)가 비움.
 	// ocean: Gerstner 바다 드로우 (Pass_Ocean·Pass_GBufferOcean 에서 시작, 키 비트 12). 스킨 정점 포맷이면 무시함.
-	PipelineHandle GetPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored = false, bool ocean = false, bool instanced = false);
+	// lodFade: 메시 LOD 크로스페이드 변형 (인스턴스 변형에만, 키 비트 14).
+	PipelineHandle GetPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored = false, bool ocean = false, bool instanced = false, bool lodFade = false);
 	// alphaTest: 알파 테스트 변형 (Pass_ShadowAlpha·Pass_ShadowAlphaSkin, 키 비트 10). 컷아웃 재질이나 디졸브 중인 오브젝트.
 	// noBias: 깊이 바이어스 없는 변형 (키 비트 11) — 비 차폐 맵. 그림자의 기울기 바이어스는 위에서 본 경사 지붕을 수십 cm 아래로 밀어냄.
 	PipelineHandle GetShadowPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored = false, bool alphaTest = false, bool noBias = false, bool instanced = false);
@@ -1294,12 +1329,28 @@ private:
 	std::unordered_map<const Mesh*, GpuMesh> m_gpuMeshes;
 	std::unordered_map<const Material*, GpuMaterial> m_gpuMaterials;
 	std::vector<DrawItem> m_drawList;
+	// 메시 LOD: 연결된 메시를 쓰는 오브젝트의 먼 메시 항목 (m_drawList 와 같은 순서로 정렬). 카메라 뷰의 DrawItems 만 봄 —
+	// 그림자·비 차폐·외곽선·GPU 컬링·통계는 m_drawList 만 보므로 이 기능과 무관함.
+	std::vector<DrawItem> m_farItems;
+	uint64_t m_lodStamp = 0;   // BuildDrawList 마다 1 증가 (GpuMesh::lodStamp)
 	std::vector<const DrawItem*> m_blendedScratch;   // DrawItems 가 뷰마다 거리순으로 다시 정렬하는 블렌딩 항목 (재사용 버퍼)
 	std::vector<const DrawItem*> m_visibleScratch;   // 패스(뷰)마다 컬링을 통과한 불투명 항목 (정렬 순서 유지). 인스턴싱 배치의 입력
 	// 인스턴싱 (3단계)
 	std::vector<InstanceRun> m_instanceRuns;         // PrepareInstanceRuns 의 결과 (m_visibleScratch 를 나눈 것)
 	std::vector<InstanceData> m_instanceData;        // t21 에 올릴 행렬 (m_objects 순서)
 	std::vector<uint32_t> m_instanceStreamData;      // 이번 패스의 인스턴스 스트림 (배치마다 오브젝트 번호)
+	// 메시 LOD (DrawItems). 보이는 목록을 가까운 항목 · 먼 항목 · 경계의 가까운 항목 · 경계의 먼 항목 순으로 이어 붙임 — 같은 키가
+	// 붙어 있어야 배치가 끊기지 않고, 크로스페이드 배치는 다른 PSO 라 섞이면 안 됨. m_visibleFade 는 m_visibleScratch 와 같은 길이의
+	// 크로스페이드 비트 (LodFade.hlsli, 0 = 없음).
+	struct FadeEntry
+	{
+		const DrawItem* item;
+		uint32_t bits;
+	};
+	std::vector<const DrawItem*> m_lodFarScratch;
+	std::vector<FadeEntry> m_lodFadeNearScratch;
+	std::vector<FadeEntry> m_lodFadeFarScratch;
+	std::vector<uint32_t> m_visibleFade;
 	BufferHandle m_instanceBuffer;                   // t21 StructuredBuffer<InstanceData>, Dynamic. 오브젝트 셋에 꽂힘 — 키우면 셋도 다시 만듦
 	uint32_t m_instanceCapacity = 0;
 	BufferHandle m_instanceStream;                   // 슬롯 1 정점 버퍼 (uint, Dynamic). 패스마다 통째로 다시 올림

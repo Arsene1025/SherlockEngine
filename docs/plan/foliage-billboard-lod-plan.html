@@ -99,6 +99,20 @@ svg text { fill: var(--ink); font: 13px -apple-system, "Segoe UI", "Malgun Gothi
 </header>
 
 <section id="overview">
+<div class="box ok" id="impl-changes"><p><b>구현하면서 바뀐 점 (2026-12-02).</b> 1·2단계를 구현했고, 아래 내용이 본문보다 앞섭니다. 본문은 계획 당시 그대로 둡니다. 전후 측정과 화면 비교는 <a href="../report/foliage-lod-before-after.html">보고서 · 먼 풀 카드 LOD 비포/애프터</a>에 있습니다.</p>
+<ul>
+<li><b>연결은 <code>MeshSource</code> 가 아니라 씬의 <code>MeshLod</code> 목록.</b> 모델 메시는 <code>Scene::FindModelMesh</code> 로 중복을 합쳐 씬 안에서 공유되므로, 메시 항목 번호가 아니라 메시 포인터 쌍으로 들고 있습니다(<code>Scene::SetMeshLod</code>·<code>GetMeshLods</code>). 씬 파일 키는 계획대로 <code>farMesh</code>·<code>farDistance</code> 이고 <code>farFadeBand</code>(기본 2 m)를 더했습니다. 프리팹 파일에는 쓰지 않습니다(같은 모델 메시를 쓰면 씬의 연결을 그대로 따름).</li>
+<li><b>오브젝트마다 표를 찾지 않음.</b> <code>BuildDrawList</code> 가 프레임 처음에 연결(메시 종류 수만큼)을 가까운 메시의 <code>GpuMesh</code> 에 적어 두고(<code>lodStamp</code>), 오브젝트 루프는 이미 구한 <code>GpuMesh</code> 에서 바로 읽습니다.</li>
+<li><b><code>m_farItems</code> 는 정렬하지 않음.</b> 처음에는 계획대로 <code>m_drawList</code> 와 같은 비교 함수로 정렬했는데, 그 정렬만 풀 씬에서 약 0.13 ms 였습니다(측정 4회). 이제 가까운 항목이 오브젝트의 먼 항목 구간(<code>farFirst</code>·<code>farCount</code>)을 들고 있고, <code>DrawItems</code> 가 정렬된 <code>m_drawList</code> 순서대로 먼 항목을 내므로 같은 카드가 저절로 붙습니다. 서브메시가 여럿인 오브젝트는 첫 항목(<code>lodLead</code>)만 냅니다. 다만 <code>BuildDrawList</code> 증가분은 약 0.03 ms 만 줄었고, 이 루프가 디퍼드의 두 패스에서 돌아 생긴 비용은 <code>DrawItem::lodFarPasses</code>(먼 항목이 들어가는 패스 비트)로 막았습니다(<a href="../report/foliage-lod-before-after.html">보고서</a> 8절).</li>
+<li><b>거리 기준은 컬링 카메라.</b> 컬링 고정(<code>ObjectCullCamera</code>) 중에는 LOD 도 고정됩니다. 거리는 계획대로 경계 구 중심까지입니다.</li>
+<li><b>카드는 판 2장 × 앞·뒷면 = 덤불당 8 삼각형.</b> 노멀을 판에 수직으로 두면 카드가 메시보다 어두웠습니다(풀 메시 노멀은 평균 y 0.2~0.5 로 위를 봄). 양면 재질의 PS 는 뒷면 노멀을 뒤집으므로 판 하나의 노멀을 위로 기울이면 뒷면에서 아래를 봅니다. 그래서 앞면 판과 뒷면 판(감기 반대)을 1 mm 띄워 두고 각각 위로 기울였습니다(<code>TILT</code> 0.4). 판 폭은 덤불 폭 × 0.7. 두 값은 기본 카메라에서 먼 풀 띠의 평균 색이 메시와 맞도록 골랐습니다.</li>
+<li><b>그림은 늘이거나 누름.</b> 다섯 장이 모두 덤불 메시보다 가로로 길어서, 덤불 여덟 종 중 일곱 종이 가장 좁은 그림(아래 줄 왼쪽)에 짝지어지고 키 큰 풀은 가로로 약 3 배 눌립니다. 판 비로 가운데를 잘라 쓰는 방식도 시험했지만 빽빽한 가운데만 남아 더 진해져서 쓰지 않았습니다.</li>
+<li><b>크로스페이드 진행도는 CPU 가 계산해 인스턴스 스트림에 실음.</b> b1 은 256 B 가 꽉 차 있어 칸이 없고, VS 가 거리를 다시 재면 CPU 의 구간 판정과 어긋날 수 있습니다. 스트림 번호의 아래 23 비트 = 오브젝트, 비트 23 = 나타나는 쪽, 위 8 비트 = 진행도 × 255 (<code>Shaders/LodFade.hlsli</code>). 그래서 크로스페이드는 배치로만 그려지고(하나뿐이어도 스트림 사용), 오브젝트의 가까운·먼 항목이 모두 배치에 들 수 있을 때만 합니다(<code>DrawItem::lodFade</code>). 강조·디졸브·블렌딩이 걸린 오브젝트와 인스턴싱을 끈 경우는 <code>farDistance</code> 에서 바로 바꿉니다.</li>
+<li><b>구간은 <code>farDistance</code> 를 가운데로.</b> [<code>farDistance</code> − 띠/2, <code>farDistance</code> + 띠/2) — 크로스페이드를 꺼도(<code>--lod-fade=0</code>) 평균 전환 거리가 같습니다. 셰이더 변형은 VS 하나(<code>BasicLodFadeVertexShader</code>)와 PS 둘(<code>BasicLodFadePixelShader</code>·<code>GBufferLodFadePixelShader</code>), 패스 <code>Pass_MainLodFade</code>·<code>Pass_GBufferLodFade</code>, 메인·G-buffer PSO 키 비트 14.</li>
+<li><b>통계·플래그 이름.</b> <code>farDraws</code> 대신 <code>Renderer::Stats::lodFarItems</code>·<code>lodFadeItems</code>(에디터 "lod far N items (M fading)", 자동 검증 로그 <code>lodFar=</code>·<code>lodFade=</code>·<code>triangles=</code>). 플래그는 <code>--mesh-lod</code>·<code>--lod-fade</code>, 에디터 Render Settings 의 "Mesh LOD"·"LOD fade".</li>
+<li><b>하지 않은 것:</b> 3단계 전부(GPU 컬링 경로, 메시별로 구운 카드, 알파 밉 보정, 카드 그림자), 에디터에서 연결을 편집하는 UI(씬 파일·생성기로만 설정).</li>
+</ul>
+</div>
 <h2>0. 한눈에 보기</h2>
 <h3>목표와 범위</h3>
 <ul>

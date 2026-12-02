@@ -12,6 +12,8 @@
 #     풀 약 1 천만 삼각형을 단마다 다시 그려 그림자 패스가 GPU 시간의 대부분이 됨 (Release D3D12 측정 12 ms → 끄면 약 2 ms).
 #     돌은 일반 인스턴스 그림자. 풀 그림자 비교: GRASS_SHADOWS = True 로 다시 생성.
 #     배치 비교: --instancing=0/1, --gpu-culling=1 --verify-gpu-culling=1.
+#     먼 풀 카드 (docs/plan/foliage-billboard-lod-plan.html): GRASS_CARDS 면 풀 메시 항목마다 farMesh(같은 종류의 카드 메시,
+#     Models/GrassCards01 — make_grass_cards.py 로 먼저 생성)·farDistance(GRASS_CARD_DISTANCE m)를 씀. 비교: --mesh-lod=0/1.
 #
 # 배치는 시드 고정 난수라 다시 실행해도 같은 씬이 나옴.
 # 실행: python make_foliage_test_scene.py  (이 파일 기준으로 ../../Assets/Scenes 에 씀)
@@ -34,6 +36,10 @@ GRASS_TRIES = 16000   # 후보 수. 밀도 맵으로 걸러 약 1만 개
 ROCK_COUNT = 150
 SEED = 20261202
 GRASS_SHADOWS = False   # 풀이 그림자를 드리울지 (재질 castShadows)
+GRASS_CARDS = True      # 먼 풀을 카드로 (메시 LOD)
+GRASS_CARD_DISTANCE = 15.0
+CARD_PATH = "Models\\GrassCards01\\grass_cards.gltf"
+CARD_NAMES = ["tall_a", "tall_b", "tall_c", "small_a", "small_b", "mid_a", "mid_b", "mid_c"]   # make_grass_cards.py 의 메시 순서
 
 
 def load(name):
@@ -113,6 +119,13 @@ def make():
     for i in rock_pick:
         rock_mesh_slot[i] = len(meshes)
         meshes.append({"meshIndex": i, "path": ROCK_PATH, "type": "model"})
+    if GRASS_CARDS:
+        # 카드 메시는 돌 뒤에 붙임 (앞 항목 번호가 바뀌지 않게). 풀 항목이 같은 종류의 카드를 가리킴.
+        for i in grass_pick:
+            name = grass_meshes[i][0][len("grass_medium_01_"):-len("_LOD0")]
+            meshes[grass_mesh_slot[i]]["farMesh"] = len(meshes)
+            meshes[grass_mesh_slot[i]]["farDistance"] = GRASS_CARD_DISTANCE
+            meshes.append({"meshIndex": CARD_NAMES.index(name), "path": CARD_PATH, "type": "model"})
     scene["meshes"] = meshes
 
     # 재질: 텍스처 이름은 모델 이미지 이름 규칙 "모델이름/번호 uri" (GltfImporter 의 ImageName)

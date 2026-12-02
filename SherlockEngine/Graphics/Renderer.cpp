@@ -103,6 +103,10 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	// GPU 컬링 (4단계, Shaders/InstanceCull.hlsli)
 	{ L"InstanceCullResetComputeShader.hlsl", "CS_InstanceCullReset", ShaderStage::Compute, "InstanceCullResetCS" },   // 배치마다 간접 인자 초기화
 	{ L"InstanceCullComputeShader.hlsl", "CS_InstanceCull", ShaderStage::Compute, "InstanceCullCS" },                  // 후보마다 절두체 검사 → 스트림·InstanceCount
+	// 메시 LOD 크로스페이드 (docs/plan/foliage-billboard-lod-plan.html 2단계, Shaders/LodFade.hlsli): 인스턴스 VS·메인/G-buffer PS 에 LOD_FADE
+	{ L"BasicLodFadeVertexShader.hlsl", "VS_Main", ShaderStage::Vertex, "BasicLodFadeVS" },
+	{ L"BasicLodFadePixelShader.hlsl", "PS_Main", ShaderStage::Pixel, "BasicLodFadePS" },
+	{ L"GBufferLodFadePixelShader.hlsl", "PS_GBuffer", ShaderStage::Pixel, "GBufferLodFadePS" },
 };
 
 struct Renderer::PassInfo
@@ -147,6 +151,9 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
 	{ "GBufferInstanced", Shader_BasicInstancedVS, Shader_GBufferPS, { Layout_Frame, Layout_Object, Layout_Material }, 3 },
 	{ "ShadowInstanced", Shader_ShadowInstancedVS, Shader_Count, { Layout_Frame, Layout_Object }, 2 },
 	{ "ShadowAlphaInstanced", Shader_ShadowAlphaInstancedVS, Shader_ShadowAlphaPS, { Layout_Frame, Layout_Object, Layout_Material }, 3 },
+	// 메시 LOD 크로스페이드: 셋은 인스턴스 패스와 같음
+	{ "MainLodFade", Shader_BasicLodFadeVS, Shader_BasicLodFadePS, { Layout_Frame, Layout_Object, Layout_Material }, 3 },
+	{ "GBufferLodFade", Shader_BasicLodFadeVS, Shader_GBufferLodFadePS, { Layout_Frame, Layout_Object, Layout_Material }, 3 },
 };
 
 struct Renderer::ComputePassInfo
@@ -1794,7 +1801,35 @@ bool Renderer::UploadLights(const Scene& scene)
 void Renderer::BuildDrawList(const Scene& scene)
 {
 	m_drawList.clear();
+	m_farItems.clear();
 	m_objects.clear();
+
+	// 메시 LOD (docs/plan/foliage-billboard-lod-plan.html): 씬의 연결(메시 종류 수만큼)을 가까운 메시의 GpuMesh 에 적어 둠. 아래 오브젝트
+	// 루프는 이미 구한 GpuMesh 의 lodStamp 하나만 비교함. 스키닝 메시는 잇지 않음 (팔레트·경계가 오브젝트마다라 단순한 메시 교체가 아님).
+	++m_lodStamp;
+	if (m_settings.meshLod)
+	{
+		for (const MeshLod& lod : scene.GetMeshLods())
+		{
+			if (lod.nearMesh == nullptr || lod.farMesh == nullptr || !lod.nearMesh->IsValid() || !lod.farMesh->IsValid()) continue;
+			if (lod.nearMesh->IsSkinned() || lod.farMesh->IsSkinned()) continue;
+			const GpuMesh* farGpu = GetOrCreateGpuMesh(*lod.farMesh);
+			if (farGpu == nullptr || GetOrCreateGpuMesh(*lod.nearMesh) == nullptr) continue;
+			GpuMesh& nearGpu = m_gpuMeshes.find(lod.nearMesh)->second;   // unordered_map 의 원소 주소는 삽입해도 바뀌지 않음
+			nearGpu.lodFarMesh = lod.farMesh;
+			nearGpu.lodFarGpu = farGpu;
+			// 크로스페이드 구간 [distance − 띠/2, distance + 띠/2). 끄거나 띠가 0 이면 구간이 비어 distance 에서 바로 바뀜.
+			const float half = m_settings.lodFade ? (std::min)(lod.fadeBand * 0.5f, lod.distance) : 0.0f;
+			const float start = lod.distance - half;
+			const float end = lod.distance + half;
+			nearGpu.lodStart = start;
+			nearGpu.lodStartSq = start * start;
+			nearGpu.lodEndSq = end * end;
+			nearGpu.lodSwitchSq = lod.distance * lod.distance;
+			nearGpu.lodInvBand = end > start ? 1.0f / (end - start) : 0.0f;
+			nearGpu.lodStamp = m_lodStamp;
+		}
+	}
 
 	// 속도 버퍼: 오브젝트 표는 한 벌에 이번 값을 덮어쓰며 지난 값을 받아 감 (MotionTable). 팔레트는 두 벌을 맞바꾸고 이번 벌만 비움.
 	m_motionCurrent ^= 1u;
@@ -1905,21 +1940,13 @@ void Renderer::BuildDrawList(const Scene& scene)
 		// 오브젝트마다 한 번만 판정.
 		const bool mirrored = XMVectorGetX(XMMatrixDeterminant(world)) < 0.0f;
 
-		// 서브메시마다 DrawItem 하나. 재질은 슬롯 → 오브젝트 기본 → Renderer 기본 순으로 고름.
-		for (const Submesh& submesh : mesh->GetSubmeshes())
+		// 서브메시 하나의 DrawItem 을 채움 (메시·범위는 호출자가). PSO·재질을 못 만들면 false.
+		const auto fillItem = [&](DrawItem& item, const Material* material, const Mesh* source) -> bool
 		{
-			if (submesh.indexCount == 0) continue;
-			const Material* material = object.GetMaterialForSlot(submesh.materialSlot);
-			if (material == nullptr)
-			{
-				material = &m_defaultMaterial;
-			}
-
-			DrawItem item;
-			item.pipeline = GetPipelineFor(*material, mesh->GetVertexFormat(), mirrored, ocean);
-			if (!item.pipeline.IsValid()) continue;
+			item.pipeline = GetPipelineFor(*material, source->GetVertexFormat(), mirrored, ocean);
+			if (!item.pipeline.IsValid()) return false;
 			item.gpuMaterial = GetOrCreateGpuMaterial(*material, &scene);
-			if (item.gpuMaterial == nullptr) continue;
+			if (item.gpuMaterial == nullptr) return false;
 			// 감마 검증 카드처럼 조명을 받지 않는 물체는 그림자도 만들지 않음 (빈 핸들 = 그림자 패스에서 건너뜀).
 			// 블렌딩 재질(유리·반투명)도 그림자를 만들지 않음: 그림자 맵은 불투명한 차폐만 담고, 반투명은 알파가 없어 통째로 가림.
 			item.blended = IsBlended(*material);
@@ -1927,31 +1954,115 @@ void Renderer::BuildDrawList(const Scene& scene)
 			// 컷아웃 재질과 디졸브 중인 오브젝트는 알파 테스트 그림자 (PS 가 같은 알파·노이즈로 구멍을 냄). 나머지는 PS 없는 빠른 경로.
 			item.shadowAlpha = material->alphaCutoff > 0.0f || dissolving;
 			// 재질의 castShadows 를 끈 물체(빽빽한 풀 등)도 그림자를 만들지 않음. 비 차폐 맵도 이 핸들을 따르므로 비를 가리지 않음.
-			item.shadowPipeline = (material->unlit || !material->castShadows || item.blended || ocean) ? PipelineHandle{} : GetShadowPipelineFor(*material, mesh->GetVertexFormat(), mirrored, item.shadowAlpha);
+			item.shadowPipeline = (material->unlit || !material->castShadows || item.blended || ocean) ? PipelineHandle{} : GetShadowPipelineFor(*material, source->GetVertexFormat(), mirrored, item.shadowAlpha);
 			// 비 차폐 맵: 그림자를 만드는 항목과 같은 것 (바이어스 없는 변형). 비가 없는 프레임에는 만들지 않음 (PSO 생성을 늘리지 않게).
 			if (m_frameRain.active && item.shadowPipeline.IsValid())
 			{
-				item.occluderPipeline = GetShadowPipelineFor(*material, mesh->GetVertexFormat(), mirrored, item.shadowAlpha, true);
+				item.occluderPipeline = GetShadowPipelineFor(*material, source->GetVertexFormat(), mirrored, item.shadowAlpha, true);
 			}
 			// 디퍼드 (2단계): G-buffer 에 담을 수 있는 재질이면 G-buffer PSO 도 만들어 둠. 디퍼드를 꺼도 만들어 두는 이유: 토글할 때
 			// 드로우 목록을 다시 만들지 않으려고 (PSO 는 캐시라 한 번만 생성). 실패하면 포워드로 그림.
 			item.deferred = CanUseDeferred(*material);
 			if (item.deferred)
 			{
-				item.gbufferPipeline = GetGBufferPipelineFor(*material, mesh->GetVertexFormat(), mirrored, ocean);
+				item.gbufferPipeline = GetGBufferPipelineFor(*material, source->GetVertexFormat(), mirrored, ocean);
 				item.deferred = item.gbufferPipeline.IsValid();
 			}
 			item.material = material;
-			item.mesh = mesh;
-			item.gpuMesh = gpuMesh;
 			item.object = objectIndex;
-			item.indexStart = submesh.indexStart;
-			item.indexCount = submesh.indexCount;
 			// 인스턴싱 (3단계): 배치에 넣을 수 있는 항목. 블렌딩(먼 것부터 하나씩), 스키닝(팔레트가 오브젝트마다), 바다(파도 VS)는 빼고,
 			// 강조·디졸브가 걸린 오브젝트도 뺌 — 배치는 PS 가 읽는 b1 강조 칸을 첫 오브젝트 값 하나로 그리므로 모두 0 이어야 함.
 			item.mirrored = mirrored;
 			item.instanceable = !item.blended && !data.skinned && !ocean && highlight == nullptr && dissolve == nullptr;
+			return true;
+		};
+		const auto materialFor = [&](const Submesh& submesh)
+		{
+			const Material* material = object.GetMaterialForSlot(submesh.materialSlot);
+			return material != nullptr ? material : &m_defaultMaterial;
+		};
+
+		// 서브메시마다 DrawItem 하나. 재질은 슬롯 → 오브젝트 기본 → Renderer 기본 순으로 고름.
+		const size_t nearFirst = m_drawList.size();
+		for (const Submesh& submesh : mesh->GetSubmeshes())
+		{
+			if (submesh.indexCount == 0) continue;
+			DrawItem item;
+			if (!fillItem(item, materialFor(submesh), mesh)) continue;
+			item.mesh = mesh;
+			item.gpuMesh = gpuMesh;
+			item.indexStart = submesh.indexStart;
+			item.indexCount = submesh.indexCount;
 			m_drawList.push_back(item);
+		}
+
+		// 메시 LOD: 먼 메시의 항목을 m_farItems 에 따로 만들어 둠 (어느 쪽을 그릴지는 뷰마다 DrawItems 가 거리로 고름). m_farItems 는 정렬하지
+		// 않음 — DrawItems 가 정렬된 m_drawList 순서대로 오브젝트의 먼 항목을 내므로 같은 먼 메시가 저절로 붙음 (정렬하면 풀 씬 약 0.13 ms). 바다는 빼고 (파도 VS),
+		// 스키닝 메시는 위에서 잇지 않음. 같은 재질의 가까운 항목이 있으면 PSO·GPU 재질을 그대로 복사함 (정점 형식이 같으면 같은 PSO).
+		const size_t nearEnd = m_drawList.size();
+		if (gpuMesh->lodStamp == m_lodStamp && !ocean && nearEnd > nearFirst)
+		{
+			const Mesh* farMesh = gpuMesh->lodFarMesh;
+			const size_t farFirst = m_farItems.size();
+			for (const Submesh& submesh : farMesh->GetSubmeshes())
+			{
+				if (submesh.indexCount == 0) continue;
+				const Material* material = materialFor(submesh);
+				DrawItem item;
+				const DrawItem* same = nullptr;
+				for (size_t k = nearFirst; k < nearEnd && farMesh->GetVertexFormat() == mesh->GetVertexFormat(); ++k)
+				{
+					if (m_drawList[k].material == material)
+					{
+						same = &m_drawList[k];
+						break;
+					}
+				}
+				if (same != nullptr)
+				{
+					item = *same;
+				}
+				else if (!fillItem(item, material, farMesh))
+				{
+					continue;
+				}
+				item.mesh = farMesh;
+				item.gpuMesh = gpuMesh->lodFarGpu;
+				item.indexStart = submesh.indexStart;
+				item.indexCount = submesh.indexCount;
+				item.lod = item.lodLead = false;
+				m_farItems.push_back(item);
+			}
+			// 먼 항목이 하나라도 생겼을 때만 가까운 항목에 LOD 를 표시함 (아니면 멀리서 아무것도 안 그려짐). 먼 항목은 첫 항목만 냄.
+			// 크로스페이드는 양쪽 항목이 모두 배치에 들 수 있을 때만 (스트림으로 진행도를 넘기므로). 오브젝트 단위로 정해 모든 항목이 같은 결정을 함.
+			const size_t farCount = m_farItems.size() - farFirst;
+			bool fadeOk = objectIndex < (1u << 23);   // 스트림 번호의 아래 23 비트
+			for (size_t k = nearFirst; k < nearEnd; ++k)
+			{
+				fadeOk = fadeOk && m_drawList[k].instanceable;
+			}
+			uint8_t farPasses = 0;   // 먼 항목이 들어가는 패스: 1 = G-buffer (deferred 불투명), 2 = 나머지 (포워드·블렌딩)
+			for (size_t k = farFirst; k < m_farItems.size(); ++k)
+			{
+				fadeOk = fadeOk && m_farItems[k].instanceable;
+				farPasses |= (m_farItems[k].deferred && !m_farItems[k].blended) ? 1 : 2;
+			}
+			if (farCount > 0 && farCount <= 0xFFFF)
+			{
+				for (size_t k = nearFirst; k < nearEnd; ++k)
+				{
+					m_drawList[k].lodFade = fadeOk;
+					m_drawList[k].lodFarPasses = farPasses;
+					m_drawList[k].lod = true;
+					m_drawList[k].lodLead = k == nearFirst;
+					m_drawList[k].farFirst = static_cast<uint32_t>(farFirst);
+					m_drawList[k].farCount = static_cast<uint16_t>(farCount);
+				}
+			}
+			else
+			{
+				m_farItems.resize(farFirst);
+			}
 		}
 	};
 
@@ -2008,7 +2119,7 @@ void Renderer::BuildDrawList(const Scene& scene)
 	m_motionTable.EndFrame();   // 지운 오브젝트의 낡은 항목이 많이 쌓였으면 정리
 
 	// ---- 정렬: PSO → Material → Mesh → 인덱스 범위. 같은 상태가 연속되면 바인딩을 건너뛸 수 있음 ----
-	std::sort(m_drawList.begin(), m_drawList.end(), [](const DrawItem& a, const DrawItem& b)
+	const auto drawOrder = [](const DrawItem& a, const DrawItem& b)
 	{
 		if (a.blended != b.blended) return !a.blended;   // 불투명이 앞, 블렌딩이 뒤 (블렌딩끼리의 순서는 그릴 때 거리로 다시 정함)
 		if (a.pipeline.index != b.pipeline.index) return a.pipeline.index < b.pipeline.index;
@@ -2017,7 +2128,8 @@ void Renderer::BuildDrawList(const Scene& scene)
 		if (a.indexStart != b.indexStart) return a.indexStart < b.indexStart;
 		// 인스턴싱 (3단계): 키가 같은 묶음 안에서 배치에 못 드는 항목(강조·디졸브)을 뒤로. 가운데 끼면 배치가 둘로 끊김.
 		return a.instanceable && !b.instanceable;
-	});
+	};
+	std::sort(m_drawList.begin(), m_drawList.end(), drawOrder);   // m_farItems 의 farFirst 번호는 m_farItems 안의 번호라 정렬해도 그대로
 }
 
 ResourceSetHandle Renderer::CreateObjectSet(BufferHandle instances)
@@ -2038,6 +2150,11 @@ void Renderer::UploadInstanceData()
 	if (m_settings.instancing)
 	{
 		for (const DrawItem& item : m_drawList)
+		{
+			instanceableItems += item.instanceable ? 1u : 0u;
+		}
+		// 메시 LOD: 한 패스에서 오브젝트마다 가까운 쪽이나 먼 쪽 하나만 그리지만, 먼 메시의 서브메시 수가 다를 수 있어 합으로 잡음.
+		for (const DrawItem& item : m_farItems)
 		{
 			instanceableItems += item.instanceable ? 1u : 0u;
 		}
@@ -2106,7 +2223,7 @@ void Renderer::UploadInstanceData()
 	m_device->UpdateBuffer(m_instanceBuffer, m_instanceData.data(), static_cast<uint32_t>(m_instanceData.size() * sizeof(InstanceData)));
 }
 
-void Renderer::PrepareInstanceRuns(RHI::CommandList& cmd)
+void Renderer::PrepareInstanceRuns(RHI::CommandList& cmd, bool withFade)
 {
 	// 보이는 항목 목록(정렬 순서 그대로)에서 같은 키(PSO·재질·메시·범위)가 이어지는 구간을 배치로 묶음. BuildDrawList 의 정렬 키가 이
 	// 순서라 같은 키는 붙어 있음. 2 개 이상이면 그 오브젝트 번호를 스트림에 모아 둠. 스트림은 패스마다 통째로 올림.
@@ -2114,24 +2231,28 @@ void Renderer::PrepareInstanceRuns(RHI::CommandList& cmd)
 	m_instanceStreamData.clear();
 	const uint32_t count = static_cast<uint32_t>(m_visibleScratch.size());
 	const bool enabled = m_settings.instancing && m_objects.size() <= m_instanceCapacity;
+	// 메시 LOD 크로스페이드 (withFade): m_visibleFade 가 0 이 아닌 항목은 LOD_FADE PSO 로 그리는 배치 — 키가 같아도 크로스페이드 여부가 다르면
+	// 끊고, 하나뿐이어도 스트림으로 그림. 스트림 번호 = 오브젝트 번호 | 진행도 비트 (LodFade.hlsli).
+	const bool fadeList = withFade && m_visibleFade.size() == count;
 	for (uint32_t i = 0; i < count;)
 	{
 		const DrawItem& first = *m_visibleScratch[i];
+		const bool fade = fadeList && m_visibleFade[i] != 0;
 		uint32_t end = i + 1;
 		if (enabled && first.instanceable)
 		{
-			while (end < count && SameInstanceKey(first, *m_visibleScratch[end]))
+			while (end < count && SameInstanceKey(first, *m_visibleScratch[end]) && (!fadeList || (m_visibleFade[end] != 0) == fade))
 			{
 				++end;
 			}
 		}
 		const uint32_t runCount = end - i;
-		if (runCount >= 2 && m_instanceStreamData.size() + runCount <= m_instanceStreamCapacity)
+		if ((runCount >= 2 || (fade && enabled)) && m_instanceStreamData.size() + runCount <= m_instanceStreamCapacity)
 		{
-			m_instanceRuns.push_back(InstanceRun{ .first = i, .count = runCount, .streamStart = static_cast<uint32_t>(m_instanceStreamData.size()) });
+			m_instanceRuns.push_back(InstanceRun{ .first = i, .count = runCount, .streamStart = static_cast<uint32_t>(m_instanceStreamData.size()), .fade = fade });
 			for (uint32_t k = i; k < end; ++k)
 			{
-				m_instanceStreamData.push_back(m_visibleScratch[k]->object);
+				m_instanceStreamData.push_back(m_visibleScratch[k]->object | (fade ? m_visibleFade[k] : 0u));
 			}
 		}
 		else
@@ -2346,9 +2467,10 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 	const auto drawRun = [&](const InstanceRun& run)
 	{
 		const DrawItem& item = *m_visibleScratch[run.first];
+		// 크로스페이드 배치는 LOD_FADE 변형 (스트림 번호 위 비트의 진행도로 디더 버림). 못 만들면 아래에서 하나씩 그대로 그림 (경계에서 둘 다 보임).
 		const PipelineHandle pipeline = gbufferPass
-			? GetGBufferPipelineFor(*item.material, VertexFormat::PositionColorNormalTexcoordTangent, item.mirrored, false, true)
-			: GetPipelineFor(*item.material, VertexFormat::PositionColorNormalTexcoordTangent, item.mirrored, false, true);
+			? GetGBufferPipelineFor(*item.material, VertexFormat::PositionColorNormalTexcoordTangent, item.mirrored, false, true, run.fade)
+			: GetPipelineFor(*item.material, VertexFormat::PositionColorNormalTexcoordTangent, item.mirrored, false, true, run.fade);
 		if (!pipeline.IsValid())
 		{
 			for (uint32_t k = run.first; k < run.first + run.count; ++k)
@@ -2440,6 +2562,52 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 	m_blendedScratch.clear();
 	m_visibleScratch.clear();
 	m_cullDrawScratch.clear();
+	m_lodFarScratch.clear();
+	m_lodFadeNearScratch.clear();
+	m_lodFadeFarScratch.clear();
+	// 메시 LOD (docs/plan/foliage-billboard-lod-plan.html): 컬링 카메라에서 오브젝트 경계 구 중심까지의 거리로 고름 (컬링 고정 중에는 고정 카메라
+	// 기준). 크로스페이드 구간 [lodStart, lodEnd) 밖은 한쪽 메시만, 안은 두 메시를 진행도와 함께 따로 모았다가 아래에서 이어 붙임. 크로스페이드는
+	// 배치(인스턴스 스트림)로만 그릴 수 있어서 오브젝트가 배치에 못 들거나(lodFade 거짓) 인스턴싱이 꺼져 있으면 farDistance 에서 바로 바꿈.
+	// GPU 컬링 패스는 배치를 거리와 무관하게 그리므로 이 패스 전체에서 끔 (먼 항목까지 더하면 두 번 그림).
+	const bool lodActive = !m_farItems.empty() && !gpuCulled;
+	const bool fadeBatches = m_settings.instancing && m_objects.size() <= m_instanceCapacity;
+	const uint8_t lodPassBit = mode == DrawMode::All ? 3 : (gbufferPass ? 1 : 2);   // DrawItem::lodFarPasses 와 같은 비트
+	const XMFLOAT3 lodEye = cullCamera.GetPosition();
+	constexpr uint32_t kLodFadeInBit = 1u << 23;   // LodFade.hlsli 의 LOD_FADE_IN_BIT
+	// 오브젝트의 먼 항목을 이 패스 몫만 컬링해 모음. bits = 0 이면 먼 메시만, 아니면 크로스페이드의 나타나는 쪽.
+	const auto emitFar = [&](const DrawItem& lead, uint32_t bits)
+	{
+		int visible = -1;   // 이 패스 몫인 먼 항목이 있을 때만 컬링 (디퍼드의 포워드 패스는 풀 카드가 몫이 아니라 대개 안 함)
+		for (uint32_t k = lead.farFirst; k < lead.farFirst + lead.farCount; ++k)
+		{
+			const DrawItem& farItem = m_farItems[k];
+			const bool mine = mode == DrawMode::All || (gbufferPass ? (farItem.deferred && !farItem.blended) : (!farItem.deferred || farItem.blended));
+			if (!mine) continue;
+			if (visible < 0)
+			{
+				visible = frustum.Intersects(m_objects[lead.object].sphere) ? 1 : 0;
+			}
+			if (visible == 0)
+			{
+				++m_stats.culled;
+				continue;
+			}
+			if (farItem.blended)
+			{
+				m_blendedScratch.push_back(&farItem);
+			}
+			else if (bits != 0)
+			{
+				m_lodFadeFarScratch.push_back(FadeEntry{ &farItem, bits });
+				++m_stats.lodFadeItems;
+			}
+			else
+			{
+				m_lodFarScratch.push_back(&farItem);
+			}
+			++m_stats.lodFarItems;
+		}
+	};
 	const uint32_t drawCount = static_cast<uint32_t>(m_drawList.size());
 	for (uint32_t index = 0; index < drawCount; ++index)
 	{
@@ -2447,6 +2615,46 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 		// 이 패스가 맡은 항목만 (컬링 통계도 맡은 항목만 세어 디퍼드 프레임에서 두 번 세지 않음).
 		// G-buffer 패스 = deferred 불투명, 디퍼드의 포워드 패스 = 나머지 (deferred 아닌 불투명 + 블렌딩), All = 전부.
 		const bool mine = mode == DrawMode::All || (gbufferPass ? (item.deferred && !item.blended) : (!item.deferred || item.blended));
+		uint32_t nearFadeBits = 0;
+		if (lodActive && item.lod)
+		{
+			// 몫이 아닌 항목은 먼 항목을 내는 첫 항목(lodLead)이고 그 먼 항목 중 이 패스 몫이 있을 때만 거리를 봄 (먼 항목의 재질이 다른
+			// 서브메시 것일 수 있음). 디퍼드의 포워드 패스가 풀 1만 개의 거리를 다시 재지 않게 함 (재면 패스당 약 0.1 ms).
+			if (!mine && !(item.lodLead && (item.lodFarPasses & lodPassBit) != 0)) continue;
+			// 같은 오브젝트의 항목은 모두 같은 결정을 내림 (거리·구간·lodFade 가 같음). 먼 항목은 첫 항목(lodLead)만 냄 — 이 패스 몫이 아니어도.
+			const GpuMesh& lod = *item.gpuMesh;
+			const XMFLOAT4& s = m_objects[item.object].sphere;
+			const float dx = s.x - lodEye.x, dy = s.y - lodEye.y, dz = s.z - lodEye.z;
+			const float d2 = dx * dx + dy * dy + dz * dz;
+			bool drawFar = false;
+			bool drawNear = true;
+			uint32_t fadeLevel = 0;   // 1~254 = 크로스페이드 진행도 × 255
+			if (d2 >= lod.lodEndSq)
+			{
+				drawFar = true;
+				drawNear = false;
+			}
+			else if (d2 >= lod.lodStartSq)
+			{
+				if (fadeBatches && item.lodFade)
+				{
+					const float f = (std::sqrt(d2) - lod.lodStart) * lod.lodInvBand;
+					fadeLevel = std::clamp(static_cast<uint32_t>(f * 255.0f + 0.5f), 1u, 254u);
+					drawFar = true;
+				}
+				else
+				{
+					drawFar = d2 >= lod.lodSwitchSq;
+					drawNear = !drawFar;
+				}
+			}
+			if (drawFar && item.lodLead)
+			{
+				emitFar(item, fadeLevel != 0 ? (fadeLevel << 24) | kLodFadeInBit : 0u);
+			}
+			if (!drawNear) continue;
+			nearFadeBits = fadeLevel << 24;   // 사라지는 쪽 (비트 23 = 0). 구간 밖이면 0
+		}
 		if (!mine) continue;
 		if (gpuCulled && m_itemCullBatch[index] >= 0)
 		{
@@ -2467,16 +2675,36 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 		{
 			m_blendedScratch.push_back(&item);   // 하늘 뒤에서 따로 그림
 		}
+		else if (nearFadeBits != 0)
+		{
+			m_lodFadeNearScratch.push_back(FadeEntry{ &item, nearFadeBits });
+		}
 		else
 		{
 			m_visibleScratch.push_back(&item);
 		}
 	}
+	// 이어 붙이기: 가까운 항목 · 먼 항목 · 경계의 가까운 항목 · 경계의 먼 항목. 각 묶음 안은 m_drawList 의 정렬 순서라 같은 키가 붙어 있음.
+	// 크로스페이드 항목이 있을 때만 m_visibleFade 를 채워 PrepareInstanceRuns 가 다른 PSO 배치로 나누게 함.
+	m_visibleScratch.insert(m_visibleScratch.end(), m_lodFarScratch.begin(), m_lodFarScratch.end());
+	const bool anyFade = !m_lodFadeNearScratch.empty() || !m_lodFadeFarScratch.empty();
+	if (anyFade)
+	{
+		m_visibleFade.assign(m_visibleScratch.size(), 0u);
+		for (const std::vector<FadeEntry>* list : { &m_lodFadeNearScratch, &m_lodFadeFarScratch })
+		{
+			for (const FadeEntry& entry : *list)
+			{
+				m_visibleScratch.push_back(entry.item);
+				m_visibleFade.push_back(entry.bits);
+			}
+		}
+	}
 	// 불투명: 컬링을 통과한 것을 정렬 순서 그대로 배치로 나눠 그림 (인스턴싱을 끄면 모두 하나짜리 배치). 드로우 통계는 호출 수.
-	PrepareInstanceRuns(cmd);
+	PrepareInstanceRuns(cmd, anyFade);
 	for (const InstanceRun& run : m_instanceRuns)
 	{
-		if (run.count == 1)
+		if (run.count == 1 && !run.fade)
 		{
 			drawItem(*m_visibleScratch[run.first]);
 		}
@@ -2896,7 +3124,7 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 
 // ------------------------------------------------------------------ PSO
 
-PipelineHandle Renderer::GetPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean, bool instanced)
+PipelineHandle Renderer::GetPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean, bool instanced, bool lodFade)
 {
 	// 이 PSO 를 가르는 것은 정점 포맷·미러·채우기·컬링·블렌딩·바다 VS 여섯 가지뿐. 그 비트를 키로 핸들을 기억해 두면, 드로우마다
 	// PipelineStateDesc 전체를 복사하고 해시해 Device 캐시를 찾는 일이 없어짐.
@@ -2907,11 +3135,13 @@ PipelineHandle Renderer::GetPipelineFor(const Material& material, VertexFormat v
 	const bool oceanVs = ocean && !skinned;   // 바다 VS 는 스킨 정점을 읽지 않음
 	// 인스턴스 변형 (3단계, 비트 13): 정적 메시만. 정점 레이아웃에 슬롯 1 의 인스턴스 번호가 붙고 VS 가 행렬을 t21 에서 읽음.
 	const bool instancedVs = instanced && !skinned && !oceanVs;
-	const uint32_t key = static_cast<uint32_t>(vertexFormat) | (mirrored ? 1u << 8 : 0u) | (wireframe ? 1u << 9 : 0u) | (cullBack ? 1u << 10 : 0u) | (blended ? 1u << 11 : 0u) | (oceanVs ? 1u << 12 : 0u) | (instancedVs ? 1u << 13 : 0u);
+	// 메시 LOD 크로스페이드 변형 (비트 14): 인스턴스 변형에만 — 진행도가 인스턴스 스트림 번호에 실려 옴.
+	const bool lodFadeVs = lodFade && instancedVs;
+	const uint32_t key = static_cast<uint32_t>(vertexFormat) | (mirrored ? 1u << 8 : 0u) | (wireframe ? 1u << 9 : 0u) | (cullBack ? 1u << 10 : 0u) | (blended ? 1u << 11 : 0u) | (oceanVs ? 1u << 12 : 0u) | (instancedVs ? 1u << 13 : 0u) | (lodFadeVs ? 1u << 14 : 0u);
 	auto found = m_mainPipelines.find(key);
 	if (found != m_mainPipelines.end()) return found->second;
 
-	PipelineStateDesc desc = m_passDesc[skinned ? Pass_MainSkin : (oceanVs ? Pass_Ocean : (instancedVs ? Pass_MainInstanced : Pass_Main))];
+	PipelineStateDesc desc = m_passDesc[skinned ? Pass_MainSkin : (oceanVs ? Pass_Ocean : (lodFadeVs ? Pass_MainLodFade : (instancedVs ? Pass_MainInstanced : Pass_Main)))];
 	desc.vertexLayout = instancedVs ? kVertexLayoutPCNTTInstanced : GetVertexLayout(vertexFormat);
 	desc.rasterizer.frontCounterClockwise = mirrored ? !desc.rasterizer.frontCounterClockwise : desc.rasterizer.frontCounterClockwise;
 	desc.rasterizer.fill = wireframe ? FillMode::Wireframe : FillMode::Solid;
