@@ -35,6 +35,7 @@ struct SceneEnvironment;
 class Mesh;
 class GameObject;
 class ParticleEmitter;
+class TrailRenderer;
 class Highlight;
 class Dissolve;
 struct PostParamsConstants;   // ShaderConstants.h
@@ -97,6 +98,8 @@ struct RenderSettings
 	// 캐시 검증: 캐시를 쓸 수 있는 프레임마다 같은 프레임에 전부 다시 만든 결과와 m_objects·m_drawList·m_farItems·이미터·바다를
 	// 비트 단위로 비교해 로그 (느림). --verify-draw-list-cache=1.
 	bool verifyDrawListCache = false;
+	// 검 궤적 (docs/plan/sword-trail-plan.html): TrailRenderer 컴포넌트의 궤적을 기록하고 그림. 끄면 기록도 그리기도 하지 않음 (이 기능 전과 같은 화면). --trails=1|0.
+	bool trails = true;
 	// SSAO 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.ssao.enabled), 0 = 끔, 1 = 켬. --ssao= 실행 인자가 씀 (저장하지 않음).
 	int ssaoOverride = -1;
 	// 모션 블러 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.post.motionBlurEnabled), 0 = 끔, 1 = 켬. --motion-blur= (저장하지 않음).
@@ -189,6 +192,8 @@ public:
 		uint32_t drawItems = 0;          // 이번 프레임 드로우 목록 크기 (서브메시 단위, 컬링 전). draws·culled 는 미리보기 뷰와 풀스크린·파티클·UI 드로우까지 세므로 draws + culled 와 같지 않음
 		uint32_t particleEmitters = 0;   // 이번 프레임에 시뮬레이션한 이미터 수
 		uint32_t particleCapacity = 0;   // 그 이미터들의 버퍼 원소 합 (용량. 그리는 쿼드는 간접 드로우라 생존 수만큼)
+		uint32_t trails = 0;            // 이번 프레임에 그린 궤적 수 (단면이 둘 이상인 TrailRenderer)
+		uint32_t trailSections = 0;     // 그 궤적들의 단면 합 (보간한 뒤. 구간 = 단면 − 궤적 수)
 		uint32_t particlesSpawned = 0;   // 이번 프레임에 생성을 요청한 수 (spawnCount 합. 사망 목록이 모자라면 실제로는 덜 태어남)
 		// ---- 비 (docs/plan/rain-plan.html) ----
 		bool rainActive = false;            // 이번 프레임에 Rain 이 있음
@@ -566,6 +571,8 @@ private:
 		Shader_BasicLodFadeVS,           // 메시 LOD 크로스페이드 (docs/plan/foliage-billboard-lod-plan.html 2단계, Shaders/LodFade.hlsli)
 		Shader_BasicLodFadePS,
 		Shader_GBufferLodFadePS,
+		Shader_TrailVS,                  // 검 궤적 (docs/plan/sword-trail-plan.html, Shaders/Trail.hlsli)
+		Shader_TrailPS,
 		Shader_Count
 	};
 	enum LayoutId : uint32_t
@@ -592,6 +599,7 @@ private:
 		Layout_Rain,        // b8 비 상수 (빗줄기·튐 패스의 셋 1)
 		Layout_Outline,     // b4 외곽선 상수 (외곽선 패스의 셋 2)
 		Layout_InstanceCull,   // GPU 컬링 컴퓨트 { b0, t0, t1, u0, u1 } (4단계)
+		Layout_Trail,          // 검 궤적 { b8 궤적 상수, t21 단면 배열 } (궤적 패스의 셋 1)
 		Layout_Count
 	};
 	// 패스 = (VS, PS, 레이아웃 목록). PSO Desc 의 셰이더·bindingLayouts 가 이 표에서 나오고, 바인딩 대조도 패스
@@ -634,6 +642,7 @@ private:
 		Pass_ShadowAlphaInstanced,    // ShadowAlphaInstancedVS + ShadowAlphaPS
 		Pass_MainLodFade,             // 메시 LOD 크로스페이드: BasicLodFadeVS + BasicLodFadePS (인스턴스 변형과 같은 셋·정점 레이아웃)
 		Pass_GBufferLodFade,          // BasicLodFadeVS + GBufferLodFadePS
+		Pass_Trail,                   // TrailVS + TrailPS { 프레임, 궤적, 파티클 깊이 } — 파티클과 같은 상태 (컬링 없음, 깊이 테스트만, 프리멀티플라이드)
 		Pass_Count
 	};
 	// 셋 인덱스 = 그 패스의 PipelineStateDesc::bindingLayouts 인덱스 (CommandList::SetResourceSet 의 첫 인자).
@@ -851,6 +860,16 @@ private:
 	bool EnsureParticleSortSteps(uint32_t count);   // count (2 의 거듭제곱) 를 정렬할 단계 상수 버퍼·셋까지 만듦
 	PipelineHandle GetParticlePipeline();
 	void DestroyGpuEmitters();
+
+	// ---- 검 궤적 (RendererTrails.cpp, docs/plan/sword-trail-plan.html) ----
+	// BuildDrawList 가 TrailRenderer 를 모으고 (CollectTrail — 상태를 바꾸지 않아 캐시 검증이 두 번 불러도 같음), 업로드 구간에서
+	// UpdateTrails 가 프레임에 한 번 단면을 기록·보간해 올림. 씬 패스의 두 번째 패스 (깊이 읽기 전용) 에서 파티클 앞에 DrawTrails.
+	void CollectTrail(const GameObject& object, const DirectX::XMMATRIX& world);
+	void UpdateTrails();
+	void DrawTrails(RHI::CommandList& cmd, const ViewTarget& view);
+	PipelineHandle GetTrailPipeline();
+	void ClearTrailHistory();   // 기록만 비움 (GPU 버퍼는 둠). 씬 불러오기·재생 시작/정지·카메라 컷 (ResetTemporalHistory)
+	void DestroyTrails();
 
 	// ---- Gerstner 바다 (RendererOcean.cpp, docs/plan/ocean-gerstner-plan.html) ----
 	// BuildDrawList 가 오브젝트마다 CollectOcean 을 불러 첫 번째 바다의 파도를 이번 프레임 것으로 모음 (참 = 이 오브젝트가 바다).
@@ -1096,7 +1115,7 @@ private:
 	//   Layout_Post      b0, b4, t13, s6, t20 가중치 (모두 PS)
 	//   Layout_BlurCompute b4, t13 입력, u0 출력, t20 가중치 (모두 CS)
 	//   Layout_BlurWeights b4, u0 가중치 버퍼 (모두 CS)
-	//   나머지 (파티클·G-buffer·SSAO·시간·클러스터 비닝·UI) 는 CreateLayouts 에 적음. 모두 Layout_Count = 22 개 (Layout_Outline 은 2단계 외곽선, Layout_InstanceCull 은 4단계 GPU 컬링).
+	//   나머지 (파티클·G-buffer·SSAO·시간·클러스터 비닝·UI) 는 CreateLayouts 에 적음. 모두 Layout_Count = 23 개 (Layout_Outline 은 2단계 외곽선, Layout_InstanceCull 은 4단계 GPU 컬링).
 	BindingLayoutHandle m_layouts[Layout_Count];
 	BindingLayoutDesc m_layoutDescs[Layout_Count];
 	ResourceSetHandle m_frameSet;
@@ -1168,6 +1187,7 @@ private:
 	PipelineHandle m_skyPipeline;
 	PipelineHandle m_debugLinePipeline;
 	PipelineHandle m_particlePipeline;
+	PipelineHandle m_trailPipeline;
 	BufferHandle m_particleCollisionCB;                     // Dynamic b9 (ParticleCollisionConstants). 뷰마다의 충돌 셋이 가리킴
 	BufferHandle m_particleSortViewCB[kMaxParticleViews];   // Dynamic b10, 뷰마다 (알파 이미터가 있는 프레임에 올림)
 	struct ParticleSortStep
@@ -1216,6 +1236,43 @@ private:
 	std::vector<FrameEmitter> m_frameEmitters;   // BuildDrawList 가 채움
 	std::vector<uint64_t> m_activeEmitterKeys;   // 이번 프레임에 시뮬레이션·그리기할 키 (UpdateParticleEmitters 가 채움)
 	float m_lastParticleTime = -1.0f;
+	float m_effectDt = 0.0f;   // 이번 프레임 효과 시간 (UpdateParticleEmitters 가 구함 — 파티클·궤적이 같이 씀)
+
+	// 검 궤적. 키 = 오브젝트 ID × 16 + 그 오브젝트 안에서 몇 번째 TrailRenderer 인지 (이미터와 같은 규칙).
+	struct TrailSample   // 기록한 원본 단면 (보간 전)
+	{
+		DirectX::XMFLOAT3 a;
+		DirectX::XMFLOAT3 b;
+		double time = 0.0;          // 궤적 시계 (m_trailTime)
+		float birth = 0.0f;         // 줄무늬 좌표 (띠 안 상대 시각 + 띠 씨앗)
+		bool startsStrip = false;   // 새 띠의 첫 단면 (앞 단면과 잇지 않음)
+	};
+	struct TrailState
+	{
+		std::vector<TrailSample> samples;   // 오래된 것부터
+		bool wasEmitting = false;
+		double stripStart = 0.0;            // 지금 띠의 첫 단면 시각
+		float stripSeed = 0.0f;             // 지금 띠의 줄무늬 씨앗 (띠마다 달라 스윙마다 무늬가 다름)
+		uint32_t stripCounter = 0;
+		BufferHandle sections;              // Dynamic 구조체 버퍼 (TrailSection × capacity)
+		BufferHandle constants;             // Dynamic b8 (TrailConstants)
+		ResourceSetHandle set;              // Layout_Trail
+		uint32_t capacity = 0;
+		uint32_t sectionCount = 0;          // 이번 프레임에 올린 단면 수
+		uint64_t lastSeenFrame = 0;
+	};
+	struct FrameTrail
+	{
+		uint64_t key = 0;
+		const TrailRenderer* trail = nullptr;   // 이번 프레임 동안만 유효 (씬이 소유)
+		DirectX::XMFLOAT3 a = {};               // 칼날 밑동·끝 (월드)
+		DirectX::XMFLOAT3 b = {};
+	};
+	std::unordered_map<uint64_t, TrailState> m_trails;
+	std::vector<FrameTrail> m_frameTrails;        // BuildDrawList 가 채움
+	std::vector<uint64_t> m_activeTrailKeys;      // 이번 프레임에 그릴 궤적 (UpdateTrails 가 채움)
+	std::vector<TrailSection> m_trailScratch;     // 보간 결과 (궤적마다 다시 씀)
+	double m_trailTime = 0.0;                     // 궤적 시계 = 효과 시간 dt 의 합 (--particle-step 이면 결정적)
 	// 바다: 이번 프레임의 첫 번째 바다 (CollectOcean) 와 b9. 지난 위상은 time − dt 가 아니라 지난 프레임에 실제로 쓴 시간으로 만듦.
 	struct FrameOcean
 	{

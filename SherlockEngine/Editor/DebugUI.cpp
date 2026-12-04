@@ -218,6 +218,8 @@ void DebugUI::DrawRenderSettingsPanel(Renderer& renderer, RHI::Device& device)
 	ImGui::Checkbox("Mesh LOD", &settings.meshLod);   // 씬의 메시 LOD 연결(farMesh) 대로 먼 오브젝트를 먼 메시로 (끄면 연결 무시 — 비교용)
 	SameLineIfFits(CheckboxWidth("LOD fade"));
 	ImGui::Checkbox("LOD fade", &settings.lodFade);   // 경계 구간에서 두 메시를 디더로 섞음 (끄면 farDistance 에서 바로 바꿈)
+	SameLineIfFits(CheckboxWidth("Trails"));
+	ImGui::Checkbox("Trails", &settings.trails);   // TrailRenderer 검 궤적 (끄면 기록·그리기 안 함 — 비교용)
 	bool vsync = device.IsVSync();
 	if (ImGui::Checkbox("VSync", &vsync))
 	{

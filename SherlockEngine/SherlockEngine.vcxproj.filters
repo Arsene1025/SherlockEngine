@@ -218,6 +218,9 @@
     <ClCompile Include="Graphics\RendererRain.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\RendererTrails.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="Graphics\RendererOutline.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
@@ -282,6 +285,9 @@
       <Filter>Scene</Filter>
     </ClCompile>
     <ClCompile Include="Scene\Rain.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\TrailRenderer.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
     <ClCompile Include="Scene\Ocean.cpp">
@@ -575,6 +581,9 @@
     <ClInclude Include="Scene\Rain.h">
       <Filter>Scene</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\TrailRenderer.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
     <ClInclude Include="Scene\Highlight.h">
       <Filter>Scene</Filter>
     </ClInclude>
@@ -692,6 +701,12 @@
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="Shaders\ClusterFillComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\TrailVertexShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\TrailPixelShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="Shaders\RainVertexShader.hlsl">
@@ -829,6 +844,9 @@
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\Rain.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\Trail.hlsli">
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\Outline.hlsli">

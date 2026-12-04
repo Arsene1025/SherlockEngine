@@ -78,6 +78,7 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	flag(L"mesh-lod", settings.meshLod);                       // 메시 LOD (docs/plan/foliage-billboard-lod-plan.html, 0 = 연결 무시, 비교용)
 	flag(L"lod-fade", settings.lodFade);                       // 메시 LOD 크로스페이드 (2단계, 0 = farDistance 에서 바로 바꿈)
 	flag(L"draw-list-cache", settings.drawListCache);          // 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html, 0 = 매 프레임 전부 다시 만듦)
+	flag(L"trails", settings.trails);                          // 검 궤적 (docs/plan/sword-trail-plan.html, 0 = 기록·그리기 안 함)
 	flag(L"verify-draw-list-cache", settings.verifyDrawListCache);   // 캐시 결과를 같은 프레임에 다시 만든 결과와 비트 대조 (로그)
 	const std::wstring ssao = GetCommandLineOption(L"ssao");   // SSAO (5단계) — 씬 값 덮어쓰기
 	if (!ssao.empty())

@@ -78,6 +78,8 @@ void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
 	//Render의 인자를 늘리기 보다는 직접 계산이 맞을 듯
 	//다음 프레임의 dt계산을 위해 totalTime저장
 	m_lastParticleTime = totalTime;
+	//검 궤적(UpdateTrails)도 같은 dt 를 씀. 거기서 m_lastParticleTime 으로 다시 구하면 0 이 되므로 여기서 남겨 둠
+	m_effectDt = dt;
 
 	//FrameEmitter는 입자를 나타내는 것이 아님
 	//ParticleEmitter 컴포넌트 하나.

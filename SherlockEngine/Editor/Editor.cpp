@@ -3432,6 +3432,10 @@ void Editor::DrawStats(Engine& engine, const char* sceneName, const ModelStats& 
 	{
 		ImGui::TextWrapped("particles: emitters %u   capacity %u (only alive ones are drawn)   spawn requested this frame %u", stats.particleEmitters, stats.particleCapacity, stats.particlesSpawned);
 	}
+	if (stats.trails > 0)
+	{
+		ImGui::TextWrapped("trails: %u   sections %u (after curve fill)", stats.trails, stats.trailSections);
+	}
 	if (stats.rainActive)
 	{
 		ImGui::TextWrapped("rain: drops %u   splash cells %u   wetness %.2f   occlusion map draws %u (culled %u)", stats.rainDrops, stats.rainSplashes, stats.rainWetness, stats.rainOcclusionDraws, stats.rainOcclusionCulled);

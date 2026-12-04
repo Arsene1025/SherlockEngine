@@ -132,6 +132,12 @@ constexpr uint32_t kSRVSlotUITexture = 0;
 constexpr uint32_t kSRVSlotRainOcclusion = 24;
 constexpr uint32_t kCBSlotRain = 8;
 
+// ---- 검 궤적 (docs/plan/sword-trail-plan.html, Shaders/Trail.hlsli) ----
+// b8 (궤적 셋 Layout_Trail, VS·PS): 궤적 하나의 상수. 파티클·비 b8 과 같은 번호지만 같은 패스에 묶이지 않음.
+// t21 (궤적 셋, VS): 단면 배열 StructuredBuffer<TrailSection> (Dynamic, 궤적마다 프레임에 한 번). 파티클 t21 과 같은 규칙.
+constexpr uint32_t kCBSlotTrail = 8;
+constexpr uint32_t kSRVSlotTrailSections = 21;
+
 // ---- 선택 외곽선 (docs/plan/rhi-features-plan.html 2단계) ----
 // b4 (외곽선 셋 Layout_Outline, VS·PS). 후처리 b4·UI b4 와 같은 번호지만 한 패스에 같이 묶이지 않음 (b9·b13 공유와 같은 규칙).
 // D3D11 의 상수 버퍼 슬롯은 b0~b13 열네 개뿐이고 모두 어떤 셋이 쓰고 있어서, 외곽선 패스가 묶지 않는 번호 중 "패스 파라미터"
@@ -275,6 +281,33 @@ struct alignas(16) RainConstants
 	float splashRadius;             // 튐이 생기는 원의 반지름 (m, 카메라 xz 중심)
 	float splashPeriod;             // 튐 하나의 수명 (초)
 	float splashSize;               // 튐 크기 (m)
+};
+
+// t21 TrailSection — 궤적 단면 하나 (Shaders/Trail.hlsli 의 struct TrailSection). 이웃한 두 단면이 사각형 하나(삼각형 2개).
+// age 가 음수면 "여기서 새 띠 시작" 표시 — 실제 나이는 −age − 1 (−0 과 구별하려고 1 을 더함). 앞 단면과 잇지 않음.
+struct TrailSection
+{
+	DirectX::XMFLOAT3 a;   // 밑동 (월드)
+	float age;             // 나이 (초). 새 띠의 첫 단면이면 −(나이 + 1)
+	DirectX::XMFLOAT3 b;   // 끝 (월드)
+	float birth;           // 줄무늬 좌표: 띠 안 상대 시각 (초) + 띠마다 다른 씨앗 — 무늬가 면에 붙어 있고 큰 값으로 정밀도를 잃지 않게
+};
+
+// b8 Trail — 궤적 하나 (Shaders/Trail.hlsli 의 cbuffer Trail, Layout_Trail). 프레임에 한 번 (그리는 궤적만).
+struct alignas(16) TrailConstants
+{
+	DirectX::XMFLOAT3 color;   // 선형 RGB × intensity
+	float lifetime;            // 단면 수명 (초, ≥ 0.01)
+	DirectX::XMFLOAT3 drift;   // 표류 속도 (m/s, 월드)
+	float opacity;             // 0..1
+	float headGlow;            // 새 부분 밝기 더하기
+	float streaks;             // 칼날 방향 줄무늬 주파수
+	float erosion;             // 침식 세기 0..1
+	float softDistance;        // 소프트 페이드 거리 (m). 0 = 끔
+	float time;                // 궤적 시계를 감은 값 (초) — 노이즈가 흐르는 속도
+	uint32_t blendMode;        // 0 가산 (알파 0 을 내보냄), 1 알파 (프리멀티플라이드)
+	uint32_t sectionCount;     // 단면 수 (구간 = 단면 수 − 1)
+	float padding;
 };
 
 // t21 InstanceData — 인스턴싱 (Shaders/Mesh.hlsli 의 StructuredBuffer<InstanceData>, 오브젝트 셋). 프레임에 한 번 m_objects 전체를
@@ -561,6 +594,8 @@ static_assert(offsetof(PerFrameConstants, rainParams) == 576, "PerFrameConstants
 static_assert(offsetof(PerFrameConstants, rainSurface) == 624, "PerFrameConstants.rainSurface");
 static_assert(sizeof(RainConstants) == 96, "RainConstants: 16 * 6");
 static_assert(sizeof(OutlineConstants) == 32, "OutlineConstants: 16 * 2");
+static_assert(sizeof(TrailSection) == 32, "TrailSection: 16 * 2 (구조체 버퍼 stride)");
+static_assert(sizeof(TrailConstants) == 64, "TrailConstants: 16 * 4");
 static_assert(sizeof(InstanceData) == 192, "InstanceData: 64 * 3 (구조체 버퍼 stride)");
 static_assert(offsetof(RainConstants, nearFade) == 64, "RainConstants.nearFade");
 static_assert(offsetof(RainConstants, splashGrid) == 80, "RainConstants.splashGrid");

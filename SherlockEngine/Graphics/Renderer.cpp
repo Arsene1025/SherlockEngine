@@ -109,6 +109,9 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	{ L"BasicLodFadeVertexShader.hlsl", "VS_Main", ShaderStage::Vertex, "BasicLodFadeVS" },
 	{ L"BasicLodFadePixelShader.hlsl", "PS_Main", ShaderStage::Pixel, "BasicLodFadePS" },
 	{ L"GBufferLodFadePixelShader.hlsl", "PS_GBuffer", ShaderStage::Pixel, "GBufferLodFadePS" },
+	// 검 궤적 (docs/plan/sword-trail-plan.html, Shaders/Trail.hlsli). 정점 버퍼 없이 SV_VertexID 로 단면 배열(t21)을 읽어 띠를 만듦
+	{ L"TrailVertexShader.hlsl", "VS_Trail", ShaderStage::Vertex, "TrailVS" },
+	{ L"TrailPixelShader.hlsl", "PS_Trail", ShaderStage::Pixel, "TrailPS" },
 };
 
 struct Renderer::PassInfo
@@ -156,6 +159,8 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
 	// 메시 LOD 크로스페이드: 셋은 인스턴스 패스와 같음
 	{ "MainLodFade", Shader_BasicLodFadeVS, Shader_BasicLodFadePS, { Layout_Frame, Layout_Object, Layout_Material }, 3 },
 	{ "GBufferLodFade", Shader_BasicLodFadeVS, Shader_GBufferLodFadePS, { Layout_Frame, Layout_Object, Layout_Material }, 3 },
+	// 검 궤적: 셋 번호가 파티클·비 패스와 같음 (kSetParticle = 궤적 셋, kSetParticleDepth = 이 뷰의 깊이)
+	{ "Trail", Shader_TrailVS, Shader_TrailPS, { Layout_Frame, Layout_Trail, Layout_ParticleDepth }, 3 },
 };
 
 struct Renderer::ComputePassInfo
@@ -229,6 +234,7 @@ namespace
 		{ "Rain", sizeof(RainConstants) },
 		{ "Outline", sizeof(OutlineConstants) },
 		{ "InstanceCull", sizeof(InstanceCullConstants) },
+		{ "Trail", sizeof(TrailConstants) },
 	};
 
 	// 레지스터 문자. 텍스처와 구조체 버퍼는 같은 t# 공간을 씀.
@@ -618,6 +624,14 @@ bool Renderer::CreateLayouts()
 	instanceCullLayout.Add(BindingType::RawBufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotCullArgs);       // u0
 	instanceCullLayout.Add(BindingType::RawBufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotCullStream);     // u1
 
+	// 검 궤적 셋 (궤적 패스의 셋 1, 궤적마다 하나): b8 TrailConstants (VS 수명·표류, PS 색·노이즈), t21 단면 배열 (VS).
+	// 프레임 셋(b0)·파티클 깊이 셋(t23 소프트 페이드)과 같이 묶임.
+	BindingLayoutDesc& trailLayout = m_layoutDescs[Layout_Trail];
+	trailLayout = BindingLayoutDesc{};
+	trailLayout.debugName = "Layout_Trail";
+	trailLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kCBSlotTrail);   // b8
+	trailLayout.Add(BindingType::BufferResource, ShaderStageMask_Vertex, kSRVSlotTrailSections);                   // t21
+
 	for (uint32_t i = 0; i < Layout_Count; ++i)
 	{
 		m_layouts[i] = m_device->CreateBindingLayout(m_layoutDescs[i]);
@@ -705,8 +719,9 @@ void Renderer::BuildPassDescs()
 		particle.rtvFormats[0] = Format::R16G16B16A16_FLOAT;   // 메인 패스와 같은 타깃 (FP16 HDR + D24S8)
 		particle.rtvCount = 1;
 		particle.dsvFormat = Format::D24_UNORM_S8_UINT;
-		// 비 (빗줄기·튐): 파티클과 같은 상태 — 정점 입력 없음, 컬링 없음, 깊이 테스트만, 알파 0 을 내보내는 가산. 셰이더·셋만 다름.
-		for (PassId id : { Pass_Rain, Pass_RainSplash })
+		// 비 (빗줄기·튐)·검 궤적: 파티클과 같은 상태 — 정점 입력 없음, 컬링 없음 (궤적은 월드 공간 면이라 뒷면도 보여야 함), 깊이 테스트만,
+		// 프리멀티플라이드 블렌드 (비는 알파 0 을 내보내는 가산, 궤적은 blendMode 대로). 셰이더·셋만 다름.
+		for (PassId id : { Pass_Rain, Pass_RainSplash, Pass_Trail })
 		{
 			PipelineStateDesc& rain = m_passDesc[id];
 			const PipelineStateDesc fixed = rain;   // 표에서 온 셰이더·레이아웃
@@ -814,6 +829,7 @@ void Renderer::BuildPassDescs()
 	m_skyPipeline = PipelineHandle{};
 	m_debugLinePipeline = PipelineHandle{};
 	m_particlePipeline = PipelineHandle{};
+	m_trailPipeline = PipelineHandle{};
 	m_rainPipeline = PipelineHandle{};
 	m_rainSplashPipeline = PipelineHandle{};
 	for (auto& bySkin : m_outlinePipelines)
@@ -1356,6 +1372,7 @@ void Renderer::Shutdown()
 	m_device->DestroyResourceSet(m_frameSet);
 	m_device->DestroyResourceSet(m_objectSet);
 	DestroyGpuEmitters();
+	DestroyTrails();   // 궤적 버퍼·셋 (RendererTrails.cpp)
 	DestroyGpuClusterResources();
 	m_device->DestroyResourceSet(m_blurWeightsSet);
 	m_device->DestroyResourceSet(m_outlineSet);
@@ -1430,6 +1447,7 @@ void Renderer::ResetTemporalHistory()
 	m_drawCache.motionStale = false;
 	m_oceanHasPrev = false;   // 바다: 다음 프레임은 지난 위상 = 이번 위상 (속도 0)
 	m_rainSnapWetness = true; // 비: 씬 불러오기·재생 시작/정지 직후는 젖음을 바로 목표값으로 (천천히 젖어 가는 연출은 같은 씬 안에서만)
+	ClearTrailHistory();      // 검 궤적: 정지 자리와 재생 자리 (또는 다른 씬) 사이에 띠가 그어지지 않게 기록을 비움
 }
 
 void Renderer::InvalidateScene(const Scene& scene, bool releaseTextures)
@@ -1594,6 +1612,10 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	}
 	UploadDebugLines(debugDraw);                 // 디버그 선(DebugDraw 가 모은 것)을 동적 정점 버퍼에 올림. 프레임마다 한 번은 써야 함
 	UpdateParticleEmitters(totalTime, camera);   // BuildDrawList 가 모은 이미터의 버퍼·셋을 맞추고 b8 을 올림 (업로드 구간 안)
+	{
+		ProfileScope cpuScope("UpdateTrails");
+		UpdateTrails();                          // 검 궤적: 위에서 구한 효과 시간으로 단면을 기록·보간해 올림 (프레임에 한 번)
+	}
 	UploadOceanConstants(totalTime);             // b9: BuildDrawList 가 모은 바다의 파도·위상 (없으면 파도 0 개). 그림자 패스를 포함한 모든 드로우 전
 	UploadInstanceData();                        // t21: 오브젝트 행렬 (인스턴싱 3단계). 오브젝트 셋을 다시 만들 수 있으므로 드로우 전
 	{
@@ -1941,6 +1963,7 @@ void Renderer::RebuildDrawList(const Scene& scene)
 	m_motionTable.BeginFrame();
 
 	m_frameEmitters.clear();
+	m_frameTrails.clear();
 	m_frameOcean.active = false;
 	// 반환: 그리기 목록 캐시의 칸 번호 (기록하지 않으면 −1). parentNode = 부모 칸 번호.
 	const auto addObject = [&](const GameObject& object, const XMMATRIX& world, const Highlight* highlight, const Dissolve* dissolve, int32_t parentNode) -> int32_t
@@ -1961,6 +1984,7 @@ void Renderer::RebuildDrawList(const Scene& scene)
 			node.perFrame = node.hasBehaviours || highlight != nullptr || dissolve != nullptr;
 		}
 		CollectEmitter(object, world);   // 메시가 없는 오브젝트도 이미터일 수 있으므로 아래 return 보다 먼저
+		CollectTrail(object, world);     // 궤적도 같음 (상태를 바꾸지 않음)
 		const Mesh* mesh = object.GetMesh();
 		if (mesh == nullptr || !mesh->IsValid()) return nodeIndex;
 		const GpuMesh* gpuMesh = GetOrCreateGpuMesh(*mesh);
@@ -2467,7 +2491,8 @@ void Renderer::RenderScenePass(RHI::CommandList& cmd, const Scene& scene, ViewTa
 	// 셰이더가 SRV 로 읽을 수 있음 (소프트 파티클·깊이 충돌). 그릴 것이 없으면 패스를 열지 않음 (이전과 같은 패스 수).
 	const bool drawParticles = !m_activeEmitterKeys.empty();
 	const bool drawRain = m_frameRain.drawRain;
-	if (drawParticles || drawRain || m_debugLineCount > 0)
+	const bool drawTrails = !m_activeTrailKeys.empty();
+	if (drawParticles || drawRain || drawTrails || m_debugLineCount > 0)
 	{
 		cmd.Barrier(view.depth, ResourceState::DepthRead);
 		if (viewIndex == 0 && drawParticles)
@@ -2493,6 +2518,13 @@ void Renderer::RenderScenePass(RHI::CommandList& cmd, const Scene& scene, ViewTa
 		cmd.BeginRenderPass(effects);
 		cmd.SetResourceSet(kSetFrame, m_frameSet);   // 컴퓨트를 지났고 새 패스이므로 다시 꽂음 (b0 = 이 뷰의 카메라)
 		cmd.SetResourceSet(kSetObject, m_objectSet);
+		if (drawTrails)
+		{
+			// 검 궤적 (RendererTrails.cpp). 파티클 앞 — 불꽃이 연기 위에 보이게. 셋 1 을 궤적 셋으로 바꾸므로 끝나면 되돌림.
+			GpuProfileScope gpuScope(cmd, "Trail");
+			DrawTrails(cmd, view);
+			cmd.SetResourceSet(kSetObject, m_objectSet);
+		}
 		if (drawParticles)
 		{
 			// 셋 1 을 파티클 셋으로 바꾸므로 끝나면 오브젝트 셋을 되돌림 (다음 패스가 셋 1 = 오브젝트 셋을 전제할 수 있음).

@@ -68,6 +68,7 @@ li span{display:block;color:var(--ink-2);font-size:14px}
   <li><a href="plan/rhi-features-plan.html">계획 · RHI 기능 추가 계획</a><span>쓰는 곳과 짝지은 RHI 호출 넷 — 디버그 마커(캡처 이벤트 트리), 스텐실 연산·참조값(선택 외곽선), 인스턴싱(인스턴스 단위 정점 스트림), 인덱스 간접 드로우(GPU 절두체 컬링).</span></li>
   <li><a href="plan/rain-plan.html">계획 · 비 구현 계획</a><span>위에서 내려다본 차폐 맵 하나를 같이 쓰는 빗줄기(정점 셰이더가 위치를 계산하는 절차적 파티클)와 젖은 표면 — 차폐 맵·빗줄기, 젖음, 튐·물결(선택) 3단계와 부하 예상.</span></li>
   <li><a href="plan/foliage-billboard-lod-plan.html">계획 · 먼 풀을 카드로 바꾸는 메시 LOD</a><span>먼 풀 덤불을 같은 재질의 교차 판(카드)으로 바꾸는 범용 "거리 밖 먼 메시" 기능. 풀 텍스처에 이미 있는 덤불 그림을 UV 로 씀, 씬 패스에서 뷰마다 거리로 고름, 2단계 디더 크로스페이드. 0단계 측정: 15 m 밖이 풀의 89%, 28 삼각형 상한 222 → 304 FPS 에서 CPU 가 병목</span></li>
+  <li><a href="plan/sword-trail-plan.html">계획 · 검 궤적 (두 점 띠 + 연기 줄무늬)</a><span>칼날 밑동·끝 두 점을 프레임마다 기록해 쓸고 지나간 면을 그리는 궤적 컴포넌트 TrailRenderer. CPU 가 Catmull-Rom 으로 빠른 스윙 사이를 메우고, 정점 버퍼 없는 Draw 로 효과 패스에서 그림. 2단계 셰이더 노이즈 줄무늬·침식. 본 소켓은 3단계</span></li>
   <li><a href="plan/draw-list-cache-plan.html">계획 · 그리기 목록 캐시 (바뀐 오브젝트만 다시 계산)</a><span>BuildDrawList 가 매 프레임 모든 오브젝트를 다시 만드는 것을, Transform 바뀜 번호 + 구조 바뀜 감지로 움직인 칸만 고치게 바꾸는 계획. 0단계 상한: 풀 씬 1.6 ms → 재사용 0 / 순회만 0.24 ms, frame 4.2 → 2.9 ms. static 플래그는 나중(8장). 1단계 구현됨, 2단계 보류</span></li>
 </ul>
 

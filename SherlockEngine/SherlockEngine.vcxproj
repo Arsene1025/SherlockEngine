@@ -247,6 +247,7 @@
     <ClInclude Include="Scene\Highlight.h" />
     <ClInclude Include="Scene\Ocean.h" />
     <ClInclude Include="Scene\Rain.h" />
+    <ClInclude Include="Scene\TrailRenderer.h" />
     <ClInclude Include="UI\UITypes.h" />
     <ClInclude Include="UI\UIDrawList.h" />
     <ClInclude Include="UI\UIComponents.h" />
@@ -313,6 +314,7 @@
     <ClCompile Include="Graphics\RendererParticles.cpp" />
     <ClCompile Include="Graphics\RendererOcean.cpp" />
     <ClCompile Include="Graphics\RendererRain.cpp" />
+    <ClCompile Include="Graphics\RendererTrails.cpp" />
     <ClCompile Include="Graphics\RendererOutline.cpp" />
     <ClCompile Include="Graphics\RendererDrawListCache.cpp" />
     <ClCompile Include="Graphics\RendererUI.cpp" />
@@ -336,6 +338,7 @@
     <ClCompile Include="Scene\Highlight.cpp" />
     <ClCompile Include="Scene\Ocean.cpp" />
     <ClCompile Include="Scene\Rain.cpp" />
+    <ClCompile Include="Scene\TrailRenderer.cpp" />
     <ClCompile Include="UI\UIComponents.cpp" />
     <ClCompile Include="UI\UISystem.cpp" />
     <ClCompile Include="UI\Font.cpp" />
@@ -620,6 +623,22 @@
       <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
       <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
     </FxCompile>
+    <FxCompile Include="Shaders\TrailVertexShader.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>VS_Trail</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
+    <FxCompile Include="Shaders\TrailPixelShader.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>PS_Trail</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
     <FxCompile Include="Shaders\RainVertexShader.hlsl">
       <ShaderType>Vertex</ShaderType>
       <ShaderModel>5.0</ShaderModel>
@@ -826,6 +845,7 @@
     <None Include="Shaders\Mesh.hlsli" />
     <None Include="Shaders\Ocean.hlsli" />
     <None Include="Shaders\Rain.hlsli" />
+    <None Include="Shaders\Trail.hlsli" />
     <None Include="Shaders\Outline.hlsli" />
     <None Include="Shaders\Dissolve.hlsli" />
     <None Include="Shaders\LodFade.hlsli" />

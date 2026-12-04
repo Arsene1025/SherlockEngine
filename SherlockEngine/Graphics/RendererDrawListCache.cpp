@@ -188,6 +188,7 @@ bool Renderer::ReuseDrawList(const Scene& scene)
 	m_motionPalettes[m_motionCurrent].clear();
 	m_motionTable.BeginFrame();
 	m_frameEmitters.clear();
+	m_frameTrails.clear();
 	m_frameOcean.active = false;
 	// 지난 프레임에 움직였고 이번에 멈춘 칸: 지난 값 = 이번 값 (속도 0). 이번에 다시 계산하는 칸은 아래에서 덮어씀.
 	for (const uint32_t i : cache.lastTouched)
@@ -206,6 +207,7 @@ bool Renderer::ReuseDrawList(const Scene& scene)
 		if (node.hasBehaviours)
 		{
 			CollectEmitter(*node.object, world);   // 컴포넌트가 없는 오브젝트는 이미터가 아님
+			CollectTrail(*node.object, world);     // 검 궤적 (같은 규칙)
 		}
 		if (node.objectIndex < 0) continue;
 		ObjectData& slot = m_objects[node.objectIndex];
@@ -253,6 +255,7 @@ void Renderer::VerifyDrawListCache(const Scene& scene)
 	refDrawList.swap(m_drawList);
 	refFarItems.swap(m_farItems);
 	const std::vector<FrameEmitter> refEmitters = m_frameEmitters;
+	const std::vector<FrameTrail> refTrails = m_frameTrails;
 	const FrameOcean refOcean = m_frameOcean;
 	const bool refValid = m_drawCache.valid;
 	const uint64_t rebuildCounter = m_drawCache.rebuilds;   // 되돌리지 않음 — GpuMaterial::cacheBuild 표식이 이 번호를 씀
@@ -294,7 +297,7 @@ void Renderer::VerifyDrawListCache(const Scene& scene)
 			   a.instanceable == b.instanceable && a.mirrored == b.mirrored && a.farFirst == b.farFirst && a.farCount == b.farCount && a.lod == b.lod &&
 			   a.lodLead == b.lodLead && a.lodFade == b.lodFade && a.lodFarPasses == b.lodFarPasses;
 	};
-	size_t objectDiffs = 0, itemDiffs = 0, farDiffs = 0, emitterDiffs = 0;
+	size_t objectDiffs = 0, itemDiffs = 0, farDiffs = 0, emitterDiffs = 0, trailDiffs = 0;
 	size_t firstObject = SIZE_MAX;
 	if (refObjects.size() != m_objects.size())
 	{
@@ -346,6 +349,19 @@ void Renderer::VerifyDrawListCache(const Scene& scene)
 			emitterDiffs += (a.key == b.key && a.emitter == b.emitter && same(a.position, b.position) && same(a.direction, b.direction)) ? 0 : 1;
 		}
 	}
+	if (refTrails.size() != m_frameTrails.size())
+	{
+		trailDiffs = (std::max)(refTrails.size(), m_frameTrails.size());
+	}
+	else
+	{
+		for (size_t i = 0; i < m_frameTrails.size(); ++i)
+		{
+			const FrameTrail& a = refTrails[i];
+			const FrameTrail& b = m_frameTrails[i];
+			trailDiffs += (a.key == b.key && a.trail == b.trail && same(a.a, b.a) && same(a.b, b.b)) ? 0 : 1;
+		}
+	}
 	bool oceanSame = refOcean.active == m_frameOcean.active;
 	if (oceanSame && refOcean.active)
 	{
@@ -355,14 +371,14 @@ void Renderer::VerifyDrawListCache(const Scene& scene)
 	}
 
 	++m_drawCache.verifyFrames;
-	const bool mismatch = objectDiffs != 0 || itemDiffs != 0 || farDiffs != 0 || emitterDiffs != 0 || !oceanSame;
+	const bool mismatch = objectDiffs != 0 || itemDiffs != 0 || farDiffs != 0 || emitterDiffs != 0 || trailDiffs != 0 || !oceanSame;
 	if (mismatch)
 	{
 		++m_drawCache.verifyMismatchFrames;
 		if (m_drawCache.verifyMismatchFrames <= 5)
 		{
-			Log::Error("그리기 목록 캐시 검증: 다름 (프레임 %llu) objects %zu/%zu items %zu far %zu emitters %zu ocean %s, 이번에 다시 계산한 칸 %u",
-					   static_cast<unsigned long long>(m_drawCache.verifyFrames), objectDiffs, m_objects.size(), itemDiffs, farDiffs, emitterDiffs, oceanSame ? "같음" : "다름",
+			Log::Error("그리기 목록 캐시 검증: 다름 (프레임 %llu) objects %zu/%zu items %zu far %zu emitters %zu trails %zu ocean %s, 이번에 다시 계산한 칸 %u",
+					   static_cast<unsigned long long>(m_drawCache.verifyFrames), objectDiffs, m_objects.size(), itemDiffs, farDiffs, emitterDiffs, trailDiffs, oceanSame ? "같음" : "다름",
 					   m_stats.drawListTouched);
 			if (firstObject != SIZE_MAX)
 			{

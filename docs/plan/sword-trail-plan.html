@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계획 · 검 궤적 (두 점 띠 + 연기 줄무늬) — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+ul.todo { list-style: none; padding-left: 4px; }
+ul.todo > li { margin: 7px 0; padding-left: 26px; position: relative; }
+ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
+.foot { color: var(--ink3); font-size: 13px; }
+figure { margin: 14px 0; } figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 6px; }
+svg text { fill: var(--ink); font: 13px -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+svg .ln { stroke: var(--ink2); fill: none; }
+svg .sheet { fill: var(--accent-bg); stroke: var(--accent); }
+svg .blade { stroke: var(--ink); stroke-width: 4; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#overview">0. 한눈에 보기</a>
+  <a href="#now">1. 지금 엔진 (코드 확인 결과)</a>
+  <a href="#ref">2. 참고 화면에서 보이는 것</a>
+  <b>개념</b>
+  <a href="#concept">3. 개념: 두 점 궤적</a>
+  <a class="sub" href="#c-sheet">3.1 쓸고 지나간 면</a>
+  <a class="sub" href="#c-interp">3.2 프레임 사이 보간</a>
+  <a class="sub" href="#c-smoke">3.3 연기 줄무늬</a>
+  <b>설계</b>
+  <a href="#design">4. 설계 결정</a>
+  <a class="sub" href="#d-table">4.1 결정 표</a>
+  <a class="sub" href="#d-comp">4.2 컴포넌트와 값</a>
+  <a class="sub" href="#d-record">4.3 기록: 어디서, 언제</a>
+  <a class="sub" href="#d-gpu">4.4 GPU 데이터와 그리기</a>
+  <a class="sub" href="#d-shader">4.5 연기 셰이더</a>
+  <a class="sub" href="#d-cache">4.6 그리기 목록 캐시와의 관계</a>
+  <a class="sub" href="#d-taa">4.7 TAA·모션 블러</a>
+  <b>단계</b>
+  <a href="#s1">1단계 · 띠 기하</a>
+  <a href="#s2">2단계 · 연기 셰이더</a>
+  <a href="#s3">3단계 · 선택 과제</a>
+  <b>마무리</b>
+  <a href="#verify">5. 검증과 측정</a>
+  <a href="#commits">6. 커밋 단위</a>
+  <a href="#files">7. 바뀌는 파일</a>
+  <a href="#unknown">8. 미확인 사항</a>
+  <a href="#refs">9. 참고</a>
+</nav>
+<main>
+<header class="top">
+  <h1>검 궤적 — 두 점 띠 + 연기 줄무늬</h1>
+  <p>검을 휘두를 때 칼날이 쓸고 지나간 자리에 남는 연기 같은 궤적(weapon trail)을 만드는 계획입니다. 칼날의 두 점(밑동·끝)을 프레임마다 기록해 그 사이를 면으로 잇고, 셰이더로 만든 노이즈 줄무늬가 시간이 지나며 갈라지고 사라지게 합니다.</p>
+  <div class="box"><p><b>진행 방식.</b> 1단계에서 단색 띠(기록·보간·그리기)를 만들고, 2단계에서 연기 셰이더를 입힙니다. 손 본에 검을 붙이는 소켓, 텍스처 슬롯, 칼날을 따라 뿜는 연기 파티클은 3단계(선택)입니다. 시험은 스크립트가 막대(검)를 휘두르는 테스트 씬으로 합니다. 엔진에 휘두르기 애니메이션과 본 소켓이 아직 없기 때문입니다.</p></div>
+  <p>2026-12-04 작성. 기준: 커밋 <code>c536d39</code>. <span class="tag p">제안</span> 표시는 코드에 아직 없는 설계 권고입니다. <b>이 문서를 쓰는 동안 엔진 코드는 고치지 않았습니다.</b> 참고 효과는 사용자가 보낸 스크린샷 한 장(Unity 에셋 스토어 Combat System Framework 영상의 2분 부근)으로만 판단했고 영상 자체는 보지 못했습니다. 확인하지 못한 것은 <a href="#unknown">8장</a>에 모았습니다.</p>
+  <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다. 체크박스는 표시용이며 저장되지 않습니다.</p>
+</header>
+
+<section id="overview">
+<div class="box ok" id="impl-changes"><p><b>구현하면서 바뀐 점 (2026-12-04).</b> 사용자 요청으로 1·2단계를 나누지 않고 한 번에 구현했고, 아래 내용이 본문보다 앞섭니다. 본문은 계획 당시 그대로 둡니다. 3단계(본 소켓·텍스처 슬롯·연기 파티클 방출·TAA 반응 마스크)는 하지 않았습니다.</p>
+<ul>
+<li><b>파일.</b> 컴포넌트 <code>Scene/TrailRenderer.h/.cpp</code>, 렌더러 <code>Graphics/RendererTrails.cpp</code>(<code>CollectTrail</code>·<code>UpdateTrails</code>·<code>DrawTrails</code>·<code>ClearTrailHistory</code>·<code>DestroyTrails</code>), 셰이더 <code>Shaders/Trail.hlsli</code>·<code>TrailVertexShader.hlsl</code>·<code>TrailPixelShader.hlsl</code>. 셰이더 59개, 패스 34개(<code>Pass_Trail</code>), 레이아웃 23개(<code>Layout_Trail</code> = b8 + t21).</li>
+<li><b>소프트 가장자리를 처음부터 넣음.</b> <code>Pass_Trail</code> 의 셋을 비·파티클과 같은 { 프레임, 궤적, 파티클 깊이 } 로 두어 t23 을 그대로 씀. 값 <code>softness</code>(기본 0.1 m).</li>
+<li><b>dt 공유.</b> <code>UpdateParticleEmitters</code> 가 구한 dt 를 <code>m_effectDt</code> 에 남기고 <code>UpdateTrails</code> 가 그 값을 궤적 시계 <code>m_trailTime</code>(double)에 더함. CPU 구간 이름 <code>UpdateTrails</code>, GPU 구간 "Trail".</li>
+<li><b>기록 비우기는 <code>ResetTemporalHistory</code> 에서.</b> 씬 불러오기·재생 시작/정지·카메라 컷이 모두 지나므로 <code>InvalidateScene</code> 대신 여기서 <code>ClearTrailHistory</code>(GPU 버퍼는 둠).</li>
+<li><b>수명 끝.</b> 맨 앞 원본 단면은 다음 단면까지 수명이 지났을 때 버림 — 수명이 막 지난 단면 하나가 남아 마지막 구간이 페이드 0 까지 이어짐(바로 버리면 끝이 툭 잘림).</li>
+<li><b>보간.</b> 두 끝(밑동·끝)을 따로 centripetal Catmull-Rom(Barry–Goldman), 원본 구간 하나를 최대 64 조각. 띠 끝은 반대쪽으로 뻗은 점으로 접선을 외삽.</li>
+<li><b>기본값.</b> start (0, 0.3, 0), end (0, 1.3, 0), lifetime 0.35, minDistance 0.005, subdivLength 0.03, maxSections 512, intensity 1.2, opacity 0.7, blendMode 1(알파), headGlow 2.5, streaks 28, erosion 0.85, drift (0, 0.25, 0).</li>
+<li><b>플래그·UI.</b> <code>--trails=1|0</code>(<code>AppBase::ApplyRenderPathOptions</code>, 에디터·게임 공용), Render Settings "Trails" 체크박스, Stats 패널 "trails … sections …", 자동 검증 로그 <code>trails=</code>·<code>trailSections=</code>, <code>--verify-draw-list-cache</code> 대조에 궤적.</li>
+<li><b>테스트 씬 하나.</b> <code>SwordTrail.json</code>(생성기 <code>Scripts/Tests/make_sword_trail_test_scene.py</code>, 휘두르기 <code>Scripts/Tests/SwordSwing</code>). 씬 파일의 <code>parent</code> 는 오브젝트 id 가 아니라 <code>objects</code> 배열 순번이라는 점을 생성기에서 처음에 틀렸음.</li>
+<li><b>함정.</b> FXC 는 구조체에 삼항 연산자를 못 씀(<code>X3020</code>) → <code>if</code>. 이날 VS 18 MSBuild 가 <code>MSBuild.exe.config</code> 없이 시작부터 실패해 VS 2022 MSBuild(툴셋 v143 그대로)로 빌드함.</li>
+<li><b>검증 (SwordTrail, 재생 + <code>--frame-dt</code>·<code>--particle-step</code> 1/60, 22 프레임).</b> 같은 실행 두 번 0 px, D3D11 = D3D12 0 px, 캐시 켬·끔 0 px, 캐시 비트 대조 19 프레임 불일치 0, D3D12 GBV·디버그 레이어 새 경고 없음(종료 때 "Live Device" 경고는 궤적 없는 씬에서도 나옴), 미리보기(카메라 시점)에도 그려짐, TAA 켜면 줄무늬가 조금 부드러워질 뿐 잔상은 안 보임. 씬의 쉬는 시간(0.2 초)이 수명보다 짧아 두 띠가 겹치는 뒤로 스윙(38·42 프레임)에서 띠 사이를 잇는 면 없음. 재생 → 정지(<code>--stop-at</code>) 뒤 <code>trails=0</code>. Release 빌드(엔진·스크립트 DLL 셋) = Debug 0 px. <b>이 작업 전 빌드와의 픽셀 대조(궤적 없는 씬)는 하지 않았음.</b></li>
+<li><b>알려진 한계.</b> 기록 비우기가 <code>ResetTemporalHistory</code> 에 있어 휘두르는 도중 카메라 컷이 나면 궤적이 지워짐. 칼날 근처 Catmull-Rom 다시 맞춤과 알파 모드에서 띠가 자기와 겹치는 모습은 고정 스크린샷으로는 판단이 어려워 실제 재생으로 봐야 함.</li>
+<li><b>비용 (Debug, 300 프레임 평균).</b> CPU <code>UpdateTrails</code> 0.047 ms (끄면 0.001), GPU "Trail" 0.002 ms, 프레임 1.54 ms (끄면 1.47).</li>
+</ul>
+</div>
+<h2>0. 한눈에 보기</h2>
+<h3>목표와 범위</h3>
+<ul>
+<li><b>목표:</b> 오브젝트(검)에 컴포넌트 하나를 붙이면, 움직이는 동안 칼날이 지나간 면에 반투명 연기 줄무늬가 남고 짧은 시간(0.2~0.4 초) 안에 갈라지며 사라짐.</li>
+<li><b>범위:</b> 새 엔진 컴포넌트 <code>TrailRenderer</code><span class="tag p">제안</span>, 렌더러의 기록·보간·업로드, 정점 버퍼 없는 그리기, 연기 셰이더, 테스트 씬과 휘두르기 스크립트.</li>
+<li><b>범위 밖:</b> 주황 불꽃(기존 <code>ParticleEmitter</code> 로 이미 됨), 손 본 소켓, 휘두르기 애니메이션 클립, 화면 왜곡(굴절) 패스, 카메라를 향하는 한 점 리본(미사일 꼬리형).</li>
+</ul>
+<h3>단계</h3>
+<table>
+<thead><tr><th>단계</th><th>내용</th><th>끝났다는 기준</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>TrailRenderer</code> 컴포넌트, 렌더러가 프레임마다 두 점 기록, Catmull-Rom 으로 프레임 사이를 채움, <code>Draw</code> 로 띠 그리기(단색 + 나이 페이드), <code>--trails</code> 플래그, 테스트 씬</td><td>끔 = 지금과 0 px, 켬 = 빠른 스윙에서도 호가 둥근 띠, 두 백엔드 같은 결과, 디버그 레이어 새 경고 없음</td></tr>
+<tr><td>2</td><td>연기 셰이더: 길게 늘인 노이즈 줄무늬, 나이에 따른 침식, 칼날 쪽 HDR 머리, 표류</td><td>참고 화면과 나란히 놓고 눈으로 비교, <code>--particle-step</code> 고정 시간으로 실행마다 같은 화면</td></tr>
+<tr><td>3 <span class="tag">선택</span></td><td>손 본 소켓, 텍스처 슬롯(흐르는 텍스처), 칼날을 따라 연기 파티클 방출, TAA 반응 마스크</td><td>2단계 화면을 보고 정함</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="now">
+<h2>1. 지금 엔진 (코드 확인 결과)</h2>
+<table>
+<thead><tr><th>항목</th><th>지금</th><th>코드</th></tr></thead>
+<tbody>
+<tr><td>궤적·리본</td><td>없음. 엔진 프로젝트 전체(.cpp·.h·.hlsl·.hlsli)에서 trail·ribbon 검색 결과 없음</td><td>—</td></tr>
+<tr><td>값만 든 효과 컴포넌트</td><td><code>ParticleEmitter</code> 가 <code>Behaviour</code> 로 값만 들고, 시뮬레이션·그리기는 렌더러가 함. <code>Update</code> 를 쓰지 않아 편집 모드에서도 돎. <code>Reflect</code> 가 씬 파일 키이자 인스펙터 항목</td><td><code>Scene/ParticleEmitter.h</code>, <code>Scene/ParticleEmitter.cpp</code>(<code>SHERLOCK_BEHAVIOUR</code>)</td></tr>
+<tr><td>컴포넌트 모으기</td><td><code>BuildDrawList</code> 가 컴포넌트 있는 오브젝트마다 <code>CollectEmitter</code> 를 불러 월드 위치·방향을 <code>m_frameEmitters</code> 에 담음. 키 = 오브젝트 ID × 16 + 순번</td><td><code>Graphics/RendererParticles.cpp</code> 의 <code>Renderer::CollectEmitter</code></td></tr>
+<tr><td>그리기 목록 캐시</td><td>재사용 경로도 컴포넌트 있는 칸은 매 프레임 확인하고 <code>CollectEmitter</code> 를 다시 부름. <code>--verify-draw-list-cache</code> 는 같은 프레임에 목록을 한 번 더 만들어 이미터 목록까지 비트 대조</td><td><code>Graphics/RendererDrawListCache.cpp</code>(<code>refEmitters</code> 비교)</td></tr>
+<tr><td>프레임 시간</td><td>파티클은 <code>totalTime</code> 차이를 [0, 0.1] 초로 잘라 씀. <code>--particle-step=&lt;초&gt;</code> 면 고정 값(<code>RenderSettings::particleFixedStep</code>) → 실행마다 같은 화면</td><td><code>Renderer::UpdateParticleEmitters</code>, <code>Editor/EditorAutomation.cpp</code>, <code>App/GameApp.cpp</code></td></tr>
+<tr><td>정점 버퍼 없는 그리기</td><td>비가 <code>CommandList::Draw(n × 6)</code> 와 <code>SV_VertexID</code> 로 쿼드를 만듦. 파티클은 <code>DrawInstancedIndirect</code></td><td><code>Graphics/RendererRain.cpp</code> 의 <code>DrawRain</code>, <code>RHI/CommandList.h</code></td></tr>
+<tr><td>CPU 가 매 프레임 올리는 구조체 버퍼</td><td><code>BufferUsage::Dynamic</code> + <code>BufferBind_ShaderResource</code> + stride. 프레임 수만큼 내부 복제</td><td><code>Renderer.cpp</code> 의 <code>SB_Instances</code>·<code>SB_Lights</code>, <code>RHI/ResourceDesc.h</code></td></tr>
+<tr><td>효과 패스</td><td>불투명 뒤 HDR 타깃에 읽기 전용 깊이로 파티클 → 비를 그림. 뷰마다(미리보기 포함) 그려지고 b0 은 그 뷰의 카메라</td><td><code>Renderer.cpp</code> 의 씬 패스 안 <code>…Effects</code> 렌더 패스</td></tr>
+<tr><td>효과 PSO 상태</td><td><code>Pass_Particle</code>: 컬링 없음, 깊이 테스트만(쓰기 끔), 프리멀티플라이드 블렌드(One, InvSrcAlpha), 목적지 알파 유지, FP16 + D24S8. 비도 같은 상태</td><td><code>Renderer.cpp</code> 의 <code>BuildPassDescs</code></td></tr>
+<tr><td>본에 붙이기</td><td>없음. 스킨 오브젝트는 <code>GameObject::SkeletonPose::jointToObject</code>(조인트 → 오브젝트 행렬)를 들고 있음. 본은 GameObject 가 아님</td><td><code>Scene/GameObject.h</code>, <code>Scene/SkinPose.h</code></td></tr>
+<tr><td>테스트 에셋</td><td>검 모델·휘두르기 클립 없음(<code>MasterChiefWalk</code> 는 걷기). 막대는 <code>Box</code> 를 늘려 만들 수 있음</td><td><code>Projects/SherlockTestScenes/Assets/Models</code></td></tr>
+<tr><td>재생 전용 스크립트</td><td>스크립트 <code>Update</code> 는 재생 중에만 돎. 실험 스크립트는 <code>Scripts/Tests</code>(예: <code>PulseEmitter</code>)</td><td><code>Projects/SherlockTestScenes/Scripts/Tests/</code></td></tr>
+<tr><td>개수</td><td>셰이더 57개, 패스 33개, 레이아웃 22개(<code>Layout_Count</code>)</td><td><code>Graphics/Renderer.h</code></td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="ref">
+<h2>2. 참고 화면에서 보이는 것</h2>
+<ul>
+<li><b>면이지 끈이 아님.</b> 칼날 길이만큼의 폭을 가진 면이 휘두른 호를 따라 펼쳐져 있습니다. 카메라를 향해 도는 리본이 아니라, 칼날의 밑동과 끝이 지나간 자리를 이은 월드 공간 면입니다.</li>
+<li><b>가는 줄무늬.</b> 면 안에 휘두른 방향으로 길게 이어진 가는 흰 줄이 많습니다. 칼날 방향(밑동 → 끝)으로는 촘촘하게 바뀌고, 휘두른 방향으로는 천천히 바뀌는 노이즈입니다.</li>
+<li><b>오래된 쪽이 갈라짐.</b> 칼날에 가까운 새 부분은 촘촘하고 밝고, 오래된 끝은 줄이 끊어지며 연기처럼 흩어집니다. 투명도만 내리는 것이 아니라 노이즈 문턱으로 깎이는(침식) 모양입니다.</li>
+<li><b>색.</b> 흰색~옅은 하늘색, 낮은 불투명도. 칼날 가장자리에 밝은 선이 보입니다(블룸 후보).</li>
+<li><b>별개 효과.</b> 주황 불꽃은 일반 파티클이고, 캐릭터 몸의 잔상 같은 번짐은 이 계획과 무관합니다.</li>
+</ul>
+</section>
+
+<section id="concept">
+<h2>3. 개념: 두 점 궤적</h2>
+<h3 id="c-sheet">3.1 쓸고 지나간 면</h3>
+<p>매 프레임 칼날의 두 점 — 밑동 <code>A</code> 와 끝 <code>B</code> — 의 월드 위치를 기록합니다. 기록 하나를 <b>단면</b>이라 부르겠습니다. 이웃한 두 단면 i, i+1 이 사각형 하나(삼각형 2개)를 만들고, 단면을 순서대로 이으면 칼날이 쓸고 지나간 면이 됩니다. 카메라와 무관한 월드 공간 기하이므로 뒷면도 보이게 컬링을 끕니다(<code>Pass_Particle</code> 과 같음).</p>
+<figure>
+<svg viewBox="0 0 620 210" width="100%" role="img" aria-label="단면을 이어 면을 만드는 그림">
+  <path class="sheet" d="M 60 170 L 140 120 L 230 95 L 320 95 L 410 120 L 410 40 L 320 15 L 230 15 L 140 40 L 60 90 Z" stroke-width="1"/>
+  <line class="ln" x1="140" y1="120" x2="140" y2="40"/>
+  <line class="ln" x1="230" y1="95" x2="230" y2="15"/>
+  <line class="ln" x1="320" y1="95" x2="320" y2="15"/>
+  <line class="ln" x1="60" y1="170" x2="60" y2="90"/>
+  <line class="blade" x1="410" y1="120" x2="410" y2="40"/>
+  <text x="420" y="125">A (밑동)</text>
+  <text x="420" y="45">B (끝)</text>
+  <text x="420" y="85">← 지금 칼날 (나이 0)</text>
+  <text x="20" y="195">가장 오래된 단면 (나이 = lifetime)</text>
+  <text x="440" y="185">u: 나이 0 → 1, v: A 0 → B 1</text>
+</svg>
+<figcaption>단면(세로선)을 기록 순서대로 이으면 면이 됩니다. u 는 나이, v 는 칼날을 따라 0 → 1.</figcaption>
+</figure>
+
+<h3 id="c-interp">3.2 프레임 사이 보간</h3>
+<p>휘두르기는 빠릅니다. 0.15 초에 180° 를 돌면 60 FPS 에서 프레임당 약 20° 이고, 칼끝 1 m 기준 단면 사이가 약 35 cm 벌어집니다. 단면을 직선으로만 이으면 호가 다각형으로 각지고, 원의 현을 따라가니 면이 안쪽으로 줄어듭니다. 그래서 기록한 단면 사이를 곡선으로 메우는 것이 1단계의 핵심 작업입니다.</p>
+<ul>
+<li><b>방법:</b> A 끼리, B 끼리 따로 Catmull-Rom(centripetal) 곡선을 그어, 칼끝이 움직인 거리 / <code>subdivLength</code> 만큼 중간 단면을 넣습니다. 가장 새 구간은 다음 점이 아직 없으므로 끝점을 한 번 더 쓰는 식(끝 접선 외삽)으로 처리합니다.</li>
+<li><b>한계:</b> 두 끝을 따로 보간하면 중간 단면에서 칼날 길이가 조금 짧아질 수 있습니다. 눈에 띄면 "중심 위치 + 칼날 방향(구면 보간) + 길이" 로 보간하는 방식으로 바꿉니다(<a href="#unknown">8장</a>).</li>
+<li><b>왜 GPU 에서 안 하나:</b> 단면은 수십~수백 개라 CPU 비용이 작고, 보간 결과를 그대로 올리면 VS 가 단순해집니다(이웃 네 점을 읽을 필요 없음).</li>
+</ul>
+
+<h3 id="c-smoke">3.3 연기 줄무늬</h3>
+<p>텍스처 파일 없이 PS 에서 노이즈로 만듭니다. 지금 파티클 PS 는 텍스처를 읽지 않으므로 1·2단계는 텍스처 슬롯 없이 갑니다.</p>
+<ul>
+<li><b>줄무늬:</b> 노이즈 좌표를 (v × 줄 수, 휘두른 방향 좌표 × 작은 값)으로 잡아 v 방향으로만 촘촘하게 → 휘두른 방향으로 길게 늘어난 줄.</li>
+<li><b>휘두른 방향 좌표:</b> 나이(u)가 아니라 그 단면이 생긴 <b>시각</b>을 씁니다. 나이를 쓰면 무늬가 면을 따라 미끄러지고, 생긴 시각을 쓰면 무늬가 그 자리에 붙어 있습니다.</li>
+<li><b>침식:</b> 불투명도 = <code>smoothstep(u − w, u + w, 노이즈)</code> 꼴. 나이가 들수록 문턱이 올라가 옅은 줄부터 끊어집니다.</li>
+<li><b>머리:</b> 칼날에 가까운 부분(u ≈ 0)을 HDR 로 밝혀 블룸에 걸리게 합니다. 파티클처럼 color × intensity 가 1 을 넘으면 됩니다.</li>
+<li><b>표류:</b> VS 에서 단면을 나이에 비례해 <code>drift</code> 방향으로 밀고, PS 노이즈 좌표를 시간에 따라 흘려 연기처럼 피어오르게 합니다.</li>
+</ul>
+</section>
+
+<section id="design">
+<h2>4. 설계 결정</h2>
+<h3 id="d-table">4.1 결정 표</h3>
+<table>
+<thead><tr><th>결정</th><th>고른 것</th><th>고르지 않은 것과 이유</th></tr></thead>
+<tbody>
+<tr><td>궤적 모양</td><td>두 점(밑동·끝) 월드 공간 면</td><td>한 점 + 카메라를 향하는 폭: 미사일 꼬리에 맞고, 칼날 폭의 면을 만들지 못함</td></tr>
+<tr><td>어디서 계산</td><td>CPU 가 단면 기록·보간, GPU 는 그리기만</td><td>GPU 파티클처럼 컴퓨트에서: 단면 수가 작아 이득이 없고, 순서 있는 링 버퍼가 필요해 지금 파티클 구조(순서 없는 생존 목록)와 맞지 않음</td></tr>
+<tr><td>기록 시점</td><td>프레임에 한 번, <code>UpdateParticleEmitters</code> 옆 <code>UpdateTrails</code><span class="tag p">제안</span></td><td><code>CollectEmitter</code> 같은 모으기 단계: 캐시 검증이 같은 프레임에 두 번 부르므로 단면이 두 번 들어감(<a href="#d-cache">4.6</a>)</td></tr>
+<tr><td>시간</td><td>파티클과 같은 dt 를 프레임에 한 번 구해 같이 씀. 궤적은 그 dt 를 쌓은 자기 시계 <code>m_trailTime</code> 으로 나이·생긴 시각을 셈</td><td><code>totalTime</code> 직접 사용: <code>--particle-step</code> 고정 실행에서 화면이 실행마다 달라짐. 스크립트 dt: 렌더러는 받지 않고, 편집 모드에서 멈춤</td></tr>
+<tr><td>그리기</td><td><code>CommandList::Draw((n − 1) × 6)</code>, 정점 버퍼 없이 <code>SV_VertexID</code>, 효과 패스에서 파티클 앞</td><td>인덱스 + 정점 버퍼: 단면 수가 매 프레임 바뀌어 Dynamic 정점 버퍼가 필요한데 구조체 버퍼로 충분함</td></tr>
+<tr><td>PSO</td><td>새 패스 <code>Pass_Trail</code><span class="tag p">제안</span>. 상태는 <code>Pass_Particle</code> 복사(컬링 없음, 깊이 테스트만, 프리멀티플라이드)</td><td><code>Pass_Particle</code> 셰이더 재사용: 입력이 달라(파티클 버퍼·생존 목록) 셰이더를 나눠야 함</td></tr>
+<tr><td>레이아웃</td><td>새 <code>Layout_Trail</code>: b8 궤적 상수 + t21 단면 구조체 버퍼</td><td><code>Layout_ParticleDraw</code> 재사용: t22(생존 목록)에 의미 없는 버퍼를 꽂아야 함</td></tr>
+<tr><td>블렌드</td><td>기본 알파(프리멀티플라이드, 낮은 불투명도), 값으로 가산 선택</td><td>궤적 안 정렬: 얇고 옅은 연기라 겹침 순서 오차가 잘 안 보임. 보이면 3단계</td></tr>
+<tr><td>테스트 대상</td><td>스크립트가 막대를 휘두르는 씬</td><td>손 본 소켓: 사용자 결정으로 3단계</td></tr>
+</tbody>
+</table>
+
+<h3 id="d-comp">4.2 컴포넌트와 값 <span class="tag p">제안</span></h3>
+<p><code>Scene/TrailRenderer.h</code> — <code>ParticleEmitter</code> 처럼 값만 들고 <code>SHERLOCK_BEHAVIOUR</code> 로 등록합니다. 이름이 곧 씬 파일 키입니다.</p>
+<table>
+<thead><tr><th>값</th><th>기본</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><code>start</code>, <code>end</code></td><td>(0, 0.15, 0), (0, 1, 0)</td><td>칼날 밑동·끝의 로컬 위치. 월드 행렬로 옮겨 A·B 를 얻음</td></tr>
+<tr><td><code>emitting</code></td><td>true</td><td>새 단면을 기록할지. 꺼도 남은 단면은 수명까지 사라짐. 공격 동작 구간에만 켜는 용도</td></tr>
+<tr><td><code>lifetime</code></td><td>0.3 초</td><td>단면 수명</td></tr>
+<tr><td><code>minDistance</code></td><td>0.01 m</td><td>칼끝이 이만큼 안 움직였으면 새 단면을 넣지 않음(멈춰 있을 때 단면이 쌓이지 않게)</td></tr>
+<tr><td><code>subdivLength</code></td><td>0.04 m</td><td>보간한 중간 단면 사이 칼끝 거리 상한</td></tr>
+<tr><td><code>maxSections</code></td><td>256</td><td>보간 뒤 단면 상한(버퍼 크기). 넘으면 오래된 것부터 버림</td></tr>
+<tr><td><code>breakDistance</code></td><td>2 m</td><td>한 프레임에 이보다 멀리 뛰면 순간이동으로 보고 띠를 끊음</td></tr>
+<tr><td><code>color</code>, <code>intensity</code>, <code>opacity</code>, <code>blendMode</code></td><td>(0.85, 0.93, 1), 1.5, 0.5, 1</td><td>파티클과 같은 뜻. 0 가산, 1 알파</td></tr>
+<tr><td><code>headGlow</code></td><td>3</td><td>칼날 쪽 밝기 배율(2단계)</td></tr>
+<tr><td><code>streaks</code>, <code>erosion</code>, <code>drift</code></td><td>24, 0.6, (0, 0.3, 0)</td><td>줄 수, 침식 세기, 표류 속도 m/s(2단계)</td></tr>
+</tbody>
+</table>
+
+<h3 id="d-record">4.3 기록: 어디서, 언제</h3>
+<ol>
+<li><b>모으기 (BuildDrawList):</b> <code>CollectTrail</code> 이 컴포넌트 있는 오브젝트에서 <code>TrailRenderer</code> 를 찾아 (키, 컴포넌트 포인터, 월드 행렬)만 <code>m_frameTrails</code> 에 담습니다. 상태를 바꾸지 않으므로 두 번 불려도 같은 결과입니다. 키는 이미터와 같은 규칙(오브젝트 ID × 16 + 순번)입니다.</li>
+<li><b>기록·업로드 (프레임에 한 번):</b> <code>Renderer.cpp</code> 가 <code>BuildDrawList</code> 뒤 업로드 구간에서 <code>UpdateParticleEmitters</code> 를 부르는 자리 옆에서 <code>UpdateTrails(dt)</code> 이 키마다 CPU 상태 <code>TrailState</code>(원본 단면 링, 지난 프레임의 <code>emitting</code>, 띠 번호)를 갱신합니다.
+<ul>
+<li><b>시계:</b> <code>UpdateParticleEmitters</code> 가 <code>m_lastParticleTime</code> 을 덮어쓰므로 dt 를 따로 다시 구하면 0 이 됩니다. dt 계산을 두 함수 앞으로 빼서 프레임에 한 번 구하고 같이 씁니다. 궤적은 그 dt 를 쌓은 <code>m_trailTime</code> 으로 나이와 생긴 시각을 셉니다.</li>
+<li><b>기록:</b> <code>emitting</code> 이 켜져 있을 때만, A·B 를 월드로 옮겨 마지막 원본 단면보다 칼끝이 <code>minDistance</code> 넘게 움직였으면 원본 단면 (A, B, 생긴 시각)을 넣음.</li>
+<li><b>끊기 — 새 띠 시작:</b> ① <code>emitting</code> 이 꺼졌다 켜진 첫 프레임(새 스윙), ② 한 프레임에 <code>breakDistance</code> 넘게 뜀(순간이동). 이때 넣는 단면에 "여기서 새 띠 시작" 표시를 하고 띠 번호를 올립니다. 그래서 바로 앞 스윙의 띠가 아직 사라지는 중이어도 두 띠가 이어지지 않습니다.</li>
+<li>나이 ≥ <code>lifetime</code> 인 원본 단면을 버림.</li>
+<li>원본 단면 사이를 띠 안에서만 Catmull-Rom 으로 채워 그리기용 단면 배열을 만들고 Dynamic 버퍼에 올림. <code>emitting</code> 중에는 맨 앞(나이 0)에 이번 프레임의 칼날 위치를 늘 넣어 칼날과 띠 사이 틈이 없게 함. <b>꺼져 있으면 맨 앞 단면을 넣지 않아</b> 띠가 칼날에서 떨어져 제자리에서 사라짐.</li>
+</ul></li>
+<li><b>사라짐:</b> 이번 프레임에 모이지 않은 키(오브젝트 삭제, 컴포넌트 끔)는 GPU 상태째 지웁니다. <code>DestroyGpuEmitter</code> 와 같은 방식이고, 씬 무효화(<code>InvalidateScene</code>)·<code>Shutdown</code> 에서도 지웁니다.</li>
+</ol>
+<div class="box warn"><p><b>재생·정지 전환.</b> 정지하면 씬이 다시 만들어집니다. 오브젝트 ID 가 유지되면 같은 키로 이어져, 재생 중 자리에서 정지 자리로 띠가 그어질 수 있습니다. 위치가 <code>breakDistance</code> 안이면 끊기지 않으므로, <code>InvalidateScene</code> 에서 궤적 상태를 모두 비우는 것으로 막습니다(<a href="#unknown">8장</a>에서 확인).</p></div>
+
+<h3 id="d-gpu">4.4 GPU 데이터와 그리기</h3>
+<pre><code><span class="c">// ShaderConstants.h (제안) — 단면 하나 = 32 B</span>
+struct TrailSection {
+    float3 a;      float age;       <span class="c">// 밑동, 나이 (초). 새 띠의 첫 단면이면 −(age + 1) 로 음수 (끊기 표시)</span>
+    float3 b;      float birth;     <span class="c">// 끝, 띠 안 상대 시각 + 띠마다 다른 씨앗 (줄무늬 좌표)</span>
+};
+<span class="c">// b8: 색·세기·불투명도·수명·줄 수·침식·표류·궤적 시계(감아 둔 값)·단면 수</span></code></pre>
+<ul>
+<li><b>끊기 표시:</b> 나이는 늘 0 이상이므로 음수를 표시로 씁니다. 0 을 −0 과 구별하려고 −(age + 1) 로 적고, VS 는 <code>age &lt; 0</code> 이면 표시, 실제 나이는 <code>−age − 1</code>. 32 B 를 유지하려는 선택이고, 헷갈리면 플래그 칸을 더해 48 B 로 바꿉니다.</li>
+<li><b>생긴 시각의 정밀도:</b> 긴 세션에서 <code>m_trailTime</code> 이 커지면 노이즈 좌표(<code>birth × 2</code>)의 float 정밀도가 떨어집니다. 그래서 <code>birth</code> 는 띠 첫 단면 기준 상대 시각에 띠마다 다른 씨앗(0~64)을 더해 올리고, 셰이더 시간도 감아 둔(<code>fmod</code>) 값을 넘깁니다. 스윙마다 무늬가 달라지는 효과도 있습니다.</li>
+<li><b>VS:</b> <code>SV_VertexID</code> → 구간 i = id / 6, 모서리 = id % 6 → 단면 i 또는 i+1 의 A 또는 B. 단면 i+1 에 끊기 표시가 있으면 그 구간은 두 띠 사이이므로 여섯 정점을 같은 점으로 모아 넓이 0 으로 만들어 그리지 않음. u = age / lifetime, v = 0(A)·1(B) 를 PS 로 넘김.</li>
+<li><b>자원:</b> 궤적마다 <code>GpuTrail</code>(Dynamic 구조체 버퍼 <code>maxSections × 32 B</code>, Dynamic 상수 버퍼, 리소스 셋). 256 단면이면 8 KB.</li>
+<li><b>그리기 순서:</b> 효과 패스 안에서 파티클 <b>앞</b>. 불꽃이 연기 위에 보이게 하기 위함입니다. 셋 1 을 바꾸므로 끝나면 파티클처럼 <code>m_objectSet</code> 을 되돌림.</li>
+<li><b>미리보기 뷰:</b> 파티클처럼 뷰마다 같은 버퍼로 그림(b0 만 뷰마다 다름).</li>
+</ul>
+
+<h3 id="d-shader">4.5 연기 셰이더 (2단계)</h3>
+<pre><code><span class="c">// TrailPixelShader.hlsl 스케치 (제안)</span>
+float2 p   = float2(v * streaks, birth * 2.0 + time * 0.3);   <span class="c">// v 로 촘촘, 시각으로 느리게</span>
+float  n   = Fbm(p);                                         <span class="c">// 값 노이즈 3~4 옥타브</span>
+float  ero = smoothstep(u * erosion - 0.1, u * erosion + 0.1, n);
+float  edge = smoothstep(0.0, 0.15, v) * smoothstep(1.0, 0.85, v);
+float  a   = opacity * ero * edge * (1 - u);
+float3 c   = color * intensity * (1 + headGlow * exp(-u * 12));
+return float4(c * a, blendMode == 1 ? a : 0);                 <span class="c">// 프리멀티플라이드 (파티클과 같은 규칙)</span></code></pre>
+<p>노이즈 함수는 셰이더 안 해시 기반 값 노이즈로 둡니다. 기존 <code>Temporal.hlsli</code> 의 IGN 은 화면 좌표용 디더라 줄무늬에는 맞지 않습니다.</p>
+
+<h3 id="d-cache">4.6 그리기 목록 캐시와의 관계</h3>
+<ul>
+<li><code>RebuildDrawList</code> 와 <code>ReuseDrawList</code> 둘 다 <code>CollectEmitter</code> 를 부르는 자리에서 <code>CollectTrail</code> 도 부릅니다. 컴포넌트가 있는 오브젝트는 재사용 경로에서도 매 프레임 확인되므로, 움직이는 검의 월드 행렬은 늘 새 값입니다.</li>
+<li><code>--verify-draw-list-cache</code> 의 비트 대조에 <code>m_frameTrails</code> 도 넣습니다(<code>refEmitters</code> 처럼 복사해 비교).</li>
+<li>궤적은 그리기 목록 항목(<code>m_drawList</code>)이 아니어서 정렬 키·인스턴싱·GPU 컬링과 무관합니다.</li>
+</ul>
+
+<h3 id="d-taa">4.7 TAA·모션 블러</h3>
+<p>효과 패스는 HDR 타깃에 그려지고, 씬 패스가 끝난 뒤 <code>Renderer::ApplyHdrEffects</code>(<code>Graphics/RendererPost.cpp</code>)가 그 HDR 에 TAA → 모션 블러 → 블러 → 블룸 순서로 후처리를 겁니다. 궤적은 속도 버퍼에 쓰지 않으므로 그 자리의 속도는 뒤 배경의 속도입니다. 파티클도 같은 처지라 새 문제는 아니지만, 궤적은 화면에서 넓고 빠르게 바뀌어 TAA 잔상이 더 잘 보일 수 있습니다. 1·2단계에서는 TAA 켬·끔을 나란히 찍어 확인만 하고, 거슬리면 3단계에서 반응 마스크(이 픽셀은 히스토리를 덜 섞음)를 검토합니다.</p>
+</section>
+
+<section id="s1">
+<h2>1단계 — 띠 기하 <span class="tag">셰이더 2개, 패스 1개, 레이아웃 1개</span></h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>Scene/TrailRenderer.h/.cpp</code>: 4.2 의 값, <code>Reflect</code>, <code>SHERLOCK_BEHAVIOUR</code>, vcxproj·filters 등록</li>
+<li><input type="checkbox" disabled> <code>Graphics/RendererTrails.cpp</code>: <code>CollectTrail</code>, <code>UpdateTrails</code>(기록·수명·끊기·Catmull-Rom·업로드), <code>DrawTrails</code>, <code>DestroyGpuTrails</code></li>
+<li><input type="checkbox" disabled> <code>Renderer.h</code>: <code>Shader_TrailVS</code>·<code>Shader_TrailPS</code>, <code>Pass_Trail</code>, <code>Layout_Trail</code>, <code>m_frameTrails</code>·<code>m_trails</code>, <code>RenderSettings::drawTrails</code>, <code>Stats::trails</code>·<code>trailSections</code></li>
+<li><input type="checkbox" disabled> <code>Shaders/TrailVertexShader.hlsl</code>, <code>TrailPixelShader.hlsl</code>(1단계는 단색 × (1 − u) × 가장자리 페이드)</li>
+<li><input type="checkbox" disabled> 효과 패스: <code>drawParticles || drawRain</code> 조건에 궤적 추가, 파티클 앞에서 <code>DrawTrails</code>, GPU 프로파일 구간 "Trail"</li>
+<li><input type="checkbox" disabled> 캐시: <code>RendererDrawListCache.cpp</code> 의 두 경로와 검증 대조에 궤적</li>
+<li><input type="checkbox" disabled> 플래그 <code>--trails=0|1</code>(에디터·게임), 에디터 Render Settings 체크박스, 통계 줄과 자동 검증 로그 <code>trails=</code>·<code>trailSections=</code></li>
+<li><input type="checkbox" disabled> 테스트: <code>Scripts/Tests/SwordSwing.h/.cpp</code>(피벗을 호를 따라 빠르게 돌리고 멈추기를 반복, 휘두르는 동안만 <code>emitting</code>, 결정적 실행용 <code>fixedStep</code> 값), <code>Scripts/Tests/make_sword_trail_test_scene.py</code> → <code>Assets/Scenes/SwordTrail.json</code>(바닥, 피벗 + 늘인 Box 검 + 궤적, 참고 화면 같은 비스듬한 카메라)</li>
+</ul>
+</section>
+
+<section id="s2">
+<h2>2단계 — 연기 셰이더 <span class="tag">셰이더 교체</span></h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>TrailPixelShader.hlsl</code>: 해시 값 노이즈 + fbm, 줄무늬·침식·머리 밝기(4.5)</li>
+<li><input type="checkbox" disabled> VS 표류: <code>pos += drift × age</code></li>
+<li><input type="checkbox" disabled> 컴포넌트 값 <code>headGlow</code>·<code>streaks</code>·<code>erosion</code>·<code>drift</code> 를 b8 로</li>
+<li><input type="checkbox" disabled> <code>SwordTrail.json</code> 에 기존 <code>PulseEmitter</code> 불꽃을 곁들인 비교 씬(선택)</li>
+</ul>
+</section>
+
+<section id="s3">
+<h2>3단계 — 선택 과제</h2>
+<ul>
+<li><b>손 본 소켓:</b> 스킨 오브젝트 이름 + 조인트 이름 → 월드 × <code>jointToObject[j]</code> × 오프셋으로 자기 Transform 을 맞추는 컴포넌트. <code>Animator</code> 갱신 뒤에 돌아야 함(순서 확인 필요). 휘두르기 클립 에셋도 따로 필요.</li>
+<li><b>텍스처 슬롯:</b> 아티스트가 그린 흐름 텍스처를 쓰려면 <code>Layout_Trail</code> 에 텍스처 + 샘플러.</li>
+<li><b>연기 파티클 방출:</b> <code>ParticleEmitter</code> 에 "선분 위에서 생성" 모드를 넣어 칼날을 따라 연기 입자를 뿜음(GPU 이미트 셰이더 변경).</li>
+<li><b>TAA 반응 마스크</b>(4.7), <b>소프트 가장자리</b>(바닥과 만나는 곳을 파티클 <code>softness</code> 처럼 깊이로 흐리게).</li>
+</ul>
+</section>
+
+<section id="verify">
+<h2>5. 검증과 측정</h2>
+<table>
+<thead><tr><th>확인</th><th>방법</th></tr></thead>
+<tbody>
+<tr><td>끄면 그대로</td><td><code>--trails=0</code> 과 이 작업 전 빌드의 스크린샷 0 px(편집 모드, 기존 씬 몇 개 + <code>SwordTrail.json</code>)</td></tr>
+<tr><td>띠 모양</td><td><code>--play=1 --particle-step=0.0166667</code> + 스크립트 <code>fixedStep</code> 같은 값으로 고정 프레임 수 뒤 찍기. 호가 둥근지, 칼날과 띠 사이 틈이 없는지, 멈췄을 때 사라지는지</td></tr>
+<tr><td>보간 효과</td><td><code>subdivLength</code> 를 아주 크게(보간 끔) 한 화면과 비교 — 각진 다각형이 둥글게 되는지</td></tr>
+<tr><td>백엔드</td><td>D3D11 = D3D12 (몇 px 안)</td></tr>
+<tr><td>미리보기 뷰</td><td><code>--select=</code> 로 카메라 미리보기에도 같은 궤적</td></tr>
+<tr><td>캐시</td><td><code>--verify-draw-list-cache</code> 불일치 0 (궤적 대조 포함)</td></tr>
+<tr><td>디버그 레이어</td><td>Debug 빌드 D3D11·D3D12 새 경고 없음, GBV 한 번</td></tr>
+<tr><td>TAA</td><td>씬 <code>taaEnabled</code> 켬·끔 나란히 (확인만)</td></tr>
+<tr><td>비용</td><td>CPU <code>UpdateTrails</code> 구간, GPU "Trail" 구간. 궤적 하나 256 단면이면 둘 다 0.05 ms 안팎 예상(예상 — 재서 확인)</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="commits">
+<h2>6. 커밋 단위</h2>
+<ol>
+<li>1단계: 컴포넌트·렌더러·셰이더·플래그·캐시 대조·테스트 씬·스크립트 + 문서(이 계획의 "구현하면서 바뀐 점", 용어집 행)</li>
+<li>2단계: 연기 셰이더 + 비교 스크린샷</li>
+</ol>
+</section>
+
+<section id="files">
+<h2>7. 바뀌는 파일</h2>
+<table>
+<thead><tr><th>파일</th><th>변경</th></tr></thead>
+<tbody>
+<tr><td><code>Scene/TrailRenderer.h/.cpp</code></td><td>새 컴포넌트</td></tr>
+<tr><td><code>Graphics/RendererTrails.cpp</code></td><td>새 파일: 모으기·기록·보간·업로드·그리기</td></tr>
+<tr><td><code>Graphics/Renderer.h</code>, <code>Renderer.cpp</code></td><td>셰이더·패스·레이아웃 표, <code>BuildPassDescs</code>, 효과 패스, 설정·통계, 무효화·종료</td></tr>
+<tr><td><code>Graphics/RendererDrawListCache.cpp</code></td><td>두 경로에서 <code>CollectTrail</code>, 검증 대조</td></tr>
+<tr><td><code>Graphics/ShaderConstants.h</code></td><td><code>TrailSection</code>, 궤적 상수</td></tr>
+<tr><td><code>Shaders/TrailVertexShader.hlsl</code>, <code>TrailPixelShader.hlsl</code></td><td>새 셰이더</td></tr>
+<tr><td><code>Editor/EditorAutomation.cpp</code>, <code>App/GameApp.cpp</code>, 에디터 Render Settings·통계</td><td><code>--trails</code>, 체크박스, 통계 줄</td></tr>
+<tr><td><code>SherlockEngine.vcxproj(.filters)</code></td><td>새 파일 등록(셰이더 복사 포함)</td></tr>
+<tr><td><code>Projects/SherlockTestScenes/Scripts/Tests/</code></td><td><code>SwordSwing</code>, <code>make_sword_trail_test_scene.py</code></td></tr>
+<tr><td><code>Projects/SherlockTestScenes/Assets/Scenes/SwordTrail.json</code></td><td>생성된 테스트 씬</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="unknown">
+<h2>8. 미확인 사항</h2>
+<ul>
+<li><b>참고 영상:</b> 스크린샷 한 장만 봤습니다. 움직일 때 줄무늬가 흐르는지, 왜곡(굴절)이 있는지는 모릅니다.</li>
+<li><b>재생·정지 때 오브젝트 ID:</b> 유지되는지 확인해야 합니다. 4.3 의 <code>InvalidateScene</code> 비우기로 어느 쪽이든 막히는지 시험합니다.</li>
+<li><b>두 끝 따로 보간의 칼날 길이 줄어듦:</b> 빠른 스윙에서 눈에 띄는지. 띄면 중심 + 방향 보간으로 바꿈.</li>
+<li><b>머리 쪽 곡선 다시 맞춤:</b> 가장 새 구간은 다음 원본 단면이 들어오면 Catmull-Rom 의 이웃 점이 바뀌어 곡선이 다시 계산됩니다. 칼날 근처의 면이 프레임마다 조금씩 흔들려 보이는지 확인해야 합니다. 보이면 가장 새 구간만 직선으로 두거나 한 프레임 늦게 확정합니다.</li>
+<li><b>알파 모드 겹침:</b> 궤적이 자기 자신과 겹칠 때(한 바퀴 넘게 돌기) 정렬 없는 알파가 거슬리는지.</li>
+<li><b>Dynamic 버퍼 여럿:</b> 궤적마다 Dynamic 버퍼 + 셋을 두는 것이 D3D12 의 프레임 링에서 문제없는지(지금은 큰 공유 버퍼 몇 개만 Dynamic). 궤적이 많아지면 공유 버퍼 하나 + 구간 상수로 바꿈.</li>
+<li><b>비용 숫자:</b> 5장의 0.05 ms 는 예상입니다.</li>
+</ul>
+</section>
+
+<section id="refs">
+<h2>9. 참고</h2>
+<ul>
+<li><a href="vfx-gpu-particles-record.html">GPU 파티클 기록</a> — 값만 든 컴포넌트, 효과 패스, 프리멀티플라이드 블렌드</li>
+<li><a href="rain-plan.html">비 계획</a> — 정점 버퍼 없는 <code>Draw</code> 와 <code>SV_VertexID</code></li>
+<li><a href="draw-list-cache-plan.html">그리기 목록 캐시 계획</a> — 컴포넌트 있는 칸의 매 프레임 확인, 검증 대조</li>
+<li><a href="velocity-motionblur-taa-plan.html">속도 버퍼·모션 블러·TAA 계획</a> — 반투명 효과와 속도 버퍼</li>
+<li>Unity Trail Renderer / Unreal AnimTrail(두 소켓 사이 리본) — 두 점 궤적의 일반적인 형태</li>
+</ul>
+</section>
+</main>
+</div>
+</body>
+</html>
