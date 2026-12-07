@@ -50,10 +50,10 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <tr><td><a href="#b3">B3</a></td><td>매 프레임 재질·PSO 조회 반복</td><td>드로우 수에 비례하는 CPU 낭비</td><td>여유 있을 때</td></tr>
 <tr><td><a href="#b4">B4</a></td><td>씬 조회가 전부 선형</td><td>생성·파괴가 많으면 O(n²)</td><td>여유 있을 때</td></tr>
 <tr><td><a href="#b5">B5</a></td><td>모델 데이터가 메모리에 두 벌</td><td>정점·이미지 바이트 중복</td><td>여유 있을 때</td></tr>
-<tr><td><a href="#c1">C1</a></td><td>Renderer 가 한 클래스(약 2,500줄)</td><td>타깃이 늘 때마다 멤버 묶음이 두 벌씩 증가</td><td>디퍼드 전</td></tr>
+<tr><td><a href="#c1">C1</a></td><td>Renderer 가 한 클래스(약 2,500줄)</td><td>렌더 타깃이 늘 때마다 메인·미리보기용으로 두 벌씩 증가</td><td>디퍼드 전</td></tr>
 <tr><td><a href="#c2">C2</a></td><td>셰이더 하나 추가에 9군데 수정</td><td>패스 추가 비용, 빠뜨리기 쉬움</td><td>디퍼드 전</td></tr>
 <tr><td><a href="#c3">C3</a></td><td>스크립트 DLL 의 ABI 검사 없음</td><td>오래된 DLL 이 조용히 메모리를 깨뜨림</td><td>여유 있을 때</td></tr>
-<tr><td><a href="#c4">C4</a></td><td>EditorApp 에 자동 검증 코드가 섞임</td><td>에디터 코드 가독성</td><td>여유 있을 때</td></tr>
+<tr><td><a href="#c4">C4</a></td><td>EditorApp 에 자동 검증 코드가 섞임</td><td>에디터 코드 가독성 저하</td><td>여유 있을 때</td></tr>
 </table>
 </section>
 
@@ -63,10 +63,10 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <h3 id="a1">A1. D3D12 커맨드 리스트가 레이아웃을 4종류까지만 기억함</h3>
 <ul>
   <li><code>D3D12CommandList::SetResourceSet</code> (<code>RHI/D3D12/D3D12CommandList.cpp</code> 약 170~197행)은 셋의 <b>레이아웃 핸들</b>로 슬롯을 찾고, 없으면 <code>kMaxBindingSets</code>(4)까지만 새로 추가합니다. 한 번 들어간 슬롯은 비워지지 않습니다.</li>
-  <li>지금 레이아웃은 frame / object / material / post 네 개라 이미 가득 찼습니다. <code>Renderer::Initialize</code> 의 주석(<code>Graphics/Renderer.cpp</code> 약 152행)이 b5·b6 을 새 레이아웃이 아니라 프레임 레이아웃 끝에 붙인 이유로 이것을 적어 두었습니다.</li>
+  <li>지금 레이아웃은 frame / object / material / post 네 개라 이미 가득 찼습니다. <code>Renderer::Initialize</code> 의 주석(<code>Graphics/Renderer.cpp</code> 약 152행)이 b5·b6 을 새 레이아웃이 아니라 프레임 레이아웃 끝에 붙인 이유로 이 제한을 적어 두었습니다.</li>
   <li>GBuffer 라이팅이나 SSAO 용 레이아웃을 하나 더 만들면 "셋 슬롯이 가득 참" 에러와 함께 그 셋은 바인딩되지 않습니다. D3D11 은 레지스터에 직접 꽂으므로 이 제한이 없어, D3D12 에서만 깨집니다.</li>
 </ul>
-<div class="box"><b>제안:</b> <code>SetResourceSet(setIndex, handle)</code> 처럼 셋 번호를 명시하고(Vulkan 의 set 번호), PSO 의 <code>bindingLayouts[i]</code> 와 인덱스로 대응시킵니다. "레이아웃이 같은 슬롯을 찾아 교체"하는 탐색이 사라지고, PSO 가 바뀌면 그 PSO 의 셋 수만큼만 유효합니다.</div>
+<div class="box"><b>제안:</b> <code>SetResourceSet(setIndex, handle)</code> 처럼 셋 번호(Vulkan 의 set 번호)를 명시하고, PSO 의 <code>bindingLayouts[i]</code> 와 인덱스로 대응시킵니다. "레이아웃이 같은 슬롯을 찾아 교체"하는 탐색이 사라지고, PSO 가 바뀌면 그 PSO 의 셋 수만큼만 슬롯이 유효합니다.</div>
 
 <h3 id="a2">A2. 레지스터와 슬롯 여유가 거의 없음</h3>
 <table>
@@ -87,12 +87,12 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
   <li>게임 모드는 <code>Device::GetDepthBuffer()</code> 를 그대로 씁니다 (<code>Renderer::RenderMainPass</code> 약 1657행). 장치가 소유한 깊이 버퍼라 SRV 로 만들 수 없습니다.</li>
   <li>백엔드는 D24S8 + SRV 조합의 TYPELESS 변환을 이미 갖고 있으므로(<code>D3D12Convert.cpp</code> 약 229~244행) RHI 쪽 변경은 작습니다.</li>
 </ul>
-<div class="box"><b>제안:</b> Renderer 가 모드와 무관하게 자기 깊이 텍스처(<code>DepthStencil | ShaderResource</code>)를 소유하고, <code>Device::GetDepthBuffer</code> 는 인터페이스에서 뺍니다. 같이 <code>Format</code> 에 GBuffer·AO 용 포맷(R8_UNORM, R16G16_FLOAT, R10G10B10A2_UNORM 등)을 추가합니다. 포맷마다 두 백엔드의 Convert 표에 한 줄씩 들어갑니다.</div>
+<div class="box"><b>제안:</b> Renderer 가 모드와 무관하게 자기 깊이 텍스처(<code>DepthStencil | ShaderResource</code>)를 소유하고, <code>Device::GetDepthBuffer</code> 는 인터페이스에서 뺍니다. 이와 함께 <code>Format</code> 에 GBuffer·AO 용 포맷(R8_UNORM, R16G16_FLOAT, R10G10B10A2_UNORM 등)을 추가합니다. 포맷마다 두 백엔드의 Convert 표에 한 줄씩 들어갑니다.</div>
 
 <h3 id="a4">A4. 조명이 GPU 구조체의 벡터이고 8개로 고정</h3>
 <ul>
   <li><code>Scene::m_lights</code> 는 <code>LightData</code> 의 벡터입니다 (<code>Scene/Scene.h</code> 약 202행). <code>LightData</code> 는 cbuffer 레이아웃 그대로라 <code>shadowIndex</code>·패딩까지 씬 데이터에 들어 있습니다 (<code>Scene/Light.h</code>).</li>
-  <li>GameObject 가 아니라서 계층·스크립트·안정 ID 가 없습니다. 에디터는 <code>m_selectedLight</code> 인덱스로 따로 선택하고(<code>Editor/Editor.h</code>), 기즈모·아이콘·픽킹 코드도 오브젝트용과 별도로 있습니다.</li>
+  <li>조명이 GameObject 가 아니라서 계층·스크립트·안정 ID 가 없습니다. 에디터는 <code>m_selectedLight</code> 인덱스로 따로 선택하고(<code>Editor/Editor.h</code>), 기즈모·아이콘·픽킹 코드도 오브젝트용과 별도로 있습니다.</li>
   <li><code>MAX_LIGHTS = 8</code> 이 cbuffer 크기(656B)에 박혀 있고, 씬을 읽을 때도 8개에서 자릅니다 (<code>Scene/SceneSerializer.cpp</code> 716행, 795행).</li>
   <li>SRV 바인딩이 텍스처만 받습니다. <code>ResourceBinding</code> 의 SRV 는 <code>texture</code> 필드뿐이고 <code>CreateResourceSet</code> 이 텍스처인지 검사합니다 (<code>D3D12Device.cpp</code> 약 1194행). 조명 리스트를 구조화 버퍼로 넘길 길이 없습니다 (<code>BufferBind_ShaderResource</code> 플래그는 있지만 쓰는 경로가 없음).</li>
 </ul>
@@ -105,24 +105,24 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <h3 id="b1">B1. 메인 패스와 CSM 에 컬링이 없고, 월드 행렬을 패스마다 다시 계산</h3>
 <ul>
   <li><code>Renderer::BuildDrawList</code> (약 1473행)에 프러스텀 컬링이 없습니다. 그림자 패스는 지역광만 구 컬링을 하고 캐스케이드 뷰는 하지 않습니다 (<code>RenderShadowAtlasPass</code> 약 1608행, <code>cullSphere.w = 0</code>). Sponza 는 캐스케이드 4번 + 메인 1번을 전부 그립니다.</li>
-  <li><code>UploadObjectConstants</code> (약 1516행)가 드로우마다 <code>GameObject::GetWorldMatrix()</code> 와 역행렬을 구합니다. <code>GetWorldMatrix</code> 는 부모를 재귀로 올라가며 오일러 → 행렬을 매번 다시 만들고 캐시가 없습니다 (<code>Scene/GameObject.cpp</code> 48행).</li>
-  <li>한 드로우 항목이 프레임당 반복하는 횟수: <code>BuildDrawList</code> 1 + 경계 구 1 + 그림자 뷰 수 + 메인 1 + 미리보기 1.</li>
+  <li><code>UploadObjectConstants</code> (약 1516행)가 드로우마다 <code>GameObject::GetWorldMatrix()</code> 와 역행렬을 구합니다. <code>GetWorldMatrix</code> 는 캐시 없이 부모를 재귀로 올라가며 오일러 → 행렬을 매번 다시 만듭니다 (<code>Scene/GameObject.cpp</code> 48행).</li>
+  <li>한 드로우 항목이 프레임당 월드 행렬을 다시 구하는 횟수: <code>BuildDrawList</code> 1 + 경계 구 1 + 그림자 뷰 수 + 메인 1 + 미리보기 1.</li>
 </ul>
 <div class="box"><b>제안:</b> 프레임 초에 오브젝트별 월드 행렬·역행렬·월드 바운드를 한 번 계산해 <code>DrawItem</code> 에 담고, 뷰(메인·캐스케이드·지역광)별 가시성 리스트를 만듭니다. 이 바운드와 컬링 코드는 A4 뒤의 라이트 컬링에서 그대로 씁니다.</div>
 
 <h3 id="b2">B2. GPU 리소스를 드로우 루프 안에서 만들고, 업로드마다 GPU 를 기다림</h3>
 <ul>
-  <li><code>GetOrCreateGpuMesh</code> / <code>GetOrCreateGpuMaterial</code> → <code>GetOrLoadTexture</code> 가 렌더 패스 도중 처음 만난 리소스를 그 자리에서 디코딩·밉 생성·업로드합니다 (<code>Renderer::DrawItems</code> 약 1795행, 1804행).</li>
-  <li>D3D12 는 리소스 하나마다 <code>ExecuteUploadSync</code> → <code>WaitForGpu</code> 입니다 (<code>D3D12Device.cpp</code> 약 375~387행). Sponza 는 메시·텍스처를 합쳐 수백 번 플러시합니다.</li>
+  <li><code>GetOrCreateGpuMesh</code> / <code>GetOrCreateGpuMaterial</code> → <code>GetOrLoadTexture</code> 가 렌더 패스 도중 처음 참조한 리소스를 그 자리에서 디코딩·밉 생성·업로드합니다 (<code>Renderer::DrawItems</code> 약 1795행, 1804행).</li>
+  <li>D3D12 는 리소스 하나마다 <code>ExecuteUploadSync</code> → <code>WaitForGpu</code> 를 실행합니다 (<code>D3D12Device.cpp</code> 약 375~387행). Sponza 는 메시·텍스처를 합쳐 수백 번 플러시합니다.</li>
 </ul>
 <div class="box"><b>제안:</b> 씬 로드 직후에 메시·재질·텍스처를 미리 만드는 단계를 두고, 업로드를 한 커맨드 리스트에 모아 한 번만 기다립니다. 비동기 로딩은 그 다음 문제입니다.</div>
 
 <h3 id="b3">B3. 매 프레임 반복되는 재질·PSO 조회</h3>
 <ul>
-  <li><code>GetOrCreateGpuMaterial</code> (약 2096~2101행)이 재질마다 매 프레임 텍스처 이름으로 캐시 키 문자열(<code>name + "|srgb"</code>)을 5번 만들어 해시 조회하고, 값이 그대로여도 상수를 다시 올립니다. 미리보기 패스가 있으면 두 번입니다.</li>
-  <li><code>GetPipelineFor</code> (약 2153행)는 드로우 항목마다 <code>PipelineStateDesc</code> 전체를 복사·해시합니다. <code>GetShadowPipelineFor</code> 는 그림자 패스에서 뷰 × 항목마다 반복합니다 (약 1622행).</li>
+  <li><code>GetOrCreateGpuMaterial</code> (약 2096~2101행)이 재질마다 매 프레임 텍스처 이름으로 캐시 키 문자열(<code>name + "|srgb"</code>)을 5번 만들어 해시 조회하고, 값이 그대로여도 상수를 다시 올립니다. 미리보기 패스가 있으면 이 과정이 프레임당 두 번 일어납니다.</li>
+  <li><code>GetPipelineFor</code> (약 2153행)는 드로우 항목마다 <code>PipelineStateDesc</code> 전체를 복사·해시합니다. <code>GetShadowPipelineFor</code> 는 그림자 패스에서 뷰 × 항목마다 이를 반복합니다 (약 1622행).</li>
 </ul>
-<div class="box"><b>제안:</b> 재질에 변경 카운터를 두어 바뀐 때만 텍스처 해석과 상수 업로드를 하고, PSO 핸들은 (재질 플래그, mirrored, 렌더 설정) 작은 키로 캐시합니다. 핫리로드 때 이 캐시도 같이 비웁니다.</div>
+<div class="box"><b>제안:</b> 재질에 변경 카운터를 두어 바뀐 때만 텍스처 해석과 상수 업로드를 하고, PSO 핸들은 (재질 플래그, mirrored, 렌더 설정) 조합의 작은 키로 캐시합니다. 핫리로드 때 이 캐시도 같이 비웁니다.</div>
 
 <h3 id="b4">B4. 씬 조회가 전부 선형</h3>
 <ul>
@@ -130,7 +130,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
   <li><code>FlushDestroyed</code> (271행)는 지울 루트마다 <code>FindById</code> + <code>IndexOf</code> 를 부릅니다. Spawner 처럼 생성·파괴가 많으면 O(n²)입니다.</li>
   <li>에디터 선택이 인덱스 기준이라 ID ↔ 인덱스 동기화 코드(<code>Editor::SyncSelection</code>)가 따로 필요합니다.</li>
 </ul>
-<div class="box"><b>제안:</b> id → 오브젝트 맵을 두고, 에디터 선택과 콜백(<code>deleteObject(int)</code> 등)도 ID 를 기준으로 바꿉니다.</div>
+<div class="box"><b>제안:</b> ID → 오브젝트 맵을 두고, 에디터 선택과 콜백(<code>deleteObject(int)</code> 등)도 ID 를 기준으로 바꿉니다.</div>
 
 <h3 id="b5">B5. 모델 데이터가 메모리에 두 벌</h3>
 <ul>
@@ -149,16 +149,23 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
   <li>메인과 미리보기가 같은 멤버 묶음(color / depth / hdr / 상태 / post set / scratch)을 두 벌 갖습니다 (<code>Graphics/Renderer.h</code> 약 437~470행). 디퍼드가 들어오면 GBuffer 도 두 벌이 됩니다.</li>
   <li>리소스 상태를 Renderer(<code>m_*State</code> 10여 개)와 백엔드가 이중으로 추적합니다. D3D12 는 <code>before</code> 인자를 믿지 않고 자기 추적 값을 씁니다 (<code>D3D12CommandList::Barrier</code> 약 328행).</li>
 </ul>
-<div class="box"><b>제안:</b></div>
+<div class="box"><b>제안:</b>
 <ul>
   <li>출력 하나의 타깃 묶음을 <code>ViewTarget</code> 구조체로 만들고, 패스 함수가 그것과 카메라를 받게 합니다. 메인·미리보기가 같은 코드 경로를 탑니다.</li>
   <li><code>CommandList::Barrier</code> 에서 <code>before</code> 인자를 없애고 Renderer 의 상태 멤버를 지웁니다.</li>
   <li>텍스처 이름 해석(<code>builtin:</code>, <code>asset:</code>, 씬 이미지)과 파일 IO 는 <code>TextureCache</code> 로, 그림자 뷰·아틀라스는 별도 파일로 뺍니다.</li>
 </ul>
+</div>
 
 <h3 id="c2">C2. 셰이더 하나 추가에 9군데 수정</h3>
 <ul>
-  <li>셰이더 8개가 멤버, <code>LoadShaders</code> 의 두 분기, cbuffer 검증, 생성, 실패 시 파괴, 교체, <code>Shutdown</code>, <code>ReloadShaders</code>, 감시 목록에 각각 손으로 나열돼 있습니다 (<code>Renderer.cpp</code> 약 632~790행, 867~895행).</li>
+  <li>셰이더 8개가 다음 위치에 각각 직접 나열돼 있습니다 (<code>Renderer.cpp</code> 약 632~790행, 867~895행):
+    <ul>
+      <li>멤버, <code>LoadShaders</code> 의 두 분기, cbuffer 검증</li>
+      <li>생성, 실패 시 파괴, 교체</li>
+      <li><code>Shutdown</code>, <code>ReloadShaders</code>, 감시 목록</li>
+    </ul>
+  </li>
   <li><code>ValidateBindings</code> (약 792행)는 벡터 8개를 인자로 받고, PSO 의 레이아웃이 아니라 모든 레이아웃의 합집합과 대조합니다. 스카이박스 셰이더가 재질 슬롯을 써도 통과합니다.</li>
 </ul>
 <div class="box"><b>제안:</b> <code>{파일, 엔트리, 스테이지, 핸들}</code> 테이블로 바꿔 루프로 처리하고, 검증은 PSO Desc 의 <code>bindingLayouts</code> 기준으로 합니다. A2 에서 레지스터를 재사용하기 시작하면 합집합 검증은 어차피 쓸 수 없습니다.</div>
@@ -174,7 +181,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <ul>
   <li><code>ParseAutomation</code> / <code>RunAutomation</code> (<code>Editor/EditorApp.cpp</code> 약 952~1240행)이 프레임 번호를 하드코딩한 실행 인자 30여 개를 처리하고, <code>Automation</code> 구조체가 <code>EditorApp.h</code> 의 절반을 차지합니다.</li>
 </ul>
-<div class="box"><b>제안:</b> 별도 클래스로 떼고, 단계를 (프레임, 동작) 테이블로 만듭니다. 새 검증 인자를 추가할 때 프레임 번호 충돌을 눈으로 찾지 않아도 됩니다.</div>
+<div class="box"><b>제안:</b> 자동 검증 코드를 별도 클래스로 떼고, 단계를 (프레임, 동작) 테이블로 만듭니다. 새 검증 인자를 추가할 때 프레임 번호 충돌을 눈으로 찾지 않아도 됩니다.</div>
 </section>
 
 <section id="order">

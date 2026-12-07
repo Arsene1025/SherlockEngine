@@ -226,7 +226,7 @@ td .fix b{color:var(--ok);font-weight:600}
   <div class="tbl"><table>
     <thead><tr><th>기록에 적힌 것</th><th>지금</th></tr></thead>
     <tbody>
-    <tr><td><code>App/EditorApp</code> · <code>Editor</code> · <code>EditorHistory</code> · <code>ContentBrowser</code> · <code>ProjectLauncher</code> · <code>ProjectGenerator</code> · <code>ScriptCreator</code> · <code>GameBuilder</code> · <code>DebugUI</code></td><td><code>SherlockEngine/Editor/</code> (에디터 코드). <code>App/</code> 에는 <code>AppBase</code> · <code>GameApp</code> · <code>EntryPoints</code> 만 남음</td></tr>
+    <tr><td><code>App/EditorApp</code> · <code>Editor</code> · <code>EditorHistory</code><br><code>ContentBrowser</code> · <code>ProjectLauncher</code> · <code>ProjectGenerator</code><br><code>ScriptCreator</code> · <code>GameBuilder</code> · <code>DebugUI</code></td><td><code>SherlockEngine/Editor/</code> (에디터 코드). <code>App/</code> 에는 <code>AppBase</code> · <code>GameApp</code> · <code>EntryPoints</code> 만 남음</td></tr>
     <tr><td><code>Game/Components/</code> (<code>Rigidbody</code> · <code>FollowTarget</code>)</td><td><code>SherlockEngine/Scene/</code> 로 통합. <code>#include "Scene/Rigidbody.h"</code></td></tr>
     <tr><td><code>SherlockEngine/Assets/Models/</code> (DamagedHelmet · Sponza)</td><td><code>Projects/SherlockTestScenes/Assets/Models/</code>. 두 모델은 그 프로젝트를 연 상태에서만 로드됨. 엔진 <code>Assets/</code> 에는 <code>Config</code> · <code>Cubemap</code> · <code>Textures</code> 만 남음</td></tr>
     <tr><td>그림자 맵 4096² 아틀라스</td><td>지역광 아틀라스 2048² + 방향광 CSM 아틀라스 2048² (<a href="../plan/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>, <a href="rendering-analysis.html">렌더링 해부</a> 11.8절)</td></tr>
@@ -269,7 +269,8 @@ td .fix b{color:var(--ok);font-weight:600}
 
 <div class="callout">
   <div class="t">한 줄 요약</div>
-  <p>시간은 <code>Update(float dt)</code> 인자 하나로 흐르고, 셰이더는 <code>GetModuleFileNameW</code>로 얻은 exe 폴더 아래 <code>Shaders\</code>에서 찾으며, D3D11 헤더를 include하는 파일은 <code>Graphics/D3D11/</code> 안에만 둡니다. 세 가지 모두 "나중에 하면 더 비싸지는" 종류의 정리였습니다. dt가 없으면 2단계 카메라를, 절대 경로가 없으면 3단계 HLSL <code>#include</code>를 만들 수 없고, 폴더 규칙이 없으면 3단계 완료 기준(<code>ID3D11</code> 격리)을 확인할 수 없습니다.</p>
+  <p>시간은 <code>Update(float dt)</code> 인자 하나로 흐릅니다. 셰이더는 <code>GetModuleFileNameW</code>로 얻은 exe 폴더 아래 <code>Shaders\</code>에서 찾고, D3D11 헤더를 include하는 파일은 <code>Graphics/D3D11/</code> 안에만 둡니다.</p>
+  <p>세 가지 모두 "나중에 하면 더 비싸지는" 종류의 정리였습니다. dt가 없으면 2단계 카메라를, 절대 경로가 없으면 3단계 HLSL <code>#include</code>를 만들 수 없습니다. 폴더 규칙이 없으면 3단계 완료 기준(<code>ID3D11</code> 격리)도 확인할 수 없습니다.</p>
 </div>
 
 <h2 id="p0-s1"><span class="num">1.</span>요약</h2>
@@ -303,14 +304,15 @@ td .fix b{color:var(--ok);font-weight:600}
 <h2 id="p0-s3"><span class="num">3.</span>dt 전달</h2>
 
 <h3 id="p0-s3-1">3.1 정의 없는 static 멤버가 컴파일된 이유</h3>
-<p>원문 4절 T-1이 지적한 대로 <code>AppBase.h</code>에는 <code>static GameTime gameTime;</code>이 <em>선언</em>만 있었고 <code>.cpp</code>에 <code>GameTime AppBase::gameTime;</code> <em>정의</em>가 없었습니다. 그런데도 빌드가 됐습니다. C++에서 정적 데이터 멤버의 선언은 클래스 안에서 하고 정의는 밖에서 하는데, 아무 코드도 그 멤버를 <em>odr-use</em>(주소를 취하거나 참조로 묶거나 값을 읽는 일)하지 않으면 링커는 그 심볼을 찾을 필요가 없습니다. <code>Run()</code> 안의 <code>GameTime gameTime;</code>은 같은 이름의 <strong>지역 변수</strong>라 정적 멤버를 가렸고(shadowing), <code>TestApp::Update()</code>는 비어 있었습니다. 즉 정적 멤버는 이름만 존재했습니다. 어느 파생 클래스가 <code>gameTime.deltaTime</code>을 읽는 순간 <code>LNK2001</code>이 났을 것입니다.</p>
+<p>원문 4절 T-1이 지적한 대로 <code>AppBase.h</code>에는 <code>static GameTime gameTime;</code>이 <em>선언</em>만 있었고 <code>.cpp</code>에 <code>GameTime AppBase::gameTime;</code> <em>정의</em>가 없었습니다. 그런데도 빌드가 됐습니다. C++에서 정적 데이터 멤버의 선언은 클래스 안에서 하고 정의는 밖에서 하지만, 아무 코드도 그 멤버를 <em>odr-use</em>(주소를 취하거나 참조로 묶거나 값을 읽는 일)하지 않으면 링커는 그 심볼을 찾을 필요가 없습니다.</p>
+<p><code>Run()</code> 안의 <code>GameTime gameTime;</code>은 같은 이름의 <strong>지역 변수</strong>라 정적 멤버를 가렸고(shadowing), <code>TestApp::Update()</code>는 비어 있었습니다. 즉 정적 멤버는 이름만 존재했습니다. 어느 파생 클래스가 <code>gameTime.deltaTime</code>을 읽는 순간 <code>LNK2001</code>이 났을 것입니다.</p>
 
 <h3 id="p0-s3-2">3.2 설계: 인자로 넘기는 dt</h3>
-<p>고치는 방법은 세 가지였습니다. (a) 정의를 추가해 전역 상태로 살린다. (b) <code>ImGui::GetIO().DeltaTime</code>을 쓴다(주석에 흔적이 남아 있었습니다). (c) <code>Update(float dt)</code>로 넘긴다. (c)를 택했습니다.</p>
+<p>고치는 방법은 세 가지였고, 그중 (c)를 택했습니다.</p>
 <ul>
-  <li>(a)는 "누가 언제 갱신했는가"를 호출 순서에 숨깁니다. 시간이 <code>Update</code>보다 먼저 갱신되어야 한다는 규칙이 코드에 드러나지 않습니다. 인자로 넘기면 <code>Run()</code>의 한 줄이 곧 그 규칙이 됩니다.</li>
-  <li>(b)는 ImGui가 프레임 시작에서 계산하는 값이라 <code>ImGui::NewFrame()</code> 이후에만 유효하고, ImGui를 뺀 빌드(10단계의 헤드리스 도구 등)에서는 존재하지 않습니다. 렌더러의 시간이 UI 라이브러리에 묶이는 것은 의존 방향이 거꾸로입니다.</li>
-  <li>(c)는 함수 시그니처가 문서 역할을 합니다. Luna의 <code>D3DApp::UpdateScene(float dt)</code><sup><a href="#p0-ref-1">[1]</a></sup>와 같은 형태이며, 10단계에서 <code>Time</code> 클래스(고정 스텝)를 넣을 때도 <code>Update</code>의 시그니처는 그대로입니다.</li>
+  <li><strong>(a) 정의를 추가해 전역 상태로 살린다</strong> — "누가 언제 갱신했는가"를 호출 순서에 숨깁니다. 시간이 <code>Update</code>보다 먼저 갱신되어야 한다는 규칙이 코드에 드러나지 않습니다. 인자로 넘기면 <code>Run()</code>의 한 줄이 곧 그 규칙이 됩니다.</li>
+  <li><strong>(b) <code>ImGui::GetIO().DeltaTime</code>을 쓴다</strong>(주석에 흔적이 남아 있었습니다) — ImGui가 프레임 시작에서 계산하는 값이라 <code>ImGui::NewFrame()</code> 이후에만 유효하고, ImGui를 뺀 빌드(10단계의 헤드리스 도구 등)에서는 존재하지 않습니다. 렌더러의 시간이 UI 라이브러리에 묶이는 것은 의존 방향이 거꾸로입니다.</li>
+  <li><strong>(c) <code>Update(float dt)</code>로 넘긴다</strong> — 함수 시그니처가 문서 역할을 합니다. Luna의 <code>D3DApp::UpdateScene(float dt)</code><sup><a href="#p0-ref-1">[1]</a></sup>와 같은 형태이며, 10단계에서 <code>Time</code> 클래스(고정 스텝)를 넣을 때도 <code>Update</code>의 시그니처는 그대로입니다.</li>
 </ul>
 <pre><code><span class="cm">// App/AppBase.cpp — Run() 의 유휴(idle) 분기</span>
 gameTimer.Tick();
@@ -322,11 +324,12 @@ ImGui_ImplWin32_NewFrame();
 ImGui::NewFrame();
 
 Update(dt);</code></pre>
-<p><code>m_totalTime</code>은 <code>protected</code> 멤버로 두어 파생 클래스가 "시작 후 경과 시간"이 필요할 때(3단계의 애니메이션, 셰이더의 <code>time</code> 상수) 읽습니다. 프레임마다 dt를 스스로 누적하면 부동소수점 오차가 쌓이므로 <code>GameTimer::TotalTime()</code>에서 직접 가져옵니다. <code>GameTimer</code>는 <code>QueryPerformanceCounter</code>의 정수 틱을 <code>__int64</code>로 누적하고 초로 바꿀 때만 <code>double</code> 곱셈을 하므로 오차가 누적되지 않습니다.</p>
+<p><code>m_totalTime</code>은 <code>protected</code> 멤버로 두어, 파생 클래스가 3단계 애니메이션이나 셰이더의 <code>time</code> 상수처럼 "시작 후 경과 시간"이 필요할 때 읽습니다. 프레임마다 dt를 스스로 누적하면 부동소수점 오차가 쌓이므로 <code>GameTimer::TotalTime()</code>에서 직접 가져옵니다. <code>GameTimer</code>는 <code>QueryPerformanceCounter</code>의 정수 틱을 <code>__int64</code>로 누적하고 초로 바꿀 때만 <code>double</code> 곱셈을 하므로 오차가 누적되지 않습니다.</p>
 <p><code>TestApp</code>은 <code>Update(float dt)</code>가 ImGui 창 밖에서 불린다는 점 때문에 dt를 <code>m_lastDt</code>에 보관했다가 <code>UpdateGUI()</code>에서 표시합니다. 표시된 값이 ImGui 자체의 <code>1000 / Framerate</code>와 일치하는지가 첫 검증이었습니다(6절).</p>
 
 <h3 id="p0-s3-3">3.3 가변 스텝을 택한 이유와 한계</h3>
-<p>지금의 <code>Update(dt)</code>는 <em>가변 시간 스텝</em>입니다. 프레임이 길면 dt가 크고, 물체는 그만큼 더 움직입니다. Fiedler의 <em>Fix Your Timestep!</em><sup><a href="#p0-ref-2">[2]</a></sup>이 설명하듯 가변 스텝은 물리 시뮬레이션에서 결정론이 깨지고(같은 입력이라도 프레임 시간이 다르면 결과가 다름) 아주 긴 프레임에서는 물체가 벽을 통과합니다. 지금 이 엔진은 물리가 없고 카메라 이동과 데모 애니메이션만 있으므로 가변 스텝이 정답입니다. Nystrom의 <em>Game Loop</em> 장<sup><a href="#p0-ref-3">[3]</a></sup>이 정리한 세 가지 루프 중 "가변 스텝"에 해당하며, 고정 스텝 + 보간은 10단계의 <code>Time</code> 클래스 몫으로 남겨 두었습니다. 그때도 <code>Update(float dt)</code>의 dt가 "고정된 값"으로 바뀔 뿐 시그니처는 같습니다.</p>
+<p>지금의 <code>Update(dt)</code>는 <em>가변 시간 스텝</em>입니다. 프레임이 길면 dt가 크고, 물체는 그만큼 더 움직입니다. Fiedler의 <em>Fix Your Timestep!</em><sup><a href="#p0-ref-2">[2]</a></sup>이 설명하듯 가변 스텝에서는 물리 시뮬레이션의 결정론이 깨져 같은 입력이라도 프레임 시간이 다르면 결과가 달라지고, 아주 긴 프레임에서는 물체가 벽을 통과합니다.</p>
+<p>지금 이 엔진은 물리가 없고 카메라 이동과 데모 애니메이션만 있으므로 가변 스텝이 정답입니다. Nystrom의 <em>Game Loop</em> 장<sup><a href="#p0-ref-3">[3]</a></sup>이 정리한 세 가지 루프 중 "가변 스텝"에 해당하며, 고정 스텝 + 보간은 10단계의 <code>Time</code> 클래스 몫으로 남겨 두었습니다. 그때도 <code>Update(float dt)</code>의 dt가 "고정된 값"으로 바뀔 뿐 시그니처는 같습니다.</p>
 <div class="callout amber">
   <div class="t">dt가 커지는 순간</div>
   <p>창을 드래그하거나 최소화하면 메시지 루프가 모달 상태에 들어가 수백 ms 동안 프레임이 멈춥니다. 복귀한 첫 프레임의 dt는 그 시간 전체입니다. 2단계 카메라는 "속도 × dt"만큼 순간이동하고, 3단계 공전은 한 번에 큰 각도를 돕니다. 지금은 허용했지만 물리를 넣을 때는 dt 상한(예: 0.1초)을 두거나 고정 스텝으로 바꿔야 합니다.</p>
@@ -345,7 +348,7 @@ Update(dt);</code></pre>
 <h2 id="p0-s4"><span class="num">4.</span>exe 기준 셰이더 경로</h2>
 
 <h3 id="p0-s4-1">4.1 작업 디렉터리는 믿을 수 없다</h3>
-<p>상대 경로 <code>L"BasicVertexShader.hlsl"</code>은 프로세스의 <strong>현재 작업 디렉터리</strong> 기준으로 열립니다. 그 값은 실행 방법에 따라 다릅니다. Visual Studio F5는 프로젝트 폴더(<code>$(ProjectDir)</code>), 탐색기 더블클릭은 exe 폴더, 명령줄은 셸의 현재 위치, 작업 스케줄러는 <code>System32</code>입니다. README가 "작업 디렉터리를 <code>SherlockEngine\</code>으로 두고 실행할 것"이라고 적어야 했던 이유이고, 원문 7절이 <code>0x80070002 (지정된 파일을 찾을 수 없습니다)</code> 로그를 인용한 이유입니다.</p>
+<p>상대 경로 <code>L"BasicVertexShader.hlsl"</code>은 프로세스의 <strong>현재 작업 디렉터리</strong> 기준으로 열립니다. 그 값은 실행 방법에 따라 다릅니다. Visual Studio F5는 프로젝트 폴더(<code>$(ProjectDir)</code>), 탐색기 더블클릭은 exe 폴더, 명령줄은 셸의 현재 위치, 작업 스케줄러는 <code>System32</code>입니다. 이것이 README에 "작업 디렉터리를 <code>SherlockEngine\</code>으로 두고 실행할 것"이라고 적어야 했던 이유이고, 원문 7절이 <code>0x80070002 (지정된 파일을 찾을 수 없습니다)</code> 로그를 인용한 이유입니다.</p>
 <p>반면 exe의 위치는 프로세스가 살아 있는 동안 변하지 않고 <code>GetModuleFileNameW(nullptr, …)</code><sup><a href="#p0-ref-4">[4]</a></sup>로 언제든 얻을 수 있습니다. 에셋을 exe 기준으로 찾는 것은 게임 런타임의 표준 관행입니다.</p>
 
 <h3 id="p0-s4-2">4.2 Paths 구현</h3>
@@ -381,7 +384,7 @@ std::wstring Paths::GetShaderPath(<span class="kw">const wchar_t</span>* fileNam
 <p>세부 결정 몇 가지.</p>
 <ul>
   <li><strong>반환값 검사.</strong> <code>GetModuleFileNameW</code>는 버퍼가 모자라면 <code>nSize</code>를 돌려주고 문자열을 잘라 버립니다<sup><a href="#p0-ref-4">[4]</a></sup>. 그래서 <code>length &gt;= MAX_PATH</code>도 실패로 봅니다. 260자를 넘는 경로는 이 프로젝트에서 나올 일이 없어 긴 경로 API(<code>\\?\</code>)는 쓰지 않았습니다.</li>
-  <li><strong>폴백.</strong> 셰이더만 고치고 빌드하지 않은 채 F5를 누르면 exe 옆 사본은 옛 버전입니다. 이때 소스 트리의 원본을 쓰면 "고쳤는데 반영이 안 된다"는 혼란은 줄지만, 반대로 "빌드 없이도 되네"라는 착각을 부를 수 있어 경고를 남깁니다. <code>GetFullPathNameW</code>로 <code>..\..</code>을 정리한 경로를 로그에 찍어 어느 파일을 열었는지 바로 보이게 했습니다.</li>
+  <li><strong>폴백.</strong> 폴백은 exe 옆 <code>Shaders\</code>에 그 셰이더 파일이 없을 때만 탑니다. 사본이 있으면 옛 버전이어도 그 사본을 씁니다. 폴백할 때는 "빌드 없이도 되네"라는 착각을 부를 수 있어 경고를 한 번 남깁니다. <code>GetFullPathNameW</code>로 <code>..\..</code>을 정리한 경로를 로그에 찍어 어느 파일을 열었는지 바로 보이게 했습니다.</li>
   <li><strong>정적 캐시.</strong> <code>GetExecutableDir()</code>은 함수 지역 <code>static</code>으로 한 번만 계산합니다. C++11부터 지역 정적 변수 초기화는 스레드 안전합니다.</li>
 </ul>
 
@@ -396,7 +399,9 @@ std::wstring Paths::GetShaderPath(<span class="kw">const wchar_t</span>* fileNam
 <p>MSBuild가 입력·출력 타임스탬프를 추적하므로 바뀐 파일만 복사되고, 정리(Clean) 시 함께 지워집니다. 사후 빌드 이벤트(<code>xcopy</code>)보다 나은 점입니다. 문법 강조는 확장자로 결정되므로 <code>FxCompile</code>을 버려도 편집기는 그대로입니다. 3단계에서 <code>Common.hlsli</code>도 같은 항목으로 추가했습니다.</p>
 
 <h3 id="p0-s4-4">4.4 #include 해석 위치</h3>
-<p><code>D3DCompileFromFile</code>에 <code>D3D_COMPILE_STANDARD_FILE_INCLUDE</code>를 넘기면 기본 include 핸들러가 붙습니다. Microsoft 문서는 이 핸들러가 "현재 디렉터리 기준으로 파일을 찾는다"고 적고 있습니다<sup><a href="#p0-ref-5">[5]</a></sup>. 그러나 3단계에서 실측한 결과는 다릅니다. 작업 디렉터리를 <code>x64\Debug</code>로 두고(거기에는 <code>Common.hlsli</code>가 없음) 절대 경로 <code>x64\Debug\Shaders\BasicVertexShader.hlsl</code>을 컴파일했을 때 <code>#include "Common.hlsli"</code>가 <code>x64\Debug\Shaders\Common.hlsli</code>를 찾아 성공했습니다. 즉 <code>D3DCompileFromFile</code>은 <strong>원본 파일이 있는 디렉터리</strong>를 먼저 봅니다(<code>D3DCompile</code>에 <code>pSourceName</code> 없이 메모리 문자열을 넘길 때는 정말로 현재 디렉터리만 봅니다). 어느 쪽이든 셰이더를 절대 경로로 열면 두 경우 모두 안전합니다. 이것이 0단계에서 경로를 먼저 정리한 이유입니다.</p>
+<p><code>D3DCompileFromFile</code>에 <code>D3D_COMPILE_STANDARD_FILE_INCLUDE</code>를 넘기면 기본 include 핸들러가 붙습니다. Microsoft 문서는 이 핸들러가 "현재 디렉터리 기준으로 파일을 찾는다"고 적고 있습니다<sup><a href="#p0-ref-5">[5]</a></sup>.</p>
+<p>그러나 3단계에서 실측한 결과는 다릅니다. <code>Common.hlsli</code>가 없는 <code>x64\Debug</code>를 작업 디렉터리로 두고 절대 경로 <code>x64\Debug\Shaders\BasicVertexShader.hlsl</code>을 컴파일했을 때, <code>#include "Common.hlsli"</code>가 <code>x64\Debug\Shaders\Common.hlsli</code>를 찾아 성공했습니다. 즉 <code>D3DCompileFromFile</code>은 <strong>원본 파일이 있는 디렉터리</strong>를 먼저 봅니다. 반면 <code>D3DCompile</code>에 <code>pSourceName</code> 없이 메모리 문자열을 넘길 때는 정말로 현재 디렉터리만 봅니다.</p>
+<p>현재 디렉터리 기준이든 원본 파일 디렉터리 기준이든 셰이더를 절대 경로로 열면 안전합니다. 이것이 0단계에서 경로를 먼저 정리한 이유입니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
@@ -436,13 +441,13 @@ std::wstring Paths::GetShaderPath(<span class="kw">const wchar_t</span>* fileNam
 <tr><td class="mono">(루트)</td><td>main.cpp, pch.h/.cpp</td><td>PCH 이름은 <code>&lt;PrecompiledHeaderFile&gt;pch.h&lt;/…&gt;</code>와 <code>#include "pch.h"</code> 문자열이 정확히 같아야 하므로 루트에 둔다</td></tr>
 <tr><td class="mono">App/</td><td>AppBase, TestApp, (3단계) DebugUI</td><td>창·메시지 루프·ImGui 프레임. 그래픽 API를 모른다</td></tr>
 <tr><td class="mono">Core/</td><td>Log, GameTimer, Paths, (2단계) Input</td><td>그래픽스와 무관한 유틸리티. 어느 폴더에서도 include 가능</td></tr>
-<tr><td class="mono">Graphics/</td><td>Renderer, Mesh, (1단계) Handle·PipelineTypes·VertexTypes, (3단계) ResourceDesc·ShaderConstants·GraphicsConfig</td><td>API 중립. D3D 헤더 include 금지</td></tr>
-<tr><td class="mono">Graphics/D3D11/</td><td>Device, D3D11Common, (1단계) PipelineState·PipelineStateCache·D3D11Convert, (3단계) ResourcePool·D3D11Resources·ShaderCompiler·ImGuiBackend</td><td><strong><code>d3d11.h</code>·<code>dxgi.h</code>·<code>d3dcompiler.h</code>·<code>ID3D11*</code>는 여기에만</strong>. 7단계에서 <code>RHI/D3D11/</code>이 된다</td></tr>
+<tr><td class="mono">Graphics/</td><td>Renderer, Mesh<br>(1단계) Handle·PipelineTypes·VertexTypes<br>(3단계) ResourceDesc·ShaderConstants·GraphicsConfig</td><td>API 중립. D3D 헤더 include 금지</td></tr>
+<tr><td class="mono">Graphics/D3D11/</td><td>Device, D3D11Common<br>(1단계) PipelineState·PipelineStateCache·D3D11Convert<br>(3단계) ResourcePool·D3D11Resources·ShaderCompiler·ImGuiBackend</td><td><strong><code>d3d11.h</code>·<code>dxgi.h</code>·<code>d3dcompiler.h</code>·<code>ID3D11*</code>는 여기에만</strong>. 7단계에서 <code>RHI/D3D11/</code>이 된다</td></tr>
 <tr><td class="mono">Scene/</td><td>Camera, Transform, GameObject, (3단계) Light·Scene</td><td>CPU 데이터. GPU 자원을 갖지 않는다</td></tr>
 <tr><td class="mono">Shaders/</td><td>*.hlsl, *.hlsli</td><td>빌드 시 <code>$(OutDir)Shaders</code>로 복사</td></tr>
 </tbody></table></div>
 <p>원문 0단계 RHI 관점 메모가 요구한 것은 <code>Graphics/D3D11/</code> 하나였지만, 그 폴더만 만들면 나머지가 루트에 남아 "왜 이것만 폴더인가"라는 의문이 생깁니다. 10단계 항목의 "폴더 재배치: Core/, RHI/, Graphics/, Scene/, Assets/"를 미리 절반쯤 당겨 온 형태입니다. <code>Scene/</code>에 카메라를 둔 것은 원문 D8의 "카메라도 Transform을 가진 GameObject로 취급"하는 방향과 맞추기 위해서입니다.</p>
-<p><code>#include</code>는 <strong>프로젝트 루트 기준</strong>으로 씁니다. <code>#include "Graphics/D3D11/Device.h"</code>처럼 경로가 곧 "어느 계층의 것인가"를 말해 줍니다. 같은 폴더의 헤더도 <code>"Scene/Transform.h"</code>로 씁니다. 따옴표 include는 먼저 include하는 파일의 폴더를 보고, 그다음 <code>AdditionalIncludeDirectories</code>를 보므로 <code>$(ProjectDir)</code>을 추가하면 어디서든 같은 문자열이 통합니다.</p>
+<p><code>#include</code>는 <strong>프로젝트 루트 기준</strong>으로 씁니다. <code>#include "Graphics/D3D11/Device.h"</code>처럼 경로가 곧 "어느 계층의 것인가"를 말해 줍니다. 같은 폴더의 헤더도 <code>"Scene/Transform.h"</code>로 씁니다. 따옴표 <code>#include</code>는 먼저 그 지시문이 적힌 파일의 폴더를 보고, 그다음 <code>AdditionalIncludeDirectories</code>를 보므로 <code>$(ProjectDir)</code>을 추가하면 어디서든 같은 경로 문자열이 통합니다.</p>
 <pre><code><span class="cm">// Graphics/D3D11/D3D11Common.h — D3D 헤더의 유일한 자리</span>
 #include &lt;d3d11.h&gt;
 #include &lt;dxgi.h&gt;
@@ -455,13 +460,15 @@ std::wstring Paths::GetShaderPath(<span class="kw">const wchar_t</span>* fileNam
 <p>이 시점에는 <code>pch.h</code>도 여전히 <code>d3d11.h</code>를 include했습니다. 폴더 규칙은 "선언"만 된 상태이고, 실제 강제는 3단계 3.6에서 <code>pch.h</code>를 비우고 grep으로 확인하면서 이루어집니다(<a href="#p3-s9">phase-3.html 9절</a>).</p>
 
 <h3 id="p0-s5-2">5.2 프로젝트 파일</h3>
-<p><code>git mv</code>로 옮겼으므로 히스토리가 이어집니다(<code>git diff -M --name-status</code>에서 26건이 <code>R</code>). <code>.vcxproj</code>의 <code>ClInclude</code>/<code>ClCompile</code> 경로를 전부 새 위치로 바꾸고, 네 구성(<code>Debug|Release × Win32|x64</code>) 모두에 <code>&lt;AdditionalIncludeDirectories&gt;$(ProjectDir);%(…)&lt;/…&gt;</code>를 넣었습니다. <code>.filters</code>는 숫자 접두어(<code>01. Graphics</code> 등)를 버리고 물리 폴더와 같은 이름으로 다시 만들었습니다. 필터가 디스크 구조와 다르면 "Visual Studio에서 보이는 위치"와 "실제 파일 위치"를 따로 기억해야 하고, 새 파일을 추가할 때 두 곳을 맞춰야 합니다.</p>
+<p><code>git mv</code>로 옮겼으므로 히스토리가 이어집니다(<code>git diff -M --name-status</code>에서 26건이 <code>R</code>). <code>.vcxproj</code>의 <code>ClInclude</code>/<code>ClCompile</code> 경로를 전부 새 위치로 바꾸고, 네 구성(<code>Debug|Release × Win32|x64</code>) 모두에 <code>&lt;AdditionalIncludeDirectories&gt;$(ProjectDir);%(…)&lt;/…&gt;</code>를 넣었습니다.</p>
+<p><code>.filters</code>는 숫자 접두어(<code>01. Graphics</code> 등)를 버리고 물리 폴더와 같은 이름으로 다시 만들었습니다. 필터가 디스크 구조와 다르면 "Visual Studio에서 보이는 위치"와 "실제 파일 위치"를 따로 기억해야 하고, 새 파일을 추가할 때 두 곳을 맞춰야 합니다.</p>
 
 <h3 id="p0-s5-3">5.3 인코딩·줄바꿈 함정</h3>
-<p>include 경로를 바꾸느라 Git Bash의 GNU <code>sed -i</code>를 썼는데, 이것이 모든 파일의 CRLF를 LF로 바꿔 놓았습니다. 저장소는 <code>core.autocrlf=true</code>라 커밋에는 영향이 없지만, 디스크 파일이 <code>.editorconfig</code>(CRLF, C++는 UTF-8 BOM, HLSL은 BOM 없음)와 어긋납니다. 그래서 작업용 스크립트 하나를 만들어 매 빌드 전에 돌렸습니다. 요지는 <code>.h/.cpp</code>는 BOM을 붙이고, <code>.hlsl/.hlsli</code>는 BOM을 떼고, 전부 CRLF로 통일하는 것입니다. 원래 <code>main.cpp</code>만 BOM이 없었던 것도 이때 잡혔습니다. HLSL의 BOM은 <code>D3DCompileFromFile</code>이 <code>error X3000</code>으로 거부하므로 이 스크립트가 없으면 셰이더가 갑자기 컴파일되지 않는 사고가 납니다.</p>
+<p>include 경로를 바꾸느라 Git Bash의 GNU <code>sed -i</code>를 썼는데, 이것이 모든 파일의 CRLF를 LF로 바꿔 놓았습니다. 저장소는 <code>core.autocrlf=true</code>라 커밋에는 영향이 없지만, 디스크 파일이 <code>.editorconfig</code>(CRLF, C++는 UTF-8 BOM, HLSL은 BOM 없음)와 어긋납니다.</p>
+<p>그래서 작업용 스크립트 하나를 만들어 매 빌드 전에 돌렸습니다. 요지는 <code>.h/.cpp</code>는 BOM을 붙이고, <code>.hlsl/.hlsli</code>는 BOM을 떼고, 전부 CRLF로 통일하는 것입니다. HLSL의 BOM은 <code>D3DCompileFromFile</code>이 <code>error X3000</code>으로 거부하므로 이 스크립트가 없으면 셰이더가 갑자기 컴파일되지 않는 사고가 납니다. 원래 <code>main.cpp</code>만 BOM이 없었던 것도 이때 잡혔습니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
-  <p>5.1절 표는 0단계 시점의 배치입니다. 지금 코드의 배치는 다음과 같습니다.</p>
+  <p>5.1절 표는 0단계 시점의 배치에 3단계까지 더해진 파일을 (N단계)로 표시해 함께 적은 것입니다. 지금 코드의 배치는 다음과 같습니다.</p>
   <ul>
     <li><b>(루트) main.cpp</b>: 11-D단계(<a href="#p11d-s2">phase-11d.html 2절</a>)에서 엔진이 정적 라이브러리(<code>&lt;ConfigurationType&gt;StaticLibrary</code>, <code>SherlockEngine.lib</code>)가 되었습니다. 그래서 엔진 폴더에는 <code>main.cpp</code>가 없습니다.
       <ul>
@@ -485,7 +492,7 @@ std::wstring Paths::GetShaderPath(<span class="kw">const wchar_t</span>* fileNam
       <ul>
         <li>지금 <code>RHI/D3D11/</code> 밖에서 <code>ID3D11</code>이 검색되는 곳은 두 곳입니다. 리플렉션용 <code>&lt;d3d11shader.h&gt;</code>(<code>ID3D11ShaderReflection</code>)를 쓰는 <code>RHI/DXBC/ShaderCompiler.cpp</code>, 그리고 <code>RHI/D3D12/D3D12DescriptorHeap.h</code>의 주석 한 줄입니다.</li>
       </ul></li>
-    <li><b>D3D11Common.h 스니펫</b>: 지금 파일에는 <code>#include &lt;dxgi1_5.h&gt;</code>(<code>IDXGIFactory2</code>·<code>IDXGIFactory5</code>, flip 모델과 tearing 확인용)와 <code>#pragma comment(lib, "dxgi.lib")</code>가 더 있습니다(<a href="#p5-s3">phase-5.html 3절</a>).</li>
+    <li><b>D3D11Common.h 스니펫</b>: 지금 파일에는 <code>#include &lt;dxgi1_5.h&gt;</code>와 <code>#pragma comment(lib, "dxgi.lib")</code>가 더 있습니다(<a href="#p5-s3">phase-5.html 3절</a>). <code>dxgi1_5.h</code>는 flip 모델과 tearing 확인에 쓰는 <code>IDXGIFactory2</code>·<code>IDXGIFactory5</code>용입니다.</li>
     <li><b>5.2 프로젝트 파일</b>: 네 구성의 <code>$(ProjectDir)</code> include 경로와 "필터 = 물리 폴더" 규칙은 그대로입니다.
       <ul>
         <li>필터에 <code>RHI</code>·<code>RHI\D3D11</code>·<code>RHI\D3D12</code>·<code>RHI\DXBC</code>·<code>Game\Components</code>·<code>Assets</code>가 더해졌습니다.</li>
@@ -542,39 +549,40 @@ std::wstring Paths::GetShaderPath(<span class="kw">const wchar_t</span>* fileNam
     <li><a href="#p1-s8">8. 검증</a></li>
     <li><a href="#p1-s9">9. 참고 문헌</a></li>
   </ol></nav>
-<p class="lede">깊이 버퍼는 2026-09-10에 끝났고, 이 문서는 남아 있던 본체인 <strong>PSO(Pipeline State Object) 에뮬레이션</strong>을 다룹니다. 원문 D22가 "1단계에서 바로 시작해야 이후 모든 단계가 그 위에 쌓인다"고 한 항목입니다. D3D12의 <code>D3D12_GRAPHICS_PIPELINE_STATE_DESC</code>를 본뜬 API 중립 Desc, 그것으로 D3D11 상태 객체 다섯 개를 만들어 한 번에 바인딩하는 <code>PipelineState</code>, Desc 해시로 찾는 캐시, 그리고 래스터라이저 상태 4개와 <code>ShaderUpdate</code>를 PSO로 흡수한 과정을 씁니다.</p>
+<p class="lede">깊이 버퍼는 2026-09-10에 끝났고, 이 문서는 남아 있던 본체인 <strong>PSO(Pipeline State Object) 에뮬레이션</strong>을 다룹니다. 원문 D22가 "1단계에서 바로 시작해야 이후 모든 단계가 그 위에 쌓인다"고 한 항목입니다. D3D12의 <code>D3D12_GRAPHICS_PIPELINE_STATE_DESC</code>를 본뜬 API 중립 Desc, 그것으로 D3D11 상태 객체 다섯 개를 만들어 한 번에 바인딩하는 <code>PipelineState</code>, Desc 해시로 찾는 캐시를 설계하고, 기존 래스터라이저 상태 4개와 <code>ShaderUpdate</code>를 PSO로 흡수한 과정을 씁니다.</p>
 
 <div class="facts">
   <div><div class="k">대상 커밋</div><div class="v">c856ca8<small>2026/09/23, 1단계</small></div></div>
   <div><div class="k">새 파일</div><div class="v">10개<small>Handle.h, PipelineTypes.h/.cpp, VertexTypes.h, D3D11Convert, PipelineState, PipelineStateCache</small></div></div>
   <div><div class="k">사라진 것</div><div class="v">RS_*·RM_* 열거형<small>g_RState[4], RenderModeUpdate, ShaderUpdate의 VS/PS 바인딩, MeshRenderer의 InputLayout</small></div></div>
   <div><div class="k">개별 상태 호출</div><div class="v">7개 → 1곳<small>PipelineState::Bind()에만 존재. grep으로 확인</small></div></div>
-  <div><div class="k">완료 기준</div><div class="v"><span class="pill ok">충족</span><small>관통하는 구 두 개, 개별 상태 호출 0건</small></div></div>
+  <div><div class="k">완료 기준</div><div class="v"><span class="pill ok">충족</span><small>관통하는 구 두 개, Bind() 밖 개별 상태 호출 0건</small></div></div>
 </div>
 
 <div class="callout">
   <div class="t">한 줄 요약</div>
-  <p>파이프라인 상태를 <strong>값 타입 Desc 하나</strong>로 기술하고, 그 Desc의 해시로 캐시된 <code>PipelineState</code>를 얻어 <code>Bind()</code> 한 번으로 설정합니다. Renderer는 "지금 설정에 맞는 Desc"를 매 프레임 만들어 캐시에 물어볼 뿐이고, <code>RSSetState</code>·<code>VSSetShader</code>·<code>OMSetDepthStencilState</code> 같은 호출은 <code>Graphics/D3D11/PipelineState.cpp</code> 한 파일에만 남았습니다. D3D11에서는 성능 이득이 없습니다. 이득은 8단계에서 같은 Desc가 <code>D3D12_GRAPHICS_PIPELINE_STATE_DESC</code>로 변환될 때 호출 코드가 한 줄도 바뀌지 않는다는 것입니다.</p>
+  <p>파이프라인 상태를 <strong>값 타입 Desc 하나</strong>로 기술하고, 그 Desc의 해시로 캐시된 <code>PipelineState</code>를 얻어 <code>Bind()</code> 한 번으로 설정합니다. Renderer는 "지금 설정에 맞는 Desc"를 매 프레임 만들어 캐시에 물어볼 뿐이고, <code>RSSetState</code>·<code>VSSetShader</code>·<code>OMSetDepthStencilState</code> 같은 호출은 <code>Graphics/D3D11/PipelineState.cpp</code> 한 파일에만 남았습니다.</p>
+  <p>D3D11에서는 성능 이득이 없습니다. 대신 8단계에서 같은 Desc를 <code>D3D12_GRAPHICS_PIPELINE_STATE_DESC</code>로 변환할 때 호출 코드를 한 줄도 바꾸지 않아도 됩니다.</p>
 </div>
 
 <h2 id="p1-s1"><span class="num">1.</span>요약</h2>
 <div class="tbl"><table>
 <thead><tr><th>구성 요소</th><th>파일</th><th>역할</th></tr></thead>
 <tbody>
-<tr><td class="mono">PipelineStateDesc</td><td>Graphics/PipelineTypes.h/.cpp</td><td>API 중립 기술. 셰이더 핸들, 정점 레이아웃, Rasterizer/DepthStencil/Blend Desc, 토폴로지, RTV/DSV 포맷, 샘플 수. <code>Hash()</code>와 <code>operator==</code></td></tr>
+<tr><td class="mono">PipelineStateDesc</td><td>Graphics/PipelineTypes.h/.cpp</td><td>API 중립 기술.<br>셰이더 핸들, 정점 레이아웃, Rasterizer/DepthStencil/Blend Desc, 토폴로지, RTV/DSV 포맷, 샘플 수.<br><code>Hash()</code>와 <code>operator==</code></td></tr>
 <tr><td class="mono">Handle&lt;Tag&gt;</td><td>Graphics/Handle.h</td><td><code>{index, generation}</code> 값 타입. <code>ShaderHandle</code>, <code>PipelineHandle</code>(Buffer/Texture 핸들은 선언만 해 두고 3단계부터 사용)</td></tr>
 <tr><td class="mono">VertexTypes.h</td><td>Graphics/</td><td><code>VERTEX</code> 구조체와 <code>offsetof</code> 기반 <code>GetVertexLayoutPCN()</code></td></tr>
 <tr><td class="mono">D3D11Convert</td><td>Graphics/D3D11/</td><td>열거형·Desc → D3D11 타입 변환. 대응이 없으면 로그 + 안전한 기본값</td></tr>
 <tr><td class="mono">PipelineState</td><td>Graphics/D3D11/</td><td>Desc → InputLayout·VS·PS·RasterizerState·DepthStencilState·BlendState. <code>Bind(context)</code></td></tr>
 <tr><td class="mono">PipelineStateCache</td><td>Graphics/D3D11/</td><td><code>unordered_map&lt;Desc, index&gt;</code> + <code>vector&lt;unique_ptr&lt;PipelineState&gt;&gt;</code></td></tr>
-<tr><td class="mono">Device</td><td>Graphics/D3D11/</td><td><code>CreateShader(바이트코드) → ShaderHandle</code>, <code>CreatePipeline(Desc) → PipelineHandle</code>, <code>BindPipeline</code>, VSync 토글, Debug Layer 메시지 덤프</td></tr>
+<tr><td class="mono">Device</td><td>Graphics/D3D11/</td><td><code>CreateShader(바이트코드) → ShaderHandle</code><br><code>CreatePipeline(Desc) → PipelineHandle</code>, <code>BindPipeline</code><br>VSync 토글, Debug Layer 메시지 덤프</td></tr>
 </tbody></table></div>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
-  <p>위 표와 아래 "한 줄 요약"의 파일 위치는 1단계(c856ca8) 시점입니다. 지금 코드에서는 다음과 같습니다.</p>
+  <p>위 표와 1단계 첫머리 "한 줄 요약"의 파일 위치는 1단계(c856ca8) 시점입니다. 지금 코드에서는 다음과 같습니다.</p>
   <ul>
     <li><b>API 중립 타입</b>: <code>PipelineStateDesc</code>는 <code>RHI/PipelineTypes.h/.cpp</code>에, <code>Handle&lt;Tag&gt;</code>는 <code>RHI/Handle.h</code>에 있습니다. <code>VertexTypes.h</code>는 여전히 <code>Graphics/</code>에 있습니다.</li>
-    <li><b>D3D11 구현</b>: <code>D3D11Convert</code>·<code>PipelineState</code>·<code>PipelineStateCache</code>는 7단계에서 <code>RHI/D3D11/</code>로 옮겨졌습니다(<a href="#p7-s4">phase-7.html 4절</a>). 개별 상태 호출 일곱 개는 지금 <code>RHI/D3D11/PipelineState.cpp</code>의 <code>Bind()</code>에만 있습니다.</li>
+    <li><b>D3D11 구현</b>: <code>D3D11Convert</code>·<code>PipelineState</code>·<code>PipelineStateCache</code>는 7단계에서 <code>RHI/D3D11/</code>로 옮겨졌습니다(<a href="#p7-s4">phase-7.html 4절</a>). 5.1절의 개별 상태 호출 일곱 개는 지금 <code>RHI/D3D11/PipelineState.cpp</code>의 <code>Bind()</code>에만 있습니다.</li>
     <li><b>Device</b>: 7단계에서 <code>D3D11Device final : public RHI::Device</code>(<code>RHI/D3D11/D3D11Device.h</code>)로 바뀌었습니다.
       <ul>
         <li>셰이더 생성은 3단계부터 <code>CreateShader(const ShaderDesc&amp;)</code>입니다(<code>ShaderDesc</code>는 <code>RHI/ResourceDesc.h</code>).</li>
@@ -588,7 +596,8 @@ std::wstring Paths::GetShaderPath(<span class="kw">const wchar_t</span>* fileNam
 <h2 id="p1-s2"><span class="num">2.</span>D3D11의 상태 모델과 D3D12의 PSO</h2>
 
 <h3 id="p1-s2-1">2.1 왜 D3D12 의미론으로 설계하는가</h3>
-<p>D3D11은 파이프라인 상태를 <em>굵은 덩어리 몇 개</em>로 나눕니다. <code>ID3D11RasterizerState</code>, <code>ID3D11DepthStencilState</code>, <code>ID3D11BlendState</code>를 각각 만들고 <code>RSSetState</code>, <code>OMSetDepthStencilState</code>, <code>OMSetBlendState</code>로 따로 설정하며, 셰이더와 입력 레이아웃과 토폴로지도 각자의 <code>Set*</code>이 있습니다. Microsoft의 D3D12 문서는 이 설계의 문제를 이렇게 설명합니다. 오늘날의 하드웨어에서는 블렌드 상태가 래스터 상태에 의존하는 식으로 <strong>상태 사이에 종속성</strong>이 있어서, 드라이버는 드로우 직전에야 실제 하드웨어 상태를 조합할 수 있고 그 비용을 런타임에 치른다는 것입니다<sup><a href="#p1-ref-1">[1]</a></sup>. D3D12의 PSO는 그 조합을 <em>생성 시점</em>으로 옮깁니다. 셰이더 바이트코드부터 렌더 타깃 포맷까지 전부를 하나의 Desc로 받아 불변 객체를 만들고, 드로우 때는 <code>SetPipelineState</code> 하나로 바꿉니다.</p>
+<p>D3D11은 파이프라인 상태를 <em>굵은 덩어리 몇 개</em>로 나눕니다. <code>ID3D11RasterizerState</code>, <code>ID3D11DepthStencilState</code>, <code>ID3D11BlendState</code>를 각각 만들고 <code>RSSetState</code>, <code>OMSetDepthStencilState</code>, <code>OMSetBlendState</code>로 따로 설정합니다. 셰이더·입력 레이아웃·토폴로지도 각자의 <code>Set*</code>이 있습니다. Microsoft의 D3D12 문서는 이 설계의 문제를 이렇게 설명합니다. 오늘날의 하드웨어에서는 블렌드 상태가 래스터 상태에 의존하는 식으로 <strong>상태 사이에 종속성</strong>이 있습니다. 그래서 드라이버는 드로우 직전에야 실제 하드웨어 상태를 조합할 수 있고, 그 비용을 런타임에 치른다는 것입니다<sup><a href="#p1-ref-1">[1]</a></sup>.</p>
+<p>D3D12의 PSO는 그 조합을 <em>생성 시점</em>으로 옮깁니다. 셰이더 바이트코드부터 렌더 타깃 포맷까지 전부를 하나의 Desc로 받아 불변 객체를 만들고, 드로우 때는 <code>SetPipelineState</code> 하나로 바꿉니다.</p>
 <p>원문 9절의 설계 원칙 "D3D12 의미론으로 설계하고 D3D11로 구현한다"가 여기서 처음 실전에 적용됩니다. D3D11 위에서 PSO 흉내를 내는 것은 성능에 아무 이득이 없고 코드는 늘어납니다. 반대로 D3D11식 개별 상태를 인터페이스로 삼고 D3D12에서 흉내 내면, D3D12 백엔드는 <code>RSSetState</code>가 불릴 때마다 PSO를 새로 조합하거나 캐시를 뒤져야 해서 느리고 구조도 뒤틀립니다. 두 API를 모두 담을 인터페이스는 <strong>더 명시적인 쪽</strong>을 따라야 하고, 명시적인 쪽은 D3D12입니다.</p>
 
 <h3 id="p1-s2-2">2.2 PSO에 들어가는 것과 들어가지 않는 것</h3>
@@ -603,7 +612,7 @@ std::wstring Paths::GetShaderPath(<span class="kw">const wchar_t</span>* fileNam
 <tr><td>RTV 포맷 배열과 개수, DSV 포맷, 샘플 수</td><td>블렌드 팩터, 스텐실 참조값</td></tr>
 <tr><td>루트 시그니처 (4단계 BindingLayout)</td><td>리소스 바인딩 (상수버퍼, SRV, 샘플러)</td></tr>
 </tbody></table></div>
-<p><code>PipelineState::Bind()</code>가 <code>OMSetDepthStencilState(state, 0)</code>과 <code>OMSetBlendState(state, nullptr, 0xFFFFFFFF)</code>로 스텐실 참조 0, 블렌드 팩터 기본, 샘플 마스크 전체를 넘기는 것은 이 동적 상태의 "기본값"을 주는 것입니다. 스텐실이나 블렌드 팩터가 필요해지면 그것들은 Desc가 아니라 <code>CommandList::SetStencilRef</code> 같은 별도 호출이 됩니다(6단계).</p>
+<p><code>PipelineState::Bind()</code>는 <code>OMSetDepthStencilState(state, 0)</code>과 <code>OMSetBlendState(state, nullptr, 0xFFFFFFFF)</code>를 호출해 스텐실 참조 0, 기본 블렌드 팩터, 전체 샘플 마스크를 넘깁니다. 이것은 이 동적 상태의 "기본값"을 주는 것입니다. 스텐실이나 블렌드 팩터가 필요해지면 그것들은 Desc가 아니라 <code>CommandList::SetStencilRef</code> 같은 별도 호출이 됩니다(6단계).</p>
 
 <h2 id="p1-s3"><span class="num">3.</span>PipelineStateDesc 설계</h2>
 
@@ -621,7 +630,7 @@ std::wstring Paths::GetShaderPath(<span class="kw">const wchar_t</span>* fileNam
 <tr><td class="mono">pRootSignature</td><td>—</td><td>4단계 <code>BindingLayoutHandle</code>이 이 자리에 들어온다</td></tr>
 <tr><td class="mono">GS/HS/DS, StreamOutput, IBStripCutValue, NodeMask, CachedPSO</td><td>—</td><td>지금 쓰지 않는다. 필요할 때 Desc에 추가한다. 추가해도 기본값이 채워지므로 기존 호출 코드는 바뀌지 않는다</td></tr>
 </tbody></table></div>
-<p>포맷·컬 모드·비교 함수 같은 열거형은 전부 <code>uint8_t</code> 기반의 자체 <code>enum class</code>입니다. <code>DXGI_FORMAT</code>을 그대로 쓰면 <code>Graphics/</code>가 <code>dxgiformat.h</code>에 묶이고, 8단계에서도 <code>DXGI_FORMAT</code>은 그대로 쓸 수 있겠지만 Vulkan 같은 백엔드가 오면 막힙니다. 값은 지금 쓰는 것만 두고, 없는 값은 <code>D3D11Convert</code>의 <code>default:</code>가 로그를 남기고 안전한 값을 돌려줍니다.</p>
+<p>포맷·컬 모드·비교 함수 같은 열거형은 전부 <code>uint8_t</code> 기반의 자체 <code>enum class</code>입니다. <code>DXGI_FORMAT</code>을 그대로 쓰면 <code>Graphics/</code>가 <code>dxgiformat.h</code>에 묶입니다. 8단계에서도 <code>DXGI_FORMAT</code>은 그대로 쓸 수 있겠지만, Vulkan 같은 백엔드가 오면 막힙니다. 값은 지금 쓰는 것만 두고, 없는 값은 <code>D3D11Convert</code>의 <code>default:</code>가 로그를 남기고 안전한 값을 돌려줍니다.</p>
 
 <h3 id="p1-s3-2">3.2 값 타입·해시·비교</h3>
 <p>Desc는 순수한 값 타입이어야 캐시 키가 됩니다. 포인터나 COM 참조가 들어가면 같은 내용이라도 다른 키가 되고, 수명 문제가 생깁니다. 그래서 셰이더는 <code>ShaderHandle</code>(정수 두 개)로 참조합니다.</p>
@@ -666,7 +675,7 @@ uint64_t PipelineStateDesc::Hash() <span class="kw">const</span>
 <p><code>operator==</code>는 같은 순서로 같은 필드를 <code>==</code>로 비교합니다. 해시가 같고 <code>==</code>가 참일 때만 캐시 히트이므로, 해시 충돌은 성능만 떨어뜨리고 정확성은 해치지 않습니다. 필드를 하나 추가하면 <code>Hash()</code>와 <code>operator==</code> 두 곳을 같이 고쳐야 한다는 것이 이 방식의 유일한 유지 비용입니다. 헤더에 그 주의를 적어 두었습니다.</p>
 
 <h3 id="p1-s3-3">3.3 정점 레이아웃을 PSO에 넣는 이유</h3>
-<p>이전 코드는 <code>MeshRenderer::Initialize</code>가 <code>D3D11_INPUT_ELEMENT_DESC</code> 배열을 손으로 적고 <code>Shader::GetVSCode()</code>로 바이트코드를 받아 자기만의 <code>ID3D11InputLayout</code>을 만들었습니다(원문 7절 #14 "InputLayout을 MeshRenderer마다 생성"). 메시가 100개면 같은 레이아웃 객체가 100개 생깁니다. D3D11 문서가 말하듯 입력 레이아웃은 "셰이더 시그니처로 만들어지며 같은 입력 시그니처를 가진 다른 셰이더와 재사용할 수 있"습니다<sup><a href="#p1-ref-3">[3]</a></sup>. 즉 레이아웃은 메시의 속성이 아니라 <strong>정점 포맷 × 셰이더</strong>의 속성이고, 그 조합을 담는 것이 바로 PSO입니다. D3D12는 아예 <code>InputLayout</code>을 PSO Desc의 필드로 둡니다.</p>
+<p>이전 코드는 <code>MeshRenderer::Initialize</code>가 <code>D3D11_INPUT_ELEMENT_DESC</code> 배열을 손으로 적고 <code>Shader::GetVSCode()</code>로 바이트코드를 받아 자기만의 <code>ID3D11InputLayout</code>을 만들었습니다(원문 7절 #14 "InputLayout을 MeshRenderer마다 생성"). 메시가 100개면 같은 레이아웃 객체가 100개 생깁니다. D3D11 문서가 말하듯 입력 레이아웃은 "셰이더 시그니처로 만들어지며 같은 입력 시그니처를 가진 다른 셰이더와 재사용할 수 있습니다"<sup><a href="#p1-ref-3">[3]</a></sup>. 즉 레이아웃은 메시의 속성이 아니라 <strong>정점 포맷 × 셰이더</strong>의 속성이고, 그 조합을 담는 것이 바로 PSO입니다. D3D12는 아예 <code>InputLayout</code>을 PSO Desc의 필드로 둡니다.</p>
 <p>오프셋은 <code>offsetof</code>로 씁니다. 예전의 <code>0, 12, 28</code> 상수는 <code>VERTEX</code>에 필드를 하나 넣는 순간 조용히 틀립니다.</p>
 <pre><code><span class="cm">// Graphics/VertexTypes.h</span>
 <span class="kw">inline</span> VertexLayoutDesc GetVertexLayoutPCN()
@@ -700,7 +709,7 @@ uint64_t PipelineStateDesc::Hash() <span class="kw">const</span>
       <ul>
         <li>4단계(D9, <a href="#p4-s4">phase-4.html 4절</a>)에서 정점 포맷이 <code>VertexFormat</code> 열거형이 되었고, <code>GetVertexLayout(VertexFormat)</code>가 레이아웃을 돌려줍니다.</li>
         <li>속성은 5단계에 TexCoord, 6단계에 Tangent가 더해져 다섯 개입니다. <code>VERTEX</code>는 64바이트입니다.</li>
-        <li>2026-09-28 C++20 적용으로 레이아웃은 <code>consteval VertexLayoutDesc MakeVertexLayoutPCNTT()</code>가 지정 초기화로 만들어 <code>inline constexpr kVertexLayoutPCNTT</code>에 담습니다. <code>static_assert</code>로 stride와 속성 수를 컴파일 시점에 검사하고, <code>GetVertexLayoutPCNTT()</code>는 이 상수를 돌려줍니다(<code>Graphics/VertexTypes.h</code>).</li>
+        <li>2026-09-28 C++20 적용으로 <code>consteval VertexLayoutDesc MakeVertexLayoutPCNTT()</code>가 지정 초기화로 레이아웃을 만들어 <code>inline constexpr kVertexLayoutPCNTT</code>에 담도록 바뀌었습니다. <code>static_assert</code>로 stride와 속성 수를 컴파일 시점에 검사하고, <code>GetVertexLayoutPCNTT()</code>는 이 상수를 돌려줍니다(<code>Graphics/VertexTypes.h</code>).</li>
         <li><code>offsetof</code>를 쓴다는 원칙은 그대로입니다.</li>
       </ul></li>
     <li><b>ToSemanticName</b>: 지금 <code>RHI/D3D11/D3D11Convert.h</code>에 있습니다. 8단계 D3D12 백엔드에도 같은 이름의 <code>D3D12Convert::ToSemanticName</code>이 있습니다.</li>
@@ -720,7 +729,14 @@ uint64_t PipelineStateDesc::Hash() <span class="kw">const</span>
 <span class="kw">struct</span> ShaderTag; <span class="kw">struct</span> PipelineTag; <span class="kw">struct</span> BufferTag; <span class="kw">struct</span> TextureTag;
 <span class="kw">using</span> ShaderHandle   = Handle&lt;ShaderTag&gt;;
 <span class="kw">using</span> PipelineHandle = Handle&lt;PipelineTag&gt;;</code></pre>
-<p>원문 D21이 권장한 "(b) 핸들 + 백엔드 풀" 방식의 첫 조각입니다. <code>Tag</code>는 정의조차 없는 불완전 타입으로, <code>BufferHandle</code>과 <code>TextureHandle</code>을 서로 다른 타입으로 만들어 잘못 넘기면 컴파일이 안 되게 하는 용도일 뿐입니다. Weissflog의 글<sup><a href="#p1-ref-4">[4]</a></sup>이 정리한 핸들의 장점은 (1) 소유권이 한 곳(풀)에 있어 수명이 단순하고, (2) 값이라 복사·비교·직렬화가 자유롭고, (3) 세대 번호로 해제 후 접근을 탐지한다는 것입니다. 1단계에서는 셰이더와 PSO 모두 개별 삭제가 없어 세대가 항상 1이고, 진짜 풀은 3단계에서 도입됩니다(<a href="#p3-s2">phase-3.html 2절</a>).</p>
+<p>원문 D21이 권장한 "(b) 핸들 + 백엔드 풀" 방식의 첫 조각입니다. <code>Tag</code>는 정의조차 없는 불완전 타입으로, <code>BufferHandle</code>과 <code>TextureHandle</code>을 서로 다른 타입으로 만들어 잘못 넘기면 컴파일이 안 되게 하는 용도일 뿐입니다.</p>
+<p>Weissflog의 글<sup><a href="#p1-ref-4">[4]</a></sup>이 정리한 핸들의 장점은 세 가지입니다.</p>
+<ol>
+  <li>소유권이 한 곳(풀)에 있어 수명이 단순합니다.</li>
+  <li>값이라 복사·비교·직렬화가 자유롭습니다.</li>
+  <li>세대 번호로 해제 후 접근을 탐지합니다.</li>
+</ol>
+<p>1단계에서는 셰이더와 PSO 모두 개별 삭제가 없어 세대가 항상 1이고, 진짜 풀은 3단계에서 도입됩니다(<a href="#p3-s2">phase-3.html 2절</a>).</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
@@ -776,7 +792,8 @@ context-&gt;PSSetShader(m_ps.Get(), <span class="kw">nullptr</span>, 0);
 context-&gt;RSSetState(m_rasterizerState.Get());
 context-&gt;OMSetDepthStencilState(m_depthStencilState.Get(), 0);
 context-&gt;OMSetBlendState(m_blendState.Get(), <span class="kw">nullptr</span>, 0xFFFFFFFF);</code></pre>
-<p>PSO마다 상태 객체를 따로 만듭니다. 원문 1단계 설계 결정이 "처음엔 따로, 수가 늘면 하위 캐시"라고 한 대로입니다. 지금은 최대 4개(솔리드/와이어 × 컬링)라 <code>ID3D11RasterizerState</code>가 4개 생기는 것이 전부입니다. 셰이더 <code>ComPtr</code>을 PSO가 복사해 두므로, 3단계에서 <code>DestroyShader</code>로 풀의 항목을 지워도 PSO는 자기 참조로 셰이더 객체를 살려 둡니다.</p>
+<p>PSO마다 상태 객체를 따로 만듭니다. 원문 1단계 설계 결정이 "처음엔 따로, 수가 늘면 하위 캐시"라고 한 대로입니다. 지금은 최대 4개(솔리드/와이어 × 컬링)라 <code>ID3D11RasterizerState</code>가 4개 생기는 것이 전부입니다.</p>
+<p>셰이더 <code>ComPtr</code>을 PSO가 복사해 두므로, 3단계에서 <code>DestroyShader</code>로 풀의 항목을 지워도 PSO는 자기 참조로 셰이더 객체를 살려 둡니다.</p>
 <p><strong>깊이스텐실 상태가 처음 생겼습니다.</strong> 원문 1단계 진행 상황이 "DepthStencilState를 일부러 만들지 않았다 — PSO가 소유하게 두는 편이 낫다"고 한 바로 그 자리입니다. 2026-09-10까지는 D3D11의 기본 상태(깊이 테스트 LESS, 쓰기 ALL)에 기대고 있었고, 이제 <code>DepthStencilDesc</code>의 기본값이 같은 내용을 명시합니다. RenderDoc에서 드로우의 OM 상태를 보면 "default" 대신 이름 있는 객체가 보입니다.</p>
 
 <h3 id="p1-s5-2">5.2 PipelineStateCache</h3>
@@ -793,7 +810,8 @@ context-&gt;OMSetBlendState(m_blendState.Get(), <span class="kw">nullptr</span>,
     Log::Info(<span class="str">"PSO 생성 #%u (fill=%s, cull=%d). 캐시 크기 %zu"</span>, …);
     <span class="kw">return</span> PipelineHandle{ index, 1 };
 }</code></pre>
-<p>호출 측은 매 프레임 "지금 설정에 맞는 Desc"를 만들어 <code>GetOrCreate</code>를 불러도 됩니다. 첫 프레임 이후에는 해시 계산 한 번과 맵 조회 한 번뿐입니다. 로그가 "PSO 생성"을 찍는 것은 디버깅용이면서 검증 수단이기도 합니다. 와이어프레임 토글을 켜면 <code>#1 (fill=wire, cull=2)</code>가, 컬링을 끄면 <code>#2 (fill=wire, cull=0)</code>가 한 번씩만 찍혀야 합니다. 두 번 찍히면 해시나 비교가 틀린 것입니다. 11단계 Stats 패널의 "PSO 전환 수"도 여기서 셀 수 있습니다.</p>
+<p>호출 측은 매 프레임 "지금 설정에 맞는 Desc"를 만들어 <code>GetOrCreate</code>를 불러도 됩니다. 첫 프레임 이후에는 해시 계산 한 번과 맵 조회 한 번뿐입니다.</p>
+<p>로그가 "PSO 생성"을 찍는 것은 디버깅용이면서 검증 수단이기도 합니다. 와이어프레임 토글을 켜면 <code>#1 (fill=wire, cull=2)</code>가, 컬링을 끄면 <code>#2 (fill=wire, cull=0)</code>가 한 번씩만 찍혀야 합니다. 두 번 찍히면 해시나 비교가 틀린 것입니다. 11단계 Stats 패널의 "PSO 전환 수"도 여기서 셀 수 있습니다.</p>
 
 <h3 id="p1-s5-3">5.3 Device 통합과 파괴 순서</h3>
 <pre><code><span class="cm">// Graphics/D3D11/Device.h — 멤버 선언 순서</span>
@@ -805,7 +823,7 @@ ComPtr&lt;ID3D11DeviceContext&gt; m_context;
 std::vector&lt;ShaderEntry&gt; m_shaders;      <span class="cm">// (3단계에서 ResourcePool로)</span>
 PipelineStateCache       m_pipelines;</code></pre>
 <p>C++ 멤버는 선언 순서로 생성되고 역순으로 파괴됩니다. 캐시가 <code>m_device</code>보다 <em>앞에</em> 선언되어 있으면 장치가 먼저 해제되고 나서 상태 객체들이 <code>Release</code>되며, Debug Layer는 종료 시 "Live Object"를 보고합니다. <code>ReleaseDevice()</code>도 같은 순서를 손으로 지킵니다: 캐시·풀 <code>Clear()</code> → 뷰·스왑체인 <code>Reset()</code> → 컨텍스트 → (보고) → 장치.</p>
-<p>이번에 <code>~Device()</code>가 <code>ReleaseDevice()</code>를 부르도록 했습니다. 이전에는 아무도 부르지 않았고 <code>ComPtr</code> 소멸에만 의존했습니다. 소멸자 안에서 <code>ID3D11Debug::ReportLiveDeviceObjects(D3D11_RLDO_DETAIL | D3D11_RLDO_IGNORE_INTERNAL)</code><sup><a href="#p1-ref-5">[5]</a></sup>를 부르고, 그 보고를 포함한 Debug Layer 메시지를 <code>ID3D11InfoQueue</code>에서 꺼내 <code>Log</code>로 옮깁니다. 이 덤프(<code>Device::DumpDebugLayerMessages</code>)는 매 프레임 <code>Present</code> 뒤에도 돌아, 디버거를 붙이지 않고 콘솔만 봐도 D3D 오류·경고가 보입니다. 이 문서의 모든 검증은 디버거 없이 콘솔 로그로 했습니다.</p>
+<p>이번에 <code>~Device()</code>가 <code>ReleaseDevice()</code>를 부르도록 했습니다. 이전에는 아무도 부르지 않았고 <code>ComPtr</code> 소멸에만 의존했습니다. 소멸자가 부르는 <code>ReleaseDevice()</code> 안에서 <code>ID3D11Debug::ReportLiveDeviceObjects(D3D11_RLDO_DETAIL | D3D11_RLDO_IGNORE_INTERNAL)</code><sup><a href="#p1-ref-5">[5]</a></sup>를 부르고, 그 보고를 포함한 Debug Layer 메시지를 <code>ID3D11InfoQueue</code>에서 꺼내 <code>Log</code>로 옮깁니다. 이 덤프(<code>Device::DumpDebugLayerMessages</code>)는 매 프레임 <code>Present</code> 뒤에도 돌아, 디버거를 붙이지 않고 콘솔만 봐도 D3D 오류·경고가 보입니다. 이 문서의 모든 검증은 디버거 없이 콘솔 로그로 했습니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
@@ -818,7 +836,7 @@ PipelineStateCache       m_pipelines;</code></pre>
     <li><b>5.2 PipelineStateCache</b>: 시그니처는 <code>PipelineHandle GetOrCreate(D3D11Device&amp; device, const PipelineStateDesc&amp; desc)</code>입니다.
       <ul>
         <li>돌려주는 핸들의 세대는 상수 <code>1</code>이 아니라 캐시의 <code>m_generation</code>입니다. <code>Get()</code>은 세대가 다른 핸들에 <code>nullptr</code>를 돌려주고, <code>Clear()</code>는 세대를 올립니다(4단계 핫리로드).</li>
-        <li>생성 로그는 <code>"PSO 생성 #%u (fill=%s, cull=%d, layouts=%u, gen=%u). 캐시 크기 %zu"</code>로 바뀌었습니다. 그래서 위 문단과 8절에 인용한 로그 문자열과 지금 출력은 다릅니다.</li>
+        <li>생성 로그는 <code>"PSO 생성 #%u (fill=%s, cull=%d, layouts=%u, gen=%u). 캐시 크기 %zu"</code>로 바뀌었습니다. 그래서 5.2절과 8절에 인용한 로그 문자열은 지금 출력과 다릅니다.</li>
       </ul></li>
     <li><b>5.3 Device</b>: 클래스는 <code>D3D11Device</code>(<code>RHI/D3D11/D3D11Device.h</code>)입니다.
       <ul>
@@ -842,13 +860,14 @@ PipelineStateCache       m_pipelines;</code></pre>
 <div class="tbl"><table>
 <thead><tr><th>이전</th><th>이후</th></tr></thead>
 <tbody>
-<tr><td><code>Renderer::RasterStateCreate()</code>가 <code>ID3D11RasterizerState</code> 4개를 <code>g_RState[RS_MAX_]</code>에 생성. <code>RenderModeUpdate()</code>가 <code>g_RMode</code> 비트 플래그로 <code>switch</code>해 <code>RSSetState</code></td><td><code>RenderSettings { bool wireframe; bool cullBack; }</code>. <code>GetPipelineForSettings()</code>가 <code>baseDesc</code>를 복사해 <code>fill</code>/<code>cull</code>만 바꾸고 <code>device-&gt;CreatePipeline(desc)</code>. <code>enum.h</code>의 <code>RS_*</code>/<code>RM_*</code> 삭제</td></tr>
-<tr><td><code>Shader::ShaderUpdate()</code>가 매 프레임 <code>VSSetShader</code>/<code>PSSetShader</code>/<code>*SetConstantBuffers</code></td><td><code>BindConstantBuffers()</code>로 이름을 바꾸고 상수버퍼 바인딩만 남김. 셰이더 객체는 <code>Device::CreateShader</code>가 만들고 <code>Shader</code>는 <code>ShaderHandle</code>만 보관 (3단계에서 클래스 자체가 사라짐)</td></tr>
+<tr><td><code>Renderer::RasterStateCreate()</code>가 <code>ID3D11RasterizerState</code> 4개를 <code>g_RState[RS_MAX_]</code>에 생성.<br><code>RenderModeUpdate()</code>가 <code>g_RMode</code> 비트 플래그로 <code>switch</code>해 <code>RSSetState</code></td><td><code>RenderSettings { bool wireframe; bool cullBack; }</code>.<br><code>GetPipelineForSettings()</code>가 <code>baseDesc</code>를 복사해 <code>fill</code>/<code>cull</code>만 바꾸고 <code>device-&gt;CreatePipeline(desc)</code>.<br><code>enum.h</code>의 <code>RS_*</code>/<code>RM_*</code> 삭제</td></tr>
+<tr><td><code>Shader::ShaderUpdate()</code>가 매 프레임 <code>VSSetShader</code>/<code>PSSetShader</code>/<code>*SetConstantBuffers</code></td><td><code>BindConstantBuffers()</code>로 이름을 바꾸고 상수버퍼 바인딩만 남김.<br>셰이더 객체는 <code>Device::CreateShader</code>가 만들고 <code>Shader</code>는 <code>ShaderHandle</code>만 보관 (3단계에서 클래스 자체가 사라짐)</td></tr>
 <tr><td><code>MeshRenderer</code>가 <code>ID3D11InputLayout</code>을 만들고 <code>Draw()</code>에서 <code>IASetInputLayout</code>·<code>IASetPrimitiveTopology</code></td><td>정점/인덱스 버퍼와 <code>DrawIndexed</code>만. <code>Device::CreateInputLayout</code>·<code>CreateRenderState</code>(빈 함수) 삭제</td></tr>
 <tr><td><code>TestApp::Render()</code>: <code>ShaderUpdate → RenderModeUpdate → Render</code></td><td><code>BindConstantBuffers → Render</code>. <code>Render()</code> 첫 줄이 <code>BindPipeline</code></td></tr>
 <tr><td>구 1개</td><td>같은 메시로 구 2개 (x = ±3, 반지름 5). 완료 기준 "관통하는 구 두 개"</td></tr>
 </tbody></table></div>
-<p>ImGui 패널에 Wireframe / Cull back faces / VSync 체크박스와 <code>PSO cache: N</code>이 생겼습니다. VSync는 <code>Device::SetVSync</code>가 <code>Present(1, 0)</code>과 <code>Present(0, 0)</code>을 고르는 것이 전부입니다. 지금 스왑체인은 <code>DXGI_SWAP_EFFECT_DISCARD</code>(blt 모델)이고, Microsoft는 flip 모델로 바꾸라고 권합니다<sup><a href="#p1-ref-6">[6]</a></sup>. flip 모델은 <code>Present</code> 뒤 백버퍼를 다시 바인딩해야 한다는 조건이 있는데, 3단계의 <code>BeginFrame()</code>이 매 프레임 <code>OMSetRenderTargets</code>를 하므로 그 준비는 되어 있습니다. 전환 자체는 5단계(sRGB 백버퍼)와 함께 합니다.</p>
+<p>ImGui 패널에 Wireframe / Cull back faces / VSync 체크박스와 <code>PSO cache: N</code>이 생겼습니다. VSync는 <code>Device::SetVSync</code>가 <code>Present(1, 0)</code>과 <code>Present(0, 0)</code>을 고르는 것이 전부입니다.</p>
+<p>지금 스왑체인은 <code>DXGI_SWAP_EFFECT_DISCARD</code>(blt 모델)이고, Microsoft는 flip 모델로 바꾸라고 권합니다<sup><a href="#p1-ref-6">[6]</a></sup>. flip 모델은 <code>Present</code> 뒤 백버퍼를 다시 바인딩해야 한다는 조건이 있는데, 3단계의 <code>BeginFrame()</code>이 매 프레임 <code>OMSetRenderTargets</code>를 하므로 그 준비는 되어 있습니다. 전환 자체는 5단계(sRGB 백버퍼)와 함께 합니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
@@ -886,7 +905,12 @@ PipelineStateCache       m_pipelines;</code></pre>
   <ul>
     <li><b>완료 기준 ①</b> "서로 관통하는 구 두 개가 올바른 앞뒤 관계로 보인다" — 반지름 5짜리 구를 x = −3, +3에 두어 관통시켰습니다. 교선이 깨끗한 원호로 그려지고 뒤쪽 구의 안쪽 면이 앞쪽 구를 뚫고 나오지 않습니다. 깊이 테스트가 PSO의 <code>DepthStencilDesc</code>를 통해 켜져 있다는 뜻입니다.</li>
     <li><b>완료 기준 ②</b> "Renderer 코드에 <code>RSSetState</code>·<code>VSSetShader</code> 같은 개별 상태 호출이 남아 있지 않다" — <code>grep -rn "RSSetState\|VSSetShader\|PSSetShader\|IASetInputLayout\|OMSetDepthStencilState\|OMSetBlendState\|IASetPrimitiveTopology"</code> 결과는 <code>Graphics/D3D11/PipelineState.cpp:99-106</code> 일곱 줄뿐입니다.</li>
-    <li>토글: Wireframe 켜기 → 로그 <code>PSO 생성 #1 (fill=wire, cull=2). 캐시 크기 2</code>, 이어서 Cull 끄기 → <code>#2 (fill=wire, cull=0). 캐시 크기 3</code>. 같은 조합으로 돌아가면 새 PSO가 생기지 않습니다(캐시 히트). 와이어프레임 + 컬링 끔에서 구의 뒷면 삼각형이 보입니다.</li>
+    <li>토글:
+      <ul>
+        <li>Wireframe 켜기 → 로그 <code>PSO 생성 #1 (fill=wire, cull=2). 캐시 크기 2</code></li>
+        <li>이어서 Cull 끄기 → <code>#2 (fill=wire, cull=0). 캐시 크기 3</code></li>
+        <li>같은 조합으로 돌아가면 새 PSO가 생기지 않습니다(캐시 히트). 와이어프레임 + 컬링 끔에서 구의 뒷면 삼각형이 보입니다.</li>
+      </ul></li>
     <li>VSync 토글: 꺼짐 3,000~5,000 FPS, 켜짐 모니터 주사율.</li>
     <li>종료 보고: 자식 Live Object 0건.</li>
   </ul>
@@ -953,7 +977,7 @@ PipelineStateCache       m_pipelines;</code></pre>
     <li><a href="#p2-s6">6. 검증</a></li>
     <li><a href="#p2-s7">7. 참고 문헌</a></li>
   </ol></nav>
-<p class="lede">원문은 이 단계를 "RHI와 무관하지만 이후 모든 단계의 디버깅 효율을 결정한다"고 했습니다. 카메라를 마음대로 움직일 수 없으면 깊이 버퍼가 맞는지, 그림자가 바닥에 붙는지 눈으로 확인할 수 없습니다. 이 문서는 <code>Input</code> 클래스의 프레임 단위 상태 모델, LookAt에서 위치+yaw/pitch로 바꾼 카메라의 수학(뷰행렬이 왜 역행렬인가, 부호는 왜 뒤집지 않아도 되는가), 그리고 마우스 룩을 구현하다 만난 Win32 캡처의 함정을 다룹니다.</p>
+<p class="lede">원문은 이 단계를 "RHI와 무관하지만 이후 모든 단계의 디버깅 효율을 결정한다"고 했습니다. 카메라를 마음대로 움직일 수 없으면 깊이 버퍼가 맞는지, 그림자가 바닥에 붙는지 눈으로 확인할 수 없습니다. 이 문서는 세 가지를 다룹니다. <code>Input</code> 클래스의 프레임 단위 상태 모델, LookAt에서 위치+yaw/pitch로 바꾼 카메라의 수학(뷰행렬이 왜 역행렬인가, 부호는 왜 뒤집지 않아도 되는가), 그리고 마우스 룩을 구현하다 만난 Win32 캡처의 함정입니다.</p>
 
 <div class="facts">
   <div><div class="k">대상 커밋</div><div class="v">6e6b146<small>2026/09/23, 2단계</small></div></div>
@@ -965,7 +989,7 @@ PipelineStateCache       m_pipelines;</code></pre>
 
 <div class="callout">
   <div class="t">한 줄 요약</div>
-  <p>Win32 메시지는 <code>AppBase::MsgProc</code>에서 <code>Input</code>에 무조건 공급되고, 게임 코드는 <code>Update(dt)</code> 안에서 <code>IsKeyDown</code>·<code>GetMouseDeltaX</code> 같은 질의만 합니다. 카메라는 위치와 두 각도를 저장하고 뷰행렬을 <code>inverse(R·T)</code>로 만들며, Debug 빌드에서는 그 결과가 <code>XMMatrixLookToLH</code>와 같은지 매번 단언합니다. 우클릭 드래그는 <code>SetCapture</code>·<code>ShowCursor(FALSE)</code>·매 프레임 <code>SetCursorPos</code> 재중앙화로 구현했는데, ImGui 백엔드가 먼저 캡처를 잡는 바람에 <code>WM_CAPTURECHANGED</code>가 자기 자신에게 오는 경우를 처리해야 했습니다.</p>
+  <p>Win32 메시지는 <code>AppBase::MsgProc</code>에서 <code>Input</code>에 무조건 공급되고, 게임 코드는 <code>Update(dt)</code> 안에서 <code>IsKeyDown</code>·<code>GetMouseDeltaX</code> 같은 질의만 합니다.<br>카메라는 위치와 두 각도를 저장하고 뷰행렬을 <code>inverse(R·T)</code>로 만들며, Debug 빌드에서는 그 결과가 <code>XMMatrixLookToLH</code>와 같은지 매번 단언합니다.<br>우클릭 드래그는 <code>SetCapture</code>·<code>ShowCursor(FALSE)</code>·매 프레임 <code>SetCursorPos</code> 재중앙화로 구현했는데, ImGui 백엔드가 먼저 캡처를 잡는 바람에 <code>WM_CAPTURECHANGED</code>가 자기 자신에게 오는 경우를 처리해야 했습니다.</p>
 </div>
 
 <h2 id="p2-s1"><span class="num">1.</span>요약</h2>
@@ -1007,9 +1031,14 @@ EndFrame(): prev = cur; dx = dy = 0; wheel = 0</code></pre>
 <p><code>WM_MOUSEMOVE</code>의 좌표는 <code>LOWORD</code>/<code>HIWORD</code>가 아니라 <code>GET_X_LPARAM</code>/<code>GET_Y_LPARAM</code>으로 꺼냅니다. 캡처 중에는 커서가 창 밖으로 나가 음수 좌표가 오는데, <code>LOWORD</code>는 부호 없는 값으로 해석해 65,000 근처의 값을 돌려줍니다. Microsoft 문서가 "다중 모니터에서 잘못된 결과"라고 경고하는 그 함정입니다<sup><a href="#p2-ref-1">[1]</a></sup>.</p>
 
 <h3 id="p2-s2-2">2.2 공급은 무조건, 소비 측에서 판단</h3>
-<p>ImGui가 텍스트 필드에 포커스를 갖고 있을 때 W를 누르면 UI에 글자가 들어가야 하고 카메라가 움직이면 안 됩니다. Dear ImGui FAQ<sup><a href="#p2-ref-2">[2]</a></sup>는 이를 위해 <code>io.WantCaptureMouse</code>/<code>WantCaptureKeyboard</code>를 제공하고, 참이면 "입력을 ImGui에만 보내라"고 합니다. 여기서 선택이 갈립니다. (a) <code>MsgProc</code>에서 <code>WantCapture*</code>가 참이면 <code>Input</code>에 넣지 않는다. (b) 항상 넣고, <code>Update</code>에서 카메라 코드가 <code>WantCapture*</code>를 보고 무시한다.</p>
-<p>(a)는 키 고착 버그를 만듭니다. 씬 위에서 W를 누른 채 커서를 ImGui 창으로 옮기고 거기서 W를 떼면, <code>WM_KEYUP</code>이 올 때 <code>WantCaptureKeyboard</code>가 참이라 <code>Input</code>은 KeyUp을 받지 못하고 W가 눌린 채로 남습니다. 카메라가 계속 전진합니다. (b)는 상태가 항상 실제 키보드와 같고, "지금 그 상태를 쓸 것인가"만 소비자가 정합니다. <code>Input.h</code> 주석에 이 이유를 적었습니다.</p>
-<p>ImGui의 Win32 백엔드 <code>ImGui_ImplWin32_WndProcHandler</code>는 키·마우스 메시지를 기록한 뒤 0을 돌려주므로(메시지를 "먹지" 않음) 우리 <code>switch</code>가 그대로 이어서 <code>Input</code>에 넣을 수 있습니다. <code>WM_SYSKEYDOWN</code>(Alt 조합)은 <code>Input</code>에 넣은 뒤 반드시 <code>DefWindowProc</code>으로 넘겨야 Alt+F4가 동작합니다.</p>
+<p>ImGui가 텍스트 필드에 포커스를 갖고 있을 때 W를 누르면 UI에 글자가 들어가야 하고 카메라가 움직이면 안 됩니다. Dear ImGui FAQ<sup><a href="#p2-ref-2">[2]</a></sup>는 이를 위해 <code>io.WantCaptureMouse</code>/<code>WantCaptureKeyboard</code>를 제공하고, 참이면 "입력을 ImGui에만 보내라"고 합니다. 여기서 선택이 갈립니다.</p>
+<ul>
+  <li>(a) <code>MsgProc</code>에서 <code>WantCapture*</code>가 참이면 <code>Input</code>에 넣지 않는다.</li>
+  <li>(b) 항상 넣고, <code>Update</code>에서 카메라 코드가 <code>WantCapture*</code>를 보고 무시한다.</li>
+</ul>
+<p>(a)는 키 고착 버그를 만듭니다. 씬 위에서 W를 누른 채 커서를 ImGui 창으로 옮기고 거기서 W를 떼면, <code>WM_KEYUP</code>이 올 때 <code>WantCaptureKeyboard</code>가 참이라 <code>Input</code>은 KeyUp을 받지 못하고 W가 눌린 채로 남습니다. 카메라가 계속 전진합니다.</p>
+<p>(b)는 상태가 항상 실제 키보드와 같고, "지금 그 상태를 쓸 것인가"만 소비자가 정합니다. <code>Input.h</code> 주석에 이 이유를 적었습니다.</p>
+<p>ImGui의 Win32 백엔드 <code>ImGui_ImplWin32_WndProcHandler</code>는 키·마우스 메시지를 기록한 뒤 0을 돌려주므로(메시지를 "먹지" 않음) 뒤따르는 <code>switch</code> 문이 그 메시지를 그대로 <code>Input</code>에 넣을 수 있습니다. <code>WM_SYSKEYDOWN</code>(Alt 조합)은 <code>Input</code>에 넣은 뒤 반드시 <code>DefWindowProc</code>으로 넘겨야 Alt+F4가 동작합니다.</p>
 
 <h3 id="p2-s2-3">2.3 WantCaptureMouse의 타이밍</h3>
 <p><code>io.WantCaptureMouse</code>는 <code>ImGui::NewFrame()</code> 안에서 "지금 마우스가 ImGui 창 위에 있는가"를 계산해 갱신됩니다. 이전 <code>Run()</code>은 <code>Update()</code>를 먼저 부르고 그다음 <code>ImGui::NewFrame()</code>을 불렀습니다. 그 순서면 <code>Update</code>가 읽는 값은 <em>한 프레임 전</em>의 값입니다. 3,000 FPS에서는 눈에 띄지 않지만, 60 FPS에서 UI 가장자리를 클릭하면 한 프레임 동안 카메라가 돌 수 있습니다. 그래서 순서를 바꿨습니다.</p>
@@ -1020,11 +1049,24 @@ Update(dt);                                                                  <sp
 ImGui::Begin("Information"); … UpdateGUI(); … ImGui::End();  ImGui::Render();
 graphicsDevice.Clear();  Render();  ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());  graphicsDevice.Present();
 input.EndFrame();</code></pre>
-<p>그리고 룩 모드는 <strong>latch</strong>입니다. 우클릭이 눌린 순간에만 <code>WantCaptureMouse</code>를 묻고, 일단 시작되면 커서가 UI 패널 위를 지나가도 계속 돕니다. 드래그 중에 카메라가 갑자기 멈추는 것이 더 나쁜 경험이기 때문이고, ImGui도 "ImGui 밖에서 시작한 드래그"는 자기 것이 아니라고 봅니다(FAQ의 <code>MouseDownOwned</code> 설명).</p>
+<p>한편 마우스 룩은 <strong>latch</strong> 방식으로 동작합니다. 우클릭이 눌린 순간에만 <code>WantCaptureMouse</code>를 묻고, 일단 시작되면 커서가 UI 패널 위를 지나가도 카메라가 계속 돕니다. 드래그 중에 카메라가 갑자기 멈추는 것이 더 나쁜 경험이기 때문이고, ImGui도 "ImGui 밖에서 시작한 드래그"는 자기 것이 아니라고 봅니다(FAQ의 <code>MouseDownOwned</code> 설명).</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
-    <li><b>Run() 스니펫</b>: "ImGui 프레임을 <code>Update</code>보다 먼저 연다"는 원칙은 그대로이지만 코드 모양이 바뀌었습니다. 현재 <code>App/AppBase.cpp</code>의 순서는 <code>m_engine.BeginFrame()</code>(시간 Tick·프로파일러·<code>RHI::Device::NewFrameImGui()</code>) → <code>ImGui_ImplWin32_NewFrame()</code>·<code>ImGui::NewFrame()</code>·<code>ImGuizmo::BeginFrame()</code> → 고정 스텝 <code>OnFixedUpdate</code> 루프와 <code>OnUpdate(dt)</code> → <code>OnGUI()</code>·<code>ImGui::Render()</code> → <code>m_engine.Render()</code> → <code>m_engine.EndFrame()</code>입니다. <code>graphicsDevice.Clear()</code>·<code>ImGui_ImplDX11_RenderDrawData</code>·<code>Present</code>는 <code>Engine::Render()</code>의 패스 구조(6단계)와 <code>RHI::Device::RenderImGui()</code>로, <code>input.EndFrame()</code>은 <code>Engine::EndFrame()</code>으로 옮겨졌습니다(10단계). 게임 런타임(11-D단계)에서는 ImGui 프레임 자체를 열지 않습니다.</li>
+    <li><b>Run() 스니펫</b>: "ImGui 프레임을 <code>Update</code>보다 먼저 연다"는 원칙은 그대로이지만 코드 모양이 바뀌었습니다.
+      <ul>
+        <li>현재 <code>App/AppBase.cpp</code>의 순서:
+          <ol>
+            <li><code>m_engine.BeginFrame()</code>(시간 Tick·프로파일러·<code>RHI::Device::NewFrameImGui()</code>)</li>
+            <li><code>ImGui_ImplWin32_NewFrame()</code>·<code>ImGui::NewFrame()</code>·<code>ImGuizmo::BeginFrame()</code></li>
+            <li>고정 스텝 <code>OnFixedUpdate</code> 루프와 <code>OnUpdate(dt)</code></li>
+            <li><code>OnGUI()</code>·<code>ImGui::Render()</code></li>
+            <li><code>m_engine.Render()</code></li>
+            <li><code>m_engine.EndFrame()</code></li>
+          </ol></li>
+        <li><code>graphicsDevice.Clear()</code>·<code>ImGui_ImplDX11_RenderDrawData</code>·<code>Present</code>는 <code>Engine::Render()</code>의 패스 구조(6단계)와 <code>RHI::Device::RenderImGui()</code>로, <code>input.EndFrame()</code>은 <code>Engine::EndFrame()</code>으로 옮겨졌습니다(10단계).</li>
+        <li>게임 런타임(11-D단계)에서는 ImGui 프레임 자체를 열지 않습니다.</li>
+      </ul></li>
     <li><b>latch의 시작 조건</b>: 11단계에서 씬이 ImGui 창(씬 뷰) 안에 그려지면서, 씬 위에서도 <code>WantCaptureMouse</code>가 항상 참이 되었습니다. 그래서 룩 시작 조건은 <code>WantCaptureMouse</code> 대신 <code>m_editor.IsSceneViewHovered()</code>로 바뀌었습니다(5절 상자). 일단 시작하면 UI 위를 지나가도 계속 도는 latch 동작은 그대로입니다.</li>
   </ul>
 </div>
@@ -1033,7 +1075,7 @@ input.EndFrame();</code></pre>
 
 <h3 id="p2-s3-1">3.1 yaw/pitch에서 방향 벡터로</h3>
 <p>이 프로젝트의 관례는 <strong>행벡터, 왼손 좌표계</strong>입니다(DirectXMath 기본, <code>Transform::GetWorldMatrix</code>가 <code>S·R·T</code> 순으로 곱하는 것과 같은 관례). 회전은 <code>XMMatrixRotationRollPitchYaw(pitch, yaw, 0)</code>로 만듭니다. 이 함수의 인자 순서는 이름과 달리 (pitch, yaw, roll)이고, 결과는 <code>R = RotX(pitch) · RotY(yaw)</code>입니다. 행벡터 <code>v · R</code>은 먼저 X축으로 pitch만큼, 그다음 Y축으로 yaw만큼 돌립니다.</p>
-<p>DirectXMath의 <code>XMMatrixRotationX(a)</code>는 행벡터 기준으로 다음과 같습니다.</p>
+<p>DirectXMath의 <code>XMMatrixRotationX(a)</code>와 <code>XMMatrixRotationY(b)</code>는 행벡터 기준으로 다음과 같습니다.</p>
 <pre><code>RotX(a) = | 1     0      0 |        RotY(b) = | cos b  0  −sin b |
           | 0  cos a  sin a |                  |   0    1     0   |
           | 0 −sin a  cos a |                  | sin b  0   cos b |</code></pre>
@@ -1075,7 +1117,13 @@ pitch = −asin(d.y)            <span class="cm">// y = −sin p</span></code></
 <p>실측: <code>d = (−10, −15, 45) / 48.5</code> → yaw = atan2(−0.206, 0.928) = <strong>−12.5°</strong>, pitch = −asin(−0.309) = <strong>18.0°</strong>. 패널에 −12.5° / 18.0°로 표시되었고 화면은 1단계와 같았습니다.</p>
 
 <h3 id="p2-s3-5">3.5 쿼터니언은 왜 아닌가</h3>
-<p>원문 2단계는 "쿼터니언 또는 yaw/pitch"라고 했고 D8은 <code>Transform</code>의 내부 표현을 쿼터니언으로 바꾸는 방향을 권했습니다. 카메라에 yaw/pitch를 고른 이유는 세 가지입니다. (1) 1인칭 자유 시점 카메라는 정의상 롤이 없고 두 각도로 완전히 기술됩니다. 자유도가 딱 맞는 표현을 쓰면 "롤이 누적되는" 부류의 버그가 원천적으로 생기지 않습니다. 쿼터니언으로 마우스 회전을 누적하면(<code>q = q_yaw · q · q_pitch</code>) 부동소수점 오차로 미세한 롤이 쌓여 지평선이 기울어지고, 이를 막으려면 결국 매 프레임 yaw/pitch로 분해해 다시 조립하게 됩니다. (2) UI에 "yaw 21.8°"처럼 표시·편집하기 쉽습니다. (3) <code>SetLookAt</code> 역산이 두 줄입니다. 쿼터니언이 필요한 곳은 임의 축 회전이 누적되는 <em>물체</em>의 Transform(D8), 카메라 사이의 부드러운 보간(slerp), 비행 시뮬레이터식 6자유도 카메라입니다. 그때는 <code>Camera</code>에 <code>SetOrientation(XMFLOAT4 quat)</code>를 추가하고 yaw/pitch는 편집용 입출력으로 남기면 됩니다.</p>
+<p>원문 2단계는 "쿼터니언 또는 yaw/pitch"라고 했고 D8은 <code>Transform</code>의 내부 표현을 쿼터니언으로 바꾸는 방향을 권했습니다. 카메라에 yaw/pitch를 고른 이유는 세 가지입니다.</p>
+<ol>
+  <li>1인칭 자유 시점 카메라는 정의상 롤이 없고 두 각도로 완전히 기술됩니다. 자유도가 딱 맞는 표현을 쓰면 "롤이 누적되는" 부류의 버그가 원천적으로 생기지 않습니다. 쿼터니언으로 마우스 회전을 누적하면(<code>q = q_yaw · q · q_pitch</code>) 부동소수점 오차로 미세한 롤이 쌓여 지평선이 기울어지고, 이를 막으려면 결국 매 프레임 yaw/pitch로 분해해 다시 조립하게 됩니다.</li>
+  <li>UI에 "yaw 21.8°"처럼 표시·편집하기 쉽습니다.</li>
+  <li><code>SetLookAt</code> 역산이 두 줄입니다.</li>
+</ol>
+<p>쿼터니언이 필요한 곳은 임의 축 회전이 누적되는 <em>물체</em>의 Transform(D8), 카메라 사이의 부드러운 보간(slerp), 비행 시뮬레이터식 6자유도 카메라입니다. 그때는 <code>Camera</code>에 <code>SetOrientation(XMFLOAT4 quat)</code>를 추가하고 yaw/pitch는 편집용 입출력으로 남기면 됩니다.</p>
 <div class="applied">
   <div class="t">11-F단계에서 바뀐 것 (2026-09-29)</div>
   <p>"그때" 가 왔지만 모양은 조금 달랐습니다. 필요해진 것은 카메라 자신의 roll 이 아니라 <strong>부모 오브젝트의 회전을 상속</strong>하는 것이었고, 그러려면 카메라가 각도 둘 대신 <em>행렬</em>을 받아야 했습니다. <code>Camera</code> 는 이제 회전 행렬(<code>XMFLOAT4X4</code>)을 저장하고 <code>SetYawPitch</code>(각도 경로, 이 문서의 클램프·부호 관례 그대로)와 <code>SetRotation(XMMATRIX)</code>(행렬 경로) 두 입구를 가집니다. <code>GetYaw/GetPitch</code> 는 forward 벡터에서 계산하는 파생값이라 roll 이 있어도 튀지 않고, 3.3 의 클램프는 각도 경로에 그대로 남아 짐벌락을 막습니다. 이 절의 세 이유(자유도·UI·LookAt 역산)는 마우스 룩(<code>Rotate</code>)에 여전히 유효하며, 예고했던 "카메라 사이의 slerp" 는 <code>Scene::ApplyActiveCamera</code> 의 블렌드에 들어갔습니다. 쿼터니언은 저장이 아니라 그 보간에서만 씁니다. 상세: <a href="#p11f-s5">phase-11f 5절</a>, 짐벌락 논의는 <a href="#p11f-s3">3절</a>.</p>
@@ -1083,7 +1131,8 @@ pitch = −asin(d.y)            <span class="cm">// y = −sin p</span></code></
 
 <div class="applied">
   <div class="t">재현 실험으로 정정 (2026-09-30)</div>
-  <p>위 (1) 의 "부동소수점 오차로 미세한 롤이 쌓인다" 는 <strong>원인 서술은 틀렸습니다.</strong> 실제로 재현해 보니(<a href="#p11f-s3-4">phase-11f 3.4</a>, 실험 프로젝트 <code>QuaternionLookTest</code> 의 <code>Scripts\Tests\QuaternionLook</code> 스크립트) 눈에 보이는 roll 은 두 증분을 <em>모두 카메라 자기 축</em>으로 곱할 때 생기며, 마우스가 (yaw, pitch) 평면에서 원을 한 바퀴 그릴 때마다 그 원이 감싼 입체각 2π(1 − cos r) 만큼 남습니다 — 17° 원이면 바퀴당 약 15°, 세 바퀴에 −45.7° 로 결정적이고 큽니다. 반대로 본문이 예로 든 <code>q = q_yaw · q · q_pitch</code>(yaw 는 월드 Y, pitch 는 로컬 X) 꼴은 R<sub>x</sub>(p)·R<sub>y</sub>(y) 형태가 유지되어 roll 이 0 이고, 부동소수점 오차는 360 프레임에 0.0° 였습니다. 그러므로 위험한 것은 쿼터니언이 아니라 <strong>증분을 어느 공간에서 곱하느냐</strong>이며, 행렬로 누적해도 같습니다. "자유도가 딱 맞는 표현(yaw/pitch 두 각)을 쓰면 이 부류의 버그가 원천적으로 생기지 않는다" 는 결론과 선택은 그대로 유효합니다. 이 버그를 지금 재현할 수 <em>있게</em> 된 것은 11-F 가 카메라까지 행렬을 잘리지 않고 넘기는 경로를 열었기 때문입니다 — 그 전에는 roll 이 쌓여도 화면에 나타나지 않았습니다.</p>
+  <p>본문 (1) 의 "부동소수점 오차로 미세한 롤이 쌓인다" 는 <strong>원인 서술은 틀렸습니다.</strong> 실제로 재현해 보니(<a href="#p11f-s3-4">phase-11f 3.4</a>, 실험 프로젝트 <code>QuaternionLookTest</code> 의 <code>Scripts\Tests\QuaternionLook</code> 스크립트) 눈에 보이는 roll 은 두 증분을 <em>모두 카메라 자기 축</em>으로 곱할 때 생깁니다. 마우스가 (yaw, pitch) 평면에서 원을 한 바퀴 그릴 때마다 그 원이 감싼 입체각 2π(1 − cos r) 만큼 남는데, 17° 원이면 바퀴당 약 15°, 세 바퀴에 −45.7° 로 결정적이고 큽니다. 반대로 본문이 예로 든 <code>q = q_yaw · q · q_pitch</code>(yaw 는 월드 Y, pitch 는 로컬 X) 꼴은 R<sub>x</sub>(p)·R<sub>y</sub>(y) 형태가 유지되어 roll 이 0 이고, 부동소수점 오차는 360 프레임에 0.0° 였습니다.</p>
+  <p>그러므로 위험한 것은 쿼터니언이 아니라 <strong>증분을 어느 공간에서 곱하느냐</strong>이며, 행렬로 누적해도 같습니다. "자유도가 딱 맞는 표현(yaw/pitch 두 각)을 쓰면 이 부류의 버그가 원천적으로 생기지 않는다" 는 결론과 선택은 그대로 유효합니다. 이 버그를 지금 재현할 수 <em>있게</em> 된 것은 11-F 가 카메라까지 행렬을 잘리지 않고 넘기는 경로를 열었기 때문입니다 — 그 전에는 roll 이 쌓여도 화면에 나타나지 않았습니다.</p>
 </div>
 
 <div class="applied">
@@ -1138,7 +1187,8 @@ pitch = −asin(d.y)            <span class="cm">// y = −sin p</span></code></
         OnFocusLost();
     }
     <span class="kw">break</span>;</code></pre>
-<p>그리고 <code>BeginLook</code>은 <code>SetCapture</code>를 <code>m_lookActive = true</code>보다 먼저 불러, 혹시 메시지가 오더라도 <code>EndLook</code>이 아무것도 하지 않게 했습니다. <code>OnCaptureLost</code>가 키보드를 지우지 않는 이유는 ImGui가 버튼 업마다 <code>ReleaseCapture</code>를 부르기 때문입니다(<code>lParam = NULL</code>). 키보드까지 지우면 좌클릭 한 번에 W가 풀려 "클릭할 때마다 이동이 끊기는" 증상이 납니다. <code>WM_KILLFOCUS</code>에서는 전부 지웁니다. Alt-Tab 중에 뗀 키는 <code>WM_KEYUP</code>이 오지 않으니까요.</p>
+<p>그리고 <code>BeginLook</code>은 <code>SetCapture</code>를 <code>m_lookActive = true</code>보다 먼저 불러, 혹시 메시지가 오더라도 <code>EndLook</code>이 아무것도 하지 않게 했습니다.</p>
+<p><code>OnCaptureLost</code>가 키보드를 지우지 않는 이유는 ImGui가 버튼 업마다 <code>ReleaseCapture</code>를 부르기 때문입니다(<code>lParam = NULL</code>). 키보드까지 지우면 좌클릭 한 번에 W가 풀려 "클릭할 때마다 이동이 끊기는" 증상이 납니다. <code>WM_KILLFOCUS</code>에서는 전부 지웁니다. Alt-Tab 중에 뗀 키는 <code>WM_KEYUP</code>이 오지 않으니까요.</p>
 
 <h3 id="p2-s4-3">4.3 Raw Input이라는 대안</h3>
 <p>마우스 룩의 "정석"은 <code>WM_INPUT</code>(Raw Input)<sup><a href="#p2-ref-7">[7]</a></sup>입니다. 커서 위치가 아니라 마우스 장치의 상대 이동을 그대로 받으므로 재중앙화가 필요 없고, Windows의 포인터 가속("포인터 정확도 향상")이 적용되지 않으며, 1000Hz 마우스의 이벤트를 버퍼로 한 번에 읽을 수 있습니다. 지금 방식은 <code>WM_MOUSEMOVE</code>를 쓰므로 포인터 가속이 섞입니다. 검증(6절)에서 드래그 200픽셀이 이론값 28.6°가 아니라 34.3°가 된 것이 그 증거입니다. 디버그 카메라에는 문제가 아니지만 게임의 조준 카메라라면 Raw Input으로 바꿔야 합니다. <code>Input::OnMouseMove</code> 대신 <code>OnMouseRaw(dx, dy)</code>를 추가하고 <code>RegisterRawInputDevices</code>로 마우스를 등록하면 나머지는 그대로입니다.</p>
@@ -1169,7 +1219,8 @@ pitch = −asin(d.y)            <span class="cm">// y = −sin p</span></code></
     <span class="kw">if</span> (forward || right || up) camera.Move(forward, right, up);
 }</code></pre>
 <p><code>Camera::Move</code>는 전방을 pitch가 포함된 3D 벡터로 씁니다(비행 카메라). 위를 보고 W를 누르면 떠오릅니다. FPS식으로 수평 이동만 원하면 <code>forward</code>의 y를 0으로 만들고 정규화하면 됩니다. 상하(<code>E/Q</code>)는 카메라의 up이 아니라 월드 +Y입니다. 아래를 보고 있어도 E는 항상 위로 갑니다. 이것도 자유 시점 카메라의 관례입니다.</p>
-<p>dt 검증을 위해 두 번째 구를 첫 구 주위로 공전시켰습니다. 각속도 1 rad/s이므로 VSync를 켜든(60 FPS) 끄든(3,000 FPS) 한 바퀴에 6.28초가 걸려야 합니다. 원문이 제안한 "회전하는 구"는 균일한 흰 구를 자전시키는 것이라 회전이 화면에 드러나지 않아 공전으로 바꿨습니다. 렌더 토글 F1(와이어프레임)·F2(컬링)·F3(VSync)도 이때 넣었습니다. 1단계에서 ImGui 체크박스 좌표로 자동 검증하다 ini 문제를 겪었기 때문입니다.</p>
+<p>dt 검증을 위해 두 번째 구를 첫 구 주위로 공전시켰습니다. 각속도 1 rad/s이므로 VSync를 켜든(60 FPS) 끄든(3,000 FPS) 한 바퀴에 6.28초가 걸려야 합니다. 원문이 제안한 "회전하는 구"는 균일한 흰 구를 자전시키는 것이라 회전이 화면에 드러나지 않아 공전으로 바꿨습니다.</p>
+<p>렌더 토글 F1(와이어프레임)·F2(컬링)·F3(VSync)도 이때 넣었습니다. 1단계에서 ImGui 체크박스 좌표로 자동 검증하다 ini 문제를 겪었기 때문입니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <p>컨트롤러는 지금 <code>App/EditorApp.cpp</code>의 <code>EditorApp::UpdateCamera(dt)</code>입니다. 회전 계산(감도 0.0025 rad/px), 재중앙화, 이동 속도(10 단위/초, Shift 4배), E/Q의 월드 Y 이동은 위 스니펫과 같습니다. 바뀐 것은 세 가지 조건입니다.</p>
@@ -1259,13 +1310,13 @@ pitch = −asin(d.y)            <span class="cm">// y = −sin p</span></code></
   <div><div class="k">새 파일</div><div class="v">16개<small>ResourceDesc, GraphicsConfig, ShaderConstants, ResourcePool, D3D11Resources, ShaderCompiler, ImGuiBackend, Light, Scene, GameObject, DebugUI, Common.hlsli</small></div></div>
   <div><div class="k">삭제한 파일</div><div class="v">6개<small>Shader.h/.cpp, MeshRenderer.h/.cpp, struct.h, enum.h</small></div></div>
   <div><div class="k">상수버퍼</div><div class="v">b0 208B · b1 128B · b2 672B<small>D3DReflect로 HLSL과 대조</small></div></div>
-  <div><div class="k">D3D11 격리</div><div class="v">grep 0건<small>ID3D11·d3d11.h·dxgi.h·ComPtr, 폴더 밖</small></div></div>
+  <div><div class="k">D3D11 격리</div><div class="v">grep 0건<small>ID3D11·d3d11.h·dxgi.h·ComPtr, Graphics/D3D11/ 폴더 밖</small></div></div>
   <div><div class="k">완료 기준</div><div class="v"><span class="pill ok">충족</span><small>바닥 위 7개 물체가 각자 움직임</small></div></div>
 </div>
 
 <div class="callout">
   <div class="t">한 줄 요약</div>
-  <p><code>Device</code>는 이제 <code>CreateBuffer(BufferDesc) → BufferHandle</code>, <code>CreateTexture</code>, <code>CreateShader</code>, <code>CreatePipeline</code>, <code>UpdateBuffer</code>, <code>BeginFrame/EndFrame</code>, <code>Bind*/DrawIndexed</code>만 밖으로 내놓습니다. 실제 객체는 세대 카운터가 붙은 풀에 있고, 핸들은 정수 두 개입니다. Renderer는 <code>Render(const Scene&amp;, const Camera&amp;)</code>로 씬을 입력받아 PerFrame·Lights·PerObject 세 상수버퍼를 <code>Map(WRITE_DISCARD)</code>로 채우고 <code>Mesh*</code>를 키로 GPU 버퍼를 캐시합니다. <code>pch.h</code>에서 D3D 헤더를 뺐고, 폴더 밖에 <code>ID3D11</code>이라는 글자는 주석에도 없습니다.</p>
+  <p><code>Device</code>는 이제 <code>CreateBuffer(BufferDesc) → BufferHandle</code>, <code>CreateTexture</code>, <code>CreateShader</code>, <code>CreatePipeline</code>, <code>UpdateBuffer</code>, <code>BeginFrame/EndFrame</code>, <code>Bind*/DrawIndexed</code>만 밖으로 내놓습니다. 실제 객체는 세대 카운터가 붙은 풀에 있고, 핸들은 정수 두 개입니다. Renderer는 <code>Render(const Scene&amp;, const Camera&amp;)</code>로 씬을 입력받아 PerFrame·Lights·PerObject 세 상수버퍼를 <code>Map(WRITE_DISCARD)</code>로 채우고 <code>Mesh*</code>를 키로 GPU 버퍼를 캐시합니다. <code>pch.h</code>에서 D3D 헤더를 뺐고, <code>Graphics/D3D11/</code> 폴더 밖에 <code>ID3D11</code>이라는 글자는 주석에도 없습니다.</p>
 </div>
 
 <div class="applied">
@@ -1320,7 +1371,7 @@ pitch = −asin(d.y)            <span class="cm">// y = −sin p</span></code></
     <span class="kw">void</span> Clear();
 };</code></pre>
 <p>슬롯을 해제하면 세대가 1 올라갑니다. 같은 슬롯이 재사용되어 새 핸들 <code>{7, 3}</code>이 나가더라도, 옛 핸들 <code>{7, 2}</code>로 <code>Get</code>하면 세대가 달라 <code>nullptr</code>입니다. 세대 0은 "빈 핸들"로 예약되어 있으므로(<code>Handle::IsValid</code>가 <code>generation != 0</code>을 봄) 오버플로 시 0을 건너뜁니다. 32비트 세대가 넘치려면 같은 슬롯을 40억 번 재사용해야 합니다.</p>
-<p><code>Remove</code>가 <code>item = T{}</code>로 대입하는 것이 ComPtr을 해제하는 지점입니다. <code>D3D11Texture</code>의 경우 텍스처와 RTV/DSV/SRV가 이때 함께 해제됩니다. <code>Resize</code>가 이 성질에 기댑니다(6절).</p>
+<p><code>Remove</code>에서 <code>item = T{}</code>를 대입할 때 ComPtr이 해제됩니다. <code>D3D11Texture</code>의 경우 텍스처와 RTV/DSV/SRV가 이때 함께 해제됩니다. <code>Resize</code>가 이 성질에 기댑니다(6절).</p>
 <p>세 풀(<code>m_buffers</code>, <code>m_textures</code>, <code>m_shaders</code>)과 PSO 캐시는 <code>Device</code>에서 <code>m_device</code> 뒤에 선언되어 먼저 파괴되고, <code>ReleaseDevice()</code>도 <code>pipelines → shaders → textures → buffers → swapchain → context → (보고) → device</code> 순으로 비웁니다. PSO가 셰이더 ComPtr을 복사해 두므로 셰이더 풀보다 PSO 캐시를 먼저 비워야 합니다(순서가 반대여도 ComPtr이라 누수는 없지만, "풀을 비웠는데 객체가 살아 있는" 상태가 잠깐 생깁니다).</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
@@ -1405,9 +1456,10 @@ uint32_t Device::BeginFrame()
   <li><strong>GPU를 기다리지 않는다.</strong> GPU가 아직 그 버퍼로 그리고 있어도 <code>Map</code>은 <em>새 메모리 영역</em>의 포인터를 돌려줍니다(드라이버가 renaming, 즉 이름 바꾸기를 합니다). 이전 내용은 GPU가 다 쓰면 자동으로 버려지거나 재사용됩니다. 앱이 메모리를 관리할 필요가 없습니다.</li>
   <li><strong>따라서 한 프레임에 같은 버퍼를 여러 번 Map해도 된다.</strong> <code>Renderer::Render</code>는 오브젝트마다 <code>PerObject</code>를 <code>Map</code>하고 <code>DrawIndexed</code>합니다. 7개 오브젝트면 7번 Map입니다. 각 드로우는 자기가 Map했을 때의 데이터를 봅니다. D3D11의 표준 패턴이고, D3D12에서는 이것이 링 버퍼 서브할당이 됩니다(4.3절).</li>
   <li><strong>전체를 다시 써야 한다.</strong> DISCARD는 항상 버퍼 전체를 버립니다. 일부만 갱신하려고 오프셋을 줄 수 없습니다. 그래서 <code>UpdateBuffer</code>의 <code>size</code>는 "쓰는 바이트 수"이지 부분 갱신을 뜻하지 않고, 이 프로젝트의 상수버퍼 구조체는 매번 전부 채워서 넘깁니다.</li>
-  <li><strong>Map한 메모리를 읽지 말 것.</strong> 쓰기 결합(write-combined) 메모리라 읽으면 매우 느립니다. <code>memcpy</code>로 통째로 쓰기만 합니다. 문서는 <code>*p = 0</code> 같은 코드도 컴파일러가 read-modify-write로 바꿀 수 있다고 경고합니다.</li>
+  <li><strong>Map한 메모리를 읽지 않는다.</strong> 쓰기 결합(write-combined) 메모리라 읽으면 매우 느립니다. <code>memcpy</code>로 통째로 쓰기만 합니다. 문서는 <code>*p = 0</code> 같은 코드도 컴파일러가 read-modify-write로 바꿀 수 있다고 경고합니다.</li>
 </ul>
-<p><code>BufferUsage::Default</code>는 <code>UpdateSubresource</code>로 갱신하되 <strong>전체 크기만</strong> 받습니다. 문서에 "상수버퍼는 <code>pDstBox</code>를 NULL로 두어야 하며 부분 갱신은 불가능하다"고 명시되어 있고<sup><a href="#p3-ref-6">[6]</a></sup>, <code>pDstBox = NULL</code>이면 <code>ByteWidth</code>만큼 원본에서 읽으므로 <code>size &lt; ByteWidth</code>인 데이터를 넘기면 원본 끝을 넘어 읽게 됩니다. 그래서 <code>size != desc.size</code>면 거부합니다. 정점·인덱스 버퍼는 <code>Default</code> + 초기 데이터로 만들고 갱신하지 않습니다. <code>Staging</code>은 Desc에는 있지만 아직 쓰는 곳이 없습니다(스크린샷·리드백은 나중).</p>
+<p><code>BufferUsage::Default</code>는 <code>UpdateSubresource</code>로 갱신하되 <strong>전체 크기만</strong> 받습니다. 문서에 "상수버퍼는 <code>pDstBox</code>를 NULL로 두어야 하며 부분 갱신은 불가능하다"고 명시되어 있고<sup><a href="#p3-ref-6">[6]</a></sup>, <code>pDstBox = NULL</code>이면 <code>ByteWidth</code>만큼 원본에서 읽으므로 <code>size &lt; ByteWidth</code>인 데이터를 넘기면 원본 끝을 넘어 읽게 됩니다. 그래서 <code>size != desc.size</code>면 거부합니다.</p>
+<p>정점·인덱스 버퍼는 <code>Default</code> + 초기 데이터로 만들고 갱신하지 않습니다. <code>Staging</code>은 Desc에는 있지만 아직 쓰는 곳이 없습니다(스크린샷·리드백은 나중).</p>
 <p>어느 usage를 고를지는 <code>D3D11_USAGE</code> 문서<sup><a href="#p3-ref-7">[7]</a></sup>의 표를 따랐습니다. 매 프레임 CPU가 쓰는 것 → Dynamic + Map. 한 번 만들고 GPU만 읽는 것 → Default(초기 데이터). 문서는 "Dynamic 리소스는 특정 하드웨어 능력을 소모하므로 아껴 쓰라"고도 하지만, 상수버퍼 세 개는 그 범주가 아닙니다.</p>
 
 <h3 id="p3-s4-3">4.3 kFrameCount 복제가 D3D12에서 하는 일</h3>
@@ -1422,7 +1474,8 @@ uint32_t Device::BeginFrame()
     ID3D11Buffer* Get(uint32_t frameIndex) <span class="kw">const</span>
     { <span class="kw">return</span> buffers[desc.usage == BufferUsage::Dynamic ? frameIndex % kFrameCount : 0].Get(); }
 };</code></pre>
-<p>D3D11에서 이 복제는 <strong>아무 일도 하지 않습니다.</strong> WRITE_DISCARD가 이미 동기화를 해 주므로 복제본 1개면 충분합니다. 그런데도 넣은 이유는 원문 3단계의 설계 결정인 "프레임 인덱스를 지금부터 노출한다" 때문입니다. D3D12에는 DISCARD가 없습니다. 업로드 힙의 메모리를 CPU가 직접 쓰고, GPU가 그 메모리를 아직 읽고 있는지는 <em>앱이</em> 펜스로 추적해야 합니다. Microsoft의 <em>Fence-Based Resource Management</em><sup><a href="#p3-ref-8">[8]</a></sup>가 설명하는 링 버퍼가 그것입니다. 프레임 N의 업로드는 슬롯 <code>N % kFrameCount</code>에 쓰고, 그 슬롯을 다시 쓰기 전에 프레임 <code>N − kFrameCount</code>의 펜스가 완료됐는지 기다립니다. 8단계 D3D12 백엔드는 <code>BeginFrame</code>에서 그 대기를 추가하고 <code>buffers[frameIndex]</code>에 해당하는 업로드 힙 영역을 돌려주면 됩니다. <code>Renderer</code>는 바뀌지 않습니다.</p>
+<p>D3D11에서 이 복제는 <strong>아무 일도 하지 않습니다.</strong> WRITE_DISCARD가 이미 동기화를 해 주므로 복제본 1개면 충분합니다. 그런데도 넣은 이유는 원문 3단계의 설계 결정인 "프레임 인덱스를 지금부터 노출한다" 때문입니다.</p>
+<p>D3D12에는 DISCARD가 없습니다. 업로드 힙의 메모리를 CPU가 직접 쓰고, GPU가 그 메모리를 아직 읽고 있는지는 <em>앱이</em> 펜스로 추적해야 합니다. Microsoft의 <em>Fence-Based Resource Management</em><sup><a href="#p3-ref-8">[8]</a></sup>가 설명하는 링 버퍼가 그것입니다. 프레임 N의 업로드는 슬롯 <code>N % kFrameCount</code>에 쓰고, 그 슬롯을 다시 쓰기 전에 프레임 <code>N − kFrameCount</code>의 펜스가 완료됐는지 기다립니다. 8단계 D3D12 백엔드는 <code>BeginFrame</code>에서 그 대기를 추가하고 <code>buffers[frameIndex]</code>에 해당하는 업로드 힙 영역을 돌려주면 됩니다. <code>Renderer</code>는 바뀌지 않습니다.</p>
 <p>이 구조가 "투명한지"를 확인하는 방법은 <code>kFrameCount</code>를 1, 2, 3으로 바꿔 빌드해 화면이 같은지 보는 것입니다. 다르다면 어딘가에 "이전 프레임 슬롯의 내용이 남아 있다"는 가정에 기대는 버그가 있는 것입니다. 세 값 모두 같은 화면이었습니다(11절). Information 패널의 <code>frame slot</code>이 0·1·2로 도는 것도 볼 수 있습니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
@@ -1474,7 +1527,7 @@ cbuffer PerFrame  : register(b0) { matrix view; matrix proj; matrix viewProj; fl
 cbuffer PerObject : register(b1) { matrix world; matrix worldInvTranspose; }
 cbuffer Lights    : register(b2) { LightData lights[MAX_LIGHTS]; float3 ambientColor; uint lightCount;
                                    float3 specularColor; float shininess; }</code></pre>
-<p><code>LightData</code>의 마지막 줄 <code>float outerConeCos; float3 padding;</code>은 float(4) + float3(12) = 16으로 한 레지스터에 딱 들어가므로 규칙 위반이 아닙니다. 반대로 <code>float3 padding; float outerConeCos;</code>여도 같은 크기입니다. 중요한 것은 float3가 레지스터 안의 오프셋 8이나 12에서 시작하지 않는다는 것입니다(4에서 시작하면 4..16이라 경계 안에 들어가지만, 8이나 12에서 시작하면 넘칩니다). 이 규칙은 원문 5절이 688B로 잘못 계산했던 옛 <code>LightBuffer</code>를 설명할 때도 등장했고, 지금 <code>LightConstants</code>는 정확히 8×80 + 16 + 16 = <strong>672B</strong>입니다.</p>
+<p><code>LightData</code>의 마지막 줄 <code>float outerConeCos; float3 padding;</code>은 float(4) + float3(12) = 16으로 한 레지스터에 딱 들어가므로 규칙 위반이 아닙니다. 반대로 <code>float3 padding; float outerConeCos;</code>여도 같은 크기입니다. 중요한 것은 float3가 레지스터 안의 오프셋 8이나 12에서 시작하지 않게 하는 것입니다. 4에서 시작하면 4..16이라 경계 안에 들어가지만, 8이나 12에서 시작하면 넘칩니다. 이 규칙은 원문 5절이 688B로 잘못 계산했던 옛 <code>LightBuffer</code>를 설명할 때도 등장했습니다. 지금 <code>LightConstants</code>는 정확히 8×80 + 16 + 16 = <strong>672B</strong>입니다.</p>
 
 <h3 id="p3-s5-3">5.3 세 겹의 검사</h3>
 <ol>
@@ -1501,9 +1554,14 @@ cbuffer Lights    : register(b2) { LightData lights[MAX_LIGHTS]; float3 ambientC
   <tr><td class="mono">b0</td><td class="mono">PerFrameConstants</td><td>208B</td><td>304B</td><td>6단계에 <code>lightViewProj</code>(오프셋 192)·<code>shadowParams</code>(272), 11단계에 <code>debugParams</code>(288) 추가. 그래서 <code>cameraPosition</code>은 256, <code>time</code>은 268로 밀렸습니다.</td></tr>
   <tr><td class="mono">b1</td><td class="mono">PerObjectConstants</td><td>128B</td><td>128B</td><td>변화 없음</td></tr>
   <tr><td class="mono">b2</td><td class="mono">LightConstants</td><td>672B</td><td>656B</td><td>4단계에서 <code>specularColor</code>·<code>shininess</code>가 재질로 이동했습니다. 남은 것은 <code>LightData[8]</code>, <code>ambientColor</code>(640), <code>lightCount</code>(652)입니다. 계산은 8×80 + 16 = 656입니다.</td></tr>
-  <tr><td class="mono">b3</td><td class="mono">MaterialConstants</td><td>—</td><td>64B</td><td>4단계에서 생겼고, 5단계(<code>uvScale</code>·<code>unlit</code>), 6단계(<code>normalStrength</code>), 9단계(<code>alphaCutoff</code>)에서 필드가 늘었습니다. <code>baseColor</code>, <code>specularColor</code>(16)·<code>shininess</code>(28), <code>uvScale</code>(32)·<code>unlit</code>(40), <code>normalStrength</code>(44)·<code>alphaCutoff</code>(48)이 들어 있고 VS와 PS가 함께 씁니다.</td></tr>
+  <tr><td class="mono">b3</td><td class="mono">MaterialConstants</td><td>—</td><td>64B</td><td>4단계에서 생겼고, 5단계(<code>uvScale</code>·<code>unlit</code>)·6단계(<code>normalStrength</code>)·9단계(<code>alphaCutoff</code>)에서 필드가 늘었습니다.<br><code>baseColor</code>, <code>specularColor</code>(16)·<code>shininess</code>(28), <code>uvScale</code>(32)·<code>unlit</code>(40), <code>normalStrength</code>(44)·<code>alphaCutoff</code>(48)이 들어 있습니다.<br>VS와 PS가 함께 씁니다.</td></tr>
   </tbody></table></div>
-  <p>5.3의 단언도 이 값으로 바뀌었습니다(<code>sizeof(PerFrameConstants) == 304</code>, <code>offsetof(…, time) == 268</code>, <code>sizeof(LightConstants) == 656</code> 등). C++20 적용(2026-09-28) 때 <code>consteval bool IsValidConstantBufferSize(size_t)</code>가 추가되었습니다. 이 함수는 0보다 크고 16의 배수이며 65,536 이하인지만 보는 일반 규칙이고, 정확한 크기·오프셋 단언은 그대로 둡니다. 리플렉션 대조는 지금 <code>Renderer.cpp</code>에서 VS·PS·그림자 셰이더를 합쳐 8건이며 Material도 대상입니다. <code>LightData</code>(80B)와 패킹 규칙 설명(5.2)은 바뀌지 않았습니다.</p>
+  <ul>
+    <li>5.3의 단언도 이 값으로 바뀌었습니다(<code>sizeof(PerFrameConstants) == 304</code>, <code>offsetof(…, time) == 268</code>, <code>sizeof(LightConstants) == 656</code> 등).</li>
+    <li>C++20 적용(2026-09-28) 때 <code>consteval bool IsValidConstantBufferSize(size_t)</code>가 추가되었습니다. 이 함수는 0보다 크고 16의 배수이며 65,536 이하인지만 보는 일반 규칙이고, 정확한 크기·오프셋 단언은 그대로 둡니다.</li>
+    <li>리플렉션 대조는 지금 <code>Renderer.cpp</code>에서 VS·PS·그림자 셰이더를 합쳐 8건이며 Material도 대상입니다.</li>
+    <li><code>LightData</code>(80B)와 패킹 규칙 설명(5.2)은 바뀌지 않았습니다.</li>
+  </ul>
 </div>
 
 <h3 id="p3-s5-4">5.4 행렬 전치 관례와 역전치</h3>
@@ -1512,10 +1570,11 @@ cbuffer Lights    : register(b2) { LightData lights[MAX_LIGHTS]; float3 ambientC
 <pre><code><span class="cm">// Graphics/Renderer.cpp</span>
 XMStoreFloat4x4(&amp;perObject.world,             XMMatrixTranspose(world));
 XMStoreFloat4x4(&amp;perObject.worldInvTranspose, XMMatrixInverse(<span class="kw">nullptr</span>, world));   <span class="cm">// ((W⁻¹)ᵀ)ᵀ = W⁻¹</span></code></pre>
-<p>이전 <code>MeshRenderer</code>의 <code>Transpose(Transpose(Inverse(world)))</code>는 결과적으로 같은 값을 계산하고 있었습니다(원문 5절 콜아웃 "역전치 행렬의 이중 전치는 맞게 동작합니다"). 이제 그 이유가 주석과 이 문서에 적혀 있습니다. 비균등 스케일(3단계 데모의 맥동하는 구는 균등 스케일이라 해당 없음)에서도 노멀이 표면에 수직을 유지하게 하는 것이 이 행렬의 존재 이유입니다.</p>
+<p>이전 <code>MeshRenderer</code>의 <code>Transpose(Transpose(Inverse(world)))</code>는 결과적으로 같은 값을 계산하고 있었습니다(원문 5절 콜아웃 "역전치 행렬의 이중 전치는 맞게 동작합니다"). 이제 그 이유가 주석과 이 문서에 적혀 있습니다. 비균등 스케일에서도 노멀이 표면에 수직을 유지하게 하는 것이 이 행렬의 존재 이유입니다(3단계 데모의 맥동하는 구는 균등 스케일이라 해당 없음).</p>
 
 <h2 id="p3-s6"><span class="num">6.</span>텍스처: 백버퍼·깊이 버퍼·Resize</h2>
-<p>백버퍼는 스왑체인이 이미 만든 텍스처라 <code>CreateTexture</code>로 만들 수 없습니다. <code>IDXGISwapChain::GetBuffer(0)</code>으로 얻은 <code>ID3D11Texture2D</code>를 <code>D3D11Texture</code>로 감싸 풀에 넣는 전용 경로(<code>CreateBackBufferTexture</code>)를 두었습니다. 깊이 버퍼는 <code>TextureDesc{w, h, D24_UNORM_S8_UINT, DepthStencil}</code>로 일반 <code>CreateTexture</code>를 거쳐 만듭니다. 둘 다 <code>TextureHandle</code>이고 <code>GetBackBuffer()</code>/<code>GetDepthBuffer()</code>로 얻습니다. 뷰(RTV/DSV/SRV)는 <code>D3D11Texture::GetRTV(device)</code>가 첫 요청에서 만들어 보관합니다. <code>bindFlags</code>에 없는 뷰를 요청하면 <code>nullptr</code>입니다.</p>
+<p>백버퍼는 스왑체인이 이미 만든 텍스처라 <code>CreateTexture</code>로 만들 수 없습니다. <code>IDXGISwapChain::GetBuffer(0)</code>으로 얻은 <code>ID3D11Texture2D</code>를 <code>D3D11Texture</code>로 감싸 풀에 넣는 전용 경로(<code>CreateBackBufferTexture</code>)를 두었습니다. 깊이 버퍼는 <code>TextureDesc{w, h, D24_UNORM_S8_UINT, DepthStencil}</code>로 일반 <code>CreateTexture</code>를 거쳐 만듭니다.</p>
+<p>둘 다 <code>TextureHandle</code>이고 <code>GetBackBuffer()</code>/<code>GetDepthBuffer()</code>로 얻습니다. 뷰(RTV/DSV/SRV)는 <code>D3D11Texture::GetRTV(device)</code>가 첫 요청에서 만들어 보관합니다. <code>bindFlags</code>에 없는 뷰를 요청하면 <code>nullptr</code>입니다.</p>
 <p><code>Resize</code>의 순서는 <code>ResizeBuffers</code> 문서<sup><a href="#p3-ref-11">[11]</a></sup>가 정합니다. "백버퍼에 대한 <strong>모든 직접·간접 참조</strong>를 해제해야 성공한다. 간접 참조에는 뷰, 컨텍스트에 바인딩된 뷰가 포함된다."</p>
 <pre><code><span class="cm">// Graphics/D3D11/Device.cpp — Resize()</span>
 m_context-&gt;OMSetRenderTargets(0, <span class="kw">nullptr</span>, <span class="kw">nullptr</span>);   <span class="cm">// (1) 바인딩 해제</span>
@@ -1528,7 +1587,11 @@ UpdateViewport();</code></pre>
 <p>(2)에서 풀의 <code>Remove</code>가 <code>item = T{}</code>로 ComPtr을 놓는 것이 곧 참조 해제입니다. 누군가 이전 <code>TextureHandle</code>을 들고 있어도 그것은 값이라 참조를 유지하지 않으므로 <code>ResizeBuffers</code>를 막지 못하고, 다음 <code>Get</code>에서 <code>nullptr</code>를 받습니다. 그래서 헤더에 "Resize마다 새로 만들어진다. 프레임을 넘겨 보관하지 말 것"이라고 적었습니다. <code>WM_SIZE</code>는 메시지 루프에서만 오므로 프레임 도중에 핸들이 무효화되는 일은 없습니다. 창 크기를 여섯 번 바꾸고 최소화/복원해도 Debug Layer 메시지가 0건이었습니다(11절).</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
-  <p>지금은 <code>RHI/D3D11/D3D11Device.cpp</code>의 <code>D3D11Device::Resize()</code>입니다. (1)~(4)의 순서와 "이전 핸들은 세대가 올라가 무효"라는 성질은 같고, 차이는 두 가지입니다. <code>ResizeBuffers</code>의 마지막 인자가 <code>0</code>이 아니라 <code>m_swapChainFlags</code>입니다. 스왑체인을 <code>ALLOW_TEARING</code>으로 만들었다면 같은 플래그를 넘겨야 하기 때문입니다. <code>UpdateViewport()</code> 호출은 없어졌습니다. 6단계 이후 뷰포트는 렌더 패스를 시작할 때 타깃 크기로 정해집니다.</p>
+  <p>지금은 <code>RHI/D3D11/D3D11Device.cpp</code>의 <code>D3D11Device::Resize()</code>입니다. (1)~(4)의 순서와 "이전 핸들은 세대가 올라가 무효"라는 성질은 같고, 차이는 두 가지입니다.</p>
+  <ul>
+    <li><code>ResizeBuffers</code>의 마지막 인자가 <code>0</code>이 아니라 <code>m_swapChainFlags</code>입니다. 스왑체인을 <code>ALLOW_TEARING</code>으로 만들었다면 같은 플래그를 넘겨야 하기 때문입니다.</li>
+    <li><code>UpdateViewport()</code> 호출은 없어졌습니다. 6단계 이후 뷰포트는 렌더 패스를 시작할 때 타깃 크기로 정해집니다.</li>
+  </ul>
 </div>
 
 <h2 id="p3-s7"><span class="num">7.</span>Scene · GameObject · Renderer</h2>
@@ -1551,17 +1614,18 @@ UpdateViewport();</code></pre>
 std::unordered_map&lt;<span class="kw">const</span> Mesh*, GpuMesh&gt; m_gpuMeshes;
 <span class="kw">const</span> GpuMesh* GetOrCreateGpuMesh(<span class="kw">const</span> Mesh&amp;);   <span class="cm">// 처음 보는 메시면 Default VB/IB 생성</span>
 <span class="kw">void</span> InvalidateMesh(<span class="kw">const</span> Mesh*);                 <span class="cm">// 메시가 사라지거나 바뀌면</span></code></pre>
-<p>원문 3단계 작업 항목은 "Mesh의 GPU 버퍼는 Buffer 핸들 두 개"라고 했고, 핸들은 API 중립이라 <code>Mesh</code>가 직접 들어도 규칙 위반은 아닙니다. 그래도 Renderer 측 캐시를 택한 이유는 <strong>수명</strong>입니다. <code>Mesh</code>가 핸들을 들면 <code>Mesh</code>의 소멸자가 <code>Device</code>를 알아야 하고, <code>Scene</code>이 <code>Device</code>보다 오래 살거나 <code>Device</code>가 없는 곳(에디터의 씬 로딩, 헤드리스 도구)에서 <code>Mesh</code>를 만들 수 없게 됩니다. 캐시 키가 <code>const Mesh*</code>인 것은 <code>Scene</code>이 <code>unique_ptr</code>로 소유해 주소가 안정적이기 때문입니다. 다만 메시를 지울 때 <code>InvalidateMesh</code>를 부르지 않으면 재사용된 주소가 옛 GPU 버퍼에 연결될 위험이 있습니다. 9단계 모델 로딩 때 <code>Mesh</code>에 고유 ID를 붙여 키를 바꾸는 것이 맞습니다.</p>
+<p>원문 3단계 작업 항목은 "Mesh의 GPU 버퍼는 Buffer 핸들 두 개"라고 했고, 핸들은 API 중립이라 <code>Mesh</code>가 직접 들어도 규칙 위반은 아닙니다. 그래도 Renderer 측 캐시를 택한 이유는 <strong>수명</strong>입니다. <code>Mesh</code>가 핸들을 들면 <code>Mesh</code>의 소멸자가 <code>Device</code>를 알아야 하고, <code>Scene</code>이 <code>Device</code>보다 오래 살거나 <code>Device</code>가 없는 곳(에디터의 씬 로딩, 헤드리스 도구)에서 <code>Mesh</code>를 만들 수 없게 됩니다.</p>
+<p>캐시 키가 <code>const Mesh*</code>인 것은 <code>Scene</code>이 <code>unique_ptr</code>로 소유해 주소가 안정적이기 때문입니다. 다만 메시를 지울 때 <code>InvalidateMesh</code>를 부르지 않으면 재사용된 주소가 옛 GPU 버퍼에 연결될 위험이 있습니다. 9단계 모델 로딩 때 <code>Mesh</code>에 고유 ID를 붙여 키를 바꾸는 것이 맞습니다.</p>
 <p>같은 메시를 여러 오브젝트가 참조하면 GPU 버퍼는 하나입니다. 데모 씬의 구 3개는 <code>GPU meshes: 4</code>(바닥·구·큐브·실린더)에 포함된 하나의 VB/IB를 공유합니다.</p>
 <div class="applied">
   <div class="t">뒤에 바뀐 것</div>
-  <p>11-C단계(2026-09-23)에서 <code>GameObject</code> 는 값 벡터에서 <code>unique_ptr</code> 벡터로, 컴포넌트 목록이 붙었습니다. 11-F단계(2026-09-29)에서는 부모-자식 링크(비소유 포인터)가 들어가 <code>Transform</code> 이 <em>부모 기준 로컬</em>이 되었고 월드 행렬은 <code>GameObject::GetWorldMatrix</code> 가 재귀로 만듭니다(<code>Transform::GetWorldMatrix</code> 는 <code>GetLocalMatrix</code> 로 개명). Renderer 의 <code>UploadObjectConstants</code> 는 그 월드 행렬을 받습니다 — CPU 데이터/GPU 캐시 경계(D3)는 그대로입니다. 상세: <a href="#p11c-s6">phase-11c 6절</a>, <a href="#p11f-s4">phase-11f 4절</a>.</p>
+  <p>11-C단계(2026-09-23)에서 <code>GameObject</code> 는 값 벡터에서 <code>unique_ptr</code> 벡터로 바뀌었고, 컴포넌트 목록이 붙었습니다. 11-F단계(2026-09-29)에서는 부모-자식 링크(비소유 포인터)가 들어가 <code>Transform</code> 이 <em>부모 기준 로컬</em>이 되었고 월드 행렬은 <code>GameObject::GetWorldMatrix</code> 가 재귀로 만듭니다(<code>Transform::GetWorldMatrix</code> 는 <code>GetLocalMatrix</code> 로 개명). Renderer 의 <code>UploadObjectConstants</code> 는 그 월드 행렬을 받습니다 — CPU 데이터/GPU 캐시 경계(D3)는 그대로입니다. 상세: <a href="#p11c-s6">phase-11c 6절</a>, <a href="#p11f-s4">phase-11f 4절</a>.</p>
 </div>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
-    <li><b>재질</b>(4단계): 위 상자가 다루지 않은 변경입니다. <code>Scene::AddObject</code>는 <code>AddObject(const Mesh*, const Material*, const char* name)</code>가 되었습니다. <code>Scene</code>의 <code>specularColor</code>·<code>shininess</code>는 <code>Material</code>로 옮겨져 지금 <code>Scene</code>에는 <code>ambientColor</code>와 <code>clearColor[4]</code>만 남아 있습니다. <code>GameObject</code>에는 <code>material</code>과, 9단계 모델의 서브메시별 재질인 <code>slotMaterials</code>가 추가되었습니다.</li>
-    <li><b>GPU 캐시 키</b>: 위 본문은 "9단계에서 <code>Mesh</code>에 고유 ID를 붙여 키를 바꾸는 것이 맞다"고 했지만 그렇게 하지 않았습니다. 키는 지금도 <code>std::unordered_map&lt;const Mesh*, GpuMesh&gt;</code>입니다. 대신 <code>Renderer::InvalidateScene(const Scene&amp;, bool releaseTextures)</code>를 추가해 씬 전체의 메시·재질 캐시를 한 번에 버리고, <code>Scene</code>을 비우기 전에 이것을 먼저 부르는 규칙(<code>Scene.h</code> 주석)으로 주소 재사용 위험을 막고 있습니다.</li>
+    <li><b>재질</b>(4단계): 앞의 "뒤에 바뀐 것" 상자가 다루지 않은 변경입니다. <code>Scene::AddObject</code>는 <code>AddObject(const Mesh*, const Material*, const char* name)</code>가 되었습니다. <code>Scene</code>의 <code>specularColor</code>·<code>shininess</code>는 <code>Material</code>로 옮겨져 지금 <code>Scene</code>에는 <code>ambientColor</code>와 <code>clearColor[4]</code>만 남아 있습니다. <code>GameObject</code>에는 <code>material</code>과, 9단계 모델의 서브메시별 재질인 <code>slotMaterials</code>가 추가되었습니다.</li>
+    <li><b>GPU 캐시 키</b>: 7.1절 본문은 "9단계에서 <code>Mesh</code>에 고유 ID를 붙여 키를 바꾸는 것이 맞다"고 했지만 그렇게 하지 않았습니다. 키는 지금도 <code>std::unordered_map&lt;const Mesh*, GpuMesh&gt;</code>입니다. 대신 <code>Renderer::InvalidateScene(const Scene&amp;, bool releaseTextures)</code>를 추가해 씬 전체의 메시·재질 캐시를 한 번에 버리고, <code>Scene</code>을 비우기 전에 이것을 먼저 부르는 규칙(<code>Scene.h</code> 주석)으로 주소 재사용 위험을 막고 있습니다.</li>
   </ul>
 </div>
 
@@ -1589,14 +1653,20 @@ m_device-&gt;BindConstantBuffer(kCBSlotLights,   m_lightCB,    ShaderStageMask_P
 <p>이 함수에는 D3D 호출이 하나도 없습니다. 전부 <code>Device</code>의 핸들 API입니다. 6단계에서 <code>m_device-&gt;</code>가 <code>commandList-&gt;</code>로 바뀌는 것 말고는 이 모양이 유지될 예정입니다. 오브젝트 정렬(PSO → Material → Mesh)은 4단계 몫입니다. 지금은 PSO가 하나라 정렬할 것이 없습니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
-  <p>예고대로 바뀌었습니다. <code>Renderer::Render(const Scene&amp;, const Camera&amp;, float totalTime)</code>는 그림자 패스와 메인 패스를 나눠 부릅니다(6단계). 오브젝트 루프는 <code>RenderMainPass(RHI::CommandList&amp;, const Scene&amp;)</code>가 부르는 <code>DrawItems</code>로 옮겨졌습니다. 이 루프는 씬을 직접 돌지 않고, PSO → Material → Mesh 순으로 <code>std::sort</code>한 <code>m_drawList</code>를 돌며, 직전과 다를 때만 <code>cmd.SetPipelineState</code>·<code>SetResourceSet</code>·<code>SetVertexBuffer/SetIndexBuffer</code>를 부릅니다(4단계). b1 업로드는 <code>UploadObjectConstants(const GameObject&amp;)</code>가 맡고, 월드 행렬은 11-F단계부터 <code>GameObject::GetWorldMatrix()</code>에서 받습니다. 9단계부터는 서브메시 범위(<code>indexCount</code>, <code>indexStart</code>)만 그립니다.</p>
+  <p>예고대로 바뀌었습니다.</p>
+  <ul>
+    <li><code>Renderer::Render(const Scene&amp;, const Camera&amp;, float totalTime)</code>는 그림자 패스와 메인 패스를 나눠 부릅니다(6단계).</li>
+    <li>오브젝트 루프는 <code>RenderMainPass(RHI::CommandList&amp;, const Scene&amp;)</code>가 부르는 <code>DrawItems</code>로 옮겨졌습니다. 이 루프는 씬을 직접 돌지 않고, PSO → Material → Mesh 순으로 <code>std::sort</code>한 <code>m_drawList</code>를 돌며, 직전과 다를 때만 <code>cmd.SetPipelineState</code>·<code>SetResourceSet</code>·<code>SetVertexBuffer/SetIndexBuffer</code>를 부릅니다(4단계).</li>
+    <li>b1 업로드는 <code>UploadObjectConstants(const GameObject&amp;)</code>가 맡고, 월드 행렬은 11-F단계부터 <code>GameObject::GetWorldMatrix()</code>에서 받습니다.</li>
+    <li>9단계부터는 서브메시 범위(<code>indexCount</code>, <code>indexStart</code>)만 그립니다.</li>
+  </ul>
 </div>
 
 <h3 id="p3-s7-3">7.3 프리미티브</h3>
 <p><code>Mesh::CreateCube / CreatePlane / CreateCylinder</code>를 추가했습니다. 전부 Luna의 <code>GeometryGenerator</code><sup><a href="#p3-ref-12">[12]</a></sup> 관례를 따릅니다. 왼손 좌표계, <strong>시계방향이 앞면</strong>(<code>RasterizerDesc::frontCounterClockwise = false</code>가 기본), 노멀은 바깥쪽. 기존 구 생성기도 같은 관례라서 컬링을 켰을 때 넷 다 올바르게 보입니다.</p>
 <ul>
   <li><strong>큐브</strong>는 정점 24개(면당 4개)입니다. 정점 8개를 공유하면 한 정점이 세 면의 노멀을 평균 내야 해서 모서리 음영이 둥글게 뭉개집니다. 면마다 정점을 따로 두어야 면 노멀이 정확합니다.</li>
-  <li><strong>평면</strong>은 m×n 격자입니다. 셰이딩만 보면 정점 4개로 충분하지만, 6단계 그림자 검증과 점광원의 감쇠가 넓은 면에서 정점 보간 없이 픽셀 단위로 계산되는지 보려면 격자가 있는 편이 낫습니다. 데모는 21×21입니다.</li>
+  <li><strong>평면</strong>은 m×n 격자입니다. 셰이딩만 보면 정점 4개로 충분하지만, 6단계 그림자를 검증하고 점광원의 감쇠가 넓은 면에서 정점 보간 없이 픽셀 단위로 계산되는지 보려면 격자가 있는 편이 낫습니다. 데모는 21×21입니다.</li>
   <li><strong>실린더(원뿔대)</strong>의 옆면 노멀은 접선 <code>T = (−sinθ, 0, cosθ)</code>와 종접선 <code>B = (Δr·cosθ, −h, Δr·sinθ)</code>의 외적 <code>normalize(T × B)</code>입니다. <code>Δr = bottomRadius − topRadius</code>가 0이면(원기둥) <code>(cosθ, 0, sinθ)</code>로 줄어들고, 0이 아니면 경사면에 수직인 벡터가 나옵니다. 데모의 실린더는 아래 1.5, 위 1.0이라 원뿔대이며 스크린샷에서 옆면 음영이 위로 갈수록 밝아지는 것이 이 노멀의 결과입니다.</li>
 </ul>
 
@@ -1623,7 +1693,7 @@ grep -rn "ComPtr" --include=*.h --include=*.cpp . | grep -v "^./Graphics/D3D11/"
 <p>이 규칙이 지키는 것은 "<code>Graphics/D3D11/</code> 밖의 파일은 재컴파일 없이 D3D12 백엔드로 바꿀 수 있는가"입니다. 지금 답은 "헤더 기준으로는 그렇다"입니다. <code>Renderer.cpp</code>와 <code>DebugUI.cpp</code>가 <code>Graphics/D3D11/Device.h</code>를 include하는 부분은 남아 있고, 7단계에서 그것이 <code>RHI/Device.h</code>(가상 인터페이스)로 바뀝니다. 그때 바뀌는 것은 include 한 줄과 <code>Device*</code> → <code>RHI::Device*</code>뿐이어야 하며, 지금 <code>Device</code>의 공개 함수는 그 인터페이스와 이름·시그니처가 같게 설계되었습니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
-  <p>위 grep은 <code>Graphics/D3D11/</code>을 제외 경로로 쓰므로 지금 그대로 돌리면 결과가 맞지 않습니다. 7단계에서 그 폴더가 <code>RHI/D3D11/</code>(<code>D3D11Common.h</code>와 <code>dxguid.lib</code> pragma 포함)로 옮겨졌고, 8단계에서 <code>RHI/D3D12/</code>, <code>RHI/DXBC/</code>가 생겼기 때문입니다. 지금 기준으로 같은 검사를 하려면 제외 경로를 <code>^./RHI/D3D11/</code>·<code>^./RHI/D3D12/</code>·<code>^./RHI/DXBC/</code>로 바꿉니다. 2026-10-01에 그렇게 돌려 보면 D3D 헤더·타입 검색은 0건이고, <code>ComPtr</code>은 <code>RHI/DXBC/ShaderCompiler.cpp</code>에서만 나옵니다. 예고대로 <code>Renderer.cpp</code>와 <code>DebugUI.cpp</code>는 이제 <code>RHI/Device.h</code>를 include하고 <code>RHI::Device</code>를 씁니다.</p>
+  <p>위 grep은 <code>Graphics/D3D11/</code>을 제외 경로로 쓰므로 지금 그대로 돌리면 결과가 맞지 않습니다. 7단계에서 그 폴더가 <code>RHI/D3D11/</code>(<code>D3D11Common.h</code>와 <code>dxguid.lib</code> pragma 포함)로 옮겨졌고, 8단계에서 <code>RHI/D3D12/</code>, <code>RHI/DXBC/</code>가 생겼기 때문입니다. 지금 기준으로 같은 검사를 하려면 제외 경로를 <code>^./RHI/D3D11/</code>·<code>^./RHI/D3D12/</code>·<code>^./RHI/DXBC/</code>로 바꿉니다. 2026-10-01에 세 경로를 모두 제외하고 돌려 보면 D3D 헤더·타입 검색은 0건입니다. <code>ComPtr</code> 검색은 <code>RHI/D3D11/</code>·<code>RHI/D3D12/</code>만 제외하면 <code>RHI/DXBC/ShaderCompiler.cpp</code>에서만 나옵니다. 예고대로 <code>Renderer.cpp</code>와 <code>DebugUI.cpp</code>는 이제 <code>RHI/Device.h</code>를 include하고 <code>RHI::Device</code>를 씁니다.</p>
 </div>
 
 <h2 id="p3-s10"><span class="num">10.</span>함정과 해결</h2>
@@ -1712,7 +1782,7 @@ grep -rn "ComPtr" --include=*.h --include=*.cpp . | grep -v "^./Graphics/D3D11/"
     <li><a href="#p4-s9">9. 검증과 스크린샷</a></li>
     <li><a href="#p4-s10">10. 참고 문헌</a></li>
   </ol></nav>
-<p class="lede">D3D12의 <strong>루트 시그니처</strong>에 해당하는 <code>BindingLayout</code>과 <strong>디스크립터 테이블</strong>에 해당하는 <code>ResourceSet</code>을 D3D11 위에 미리 만들고, 그 위에 <code>Material</code>을 올린 단계입니다. 함께 정점 포맷을 열거형으로 바꾸고, 셰이더가 실제로 쓰는 슬롯을 리플렉션으로 읽어 선언과 대조했습니다. 또 빌드 때 <code>.cso</code>를 만들되, Debug에서는 HLSL을 저장하는 순간 다시 컴파일되어 화면에 반영되게 했습니다. 드로우는 PSO → Material → Mesh 순으로 정렬됩니다.</p>
+<p class="lede">D3D12의 <strong>루트 시그니처</strong>에 해당하는 <code>BindingLayout</code>과 <strong>디스크립터 테이블</strong>에 해당하는 <code>ResourceSet</code>을 D3D11 위에 미리 만들고, 그 위에 <code>Material</code>을 올린 단계입니다. 이와 함께 정점 포맷을 열거형으로 바꾸고, 셰이더가 실제로 쓰는 슬롯을 리플렉션으로 읽어 선언과 대조했습니다. 또 빌드 때 <code>.cso</code>를 만들되, Debug에서는 HLSL을 저장하는 순간 다시 컴파일되어 화면에 반영되게 했습니다. 드로우는 PSO → Material → Mesh 순으로 정렬됩니다.</p>
 
 <div class="facts">
   <div><div class="k">상태</div><div class="v">작업 트리<small>커밋은 사용자가 결정</small></div></div>
@@ -1725,7 +1795,7 @@ grep -rn "ComPtr" --include=*.h --include=*.cpp . | grep -v "^./Graphics/D3D11/"
 
 <div class="callout">
   <div class="t">한 줄 요약</div>
-  <p>"이 파이프라인은 b0·b1·b2·b3을 쓴다"는 선언(<code>BindingLayoutDesc</code>)이 PSO Desc에 들어가고, 각 슬롯에 무엇을 꽂을지는 <code>ResourceSet</code>이 정합니다. D3D11에서 <code>SetResourceSet</code>은 슬롯마다 <code>*SSetConstantBuffers</code>를 부르는 것뿐이지만, D3D12에서는 같은 호출이 디스크립터 테이블 하나를 세팅합니다. Material은 재질 상수버퍼 하나와 재질 ResourceSet 하나이고, 옵션(와이어프레임·양면)에 따라 다른 PSO를 고릅니다. 셰이더는 빌드 시 <code>.cso</code>로 컴파일되지만 Debug에서 소스가 바뀌면 다시 컴파일되어 PSO 캐시가 세대를 올리며 재생성됩니다.</p>
+  <p>"이 파이프라인은 b0·b1·b2·b3을 쓴다"는 선언(<code>BindingLayoutDesc</code>)이 PSO Desc에 들어가고, 각 슬롯에 무엇을 꽂을지는 <code>ResourceSet</code>이 정합니다. D3D11에서 <code>SetResourceSet</code>은 슬롯마다 <code>*SSetConstantBuffers</code>를 부르는 것뿐이지만, D3D12에서는 같은 호출이 디스크립터 테이블 하나를 세팅합니다. Material은 재질 상수버퍼 하나와 재질 ResourceSet 하나이고, 옵션(와이어프레임·양면)에 따라 다른 PSO를 고릅니다. 셰이더는 빌드 시 <code>.cso</code>로 컴파일되지만, Debug에서 소스가 바뀌면 셰이더가 다시 컴파일되고 PSO 캐시가 세대를 올려 PSO들을 새로 만듭니다.</p>
 </div>
 
 <h2 id="p4-s1"><span class="num">1.</span>요약</h2>
@@ -1779,7 +1849,7 @@ grep -rn "ComPtr" --include=*.h --include=*.cpp . | grep -v "^./Graphics/D3D11/"
         …VSSetShaderResources / PSSetShaderResources…
     }
 }</code></pre>
-<p>검증은 생성 시점에 합니다. <code>CreateBindingLayout</code>은 슬롯 상한, 스테이지 마스크 0, 같은 (타입, 레지스터)가 같은 스테이지에 두 번 선언되는 경우(뒤의 선언이 앞의 것을 덮어 조용히 틀어짐)를 거부합니다. <code>CreateResourceSet</code>은 슬롯 타입에 맞는 종류의 핸들(상수버퍼 슬롯에 <code>BufferBind_Constant</code> 버퍼, SRV 슬롯에 <code>TextureBind_ShaderResource</code> 텍스처)이 꽂혀 있는지 확인합니다. 드로우마다 검사하지 않기 위해서입니다. 3단계까지 있던 <code>BindConstantBuffer(slot, handle, stageMask)</code>는 지웠습니다. 남겨 두면 레이아웃을 우회하는 길이 되기 때문입니다.</p>
+<p>검증은 생성 시점에 합니다. <code>CreateBindingLayout</code>은 슬롯 상한 초과, 스테이지 마스크 0, 같은 (타입, 레지스터)가 같은 스테이지에 두 번 선언되는 경우를 거부합니다. 중복 선언은 뒤의 선언이 앞의 것을 덮어 조용히 틀어지기 때문입니다. <code>CreateResourceSet</code>은 슬롯 타입에 맞는 종류의 핸들이 꽂혀 있는지 확인합니다(상수버퍼 슬롯에는 <code>BufferBind_Constant</code> 버퍼, SRV 슬롯에는 <code>TextureBind_ShaderResource</code> 텍스처). 드로우마다 검사하지 않기 위해서입니다. 3단계까지 있던 <code>BindConstantBuffer(slot, handle, stageMask)</code>는 지웠습니다. 남겨 두면 레이아웃을 우회하는 길이 되기 때문입니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
@@ -1796,7 +1866,7 @@ grep -rn "ComPtr" --include=*.h --include=*.cpp . | grep -v "^./Graphics/D3D11/"
 <tr><td class="mono">Layout_Object / Set_Object</td><td>b1 PerObject (VS)</td><td>드로우마다 <em>내용</em>만 Map</td><td>프레임 초 1회</td><td>루트 CBV 또는 링 버퍼 오프셋</td></tr>
 <tr><td class="mono">Layout_Material / Set_Material×N</td><td>b3 Material (PS)</td><td>재질당 프레임 1회</td><td>재질이 바뀔 때</td><td>재질 디스크립터 테이블. 5단계에서 t0·s0이 여기 붙는다</td></tr>
 </tbody></table></div>
-<p>세 레이아웃은 <code>PipelineStateDesc::bindingLayouts[0..2]</code>에 순서대로 들어갑니다. D3D12에서는 이 배열이 루트 시그니처 하나의 루트 파라미터 목록이 됩니다. Microsoft는 "자주 바뀌는 파라미터를 앞에 두라"고 하는데<sup><a href="#p4-ref-3">[3]</a></sup>, 지금 순서(프레임 → 오브젝트 → 재질)는 원문 4단계의 "프레임마다 바뀌는 것과 재질마다 바뀌는 것을 다른 ResourceSet으로"를 따른 것입니다. 8단계에서 루트 시그니처를 만들 때 순서를 성능에 맞게 재배치해도, Renderer는 셋을 바인딩할 뿐이라 바뀌지 않습니다.</p>
+<p>세 레이아웃은 <code>PipelineStateDesc::bindingLayouts[0..2]</code>에 순서대로 들어갑니다. D3D12에서는 이 배열이 루트 시그니처 하나의 루트 파라미터 목록이 됩니다. Microsoft는 "자주 바뀌는 파라미터를 앞에 두라"고 하는데<sup><a href="#p4-ref-3">[3]</a></sup>, 지금 순서(프레임 → 오브젝트 → 재질)는 원문 4단계의 "프레임마다 바뀌는 것과 재질마다 바뀌는 것을 다른 ResourceSet으로"를 따른 것입니다. 8단계에서 루트 시그니처를 만들 때 순서를 성능에 맞게 재배치해도, Renderer 코드는 셋을 바인딩할 뿐이라 바뀌지 않습니다.</p>
 <p>오브젝트 셋을 "프레임 초 1회"만 바인딩해도 되는 것은 3단계의 Dynamic 버퍼 의미론 덕분입니다. <code>UpdateBuffer</code>가 <code>Map(WRITE_DISCARD)</code>로 내용을 바꿔도 D3D11 객체(<code>ID3D11Buffer*</code>)는 같으므로 바인딩은 유효하고, 드라이버가 드로우마다 다른 메모리를 가리키게 합니다. D3D12에서는 이 자리가 링 버퍼 오프셋 갱신(루트 CBV 주소 변경)이 됩니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
@@ -1809,7 +1879,7 @@ grep -rn "ComPtr" --include=*.h --include=*.cpp . | grep -v "^./Graphics/D3D11/"
 </div>
 
 <h3 id="p4-s2-3">2.3 D3D12의 64 DWORD 예산</h3>
-<p>루트 시그니처는 최대 64 DWORD이고 디스크립터 테이블은 1 DWORD, 루트 상수는 1 DWORD, 루트 디스크립터는 2 DWORD를 씁니다<sup><a href="#p4-ref-3">[3]</a></sup>. 세 테이블이면 3 DWORD로 여유가 많지만, 슬롯을 무한정 늘릴 수 없다는 사실을 <code>BindingTypes.h</code>의 상한(CBV 8, SRV 16, Sampler 8)으로 지금부터 드러냈습니다. D3D11 자체 한도(CBV 14, SRV 128, Sampler 16)보다 좁습니다. 원문 4단계가 제안한 값(CBV 4, SRV 16, Sampler 8)에서 CBV만 8로 늘렸는데, 이미 b0~b3 넷을 쓰고 있어 4는 여유가 없기 때문입니다. 일부 하드웨어는 루트 인자 공간이 16 DWORD로 고정되어 있어, 이를 넘기면 느린 메모리로 흘러넘친다는 점도 같은 문서에 나옵니다.</p>
+<p>루트 시그니처는 최대 64 DWORD이고 디스크립터 테이블은 1 DWORD, 루트 상수는 1 DWORD, 루트 디스크립터는 2 DWORD를 씁니다<sup><a href="#p4-ref-3">[3]</a></sup>. 일부 하드웨어는 루트 인자 공간이 16 DWORD로 고정되어 있어, 이를 넘기면 느린 메모리로 흘러넘친다는 점도 같은 문서에 나옵니다. 세 테이블이면 3 DWORD로 여유가 많지만, 슬롯을 무한정 늘릴 수 없다는 사실을 <code>BindingTypes.h</code>의 상한(CBV 8, SRV 16, Sampler 8)으로 지금부터 드러냈습니다. 이 상한은 D3D11 자체 한도(CBV 14, SRV 128, Sampler 16)보다 좁습니다. 원문 4단계가 제안한 값(CBV 4, SRV 16, Sampler 8)에서 CBV만 8로 늘렸는데, 이미 b0~b3 넷을 쓰고 있어 4는 여유가 없기 때문입니다.</p>
 
 <h2 id="p4-s3"><span class="num">3.</span>Material</h2>
 <pre><code><span class="cm">// Scene/Material.h — CPU 데이터</span>
@@ -1826,14 +1896,18 @@ grep -rn "ComPtr" --include=*.h --include=*.cpp . | grep -v "^./Graphics/D3D11/"
 <span class="cm">// Graphics/Renderer.h — GPU 쪽 캐시 (Mesh → GpuMesh 와 같은 경계)</span>
 <span class="kw">struct</span> GpuMaterial { BufferHandle constants; ResourceSetHandle set; uint64_t uploadedFrame; };
 std::unordered_map&lt;<span class="kw">const</span> Material*, GpuMaterial&gt; m_gpuMaterials;</code></pre>
-<p>원문은 "Material = PipelineHandle + ResourceSet + MaterialConstants(Buffer)"라고 했습니다. 두 가지를 바꿨습니다. 첫째, <strong>PipelineHandle을 저장하지 않습니다.</strong> PSO는 Desc가 캐시 키이므로 매 프레임 <code>GetPipelineFor(material, vertexFormat)</code>으로 Desc를 만들어 캐시에 물으면 됩니다. 그래야 핫리로드로 캐시가 비워졌을 때 stale 핸들이 남지 않습니다. 둘째, <strong>CPU 데이터(<code>Scene/Material.h</code>)와 GPU 캐시(<code>Renderer</code>)를 분리</strong>했습니다. 3단계에서 Mesh에 적용한 경계와 같습니다. <code>Scene::AddMaterial</code>이 <code>unique_ptr</code>로 소유하고 <code>GameObject</code>는 <code>const Material*</code>를 듭니다. 재질이 <code>nullptr</code>이면 Renderer의 기본 재질(흰색, 광택 32)을 씁니다.</p>
+<p>원문은 "Material = PipelineHandle + ResourceSet + MaterialConstants(Buffer)"라고 했습니다. 두 가지를 바꿨습니다.</p>
+<ul>
+  <li><strong>PipelineHandle을 저장하지 않습니다.</strong> PSO는 Desc가 캐시 키이므로 매 프레임 <code>GetPipelineFor(material, vertexFormat)</code>으로 Desc를 만들어 캐시에 물으면 됩니다. 그래야 핫리로드로 캐시가 비워졌을 때 stale 핸들이 남지 않습니다.</li>
+  <li><strong>CPU 데이터(<code>Scene/Material.h</code>)와 GPU 캐시(<code>Renderer</code>)를 분리</strong>했습니다. 3단계에서 Mesh에 적용한 경계와 같습니다. <code>Scene::AddMaterial</code>이 <code>unique_ptr</code>로 소유하고 <code>GameObject</code>는 <code>const Material*</code>를 듭니다. 재질이 <code>nullptr</code>이면 Renderer의 기본 재질(흰색, 광택 32)을 씁니다.</li>
+</ul>
 <p><code>specularColor</code>와 <code>shininess</code>는 <code>LightConstants</code>에서 <code>MaterialConstants</code>(b3, 32바이트)로 옮겨 갔습니다. 조명 버퍼는 672 → 656바이트가 되었고 <code>static_assert</code>와 <code>Common.hlsli</code>를 같이 고쳤습니다. 픽셀 셰이더의 변경은 두 줄입니다.</p>
 <pre><code><span class="cm">// Shaders/BasicPixelShader.hlsl</span>
 <span class="kw">const</span> float4 surface = input.col * baseColor;   <span class="cm">// 재질의 기본색 × 정점 색</span>
 <span class="kw">const</span> float3 albedo = surface.rgb;
 …
 <span class="kw">return</span> float4(finalColor, surface.a);</code></pre>
-<p>재질 상수는 <strong>프레임에 재질당 한 번</strong> 올립니다. 같은 재질을 여러 오브젝트가 쓰면 첫 드로우에서만 <code>Map</code>합니다(<code>uploadedFrame</code> 스탬프). 매 프레임 올리는 이유는 ImGui 재질 패널의 편집이 즉시 반영되어야 하기 때문이고, 32바이트 × 재질 수라 비용이랄 것이 없습니다.</p>
+<p>재질 상수는 <strong>프레임마다 재질당 한 번</strong> 올립니다. 같은 재질을 여러 오브젝트가 쓰면 첫 드로우에서만 <code>Map</code>합니다(<code>uploadedFrame</code> 스탬프). 매 프레임 올리는 이유는 ImGui 재질 패널의 편집이 즉시 반영되어야 하기 때문이고, 32바이트 × 재질 수라 비용이랄 것이 없습니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
@@ -1856,7 +1930,7 @@ VertexFormat GetVertexFormat() <span class="kw">const</span>;
 <span class="cm">// Graphics/Renderer.cpp</span>
 desc.vertexLayout = GetVertexLayout(vertexFormat);   <span class="cm">// PSO Desc의 일부 → 포맷이 다르면 다른 PSO</span>
 vbDesc.stride = GetVertexStride(mesh.GetVertexFormat());</code></pre>
-<p>InputLayout은 여전히 PSO 안에서만 만들어집니다(1단계). 리플렉션(D9의 (b))은 5절에서 바인딩 검사에 썼고, 입력 시그니처 검사는 <code>CreateInputLayout</code>이 이미 하므로(시맨틱이 맞지 않으면 실패) 따로 하지 않았습니다.</p>
+<p>InputLayout은 여전히 PSO 안에서만 만들어집니다(1단계). D9의 (b)인 리플렉션은 5절의 바인딩 검사에 썼습니다. 입력 시그니처 검사는 <code>CreateInputLayout</code>이 이미 하므로(시맨틱이 맞지 않으면 실패) 따로 하지 않았습니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
@@ -1866,7 +1940,7 @@ vbDesc.stride = GetVertexStride(mesh.GetVertexFormat());</code></pre>
 </div>
 
 <h2 id="p4-s5"><span class="num">5.</span>리플렉션으로 선언 대조</h2>
-<p><code>BindingLayout</code>은 손으로 선언합니다. 셰이더에 <code>cbuffer Extra : register(b4)</code>를 추가하고 레이아웃에 넣는 것을 잊으면 D3D11은 아무 말 없이 b4에 널이 바인딩된 채 그립니다(전부 0으로 읽힘). 이것을 초기화 시점에 잡습니다.</p>
+<p><code>BindingLayout</code>은 손으로 선언합니다. 셰이더에 <code>cbuffer Extra : register(b4)</code>를 추가하고 레이아웃에 넣는 것을 잊으면, D3D11은 아무 말 없이 b4에 널이 바인딩된 채 그립니다(전부 0으로 읽힘). 이것을 초기화 시점에 잡습니다.</p>
 <pre><code><span class="cm">// Graphics/D3D11/ShaderCompiler.cpp</span>
 <span class="kw">bool</span> ReflectBindings(<span class="kw">const</span> std::vector&lt;uint8_t&gt;&amp; bytecode, std::vector&lt;ReflectedBinding&gt;&amp; out)
 {
@@ -1885,7 +1959,7 @@ vbDesc.stride = GetVertexStride(mesh.GetVertexFormat());</code></pre>
 [정보] 바인딩 대조: PS b0 ('PerFrame') OK
 [정보] 바인딩 대조: PS b2 ('Lights') OK
 [정보] 바인딩 대조: PS b3 ('Material') OK</code></pre>
-<p>원문은 "리플렉션으로 BindingLayout 자동 생성"이라고 했지만 여기서는 <em>대조</em>에 그쳤습니다. 자동 생성하면 "셰이더가 쓰는 것"이 곧 레이아웃이 되어 검사가 사라지고, 셰이더 두 개가 같은 레이아웃을 공유해야 한다는(PSO 캐시 히트의 조건) 제약을 표현할 수 없습니다. 레이아웃은 <strong>의도</strong>이고 리플렉션은 <strong>사실</strong>이며, 둘을 비교하는 것이 검사입니다. 반대 방향 검사(선언했지만 아무 셰이더도 안 쓰는 슬롯)는 Info 로그로만 남겨도 되지만 지금은 하지 않습니다.</p>
+<p>원문은 "리플렉션으로 BindingLayout 자동 생성"이라고 했지만 여기서는 <em>대조</em>에 그쳤습니다. 자동 생성하면 "셰이더가 쓰는 것"이 곧 레이아웃이 되어 검사가 사라지고, 셰이더 두 개가 같은 레이아웃을 공유해야 한다는 제약(PSO 캐시 히트의 조건)을 표현할 수 없습니다. 레이아웃은 <strong>의도</strong>이고 리플렉션은 <strong>사실</strong>이며, 둘을 비교하는 것이 검사입니다. 반대 방향 검사(선언했지만 아무 셰이더도 안 쓰는 슬롯)는 Info 로그로만 남겨도 되지만 지금은 하지 않습니다.</p>
 <p>리플렉션 데이터는 <code>.cso</code>에 남아 있어야 하므로 fxc의 <code>/Qstrip_reflect</code>를 켜지 않습니다<sup><a href="#p4-ref-5">[5]</a></sup>. D12에서 예고한 대로입니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
@@ -1914,7 +1988,8 @@ vbDesc.stride = GetVertexStride(mesh.GetVertexFormat());</code></pre>
 &lt;Target Name="CopyShaderSources" AfterTargets="Build"&gt;
   &lt;Copy SourceFiles="@(ShaderSourceFiles)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" /&gt;
 &lt;/Target&gt;</code></pre>
-<p>Visual C++의 HLSL 속성 페이지가 이 항목들(Shader Type, Entrypoint Name, Object File Name, Disable Optimizations, Enable Debugging Information)을 fxc 인자 <code>/T</code>, <code>/E</code>, <code>/Fo</code>, <code>/Od</code>, <code>/Zi</code>로 옮깁니다<sup><a href="#p4-ref-6">[6]</a></sup>. 0단계의 <code>FxCompile + ExcludedFromBuild</code>(편집기 등록용)와 달리 이제는 실제로 컴파일합니다. HLSL 오류가 <strong>빌드 시점에</strong> 잡히는 것이 첫 이득입니다. 3단계까지는 실행해야 알 수 있었습니다. <code>Common.hlsli</code>는 <code>None</code> 항목입니다. include 전용이라 컴파일 대상이 아닙니다. 0단계의 <code>CopyFileToFolders</code>는 Copy 타깃으로 바꿨습니다. 같은 파일을 두 항목 타입으로 두면 Solution Explorer에 두 번 보이기 때문입니다.</p>
+<p>Visual C++의 HLSL 속성 페이지가 이 항목들(Shader Type, Entrypoint Name, Object File Name, Disable Optimizations, Enable Debugging Information)을 fxc 인자 <code>/T</code>, <code>/E</code>, <code>/Fo</code>, <code>/Od</code>, <code>/Zi</code>로 옮깁니다<sup><a href="#p4-ref-6">[6]</a></sup>. 0단계의 <code>FxCompile + ExcludedFromBuild</code>(편집기 등록용)와 달리 이제는 실제로 컴파일합니다. HLSL 오류가 <strong>빌드 시점에</strong> 잡히는 것이 첫 이득입니다. 3단계까지는 실행해야 알 수 있었습니다.</p>
+<p><code>Common.hlsli</code>는 <code>None</code> 항목입니다. include 전용이라 컴파일 대상이 아닙니다. 0단계의 <code>CopyFileToFolders</code>는 Copy 타깃으로 바꿨습니다. 같은 파일을 두 항목 타입으로 두면 Solution Explorer에 두 번 보이기 때문입니다.</p>
 <div class="callout amber">
   <div class="t">원문의 register space 가정은 틀렸다</div>
   <p>원문 4단계는 "<code>register(b0, space0)</code> 표기는 D3D11 fxc가 무시하므로 지금부터 써도 된다"고 했습니다. 실제로는 SM 5.0 프로파일에서 fxc가 <code>error X3721: space is only supported for shader targets 5.1 and higher</code>로 거부합니다. <code>space</code>는 Shader Model 5.1이 도입한 문법이며 D3D12는 모든 하드웨어에서 5.1을 지원합니다<sup><a href="#p4-ref-7">[7]</a></sup>. 8단계에서 프로파일을 5.1(또는 dxc 6.0)로 올릴 때 넣습니다. <code>Common.hlsli</code> 맨 위에 이 정정을 적어 두었습니다.</p>
@@ -1947,7 +2022,7 @@ sourcePath = 소스 트리\Shaders\&lt;name&gt;.hlsl      <span class="cm">// Pa
 <p>Debug 빌드에서 <code>Renderer::CheckHotReload</code>가 0.5초마다 세 파일(VS, PS, Common.hlsli)의 수정 시각을 <code>GetFileAttributesExW</code>로 읽습니다. 하나라도 바뀌면 <code>ReloadShaders()</code>가 다음을 수행합니다.</p>
 <ol>
   <li>소스에서 VS·PS를 컴파일한다. <strong>하나라도 실패하면 이전 셰이더를 유지</strong>하고 경고를 남긴다(컴파일러 메시지에 줄 번호가 있다). 실패해도 수정 시각은 갱신해 같은 파일로 0.5초마다 재시도하지 않게 한다. 다시 저장하면 다시 시도한다.</li>
-  <li>5절의 cbuffer 크기·바인딩 대조를 다시 한다. 셰이더를 고치면서 레이아웃을 깨뜨리는 것도 여기서 잡힌다.</li>
+  <li>3단계부터 있던 cbuffer 크기 대조와 5절의 바인딩 대조를 다시 한다. 셰이더를 고치면서 레이아웃을 깨뜨리는 것도 여기서 잡힌다.</li>
   <li>새 <code>ShaderHandle</code>을 만들고 이전 핸들을 풀에서 지운다. PSO가 이전 셰이더 객체를 ComPtr로 붙들고 있으므로 이 시점에 사라지지는 않는다.</li>
   <li><code>m_baseDesc.vs/ps</code>를 새 핸들로 바꾸고 <code>Device::InvalidatePipelines()</code> → <code>PipelineStateCache::Clear()</code>를 부른다. 캐시가 비고 <strong>세대 번호가 1 오른다.</strong></li>
 </ol>
@@ -1959,7 +2034,7 @@ PipelineHandle GetOrCreate(…) { … <span class="kw">return</span> PipelineHan
     …
 }
 <span class="kw">void</span> Clear() { m_lookup.clear(); m_states.clear(); ++m_generation; <span class="kw">if</span> (m_generation == 0) m_generation = 1; }</code></pre>
-<p>세대가 없으면 위험합니다. 캐시를 비운 뒤 인덱스는 0부터 다시 시작하므로, 누군가 들고 있던 옛 핸들 <code>{0, 1}</code>이 새로 만들어진 전혀 다른 PSO를 가리키게 됩니다. 1단계에서 "PSO는 개별 삭제하지 않으므로 세대가 항상 1"이라고 한 전제가 4단계에서 무너진 것입니다. 그래서 3단계의 <code>ResourcePool</code>과 같은 해법(세대 불일치 → <code>nullptr</code>)을 캐시 전체 단위로 적용했습니다. 이 때문에 <code>GpuMaterial</code>이 PSO 핸들을 저장하지 않는 것입니다(3절). 로그는 <code>PSO 생성 #0 (…, gen=2)</code>처럼 세대를 찍습니다.</p>
+<p>세대가 없으면 위험합니다. 캐시를 비운 뒤 인덱스는 0부터 다시 시작하므로, 누군가 들고 있던 옛 핸들 <code>{0, 1}</code>이 새로 만들어진 전혀 다른 PSO를 가리키게 됩니다. 1단계에서 "PSO는 개별 삭제하지 않으므로 세대가 항상 1"이라고 한 전제가 4단계에서 무너진 것입니다. 그래서 3단계의 <code>ResourcePool</code>과 같은 해법(세대 불일치 → <code>nullptr</code>)을 캐시 전체 단위로 적용했습니다. 캐시가 비워지면 옛 핸들이 무효화되기 때문에 <code>GpuMaterial</code>이 PSO 핸들을 저장하지 않는 것입니다(3절). 로그는 <code>PSO 생성 #0 (…, gen=2)</code>처럼 세대를 찍습니다.</p>
 <p>ImGui의 "Reload shaders" 버튼과 F4 키가 <code>ReloadShaders()</code>를 수동으로 부릅니다. Release에서는 폴링이 꺼져 있지만 수동 호출은 동작합니다(소스 트리가 없으면 exe 옆 사본을 컴파일).</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
@@ -1989,7 +2064,7 @@ std::sort(m_drawList…, [](a, b) {
     DrawIndexed(…);
 }</code></pre>
 <p>D5가 경고한 "캐시는 누군가 몰래 상태를 바꾼 것을 모른다"는 문제는 <code>lastPipeline</code> 등을 <code>Render()</code>의 지역 변수로 두는 것으로 해결됩니다. 프레임마다 새로 시작하므로 ImGui 백엔드가 프레임 끝에 상태를 건드려도 다음 프레임 첫 드로우는 항상 바인딩합니다. 투명 오브젝트(뒤→앞 거리순)는 별도 큐가 필요하다는 경고도 유효하며 5단계 이후의 몫입니다.</p>
-<p>데모 씬(7 오브젝트, 재질 6, 메시 4, PSO 2)의 실측: <strong>draws 7, PSO switches 2, set switches 6, mesh switches 5</strong>. 같은 PSO·재질·메시가 연속되도록 정렬된 결과입니다. 정렬 없이는 각각 7이었을 것입니다. 이 숫자는 ImGui 패널에 매 프레임 표시되며 11단계 Stats 패널의 원형입니다.</p>
+<p>데모 씬(오브젝트 7, 재질 6, 메시 4, PSO 2)의 실측: <strong>draws 7, PSO switches 2, set switches 6, mesh switches 5</strong>. 같은 PSO·재질·메시가 연속되도록 정렬된 결과입니다. 정렬 없이는 각각 7이었을 것입니다. 이 숫자는 ImGui 패널에 매 프레임 표시되며 11단계 Stats 패널의 원형입니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
@@ -2012,8 +2087,8 @@ std::sort(m_drawList…, [](a, b) {
 <div class="applied">
   <div class="t">적용 결과 — 2026-09-23</div>
   <ul>
-    <li><b>완료 기준 ①</b> "같은 구 메시를 다른 Material로 여러 개 그린다" — 구 메시 하나를 RedShiny(광택 128), BlueMatte(스페큘러 0.1, 광택 4), GoldWire(와이어프레임) 세 재질로 그렸습니다. 아래 첫 그림. 빨간 구의 작은 하이라이트와 파란 구의 넓고 흐린 음영이 광택 차이입니다.</li>
-    <li><b>완료 기준 ②</b> "HLSL 저장 시 PSO가 재생성되어 즉시 반영된다" — 실행 중 픽셀 셰이더에 <code>.bgra</code> 채널 스왑을 저장 → 2.5초 뒤 캡처에서 빨강↔파랑이 바뀜, 로그에 세대 2 PSO 재생성. 세미콜론을 지운 저장 → <code>error X3000</code> 로그, 화면은 직전(스왑된) 셰이더 유지. 원본 복구 → 세대 3. 아래 둘째·셋째 그림.</li>
+    <li><b>완료 기준 ①</b> "같은 구 메시를 다른 Material로 여러 개 그린다" — 구 메시 하나를 RedShiny(광택 128), BlueMatte(스페큘러 0.1, 광택 4), GoldWire(와이어프레임) 세 재질로 그렸습니다(아래 첫 그림). 빨간 구의 작은 하이라이트와 파란 구의 넓고 흐린 음영이 광택 차이입니다.</li>
+    <li><b>완료 기준 ②</b> "HLSL 저장 시 PSO가 재생성되어 즉시 반영된다" — 아래 둘째·셋째 그림에서 확인했습니다.<br>실행 중 픽셀 셰이더에 <code>.bgra</code> 채널 스왑을 저장 → 2.5초 뒤 캡처에서 빨강↔파랑이 바뀜, 로그에 세대 2 PSO 재생성.<br>세미콜론을 지우고 저장 → <code>error X3000</code> 로그, 화면은 직전(스왑된) 셰이더 유지.<br>원본 복구 → 세대 3.</li>
     <li>리플렉션: cbuffer 5건 크기 일치(208/128/208/656/32), 바인딩 대조 5건 OK.</li>
     <li>정렬: draws 7 / PSO 2 / set 6 / mesh 5.</li>
     <li>Debug·Release x64 빌드. Release <code>.cso</code>는 최적화되어 VS 1,844B / PS 7,640B(Debug 21,944 / 47,704).</li>
@@ -2092,7 +2167,8 @@ std::sort(m_drawList…, [](a, b) {
 
 <div class="callout">
   <div class="t">한 줄 요약</div>
-  <p>텍스처 바이트는 파일에 든 그대로(sRGB 인코딩)이고, <code>*_SRGB</code> 포맷은 "샘플할 때 풀어라"는 <strong>라벨</strong>입니다. 셰이더는 선형 값으로 조명을 계산하고, 백버퍼의 sRGB 뷰에 쓰는 순간 다시 인코딩됩니다. 이 두 지점 사이에 있는 모든 것(정점 색, 재질 색, 클리어 색, 조명)은 선형입니다. ImGui만 예외라 UNORM 뷰에 따로 그립니다. D3D12에는 <code>GenerateMips</code>가 없으므로 밉맵은 CPU(DirectXTex)에서 만들어 초기 데이터로 올리고, 그 배열(<code>TextureSubresource[]</code>)이 D3D12의 업로드 힙 경로와 같은 모양이 되게 했습니다.</p>
+  <p>텍스처 바이트는 파일에 든 그대로(sRGB 인코딩)이고, <code>*_SRGB</code> 포맷은 "샘플할 때 풀어라"는 <strong>라벨</strong>입니다. 셰이더는 선형 값으로 조명을 계산하고, 결과는 백버퍼의 sRGB 뷰에 쓰는 순간 다시 인코딩됩니다. 이 두 지점 사이에 있는 모든 것(정점 색, 재질 색, 클리어 색, 조명)은 선형입니다. ImGui만 예외라 UNORM 뷰에 따로 그립니다.</p>
+<p>D3D12에는 <code>GenerateMips</code>가 없으므로 밉맵은 CPU(DirectXTex)에서 만들어 초기 데이터로 올리고, 그 배열(<code>TextureSubresource[]</code>)이 D3D12의 업로드 힙 경로와 같은 모양이 되게 했습니다.</p>
 </div>
 
 <h2 id="p5-s1"><span class="num">1.</span>요약</h2>
@@ -2108,7 +2184,7 @@ std::sort(m_drawList…, [](a, b) {
     <tr><td>스왑체인</td><td><code>D3D11CreateDeviceAndSwapChain</code>, DISCARD(blt)</td><td><code>CreateSwapChainForHwnd</code>, FLIP_DISCARD, tearing 확인, <code>NO_ALT_ENTER</code></td></tr>
     <tr><td>색공간</td><td>전부 UNORM. 조명 결과가 그대로 화면으로(감마 무시)</td><td>텍스처 sRGB 라벨, 백버퍼 sRGB 뷰, 선형 조명. 토글(F5)로 비교 가능</td></tr>
     <tr><td>UI 패스</td><td>ImGui가 씬과 같은 RTV에</td><td><code>BeginUIPass()</code>: 백버퍼 UNORM 뷰, 깊이 없음</td></tr>
-    <tr><td>디버그 UI</td><td>—</td><td>sRGB 토글, 샘플러 덮어쓰기 콤보, 텍스처 수, 재질별 샘플러·UV 배율·unlit. F5·F6</td></tr>
+    <tr><td>디버그 UI</td><td>—</td><td>sRGB 토글(F5), 샘플러 덮어쓰기 콤보(F6)<br>텍스처 수, 재질별 샘플러·UV 배율·unlit</td></tr>
   </tbody>
 </table></div>
 <div class="applied">
@@ -2130,7 +2206,8 @@ linear = ((srgb + 0.055) / 1.055) ^ 2.4        (그 외)
 
 <span class="cm">// 128/255 = 0.502 → 0.2158.   즉 "128 회색"은 물리적으로 21.6% 밝기다.</span></code></pre>
 <p>조명은 물리량의 덧셈과 곱셈입니다. 인코딩된 값끼리 더하고 곱하면 결과는 인코딩된 값도 선형 값도 아닌 것이 됩니다. 그래서 GPU Gems 3의 24장은 "모든 계산은 선형에서, 화면에 낼 때만 인코딩"을 원칙으로 세웁니다<sup><a href="#p5-ref-2">2</a></sup>. Microsoft의 지침도 같습니다: 부동소수점 연산은 선형에서, 화면에는 sRGB로<sup><a href="#p5-ref-1">1</a></sup>.</p>
-<p>4단계까지의 우리 엔진은 이 원칙을 어겼습니다. 정점 색·재질 색을 그대로 조명에 넣고, 결과를 UNORM 백버퍼에 그대로 썼습니다. 텍스처가 없어서 "인코딩된 값을 선형으로 오해"하는 첫 번째 오류는 없었지만, "선형 결과를 인코딩 없이 화면에" 내는 두 번째 오류가 있었습니다. 그림 2의 오른쪽(sRGB 끔)이 그 결과입니다. 회색 카드 128이 55로 나옵니다 — 0.2158 × 255 = 55. 화면은 그 값을 sRGB로 해석하므로 실제 밝기는 3.8%가 됩니다. 이것이 "두 번 어두워지기"입니다.</p>
+<p>4단계까지의 우리 엔진은 이 원칙을 어겼습니다. 정점 색·재질 색을 그대로 조명에 넣고, 결과를 UNORM 백버퍼에 그대로 썼습니다. 텍스처가 없어서 "인코딩된 값을 선형으로 오해"하는 첫 번째 오류는 없었지만, "선형 결과를 인코딩 없이 화면에" 내는 두 번째 오류가 있었습니다.</p>
+<p>그림 2의 오른쪽(sRGB 끔)이 그 결과입니다. 회색 카드 128이 55로 나옵니다 — 0.2158 × 255 = 55. 화면은 그 값을 sRGB로 해석하므로 실제 밝기는 3.8%가 됩니다. 이것이 "두 번 어두워지기"입니다.</p>
 
 <h3 id="p5-s2-2">2.2 SRV와 RTV의 _SRGB 뷰</h3>
 <p>변환은 셰이더 코드가 아니라 <strong>하드웨어</strong>가 합니다. <code>DXGI_FORMAT_R8G8B8A8_UNORM_SRGB</code> 텍스처를 <code>Sample</code>하면 필터링 전에 각 텍셀이 선형으로 풀리고, 같은 포맷의 RTV에 픽셀 셰이더가 출력하면 블렌딩 뒤에 인코딩됩니다<sup><a href="#p5-ref-1">1</a></sup>. 셰이더는 이 변환을 전혀 모릅니다. 그래서 <code>BasicPixelShader.hlsl</code>의 조명 코드는 4단계와 한 줄도 다르지 않고, 텍스처 샘플 한 줄만 늘었습니다.</p>
@@ -2142,7 +2219,7 @@ SamplerState albedoSampler : <span class="kw">register</span>(s0);
 <span class="kw">const</span> float4 texel = albedoTexture.Sample(albedoSampler, input.uv);
 <span class="kw">const</span> float4 surface = input.col * baseColor * texel;
 <span class="kw">if</span> (unlit &gt; 0.5f) <span class="kw">return</span> float4(surface.rgb, surface.a);   <span class="cm">// 감마 검증용</span></code></pre>
-<p>백버퍼 쪽에는 제약이 하나 있습니다. flip 모델 스왑체인은 백버퍼 포맷으로 <code>*_SRGB</code>를 받지 않습니다 — 허용 포맷은 R16G16B16A16_FLOAT, B8G8R8A8_UNORM, R8G8B8A8_UNORM, R10G10B10A2_UNORM뿐입니다<sup><a href="#p5-ref-7">7</a></sup>. 대신 문서가 명시한 예외가 있습니다: <strong>UNORM으로 만든 스왑체인 백버퍼에 <code>*_SRGB</code> RTV를 만들 수 있다</strong>. 보통 뷰 포맷을 리소스 포맷과 다르게 하려면 리소스가 TYPELESS여야 하는데, 백버퍼만 이 규칙에서 면제됩니다<sup><a href="#p5-ref-1">1</a></sup>. <code>D3D11Texture</code>가 두 RTV를 지연 생성합니다<sup><a href="#p5-ref-20">20</a></sup>.</p>
+<p>백버퍼 쪽에는 제약이 하나 있습니다. flip 모델 스왑체인은 백버퍼 포맷으로 <code>*_SRGB</code>를 받지 않습니다 — 허용 포맷은 R16G16B16A16_FLOAT, B8G8R8A8_UNORM, R8G8B8A8_UNORM, R10G10B10A2_UNORM뿐입니다<sup><a href="#p5-ref-7">7</a></sup>. 대신 Microsoft 문서가 명시한 예외가 있습니다: <strong>UNORM으로 만든 스왑체인 백버퍼에 <code>*_SRGB</code> RTV를 만들 수 있다</strong>. 보통 뷰 포맷을 리소스 포맷과 다르게 하려면 리소스가 TYPELESS여야 하는데, 백버퍼만 이 규칙에서 면제됩니다<sup><a href="#p5-ref-1">1</a></sup>. <code>D3D11Texture</code>가 두 RTV를 지연 생성합니다<sup><a href="#p5-ref-20">20</a></sup>.</p>
 <pre><code><span class="cm">// D3D11Resources.h — 같은 백버퍼의 UNORM 뷰와 sRGB 뷰</span>
 ID3D11RenderTargetView* GetRTV(ID3D11Device* device, <span class="kw">bool</span> srgbView = <span class="kw">false</span>)
 {
@@ -2170,7 +2247,7 @@ ID3D11RenderTargetView* GetRTV(ID3D11Device* device, <span class="kw">bool</span
 </div>
 
 <h3 id="p5-s2-3">2.3 ImGui는 UNORM 뷰에</h3>
-<p>Dear ImGui는 스타일 색을 sRGB로 인코딩된 값으로 취급하고, 렌더러 백엔드는 그것을 그대로 출력합니다. 선형/sRGB 프레임버퍼 문제는 오래된 이슈이고 라이브러리 차원의 해법은 아직 없습니다<sup><a href="#p5-ref-19">19</a></sup>. sRGB 뷰에 ImGui를 그리면 인코딩된 값이 한 번 더 인코딩되어 패널이 희게 떠 보입니다. 그래서 <code>AppBase::Run</code>이 씬 렌더 뒤에 <code>Device::BeginUIPass()</code>를 부르고, 그것이 백버퍼의 UNORM 뷰를 깊이 없이 바인딩합니다. 6단계의 <code>RenderPassDesc</code>가 생기면 "UI 패스"는 그 첫 번째 사용자가 됩니다.</p>
+<p>Dear ImGui는 스타일 색을 sRGB로 인코딩된 값으로 취급하고, 렌더러 백엔드는 그것을 그대로 출력합니다. 선형/sRGB 프레임버퍼 문제는 오래된 이슈이고 라이브러리 차원의 해법은 아직 없습니다<sup><a href="#p5-ref-19">19</a></sup>. sRGB 뷰에 ImGui를 그리면 인코딩된 값이 한 번 더 인코딩되어 패널이 희게 떠 보입니다. 그래서 <code>AppBase::Run</code>이 씬 렌더 뒤에 <code>Device::BeginUIPass()</code>를 부르면, 이 함수가 백버퍼의 UNORM 뷰를 깊이 없이 바인딩합니다. 6단계에서 <code>RenderPassDesc</code>가 생기면 "UI 패스"가 그 첫 번째 사용자가 됩니다.</p>
 <pre><code><span class="cm">// AppBase.cpp</span>
 graphicsDevice.BeginFrame();      <span class="cm">// sRGB 뷰 + 깊이, 클리어</span>
 Render();
@@ -2198,7 +2275,7 @@ graphicsDevice.EndFrame();        <span class="cm">// Present</span></code></pre
 <p>여섯 값이 전부 맞습니다. 디코딩(SRV) → 통과(셰이더) → 인코딩(RTV)의 왕복이 손실 없이 128을 돌려주고, 인코딩을 끄면 정확히 선형 값 × 255가 나옵니다. 첫 시도에서는 188이 나왔는데, 그 원인은 4.3절에서 다룹니다.</p>
 
 <h2 id="p5-s3"><span class="num">3.</span>스왑체인: flip 모델과 tearing</h2>
-<p>sRGB 백버퍼 뷰를 위해 스왑체인을 다시 만들면서 blt 모델(<code>DXGI_SWAP_EFFECT_DISCARD</code>)을 flip 모델로 바꿨습니다. 옛 <code>D3D11CreateDeviceAndSwapChain</code>은 <code>DXGI_SWAP_CHAIN_DESC</code>(구버전)만 받아 tearing 확인이나 <code>CreateSwapChainForHwnd</code>를 쓸 수 없으므로, 장치를 먼저 만들고 그 장치의 어댑터에서 <code>IDXGIFactory2</code>를 얻어 스왑체인을 따로 만듭니다<sup><a href="#p5-ref-8">8</a></sup>.</p>
+<p>sRGB 백버퍼 뷰를 위해 스왑체인을 다시 만들면서 blt 모델(<code>DXGI_SWAP_EFFECT_DISCARD</code>)을 flip 모델로 바꿨습니다. 옛 <code>D3D11CreateDeviceAndSwapChain</code>은 구버전 <code>DXGI_SWAP_CHAIN_DESC</code>만 받으므로, 이 함수로는 tearing 확인도 <code>CreateSwapChainForHwnd</code> 경로도 쓸 수 없습니다. 그래서 장치를 먼저 만들고 그 장치의 어댑터에서 <code>IDXGIFactory2</code>를 얻어 스왑체인을 따로 만듭니다<sup><a href="#p5-ref-8">8</a></sup>.</p>
 <p>blt 모델은 <code>Present</code>마다 백버퍼를 DWM의 리다이렉션 표면으로 복사합니다. flip 모델은 백버퍼 자체를 DWM과 공유해 복사가 없고, 창 모드에서도 전체화면급 성능이 납니다<sup><a href="#p5-ref-4">4</a></sup>. Microsoft는 blt 모델을 "이제 그만 쓰라"고 명시합니다<sup><a href="#p5-ref-5">5</a></sup>. flip 모델의 요구 사항과 우리가 한 일은 다음과 같습니다<sup><a href="#p5-ref-5">5</a>,<a href="#p5-ref-7">7</a></sup>.</p>
 <div class="tbl"><table>
   <thead><tr><th>요구</th><th>구현</th></tr></thead>
@@ -2236,7 +2313,7 @@ m_swapChain-&gt;Present(m_vsync ? 1 : 0, flags);
 
 <span class="cm">// Resize — 생성 때와 같은 플래그</span>
 m_swapChain-&gt;ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, m_swapChainFlags);</code></pre>
-<p>이 기기는 tearing을 지원했고(로그 "tearing 지원", 패널 "(tearing OK)"), VSync를 끈 상태에서 약 2,000 FPS가 나옵니다. 3단계의 리사이즈 순서(언바인드 → 백버퍼·깊이 텍스처 파괴 → <code>ResizeBuffers</code> → 재생성)는 flip 모델에서도 그대로 통과했습니다. 6회 반복과 최소화/복원에서 Debug Layer 메시지는 0건입니다.</p>
+<p>이 기기는 tearing을 지원했고 — 로그에 "tearing 지원", 패널에 "(tearing OK)" — VSync를 끈 상태에서 약 2,000 FPS가 나옵니다. 3단계의 리사이즈 순서(언바인드 → 백버퍼·깊이 텍스처 파괴 → <code>ResizeBuffers</code> → 재생성)는 flip 모델에서도 그대로 통과했습니다. 6회 반복과 최소화/복원에서 Debug Layer 메시지는 0건입니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <p>위 스니펫의 "Device.cpp"는 7단계부터 <code>RHI/D3D11/D3D11Device.cpp</code>의 <code>D3D11Device::InitDirect3D</code> / <code>EndFrame</code> / <code>Resize</code>입니다. 플래그 처리(<code>m_tearingSupported</code>, <code>m_swapChainFlags</code>, FLIP_DISCARD, 버퍼 2, <code>DXGI_MWA_NO_ALT_ENTER</code>)는 그대로입니다. 8단계 D3D12 백엔드(<code>RHI/D3D12/D3D12Device.cpp</code>)도 같은 방식으로 tearing을 확인하고 <code>m_swapChainFlags</code>를 <code>ResizeBuffers</code>에 넘깁니다.</p>
@@ -2244,7 +2321,8 @@ m_swapChain-&gt;ResizeBuffers(0, w, h, DXGI_FORMAT_UNKNOWN, m_swapChainFlags);</
 
 <h2 id="p5-s4"><span class="num">4.</span>텍스처 로더와 밉맵</h2>
 <h3 id="p5-s4-1">4.1 API 중립 TextureImage</h3>
-<p>로더는 <code>Graphics/TextureLoader</code>에 있고 D3D 헤더를 include하지 않습니다(DirectXTex는 <code>DXGI_FORMAT</code>만 쓰는 독립 라이브러리입니다). 결과물은 <code>TextureDesc</code> + 픽셀 버퍼 + 밉 레벨마다 하나인 <code>TextureSubresource{data, rowPitch}</code> 배열입니다. D3D11에서는 이 배열이 <code>D3D11_SUBRESOURCE_DATA[]</code>로 옮겨져 <code>CreateTexture2D</code>의 초기 데이터가 됩니다 — 서브리소스 하나가 밉 레벨 하나이고, 배열 순서가 밉 순서입니다<sup><a href="#p5-ref-11">11</a></sup>. D3D12에서는 같은 배열이 업로드 힙에 복사되고 <code>CopyTextureRegion</code> + 배리어로 GPU 텍스처에 들어갑니다. 호출 코드(<code>Renderer::GetOrLoadTexture</code>)는 바뀌지 않습니다.</p>
+<p>로더는 <code>Graphics/TextureLoader</code>에 있고 D3D 헤더를 include하지 않습니다(DirectXTex는 <code>DXGI_FORMAT</code>만 쓰는 독립 라이브러리입니다). 결과물은 <code>TextureDesc</code> + 픽셀 버퍼 + 밉 레벨마다 하나인 <code>TextureSubresource{data, rowPitch}</code> 배열입니다.</p>
+<p>D3D11에서는 이 배열이 <code>D3D11_SUBRESOURCE_DATA[]</code>로 옮겨져 <code>CreateTexture2D</code>의 초기 데이터가 됩니다 — 서브리소스 하나가 밉 레벨 하나이고, 배열 순서가 밉 순서입니다<sup><a href="#p5-ref-11">11</a></sup>. D3D12에서는 같은 배열이 업로드 힙에 복사되고 <code>CopyTextureRegion</code> + 배리어로 GPU 텍스처에 들어갑니다. 호출 코드(<code>Renderer::GetOrLoadTexture</code>)는 바뀌지 않습니다.</p>
 <pre><code><span class="cm">// ResourceDesc.h</span>
 <span class="kw">struct</span> TextureSubresource { <span class="kw">const void</span>* data; uint32_t rowPitch; };   <span class="cm">// 밉 레벨마다 하나</span>
 
@@ -2262,15 +2340,15 @@ TextureHandle CreateTexture(<span class="kw">const</span> TextureDesc&amp; desc,
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
-    <li>C++20 전환(2026-09-28)에서 (포인터, 개수) 두 인자가 <code>std::span</code> 하나로 바뀌었습니다: <code>virtual TextureHandle CreateTexture(const TextureDesc&amp; desc, std::span&lt;const TextureSubresource&gt; subresources = {}) = 0;</code>(<code>RHI/Device.h</code>). 호출 측은 <code>std::vector&lt;TextureSubresource&gt;</code>를 그대로 넘깁니다.</li>
+    <li>C++20 전환(2026-09-28)에서 <code>RHI/Device.h</code>의 (포인터, 개수) 두 인자가 <code>std::span</code> 하나로 바뀌었습니다: <code>virtual TextureHandle CreateTexture(const TextureDesc&amp; desc, std::span&lt;const TextureSubresource&gt; subresources = {}) = 0;</code>. 호출 측은 <code>std::vector&lt;TextureSubresource&gt;</code>를 그대로 넘깁니다.</li>
     <li>구현은 <code>D3D11Device::CreateTexture</code>(<code>RHI/D3D11/D3D11Device.cpp</code>)이고, 검사도 <code>subresources.size() &lt; descIn.mipLevels</code>로 바뀌었습니다. 초기 데이터가 밉 수보다 적으면 거부하는 규칙은 같습니다. <code>ResourceDesc.h</code>는 <code>RHI/ResourceDesc.h</code>입니다.</li>
   </ul>
 </div>
 
 <h3 id="p5-s4-2">4.2 밉맵을 CPU에서 만드는 이유</h3>
-<p>밉맵은 텍스처를 절반씩 줄인 피라미드입니다. 각 레벨은 위 레벨의 절반이고 1×1까지 내려가며, 홀수 크기는 내림합니다<sup><a href="#p5-ref-13">13</a></sup>(512 → 10레벨). 샘플러는 화면 픽셀 하나가 텍셀 몇 개를 덮는지 계산해 맞는 레벨을 고릅니다. 먼 바닥처럼 픽셀 하나가 텍셀 수십 개를 덮는 곳에서 밉 없이 최근접 샘플을 하면 프레임마다 다른 텍셀이 뽑혀 반짝이고(shimmer) 모아레가 생깁니다. Williams가 1983년에 "multum in parvo"에서 이름을 따 제안한 기법입니다<sup><a href="#p5-ref-17">17</a></sup>. 그림 3이 같은 바닥을 밉 있음/없음으로 비교한 것입니다.</p>
+<p>밉맵은 텍스처를 절반씩 줄인 피라미드로, Williams가 1983년에 "multum in parvo"에서 이름을 따 제안한 기법입니다<sup><a href="#p5-ref-17">17</a></sup>. 각 레벨은 위 레벨의 절반이고 1×1까지 내려가며, 홀수 크기는 내림합니다<sup><a href="#p5-ref-13">13</a></sup>(512 → 10레벨). 샘플러는 화면 픽셀 하나가 텍셀 몇 개를 덮는지 계산해 맞는 레벨을 고릅니다. 먼 바닥처럼 픽셀 하나가 텍셀 수십 개를 덮는 곳에서 밉 없이 최근접 샘플을 하면 프레임마다 다른 텍셀이 뽑혀 반짝이고(shimmer) 모아레가 생깁니다. 그림 3이 같은 바닥을 밉 있음/없음으로 비교한 것입니다.</p>
 <p>D3D11에는 <code>ID3D11DeviceContext::GenerateMips</code>가 있지만 리소스를 <code>RENDER_TARGET | SHADER_RESOURCE</code> + <code>MISC_GENERATE_MIPS</code>로 만들어야 하고, 지원 포맷이 아니면 조용히 실패합니다<sup><a href="#p5-ref-12">12</a></sup>. D3D12에는 이 함수가 아예 없어 컴퓨트 셰이더를 직접 써야 합니다. 그래서 백엔드에 중립적인 방법은 <strong>CPU(또는 오프라인)</strong>에서 밉을 만들어 초기 데이터로 올리는 것입니다. DirectXTex의 <code>GenerateMipMaps</code>가 그 일을 합니다<sup><a href="#p5-ref-15">15</a></sup>.</p>
-<p>한 가지 더: sRGB 텍스처의 밉은 <strong>선형 공간에서 평균</strong> 내야 합니다. 인코딩된 값끼리 평균을 내면 밉이 어두워집니다. 체커의 230과 40을 절반씩 섞으면 선형 평균은 sRGB로 약 170이지만 인코딩 값 평균은 135입니다. 멀리 갈수록 바닥이 어두워지는 흔한 버그입니다. DirectXTex는 <code>TEX_FILTER_SRGB</code>(= <code>SRGB_IN | SRGB_OUT</code>) 플래그로 "풀어서 평균 내고 다시 인코딩"을 해 줍니다<sup><a href="#p5-ref-14">14</a></sup>.</p>
+<p>한 가지 더: sRGB 텍스처의 밉은 <strong>선형 공간에서 평균</strong> 내야 합니다. 인코딩된 값끼리 평균을 내면 밉이 어두워집니다. 체커의 230과 40을 절반씩 섞으면 선형 평균은 sRGB로 약 170이지만 인코딩 값 평균은 135입니다. 이것이 멀리 갈수록 바닥이 어두워지는 흔한 버그입니다. DirectXTex는 <code>TEX_FILTER_SRGB</code>(= <code>SRGB_IN | SRGB_OUT</code>) 플래그로 "풀어서 평균 내고 다시 인코딩"을 해 줍니다<sup><a href="#p5-ref-14">14</a></sup>.</p>
 <pre><code><span class="cm">// TextureLoader.cpp — FinishImage 발췌</span>
 <span class="kw">const</span> DirectX::TEX_FILTER_FLAGS filter = srgb ? DirectX::TEX_FILTER_SRGB : DirectX::TEX_FILTER_DEFAULT;
 DirectX::GenerateMipMaps(current-&gt;GetImages(), current-&gt;GetImageCount(), current-&gt;GetMetadata(), filter, 0, mipped);
@@ -2279,7 +2357,8 @@ DirectX::GenerateMipMaps(current-&gt;GetImages(), current-&gt;GetImageCount(), c
 <h3 id="p5-s4-3">4.3 라벨과 변환 — DirectXTex 함정</h3>
 <p>첫 실행에서 회색 카드가 128이 아니라 <strong>188</strong>로 읽혔습니다. 188은 0.502를 sRGB로 인코딩한 값(0.735 × 255)입니다. 즉 텍스처에 128이 아니라 188이 들어가 있었고, 어딘가에서 128을 "선형 0.502"로 오해해 인코딩한 것입니다.</p>
 <p>범인은 <code>DirectXTex::Convert</code>입니다<sup><a href="#p5-ref-16">16</a></sup>. 로더는 WIC가 준 <code>R8G8B8A8_UNORM</code>을 <code>R8G8B8A8_UNORM_SRGB</code>로 "변환"했는데, DirectXTex는 대상이 <code>*_SRGB</code> 포맷이면 <code>TEX_FILTER_SRGB_OUT</code>을 <strong>암묵적으로 적용</strong>해 입력을 선형으로 간주하고 인코딩합니다<sup><a href="#p5-ref-14">14</a></sup>. 라이브러리 관점에서는 일관된 동작이지만, 우리 바이트는 이미 인코딩된 값이었습니다.</p>
-<p>본질은 이것입니다: <strong><code>*_SRGB</code>는 변환이 아니라 라벨입니다.</strong> 바이트는 그대로 두고 "샘플할 때 풀어라"라고 표시만 해야 합니다. 그래서 로더는 색공간 변환이 없는 <code>UNORM → UNORM</code> 변환만 하고, 라벨은 <code>desc.format</code>에만 붙입니다. 반대 방향의 함정도 막았습니다. DDS 파일이 이미 <code>*_SRGB</code> 포맷이면 <code>Convert</code>가 이번엔 <em>디코딩</em>을 하므로, <code>ScratchImage::OverrideFormat</code>으로 라벨을 먼저 떼어 냅니다(픽셀은 건드리지 않고 포맷 필드만 바꾸는 함수입니다).</p>
+<p>본질은 이것입니다: <strong><code>*_SRGB</code>는 변환이 아니라 라벨입니다.</strong> 바이트는 그대로 두고 "샘플할 때 풀어라"라고 표시만 해야 합니다. 그래서 로더는 색공간을 바꾸지 않는 <code>UNORM → UNORM</code> 변환만 하고, 라벨은 <code>desc.format</code>에만 붙입니다.</p>
+<p>반대 방향의 함정도 막았습니다. DDS 파일이 이미 <code>*_SRGB</code> 포맷이면 <code>Convert</code>가 이번엔 <em>디코딩</em>을 하므로, <code>ScratchImage::OverrideFormat</code>으로 라벨을 먼저 떼어 냅니다(픽셀은 건드리지 않고 포맷 필드만 바꾸는 함수입니다).</p>
 <pre><code><span class="cm">// TextureLoader.cpp — FinishImage</span>
 <span class="kw">if</span> (DirectX::IsSRGB(base.GetMetadata().format))
     base.OverrideFormat(DirectX::MakeLinear(base.GetMetadata().format));   <span class="cm">// 라벨만 제거</span>
@@ -2314,7 +2393,7 @@ DirectX::GenerateMipMaps(current-&gt;GetImages(), current-&gt;GetImageCount(), c
   <thead><tr><th>프리미티브</th><th>u</th><th>v</th><th>비고</th></tr></thead>
   <tbody>
     <tr><td>구</td><td>θ / 2π (경도)</td><td>φ / π (위도, 북극 0)</td><td>링마다 sliceCount+1 정점 — 마지막이 첫 정점의 복제라 u=1 이음새가 생김. 극점은 u=0.5</td></tr>
-    <tr><td>큐브</td><td>면마다 0→1</td><td>면마다 0→1</td><td>면의 정점 순서가 (0,1)(0,0)(1,0)(1,1)이 되게 시계 방향. 여섯 면 모두 텍스처가 "바로 선" 방향</td></tr>
+    <tr><td>큐브</td><td>면마다 0→1</td><td>면마다 0→1</td><td>면의 정점 순서를 (0,1)(0,0)(1,0)(1,1)이 되게 시계 방향으로 배치. 여섯 면 모두 텍스처가 "바로 선" 방향</td></tr>
     <tr><td>평면</td><td>x 방향 0→1</td><td>뒤(+z)에서 앞(−z)으로 0→1</td><td>재질 uvScale로 타일링</td></tr>
     <tr><td>실린더 옆면</td><td>둘레 0→1</td><td>위 0, 아래 1</td><td>옆면도 이음새 정점 복제</td></tr>
     <tr><td>실린더 뚜껑</td><td colspan="2">원판을 위에서 본 평면 투영 (0.5 + 0.5·cos, 0.5 − 0.5·sin)</td><td>중심 (0.5, 0.5)</td></tr>
@@ -2343,12 +2422,18 @@ DirectX::GenerateMipMaps(current-&gt;GetImages(), current-&gt;GetImageCount(), c
     gpuMaterial-&gt;boundTexture = texture;
     gpuMaterial-&gt;boundSampler = sampler;
 }</code></pre>
-<p>재질은 텍스처를 핸들이 아니라 <strong>이름</strong>으로 가리킵니다. <code>Scene</code>은 <code>Device</code>를 모르므로 파일을 열 수 없고, Renderer의 캐시(이름 + "|srgb"/"|linear" → <code>TextureHandle</code>)가 이름을 핸들로 바꿉니다. 이름 규칙은 세 가지입니다: <code>Assets/Textures/</code> 기준 파일 이름("uv_checker.png"), <code>builtin:white</code> / <code>builtin:checker</code> / <code>builtin:gray128</code>(절차적), 빈 문자열(텍스처 없음 → 1×1 흰색, <code>baseColor</code>만 남음). 로드에 실패하면 경고를 남기고 흰색으로 대체하므로 화면이 깨지지 않습니다. 에셋은 vcxproj의 <code>CopyAssets</code> 타깃이 exe 옆 <code>Assets\</code>로 복사하고 <code>Paths::GetAssetPath</code>가 찾습니다(없으면 소스 트리 폴백).</p>
+<p>재질은 텍스처를 핸들이 아니라 <strong>이름</strong>으로 가리킵니다. <code>Scene</code>은 <code>Device</code>를 모르므로 파일을 열 수 없고, Renderer의 캐시(이름 + "|srgb"/"|linear" → <code>TextureHandle</code>)가 이름을 핸들로 바꿉니다. 이름 규칙은 세 가지입니다.</p>
+<ul>
+  <li><code>Assets/Textures/</code> 기준 파일 이름("uv_checker.png")</li>
+  <li><code>builtin:white</code> / <code>builtin:checker</code> / <code>builtin:gray128</code>(절차적)</li>
+  <li>빈 문자열(텍스처 없음 → 1×1 흰색, <code>baseColor</code>만 남음)</li>
+</ul>
+<p>로드에 실패하면 경고를 남기고 흰색으로 대체하므로 화면이 깨지지 않습니다. 에셋은 vcxproj의 <code>CopyAssets</code> 타깃이 exe 옆 <code>Assets\</code>로 복사하고 <code>Paths::GetAssetPath</code>가 찾습니다(없으면 소스 트리 폴백).</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
     <li><b>샘플러는 지금 <code>bindings[3]</code>입니다.</b> 6단계에서 재질 레이아웃에 노멀 맵 t1이 b3·t0과 s0 사이에 들어가, 슬롯 순서가 b3 상수(<code>bindings[0]</code>), t0 알베도(<code>[1]</code>), t1 노멀(<code>[2]</code>), s0 샘플러(<code>[3]</code>)가 되었습니다. 위 스니펫의 <code>bindings[2].sampler</code>는 5단계 당시의 배치입니다. 지금 코드는 지정 초기화로 <code>.bindings = { { .buffer = … }, { .texture = albedo }, { .texture = normal }, { .sampler = sampler } }</code>라고 씁니다.</li>
-    <li>필드 <code>boundTexture</code>는 <code>boundAlbedo</code>·<code>boundNormal</code> 둘로 나뉘었고, 셋 재생성 조건도 셋 중 하나(알베도·노멀·샘플러)가 바뀔 때입니다. 시그니처는 9단계부터(씬에 들어 있는 모델 이미지를 이름으로 찾기 위해) <code>GetOrCreateGpuMaterial(const Material&amp;, const Scene* scene)</code>, <code>GetOrLoadTexture(const std::string&amp; name, bool srgb, const Scene* scene)</code>입니다(<code>Graphics/Renderer.h</code>).</li>
+    <li>필드 <code>boundTexture</code>는 <code>boundAlbedo</code>·<code>boundNormal</code> 둘로 나뉘었고, 셋 재생성 조건도 셋 중 하나(알베도·노멀·샘플러)가 바뀔 때입니다. <code>Graphics/Renderer.h</code>의 시그니처는 씬에 들어 있는 모델 이미지를 이름으로 찾기 위해 9단계부터 <code>GetOrCreateGpuMaterial(const Material&amp;, const Scene* scene)</code>, <code>GetOrLoadTexture(const std::string&amp; name, bool srgb, const Scene* scene)</code>로 바뀌었습니다.</li>
     <li>텍스처 이름 규칙에 6단계 <code>builtin:flatnormal</code>(노멀 맵 없음 → 평평한 노멀)과 11-B단계 <code>asset:&lt;Assets 기준 상대 경로&gt;</code>가 더해졌습니다(<code>Scene/Material.h</code> 머리 주석). 빈 이름이 <code>m_whiteTexture</code>를 돌려주는 규칙은 그대로입니다.</li>
   </ul>
 </div>
@@ -2466,7 +2551,8 @@ DirectX::GenerateMipMaps(current-&gt;GetImages(), current-&gt;GetImageCount(), c
 
 <div class="callout">
   <div class="t">한 줄 요약</div>
-  <p>프레임은 <code>BeginFrame → [ShadowPass → MainPass → UIPass] → EndFrame(Present)</code>로 고정됐습니다. 패스마다 <code>RenderPassDesc</code>(타깃 + Load/Store + 뷰포트)를 <code>CommandList::BeginRenderPass</code>에 넘기고, D3D11은 그것을 <code>OMSetRenderTargets + Clear + RSSetViewports</code>로 풉니다. 그림자 맵에는 패스 앞뒤로 <code>Barrier(DepthWrite ↔ ShaderResource)</code>가 붙습니다. D3D11에서는 상태 추적만 하고, D3D12에서는 그 자리에 실제 <code>ResourceBarrier</code>가 들어갑니다. 같은 텍스처가 SRV에 남아 있으면 D3D11이 경고와 함께 강제로 풀어 버리므로, CommandList가 SRV 슬롯을 추적해 타깃으로 잡기 전에 먼저 풉니다 — 이 세션의 Debug Layer 경고는 0건입니다.</p>
+  <p>프레임은 <code>BeginFrame → [ShadowPass → MainPass → UIPass] → EndFrame(Present)</code>로 고정됐습니다. 패스마다 <code>RenderPassDesc</code>(타깃 + Load/Store + 뷰포트)를 <code>CommandList::BeginRenderPass</code>에 넘기고, D3D11은 그것을 <code>OMSetRenderTargets + Clear + RSSetViewports</code>로 풉니다.</p>
+<p>그림자 맵에는 패스 앞뒤로 <code>Barrier(DepthWrite ↔ ShaderResource)</code>가 붙습니다. D3D11에서는 상태 추적만 하고, D3D12에서는 그 자리에 실제 <code>ResourceBarrier</code>가 들어갑니다. 같은 텍스처가 SRV에 남아 있으면 D3D11이 경고와 함께 강제로 풀어 버리므로, CommandList가 SRV 슬롯을 추적해 타깃으로 잡기 전에 먼저 풉니다 — 이 세션의 Debug Layer 경고는 0건입니다.</p>
 </div>
 
 <h2 id="p6-s1"><span class="num">1.</span>요약</h2>
@@ -2474,7 +2560,7 @@ DirectX::GenerateMipMaps(current-&gt;GetImages(), current-&gt;GetImageCount(), c
   <thead><tr><th>항목</th><th>5단계까지</th><th>6단계</th></tr></thead>
   <tbody>
     <tr><td>타깃 바인딩·클리어</td><td><code>Device::BeginFrame</code>이 백버퍼+깊이를 걸고 클리어, <code>BeginUIPass</code>가 UNORM 뷰로 교체</td><td><code>RenderPassDesc</code> → <code>CommandList::BeginRenderPass/EndRenderPass</code>. Device는 프레임 인덱스와 Present만</td></tr>
-    <tr><td>바인딩·드로우</td><td><code>Device::BindPipeline / SetResourceSet / BindVertexBuffer / BindIndexBuffer / DrawIndexed</code></td><td>전부 <code>CommandList</code>로. Device에서 삭제. Renderer는 <code>GetCommandList()</code>로 받는다</td></tr>
+    <tr><td>바인딩·드로우</td><td><code>Device::BindPipeline / SetResourceSet / BindVertexBuffer / BindIndexBuffer / DrawIndexed</code></td><td>전부 <code>CommandList</code>로. Device에서 삭제. Renderer는 <code>GetCommandList()</code>로 받음</td></tr>
     <tr><td>상태 전이</td><td>없음 (D3D11이 알아서)</td><td><code>Barrier(texture, before, after)</code>. D3D11: 텍스처의 <code>state</code> 추적 + Debug 검증. 프레임당 4회</td></tr>
     <tr><td>렌더 타깃 텍스처</td><td>백버퍼·깊이만</td><td>그림자 맵 2048² <code>D32_FLOAT</code>, <code>DepthStencil | ShaderResource</code> → TYPELESS 리소스 + 포맷별 뷰</td></tr>
     <tr><td>PSO</td><td>VS+PS 필수</td><td>PS 없는 깊이 전용 PSO 허용 (<code>rtvCount 0</code>, <code>dsvFormat D32</code>, 깊이 바이어스)</td></tr>
@@ -2489,13 +2575,13 @@ DirectX::GenerateMipMaps(current-&gt;GetImages(), current-&gt;GetImageCount(), c
 <div class="applied"><div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
     <li>b0 PerFrame 은 이 단계의 288B 에서 11단계 디버그 뷰가 <code>debugParams</code>(float4)를 더해 <b>304B</b>가 됐습니다. <code>Graphics/ShaderConstants.h</code>의 <code>static_assert(sizeof(PerFrameConstants) == 304)</code>와 <code>offsetof(PerFrameConstants, debugParams) == 288</code>이 지금의 기준입니다 (<a href="#p11-s6">11단계 §6</a>). 정점 64B 는 그대로입니다.</li>
-    <li>프레임의 패스는 <code>Shadow → Main → UI</code>에 11-C단계의 <code>PreviewPass</code>(에디터에서 카메라 오브젝트를 선택했을 때만)가 Main 뒤에 붙습니다. 배리어 4회는 메인 패스가 백버퍼에 직접 그릴 때(<code>IsOffscreen()</code>이 false)의 수이고, 11단계 에디터 씬 뷰처럼 오프스크린이면 그림자 맵 2 + <code>m_sceneColor</code> 2 + 백버퍼 2 = 6회, 프리뷰가 있으면 <code>m_previewColor</code> 2회가 더해집니다. 자세한 코드는 2.3절 상자에 적었습니다.</li>
+    <li>프레임의 패스는 <code>Shadow → Main → UI</code>에 11-C단계의 <code>PreviewPass</code>(에디터에서 카메라 오브젝트를 선택했을 때만)가 Main 뒤에 붙습니다. 배리어 4회는 메인 패스가 백버퍼에 직접 그릴 때(<code>IsOffscreen()</code>이 false)의 수이고, 11단계 에디터 씬 뷰처럼 오프스크린이면 그림자 맵 2 + <code>m_sceneColor</code> 2 + 백버퍼 2 = 6회, 프리뷰가 있으면 <code>m_previewColor</code> 2회가 더해집니다. 자세한 내용은 2.3절 상자에 적었습니다.</li>
   </ul>
 </div>
 <h2 id="p6-s2"><span class="num">2.</span>RenderPass: 타깃과 Load/Store</h2>
 <h3 id="p6-s2-1">2.1 왜 "패스"라는 단위가 필요한가</h3>
 <p>D3D11에서 렌더 타깃은 그냥 상태입니다. <code>OMSetRenderTargets</code>를 부르면 그때부터 그곳에 그려지고, 클리어는 별개의 명령이며, 이전 내용을 유지하려면 클리어를 부르지 않으면 그만입니다. 이 자유로움이 문제가 되는 곳은 두 군데입니다. 하나는 타일 기반 GPU(모바일, 그리고 최근 데스크톱의 일부)로, 타일 메모리에 올릴 때 이전 내용을 읽어 와야 하는지(Load), 끝난 뒤 메인 메모리에 써야 하는지(Store)를 미리 알면 대역폭을 크게 아낍니다. 다른 하나는 D3D12/Vulkan/Metal 같은 명시적 API로, 타깃이 "언제 쓰이기 시작해 언제 끝나는지"를 드라이버가 아니라 애플리케이션이 선언합니다.</p>
-<p>Vulkan은 이것을 <code>VkAttachmentLoadOp</code>(LOAD / CLEAR / DONT_CARE)와 <code>VkAttachmentStoreOp</code>로 정의했고<sup><a href="#p6-ref-11">11</a></sup>, D3D12는 Windows 10 1809에서 <code>ID3D12GraphicsCommandList4::BeginRenderPass</code>를 추가해 같은 개념을 <code>D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE</code>(DISCARD / PRESERVE / CLEAR / NO_ACCESS)과 <code>ENDING_ACCESS_TYPE</code>(DISCARD / PRESERVE / RESOLVE / NO_ACCESS)으로 표현합니다<sup><a href="#p6-ref-1">1</a>,<a href="#p6-ref-12">12</a></sup>. D3D12 문서는 렌더 패스 안에서 "쓴 것을 같은 패스에서 읽을 수 없다"는 제약과 함께, 현재 바인딩된 타깃에 대한 배리어를 패스 안에 넣으면 안 된다고 명시합니다<sup><a href="#p6-ref-1">1</a></sup>. 우리 <code>RenderPassDesc</code>는 이 둘의 교집합입니다.</p>
+<p>Vulkan은 이것을 <code>VkAttachmentLoadOp</code>(LOAD / CLEAR / DONT_CARE)와 <code>VkAttachmentStoreOp</code>로 정의했습니다<sup><a href="#p6-ref-11">11</a></sup>. D3D12는 Windows 10 1809에서 <code>ID3D12GraphicsCommandList4::BeginRenderPass</code>를 추가해 같은 개념을 <code>D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE</code>(DISCARD / PRESERVE / CLEAR / NO_ACCESS)과 <code>ENDING_ACCESS_TYPE</code>(DISCARD / PRESERVE / RESOLVE / NO_ACCESS)으로 표현합니다<sup><a href="#p6-ref-1">1</a>,<a href="#p6-ref-12">12</a></sup>. D3D12 문서는 렌더 패스 안에서 "쓴 것을 같은 패스에서 읽을 수 없다"는 제약과 함께, 현재 바인딩된 타깃에 대한 배리어를 패스 안에 넣으면 안 된다고 명시합니다<sup><a href="#p6-ref-1">1</a></sup>. 우리 <code>RenderPassDesc</code>는 Vulkan과 D3D12 두 표현의 교집합입니다.</p>
 <pre><code><span class="cm">// Graphics/RenderPassTypes.h</span>
 <span class="kw">enum class</span> LoadOp : uint8_t { Load, Clear, DontCare };
 <span class="kw">enum class</span> StoreOp : uint8_t { Store, DontCare };
@@ -2514,12 +2600,20 @@ DirectX::GenerateMipMaps(current-&gt;GetImages(), current-&gt;GetImageCount(), c
 };</code></pre>
 <div class="applied"><div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
-    <li>7단계 RHI 추출 때 파일이 <code>Graphics/RenderPassTypes.h</code>에서 <code>RHI/RenderPassTypes.h</code>로 옮겨졌습니다. <code>LoadOp</code>·<code>StoreOp</code>·<code>ColorAttachment</code>·<code>DepthAttachment</code>·<code>Viewport</code>·<code>RenderPassDesc</code>의 필드와 순서, <code>ResourceState</code>의 일곱 값은 위 스니펫과 같습니다. 필드마다 기본값(<code>load = LoadOp::Clear</code>, <code>clearDepth = 1.0f</code> 등)이 붙어 있어 지금은 지정 초기화로 씁니다.</li>
+    <li>7단계 RHI 추출 때 파일이 <code>Graphics/RenderPassTypes.h</code>에서 <code>RHI/RenderPassTypes.h</code>로 옮겨졌습니다. <code>LoadOp</code>·<code>StoreOp</code>·<code>ColorAttachment</code>·<code>DepthAttachment</code>·<code>Viewport</code>·<code>RenderPassDesc</code>의 필드와 순서는 위 스니펫과 같고, <code>ResourceState</code>의 일곱 값은 3절에 나열한 값과 같습니다. 필드마다 기본값(<code>load = LoadOp::Clear</code>, <code>clearDepth = 1.0f</code> 등)이 붙어 있어 지금은 지정 초기화로 씁니다.</li>
   </ul>
 </div>
 
 <h3 id="p6-s2-2">2.2 D3D11 구현과 SRV 충돌</h3>
-<p><code>CommandList::BeginRenderPass</code>는 다섯 단계로 이뤄집니다. (1) attachment 텍스처가 SRV 슬롯에 남아 있으면 먼저 푼다, (2) RTV/DSV를 모으고 뷰포트 기본 크기를 첫 attachment에서 얻는다, (3) <code>OMSetRenderTargets</code>, (4) <code>LoadOp::Clear</code>인 것만 <code>Clear*View</code>, (5) <code>RSSetViewports</code>. <code>EndRenderPass</code>는 <code>OMSetRenderTargets(0, nullptr, nullptr)</code>로 타깃을 풉니다 — 문서가 명시하듯 이 호출은 바인딩된 모든 타깃을 해제합니다<sup><a href="#p6-ref-6">6</a></sup>. Store op는 D3D11에서 할 일이 없습니다.</p>
+<p><code>CommandList::BeginRenderPass</code>는 다섯 단계로 이뤄집니다.</p>
+<ol>
+  <li>attachment 텍스처가 SRV 슬롯에 남아 있으면 먼저 풉니다.</li>
+  <li>RTV/DSV를 모으고 뷰포트 기본 크기를 첫 attachment에서 얻습니다.</li>
+  <li><code>OMSetRenderTargets</code>를 호출합니다.</li>
+  <li><code>LoadOp::Clear</code>인 것만 <code>Clear*View</code>를 호출합니다.</li>
+  <li><code>RSSetViewports</code>를 호출합니다.</li>
+</ol>
+<p><code>EndRenderPass</code>는 <code>OMSetRenderTargets(0, nullptr, nullptr)</code>로 타깃을 풉니다 — 문서가 명시하듯 이 호출은 바인딩된 모든 타깃을 해제합니다<sup><a href="#p6-ref-6">6</a></sup>. Store op는 D3D11에서 할 일이 없습니다.</p>
 <p>(1)이 이 단계의 핵심 함정입니다. 같은 리소스가 SRV(읽기)와 RTV/DSV(쓰기)에 동시에 바인딩되면 D3D11은 읽기 쪽을 강제로 NULL로 만들고 경고를 냅니다<sup><a href="#p6-ref-6">6</a></sup>. 그림자 맵이 정확히 이 경우입니다: 메인 패스에서 t8로 읽고, 다음 프레임 그림자 패스에서 DSV로 씁니다. 원문 로드맵도 이 점을 지적했습니다. 해결책은 CommandList가 <code>SetResourceSet</code>에서 슬롯마다 어떤 텍스처 핸들을 넣었는지 기억하고(<code>m_psSrv[16]</code>, <code>m_vsSrv[16]</code>), <code>BeginRenderPass</code>가 attachment와 같은 핸들이 있는 슬롯을 NULL로 바꾸는 것입니다. 우리가 먼저 풀면 경고가 나지 않고, 추적도 정확해집니다.</p>
 <pre><code><span class="cm">// Graphics/D3D11/CommandList.cpp</span>
 <span class="kw">void</span> CommandList::UnbindShaderResourcesOf(TextureHandle texture)
@@ -2586,11 +2680,12 @@ cmd.EndRenderPass();</code></pre>
     <tr><td><code>CopyBuffer(dst, src)</code></td><td>CopyResource</td><td>CopyResource + 상태 전이</td></tr>
   </tbody>
 </table></div>
-<p>Barrier를 지금 넣는 이유는 원문 로드맵의 말 그대로입니다: D3D12로 갈 때 "어디에 배리어가 필요한지"가 이미 코드에 적혀 있게 됩니다. D3D12는 리소스별 상태 관리를 드라이버에서 애플리케이션으로 옮겼고, 연속된 배리어의 before/after가 맞지 않으면 Debug Layer가 잡습니다<sup><a href="#p6-ref-2">2</a></sup>. 그래서 D3D11 백엔드도 <code>D3D11Texture::state</code>를 두고 호출 코드가 적은 <code>before</code>와 비교해 Debug에서 경고합니다 — D3D12에서 에러가 될 자리를 미리 잡는 것입니다. 상태 열거는 <code>D3D12_RESOURCE_STATES</code>의 부분집합(Common, RenderTarget, DepthWrite, ShaderResource, CopySource, CopyDest, Present)입니다<sup><a href="#p6-ref-13">13</a></sup>. 스왑체인 버퍼는 D3D12 관례대로 <code>Present</code>로 시작하고, 프레임마다 <code>Present → RenderTarget → Present</code>를 오갑니다. 이 세션의 배리어 4회는 그림자 맵 2회, 백버퍼 2회입니다.</p>
+<p>Barrier를 지금 넣는 이유는 원문 로드맵의 말 그대로입니다: D3D12로 갈 때 "어디에 배리어가 필요한지"가 이미 코드에 적혀 있게 됩니다. D3D12는 리소스별 상태 관리를 드라이버에서 애플리케이션으로 옮겼고, 연속된 배리어의 before/after가 맞지 않으면 Debug Layer가 잡습니다<sup><a href="#p6-ref-2">2</a></sup>. 그래서 D3D11 백엔드도 <code>D3D11Texture::state</code>를 두고 호출 코드가 적은 <code>before</code>와 비교해 Debug에서 경고합니다 — D3D12에서 에러가 될 자리를 미리 잡는 것입니다.</p>
+<p>상태 열거는 <code>D3D12_RESOURCE_STATES</code>의 부분집합(Common, RenderTarget, DepthWrite, ShaderResource, CopySource, CopyDest, Present)입니다<sup><a href="#p6-ref-13">13</a></sup>. 스왑체인 버퍼는 D3D12 관례대로 <code>Present</code>로 시작하고, 프레임마다 <code>Present → RenderTarget → Present</code>를 오갑니다. 이 세션의 배리어 4회는 그림자 맵 2회, 백버퍼 2회입니다.</p>
 
 <h2 id="p6-s4"><span class="num">4.</span>그림자 매핑</h2>
 <h3 id="p6-s4-1">4.1 두 패스 알고리즘</h3>
-<p>Williams가 1978년에 제안한 방법<sup><a href="#p6-ref-10">10</a></sup>은 두 패스로 이뤄집니다. 첫 패스는 광원 시점에서 씬을 그려 깊이만 남깁니다(그림자 맵). 둘째 패스는 각 픽셀의 월드 위치를 같은 광원 행렬로 변환해, 그 위치의 깊이가 그림자 맵에 기록된 깊이보다 멀면 "광원과 그 픽셀 사이에 무언가 있다" = 그림자로 판정합니다<sup><a href="#p6-ref-3">3</a></sup>. 정점 셰이더가 위치를 두 번 변환하는 것이 특징입니다.</p>
+<p>Williams가 1978년에 제안한 방법<sup><a href="#p6-ref-10">10</a></sup>은 두 패스로 이뤄집니다. 첫 패스는 광원 시점에서 씬을 그려 깊이만 남깁니다(그림자 맵). 둘째 패스는 각 픽셀의 월드 위치를 같은 광원 행렬로 변환해, 그 위치의 깊이가 그림자 맵에 기록된 깊이보다 멀면 "광원과 그 픽셀 사이에 무언가 있다"고 보아 그림자로 판정합니다<sup><a href="#p6-ref-3">3</a></sup>. 정점 셰이더가 위치를 두 번 변환하는 것이 특징입니다.</p>
 <pre><code><span class="cm">// BasicVertexShader.hlsl</span>
 vsOutput.position = mul(worldPosition, viewProj);           <span class="cm">// 카메라</span>
 vsOutput.shadowPosition = mul(worldPosition, lightViewProj); <span class="cm">// 광원 (PS 가 UV 로 바꾼다)</span>
@@ -2604,7 +2699,8 @@ vsOutput.shadowPosition = mul(worldPosition, lightViewProj); <span class="cm">//
 <p>그림자 VS는 POSITION만 읽지만 입력 레이아웃은 메인 패스의 64B VERTEX를 그대로 씁니다. <code>CreateInputLayout</code>은 VS 시그니처를 레이아웃과 대조하는데, 레이아웃에 셰이더가 읽지 않는 원소가 더 있는 것은 허용됩니다<sup><a href="#p6-ref-16">16</a></sup>. 그래서 PSO가 하나 더 늘 뿐(캐시 3개) 정점 버퍼는 공유합니다.</p>
 
 <h3 id="p6-s4-2">4.2 깊이 텍스처를 읽기: TYPELESS</h3>
-<p>깊이 버퍼를 셰이더에서 읽으려면 같은 비트를 두 방식으로 해석해야 합니다: DSV는 <code>D32_FLOAT</code>로, SRV는 <code>R32_FLOAT</code>로. D3D에서는 리소스를 <code>R32_TYPELESS</code>로 만들고 뷰마다 완전한 포맷을 지정하는 방식으로 이를 허용합니다<sup><a href="#p6-ref-14">14</a></sup>. D3D12도 정확히 같은 규칙입니다. <code>Device::CreateTexture</code>는 <code>DepthStencil | ShaderResource</code> 조합을 보면 리소스를 TYPELESS로 만들고 <code>D3D11Texture::typeless</code>를 true로 설정하며, <code>GetDSV/GetSRV</code>가 명시적 뷰 포맷을 씁니다. 호출 코드(Renderer)는 <code>Format::D32_FLOAT</code>와 bind 플래그만 적습니다.</p>
+<p>깊이 버퍼를 셰이더에서 읽으려면 같은 비트를 DSV는 <code>D32_FLOAT</code>로, SRV는 <code>R32_FLOAT</code>로 해석해야 합니다. D3D에서는 리소스를 <code>R32_TYPELESS</code>로 만들고 뷰마다 완전한 포맷을 지정하는 방식으로 이를 허용합니다<sup><a href="#p6-ref-14">14</a></sup>. D3D12도 정확히 같은 규칙입니다.</p>
+<p><code>Device::CreateTexture</code>는 <code>DepthStencil | ShaderResource</code> 조합을 보면 리소스를 TYPELESS로 만들고 <code>D3D11Texture::typeless</code>를 true로 설정하며, <code>GetDSV/GetSRV</code>가 명시적 뷰 포맷을 씁니다. 호출 코드(Renderer)는 <code>Format::D32_FLOAT</code>와 bind 플래그만 적습니다.</p>
 <pre><code><span class="cm">// Graphics/D3D11/D3D11Resources.h</span>
 <span class="kw">namespace</span> D3D11DepthFormat
 {
@@ -2620,7 +2716,8 @@ vsOutput.shadowPosition = mul(worldPosition, lightViewProj); <span class="cm">//
 
 <h3 id="p6-s4-3">4.3 깊이 전용 PSO와 바이어스</h3>
 <p>그림자 패스는 색을 쓰지 않으므로 픽셀 셰이더가 없습니다. <code>PSSetShader(nullptr)</code>는 그 스테이지를 끄는 정식 방법이고<sup><a href="#p6-ref-15">15</a></sup>, D3D12 PSO는 PS 바이트코드를 비워 두면 됩니다. <code>PipelineState::Create</code>가 빈 <code>ps</code> 핸들을 허용하게 바꿨고, Desc는 <code>rtvCount = 0</code>, <code>dsvFormat = D32_FLOAT</code>입니다.</p>
-<p>가장 흔한 그림자 아티팩트 두 가지는 <em>shadow acne</em>(표면이 자기 자신에게 그림자를 드리워 생기는 모아레)와 <em>Peter Panning</em>(바이어스가 커서 그림자가 물체에서 떨어지는 것)입니다<sup><a href="#p6-ref-3">3</a></sup>. acne는 그림자 맵 텍셀 하나가 깊이 하나로 양자화되는데 수신 픽셀은 그 위를 연속으로 지나가기 때문에 생깁니다. 대응은 두 겹입니다. 래스터라이저의 <code>DepthBias</code>·<code>SlopeScaledDepthBias</code>가 그림자 맵을 쓸 때 표면을 광원에서 조금 밀어내고, 셰이더가 비교 시 수신자 깊이에서 작은 값을 뺍니다. 부동소수점 깊이 버퍼에서 DepthBias 한 단위는 <code>2^(지수 − 23)</code>이라 z ≈ 0.5에서 약 6e-8입니다<sup><a href="#p6-ref-5">5</a></sup>. 그래서 2000 같은 큰 정수가 정상이고, 기울기 비례 항이 비스듬한 면을 맡으며, <code>DepthBiasClamp</code>가 극단적 각도에서 폭주를 막습니다.</p>
+<p>가장 흔한 그림자 아티팩트 두 가지는 <em>shadow acne</em>(표면이 자기 자신에게 그림자를 드리워 생기는 모아레)와 <em>Peter Panning</em>(바이어스가 커서 그림자가 물체에서 떨어지는 것)입니다<sup><a href="#p6-ref-3">3</a></sup>. acne는 그림자 맵 텍셀 하나가 깊이 하나로 양자화되는데 수신 픽셀은 그 위를 연속으로 지나가기 때문에 생깁니다.</p>
+<p>대응은 두 겹입니다. 래스터라이저의 <code>DepthBias</code>·<code>SlopeScaledDepthBias</code>가 그림자 맵을 쓸 때 표면을 광원에서 조금 밀어내고, 셰이더가 비교 시 수신자 깊이에서 작은 값을 뺍니다. 부동소수점 깊이 버퍼에서 DepthBias 한 단위는 <code>2^(지수 − 23)</code>이라 z ≈ 0.5에서 약 6e-8입니다<sup><a href="#p6-ref-5">5</a></sup>. 그래서 2000 같은 큰 정수가 정상입니다. 한편 비스듬한 면은 SlopeScaledDepthBias가 맡고, 극단적 각도에서의 폭주는 <code>DepthBiasClamp</code>가 막습니다.</p>
 <pre><code><span class="cm">// Renderer.cpp — 그림자 PSO 의 고정 부분</span>
 m_shadowDesc.ps = ShaderHandle{};                    <span class="cm">// 깊이 전용</span>
 m_shadowDesc.rtvCount = 0;
@@ -2631,7 +2728,7 @@ m_shadowDesc.rasterizer.depthBiasClamp = 0.01f;
 <span class="cm">// 셰이더 쪽: shadowParams.y = 0.0015 (ImGui 슬라이더)</span></code></pre>
 
 <h3 id="p6-s4-4">4.4 비교 샘플러와 PCF</h3>
-<p>비교는 셰이더에서 <code>if (depth &gt; stored)</code>로 할 수도 있지만, 하드웨어에는 그것을 대신하고 이웃 텍셀과 보간까지 해 주는 <em>비교 샘플러</em>가 있습니다. <code>D3D11_FILTER_COMPARISON_*</code>에 <code>ComparisonFunc</code>를 주면 <code>SampleCmp</code>가 텍셀마다 비교 결과(0/1)를 만들고 그것을 선형 보간해 돌려줍니다<sup><a href="#p6-ref-4">4</a></sup>. 이것이 2×2 하드웨어 PCF입니다. 우리는 그 위에 3×3 오프셋을 더해 9번 샘플하고 평균 냅니다 — Percentage-Closer Filtering의 가장 단순한 형태입니다<sup><a href="#p6-ref-9">9</a></sup>. <code>SampleCmpLevelZero</code>는 밉 0만 보는 버전이고, 정수 오프셋 인자로 이웃 텍셀을 지정합니다<sup><a href="#p6-ref-4">4</a></sup>.</p>
+<p>비교는 셰이더에서 <code>if (depth &gt; stored)</code>로 할 수도 있지만, 하드웨어에는 그것을 대신하고 이웃 텍셀과 보간까지 해 주는 <em>비교 샘플러</em>가 있습니다. <code>D3D11_FILTER_COMPARISON_*</code>에 <code>ComparisonFunc</code>를 주면 <code>SampleCmp</code>가 텍셀마다 비교 결과(0/1)를 만들고 그것을 선형 보간해 돌려줍니다<sup><a href="#p6-ref-4">4</a></sup>. 이것이 2×2 하드웨어 PCF(Percentage-Closer Filtering)입니다. 우리는 그 위에 3×3 오프셋을 더해 9번 샘플하고 평균 내는 가장 단순한 형태의 PCF를 씁니다<sup><a href="#p6-ref-9">9</a></sup>. <code>SampleCmpLevelZero</code>는 밉 0만 보는 버전이고, 정수 오프셋 인자로 이웃 텍셀을 지정합니다<sup><a href="#p6-ref-4">4</a></sup>.</p>
 <pre><code><span class="cm">// BasicPixelShader.hlsl</span>
 <span class="kw">const float3</span> p = shadowPosition.xyz / shadowPosition.w;
 <span class="kw">const float2</span> uv = <span class="kw">float2</span>(p.x * 0.5f + 0.5f, -p.y * 0.5f + 0.5f);   <span class="cm">// NDC → 텍스처 (v 는 아래로)</span>
@@ -2645,10 +2742,10 @@ lit /= 9.0f;
 <p>샘플러 주소 모드는 Border, 테두리 색 1입니다. 광원 직교 상자 밖으로 나간 픽셀은 "빛을 받음"으로 처리해 맵 가장자리에 그림자 띠가 생기지 않게 합니다. 5단계에서 미뤄 둔 로드맵의 <code>ShadowCompare</code> 샘플러가 바로 이것입니다.</p>
 
 <h3 id="p6-s4-5">4.5 광원 행렬</h3>
-<p>방향광에는 위치가 없으므로 씬 중심에서 빛의 반대 방향으로 물러난 곳에 눈을 두고(<code>LookAtLH</code>), 직교 투영(<code>OrthographicLH</code>)으로 60×60 영역을 봅니다. 빛이 거의 수직이면 up = +Y가 시선과 평행해져 LookAt이 무너지므로 그때는 +Z를 up으로 씁니다. Microsoft의 그림자 기법 문서가 권하는 다음 단계 — 카메라 절두체에 맞춘 타이트한 투영, 텍셀 단위로 반올림한 원점(가장자리 떨림 방지), 캐스케이드 — 는 넣지 않았습니다<sup><a href="#p6-ref-3">3</a></sup>. 씬이 40×40 바닥 하나라 고정 상자로 충분하고, ImGui 슬라이더로 크기와 거리를 바꿀 수 있습니다.</p>
+<p>방향광에는 위치가 없으므로 씬 중심에서 빛의 반대 방향으로 물러난 곳에 눈을 두고(<code>LookAtLH</code>), 직교 투영(<code>OrthographicLH</code>)으로 60×60 영역을 봅니다. 빛이 거의 수직이면 up = +Y가 시선과 평행해져 LookAt이 무너지므로 그때는 +Z를 up으로 씁니다. Microsoft의 그림자 기법 문서가 권하는 다음 단계(카메라 절두체에 맞춘 타이트한 투영, 가장자리 떨림 방지를 위해 텍셀 단위로 반올림한 원점, 캐스케이드)는 넣지 않았습니다<sup><a href="#p6-ref-3">3</a></sup>. 씬이 40×40 바닥 하나라 고정 상자로 충분하고, ImGui 슬라이더로 크기와 거리를 바꿀 수 있습니다.</p>
 
 <h2 id="p6-s5"><span class="num">5.</span>노멀 매핑과 탄젠트</h2>
-<p>노멀 맵은 표면의 미세한 기울기를 텍스처에 저장한 것입니다. 값은 표면 로컬의 <em>탄젠트 공간</em>(T = u가 증가하는 방향, B = v가 증가하는 방향, N = 표면 노멀)에 있고, (0.5, 0.5, 1)이 "평평"입니다. 조명은 월드 공간에서 계산하므로 픽셀마다 TBN 행렬로 월드 공간에 옮깁니다<sup><a href="#p6-ref-8">8</a></sup>. 그러려면 정점에 T가 있어야 하고, B는 <code>cross(N, T)</code>로 만들되 UV가 뒤집힌 면에서는 방향이 반대라 <em>손잡이</em>(±1)를 정점에 함께 저장합니다 — Lengyel이 정리한 방식입니다<sup><a href="#p6-ref-7">7</a></sup>.</p>
+<p>노멀 맵은 표면의 미세한 기울기를 텍스처에 저장한 것입니다. 값은 표면 로컬의 <em>탄젠트 공간</em>(T = u가 증가하는 방향, B = v가 증가하는 방향, N = 표면 노멀)에 있고, (0.5, 0.5, 1)이 평평한 표면을 나타냅니다. 조명은 월드 공간에서 계산하므로 픽셀마다 TBN 행렬로 월드 공간에 옮깁니다<sup><a href="#p6-ref-8">8</a></sup>. 그러려면 정점에 T가 있어야 하고, B는 <code>cross(N, T)</code>로 만듭니다. 다만 UV가 뒤집힌 면에서는 방향이 반대라 <em>손잡이</em>(±1)를 정점에 함께 저장하며, 이는 Lengyel이 정리한 방식입니다<sup><a href="#p6-ref-7">7</a></sup>.</p>
 <pre><code><span class="cm">// Graphics/Mesh.cpp — 프리미티브는 T, B 를 해석적으로 안다</span>
 t = normalize(T − N·dot(N, T));                                   <span class="cm">// Gram-Schmidt</span>
 w = dot(cross(N, t), B) &lt; 0 ? −1 : +1;                             <span class="cm">// 손잡이</span>
@@ -2669,10 +2766,17 @@ tn.xy *= normalStrength;
     <tr><td>실린더 옆면</td><td>(−sin θ, 0, cos θ)</td><td>(Δr cos θ, −h, Δr sin θ) — 원뿔대의 빗면을 따라 아래로</td></tr>
   </tbody>
 </table></div>
-<p>검증용 노멀 맵(<code>bumps_normal.png</code>)은 반구 높이장 8×8 타일에서 <code>n = normalize(−∂h/∂x, −∂h/∂y, 1)</code>로 만들었습니다. 여기서 y는 이미지 행 방향 = v가 증가하는 방향 = B이므로, 정점 쪽 B 정의와 맞습니다. 외부 노멀 맵을 쓸 때는 이 "녹색 채널 방향"(DirectX 관례 = v 아래, OpenGL 관례 = 반대)을 확인해야 하며, 틀리면 요철이 뒤집혀 보입니다.</p>
+<p>검증용 노멀 맵(<code>bumps_normal.png</code>)은 반구 높이장 8×8 타일에서 <code>n = normalize(−∂h/∂x, −∂h/∂y, 1)</code>로 만들었습니다. 여기서 y는 이미지 행 방향이자 v가 증가하는 방향인 B와 같으므로, 정점 쪽 B 정의와 맞습니다. 외부 노멀 맵을 쓸 때는 이 "녹색 채널 방향"(DirectX 관례 = v 아래, OpenGL 관례 = 반대)을 확인해야 하며, 틀리면 요철이 뒤집혀 보입니다.</p>
 
 <h2 id="p6-s6"><span class="num">6.</span>조명 편집</h2>
-<p><code>DebugUI::DrawLightPanel</code>이 <code>Scene::GetLights()</code>의 모든 원소를 트리로 보여 줍니다. 타입 콤보, 위치(방향광 제외), 방향(점광 제외) + 정규화 버튼, 색, 세기, 범위, 스포트의 안/밖 원뿔 각(도 단위 ↔ cos 변환), 감쇠 계수, 삭제. "Add point light"로 8개까지 추가합니다. 0번이 방향광일 때만 그림자를 만든다는 안내가 붙어 있습니다. 데모 씬에는 방향광 하나에 주황 점광(−6, 5, −4)과 파란 스포트라이트(10, 10, 2 → 아래)를 더했습니다. 그림 1 바닥의 주황 번짐과 파란 원이 그것입니다.</p>
+<p><code>DebugUI::DrawLightPanel</code>이 <code>Scene::GetLights()</code>의 모든 원소를 트리로 보여 줍니다.</p>
+<ul>
+  <li>타입 콤보</li>
+  <li>위치(방향광 제외), 방향(점광 제외) + 정규화 버튼</li>
+  <li>색, 세기, 범위</li>
+  <li>스포트의 안/밖 원뿔 각(도 단위 ↔ cos 변환), 감쇠 계수, 삭제</li>
+</ul>
+<p>"Add point light"로 8개까지 추가합니다. 0번이 방향광일 때만 그림자를 만든다는 안내가 붙어 있습니다. 데모 씬에는 방향광 하나에 주황 점광(−6, 5, −4)과 파란 스포트라이트(10, 10, 2 → 아래)를 더했습니다. 그림 1 바닥의 주황 번짐과 파란 원이 그것입니다.</p>
 
 <h2 id="p6-s7"><span class="num">7.</span>함정과 해결</h2>
 <ul>
@@ -2691,7 +2795,7 @@ tn.xy *= normalStrength;
   <ul>
     <li><b>완료 기준 ①</b> "바닥에 그림자가 떨어진다" — 구·큐브·실린더·와이어 구가 체커 바닥에 그림자를 드리운다. F8로 끄면 사라진다. 그림 1·2.</li>
     <li><b>완료 기준 ②</b> "광원을 움직이면 따라온다" — F7로 방향광 0을 Y축 둘레로 돌리며 2.5초·5.5초에 캡처. 그림자가 반대 방향으로 옮겨 간다. 그림 3.</li>
-    <li><b>완료 기준 ③</b> "Renderer가 ID3D11DeviceContext를 직접 참조하지 않는다" — 격리 grep 0건. 나아가 Renderer가 Device에서 호출하는 것은 Create*/Destroy*/UpdateBuffer/GetBackBuffer/GetDepthBuffer/GetCommandList/GetPipelineCount/InvalidatePipelines뿐이며, 바인딩·드로우·패스·배리어는 전부 CommandList.</li>
+    <li><b>완료 기준 ③</b> "Renderer가 ID3D11DeviceContext를 직접 참조하지 않는다" — 격리 grep 0건. 나아가 Renderer가 Device에서 호출하는 것은 Create* · Destroy* · UpdateBuffer · GetBackBuffer · GetDepthBuffer · GetCommandList · GetPipelineCount · InvalidatePipelines뿐이며, 바인딩·드로우·패스·배리어는 전부 CommandList.</li>
     <li>노멀 매핑: 오렌지 큐브·초록 실린더·바닥에 반구 범프. F9로 끄면 평평해진다. 그림 4.</li>
     <li>그림자 맵 미리보기(ImGui::Image, R32_FLOAT을 빨강으로): 광원 시점의 깊이가 보인다. 그림 5.</li>
     <li>리플렉션: cbuffer 8건 일치(PerFrame 288 ×3, PerObject 128 ×2, Lights 656, Material 48 ×2). 바인딩 대조 13건 OK — VS b0·b1·b3, PS s0·s4·t0·t1·t8·b0·b2·b3, ShadowVS b0·b1.</li>
@@ -2768,7 +2872,7 @@ tn.xy *= normalStrength;
     <li><a href="#p7-s10">10. 검증과 스크린샷</a></li>
     <li><a href="#p7-s11">11. 참고 문헌</a></li>
   </ol></nav>
-<p class="lede">1·3·4·5·6단계에서 만든 조각(PipelineState, Buffer/Texture/Shader/Sampler, BindingLayout/ResourceSet, RenderPass/CommandList)은 이미 RHI의 모양을 갖추고 있었지만 여전히 D3D11 클래스였습니다. 이 단계에서는 <strong>API 중립 선언</strong>(<code>RHI/</code>: Desc, 핸들, 열거, 순수 가상 <code>RHI::Device</code>·<code>RHI::CommandList</code>)과 <strong>D3D11 구현</strong>(<code>RHI/D3D11/</code>)을 물리적으로 분리했습니다. 기능 추가는 없습니다. 분리 뒤 화면은 F10으로 애니메이션을 고정한 채 픽셀 단위로 비교했고, 씬 영역은 완전히 같습니다.</p>
+<p class="lede">1·3·4·5·6단계에서 만든 조각(PipelineState, Buffer/Texture/Shader/Sampler, BindingLayout/ResourceSet, RenderPass/CommandList)은 이미 RHI의 모양을 갖추고 있었지만 여전히 D3D11 클래스였습니다. 이 단계에서는 <strong>API 중립 선언</strong>(<code>RHI/</code>)과 <strong>D3D11 구현</strong>(<code>RHI/D3D11/</code>)을 물리적으로 분리했습니다. 선언 쪽에는 Desc, 핸들, 열거, 순수 가상 <code>RHI::Device</code>·<code>RHI::CommandList</code>가 들어갑니다. 기능 추가는 없습니다. 분리 뒤 화면은 F10으로 애니메이션을 고정한 채 픽셀 단위로 비교했고, 씬 영역은 완전히 같습니다.</p>
 
 <div class="facts">
   <div><div class="k">상태</div><div class="v">작업 트리<small>커밋은 사용자가 결정</small></div></div>
@@ -2781,7 +2885,8 @@ tn.xy *= normalStrength;
 
 <div class="callout">
   <div class="t">한 줄 요약</div>
-  <p>Renderer·Material·Mesh는 <code>RHI::Device*</code>와 핸들·Desc만 봅니다. 어느 백엔드인지는 <code>RHI::CreateDevice(Backend::D3D11, desc)</code> 한 줄이 정하고, 그 이름은 <code>RHI/RHI.cpp</code>와 <code>RHI/D3D11/</code> 안에만 있습니다. rendering-analysis D21이 권장한 "리소스는 핸들, Device와 CommandList만 가상"이 그대로 코드가 됐습니다. 3단계부터 이름과 시그니처를 RHI 최종형으로 잡아 둔 덕에 Renderer.cpp의 변경은 include 경로와 타입 이름(<code>Device*</code> → <code>RHI::Device*</code>)뿐입니다.</p>
+  <p>Renderer·Material·Mesh는 <code>RHI::Device*</code>와 핸들·Desc만 봅니다. 어느 백엔드인지는 <code>RHI::CreateDevice(Backend::D3D11, desc)</code> 한 줄이 정하고, 그 이름은 <code>RHI/RHI.cpp</code>와 <code>RHI/D3D11/</code> 안에만 있습니다.</p>
+<p>rendering-analysis D21이 권장한 "리소스는 핸들, Device와 CommandList만 가상"이 그대로 코드가 됐습니다. 3단계부터 이름과 시그니처를 RHI 최종형으로 잡아 둔 덕에 Renderer.cpp의 변경은 include 경로와 타입 이름(<code>Device*</code> → <code>RHI::Device*</code>)뿐입니다.</p>
 </div>
 
 <h2 id="p7-s1"><span class="num">1.</span>요약</h2>
@@ -2809,7 +2914,7 @@ tn.xy *= normalStrength;
   </ul>
 </div>
 <h2 id="p7-s2"><span class="num">2.</span>무엇이 RHI이고 무엇이 아닌가</h2>
-<p>RHI(Render Hardware Interface)는 <em>API 차이만</em> 감추는 층입니다. 리소스 생성, 파이프라인 상태, 바인딩, 렌더 패스, 드로우, 상태 전이 — 즉 D3D11과 D3D12가 서로 다르게 표현하는 것들입니다. 재질 시스템, 드로우 정렬, 텍스처 캐시, 그림자 패스의 순서는 RHI 위에 있는 Renderer의 일이고, 어느 백엔드에서나 같은 코드로 돌아갑니다. 이 경계를 폴더로 그었습니다.</p>
+<p>RHI(Render Hardware Interface)는 <em>API 차이만</em> 감추는 층입니다. 리소스 생성, 파이프라인 상태, 바인딩, 렌더 패스, 드로우, 상태 전이, 즉 D3D11과 D3D12가 서로 다르게 표현하는 것들을 다룹니다. 재질 시스템, 드로우 정렬, 텍스처 캐시, 그림자 패스의 순서는 RHI 위에 있는 Renderer의 일이고, 어느 백엔드에서나 같은 코드로 돌아갑니다. 이 경계를 폴더로 그었습니다.</p>
 <pre><code>SherlockEngine/
   RHI/                 선언만. D3D 헤더 include 금지.
     Handle.h           {index, generation} 핸들 7종
@@ -2873,11 +2978,11 @@ tn.xy *= normalStrength;
   <ul>
     <li><code>Backend</code>에는 8단계에서 <code>D3D12</code>가 들어왔습니다 (<code>enum class Backend : uint8_t { D3D11, D3D12 }</code>).</li>
     <li><code>CreateTexture</code>의 시그니처는 2026-09-28 C++20 전환 때 포인터+개수에서 <code>TextureHandle CreateTexture(const TextureDesc&amp; desc, std::span&lt;const TextureSubresource&gt; subresources = {})</code>로 바뀌었습니다 (<code>RHI/Device.h</code>, <code>RHI/D3D11/D3D11Device.h</code>).</li>
-    <li>"메서드는 하나도 더하거나 빼지 않았다"는 7단계 당시의 서술입니다. 지금 인터페이스에는 <code>GetBackendName</code>, <code>IsInitialized</code>, <code>GetFrameIndex</code>, 10단계의 <code>GetTimestampResults</code>(<a href="#p10-s7-1">10단계 §7.1</a>), 11단계 스크린샷용 <code>RequestBackBufferReadback</code>·<code>TakeReadbackResult</code>, 그리고 <code>SetVSync</code>·<code>IsVSync</code>·<code>IsTearingSupported</code>·<code>GetPipelineCount</code>가 있습니다.</li>
+    <li>"메서드는 하나도 더하거나 빼지 않았다"는 7단계 당시의 서술입니다. 지금 인터페이스에는 다음이 있습니다.<br>· <code>GetBackendName</code>, <code>IsInitialized</code>, <code>GetFrameIndex</code><br>· 10단계의 <code>GetTimestampResults</code>(<a href="#p10-s7-1">10단계 §7.1</a>)<br>· 11단계 스크린샷용 <code>RequestBackBufferReadback</code>·<code>TakeReadbackResult</code><br>· <code>SetVSync</code>·<code>IsVSync</code>·<code>IsTearingSupported</code>·<code>GetPipelineCount</code></li>
   </ul>
 </div>
 <h3 id="p7-s3-2">3.2 RHI::CommandList</h3>
-<p>6단계 메서드 집합 그대로입니다: <code>BeginRenderPass / EndRenderPass / SetPipelineState / SetResourceSet / SetVertexBuffer / SetIndexBuffer / DrawIndexed / Barrier / CopyBuffer</code> + <code>Stats</code>. D3D11 백엔드에서는 ImmediateContext를 감싼 래퍼이고, D3D12에서는 <code>ID3D12GraphicsCommandList</code>에 기록하게 됩니다. D3D12가 D3D11과 가장 크게 다른 세 가지 — 명시적 동기화, PSO, 커맨드 리스트와 디스크립터 테이블<sup><a href="#p7-ref-5">5</a></sup> — 가 이미 인터페이스 어휘(Barrier, PipelineStateDesc, CommandList, ResourceSet)로 들어와 있습니다.</p>
+<p>6단계 메서드 집합 그대로입니다.<br><code>BeginRenderPass / EndRenderPass / SetPipelineState / SetResourceSet / SetVertexBuffer / SetIndexBuffer / DrawIndexed / Barrier / CopyBuffer</code> + <code>Stats</code>.<br>D3D11 백엔드에서는 ImmediateContext를 감싼 래퍼이고, D3D12에서는 <code>ID3D12GraphicsCommandList</code>에 기록하게 됩니다. D3D12가 D3D11과 가장 크게 다른 세 가지(명시적 동기화, PSO, 커맨드 리스트와 디스크립터 테이블<sup><a href="#p7-ref-5">5</a></sup>)가 이미 인터페이스 어휘(Barrier, PipelineStateDesc, CommandList, ResourceSet)로 들어와 있습니다.</p>
 <div class="applied"><div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
     <li><code>RHI/CommandList.h</code>에는 지금 위 목록 외에 <code>bool IsInRenderPass() const</code>, 10단계 GPU 프로파일러용 <code>void WriteTimestamp(uint32_t slot)</code>, 통계 접근자 <code>const Stats&amp; GetStats() const</code>·<code>void ResetStats()</code>가 있습니다.</li>
@@ -2885,10 +2990,10 @@ tn.xy *= normalStrength;
 </div>
 
 <h3 id="p7-s3-3">3.3 핸들은 값, Device만 가상</h3>
-<p>D21이 비교한 세 형태 — (a) 리소스마다 가상 인터페이스, (b) 핸들 + 백엔드 풀, (c) 컴파일 타임 선택 — 중 (b)를 리소스에, (a)를 Device/CommandList에 씁니다. 리소스가 <code>{index, generation}</code> 값이면 호출 코드에 포인터가 안 보이고, 세대 카운터가 해제 후 사용을 "항상 널"로 바꿉니다<sup><a href="#p7-ref-1">1</a></sup>. 드로우콜당 가상 호출 몇 개는 D3D API 호출 비용에 묻힙니다. 런타임에 백엔드를 바꿀 수 있으므로(<code>Backend</code> 값 하나) 8단계에서 두 백엔드를 같은 실행 파일에서 나란히 비교할 수 있습니다.</p>
+<p>D21이 비교한 세 형태 — (a) 리소스마다 가상 인터페이스, (b) 핸들 + 백엔드 풀, (c) 컴파일 타임 선택 — 중 (b)를 리소스에, (a)를 Device/CommandList에 씁니다. 리소스가 <code>{index, generation}</code> 값이면 호출 코드에 포인터가 안 보이고, 세대 카운터가 해제 후 사용을 "항상 널"로 바꿉니다<sup><a href="#p7-ref-1">1</a></sup>. 한편 Device/CommandList의 드로우콜당 가상 호출 몇 개는 D3D API 호출 비용에 묻힙니다. 런타임에 백엔드를 바꿀 수 있으므로(<code>Backend</code> 값 하나) 8단계에서 두 백엔드를 같은 실행 파일에서 나란히 비교할 수 있습니다.</p>
 
 <h2 id="p7-s4"><span class="num">4.</span>폴더 규칙과 백엔드 팩토리</h2>
-<p>규칙은 grep으로 강제합니다. <code>RHI/D3D11/</code> 밖에서 <code>ID3D11 | d3d11.h | dxgi.h | d3dcompiler.h | imgui_impl_dx11 | ComPtr</code>가 주석에라도 나오면 위반입니다. 로드맵의 완료 기준은 "<code>RHI/</code> 밖"이지만 한 단계 더 좁혀 <code>RHI/</code>의 선언 헤더도 D3D를 모르게 했습니다. 예외는 백엔드 팩토리 하나입니다.</p>
+<p>규칙은 grep으로 강제합니다. <code>RHI/D3D11/</code> 밖에서 <code>ID3D11 | d3d11.h | dxgi.h | d3dcompiler.h | imgui_impl_dx11 | ComPtr</code>가 주석에라도 나오면 위반입니다. 로드맵의 완료 기준은 "<code>RHI/</code> 밖"이지만 한 단계 더 좁혀 <code>RHI/</code>의 선언 헤더도 D3D를 모르게 했습니다. 이 원칙의 예외는 백엔드 팩토리 하나입니다.</p>
 <pre><code><span class="cm">// RHI/RHI.cpp — RHI/ 안에서 백엔드 헤더를 include 하는 유일한 파일</span>
 std::unique_ptr&lt;Device&gt; CreateDevice(Backend backend, <span class="kw">const</span> DeviceDesc&amp; desc)
 {
@@ -2913,7 +3018,8 @@ std::unique_ptr&lt;Device&gt; CreateDevice(Backend backend, <span class="kw">con
 </div>
 
 <h2 id="p7-s5"><span class="num">5.</span>D3D11 백엔드</h2>
-<p><code>Device</code> → <code>D3D11Device final : public RHI::Device</code>, <code>CommandList</code> → <code>D3D11CommandList final : public RHI::CommandList</code>. 메서드 본문은 6단계와 같고 <code>override</code>가 붙었을 뿐입니다. <code>final</code>은 컴파일러에 가상 호출을 탈가상화(devirtualize)할 여지를 주고, 이 클래스를 더 상속할 이유가 없다는 선언이기도 합니다. 리소스 풀(<code>ResourcePool&lt;T, Handle&gt;</code>, free list + 세대)은 3단계 그대로이며, <code>Desc::debugName</code>은 <code>SetPrivateData(WKPDID_D3DDebugObjectName)</code>으로 D3D 객체에 붙으므로 Debug Layer 누수 보고와 RenderDoc에 그 이름으로 표시됩니다<sup><a href="#p7-ref-7">7</a></sup>.</p>
+<p><code>Device</code>는 <code>D3D11Device final : public RHI::Device</code>로, <code>CommandList</code>는 <code>D3D11CommandList final : public RHI::CommandList</code>로 바꿨습니다. 메서드 본문은 6단계와 같고 <code>override</code>가 붙었을 뿐입니다. <code>final</code>은 컴파일러에 가상 호출을 탈가상화(devirtualize)할 여지를 주고, 이 클래스를 더 상속할 이유가 없다는 선언이기도 합니다.</p>
+<p>리소스 풀(<code>ResourcePool&lt;T, Handle&gt;</code>, free list + 세대)은 3단계 그대로입니다. <code>Desc::debugName</code>은 <code>SetPrivateData(WKPDID_D3DDebugObjectName)</code>으로 D3D 객체에 붙으므로 Debug Layer 누수 보고와 RenderDoc에 그 이름으로 표시됩니다<sup><a href="#p7-ref-7">7</a></sup>.</p>
 <p>내부 접근자(<code>GetDevice / GetContext / GetTexture / GetPipeline …</code>)는 인터페이스에 없고 <code>D3D11Device</code>의 공개 메서드입니다. 이를 부르는 것은 <code>D3D11CommandList</code>와 <code>PipelineState</code>뿐이며, 둘 다 같은 폴더에 있습니다. 폴더 밖 코드는 <code>RHI::Device*</code>만 갖고 있어 부를 수 없습니다.</p>
 <div class="applied"><div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <ul>
@@ -2930,7 +3036,7 @@ std::unique_ptr&lt;Device&gt; CreateDevice(Backend backend, <span class="kw">con
 </div>
 
 <h2 id="p7-s7"><span class="num">7.</span>ImGui 어댑터</h2>
-<p>로드맵은 두 길을 제시했습니다. RHI 위에 자체 ImGui 렌더러를 작성하는 방법(권장, 소형)과, 백엔드별로 <code>imgui_impl_*</code>을 갈아 끼우는 얇은 어댑터입니다. 우리는 <strong>후자</strong>를 택했습니다. Dear ImGui 문서 자체가 "표준 백엔드는 검증되어 있고, 직접 만든 렌더러 백엔드가 프로젝트에 가치를 더할 가능성은 낮다"고 말합니다<sup><a href="#p7-ref-6">6</a></sup>. 자체 렌더러를 쓰려면 RHI에 시저 사각형과 동적 정점 버퍼 갱신 경로를 더해야 하는데, 지금 그것이 필요한 이유가 ImGui뿐이라면 RHI를 두껍게 만들 뿐입니다.</p>
+<p>로드맵은 두 길을 제시했습니다. RHI 위에 자체 ImGui 렌더러를 작성하는 방법(권장, 소형)과, 백엔드별로 <code>imgui_impl_*</code>을 갈아 끼우는 얇은 어댑터를 두는 방법입니다. 우리는 <strong>후자</strong>를 택했습니다. Dear ImGui 문서 자체가 "표준 백엔드는 검증되어 있고, 직접 만든 렌더러 백엔드가 프로젝트에 가치를 더할 가능성은 낮다"고 말합니다<sup><a href="#p7-ref-6">6</a></sup>. 자체 렌더러를 쓰려면 RHI에 시저 사각형과 동적 정점 버퍼 갱신 경로를 더해야 하는데, 지금 그것이 필요한 이유가 ImGui뿐이라면 RHI를 두껍게 만들 뿐입니다.</p>
 <pre><code><span class="cm">// RHI/Device.h — ImGui 렌더러는 Device 가 고른다</span>
 <span class="kw">virtual bool</span> InitImGui() = 0;
 <span class="kw">virtual void</span> NewFrameImGui() = 0;
@@ -2952,7 +3058,7 @@ uint64_t D3D11Device::GetImGuiTextureId(TextureHandle h)
   <thead><tr><th>파일</th><th>변경</th></tr></thead>
   <tbody>
     <tr><td><code>App/AppBase.h</code></td><td><code>Device graphicsDevice;</code> → <code>std::unique_ptr&lt;RHI::Device&gt; graphicsDevice;</code> + <code>RHI::Backend m_backend</code>. Renderer가 그 뒤에 선언되어 먼저 파괴된다(핸들 반납 후 장치 해제).</td></tr>
-    <tr><td><code>App/AppBase.cpp</code></td><td><code>InitDevice</code>가 <code>RHI::CreateDevice</code>를 호출.<code>ImGuiBackend::*</code> → <code>graphicsDevice-&gt;*ImGui()</code>. <code>.</code> → <code>-&gt;</code>. 프레임 루프의 순서는 6단계 그대로.</td></tr>
+    <tr><td><code>App/AppBase.cpp</code></td><td><code>InitDevice</code>가 <code>RHI::CreateDevice</code>를 호출.<br><code>ImGuiBackend::*</code> → <code>graphicsDevice-&gt;*ImGui()</code>.<br><code>.</code> → <code>-&gt;</code>.<br>프레임 루프의 순서는 6단계 그대로.</td></tr>
     <tr><td><code>App/TestApp.cpp</code>, <code>DebugUI</code></td><td><code>Device&amp;</code> → <code>RHI::Device&amp;</code>, <code>*graphicsDevice</code> 전달, 그림자 맵 미리보기는 <code>device.GetImGuiTextureId()</code>.</td></tr>
     <tr><td><code>Graphics/Renderer.h/.cpp</code></td><td>include 경로(<code>Graphics/D3D11/Device.h</code> → <code>RHI/Device.h</code> 등), <code>Device*</code> → <code>RHI::Device*</code>, <code>CommandList&amp;</code> → <code>RHI::CommandList&amp;</code>. <b>로직 변경 0줄.</b></td></tr>
     <tr><td><code>Graphics/Mesh</code>, <code>VertexTypes</code>, <code>TextureLoader</code>, <code>Scene/*</code></td><td>include 경로만 (<code>Graphics/Handle.h</code> → <code>RHI/Handle.h</code> 등). Material·Scene은 그것조차 없음.</td></tr>
@@ -2989,7 +3095,7 @@ uint64_t D3D11Device::GetImGuiTextureId(TextureHandle h)
   <ul>
     <li><b>완료 기준 ①</b> "<code>RHI/</code> 밖에서 <code>d3d11.h</code>·<code>dxgi.h</code> include 0건" — <code>RHI/D3D11/</code> 밖 기준으로 <code>ID3D11 | d3d11.h | dxgi.h | d3dcompiler.h | imgui_impl_dx11 | ComPtr</code> 0건(주석 포함). <code>RHI/</code>의 선언 헤더 10개는 D3D를 전혀 모른다.</li>
     <li><b>완료 기준 ②</b> "Renderer·Material·Mesh 코드가 변경 없이 컴파일" — Material·Scene 무변경. Mesh·VertexTypes·TextureLoader는 include 경로만. Renderer는 include 경로 + 타입 이름(8절). Debug·Release x64 빌드 통과.</li>
-    <li><b>완료 기준 ③</b> "이전 단계와 같은 화면" — F10 고정 상태에서 리팩터 전(6단계 코드 + F10)과 후를 같은 스크립트로 캡처. 비교 영역 794,880 픽셀 중 12픽셀 차이, 전부 창 오른쪽 아래 모서리(x 1281–1287, y 746–750; Windows 11 둥근 창 모서리가 바탕화면과 섞이는 곳), 채널 합 최대 차이 4/765. 씬과 ImGui 헤더 영역은 0픽셀. 그림 1.</li>
+    <li><b>완료 기준 ③</b> "이전 단계와 같은 화면" — F10 고정 상태에서 리팩터 전(6단계 코드 + F10)과 후를 같은 스크립트로 캡처. 비교 영역 794,880 픽셀 중 12픽셀 차이(채널 합 최대 차이 4/765). 12픽셀은 전부 창 오른쪽 아래 모서리(x 1281–1287, y 746–750; Windows 11 둥근 창 모서리가 바탕화면과 섞이는 곳). 씬과 ImGui 헤더 영역은 0픽셀. 그림 1.</li>
     <li>로그: <code>RHI : 백엔드 D3D11</code>. 리플렉션·바인딩 대조·PSO 생성 로그는 6단계와 동일.</li>
     <li>리사이즈 1500×900 ↔ 900×500 6회 + 최소화/복원: Debug Layer 메시지 0. 셰이더 핫리로드: 편집 → 세대 2, 에러 → 유지, 복구 → 세대 3(스크립트 재실행).</li>
     <li>종료 시 자식 Live Object 0건(<code>D3D11Device::ReleaseDevice</code> 순서 유지).</li>
@@ -3041,7 +3147,7 @@ uint64_t D3D11Device::GetImGuiTextureId(TextureHandle h)
     <li><a href="#p8-s12">12. 검증과 스크린샷</a></li>
     <li><a href="#p8-s13">13. 참고 문헌</a></li>
   </ol></nav>
-<p class="lede">RHI가 정말 API를 감추는지는 두 번째 백엔드를 붙여 봐야 압니다. <code>RHI/D3D12/</code>에 <code>D3D12Device</code>·<code>D3D12CommandList</code>를 구현하고 <code>--backend=d3d12</code>로 같은 씬을 그렸습니다. Renderer·Material·Mesh·Scene·App 코드는 한 줄도 바뀌지 않았고(PSO Desc에 렌더 타깃 포맷을 채우는 세 줄이 유일한 Renderer 변경), F10으로 애니메이션을 고정한 두 백엔드의 화면은 <strong>904,392픽셀 중 0픽셀</strong> 차이입니다. Debug Layer와 GPU 기반 검증(GBV)을 켠 상태에서도 메시지는 0건입니다. PSO·루트 시그니처·배리어·펜스라는 로드맵의 목표 개념이 이 단계에서 처음으로 "에뮬레이션"이 아니라 네이티브가 됩니다.</p>
+<p class="lede">RHI가 정말 API를 감추는지는 두 번째 백엔드를 붙여 봐야 압니다. <code>RHI/D3D12/</code>에 <code>D3D12Device</code>·<code>D3D12CommandList</code>를 구현하고 <code>--backend=d3d12</code>로 같은 씬을 그렸습니다. Material·Mesh·Scene·App 코드는 한 줄도 바뀌지 않았고, Renderer 변경은 PSO Desc에 렌더 타깃 포맷을 채우는 세 줄뿐입니다. F10으로 애니메이션을 고정한 두 백엔드의 화면은 <strong>904,392픽셀 중 0픽셀</strong> 차이입니다. Debug Layer와 GPU 기반 검증(GBV)을 켠 상태에서도 메시지는 0건입니다. PSO·루트 시그니처·배리어·펜스라는 로드맵의 목표 개념이 이 단계에서 처음으로 "에뮬레이션"이 아니라 네이티브가 됩니다.</p>
 
 <div class="facts">
   <div><div class="k">상태</div><div class="v">작업 트리<small>커밋은 사용자가 결정</small></div></div>
@@ -3054,7 +3160,9 @@ uint64_t D3D11Device::GetImGuiTextureId(TextureHandle h)
 
 <div class="callout">
   <div class="t">한 줄 요약</div>
-  <p>3단계의 프레임 인덱스가 펜스와 업로드 링의 기준이 되고, 4단계의 BindingLayout이 루트 시그니처가 되고, ResourceSet이 디스크립터 테이블이 되고, 6단계의 Barrier가 진짜 <code>ResourceBarrier</code>가 되고, 1단계에 넣어 둔 RTV/DSV 포맷이 PSO 생성의 필수 항목이 됩니다. 셰이더는 fxc가 만든 DXBC를 그대로 씁니다 — D3D12는 DXBC를 받고, 두 백엔드가 같은 바이트코드를 쓰니 픽셀 비교가 의미를 가집니다. D3D11에서 드라이버가 몰래 해 주던 세 가지(자원 이름 바꾸기, 수명 관리, 상태 전이)를 전부 우리가 하게 됐고, 그 자리마다 6단계까지 미리 파 둔 구멍이 있었습니다.</p>
+  <p>3단계의 프레임 인덱스가 펜스와 업로드 링의 기준이 되고, 4단계의 BindingLayout은 루트 시그니처가, ResourceSet은 디스크립터 테이블이 됩니다. 6단계의 Barrier는 진짜 <code>ResourceBarrier</code>가 되고, 1단계에 넣어 둔 RTV/DSV 포맷이 PSO 생성의 필수 항목이 됩니다.</p>
+<p>셰이더는 fxc가 만든 DXBC를 그대로 씁니다 — D3D12는 DXBC를 받고, 두 백엔드가 같은 바이트코드를 쓰니 픽셀 비교가 의미를 가집니다.</p>
+<p>D3D11에서 드라이버가 몰래 해 주던 세 가지(자원 이름 바꾸기, 수명 관리, 상태 전이)를 전부 우리가 하게 됐고, 그 자리마다 6단계까지 미리 파 둔 구멍이 있었습니다.</p>
 </div>
 
 <h2 id="p8-s1"><span class="num">1.</span>요약</h2>
@@ -3066,8 +3174,8 @@ uint64_t D3D11Device::GetImGuiTextureId(TextureHandle h)
     <tr><td>프레임 경계</td><td>Present. 동기화는 드라이버</td><td>슬롯(<code>kFrameCount</code>=2)마다 커맨드 할당자·펜스 값·업로드 링·가비지. BeginFrame이 N−2 완료를 기다림</td></tr>
     <tr><td>CommandList</td><td>ImmediateContext 래퍼</td><td><code>ID3D12GraphicsCommandList</code> 기록, EndFrame에서 Execute</td></tr>
     <tr><td>Buffer (Default)</td><td><code>CreateBuffer</code> + 초기 데이터</td><td>DEFAULT 힙 + UPLOAD 스테이징 + <code>CopyBufferRegion</code> (동기)</td></tr>
-    <tr><td>Buffer (Dynamic)</td><td>프레임 수만큼 복제, <code>Map(WRITE_DISCARD)</code></td><td>리소스 없음. <code>UpdateBuffer</code>가 프레임 링에서 256B 정렬 조각 → 드로우마다 루트 CBV 주소</td></tr>
-    <tr><td>Texture</td><td>초기 데이터 배열 → <code>CreateTexture2D</code></td><td><code>GetCopyableFootprints</code> → 업로드 힙 행 복사 → <code>CopyTextureRegion</code> 밉마다 → 배리어</td></tr>
+    <tr><td>Buffer (Dynamic)</td><td>프레임 수만큼 복제, <code>Map(WRITE_DISCARD)</code></td><td>리소스 없음. <code>UpdateBuffer</code>가 프레임 링에서 256B 정렬 조각을 할당해 두고, 드로우마다 루트 CBV 주소로 지정</td></tr>
+    <tr><td>Texture</td><td>초기 데이터 배열 → <code>CreateTexture2D</code></td><td><code>GetCopyableFootprints</code> → 업로드 힙 행 복사 → 밉마다 <code>CopyTextureRegion</code> → 배리어</td></tr>
     <tr><td>뷰</td><td><code>ID3D11*View</code> 객체</td><td>디스크립터 힙 슬롯. CPU 힙(RTV·DSV·스테이징) + 셰이더 가시 힙(SRV·샘플러)</td></tr>
     <tr><td>BindingLayout</td><td>슬롯 번호표</td><td>루트 시그니처(루트 CBV + SRV/샘플러 테이블), 레이아웃 조합별 캐시</td></tr>
     <tr><td>ResourceSet</td><td>슬롯마다 <code>*SSet*</code></td><td>셰이더 가시 힙의 영구 테이블 범위. 드로우 시 <code>SetGraphicsRootDescriptorTable</code></td></tr>
@@ -3080,7 +3188,13 @@ uint64_t D3D11Device::GetImGuiTextureId(TextureHandle h)
 
 <h2 id="p8-s2"><span class="num">2.</span>두 번째 백엔드가 검증하는 것</h2>
 <p>D3D11에서 D3D12로 가면 세 가지가 애플리케이션의 책임이 됩니다: CPU/GPU 동기화, 리소스 수명과 상태, 자원 바인딩<sup><a href="#p8-ref-9">9</a>,<a href="#p8-ref-11">11</a></sup>. D3D11의 <code>Map(WRITE_DISCARD)</code>에서는 드라이버가 "무한한 메모리"처럼 자원 이름을 바꿔 주지만, D3D12에서는 우리가 링 버퍼와 펜스로 같은 일을 해야 합니다<sup><a href="#p8-ref-1">1</a>,<a href="#p8-ref-9">9</a></sup>. 7단계까지의 RHI가 이 차이를 인터페이스 밖으로 새지 않게 만들었는지가 이 단계의 질문이었고, 답은 "Renderer 세 줄"이었습니다. 그 세 줄도 새로운 개념이 아니라 1단계에 "D3D11은 안 쓰지만 D3D12는 필수"라고 적어 둔 필드에 실제 값을 넣는 것이었습니다.</p>
-<p>선택으로 표시된 단계였지만 건너뛰면 RHI는 "D3D11 래퍼"에 머뭅니다. 특히 다음 세 가지는 D3D12를 붙이기 전에는 맞는지 알 수 없었습니다: (1) 3단계의 <code>kFrameCount</code> 복제가 실제 프레임 지연 동기화와 맞물리는가, (2) 6단계의 Barrier 호출 위치가 GBV를 통과하는가, (3) 4단계의 레지스터 배정(재질 t0–7/s0–3, 프레임 t8–/s4–)이 루트 시그니처로 그대로 옮겨지는가. 셋 다 통과했습니다.</p>
+<p>선택으로 표시된 단계였지만 건너뛰면 RHI는 "D3D11 래퍼"에 머뭅니다. 특히 다음 세 가지는 D3D12를 붙이기 전에는 맞는지 알 수 없었습니다.</p>
+<ol>
+  <li>3단계의 <code>kFrameCount</code> 복제가 실제 프레임 지연 동기화와 맞물리는가</li>
+  <li>6단계의 Barrier 호출 위치가 GBV를 통과하는가</li>
+  <li>4단계의 레지스터 배정(재질 t0–7/s0–3, 프레임 t8–/s4–)이 루트 시그니처로 그대로 옮겨지는가</li>
+</ol>
+<p>셋 다 통과했습니다.</p>
 
 <h2 id="p8-s3"><span class="num">3.</span>장치 · 큐 · 스왑체인 · 프레임 자원</h2>
 <p>장치는 DXGI 팩토리로 어댑터를 열거해(WARP 제외) FL 11_0으로 만듭니다. D3D12에는 <code>D3D11CreateDeviceAndSwapChain</code> 같은 것이 없고, 스왑체인의 <code>pDevice</code> 자리에 <em>커맨드 큐</em>가 들어갑니다<sup><a href="#p8-ref-9">9</a></sup>. 5단계에서 장치와 스왑체인을 분리해 둔 덕에 스왑체인 코드는 그대로이고, 백버퍼가 3장이 되어 각각 텍스처 핸들을 갖습니다. D3D11에서는 백버퍼 0 하나만 보이지만 D3D12는 회전이 명시적이라 <code>GetCurrentBackBufferIndex</code>로 이번 프레임의 버퍼를 고릅니다.</p>
@@ -3108,7 +3222,7 @@ m_fenceValues[m_frameIndex] = m_nextFenceValue++;</code></pre>
 
 <h2 id="p8-s4"><span class="num">4.</span>메모리와 업로드</h2>
 <h3 id="p8-s4-1">4.1 Default 버퍼와 텍스처: 동기 업로드</h3>
-<p>D3D12에는 힙 종류가 셋입니다: DEFAULT(GPU 전용), UPLOAD(CPU 쓰기 → GPU 읽기), READBACK<sup><a href="#p8-ref-3">3</a>,<a href="#p8-ref-8">8</a></sup>. 정점·인덱스 버퍼와 텍스처는 DEFAULT 힙에 만들고, 초기 데이터는 UPLOAD 힙의 스테이징 버퍼에 써서 <code>CopyBufferRegion</code>/<code>CopyTextureRegion</code>으로 옮깁니다. 이 복사는 별도의 업로드 커맨드 리스트에 기록해 즉시 실행하고 완료를 기다립니다(<code>ExecuteUploadSync</code>). 로드 시점에만 쓰는 경로라 동기여도 됩니다. 텍스처는 <code>GetCopyableFootprints</code>가 알려 주는 밉별 오프셋과 256바이트 정렬된 행 간격(RowPitch)에 맞춰 행 단위로 복사합니다 — 원본의 rowPitch와 다르기 때문입니다<sup><a href="#p8-ref-5">5</a></sup>.</p>
+<p>D3D12에는 힙 종류가 셋입니다: DEFAULT(GPU 전용), UPLOAD(CPU 쓰기 → GPU 읽기), READBACK<sup><a href="#p8-ref-3">3</a>,<a href="#p8-ref-8">8</a></sup>. 정점·인덱스 버퍼와 텍스처는 DEFAULT 힙에 만들고, 초기 데이터는 UPLOAD 힙의 스테이징 버퍼에 써서 <code>CopyBufferRegion</code>/<code>CopyTextureRegion</code>으로 옮깁니다. 이 복사는 별도의 업로드 커맨드 리스트에 기록해 즉시 실행하고 완료를 기다립니다(<code>ExecuteUploadSync</code>). 로드 시점에만 쓰는 경로라 동기여도 됩니다. 텍스처는 <code>GetCopyableFootprints</code>가 알려 주는 밉별 오프셋과 256바이트 정렬된 행 간격(RowPitch)에 맞춰 행 단위로 복사합니다 — 정렬된 RowPitch가 원본의 rowPitch와 다르기 때문입니다<sup><a href="#p8-ref-5">5</a></sup>.</p>
 <p>버퍼는 배리어 없이 씁니다. 버퍼는 COMMON에서 COPY_DEST로 암묵적으로 승격되고 <code>ExecuteCommandLists</code>가 끝나면 COMMON으로 돌아오므로(decay), 다음에 정점 버퍼로 쓸 때 다시 승격됩니다<sup><a href="#p8-ref-12">12</a></sup>. 텍스처는 승격되지 않으므로 업로드 뒤 명시적으로 <code>COPY_DEST → PIXEL_SHADER_RESOURCE | NON_PIXEL_SHADER_RESOURCE</code> 배리어를 겁니다.</p>
 
 <h3 id="p8-s4-2">4.2 Dynamic 버퍼: 업로드 링과 드로우마다 루트 CBV</h3>
@@ -3131,7 +3245,7 @@ buffer-&gt;updatedFrame = m_frameCounter;
 </div>
 
 <h3 id="p8-s4-3">4.3 지연 해제</h3>
-<p>D3D11에서 <code>ComPtr</code>을 놓으면 드라이버가 GPU가 끝날 때까지 객체를 붙들어 줍니다. D3D12는 참조 카운트를 인터페이스 수명에만 쓰고, GPU가 쓰는 동안 리소스가 살아 있게 하는 것은 앱의 책임입니다<sup><a href="#p8-ref-11">11</a></sup>. 그래서 <code>Destroy*</code>는 객체와 디스크립터 범위를 현재 슬롯의 가비지 목록에 넣고, 그 슬롯의 펜스가 지나간 BeginFrame에서 놓습니다. PSO 캐시의 <code>Clear</code>(셰이더 핫리로드)도 같은 경로를 거칩니다 —이전 세대의 PSO가 아직 실행 중인 커맨드 리스트에 걸려 있을 수 있습니다. Resize와 종료는 <code>WaitForGpu</code>로 비운 뒤 즉시 놓습니다.</p>
+<p>D3D11에서 <code>ComPtr</code>을 놓으면 드라이버가 GPU가 끝날 때까지 객체를 붙들어 줍니다. D3D12는 참조 카운트를 인터페이스 수명에만 쓰고, GPU가 쓰는 동안 리소스가 살아 있게 하는 것은 앱의 책임입니다<sup><a href="#p8-ref-11">11</a></sup>. 그래서 <code>Destroy*</code>는 객체와 디스크립터 범위를 현재 슬롯의 가비지 목록에 넣고, 그 슬롯의 펜스가 지나간 BeginFrame에서 놓습니다. PSO 캐시의 <code>Clear</code>(셰이더 핫리로드)도 같은 경로를 거칩니다 — 이전 세대의 PSO가 아직 실행 중인 커맨드 리스트에 걸려 있을 수 있습니다. Resize와 종료 시에는 <code>WaitForGpu</code>로 GPU 작업을 비운 뒤 즉시 놓습니다.</p>
 
 <h2 id="p8-s5"><span class="num">5.</span>디스크립터 힙과 ResourceSet</h2>
 <p>D3D12의 뷰는 객체가 아니라 디스크립터 힙 안의 슬롯입니다<sup><a href="#p8-ref-2">2</a></sup>. CPU 전용 힙 네 개(RTV 64, DSV 16, 스테이징 SRV 1024, 스테이징 샘플러 64)에 뷰를 만들어 두고, 셰이더가 읽을 것은 셰이더 가시 힙 두 개(CBV/SRV/UAV 4096, 샘플러 256)로 <code>CopyDescriptorsSimple</code>합니다. 힙은 bump + free list 할당기입니다(<code>D3D12DescriptorHeap</code>).</p>
@@ -3139,7 +3253,9 @@ buffer-&gt;updatedFrame = m_frameCounter;
 <p>슬롯 순서와 테이블 순서가 같아야 합니다. 루트 시그니처의 SRV 테이블은 슬롯마다 range 하나(<code>NumDescriptors 1</code>, <code>OffsetInDescriptorsFromTableStart = APPEND</code>)를 선언 순서대로 쌓고, 셋도 같은 순서로 복사합니다. 재질 셋의 t0·t1이 연속이든(체커·노멀) 프레임 셋의 t8이 혼자든 같은 규칙입니다.</p>
 
 <h2 id="p8-s6"><span class="num">6.</span>BindingLayout → 루트 시그니처</h2>
-<p>4단계가 "루트 시그니처의 D3D11 미리 그리기"라고 부른 것이 여기서 진짜가 됩니다. PSO Desc의 <code>bindingLayouts[]</code>(프레임/오브젝트/재질) 순서대로 루트 파라미터를 쌓습니다: CB 슬롯은 루트 CBV(GPU 주소, 4.2절), SRV 슬롯들은 디스크립터 테이블 하나, 샘플러 슬롯들은 테이블 하나. 루트 시그니처의 세 파라미터 종류(루트 상수, 루트 디스크립터, 테이블) 중 루트 디스크립터는 CBV·raw/structured 버퍼만 가능하고 텍스처 SRV는 테이블이어야 합니다<sup><a href="#p8-ref-6">6</a></sup> — 4단계가 정한 "CBV는 루트 디스크립터, SRV/Sampler는 테이블"은 이 제약을 따른 것입니다. 가시성은 슬롯의 스테이지 마스크로 정합니다(VS만·PS만·둘 다 = ALL). 레지스터 space는 전부 0입니다 — SM 5.0 DXBC는 space를 모릅니다(4단계의 X3721).</p>
+<p>4단계가 "루트 시그니처의 D3D11 미리 그리기"라고 부른 것이 여기서 진짜가 됩니다. PSO Desc의 <code>bindingLayouts[]</code>(프레임/오브젝트/재질) 순서대로 루트 파라미터를 쌓습니다: CB 슬롯은 루트 CBV(GPU 주소, 4.2절), SRV 슬롯들은 디스크립터 테이블 하나, 샘플러 슬롯들은 테이블 하나입니다.</p>
+<p>루트 시그니처의 세 파라미터 종류(루트 상수, 루트 디스크립터, 테이블) 중 루트 디스크립터는 CBV·raw/structured 버퍼만 가능하고 텍스처 SRV는 테이블이어야 합니다<sup><a href="#p8-ref-6">6</a></sup> — 4단계가 정한 "CBV는 루트 디스크립터, SRV/Sampler는 테이블"은 이 제약을 따른 것입니다.</p>
+<p>가시성은 슬롯의 스테이지 마스크로 정합니다(VS만·PS만·둘 다 = ALL). 레지스터 space는 전부 0입니다 — SM 5.0 DXBC는 space를 모릅니다(4단계의 X3721).</p>
 <pre><code><span class="cm">// 결과: 3셋 → 루트 파라미터 8개</span>
 [0] CBV b0 (ALL)     [1] CBV b2 (PS)     [2] SRV 테이블 { t8 } (PS)     [3] 샘플러 테이블 { s4 } (PS)     <span class="cm">// 프레임 셋</span>
 [4] CBV b1 (VS)                                                                                          <span class="cm">// 오브젝트 셋</span>
@@ -3156,8 +3272,15 @@ buffer-&gt;updatedFrame = m_frameCounter;
 </div>
 
 <h2 id="p8-s8"><span class="num">8.</span>배리어와 상태</h2>
-<p>6단계에서 no-op으로 넣어 둔 <code>Barrier(texture, before, after)</code>가 <code>ResourceBarrier</code>(Transition)가 됩니다. before에는 호출 코드가 적은 값 대신 텍스처의 추적 상태를 씁니다 — 6단계에서 D3D11 백엔드가 그 둘이 어긋나면 경고하게 해 두었고, 실제로 어긋난 곳이 없어 여기서 그대로 통과했습니다. 상태 열거 <code>ResourceState</code>는 <code>D3D12_RESOURCE_STATES</code>의 부분집합으로 설계했으므로 변환은 1:1이고 <code>ShaderResource</code>만 <code>PIXEL | NON_PIXEL</code> 둘을 합칩니다<sup><a href="#p8-ref-13">13</a></sup>.</p>
-<p>초기 상태가 6단계의 추적 시작점과 같아야 합니다. 스왑체인 버퍼는 COMMON(=PRESENT)으로 시작하고<sup><a href="#p8-ref-12">12</a></sup> Renderer는 매 프레임 <code>Present → RenderTarget → Present</code>를 겁니다. 메인 깊이 버퍼는 Renderer가 배리어를 걸지 않으므로 DEPTH_WRITE로 만듭니다. 그림자 맵은 Renderer의 첫 배리어가 <code>Common → DepthWrite</code>이므로 COMMON으로 만듭니다(깊이 텍스처는 승격되지 않아 이 명시적 전이가 필요합니다). 초기 데이터가 있는 텍스처는 COPY_DEST로 만들어 업로드 뒤 SRV 상태로 옮깁니다. 프레임당 배리어 4회는 D3D11과 같습니다.</p>
+<p>6단계에서 no-op으로 넣어 둔 <code>Barrier(texture, before, after)</code>가 <code>ResourceBarrier</code>(Transition)가 됩니다. before에는 호출 코드가 적은 값 대신 텍스처의 추적 상태를 씁니다 — 6단계에서 D3D11 백엔드가 그 둘이 어긋나면 경고하게 해 두었고, 실제로 어긋난 곳이 없어 이 방식이 D3D12에서도 그대로 통과했습니다. 상태 열거 <code>ResourceState</code>는 <code>D3D12_RESOURCE_STATES</code>의 부분집합으로 설계했으므로 변환은 1:1이고 <code>ShaderResource</code>만 <code>PIXEL | NON_PIXEL</code> 둘을 합칩니다<sup><a href="#p8-ref-13">13</a></sup>.</p>
+<p>초기 상태가 6단계의 추적 시작점과 같아야 합니다.</p>
+<ul>
+  <li>스왑체인 버퍼: COMMON(=PRESENT)으로 시작하고<sup><a href="#p8-ref-12">12</a></sup> Renderer는 매 프레임 <code>Present → RenderTarget → Present</code>를 겁니다.</li>
+  <li>메인 깊이 버퍼: Renderer가 배리어를 걸지 않으므로 DEPTH_WRITE로 만듭니다.</li>
+  <li>그림자 맵: Renderer의 첫 배리어가 <code>Common → DepthWrite</code>이므로 COMMON으로 만듭니다(깊이 텍스처는 승격되지 않아 이 명시적 전이가 필요합니다).</li>
+  <li>초기 데이터가 있는 텍스처: COPY_DEST로 만들어 업로드 뒤 SRV 상태로 옮깁니다.</li>
+</ul>
+<p>프레임당 배리어 4회는 D3D11과 같습니다.</p>
 <div class="applied">
   <div class="t">이후 바뀐 것 (2026-10-01 문서 점검)</div>
   <p><b>배리어 위치와 횟수.</b> 위 문단은 백버퍼에 직접 그리는 경우의 서술입니다. 지금 <code>Graphics/Renderer.cpp</code>의 배리어는 다음과 같습니다.</p>
@@ -3170,7 +3293,9 @@ buffer-&gt;updatedFrame = m_frameCounter;
 </div>
 
 <h2 id="p8-s9"><span class="num">9.</span>셰이더: DXBC 그대로</h2>
-<p>로드맵은 dxc로 DXIL(SM 6.0)을 제안했지만, D3D12는 fxc가 만든 DXBC(SM 5.0/5.1)도 받습니다<sup><a href="#p8-ref-9">9</a></sup>. 두 백엔드가 <em>같은 .cso</em>를 쓰면 픽셀 비교가 컴파일러 차이 없이 RHI만 비교하게 되므로 이쪽을 택했습니다. <code>ShaderCompiler</code>의 구현(<code>D3DCompile</code>·<code>D3DReflect</code>)은 그래픽스 API가 아니라 바이트코드 형식에 묶인 것이라 <code>RHI/DXBC/</code>로 옮겼고 두 백엔드가 공유합니다. 4단계의 리플렉션 대조와 핫리로드도 그대로 D3D12에서 동작합니다. DXIL은 SM 6 기능(웨이브 연산, 메시 셰이더)이 필요할 때 <code>RHI/DXIL/</code>로 들어오면 됩니다. D3D12는 셰이더 객체가 없으므로 <code>D3D12Shader</code>는 바이트코드 사본일 뿐이고 PSO 생성 시 <code>D3D12_SHADER_BYTECODE</code>로 넘깁니다.</p>
+<p>로드맵은 dxc로 DXIL(SM 6.0)을 제안했지만, D3D12는 fxc가 만든 DXBC(SM 5.0/5.1)도 받습니다<sup><a href="#p8-ref-9">9</a></sup>. 두 백엔드가 <em>같은 .cso</em>를 쓰면 픽셀 비교가 컴파일러 차이 없이 RHI만 비교하게 되므로 이쪽을 택했습니다.</p>
+<p><code>ShaderCompiler</code>의 구현(<code>D3DCompile</code>·<code>D3DReflect</code>)은 그래픽스 API가 아니라 바이트코드 형식에 묶인 것이라 <code>RHI/DXBC/</code>로 옮겼고 두 백엔드가 공유합니다. 4단계의 리플렉션 대조와 핫리로드도 그대로 D3D12에서 동작합니다.</p>
+<p>DXIL은 SM 6 기능(웨이브 연산, 메시 셰이더)이 필요할 때 <code>RHI/DXIL/</code>로 들어오면 됩니다. D3D12는 셰이더 객체가 없으므로 <code>D3D12Shader</code>는 바이트코드 사본일 뿐이고 PSO 생성 시 <code>D3D12_SHADER_BYTECODE</code>로 넘깁니다.</p>
 <div class="applied">
   <div class="t">정정 (2026-10-01 문서 점검)</div>
   <p>표기 정정입니다. <code>RHI/DXBC/ShaderCompiler.cpp</code>가 런타임 컴파일에 쓰는 함수는 <code>D3DCompile</code>이 아니라 <code>D3DCompileFromFile</code>입니다(<code>D3D_COMPILE_STANDARD_FILE_INCLUDE</code>로 <code>#include</code>를 처리합니다). 리플렉션은 문서대로 <code>D3DReflect</code>입니다. 런타임 컴파일(<code>ShaderCompiler::CompileFromFile</code>)은 셰이더 핫리로드에서, 그리고 <code>LoadOrCompile</code>이 빌드가 만든 <code>.cso</code>를 찾지 못했거나 <code>.cso</code>가 소스보다 오래됐을 때 쓰입니다.</p>
@@ -3189,7 +3314,7 @@ buffer-&gt;updatedFrame = m_frameCounter;
   <li><strong>d3dx12.h 없음.</strong> <code>CD3DX12_*</code> 헬퍼는 SDK가 아니라 DirectX-Headers 패키지에 있다<sup><a href="#p8-ref-10">10</a></sup>. 의존성을 더하는 대신 필요한 셋(힙 속성, 버퍼 Desc, 전이 배리어)을 <code>D3D12Convert</code>에 직접 적었다.</li>
   <li><strong>수명.</strong> 4.3절. 텍스처를 놓을 때 디스크립터 다섯 종(RTV·sRGB RTV·DSV·스테이징 SRV·ImGui용 SRV)도 함께 지연 해제해야 힙이 새지 않는다.</li>
   <li><strong>시저.</strong> D3D12는 시저 사각형이 없으면 아무것도 그리지 않는다(경고도 없다). <code>BeginRenderPass</code>가 뷰포트와 같은 크기로 건다.</li>
-  <li><strong>프레임 셋 t8과 그림자 패스.</strong> 6단계의 "SRV 언바인드" 논리는 D3D12에서 필요 없지만(자동 언바인드가 없다) 배리어가 대신 hazard를 정의한다. GBV가 <code>DEPTH_WRITE</code> 상태의 그림자 맵을 SRV로 읽는 드로우가 없음을 확인해 준 셈이다.</li>
+  <li><strong>프레임 셋 t8과 그림자 패스.</strong> 6단계의 "SRV 언바인드" 논리는 D3D12에서 필요 없지만(D3D12에는 자동 언바인드가 없다) 배리어가 대신 hazard를 정의한다. GBV가 <code>DEPTH_WRITE</code> 상태의 그림자 맵을 SRV로 읽는 드로우가 없음을 확인해 준 셈이다.</li>
 </ul>
 
 <h2 id="p8-s12"><span class="num">12.</span>검증과 스크린샷</h2>
@@ -3201,7 +3326,8 @@ buffer-&gt;updatedFrame = m_frameCounter;
     <li>sRGB 토글(F5): D3D12에서 회색 카드 128 → 55, 배경 (89,89,149) → (25,25,76). 5단계 D3D11 값과 동일 — UNORM 변형 PSO와 UNORM RTV 뷰가 맞물린다.</li>
     <li>리사이즈 1500×900 ↔ 900×500 6회 + 최소화/복원: <code>WaitForGpu</code> → 백버퍼 3장·깊이 즉시 해제 → <code>ResizeBuffers</code> → 재생성. 메시지 0.</li>
     <li>셰이더 핫리로드: 편집 → 세대 2, 에러 → 유지, 복구 → 세대 3(4단계 스크립트에 <code>--backend=d3d12</code>). PSO 지연 해제로 실행 중인 커맨드 리스트가 깨지지 않는다.</li>
-    <li>패널: backend D3D12, 531 FPS(GBV 켬), passes 2, barriers 3, PSO 3, 루트 시그니처 2(8·5 파라미터). Release 빌드에서 <code>--backend=d3d12</code> 실행 확인.</li>
+    <li>패널: backend D3D12, 531 FPS(GBV 켬), passes 2, barriers 3, PSO 3, 루트 시그니처 2(8·5 파라미터).</li>
+    <li>Release 빌드에서 <code>--backend=d3d12</code> 실행 확인.</li>
     <li>D3D11 회귀: 샘플러 수정 뒤 D3D11 고정 캡처가 이전과 동일(D3D12와 0픽셀 차이).</li>
     <li>격리 grep: <code>RHI/D3D12/</code> 밖 <code>ID3D12 | d3d12.h | dxgi1_6.h | imgui_impl_dx12</code> 0건, <code>RHI/D3D11|D3D12|DXBC</code> 밖 D3D11 기호 0건(주석 포함). 종료 시 Live Object: 장치 1건만.</li>
   </ul>
@@ -3270,7 +3396,9 @@ buffer-&gt;updatedFrame = m_frameCounter;
 
 <div class="callout">
   <div class="t">한 줄 요약</div>
-  <p>로더는 CPU 데이터만 만든다(<code>Model</code>). <code>Scene::AddModel</code> 이 메시·재질·이미지 바이트를 씬으로 옮기고 노드마다 <code>GameObject</code> 를 만든다. GPU 자원은 3~5단계처럼 Renderer 캐시가 처음 그릴 때 만든다 — 텍스처에만 새 경로가 하나 생겼다: 재질 이름 → 씬 이미지 바이트 → <code>TextureLoader::LoadFromMemory</code>. 메시는 서브메시 범위(인덱스 시작·개수·재질 슬롯)를 갖고 Renderer 가 범위마다 <code>DrawIndexed</code> 한다. 좌표계는 Z 를 뒤집어 왼손으로, 탄젠트는 glTF 의 "초록 = 위" 관례에 맞춰 w 부호를 정한다.</p>
+  <p>로더는 CPU 데이터만 만든다(<code>Model</code>). <code>Scene::AddModel</code> 이 메시·재질·이미지 바이트를 씬으로 옮기고 노드마다 <code>GameObject</code> 를 만든다.</p>
+<p>GPU 자원은 3~5단계처럼 Renderer 캐시가 처음 그릴 때 만든다 — 텍스처에만 새 경로가 하나 생겼다: 재질이 가리키는 이미지 이름 → 씬 이미지 바이트 → <code>TextureLoader::LoadFromMemory</code>.</p>
+<p>메시는 서브메시 범위(인덱스 시작·개수·재질 슬롯)를 갖고 Renderer 가 범위마다 <code>DrawIndexed</code> 한다. 좌표계는 Z 를 뒤집어 왼손으로, 탄젠트는 glTF 의 "초록 = 위" 관례에 맞춰 w 부호를 정한다.</p>
 </div>
 
 <h2 id="p9-s1"><span class="num">1.</span>요약</h2>
@@ -3292,11 +3420,19 @@ buffer-&gt;updatedFrame = m_frameCounter;
 
 <h2 id="p9-s2"><span class="num">2.</span>왜 이 단계인가</h2>
 <p>로드맵은 이 단계의 목적을 "실제 에셋의 서브메시·다중 재질·인덱스 크기가 Material/ResourceSet 설계를 검증한다"로 적었습니다. 지금까지의 씬은 프리미티브 일곱 개와 재질 일곱 개였습니다. Sponza 는 재질 26개가 서브메시 103개에 흩어져 있고 이미지 69개 중 51개가 실제로 쓰이며, 식물은 알파 마스크가 없으면 초록 사각형으로 보입니다. DamagedHelmet 은 탄젠트가 없어 노멀 맵을 쓰려면 생성해야 하고, 이미지가 GLB 안에 들어 있어 "파일 경로 → 텍스처" 경로만으로는 부족합니다. 두 에셋이 4·5·6단계에서 미룬 결정을 전부 건드립니다.</p>
-<p>결과적으로 Material 과 ResourceSet 은 손대지 않았습니다. 바뀐 것은 (1) 재질에 <code>alphaCutoff</code> 한 필드(상수버퍼 48 → 64B), (2) 메시에 서브메시 범위, (3) 오브젝트에 재질 슬롯 배열, (4) 텍스처 캐시에 "씬 이미지" 경로, (5) 인덱스 포맷 선택입니다. Renderer 의 드로우 루프는 <code>DrawIndexed(count, start)</code> 로 범위를 받는 것 외에는 그대로입니다.</p>
+<p>결과적으로 Material 과 ResourceSet 은 손대지 않았습니다. 바뀐 것은 다음 다섯 가지입니다.</p>
+<ol>
+  <li>재질에 <code>alphaCutoff</code> 한 필드(상수버퍼 48 → 64B)</li>
+  <li>메시에 서브메시 범위</li>
+  <li>오브젝트에 재질 슬롯 배열</li>
+  <li>텍스처 캐시에 "씬 이미지" 경로</li>
+  <li>인덱스 포맷 선택</li>
+</ol>
+<p>Renderer 의 드로우 루프는 <code>DrawIndexed(count, start)</code> 로 범위를 받는 것 외에는 그대로입니다.</p>
 
 <h2 id="p9-s3"><span class="num">3.</span>로더 선택: tinygltf → cgltf</h2>
 <p>로드맵은 tinygltf 를 권장했습니다. vcpkg 매니페스트에 넣고 설치하자 포트가 GitHub 의 소스 아카이브를 받아 SHA512 를 대조하는 단계에서 실패했습니다 — 3.0.0 과 2.9.7 모두 "unexpected hash". GitHub 이 아카이브를 다시 압축해 해시가 바뀐 경우입니다. 포트를 오버레이로 복사해 해시만 고치면 되지만, 검증 해시를 손으로 바꾸는 것은 이 세션의 정책이 막았습니다(무결성 검증 약화). 그래서 같은 역할을 하는 다른 라이브러리를 골랐습니다.</p>
-<p><strong>cgltf</strong><sup><a href="#p9-ref-3">3</a></sup>는 헤더 하나짜리 C99 glTF 로더(MIT)로 Filament·raylib·bgfx 가 씁니다. tinygltf 와 달리 이미지를 디코딩하지 않고 URI 와 bufferView 만 넘겨 주는데, 오히려 이 점이 잘 맞았습니다 —5단계의 TextureLoader(DirectXTex) 가 이미 PNG/JPG/DDS 를 디코딩하고 밉을 만들며 sRGB 라벨을 붙입니다. stb_image 를 하나 더 들일 이유가 없습니다. 접점은 <code>Graphics/Model.cpp</code> 한 파일뿐이라 나중에 tinygltf 나 fastgltf 로 바꿔도 Model 의 모양은 그대로입니다.</p>
+<p><strong>cgltf</strong><sup><a href="#p9-ref-3">3</a></sup>는 헤더 하나짜리 C99 glTF 로더(MIT)로 Filament·raylib·bgfx 가 씁니다. tinygltf 와 달리 이미지를 디코딩하지 않고 URI 와 bufferView 만 넘겨 주는데, 오히려 이 점이 잘 맞았습니다 — 5단계의 TextureLoader(DirectXTex) 가 이미 PNG/JPG/DDS 를 디코딩하고 밉을 만들며 sRGB 라벨을 붙입니다. stb_image 를 하나 더 들일 이유가 없습니다. 접점은 <code>Graphics/Model.cpp</code> 한 파일뿐이라 나중에 tinygltf 나 fastgltf 로 바꿔도 Model 의 모양은 그대로입니다.</p>
 <pre><code><span class="cm">// Graphics/Model.cpp — cgltf 는 이 파일에서만 구현을 켠다</span>
 #define CGLTF_IMPLEMENTATION
 #pragma warning(push)
@@ -3344,7 +3480,8 @@ vertex.z  = p[2] * zSign;   vertex.nz = n[2] * zSign;   vertex.tz = t[2] * zSign
 <p><code>cgltf_node_transform_world</code> 는 glTF 관례대로 열우선 16개를 줍니다. 원소를 순서대로 <code>XMMATRIX</code> 의 행에 넣으면 전치가 되는데, 열벡터 행렬 W 를 행벡터용으로 바꾼 것이 정확히 Wᵀ 이므로 그대로 쓰면 됩니다. 반사는 회전을 켤레로 뒤집습니다(RotX(θ) → RotX(−θ)) — 거울 속 물체는 반대로 돌아도 "똑바로" 서 있으므로 결과는 올바릅니다. 헬멧이 바닥 위에 서 있고 Sponza 의 아치가 위를 향하는 것으로 이를 확인할 수 있습니다.</p>
 
 <h2 id="p9-s6"><span class="num">6.</span>탄젠트: 있으면 뒤집고, 없으면 만든다</h2>
-<p>6단계의 정점 포맷은 <code>tangent.w</code> 로 손방향(handedness)을 저장하고 픽셀 셰이더가 B = cross(N, T)·w 로 종탄젠트를 되살립니다. glTF 도 같은 식입니다: B = (N × T)·w 이고 노멀 텍스처는 "+X 오른쪽, +Y 위, +Z 는 보는 쪽"<sup><a href="#p9-ref-1">1</a></sup>. 문제는 "위"의 뜻입니다. 6단계의 프리미티브와 <code>bumps_normal.png</code> 는 B = dP/dv(v 가 증가하는 아래쪽)로 만들었습니다 — DirectX 식 노멀 맵. glTF 의 초록 채널은 v 가 <em>감소</em>하는 쪽, 즉 B = −dP/dv 입니다 — OpenGL 식. 같은 셰이더로 둘을 그리려면 w 의 부호만 다르면 됩니다. 노멀 맵을 뒤집거나 재질에 플래그를 두는 대신, 탄젠트의 손방향이 정확히 그 일을 합니다.</p>
+<p>6단계의 정점 포맷은 <code>tangent.w</code> 로 손방향(handedness)을 저장하고 픽셀 셰이더가 B = cross(N, T)·w 로 종탄젠트를 되살립니다. glTF 도 같은 식입니다: B = (N × T)·w 이고 노멀 텍스처는 "+X 오른쪽, +Y 위, +Z 는 보는 쪽"<sup><a href="#p9-ref-1">1</a></sup>.</p>
+<p>문제는 "위"의 뜻입니다. 6단계의 프리미티브와 <code>bumps_normal.png</code> 는 B = dP/dv(v 가 증가하는 아래쪽)로 만들었습니다 — DirectX 식 노멀 맵. glTF 의 초록 채널은 v 가 <em>감소</em>하는 쪽, 즉 B = −dP/dv 입니다 — OpenGL 식. 같은 셰이더로 둘을 그리려면 w 의 부호만 다르면 됩니다. 노멀 맵을 뒤집거나 재질에 플래그를 두는 대신, 탄젠트의 손방향 부호로 그 차이를 처리합니다.</p>
 <pre><code><span class="cm">// Mesh::ComputeTangents (Lengyel [2]): 삼각형마다 dP/du, dP/dv 를 풀어 정점에 누적</span>
 <span class="kw">const float</span> r = 1.0f / (du1 * dv2 - du2 * dv1);          <span class="cm">// UV 가 퇴화하면 건너뜀</span>
 sdir = (e1 * dv2 - e2 * dv1) * r;   tdir = (e2 * du1 - e1 * du2) * r;
@@ -3366,11 +3503,18 @@ t = normalize(t - n * dot(n, t));                            <span class="cm">//
 }
 <span class="cm">// 정렬 PSO → Material → Mesh → indexStart. 같은 메시의 다른 서브메시는 VB/IB 를 다시 바인딩하지 않는다</span>
 cmd.DrawIndexed(item.indexCount, item.indexStart, 0);</code></pre>
-<p>Sponza 는 glTF mesh 하나에 primitive 103개입니다. 하나의 정점·인덱스 버퍼로 합치고 범위만 나누면 프레임에 메시 전환 1회, 재질(ResourceSet) 전환 25회, 드로우 103회가 됩니다 — 패널의 "mesh switches 2, set switches 25, draws 103" 이 그 수치입니다. 4단계가 재질 전환과 메시 전환을 따로 세도록 통계를 만든 덕에 정렬이 의도대로 동작하는지 바로 보입니다.</p>
+<p>Sponza 는 glTF mesh 하나에 primitive 103개입니다. 하나의 정점·인덱스 버퍼로 합치고 범위만 나누면 메시 전환은 패스마다 1회(그림자 패스와 메인 패스를 합쳐 세는 패널에는 2)이고, 프레임에 재질(ResourceSet) 전환 25회, 드로우 103회가 됩니다 — 패널의 "mesh switches 2, set switches 25, draws 103" 이 그 수치입니다. 4단계가 재질 전환과 메시 전환을 따로 세도록 통계를 만든 덕에 정렬이 의도대로 동작하는지 바로 보입니다.</p>
 <p><b>D10.</b> CPU 쪽 <code>Mesh::indices</code> 는 32비트를 유지하고, <code>GetOrCreateGpuMesh</code> 가 정점 수 ≤ 65,535 면 16비트 배열로 변환해 올리며 <code>GpuMesh::indexFormat</code> 을 기억합니다. 드로우 루프는 <code>SetIndexBuffer(handle, gpuMesh-&gt;indexFormat)</code> 로 넘기기만 합니다. D3D 의 인덱스 버퍼 포맷은 R16_UINT 와 R32_UINT 둘뿐이므로<sup><a href="#p9-ref-6">6</a></sup> 분기는 정확히 그 둘입니다. 헬멧(14,556 정점)은 16비트, Sponza(192,496 정점, 메시 하나로 합쳤으므로)는 32비트가 됩니다. 프리미티브 씬은 전부 16비트가 되었고 화면은 바뀌지 않았습니다.</p>
 
 <h2 id="p9-s8"><span class="num">8.</span>재질 대응과 알파 컷아웃</h2>
-<p>glTF 의 재질은 metallic-roughness PBR 이고 이 단계 당시 엔진은 Blinn-Phong 이었습니다(2026-10-08 에 엔진 재질도 PBR 로 바뀌어 지금은 값을 그대로 옮깁니다. rendering-analysis.html 의 20.15절). 아래는 당시의 근사입니다: <code>baseColorFactor</code> → <code>baseColor</code>, <code>baseColorTexture</code> → 알베도(sRGB), <code>roughnessFactor</code> → <code>shininess = 8 + 120·(1−r)²</code>, 스페큘러는 0.04 + 0.3·(1−r) 을 금속성만큼 기본색 쪽으로 섞습니다. <code>normalTexture</code> 의 <code>scale</code> 은 6단계의 <code>normalStrength</code> 와 뜻이 같습니다(xy 배율). <code>doubleSided</code> 는 그대로 PSO 의 컬링을 끕니다.</p>
+<p>glTF 의 재질은 metallic-roughness PBR 이고 이 단계 당시 엔진은 Blinn-Phong 이었습니다(2026-10-08 에 엔진 재질도 PBR 로 바뀌어 지금은 값을 그대로 옮깁니다. rendering-analysis.html 의 20.15절). 아래는 당시의 근사입니다.</p>
+<ul>
+  <li><code>baseColorFactor</code> → <code>baseColor</code></li>
+  <li><code>baseColorTexture</code> → 알베도(sRGB)</li>
+  <li><code>roughnessFactor</code> → <code>shininess = 8 + 120·(1−r)²</code></li>
+  <li>스페큘러는 0.04 + 0.3·(1−r) 을 금속성만큼 기본색 쪽으로 섞습니다.</li>
+</ul>
+<p><code>normalTexture</code> 의 <code>scale</code> 은 6단계의 <code>normalStrength</code> 와 뜻이 같습니다(xy 배율). <code>doubleSided</code> 는 그대로 PSO 의 컬링을 끕니다.</p>
 <p><code>alphaMode: MASK</code> 는 알파가 <code>alphaCutoff</code> 미만인 픽셀을 버립니다<sup><a href="#p9-ref-1">1</a></sup>. Sponza 의 식물과 쇠사슬이 이 방식을 씁니다. 재질 상수버퍼에 <code>alphaCutoff</code>(0 = 끔)를 더해 64B 가 되었고(패딩 float3 포함, <code>static_assert</code> 갱신), 픽셀 셰이더가 알베도를 샘플한 직후 <code>clip(surface.a − alphaCutoff)</code> 합니다. BLEND 는 아직 블렌딩 상태가 없으니 컷아웃 0.5 로 근사합니다. 그림자 패스는 픽셀 셰이더가 없어 컷아웃 재질도 사각형 그림자를 드리웁니다 — 12단계에서 알파 테스트 그림자 PSO 변형으로 풀 일입니다.</p>
 
 <h2 id="p9-s9"><span class="num">9.</span>이미지: 씬이 바이트를, Renderer 가 색공간을</h2>
@@ -3378,7 +3522,9 @@ cmd.DrawIndexed(item.indexCount, item.indexStart, 0);</code></pre>
 <p>외부 파일(Sponza)은 URI 의 <code>%20</code> 같은 이스케이프를 <code>cgltf_decode_uri</code> 로 풀고 모델 폴더 기준으로 읽어 같은 바이트 경로로 넣습니다. data: URI 도 base64 를 풀어 넣습니다. 로드 실패는 경고 후 흰색 텍스처로 대체됩니다(5단계와 같음).</p>
 
 <h2 id="p9-s10"><span class="num">10.</span>씬 전환과 캐시 무효화</h2>
-<p>F11(또는 <code>--scene=demo|helmet|sponza</code>)이 씬을 바꿉니다. Renderer 캐시는 메시·재질 <em>포인터</em>를 키로 쓰므로 씬을 비우기 전에 <code>Renderer::InvalidateScene(scene, releaseTextures)</code> 를 먼저 불러 GPU 버퍼·ResourceSet·(내장이 아닌) 텍스처를 파괴합니다. 순서가 바뀌면 새 메시가 우연히 같은 주소를 받아 옛 GPU 버퍼로 그려지는 종류의 버그가 생깁니다. D3D12 에서는 파괴가 8단계의 지연 해제 목록을 지나므로 실행 중인 프레임과 충돌하지 않습니다. 씬마다 그림자 직교 크기·거리·바이어스를 바운드에 맞춰 다시 정합니다(헬멧 10/12, Sponza 는 가장 긴 반경 × 2.2).</p>
+<p>F11(또는 <code>--scene=demo|helmet|sponza</code>)이 씬을 바꿉니다. Renderer 캐시는 메시·재질 <em>포인터</em>를 키로 쓰므로 씬을 비우기 전에 <code>Renderer::InvalidateScene(scene, releaseTextures)</code> 를 먼저 불러 GPU 버퍼·ResourceSet·(내장이 아닌) 텍스처를 파괴합니다. 순서가 바뀌면 새 메시가 우연히 같은 주소를 받아 옛 GPU 버퍼로 그려지는 종류의 버그가 생깁니다.</p>
+<p>D3D12 에서는 파괴가 8단계의 지연 해제 목록을 지나므로 실행 중인 프레임과 충돌하지 않습니다.</p>
+<p>씬마다 그림자 직교 크기·거리·바이어스를 바운드에 맞춰 다시 정합니다(헬멧은 직교 크기 10·거리 12, Sponza 는 가장 긴 반경 × 2.2).</p>
 
 <h2 id="p9-s11"><span class="num">11.</span>함정과 해결</h2>
 <ul>

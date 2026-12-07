@@ -127,8 +127,8 @@ ol.read > li { margin: 10px 0; }
 <header class="top">
   <h1>결함 수정 기록 (2026-11-20)</h1>
   <p>여러 기록 문서에 "원인 미확인"으로 남아 있던 결함 세 개를 다시 재현해 원인을 찾고 고친 기록입니다. 결함마다 증상, 추적 과정, 원인, 수정, 검증 순서로 적었습니다.</p>
-  <div class="box ok"><p><b>상태.</b> 세 결함 모두 원인을 확인하고 고쳤습니다. Release 에디터의 <code>--delete</code>·<code>--duplicate</code> 는 종료 코드 0, 테스트 솔루션에서 에디터·게임이 빌드되고, D3D12 <code>--gpu-validation=1</code> 은 기본 패치 모드(GUARDED)로 끝까지 돌아 GBV 메시지 0건입니다. 확인하지 못한 것은 <a href="#unverified">5장</a>에 따로 적었습니다.</p></div>
-  <p>기준: 커밋 <code>855139b</code> + 작업 트리. 코드 위치는 "파일 + 함수/타입 이름"으로 적었고 경로는 저장소 루트 기준입니다. 측정한 GPU 는 NVIDIA 하나입니다. 숫자는 모두 이 작업 중에 직접 실행해서 얻은 값입니다.</p>
+  <div class="box ok"><p><b>상태.</b> 세 결함 모두 원인을 확인하고 고쳤습니다.<br>Release 에디터의 <code>--delete</code>·<code>--duplicate</code> 는 종료 코드 0입니다.<br>테스트 솔루션에서 에디터·게임이 빌드됩니다.<br>D3D12 <code>--gpu-validation=1</code> 은 기본 패치 모드(GUARDED)로 끝까지 돌아 GPU 기반 검증(GBV) 메시지 0건입니다.<br>확인하지 못한 것은 <a href="#unverified">5장</a>에 따로 적었습니다.</p></div>
+  <p>기준: 커밋 <code>855139b</code> + 작업 트리.<br>코드 위치는 "파일 + 함수/타입 이름"으로 적었고 경로는 저장소 루트 기준입니다.<br>측정한 GPU 는 NVIDIA 하나입니다.<br>숫자는 모두 이 작업 중에 직접 실행해서 얻은 값입니다.</p>
 </header>
 
 <section id="overview">
@@ -151,7 +151,7 @@ ol.read > li { margin: 10px 0; }
 
 <h3 id="d1-trace">1.1 추적</h3>
 <ul>
-<li>재현은 매번 됐습니다. cdb 로 붙여 보면 <code>EditorHistory::Commit</code> → <code>SceneSerializer::SaveEditState</code> 에서 <code>SceneEnvironment</code> 의 문자열을 복사하다가 죽습니다. 문자열 길이와 포인터가 쓰레기 값이었습니다.</li>
+<li>재현은 매번 됐습니다. cdb 를 붙여 보면 <code>EditorHistory::Commit</code> → <code>SceneSerializer::SaveEditState</code> 에서 <code>SceneEnvironment</code> 의 문자열을 복사하다가 죽습니다. 문자열 길이와 포인터가 쓰레기 값이었습니다.</li>
 <li><code>SaveEditState</code> 가 받은 씬 포인터부터 이상했습니다. 거슬러 올라가니 <code>Editor/EditorAutomation.cpp</code> 의 자동 검증 람다 안에 <code>EditorApp::RunCommand</code> 가 인라인된 복사본이 10 개 있었고, 그중 5 개가 <code>EditorApp</code> 멤버를 지금과 다른 오프셋으로 읽고 있었습니다.</li>
 </ul>
 <table>
@@ -162,9 +162,9 @@ ol.read > li { margin: 10px 0; }
 <p>나머지 5 곳은 올바른 오프셋을 썼고, <code>--set-parent</code> 가 그쪽에 속해서 정상으로 보였습니다. 엉뚱한 메모리를 기록(history)과 씬으로 알고 직렬화했기 때문에 문자열 복사에서 죽은 것입니다. 소스에는 잘못된 곳이 없었습니다. 같은 소스에서 나온 기계어가 서로 다른 클래스 레이아웃을 쓰고 있었습니다.</p>
 
 <h3 id="d1-cause">1.2 원인 — 증분 LTCG</h3>
-<p>엔진 Release 구성은 <code>WholeProgramOptimization=true</code>(<code>/GL</code>)이고 링크 방식(<code>LinkTimeCodeGeneration</code>)은 적지 않았습니다. 이때 Visual Studio 기본값은 <b>증분 LTCG(<code>/LTCG:incremental</code>)</b>입니다. 이 모드는 바뀌지 않았다고 판단한 함수의 기계어를 지난 링크 결과(<code>.iobj</code>)에서 그대로 복사합니다. 실제 빌드 로그에도 <code>0 of 214 functions compiled, the rest were copied from previous compilation</code> 이 찍혀 있었습니다.</p>
+<p>엔진 Release 구성은 <code>WholeProgramOptimization=true</code>(<code>/GL</code>)이고, 링크 방식(<code>LinkTimeCodeGeneration</code>)은 따로 적혀 있지 않았습니다. 이때 Visual Studio 기본값은 <b>증분 LTCG(<code>/LTCG:incremental</code>)</b>입니다. 이 모드는 바뀌지 않았다고 판단한 함수의 기계어를 지난 링크 결과(<code>.iobj</code>)에서 그대로 복사합니다. 실제 빌드 로그에도 <code>0 of 214 functions compiled, the rest were copied from previous compilation</code> 이 찍혀 있었습니다.</p>
 <p><code>EditorApp</code> 에 멤버가 추가돼 레이아웃이 바뀐 뒤, 다른 번역 단위에 인라인된 일부 함수가 "바뀌지 않음"으로 판정돼 옛 오프셋 그대로 복사된 것으로 보입니다. Debug 는 LTCG 를 쓰지 않아서 이 문제가 없습니다.</p>
-<div class="box"><p><b>원인 확인 방법.</b> 소스는 그대로 두고 <code>.iobj</code>·<code>.ipdb</code> 만 치운 뒤 다시 링크했습니다. 옛 오프셋을 쓰는 복사본이 0 곳이 됐고, delete, duplicate, delete+undo, duplicate+undo+redo 네 가지가 모두 종료 코드 0 이었습니다. 코드를 하나도 고치지 않고 링크 캐시만 버려서 사라졌으므로 원인은 증분 링크입니다.</p></div>
+<div class="box"><p><b>원인 확인 방법.</b> 소스는 그대로 두고 <code>.iobj</code>·<code>.ipdb</code> 만 치운 뒤 다시 링크했습니다. 옛 오프셋을 쓰는 복사본이 0 곳이 됐고, delete, duplicate, delete+undo, duplicate+undo+redo 네 가지가 모두 종료 코드 0 이었습니다. 코드를 하나도 고치지 않고 링크 캐시만 버리자 종료 코드 139 로 죽던 문제가 사라졌으므로, 원인은 증분 LTCG 입니다.</p></div>
 <p>왜 링커가 레이아웃 변경을 놓쳤는지(어떤 조건에서 함수를 "바뀌지 않음"으로 보는지)는 확인하지 못했습니다. 다만 그 판정을 믿지 않으면 되므로, 수정은 증분 모드를 쓰지 않는 것으로 했습니다.</p>
 
 <h3 id="d1-fix">1.3 수정과 검증</h3>
@@ -173,7 +173,7 @@ ol.read > li { margin: 10px 0; }
 &lt;LinkTimeCodeGeneration&gt;UseLinkTimeCodeGeneration&lt;/LinkTimeCodeGeneration&gt;</code></pre>
 <p>스크립트 DLL 도 엔진 헤더를 포함해 같은 위험이 있어서 같은 줄을 넣었습니다. 스크립트 DLL 에서 이 문제가 실제로 난 적은 없으니 예방 조치입니다.</p>
 <ul>
-<li><code>Projects/QuaternionLookTest/QuaternionLookTestScripts.vcxproj</code>, <code>Projects/Sample/SampleScripts.vcxproj</code>, <code>Projects/SherlockTestScenes/SherlockTestScenesScripts.vcxproj</code> 의 Release <code>&lt;Link&gt;</code>.</li>
+<li>아래 세 파일의 Release <code>&lt;Link&gt;</code>:<br><code>Projects/QuaternionLookTest/QuaternionLookTestScripts.vcxproj</code><br><code>Projects/Sample/SampleScripts.vcxproj</code><br><code>Projects/SherlockTestScenes/SherlockTestScenesScripts.vcxproj</code></li>
 <li>새 프로젝트를 만드는 <code>SherlockEngine/Editor/ProjectGenerator.cpp</code> 의 vcxproj 템플릿(Release 일 때만 같은 줄을 씀).</li>
 </ul>
 <table>
@@ -194,7 +194,7 @@ ol.read > li { margin: 10px 0; }
 
 <h3 id="d2-cause">2.1 원인</h3>
 <p><code>SherlockEditor.vcxproj</code> 와 <code>SherlockGame.vcxproj</code> 는 include 경로와 디버거 작업 폴더를 <code>$(SolutionDir)SherlockEngine</code> 으로 적고 있었습니다. <code>$(SolutionDir)</code> 은 "지금 빌드하는 솔루션의 폴더"입니다. 엔진 솔루션은 저장소 루트에 있어서 맞는 경로가 되지만, 프로젝트 솔루션은 <code>Projects/SherlockTestScenes/</code> 에 있어서 있지도 않은 <code>Projects/SherlockTestScenes/SherlockEngine</code> 이 됩니다.</p>
-<p>엔진 프로젝트는 이미 출력 폴더를 <code>$(ProjectDir)..</code> 기준으로 고쳐 두었는데, 에디터·게임 프로젝트에는 그 수정이 빠져 있었습니다. 출력 폴더도 기본값(<code>$(SolutionDir)x64\…</code>)이라, include 만 고쳤다면 exe 가 엔진 DLL 과 다른 폴더에 생겼을 것입니다.</p>
+<p>엔진 프로젝트는 이미 출력 폴더를 <code>$(ProjectDir)..</code> 기준으로 고쳐 두었는데, 에디터·게임 프로젝트에는 이 출력 폴더 수정이 빠져 있어 기본값(<code>$(SolutionDir)x64\…</code>)으로 남아 있었습니다. 그래서 include 만 고쳤다면 exe 가 엔진 DLL 과 다른 폴더에 생겼을 것입니다.</p>
 
 <h3 id="d2-fix">2.2 수정과 검증</h3>
 <ul>
@@ -203,7 +203,7 @@ ol.read > li { margin: 10px 0; }
 </ul>
 <table>
 <tr><th>확인</th><th>결과</th></tr>
-<tr><td>빌드</td><td>SherlockTestScenes.sln (Debug·Release), QuaternionLookTest.sln (Debug·Release), Sample.sln (Release), SherlockEngine.sln (Debug·Release) 모두 오류 0</td></tr>
+<tr><td>빌드</td><td>SherlockTestScenes.sln (Debug·Release)<br>QuaternionLookTest.sln (Debug·Release)<br>Sample.sln (Release)<br>SherlockEngine.sln (Debug·Release)<br>모두 오류 0</td></tr>
 <tr><td>출력 위치</td><td>어느 솔루션으로 빌드해도 exe 가 저장소의 <code>x64\&lt;구성&gt;\</code> 에 생김</td></tr>
 <tr><td>실행</td><td>테스트 솔루션으로 빌드한 에디터 종료 코드 0. Release 게임 exe 는 시작 씬을 불러오는 것까지 확인</td></tr>
 </table>
@@ -238,17 +238,17 @@ ol.read > li { margin: 10px 0; }
 
 <h3 id="d3-cause">3.3 원인 — 펼친 PCF</h3>
 <p><code>SherlockEngine/Shaders/Shading.hlsli</code> 의 <code>SampleShadowViewCoverage</code> 는 5×5 PCF 를 <code>[unroll]</code> 로 펼치고 <code>SampleCmpLevelZero(…, int2(dx, dy))</code> 의 정수 오프셋으로 이웃 텍셀을 읽었습니다. SM 5.0 에서 이 오프셋 인자는 컴파일 타임 상수여야 해서 루프를 펼칠 수밖에 없었습니다.</p>
-<p>이 함수는 그림자를 받는 모든 곳에 인라인됩니다. CSM 캐스케이드와 캐스케이드 블렌드, 스팟, 포인트 큐브 면이 있고, 이것이 전체 조명 순회와 클러스터 순회 양쪽에 들어갑니다. 아틀라스(지역광 / CSM)마다 분기가 따로 있으니 25 탭 × 2 가 호출 지점 수만큼 곱해집니다.</p>
+<p>이 함수는 그림자를 받는 모든 곳에 인라인됩니다. CSM 캐스케이드·캐스케이드 블렌드·스팟·포인트 큐브 면에서 호출되고, 이 호출들이 전체 조명 순회와 클러스터 순회 양쪽에 들어갑니다. 아틀라스(지역광 / CSM)마다 분기가 따로 있으니 25 탭 × 2 가 호출 지점 수만큼 곱해집니다.</p>
 <table>
 <tr><th>셰이더 (Release 컴파일)</th><th>수정 전 <code>sample_c</code></th><th>수정 전 명령 슬롯</th><th>수정 후 <code>sample_c</code></th><th>수정 후 명령 슬롯</th></tr>
 <tr><td><code>DeferredLightingPixelShader</code></td><td>1000</td><td>약 4006</td><td>40</td><td>약 2842</td></tr>
 <tr><td><code>BasicPixelShader</code> (포워드)</td><td>1000</td><td>약 4070</td><td>40</td><td>약 2908</td></tr>
 </table>
-<p>멈추지 않고 통과하는 G-buffer PS 는 리소스 접근이 9 개뿐입니다. GBV 는 리소스 접근마다 검사 코드를 끼우므로, 접근이 1000 개 넘는 셰이더는 계측 후 크기가 크게 불어납니다. 그것을 받은 NVIDIA 드라이버 컴파일러가 끝나지 않은 것으로 판단했습니다. Debug <code>.cso</code> 크기도 712 KB 에서 531 KB 로 줄었습니다(<code>DeferredLightingPixelShader</code>).</p>
-<div class="box warn"><p><b>단정할 수 있는 범위.</b> 루프로 바꾸면서 "펼침 여부"와 "오프셋 계산 방식"을 함께 바꿨습니다. 그래서 펼친 PCF 가 원인이라는 것까지는 말할 수 있지만, 리소스 접근 수 하나가 원인이라고 가를 수는 없습니다. 드라이버 안에서 무엇이 커지는지도 보지 않았습니다.</p></div>
+<p>멈추지 않고 통과하는 G-buffer PS 는 리소스 접근이 9 개뿐입니다. GBV 는 리소스 접근마다 검사 코드를 끼우므로, 접근이 1000 개 넘는 셰이더는 계측 후 크기가 크게 불어납니다. 계측으로 불어난 셰이더를 받은 NVIDIA 드라이버 컴파일러가 컴파일을 끝내지 못한 것으로 판단했습니다. <code>DeferredLightingPixelShader</code> 의 Debug <code>.cso</code> 크기도 712 KB 에서 531 KB 로 줄었습니다.</p>
+<div class="box warn"><p><b>단정할 수 있는 범위.</b> 루프로 바꾸면서 "펼침 여부"와 "오프셋 계산 방식"을 함께 바꿨습니다. 그래서 펼친 PCF 가 원인이라는 것까지는 말할 수 있지만, 늘어난 리소스 접근 수만이 원인이라고 따로 떼어 말할 수는 없습니다. 드라이버 안에서 무엇이 커지는지도 보지 않았습니다.</p></div>
 
 <h3 id="d3-fix">3.4 수정</h3>
-<p>PCF 를 <code>[loop]</code> 로 바꾸고, 정수 오프셋 대신 아틀라스 텍셀 크기를 곱해 UV 에 직접 더했습니다. 텍셀 크기는 상수 버퍼에 이미 있던 값을 씁니다. 지역광 아틀라스는 <code>shadowAtlasParams.x</code>(= 1 / 아틀라스 크기), CSM 아틀라스는 <code>csmAtlasParams.xy</code>(= 1 / 너비, 1 / 높이)입니다. 둘 다 <code>Graphics/RendererShadow.cpp</code> 가 채웁니다. 원래 타일 여백 계산에 쓰던 같은 값을 <code>texel</code> 변수 하나로 묶었으므로 2048 같은 숫자를 셰이더에 새로 적지 않았습니다.</p>
+<p>PCF 를 <code>[loop]</code> 로 바꾸고, 정수 오프셋 대신 오프셋 칸 수에 아틀라스 텍셀 크기를 곱해 UV 에 직접 더했습니다.</p><p>텍셀 크기는 상수 버퍼에 이미 있던 값을 씁니다. 지역광 아틀라스는 <code>shadowAtlasParams.x</code>(= 1 / 아틀라스 크기), CSM 아틀라스는 <code>csmAtlasParams.xy</code>(= 1 / 너비, 1 / 높이)입니다. 둘 다 <code>Graphics/RendererShadow.cpp</code> 가 채웁니다. 원래 타일 여백 계산에 쓰던 같은 값을 <code>texel</code> 변수 하나로 묶었으므로 2048 같은 숫자를 셰이더에 새로 적지 않았습니다.</p>
 <pre><code><span class="c">// 수정 전</span>
 const float2 border = shadowAtlasParams.y * (csm ? csmAtlasParams.xy : shadowAtlasParams.xx);
 ...
@@ -275,17 +275,17 @@ const float2 border = shadowAtlasParams.y * texel;
 <tr><td><code>DeferredMaterials.json</code> 포워드 (<code>--deferred=0 --clustered=0</code>)</td><td>28 초에 정상 종료, 오류·경고 0</td></tr>
 <tr><td><code>MultiShadow.json</code></td><td>28 초에 정상 종료, 오류·경고 0</td></tr>
 </table>
-<p>여전히 시작에 30~60 초가 걸립니다. 이건 GBV 가 모든 셰이더를 계측하는 정상 비용이고, <code>engine.ini</code> 주석의 "켜면 첫 프레임 전에 1 분 넘게 멈춤"과 같은 이야기입니다. 고친 것은 "끝나지 않는" 멈춤입니다.</p>
+<p>여전히 시작에 30~60 초가 걸립니다. 이것은 GBV 가 모든 셰이더를 계측하는 정상 비용이고, <code>engine.ini</code> 주석의 "켜면 첫 프레임 전에 1 분 넘게 멈춤"과 같은 이야기입니다. 고친 것은 "끝나지 않는" 멈춤입니다.</p>
 
 <h3>화면 비교</h3>
-<p>스크린샷 전체를 비교하면 콘솔 창의 로그 시각 때문에 같은 바이너리로 찍어도 다릅니다. 그래서 씬 뷰 영역(488×270)만 잘라 비교했습니다. 이 영역은 같은 바이너리 두 번이 0 px 로 결정적입니다. Debug, D3D11, 프레임 40.</p>
+<p>스크린샷 전체를 비교하면 콘솔 창의 로그 시각 때문에 같은 바이너리로 찍어도 다릅니다. 그래서 씬 뷰 영역(488×270)만 잘라 비교했습니다. 이 영역은 같은 바이너리로 두 번 찍으면 0 px 로, 결과가 결정적입니다. Debug, D3D11, 프레임 40.</p>
 <table>
 <tr><th>씬</th><th>기본 (디퍼드)</th><th>디버그 뷰 4 (Shadow factor)</th><th>포워드 (<code>--deferred=0 --clustered=0</code>)</th></tr>
 <tr><td><code>MultiShadow</code></td><td>0 px</td><td>0 px</td><td>0 px</td></tr>
 <tr><td><code>DeferredMaterials</code></td><td>0 px</td><td>0 px</td><td>0 px</td></tr>
 <tr><td><code>SponzaCascades</code></td><td>0 px</td><td>0 px</td><td><b>1 px</b> (최대 22 단계)</td></tr>
 </table>
-<p>SponzaCascades 포워드의 1 px 는 실행 간 잡음이 아닙니다. 수정 후 바이너리로 세 번 찍은 결과는 서로 0 px 였고, 매번 같은 픽셀이 같은 값으로 달랐습니다. 위치는 바닥과 벽이 만나는 그림자 경계입니다. 정수 오프셋은 하드웨어가 텍셀 좌표에서 더하고, 지금은 부동소수점 UV 에서 더하니 반올림이 다릅니다. 그래서 탭 하나의 비교 결과가 경계에서 뒤집힌 것으로 봅니다. 셰이더 주석에도 이 차이를 적었습니다.</p>
+<p>SponzaCascades 포워드의 1 px 는 실행 간 잡음이 아닙니다. 수정 후 바이너리로 세 번 찍은 결과는 서로 0 px 였고, 매번 같은 픽셀이 수정 전 화면과 달랐고, 그 값도 매번 같았습니다.</p><p>위치는 바닥과 벽이 만나는 그림자 경계입니다. 정수 오프셋은 하드웨어가 텍셀 좌표에서 더하고, 지금은 부동소수점 UV 에서 더하니 반올림이 다릅니다. 그래서 탭 하나의 비교 결과가 경계에서 뒤집힌 것으로 봅니다. 셰이더 주석에도 이 차이를 적었습니다.</p>
 
 <h3>GPU 시간</h3>
 <p>Release, D3D11, 창 2560×1440(씬 뷰 2047×563)입니다. 씬마다 세 번 실행해 종료 직전 프로파일러 값(프레임 하나)의 중앙값을 냈습니다. 단위는 ms.</p>
@@ -296,7 +296,7 @@ const float2 border = shadowAtlasParams.y * texel;
 <tr><td><code>ManyLights256</code></td><td>1.268 → 1.313</td><td>1.085 → 1.141</td><td>1.27, 1.27, 1.31 / 1.36, 1.31, 1.30</td></tr>
 <tr><td><code>DeferredMaterials</code></td><td>0.381 → 0.394</td><td>0.191 → 0.208</td><td>0.39, 0.38, 0.38 / 0.39, 0.40, 0.37</td></tr>
 </table>
-<p>읽는 법: 같은 설정의 세 번이 0.36 과 0.60 처럼 두 갈래로 흩어집니다. 그래서 위 차이는 측정 잡음 안에 있습니다. 이 측정으로는 루프 PCF 가 빠르다고도 느리다고도 말할 수 없고, 눈에 띄는 회귀가 없다는 것까지만 말할 수 있습니다.</p>
+<p>읽는 법: 같은 설정으로 세 번 잰 MainPass 값이 0.36 과 0.60 처럼 두 갈래로 흩어집니다. 그래서 위 차이는 측정 잡음 안에 있습니다. 이 측정으로는 루프 PCF 가 빠르다고도 느리다고도 말할 수 없고, 눈에 띄는 회귀가 없다는 것까지만 말할 수 있습니다.</p>
 </section>
 
 <section id="regress">

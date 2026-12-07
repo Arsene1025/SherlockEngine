@@ -1147,13 +1147,13 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <button class="am-btn" type="button" data-am="copy" data-done="Copied ✓">Copy source</button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>그림자 맵 면접 대비 정리</h1><p class="am-sub">2패스 원리부터 acne·Peter Panning·한계까지, SherlockEngine 코드로 설명하기</p><p class="am-sub"><b>갱신 안내 (2026-11-27):</b> 처음 쓸 때(2026-10-27)는 "그림자 맵 한 장(2048², 직교 영역 60, 3×3 PCF), 0번 방향광만" 구조 기준이었습니다. 지금은 본문과 코드 인용을 현재 코드에 맞췄습니다. 이 문서는 그림자 맵 한 장의 원리를 다루고, 숫자는 CSM을 끈 단일 뷰 기준입니다. 기본값인 CSM과 다중 광원 아틀라스는 <a href="csm-study.html">CSM 공부 문서</a>, <a href="shadow-atlas-study.html">섀도 아틀라스 공부 문서</a>, <a href="../overview/rendering-analysis.html#c11-8">rendering-analysis 11.8절</a>을 보세요.</p><div class="am-head-meta"><span><b>source</b>Shading.hlsli · ShadowVertexShader.hlsl · RendererShadow.cpp · Renderer.cpp</span></div><div class="am-intro am-md"><div class="am-md"><p>그림자 맵은 &quot;광원에서 본 깊이 이미지&quot;를 한 장 만들어 두고, 카메라 패스에서 각 픽셀이 그보다 <strong>뒤에 있는지</strong> 비교하는 기법입니다. 면접의 단골 주제는 원리, 좌표 변환, 바이어스, 앨리어싱 네 가지입니다.</p>
+<header class="am-head"><h1>그림자 맵 면접 대비 정리</h1><p class="am-sub">2패스 원리부터 acne·Peter Panning·한계까지, SherlockEngine 코드로 설명하기</p><p class="am-sub"><b>갱신 안내 (2026-11-27):</b> 2026-10-27 처음 쓸 때는 그림자 맵 한 장(2048², 직교 영역 60, 3×3 PCF)과 0번 방향광만 쓰는 구조 기준이었습니다. 지금은 본문과 코드 인용을 현재 코드에 맞췄습니다.<br>이 문서는 그림자 맵 한 장의 원리를 다루고, 숫자는 CSM을 끈 단일 뷰 기준입니다.<br>기본값인 CSM과 다중 광원 아틀라스는 <a href="csm-study.html">CSM 공부 문서</a>, <a href="shadow-atlas-study.html">섀도 아틀라스 공부 문서</a>, <a href="../overview/rendering-analysis.html#c11-8">rendering-analysis 11.8절</a>을 보세요.</p><div class="am-head-meta"><span><b>source</b>Shading.hlsli · ShadowVertexShader.hlsl · RendererShadow.cpp · Renderer.cpp</span></div><div class="am-intro am-md"><div class="am-md"><p>그림자 맵은 &quot;광원에서 본 깊이 이미지&quot;를 한 장 만들어 두고, 카메라 패스에서 각 픽셀이 그보다 <strong>뒤에 있는지</strong> 비교하는 기법입니다. 면접의 단골 주제는 원리, 좌표 변환, 바이어스, 앨리어싱 네 가지입니다.</p>
 </div></div></header>
 <div class="am-doc-layout">
 <nav class="am-toc" aria-label="Contents"><a href="#panel-A">A · 한 줄 답변</a><a href="#panel-B">B · 1. 전체 흐름</a><a href="#panel-C">C · 2. 1패스: 광원 시점 깊이</a><a href="#panel-D">D · 3. 2패스: 좌표 변환과 비교</a><a href="#panel-E">E · 4. 바이어스: acne와 Peter Panning</a><a href="#panel-F">F · 5. 앨리어싱과 해상도</a><a href="#panel-G">G · 6. 한계와 개선 방향</a><a href="#panel-H">H · 7. 예상 면접 질문</a><a href="#panel-I">I · 8. 참고자료</a></nav><div class="am-doc-body">
 <section class="am-panel" id="panel-A">
 <header class="am-panel-head"><span class="am-panel-id">A</span><h2>한 줄 답변</h2></header>
-<div class="am-panel-body"><div class="am-callout am-callout--ok" role="note"><div class="am-callout-title">30초 답변</div><div class="am-callout-body am-md"><p>그림자 맵은 두 패스입니다. ① 광원 시점에서 씬의 깊이만 렌더링해 텍스처에 저장합니다. ② 카메라 패스에서 픽셀의 월드 좌표를 광원 클립 공간으로 변환해 그 깊이와 저장된 깊이를 비교합니다. 저장된 깊이가 더 가까우면 그 픽셀은 가려진 것이므로 그림자입니다. 정밀도 때문에 생기는 자기 그림자(acne)는 바이어스로, 계단 경계는 PCF로 줄입니다.</p>
+<div class="am-panel-body"><div class="am-callout am-callout--ok" role="note"><div class="am-callout-title">30초 답변</div><div class="am-callout-body am-md"><p>그림자 맵은 두 패스입니다.<br>① 광원 시점에서 씬의 깊이만 렌더링해 텍스처에 저장합니다.<br>② 카메라 패스에서 픽셀의 월드 좌표를 광원 클립 공간으로 변환해 그 깊이와 저장된 깊이를 비교합니다. 저장된 깊이가 더 가까우면 그 픽셀은 가려진 것이므로 그림자입니다.<br>정밀도 때문에 생기는 자기 그림자(acne)는 바이어스로, 계단 경계는 PCF로 줄입니다.</p>
 </div></div></div>
 </section>
 <section class="am-panel" id="panel-B">
@@ -1164,33 +1164,33 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </section>
 <section class="am-panel am-span-wide" id="panel-C">
 <header class="am-panel-head"><span class="am-panel-id">C</span><h2>2. 1패스: 광원 시점 깊이</h2></header>
-<div class="am-panel-body"><div class="am-md"><p>방향광에는 위치가 없으므로 직교 투영을 씁니다. 씬 중심에서 빛의 반대 방향으로 물러난 곳에 눈을 두고, 한 변이 <code>ShadowSettings::orthoSize</code>(기본 60)인 정사각형 영역을 봅니다(<code>RendererShadow.cpp</code>의 <code>ComputeLightViewProj</code>). 이것은 CSM을 끈 단일 뷰입니다. 기본값은 CSM이고, 카메라 절두체를 나눈 조각마다 경계 구에 맞춘 직교 상자를 씁니다(<code>AddCascadeViews</code>, <a href="csm-study.html">CSM 공부 문서</a>).</p>
+<div class="am-panel-body"><div class="am-md"><p>방향광에는 위치가 없으므로 직교 투영을 씁니다. <code>RendererShadow.cpp</code>의 <code>ComputeLightViewProj</code>는 씬 중심에서 빛의 반대 방향으로 물러난 곳에 눈을 두고, 한 변이 <code>ShadowSettings::orthoSize</code>(기본 60)인 정사각형 영역을 봅니다. 이 방식은 CSM을 끈 단일 뷰입니다. 기본값은 CSM이고, 카메라 절두체를 나눈 조각마다 경계 구에 맞춘 직교 상자를 씁니다(<code>AddCascadeViews</code>, <a href="csm-study.html">CSM 공부 문서</a>).</p>
 </div>
 <figure class="am-codeblock" data-am-src="SherlockEngine/Graphics/RendererShadow.cpp" data-am-lines="115-135"><figcaption class="am-code-head"><span class="am-code-title">SherlockEngine/Graphics/RendererShadow.cpp:115-135</span><span class="am-code-lang">cpp</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="Copied ✓">Copy</button></figcaption><pre class="am-code am-code--num"><code data-lang="cpp"><span class="am-ln" data-n="115">XMMATRIX Renderer::ComputeLightViewProj(const GpuLight&amp; light) const</span><span class="am-ln" data-n="116">{</span><span class="am-ln" data-n="117">	// 방향광은 위치가 없음. 씬 중심에서 빛의 반대 방향으로 distance 만큼 물러난 곳에 눈을 두고,</span><span class="am-ln" data-n="118">	// 직교 투영으로 orthoSize × orthoSize 영역을 봄. 씬 경계를 알게 되면 그 AABB 에 맞추는 것이 다음 단계임.</span><span class="am-ln" data-n="119">	XMVECTOR direction = XMLoadFloat3(&amp;light.direction);</span><span class="am-ln" data-n="120">	if (XMVectorGetX(XMVector3LengthSq(direction)) &lt; 0.000001f)</span><span class="am-ln" data-n="121">	{</span><span class="am-ln" data-n="122">		direction = XMVectorSet(0.0f, -1.0f, 0.0f, 0.0f);</span><span class="am-ln" data-n="123">	}</span><span class="am-ln" data-n="124">	direction = XMVector3Normalize(direction);</span><span class="am-ln" data-n="125"></span><span class="am-ln am-ln--hl" data-n="126">	const XMVECTOR center = XMVectorSet(0.0f, 2.0f, 0.0f, 1.0f);</span><span class="am-ln am-ln--hl" data-n="127">	const XMVECTOR eye = XMVectorSubtract(center, XMVectorScale(direction, m_shadowSettings.distance));</span><span class="am-ln" data-n="128">	// 빛이 거의 수직이면 up = +Y 가 시선과 평행해져 LookAt 이 깨짐. 그때는 +Z 를 up 으로 씀.</span><span class="am-ln" data-n="129">	const XMVECTOR up = (fabsf(XMVectorGetY(direction)) &gt; 0.99f) ? XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f) : XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);</span><span class="am-ln" data-n="130"></span><span class="am-ln am-ln--hl" data-n="131">	const XMMATRIX view = XMMatrixLookAtLH(eye, center, up);</span><span class="am-ln" data-n="132">	const float size = m_shadowSettings.orthoSize;</span><span class="am-ln am-ln--hl" data-n="133">	const XMMATRIX proj = XMMatrixOrthographicLH(size, size, 0.1f, m_shadowSettings.distance * 2.0f + size);</span><span class="am-ln" data-n="134">	return view * proj;</span><span class="am-ln" data-n="135">}</span></code></pre></figure>
-<div class="am-md"><p>기본 그림자 PSO(<code>Pass_Shadow</code>)의 깊이 전용 VS는 위치만 변환합니다. 픽셀 셰이더가 없으므로 래스터라이저가 쓰는 깊이가 곧 결과입니다. 예전에는 모든 재질이 이 경로였습니다. 지금은 알파 컷아웃 재질과 디졸브 중인 오브젝트만 <code>Pass_ShadowAlpha</code>로 그립니다. 이 변형의 <code>PS_ShadowAlpha</code>(<code>ShadowAlphaPixelShader.hlsl</code>)는 색을 내지 않고, 알베도 알파와 디졸브 노이즈로 <code>clip</code>해 구멍 난 자리의 깊이를 버립니다. 고르는 곳은 <code>Renderer.cpp</code>의 드로우 목록 구성(<code>item.shadowAlpha</code>)입니다.</p>
+<div class="am-md"><p>기본 그림자 PSO(<code>Pass_Shadow</code>)의 깊이 전용 VS는 위치만 변환합니다. 픽셀 셰이더가 없으므로 래스터라이저가 쓰는 깊이가 곧 결과입니다.</p><p>예전에는 모든 재질이 이 경로였습니다. 지금은 알파 컷아웃 재질과 디졸브 중인 오브젝트만 <code>Pass_ShadowAlpha</code>로 그립니다. 이 경로의 <code>PS_ShadowAlpha</code>(<code>ShadowAlphaPixelShader.hlsl</code>)는 색을 내지 않고, 알베도 알파와 디졸브 노이즈로 <code>clip</code>해 구멍 난 자리의 깊이를 버립니다. 어느 경로를 쓸지 고르는 곳은 <code>Renderer.cpp</code>의 드로우 목록 구성(<code>item.shadowAlpha</code>)입니다.</p>
 </div>
 <figure class="am-codeblock" data-am-src="SherlockEngine/Shaders/ShadowVertexShader.hlsl" data-am-lines="12-16"><figcaption class="am-code-head"><span class="am-code-title">SherlockEngine/Shaders/ShadowVertexShader.hlsl:12-16</span><span class="am-code-lang">hlsl</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="Copied ✓">Copy</button></figcaption><pre class="am-code am-code--num"><code data-lang="hlsl"><span class="am-ln" data-n="12">float4 VS_Shadow(ShadowVSInput input) : SV_POSITION</span><span class="am-ln" data-n="13">{</span><span class="am-ln" data-n="14">    const float4 worldPosition = mul(float4(input.position, 1.0f), world);</span><span class="am-ln" data-n="15">    return mul(worldPosition, shadowViewProj);   // b5: 지금 그리는 그림자 뷰</span><span class="am-ln" data-n="16">}</span></code></pre></figure>
-<div class="am-md"><p>패스 구성은 렌더 타깃 0개와 D32_FLOAT 깊이 하나입니다. 지금은 깊이 텍스처가 둘(지역광 아틀라스, 방향광 CSM 아틀라스)이라 같은 구성의 패스를 아틀라스마다 한 번씩 열고, 뷰마다 뷰포트를 바꿉니다(<code>RenderShadowAtlasPass</code>, <a href="shadow-atlas-study.html">섀도 아틀라스 공부 문서</a>). 이 텍스처는 나중에 셰이더가 읽어야 하므로 TYPELESS 리소스에 DSV(D32)와 SRV(R32)를 둘 다 만듭니다. 패스 앞뒤로 상태 전이(Barrier)를 기록합니다. 이전 상태는 RHI가 텍스처마다 기억하므로 목표 상태만 넘깁니다.</p>
+<div class="am-md"><p>패스 구성은 렌더 타깃 0개와 D32_FLOAT 깊이 하나입니다. 지금은 지역광 아틀라스와 방향광 CSM 아틀라스 두 장의 깊이 텍스처가 있어, 같은 구성의 패스를 아틀라스마다 한 번씩 열고 뷰마다 뷰포트를 바꿉니다(<code>RenderShadowAtlasPass</code>, <a href="shadow-atlas-study.html">섀도 아틀라스 공부 문서</a>).</p><p>이 깊이 텍스처들은 나중에 셰이더가 읽어야 하므로 TYPELESS 리소스에 DSV(D32)와 SRV(R32)를 둘 다 만듭니다. 패스 앞뒤로 상태 전이(Barrier)를 기록하며, 이전 상태는 RHI가 텍스처마다 기억하므로 목표 상태만 넘깁니다.</p>
 </div>
 <figure class="am-codeblock" data-am-src="SherlockEngine/Graphics/RendererShadow.cpp" data-am-lines="609-619"><figcaption class="am-code-head"><span class="am-code-title">SherlockEngine/Graphics/RendererShadow.cpp:609-619</span><span class="am-code-lang">cpp</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="Copied ✓">Copy</button></figcaption><pre class="am-code am-code--num"><code data-lang="cpp"><span class="am-ln" data-n="609">	// 그림자 맵: ShaderResource(또는 Common) → DepthWrite. D3D11 에서는 상태 기록만 하고, D3D12 에서는 실제</span><span class="am-ln" data-n="610">	// 배리어를 기록함. &quot;지금 상태&quot;는 RHI 가 텍스처마다 기억함.</span><span class="am-ln" data-n="611">	cmd.Barrier(map, ResourceState::DepthWrite);</span><span class="am-ln" data-n="612"></span><span class="am-ln" data-n="613">	// RenderPassDesc 도 지정 초기화 — Vulkan 의 VkRenderingInfo 나 D3D12 의 BeginRenderPass 인자와 같은 모양이 됨.</span><span class="am-ln" data-n="614">	const RenderPassDesc pass{</span><span class="am-ln" data-n="615">		.colorCount = 0,</span><span class="am-ln" data-n="616">		.depth = { .texture = map, .load = LoadOp::Clear, .clearDepth = 1.0f },</span><span class="am-ln" data-n="617">		.debugName = (atlas == 1) ? &quot;CsmShadowPass&quot; : &quot;ShadowPass&quot;,</span><span class="am-ln" data-n="618">	};</span><span class="am-ln" data-n="619">	cmd.BeginRenderPass(pass);   // 아틀라스 전체를 한 번 클리어. 뷰포트는 뷰마다 아래에서 바꿈</span></code></pre></figure></div>
 </section>
 <section class="am-panel am-span-wide" id="panel-D">
 <header class="am-panel-head"><span class="am-panel-id">D</span><h2>3. 2패스: 좌표 변환과 비교</h2></header>
 <div class="am-panel-body"><figure class="am-codeblock" data-am-src="SherlockEngine/Shaders/Shading.hlsli" data-am-lines="66-89"><figcaption class="am-code-head"><span class="am-code-title">SherlockEngine/Shaders/Shading.hlsli:66-89</span><span class="am-code-lang">hlsl</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="Copied ✓">Copy</button></figcaption><pre class="am-code am-code--num"><code data-lang="hlsl"><span class="am-ln" data-n="66">    // (2) 월드 → 이 뷰의 클립 → NDC → 타일 안 UV (0..1). D3D 텍스처 공간은 v 가 아래쪽으로 증가하므로 y 부호를 뒤집음.</span><span class="am-ln" data-n="67">    const float4 clip = mul(float4(p, 1.0f), view.viewProj);</span><span class="am-ln am-ln--hl" data-n="68">    const float3 ndc = clip.xyz / clip.w;</span><span class="am-ln am-ln--hl" data-n="69">    float2 local = float2(ndc.x * 0.5f + 0.5f, -ndc.y * 0.5f + 0.5f);</span><span class="am-ln" data-n="70"></span><span class="am-ln" data-n="71">    // (3) 노말 섀도: 노멀 차이를 같은 행렬의 방향(w = 0)으로 옮겨 UV 에 더함. shadowExtra.x(에디터의 Normal</span><span class="am-ln" data-n="72">    // offset)로 조절함.</span><span class="am-ln" data-n="73">    //     직교면 w = 1 이라 예전 계산과 같음.</span><span class="am-ln" data-n="74">    const float4 deltaClip = mul(float4(normalDelta, 0.0f), view.viewProj);</span><span class="am-ln" data-n="75">    local += deltaClip.xy / clip.w * float2(0.5f, -0.5f) * shadowExtra.x;</span><span class="am-ln" data-n="76"></span><span class="am-ln" data-n="77">    // (4) 이 뷰 밖이면 result = 1 그대로. 원근 뷰는 광원 뒤(w ≤ 0)와 near 앞(z &lt; 0)도 밖.</span><span class="am-ln am-ln--hl" data-n="78">    const bool inside = clip.w &gt; 0.0f &amp;&amp; all(local &gt;= 0.0f) &amp;&amp; all(local &lt;= 1.0f) &amp;&amp; ndc.z &lt;= 1.0f &amp;&amp; (!perspective || ndc.z &gt;= 0.0f);</span><span class="am-ln" data-n="79">    coverage = inside ? 1.0f : 0.0f;</span><span class="am-ln" data-n="80">    if (shadowParams.w &gt;= 0.5f &amp;&amp; inside)</span><span class="am-ln" data-n="81">    {</span><span class="am-ln" data-n="82">        // (5) 타일 UV → 아틀라스 UV. PCF 커널이 옆 타일을 읽지 않도록 여백(텍셀)만큼 안쪽으로 clamp.</span><span class="am-ln" data-n="83">        //     params.w == 1 이면 CSM 전용 아틀라스(t14, 가로·세로가 다를 수 있음), 아니면 메인 아틀라스(t8).</span><span class="am-ln" data-n="84">        const bool csm = view.params.w &gt; 0.5f;</span><span class="am-ln" data-n="85">        float2 uv = view.atlasRect.xy + local * view.atlasRect.zw;</span><span class="am-ln" data-n="86">        const float2 texel = csm ? csmAtlasParams.xy : shadowAtlasParams.xx;   // 아틀라스 텍셀 크기 (UV)</span><span class="am-ln" data-n="87">        const float2 border = shadowAtlasParams.y * texel;</span><span class="am-ln" data-n="88">        uv = clamp(uv, view.atlasRect.xy + border, view.atlasRect.xy + view.atlasRect.zw - border);</span><span class="am-ln am-ln--hl" data-n="89">        const float depth = ndc.z - view.params.x;   // 수신자 깊이에서 바이어스를 뺌(자기 그림자 방지)</span></code></pre></figure>
-<div class="am-md"><p>인용한 범위에는 노멀 맵 UV 이동 (3)과 타일 안쪽 clamp (5)도 들어 있습니다. 이 둘은 <a href="pcf-study.html">PCF</a>와 <a href="shadow-atlas-study.html">섀도 아틀라스</a> 문서에서 다룹니다. 변환 단계는 다음과 같습니다.</p>
+<div class="am-md"><p>인용한 범위에는 코드 주석 (3)의 노멀 맵 UV 이동과 (5)의 타일 안쪽 clamp도 들어 있습니다. 이 둘은 <a href="pcf-study.html">PCF</a>와 <a href="shadow-atlas-study.html">섀도 아틀라스</a> 문서에서 다룹니다. 변환 단계는 다음과 같습니다.</p>
 <ol>
 <li>월드 좌표 → 광원 클립 좌표. 픽셀 셰이더가 월드 위치에 그림자 뷰 행렬을 곱합니다(<code>Shading.hlsli</code>의 <code>SampleShadowViewCoverage</code>). 예전에는 VS가 <code>shadowPosition</code>으로 넘겼지만, 조명마다 뷰가 여럿이 되면서 PS로 옮겼습니다.</li>
 <li><math dir="ltr" data-am-tex="$w$"><mi>w</mi></math>로 나눠 NDC를 얻습니다. 직교 투영이라 <math dir="ltr" data-am-tex="$w=1$"><mrow><mi>w</mi><mo>=</mo></mrow><mrow><mn>1</mn></mrow></math>이지만 관례대로 나눕니다.</li>
 <li>NDC <math dir="ltr" data-am-tex="$x,y\in[-1,1]$"><mrow><mi>x</mi><mo separator="true">,</mo></mrow><mrow><mi>y</mi><mo>∈</mo></mrow><mrow><mrow><mo fence="true" form="prefix" stretchy="false">[</mo><mo form="prefix" stretchy="false">−</mo><mn>1,1</mn><mo fence="true" form="postfix" stretchy="false">]</mo></mrow></mrow></math> → UV <math dir="ltr" data-am-tex="$[0,1]$"><mrow><mo fence="true" form="prefix" stretchy="false">[</mo><mn>0,1</mn><mo fence="true" form="postfix" stretchy="false">]</mo></mrow></math>. D3D 텍스처는 v가 아래로 증가하므로 <strong>y 부호를 뒤집습니다</strong>.</li>
-<li><math dir="ltr" data-am-tex="$z$"><mi>z</mi></math>는 [0,1] 깊이 그대로 비교값입니다. 뷰마다 정한 바이어스(<code>params.x</code>)를 빼서 비교합니다. CSM은 같은 월드 거리가 되도록 캐스케이드 깊이 범위에 맞춰 환산합니다.</li>
+<li><math dir="ltr" data-am-tex="$z$"><mi>z</mi></math>는 [0,1] 깊이 값 그대로 비교에 씁니다. 뷰마다 정한 바이어스(<code>params.x</code>)를 빼서 비교하며, CSM은 단일 뷰의 셰이더 바이어스와 같은 월드 거리가 되도록 캐스케이드마다 깊이 범위에 맞춰 바이어스를 환산합니다.</li>
 <li><math dir="ltr" data-am-tex="$z&gt;1$"><mrow><mi>z</mi><mo>&gt;</mo></mrow><mrow><mn>1</mn></mrow></math>이면 광원의 far 밖이므로 그림자가 없다고 봅니다.</li>
 </ol>
-<p>비교 결과는 <code>SampleCmpLevelZero</code>가 돌려줍니다. 샘플러는 <code>LessEqual</code> 비교에 Border 주소 모드(색 1)입니다. 맵 밖은 <strong>빛을 받는 것</strong>으로 처리합니다. 예전에는 이 Border가 그 일을 맡았습니다. 지금은 한 장에 여러 뷰가 들어가 옆 타일이 있으므로, 픽셀 셰이더가 뷰 밖인지 직접 판정하고(<code>inside</code>) PCF가 옆 타일을 읽지 않도록 UV를 타일 안쪽으로 clamp합니다. Border는 아틀라스 전체 밖의 안전장치입니다.</p>
+<p>비교 결과는 <code>SampleCmpLevelZero</code>가 돌려줍니다. 샘플러는 <code>LessEqual</code> 비교에 Border 주소 모드(색 1)를 씁니다.</p><p>맵 밖은 <strong>빛을 받는 것</strong>으로 처리합니다. 예전에는 Border 주소 모드가 이 역할을 맡았지만, 지금은 한 장에 여러 뷰가 들어가 옆 타일이 있으므로 픽셀 셰이더가 뷰 밖인지 직접 판정하고(<code>inside</code>) PCF가 옆 타일을 읽지 않도록 UV를 타일 안쪽으로 clamp합니다. Border는 아틀라스 전체 밖의 안전장치입니다.</p>
 </div></div>
 </section>
 <section class="am-panel am-span-wide" id="panel-E">
 <header class="am-panel-head"><span class="am-panel-id">E</span><h2>4. 바이어스: acne와 Peter Panning</h2></header>
-<div class="am-panel-body"><div class="am-md"><p>텍셀 하나는 깊이 값 하나만 저장하지만, 그 텍셀이 덮는 면은 기울어 있어 실제 깊이가 텍셀 안에서 변합니다. 같은 면의 픽셀이 &quot;저장된 깊이보다 약간 멀다&quot;고 판정되면 줄무늬 <strong>acne</strong>가 생깁니다. 바이어스를 크게 주면 그림자가 물체에서 떨어져 보이는 <strong>Peter Panning</strong>이 생깁니다.</p>
+<div class="am-panel-body"><div class="am-md"><p>텍셀 하나는 깊이 값 하나만 저장하지만, 그 텍셀이 덮는 면은 기울어 있어 실제 깊이가 텍셀 안에서 변합니다. 같은 면의 픽셀이 &quot;저장된 깊이보다 약간 멀다&quot;고 판정되면 줄무늬 <strong>acne</strong>가 생깁니다. 반대로 바이어스를 크게 주면 그림자가 물체에서 떨어져 보이는 <strong>Peter Panning</strong>이 생깁니다.</p>
 <p>엔진은 바이어스를 두 곳에 둡니다.</p>
 <div class="am-table-wrap"><table>
 <thead>
@@ -1219,7 +1219,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <li>직교 투영은 깊이가 선형입니다. 광원 깊이 범위가 약 140 월드 단위(near 0.1, far = 거리×2 + 크기)이므로 셰이더 바이어스 0.0015는 약 <strong>0.2 월드 단위</strong>입니다.</li>
 <li>씬 크기가 바뀌면 같은 숫자의 의미가 바뀝니다. 그래서 <code>bias</code>는 씬 파일마다 따로 저장합니다.</li>
 </ul>
-<p>더 나은 방법도 있습니다. 노멀 방향 오프셋(normal offset, 이 엔진은 스포트·포인트 뷰에만 적용, <code>ShadowSettings::localNormalBias</code> 텍셀 단위), 수신자 평면 깊이 바이어스(receiver plane depth bias), 앞면 대신 뒷면을 그리는 방법(얇은 물체에서 깨짐).</p>
+<p>더 나은 방법도 있습니다.</p><ul><li>노멀 방향 오프셋(normal offset): 이 엔진은 스포트·포인트 뷰에만 <code>ShadowSettings::localNormalBias</code>(텍셀 단위)로 적용합니다.</li><li>수신자 평면 깊이 바이어스(receiver plane depth bias)를 쓰는 방법도 있습니다.</li><li>앞면 대신 뒷면을 그리는 방법이 있지만, 얇은 물체에서는 깨집니다.</li></ul>
 </div></div>
 </section>
 <section class="am-panel" id="panel-F">
@@ -1227,7 +1227,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <div class="am-panel-body"><div class="am-md"><p>맵은 해상도가 유한하므로 경계가 계단집니다. 이 엔진의 수치는 다음과 같습니다.</p>
 <ul>
 <li>CSM을 끈 단일 뷰는 맵 2048², 직교 영역 60 월드 단위 → 텍셀 하나가 약 <strong>0.029 월드 단위</strong>입니다.</li>
-<li>이 뷰는 카메라에 가까운 물체도 먼 물체도 같은 해상도를 씁니다. 기본값인 CSM은 1024² 칸 네 개를 카메라 거리별로 나눠 가까운 쪽에 해상도를 몰아줍니다. 가까이서 보면 계단이 보입니다(투영 앨리어싱).</li>
+<li>이 뷰는 카메라에 가까운 물체도 먼 물체도 같은 해상도를 쓰므로, 가까이서 보면 계단이 보입니다(원근 앨리어싱). 기본값인 CSM은 1024² 칸 네 개를 카메라 거리별로 나눠 가까운 쪽에 해상도를 몰아줍니다.</li>
 <li>경계를 흐리는 일은 PCF(5×5)가 맡습니다. 자세한 내용은 <a href="pcf-study.html">PCF 공부 문서</a>에 있습니다.</li>
 </ul>
 </div></div>
@@ -1245,17 +1245,17 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <tbody><tr>
 <td>그림자를 받는 방향광은 하나(첫 castShadows)</td>
 <td>두 번째 방향광은 그림자 없음</td>
-<td>(점·스포트는 구현됨) 스포트는 원근 맵 1타일, 포인트는 아틀라스 타일 6장으로 큐브 면을 대신함(<a href="shadow-atlas-study.html">섀도 아틀라스 공부 문서</a>)</td>
+<td>(스포트·포인트 그림자는 구현됨) <br>스포트는 원근 맵 1타일, 포인트는 아틀라스 타일 6장으로 큐브 면을 대신함(<a href="shadow-atlas-study.html">섀도 아틀라스 공부 문서</a>)</td>
 </tr>
 <tr>
 <td>고정된 직교 영역</td>
 <td>넓은 씬에서 해상도 부족</td>
-<td>(구현됨, 기본 켬) CSM, 조각마다 경계 구에 맞춘 직교 상자(<a href="csm-study.html">CSM 공부 문서</a>). CSM을 끈 단일 뷰는 지금도 고정 영역</td>
+<td>(구현됨, 기본 켬) CSM, 조각마다 경계 구에 맞춘 직교 상자(<a href="csm-study.html">CSM 공부 문서</a>).<br>CSM을 끈 단일 뷰는 지금도 고정 영역</td>
 </tr>
 <tr>
-<td>광원 이동 시 경계 떨림</td>
+<td>광원 투영 영역 이동 시 경계 떨림</td>
 <td>카메라 이동 때 그림자가 자글거림</td>
-<td>(구현됨) CSM은 투영을 텍셀 단위로 스냅함(<code>AddCascadeViews</code>). 단일 뷰는 중심이 고정이라 카메라 이동에 흔들리지 않음</td>
+<td>(구현됨) CSM은 투영을 텍셀 단위로 스냅함(<code>AddCascadeViews</code>).<br>단일 뷰는 중심이 고정이라 카메라 이동에 흔들리지 않음</td>
 </tr>
 <tr>
 <td>깊이 전용 VS만</td>
@@ -1270,22 +1270,22 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <tr>
 <td>바이어스 수동</td>
 <td>씬마다 재조정</td>
-<td>노멀 오프셋(지역광만 구현). 방향광 노멀 오프셋·수신자 평면 바이어스는 아직 없음</td>
+<td>노멀 오프셋(지역광만 구현).<br>방향광 노멀 오프셋·수신자 평면 바이어스는 아직 없음</td>
 </tr>
 </tbody></table></div>
 </div></div>
 </section>
 <section class="am-panel am-span-wide" id="panel-H">
 <header class="am-panel-head"><span class="am-panel-id">H</span><h2>7. 예상 면접 질문</h2></header>
-<div class="am-panel-body"><div class="am-md"><p><strong>Q1. 그림자 맵 알고리즘을 설명해 보세요.</strong> 광원 시점의 깊이 맵을 만들고(1패스), 카메라 패스에서 픽셀을 광원 공간으로 변환해 저장된 깊이와 비교합니다(2패스). 수신자가 저장된 깊이보다 멀면 그림자입니다.</p>
-<p><strong>Q2. 왜 방향광에는 직교 투영을 쓰나요?</strong> 방향광의 빛은 평행합니다. 평행 투영이 그 광선 모양과 같습니다. 원근 투영은 스포트·점광원에 씁니다.</p>
-<p><strong>Q3. UV 변환에서 y 부호를 왜 뒤집나요?</strong> NDC는 y가 위로 증가하고 D3D 텍스처 좌표는 v가 아래로 증가합니다.</p>
-<p><strong>Q4. shadow acne가 왜 생기고 어떻게 막나요?</strong> 텍셀 해상도가 유한해서 기울어진 면의 깊이가 텍셀 안에서 연속으로 변하는데, 맵에는 한 값만 있기 때문입니다. 바이어스(상수 + 기울기 비례)를 주어 비교에 여유를 둡니다. 너무 크면 Peter Panning이 생기므로 절충합니다.</p>
-<p><strong>Q5. 래스터라이저 바이어스와 셰이더 바이어스를 둘 다 쓰는 이유는요?</strong> 래스터라이저 쪽은 면의 기울기를 알 수 있어 비스듬한 면에 더 밀어 줍니다. 셰이더 쪽은 단순한 상수라 PCF 이웃 샘플 같은 잔여 오차를 흡수합니다. 하나로는 두 조건을 모두 맞추기 어렵습니다.</p>
-<p><strong>Q6. 깊이 텍스처를 DSV로 쓰고 SRV로도 읽으려면?</strong> TYPELESS 포맷으로 리소스를 만들고, DSV는 D32_FLOAT, SRV는 R32_FLOAT로 뷰를 만듭니다. 쓰기와 읽기가 겹치지 않게 <code>DepthWrite → ShaderResource</code> 배리어를 둡니다.</p>
-<p><strong>Q7. 가까운 곳의 해상도를 높이려면?</strong> 캐스케이드 섀도맵입니다. 카메라 절두체를 거리로 나눠 구간마다 따로 맵을 만들고, 가까운 구간에 더 촘촘한 텍셀을 줍니다.</p>
-<p><strong>Q8. 카메라를 움직일 때 그림자가 반짝이는 이유는?</strong> 광원 투영 영역이 이동하면 텍셀 격자와 월드의 대응이 달라져 경계가 다른 텍셀에 걸립니다. 영역 이동을 텍셀 크기의 정수배로 스냅하면 안정됩니다.</p>
-<p><strong>Q9. 이 엔진에서 다음으로 개선할 것은?</strong> 예전에는 타이트 투영·텍셀 스냅·CSM이 1순위였고 지금은 모두 들어갔습니다. 남은 것은 CSM을 끈 단일 뷰를 씬 AABB에 맞추기(코드 주석도 &quot;씬 경계를 알게 되면 그 AABB 에 맞추는 것이 다음 단계&quot;라고 적고 있습니다), 방향광의 노멀 오프셋·수신자 평면 바이어스, 접촉 거리에 따라 경계 폭이 바뀌는 PCSS, 두 번째 방향광 그림자입니다.</p>
+<div class="am-panel-body"><div class="am-md"><p><strong>Q1. 그림자 맵 알고리즘을 설명해 보세요.</strong> <br>광원 시점의 깊이 맵을 만들고(1패스), 카메라 패스에서 픽셀을 광원 공간으로 변환해 저장된 깊이와 비교합니다(2패스). 수신자가 저장된 깊이보다 멀면 그림자입니다.</p>
+<p><strong>Q2. 왜 방향광에는 직교 투영을 쓰나요?</strong> <br>방향광의 빛은 평행합니다. 평행 투영이 그 광선 모양과 같습니다. 원근 투영은 스포트·점광원에 씁니다.</p>
+<p><strong>Q3. UV 변환에서 y 부호를 왜 뒤집나요?</strong> <br>NDC는 y가 위로 증가하고 D3D 텍스처 좌표는 v가 아래로 증가합니다.</p>
+<p><strong>Q4. shadow acne가 왜 생기고 어떻게 막나요?</strong> <br>텍셀 해상도가 유한해서 기울어진 면의 깊이가 텍셀 안에서 연속으로 변하는데, 맵에는 한 값만 있기 때문입니다. 바이어스(상수 + 기울기 비례)를 주어 비교에 여유를 둡니다. 너무 크면 Peter Panning이 생기므로 절충합니다.</p>
+<p><strong>Q5. 래스터라이저 바이어스와 셰이더 바이어스를 둘 다 쓰는 이유는요?</strong> <br>래스터라이저 쪽은 면의 기울기를 알 수 있어 비스듬한 면일수록 더 밀어 줍니다. 셰이더 쪽은 단순한 상수라 PCF 이웃 샘플 같은 잔여 오차를 흡수합니다. 하나로는 두 조건을 모두 맞추기 어렵습니다.</p>
+<p><strong>Q6. 깊이 텍스처를 DSV로 쓰고 SRV로도 읽으려면?</strong> <br>TYPELESS 포맷으로 리소스를 만들고, DSV는 D32_FLOAT, SRV는 R32_FLOAT로 뷰를 만듭니다. 쓰기와 읽기가 겹치지 않게 <code>DepthWrite → ShaderResource</code> 배리어를 둡니다.</p>
+<p><strong>Q7. 가까운 곳의 해상도를 높이려면?</strong> <br>캐스케이드 섀도 맵입니다. 카메라 절두체를 거리로 나눠 구간마다 따로 맵을 만들고, 가까운 구간에 더 촘촘한 텍셀을 줍니다.</p>
+<p><strong>Q8. 카메라를 움직일 때 그림자가 반짝이는 이유는?</strong> <br>광원 투영 영역이 이동하면 텍셀 격자와 월드의 대응이 달라져 경계가 다른 텍셀에 걸립니다. 영역 이동을 텍셀 크기의 정수배로 스냅하면 안정됩니다.</p>
+<p><strong>Q9. 이 엔진에서 다음으로 개선할 것은?</strong> <br>예전에는 타이트 투영·텍셀 스냅·CSM이 1순위였고 지금은 모두 들어갔습니다. 남은 과제는 다음과 같습니다.</p><ul><li>CSM을 끈 단일 뷰를 씬 AABB에 맞추기(코드 주석도 &quot;씬 경계를 알게 되면 그 AABB 에 맞추는 것이 다음 단계&quot;라고 적고 있습니다)</li><li>방향광의 노멀 오프셋·수신자 평면 바이어스</li><li>접촉 거리에 따라 경계 폭이 바뀌는 PCSS</li><li>두 번째 방향광 그림자</li></ul>
 </div></div>
 </section>
 <section class="am-panel am-span-wide" id="panel-I">

@@ -1153,15 +1153,15 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <nav class="am-toc" aria-label="Contents"><a href="#panel-A">A · 한 줄 답변</a><a href="#panel-B">B · 1. 왜 깊이를 필터링하면 안 되는가</a><a href="#panel-C">C · 2. 하드웨어 PCF: 비교 샘플러</a><a href="#panel-D">D · 3. 엔진의 5×5</a><a href="#panel-E">E · 4. 비용과 품질</a><a href="#panel-F">F · 5. 대안 기법 비교</a><a href="#panel-G">G · 6. 흔한 함정</a><a href="#panel-H">H · 7. 예상 면접 질문</a><a href="#panel-I">I · 8. 참고자료</a></nav><div class="am-doc-body">
 <section class="am-panel" id="panel-A">
 <header class="am-panel-head"><span class="am-panel-id">A</span><h2>한 줄 답변</h2></header>
-<div class="am-panel-body"><div class="am-callout am-callout--ok" role="note"><div class="am-callout-title">30초 답변</div><div class="am-callout-body am-md"><p>깊이 값을 먼저 평균 내서 비교하면 어느 표면의 깊이도 아닌 값이 나옵니다. PCF는 순서를 바꿔 <strong>먼저 비교(0 또는 1)하고, 그 결과를 평균</strong>합니다. 결과는 &quot;빛을 받는 비율&quot;(0~1)이라 경계가 부드러워집니다. 이 엔진은 하드웨어 비교 샘플러(2×2 보간)를 5×5 오프셋으로 스물다섯 번 불러 씁니다.</p>
+<div class="am-panel-body"><div class="am-callout am-callout--ok" role="note"><div class="am-callout-title">30초 답변</div><div class="am-callout-body am-md"><p>깊이 값을 먼저 평균 내서 비교하면, 비교에 쓰는 평균값은 어느 표면의 깊이도 아닙니다. PCF는 순서를 바꿔 <strong>먼저 비교(0 또는 1)하고, 그 결과를 평균</strong>합니다. 결과는 &quot;빛을 받는 비율&quot;(0~1)이라 경계가 부드러워집니다. 이 엔진은 하드웨어 비교 샘플러(2×2 보간)를 5×5 오프셋으로 스물다섯 번 불러 씁니다.</p>
 </div></div></div>
 </section>
 <section class="am-panel am-span-wide" id="panel-B">
 <header class="am-panel-head"><span class="am-panel-id">B</span><h2>1. 왜 깊이를 필터링하면 안 되는가</h2></header>
 <div class="am-panel-body"><figure class="am-diagram am-flow"><svg viewBox="0 0 617 134" width="617" height="134" role="img" aria-label="Flowchart: 깊이 맵, 깊이 평균, 평균 깊이와 비교, 잘못된 이진 결과, 각 텍셀과 비교, 0/1 결과 평균, 0~1 연속 값" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><g></g><g><g data-step="0"><path class="am-edge" d="M87.2,84.5 L103.6,93.5 Q119.9,102.5 138.9,102.5 L157.9,102.5" marker-end="url(#am1-arrow)"/></g><g data-step="0"><path class="am-edge" d="M241.8,102.5 L260.7,102.5 Q279.7,102.5 291.2,102.5 L302.7,102.5" marker-end="url(#am1-arrow)"/></g><g data-step="0"><path class="am-edge" d="M429.5,102.5 L441,102.5 Q452.5,102.5 464,102.5 L475.5,102.5" marker-end="url(#am1-arrow)"/></g><g data-step="1"><path class="am-edge" d="M87.2,49.5 L103.6,40.5 Q119.9,31.5 131.4,31.5 L142.9,31.5" marker-end="url(#am1-arrow)"/></g><g data-step="1"><path class="am-edge" d="M256.7,31.5 L268.2,31.5 Q279.7,31.5 295.5,31.5 L311.3,31.5" marker-end="url(#am1-arrow)"/></g><g data-step="1"><path class="am-edge" d="M420.9,31.5 L436.7,31.5 Q452.5,31.5 471.5,31.5 L490.6,31.5" marker-end="url(#am1-arrow)"/></g></g><g><g class="am-node am-node--round" data-key="깊이 맵" data-step="0"><rect class="am-node-shape" x="14" y="49.5" width="82.9" height="35" rx="17.5"/><text x="55.5" y="67" text-anchor="middle" dominant-baseline="central">깊이 맵</text></g><g class="am-node am-node--rect" data-key="깊이 평균" data-step="0"><rect class="am-node-shape" x="157.9" y="85" width="83.9" height="35" rx="3"/><text x="199.8" y="102.5" text-anchor="middle" dominant-baseline="central">깊이 평균</text></g><g class="am-node am-node--rect" data-key="평균 깊이와 비교" data-step="0"><rect class="am-node-shape" x="302.7" y="85" width="126.8" height="35" rx="3"/><text x="366.1" y="102.5" text-anchor="middle" dominant-baseline="central">평균 깊이와 비교</text></g><g class="am-node am-node--rect" data-key="잘못된 이진 결과" data-step="0"><rect class="am-node-shape" x="475.5" y="85" width="126.8" height="35" rx="3"/><text x="538.9" y="102.5" text-anchor="middle" dominant-baseline="central">잘못된 이진 결과</text></g><g class="am-node am-node--rect am-node--hi" data-key="각 텍셀과 비교" data-step="1"><rect class="am-node-shape" x="142.9" y="14" width="113.8" height="35" rx="3"/><text x="199.8" y="31.5" text-anchor="middle" dominant-baseline="central">각 텍셀과 비교</text></g><g class="am-node am-node--rect" data-key="0/1 결과 평균" data-step="1"><rect class="am-node-shape" x="311.3" y="14" width="109.6" height="35" rx="3"/><text x="366.1" y="31.5" text-anchor="middle" dominant-baseline="central">0/1 결과 평균</text></g><g class="am-node am-node--rect" data-key="0~1 연속 값" data-step="1"><rect class="am-node-shape" x="490.6" y="14" width="96.6" height="35" rx="3"/><text x="538.9" y="31.5" text-anchor="middle" dominant-baseline="central">0~1 연속 값</text></g></g></svg></figure>
-<div class="am-md"><p>경계에 걸친 두 텍셀의 깊이가 0.2(가림막)와 0.9(바닥)라고 합니다. 평균은 0.55로, 가림막도 바닥도 아닌 허공의 깊이입니다. 수신자 깊이가 0.6이면 &quot;가려짐&quot;으로 판정되어 경계가 엉킵니다. 먼저 비교하면 결과는 1(빛)과 0(그림자)이고 평균은 0.5입니다. 반그림자가 올바르게 생깁니다.</p>
+<div class="am-md"><p>경계에 걸친 두 텍셀의 깊이가 0.2(가림막)와 0.9(바닥)라고 합시다. 평균은 0.55로, 가림막도 바닥도 아닌 허공의 깊이입니다. 수신자 깊이가 0.6이면 &quot;가려짐&quot;으로 판정되어 경계가 엉킵니다.</p><p>먼저 비교하면 깊이 0.2인 텍셀은 0(그림자), 0.9인 텍셀은 1(빛)이고 평균은 0.5입니다. 반그림자가 올바르게 생깁니다.</p>
 </div>
-<div class="am-callout am-callout--warn" role="note"><div class="am-callout-title">면접 포인트</div><div class="am-callout-body am-md"><p>&quot;일반 텍스처 필터링(bilinear)을 깊이에 쓰면 안 되는 이유&quot;가 PCF의 존재 이유입니다. 비교는 비선형 연산이라 필터와 순서를 바꿀 수 없습니다.</p>
+<div class="am-callout am-callout--warn" role="note"><div class="am-callout-title">면접 포인트</div><div class="am-callout-body am-md"><p>&quot;일반 텍스처 필터링(이중선형, bilinear)을 깊이에 쓰면 안 되는 이유&quot;가 PCF의 존재 이유입니다. 비교는 비선형 연산이라 필터와 순서를 바꿀 수 없습니다.</p>
 </div></div></div>
 </section>
 <section class="am-panel" id="panel-C">
@@ -1171,9 +1171,9 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <figure class="am-codeblock" data-am-src="SherlockEngine/Graphics/RendererShadow.cpp" data-am-lines="93-103"><figcaption class="am-code-head"><span class="am-code-title">SherlockEngine/Graphics/RendererShadow.cpp:93-103</span><span class="am-code-lang">cpp</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="Copied ✓">Copy</button></figcaption><pre class="am-code am-code--num"><code data-lang="cpp"><span class="am-ln" data-n="93">	const SamplerDesc sampler{</span><span class="am-ln am-ln--hl" data-n="94">		.filter = SamplerFilter::Comparison,</span><span class="am-ln" data-n="95">		.addressU = SamplerAddress::Border,</span><span class="am-ln" data-n="96">		.addressV = SamplerAddress::Border,</span><span class="am-ln" data-n="97">		.addressW = SamplerAddress::Border,</span><span class="am-ln" data-n="98">		.maxAnisotropy = 1,</span><span class="am-ln am-ln--hl" data-n="99">		.compareFunc = CompareFunc::LessEqual,</span><span class="am-ln am-ln--hl" data-n="100">		.borderColor = { 1.0f, 1.0f, 1.0f, 1.0f },</span><span class="am-ln" data-n="101">		.debugName = &quot;Sampler_ShadowCompare&quot;,</span><span class="am-ln" data-n="102">	};</span><span class="am-ln" data-n="103">	m_shadowSampler = m_device-&gt;CreateSampler(sampler);</span></code></pre></figure>
 <div class="am-md"><p>의미는 다음과 같습니다.</p>
 <ul>
-<li>비교값(수신자 깊이) ≤ 저장된 깊이 → 1(빛), 아니면 0.</li>
-<li>아틀라스 전체 밖은 Border 색 1 → 빛을 받음. 아틀라스 안의 타일(그림자 뷰) 밖은 옆 타일이 있어 Border 가 막아 주지 못하므로, 셰이더가 직접 판정해 빛을 받는 것으로 둡니다.</li>
-<li>반환은 이미 보간된 값이라 한 번의 호출에 2×2 PCF가 들어 있습니다.</li>
+<li>비교값(수신자 깊이) ≤ 저장된 깊이이면 1(빛), 아니면 0입니다.</li>
+<li>아틀라스 전체 밖은 Border 색 1이라 빛을 받습니다. 아틀라스 안의 타일(그림자 뷰) 밖은 옆 타일이 있어 Border 가 막아 주지 못하므로, 셰이더가 직접 판정해 빛을 받는 것으로 둡니다.</li>
+<li>반환값은 이미 보간된 결과라 한 번의 호출에 2×2 PCF가 들어 있습니다.</li>
 </ul>
 </div></div>
 </section>
@@ -1181,15 +1181,16 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <header class="am-panel-head"><span class="am-panel-id">D</span><h2>3. 엔진의 5×5</h2></header>
 <div class="am-panel-body"><figure class="am-codeblock" data-am-src="SherlockEngine/Shaders/Shading.hlsli" data-am-lines="80-125"><figcaption class="am-code-head"><span class="am-code-title">SherlockEngine/Shaders/Shading.hlsli:80-125</span><span class="am-code-lang">hlsl</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="Copied ✓">Copy</button></figcaption><pre class="am-code am-code--num"><code data-lang="hlsl"><span class="am-ln" data-n="80">    if (shadowParams.w &gt;= 0.5f &amp;&amp; inside)</span><span class="am-ln" data-n="81">    {</span><span class="am-ln" data-n="82">        // (5) 타일 UV → 아틀라스 UV. PCF 커널이 옆 타일을 읽지 않도록 여백(텍셀)만큼 안쪽으로 clamp.</span><span class="am-ln" data-n="83">        //     params.w == 1 이면 CSM 전용 아틀라스(t14, 가로·세로가 다를 수 있음), 아니면 메인 아틀라스(t8).</span><span class="am-ln" data-n="84">        const bool csm = view.params.w &gt; 0.5f;</span><span class="am-ln" data-n="85">        float2 uv = view.atlasRect.xy + local * view.atlasRect.zw;</span><span class="am-ln am-ln--hl" data-n="86">        const float2 texel = csm ? csmAtlasParams.xy : shadowAtlasParams.xx;   // 아틀라스 텍셀 크기 (UV)</span><span class="am-ln" data-n="87">        const float2 border = shadowAtlasParams.y * texel;</span><span class="am-ln am-ln--hl" data-n="88">        uv = clamp(uv, view.atlasRect.xy + border, view.atlasRect.xy + view.atlasRect.zw - border);</span><span class="am-ln am-ln--hl" data-n="89">        const float depth = ndc.z - view.params.x;   // 수신자 깊이에서 바이어스를 뺌(자기 그림자 방지)</span><span class="am-ln" data-n="90"></span><span class="am-ln" data-n="91">        // (6) PCF: 이웃 텍셀 25개의 비교 결과(0/1)를 평균 냄. SampleCmp 는 비교 후 보간까지 하드웨어에서 처리함.</span><span class="am-ln" data-n="92">        //     텍스처는 변수로 고를 수 없어서 아틀라스마다 루프를 따로 둠. 분기 조건은 뷰 단위라 한 드로우</span><span class="am-ln" data-n="93">        //     안에서 균일함.</span><span class="am-ln" data-n="94">        //     [loop] 로 둠: [unroll] 이면 이 함수가 인라인되는 자리(캐스케이드·블렌드·스팟·포인트 면 × 전체 순회·</span><span class="am-ln" data-n="95">        //     클러스터 루프)마다 25 탭이 펼쳐져 조명 PS 에 sample_c 가 1000 개 생기고, D3D12 GPU 기반 검증이 그</span><span class="am-ln" data-n="96">        //     셰이더를 계측하다 드라이버 컴파일러가 끝나지 않음 (2026-11-20). 루프 안에서는 오프셋 인자(int2)가</span><span class="am-ln" data-n="97">        //     컴파일 타임 상수여야 해서 쓸 수 없으므로 텍셀 크기를 곱해 UV 에 직접 더함 — 같은 텍셀을 가리키지만</span><span class="am-ln" data-n="98">        //     반올림이 오프셋과 달라 그림자 경계 픽셀 하나가 바뀔 수 있음 (SponzaCascades 포워드에서 1 px).</span><span class="am-ln" data-n="99">        float lit = 0.0f;</span><span class="am-ln" data-n="100">        if (csm)</span><span class="am-ln" data-n="101">        {</span><span class="am-ln" data-n="102">            [loop]</span><span class="am-ln" data-n="103">            for (int cy = -2; cy &lt;= 2; ++cy)</span><span class="am-ln" data-n="104">            {</span><span class="am-ln" data-n="105">                [loop]</span><span class="am-ln" data-n="106">                for (int cx = -2; cx &lt;= 2; ++cx)</span><span class="am-ln" data-n="107">                {</span><span class="am-ln am-ln--hl" data-n="108">                    lit += csmMap.SampleCmpLevelZero(shadowSampler, uv + float2(cx, cy) * texel, depth);</span><span class="am-ln" data-n="109">                }</span><span class="am-ln" data-n="110">            }</span><span class="am-ln" data-n="111">        }</span><span class="am-ln" data-n="112">        else</span><span class="am-ln" data-n="113">        {</span><span class="am-ln" data-n="114">            [loop]</span><span class="am-ln" data-n="115">            for (int dy = -2; dy &lt;= 2; ++dy)</span><span class="am-ln" data-n="116">            {</span><span class="am-ln" data-n="117">                [loop]</span><span class="am-ln" data-n="118">                for (int dx = -2; dx &lt;= 2; ++dx)</span><span class="am-ln" data-n="119">                {</span><span class="am-ln am-ln--hl" data-n="120">                    lit += shadowMap.SampleCmpLevelZero(shadowSampler, uv + float2(dx, dy) * texel, depth);</span><span class="am-ln" data-n="121">                }</span><span class="am-ln" data-n="122">            }</span><span class="am-ln" data-n="123">        }</span><span class="am-ln am-ln--hl" data-n="124">        result = lerp(1.0f, lit / 25.0f, shadowParams.z);</span><span class="am-ln" data-n="125">    }</span></code></pre></figure>
 <div class="am-md"><ul>
-<li>이웃 오프셋은 <code>float2(dx, dy) × texel</code>로 UV 에 직접 더합니다. <code>texel</code>은 아틀라스 텍셀 크기(UV)로, 메인 아틀라스는 <code>shadowAtlasParams.x</code>, CSM 아틀라스는 <code>csmAtlasParams.xy</code>입니다.</li><li>더하기 전에 UV 를 타일 안쪽으로 여백(<code>shadowAtlasParams.y</code> 텍셀)만큼 clamp 합니다. 커널이 옆 타일(다른 조명·캐스케이드)을 읽지 않게 하기 위해서입니다.</li>
-<li><code>[loop]</code>로 둡니다. <code>[unroll]</code>이면 이 함수가 인라인되는 자리(캐스케이드·블렌드·스팟·포인트 면 × 조명 루프)마다 25탭이 펼쳐져 조명 PS 의 sample_c 가 1000개가 되고, D3D12 GPU 기반 검증이 그 셰이더를 계측하다 드라이버 컴파일러가 끝나지 않았습니다(2026-11-20). 루프 안에서는 오프셋 인자(int2)가 컴파일 타임 상수가 아니어서 쓸 수 없고, 그래서 위처럼 텍셀 크기를 곱해 UV 에 더합니다.</li>
+<li>이웃 오프셋은 <code>float2(dx, dy) × texel</code>로 UV 에 직접 더합니다. <code>texel</code>은 아틀라스 텍셀 크기(UV)로, 메인 아틀라스는 <code>shadowAtlasParams.x</code>, CSM 아틀라스는 <code>csmAtlasParams.xy</code>입니다.</li><li>오프셋을 더하기 전에 UV 를 타일 안쪽으로 여백(<code>shadowAtlasParams.y</code> 텍셀)만큼 clamp 합니다. 커널이 옆 타일(다른 조명·캐스케이드)을 읽지 않게 하기 위해서입니다.</li>
+<li><code>[loop]</code>로 둡니다. <code>[unroll]</code>이면 <code>SampleShadowViewCoverage</code> 함수가 인라인되는 자리(캐스케이드·블렌드·스팟·포인트 면 × 조명 루프)마다 25탭이 펼쳐져 조명 PS 의 sample_c 가 1000개가 됩니다. D3D12 GPU 기반 검증이 그 셰이더를 계측할 때 드라이버 컴파일러가 끝나지 않았습니다(2026-11-20).</li>
+<li>루프 안에서는 오프셋 인자(int2)가 컴파일 타임 상수가 아니어서 쓸 수 없으므로, 위처럼 텍셀 크기를 곱해 UV 에 직접 더합니다.</li>
 <li><code>SampleCmpLevelZero</code>는 밉 0만 읽습니다. 그림자 맵은 밉이 없으므로 맞는 선택입니다. 분기 안에서도 암시적 미분이 필요 없습니다.</li>
-<li>비교값은 수신자 깊이에서 뷰마다의 바이어스(<code>view.params.x</code>)를 뺀 값입니다.</li><li>마지막에 <code>shadowParams.z</code>(세기)로 <code>lerp(1, lit / 25, 세기)</code>를 적용합니다.</li>
+<li>비교값은 수신자 깊이에서 뷰별 바이어스(<code>view.params.x</code>)를 뺀 값입니다.</li><li>마지막에 <code>shadowParams.z</code>(세기)로 <code>lerp(1, lit / 25, 세기)</code>를 적용합니다.</li>
 </ul>
 <h3>실제 필터 모양</h3>
 <p>하드웨어 2×2를 5×5 오프셋으로 겹치면 1차원 기준 <strong>6텍셀 폭</strong>입니다. 샘플 위치의 소수부를 <math dir="ltr" data-am-tex="$f$"><mi>f</mi></math>라 하면 가중치는 다음과 같습니다.</p>
 <div class="am-math-block" dir="ltr"><math dir="ltr" data-am-tex="$$w=\tfrac15\,(1-f,\; 1,\; 1,\; 1,\; 1,\; f)$$" display="block" class="tml-display" style="display:block math;"><mrow><mi>w</mi><mo>=</mo><mstyle displaystyle="false" scriptlevel="0"><mfrac><mn>1</mn><mn>5</mn></mfrac></mstyle><mspace width="0.1667em"></mspace><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>f</mi><mo separator="true">,</mo><mspace width="0.2778em"></mspace><mn>1</mn><mo separator="true">,</mo><mspace width="0.2778em"></mspace><mn>1</mn><mo separator="true">,</mo><mspace width="0.2778em"></mspace><mn>1</mn><mo separator="true">,</mo><mspace width="0.2778em"></mspace><mn>1</mn><mo separator="true">,</mo><mspace width="0.2778em"></mspace><mi>f</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math></div>
-<p>2차원이면 6×6 텍셀을 덮습니다. 텍셀 하나의 월드 크기는 그림자 뷰마다 다릅니다(아틀라스 타일 크기·캐스케이드 범위에 따라 정해지고, 셰이더는 <code>view.params.y</code>로 받음). 그래서 반그림자 폭도 뷰마다 다릅니다. 가장자리 가중치가 <math dir="ltr" data-am-tex="$f$"><mi>f</mi></math>에 따라 0~1/5로 연속 변하므로, 순수 박스 5×5보다 <strong>움직일 때 덜 깜박입니다</strong>.</p>
+<p>2차원이면 6×6 텍셀을 덮습니다. 가장자리 가중치가 <math dir="ltr" data-am-tex="$f$"><mi>f</mi></math>에 따라 0~1/5로 연속 변하므로, 순수 박스 5×5보다 <strong>움직일 때 그림자 경계가 덜 깜박입니다</strong>.</p><p>텍셀 하나의 월드 크기는 아틀라스 타일 크기·캐스케이드 범위에 따라 그림자 뷰마다 달라지며, 셰이더는 이 값을 <code>view.params.y</code>로 받습니다. 그래서 반그림자 폭도 뷰마다 다릅니다.</p>
 </div></div>
 </section>
 <section class="am-panel" id="panel-E">
@@ -1257,7 +1258,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <td>PCSS</td>
 <td>가림막 평균 깊이로 반그림자 폭을 추정</td>
 <td>접촉은 선명, 멀수록 흐림</td>
-<td>블로커 탐색 비용</td>
+<td>가림막(블로커) 탐색 비용</td>
 </tr>
 <tr>
 <td>VSM / ESM</td>
@@ -1277,9 +1278,9 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <section class="am-panel am-span-wide" id="panel-G">
 <header class="am-panel-head"><span class="am-panel-id">G</span><h2>6. 흔한 함정</h2></header>
 <div class="am-panel-body"><div class="am-md"><ul>
-<li><strong>바이어스와 필터 폭</strong>: 커널이 넓을수록 경사면에서 이웃 텍셀이 더 큰 깊이 차를 보여 acne가 다시 생깁니다. 바이어스를 키우거나 수신자 평면 바이어스를 씁니다.</li>
-<li><strong>고정 폭의 한계</strong>: 접촉 지점도 같은 폭으로 흐려집니다 → PCSS.</li>
-<li><strong>텍셀 단위 오프셋</strong>: 아틀라스 해상도나 타일 크기를 바꿔도 코드는 같지만 월드 폭은 변합니다. 오프셋을 정수 <code>int2</code> 인자로 주면 <code>[loop]</code> 안에서 쓸 수 없으니 UV 에 텍셀 크기를 곱해 더합니다(반올림이 달라 경계 픽셀 하나가 바뀔 수 있음).</li>
+<li><strong>바이어스와 필터 폭</strong>: 커널이 넓을수록 경사면에서 이웃 텍셀과의 깊이 차가 커져 acne가 다시 생깁니다. 바이어스를 키우거나 수신자 평면 바이어스를 씁니다.</li>
+<li><strong>고정 폭의 한계</strong>: 접촉 지점도 같은 폭으로 흐려집니다. 이 한계는 PCSS가 해결합니다.</li>
+<li><strong>텍셀 단위 오프셋</strong>: 아틀라스 해상도나 타일 크기를 바꿔도 코드는 같지만 필터의 월드 폭은 변합니다.<br>오프셋을 정수 <code>int2</code> 인자로 주면 <code>[loop]</code> 안에서 쓸 수 없으니 UV 에 텍셀 크기를 곱해 더합니다. 이때 반올림이 달라 경계 픽셀 하나가 바뀔 수 있습니다.</li>
 <li><strong><code>SampleCmp</code>와 분기</strong>: 밉이 있는 텍스처에 <code>SampleCmp</code>를 쓰면 암시적 미분이 필요해 분기 안에서 문제가 생깁니다. <code>LevelZero</code> 변형이 안전합니다.</li>
 <li><strong>fxc 디버그 경고</strong>: 조기 반환이 섞이면 -Od에서 X4000 오경고가 나서 <code>SampleShadowViewCoverage</code>는 단일 반환 구조입니다.</li>
 </ul>
@@ -1287,14 +1288,14 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </section>
 <section class="am-panel am-span-wide" id="panel-H">
 <header class="am-panel-head"><span class="am-panel-id">H</span><h2>7. 예상 면접 질문</h2></header>
-<div class="am-panel-body"><div class="am-md"><p><strong>Q1. PCF가 무엇인가요?</strong> 그림자 맵의 이웃 텍셀들에 대해 각각 깊이를 비교하고, 그 0/1 결과를 평균하는 필터입니다. 결과는 빛을 받는 비율입니다.</p>
-<p><strong>Q2. 깊이를 bilinear로 샘플링한 뒤 비교하면 안 되나요?</strong> 안 됩니다. 평균 깊이는 어느 표면에도 속하지 않습니다. 비교는 비선형이라 필터링과 순서를 바꿀 수 없으므로 비교 후 평균합니다.</p>
-<p><strong>Q3. 하드웨어 PCF란 무엇인가요?</strong> 비교 샘플러(<code>SamplerComparisonState</code>)에 <code>SampleCmp</code>를 쓰면 GPU가 2×2 텍셀을 비교하고 결과를 이중선형으로 보간해 줍니다. 한 호출로 2×2 PCF를 얻습니다.</p>
-<p><strong>Q4. 이 엔진의 필터 크기는 얼마인가요?</strong> 5×5 오프셋 호출 25번이 각각 2×2를 보므로 6×6 텍셀 영역입니다. 가장자리 가중치가 샘플 위치에 따라 연속으로 변합니다.</p>
-<p><strong>Q5. PCF의 한계는요?</strong> 필터 폭이 고정이라 가림막과의 거리와 무관하게 같은 폭으로 흐립니다. 실제 반그림자는 가림막에서 멀수록 넓어집니다. PCSS가 가림막 평균 깊이로 폭을 추정해 해결합니다.</p>
-<p><strong>Q6. 샘플 수를 늘리지 않고 품질을 올리려면?</strong> 포아송 디스크 샘플을 픽셀마다 회전시키고(노이즈는 TAA 등으로 흡수), 혹은 VSM/ESM처럼 필터링 가능한 표현을 씁니다.</p>
-<p><strong>Q7. 왜 <code>SampleCmpLevelZero</code>를 쓰나요?</strong> 그림자 맵에는 밉이 없고, 분기·루프 안에서도 암시적 미분 없이 쓸 수 있습니다.</p>
-<p><strong>Q8. 이 코드에서 개선한다면?</strong> 먼저 필터 반경을 파라미터로 만들고, 그다음 회전 포아송 샘플로 바꿉니다. 최종적으로 PCSS를 넣어 접촉 그림자를 선명하게 합니다.</p>
+<div class="am-panel-body"><div class="am-md"><p><strong>Q1. PCF가 무엇인가요?</strong><br>그림자 맵에서 이웃 텍셀의 깊이를 각각 비교하고, 그 0/1 결과를 평균하는 필터입니다. 결과는 빛을 받는 비율입니다.</p>
+<p><strong>Q2. 깊이를 이중선형(bilinear)으로 샘플링한 뒤 비교하면 안 되나요?</strong><br>안 됩니다. 평균 깊이는 어느 표면에도 속하지 않습니다. 비교는 비선형이라 필터링과 순서를 바꿀 수 없으므로 비교 후 평균합니다.</p>
+<p><strong>Q3. 하드웨어 PCF란 무엇인가요?</strong><br>비교 샘플러(<code>SamplerComparisonState</code>)에 <code>SampleCmp</code>를 쓰면 GPU가 2×2 텍셀을 비교하고 결과를 이중선형으로 보간해 줍니다. 한 호출로 2×2 PCF를 얻습니다.</p>
+<p><strong>Q4. 이 엔진의 필터 크기는 얼마인가요?</strong><br>5×5 오프셋 호출 25번이 각각 2×2를 보므로 6×6 텍셀 영역입니다. 가장자리 가중치가 샘플 위치에 따라 연속으로 변합니다.</p>
+<p><strong>Q5. PCF의 한계는요?</strong><br>필터 폭이 고정이라 가림막과의 거리와 무관하게 같은 폭으로 흐립니다. 실제 반그림자는 가림막에서 멀수록 넓어집니다. PCSS가 가림막 평균 깊이로 폭을 추정해 해결합니다.</p>
+<p><strong>Q6. 샘플 수를 늘리지 않고 품질을 올리려면?</strong><br>포아송 디스크 샘플을 픽셀마다 회전시키거나(노이즈는 TAA 등으로 흡수), VSM/ESM처럼 필터링 가능한 표현을 씁니다.</p>
+<p><strong>Q7. 왜 <code>SampleCmpLevelZero</code>를 쓰나요?</strong><br>그림자 맵에는 밉이 없고, 분기·루프 안에서도 암시적 미분 없이 쓸 수 있습니다.</p>
+<p><strong>Q8. 이 엔진의 PCF 구현을 개선한다면?</strong><br>먼저 필터 반경을 파라미터로 만들고, 그다음 회전 포아송 샘플로 바꿉니다. 최종적으로 PCSS를 넣어 접촉 그림자를 선명하게 합니다.</p>
 </div></div>
 </section>
 <section class="am-panel am-span-wide" id="panel-I">

@@ -35,27 +35,27 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
   <p class="foot">기준: 커밋 2b0f6a4 + 작업 트리(2026-10-23). 코드 위치는 "파일 + 함수 이름"이 기준입니다. <b>Debug x64 빌드는 통과(경고 0, 오류 0)했고, D3D11 에디터를 자동 검증 모드로 한 번 실행해 스크린샷을 확인했습니다.</b> 나머지 확인은 7장의 체크리스트로 해야 합니다.</p>
 <div class="box warn"><p><b>이름 표기 (2026-11-26 기준)</b> — 이 문서의 멤버·함수 이름은 작성 당시 값입니다. 기록이라 본문은 고치지 않았고, 지금 코드의 이름은 아래와 같습니다.</p>
 <ul>
-<li><code>m_hdrColor</code>·<code>m_hdrPostSet</code>·<code>m_hdrWidth</code>/<code>m_hdrHeight</code>·<code>m_sceneColor</code>·<code>m_sceneDepth</code> → 메인 뷰 <code>m_mainView</code>(<code>Renderer::ViewTarget</code>)의 <code>hdr</code>·<code>hdrSet</code>·<code>width</code>/<code>height</code>·<code>color</code>·<code>depth</code>. <code>m_previewHdr</code>·<code>m_previewHdrPostSet</code>·<code>m_previewColor</code> → <code>m_previewView</code> 의 같은 멤버.</li>
+<li><code>m_hdrColor</code>·<code>m_hdrPostSet</code>·<code>m_hdrWidth</code>/<code>m_hdrHeight</code>·<code>m_sceneColor</code>·<code>m_sceneDepth</code> → 메인 뷰 <code>m_mainView</code>(<code>Renderer::ViewTarget</code>)의 <code>hdr</code>·<code>hdrSet</code>·<code>width</code>/<code>height</code>·<code>color</code>·<code>depth</code>.<br><code>m_previewHdr</code>·<code>m_previewHdrPostSet</code>·<code>m_previewColor</code> → <code>m_previewView</code> 의 같은 멤버.</li>
 <li><code>m_hdrColorState</code>·<code>m_previewHdrState</code> → 없음. 텍스처 상태는 백엔드가 텍스처마다 추적하고, 호출 쪽은 <code>CommandList::Barrier(texture, after)</code> 로 다음 상태만 말합니다.</li>
-<li><code>EnsureHdrTargets</code>/<code>DestroyHdrTargets</code> → <code>CreateViewTarget</code>/<code>DestroyViewTarget</code>(<code>Graphics/RendererTargets.cpp</code>). <code>SetSceneTarget</code>·<code>SetPreviewTarget</code>·<code>EnsureGameTarget</code> 이 부르고, HDR 텍스처 이름은 뷰 이름 + <code>_HDR</code>(<code>SceneView_HDR</code>, <code>CameraPreview_HDR</code>, <code>Game_HDR</code>)입니다.</li>
+<li><code>EnsureHdrTargets</code>/<code>DestroyHdrTargets</code> → <code>CreateViewTarget</code>/<code>DestroyViewTarget</code>(<code>Graphics/RendererTargets.cpp</code>).<br><code>SetSceneTarget</code>·<code>SetPreviewTarget</code>·<code>EnsureGameTarget</code> 이 부르고, HDR 텍스처 이름은 뷰 이름 + <code>_HDR</code>(<code>SceneView_HDR</code>, <code>CameraPreview_HDR</code>, <code>Game_HDR</code>)입니다.</li>
 <li><code>RenderMainPass</code>·<code>RenderPreviewPass</code> → 두 뷰가 같이 쓰는 <code>RenderScenePass</code>.</li>
-<li><code>m_postLayout</code> → <code>m_layouts[Layout_Post]</code>(지금 b0, b4, t13, s6, t20). <code>m_tonemapDesc</code> → <code>m_passDesc[Pass_Tonemap]</code>. <code>m_screenVs</code>·<code>m_toneMapPs</code> → <code>m_shaders[Shader_ScreenVS]</code>·<code>m_shaders[Shader_TonemapPS]</code>(파일·진입점은 <code>Renderer::kShaders</code> 표).</li>
+<li><code>m_postLayout</code> → <code>m_layouts[Layout_Post]</code>(지금 b0, b4, t13, s6, t20).</li><li><code>m_tonemapDesc</code> → <code>m_passDesc[Pass_Tonemap]</code>.</li><li><code>m_screenVs</code>·<code>m_toneMapPs</code> → <code>m_shaders[Shader_ScreenVS]</code>·<code>m_shaders[Shader_TonemapPS]</code>(파일·진입점은 <code>Renderer::kShaders</code> 표).</li>
 <li><code>RenderTonemapPass</code> 인자 → <code>(cmd, hdrSet, output, outputAfter, debugName, srcW, srcH, dstW, dstH, skipGrade)</code>.</li>
-<li><code>ApplyExposureToneMap</code> → <code>Shaders/Post.hlsli</code>(<code>TonemapPixelShader.hlsl</code> 가 include). D3D11 의 PS SRV 배열 <code>m_psSrv</code> 는 <code>kMaxSrvRegister</code>(32) 칸입니다.</li>
+<li><code>ApplyExposureToneMap</code> → <code>Shaders/Post.hlsli</code>(<code>TonemapPixelShader.hlsl</code> 가 include).</li><li>D3D11 의 PS SRV 배열 <code>m_psSrv</code> 는 <code>kMaxSrvRegister</code>(32) 칸입니다.</li>
 </ul></div>
 </header>
 <nav><a href="#summary">1. 요약</a><a href="#flow">2. 프레임 흐름</a><a href="#s2">3. 단계 2~3</a><a href="#s4">4. 단계 4</a><a href="#s5">5. 단계 5·6·7</a><a href="#decisions">6. 설계 결정</a><a href="#verify">7. 검증</a><a href="#files">8. 파일 목록</a></nav>
 
 <section id="summary">
 <h2>1. 요약</h2>
-<div class="box ok">씬은 이제 <b>선형 FP16 텍스처(R16G16B16A16_FLOAT)</b>에 그려지고, <b>톤 패스</b>가 그 텍스처를 읽어 노출 → ACES → sRGB 인코딩을 한 번만 적용한 뒤 최종 출력(에디터는 씬 뷰 텍스처, 게임은 백버퍼)에 씁니다. 머티리얼·스카이박스 PS는 더 이상 톤매핑을 하지 않습니다.</div>
+<div class="box ok">씬은 이제 <b>선형 FP16 텍스처(R16G16B16A16_FLOAT)</b>에 그려지고, <b>톤 패스</b>가 그 텍스처를 읽어 노출 → ACES → sRGB 인코딩을 한 번만 적용한 뒤 최종 출력(에디터는 씬 뷰 텍스처, 게임은 백버퍼)에 씁니다. 재질·스카이박스 PS는 더 이상 톤매핑을 하지 않습니다.</div>
 <table>
 <tr><th>단계</th><th>내용</th><th>상태</th></tr>
 <tr><td>2</td><td>셰이더 2개 추가 (<code>ScreenVertexShader</code>, <code>TonemapPixelShader</code>), 로드·핫리로드·대조</td><td>완료</td></tr>
 <tr><td>3</td><td><code>Layout_Post</code>, <code>m_tonemapDesc</code>, <code>GetTonemapPipeline()</code></td><td>완료 (t13/b0 대조 로그 OK 확인)</td></tr>
 <tr><td>4</td><td>HDR 텍스처·리소스 셋 생성, <code>SetOutputSize</code></td><td>완료</td></tr>
-<tr><td>5</td><td>메인·프리뷰 패스를 HDR로, <code>RenderTonemapPass</code> 추가, PSO RTV 포맷 FP16</td><td>완료</td></tr>
-<tr><td>6</td><td>톤매핑 호출을 머티리얼·스카이 PS에서 제거 (톤 PS만 호출)</td><td>완료</td></tr>
+<tr><td>5</td><td>메인·미리보기 패스를 HDR로, <code>RenderTonemapPass</code> 추가, PSO RTV 포맷 FP16</td><td>완료</td></tr>
+<tr><td>6</td><td>톤매핑 호출을 재질·스카이 PS에서 제거 (톤 PS만 호출)</td><td>완료</td></tr>
 <tr><td>7</td><td>주석·문서 문구 정리</td><td>완료</td></tr>
 </table>
 </section>
@@ -80,7 +80,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <tr><td><code>m_previewHdr</code></td><td>→ RenderTarget → ShaderResource</td><td>읽기만</td></tr>
 <tr><td><code>m_previewColor</code></td><td>쓰지 않음</td><td>이전 상태 → RenderTarget → ShaderResource</td></tr>
 </table>
-<p>백버퍼의 <code>Present → RenderTarget</code> 전이는 예전에는 <code>RenderMainPass</code>에 있었고, 이제 톤 패스로 옮겼습니다. <code>BeginUIPass</code>는 에디터가 아닐 때 전이하지 않고 백버퍼가 이미 RenderTarget이라고 가정하기 때문입니다.</p>
+<p>백버퍼의 <code>Present → RenderTarget</code> 전이는 예전에는 <code>RenderMainPass</code>에 있었고, 이제 톤 패스로 옮겼습니다. 에디터가 아닐 때 <code>BeginUIPass</code>는 백버퍼를 전이하지 않고 이미 RenderTarget이라고 가정하므로, 그 앞의 톤 패스가 이 전이를 맡아야 하기 때문입니다.</p>
 </section>
 
 <section id="s2">
@@ -129,8 +129,8 @@ ResourceSetHandle m_previewHdrPostSet;</code></pre>
 <h3>함수</h3>
 <table>
 <tr><th>함수</th><th>하는 일</th></tr>
-<tr><td><code>SetOutputSize(w, h)</code></td><td>값만 저장. 텍스처는 만들지 않음 (에디터는 곧 <code>SetSceneTarget</code>으로 크기를 바꾸므로 지금 만들면 버리게 됨). <code>Engine::Initialize</code>(Renderer 초기화 직후)와 <code>Engine::OnResize</code>가 호출</td></tr>
-<tr><td><code>EnsureHdrTargets()</code></td><td><code>Render()</code> 맨 앞에서 호출. 목표 크기 = <code>IsOffscreen() ? (m_sceneWidth, m_sceneHeight) : (m_outputWidth, m_outputHeight)</code>. 같으면 아무것도 안 함. 다르면 <code>DestroyHdrTargets()</code> → 텍스처 생성 → 리소스 셋 생성 (슬롯 순서 b0, t13). 실패하면 로그 후 정리. 성공하면 <code>"HDR 텍스처 WxH"</code> 로그</td></tr>
+<tr><td><code>SetOutputSize(w, h)</code></td><td>값만 저장. 텍스처는 만들지 않음 (에디터는 곧 <code>SetSceneTarget</code>으로 크기를 바꾸므로 지금 만들면 버리게 됨).<br><code>Engine::Initialize</code>(Renderer 초기화 직후)와 <code>Engine::OnResize</code>가 호출</td></tr>
+<tr><td><code>EnsureHdrTargets()</code></td><td><code>Render()</code> 맨 앞에서 호출.<br>목표 크기 = <code>IsOffscreen() ? (m_sceneWidth, m_sceneHeight) : (m_outputWidth, m_outputHeight)</code>.<br>같으면 아무것도 안 함. 다르면 <code>DestroyHdrTargets()</code> → 텍스처 생성 → 리소스 셋 생성 (슬롯 순서 b0, t13).<br>실패하면 로그 후 정리. 성공하면 <code>"HDR 텍스처 WxH"</code> 로그</td></tr>
 <tr><td><code>DestroyHdrTargets()</code></td><td>셋과 텍스처 해제, 크기·상태 초기화. <code>Shutdown</code>에서도 사용</td></tr>
 <tr><td><code>SetPreviewTarget</code> (수정)</td><td>정리 단계에 <code>m_previewHdr</code>, <code>m_previewHdrPostSet</code> 포함. 생성 단계에서 FP16 텍스처 <code>"CameraPreview_HDR"</code>와 셋을 만들고, 실패 검사에 포함</td></tr>
 </table>
@@ -141,7 +141,7 @@ ResourceSetHandle m_previewHdrPostSet;</code></pre>
 <section id="s5">
 <h2>5. <span class="step">5</span><span class="step">6</span><span class="step">7</span> 패스 전환과 톤매핑 이동</h2>
 <h3>PSO의 RTV 포맷</h3>
-<p><code>GetPipelineFor</code>와 <code>GetSkyPipeline</code>은 이제 <b>항상 <code>R16G16B16A16_FLOAT</code></b>입니다 (<code>srgbOutput</code> 분기 삭제). sRGB 여부는 톤 PSO(<code>GetTonemapPipeline</code>)만 따집니다. D3D12 PSO는 렌더 타깃 뷰 포맷이 다르면 그릴 수 없으므로, 메인·스카이·톤 세 PSO를 각각 맞췄습니다.</p>
+<p><code>GetPipelineFor</code>와 <code>GetSkyPipeline</code>이 쓰는 RTV 포맷은 이제 <b>항상 <code>R16G16B16A16_FLOAT</code></b>입니다 (<code>srgbOutput</code> 분기 삭제). sRGB 여부는 톤 PSO(<code>GetTonemapPipeline</code>)만 따집니다. D3D12 PSO는 렌더 타깃 뷰 포맷이 다르면 그릴 수 없으므로, 메인·스카이·톤 세 PSO를 각각 맞췄습니다.</p>
 <h3><code>RenderMainPass</code></h3>
 <ul>
   <li>색 타깃을 <code>m_hdrColor</code>로, <code>srgbView = false</code>. 깊이는 <code>IsOffscreen() ? m_sceneDepth : 장치 깊이 버퍼</code>.</li>
@@ -162,7 +162,7 @@ cmd.Barrier(output, RenderTarget, outputAfter);</code></pre>
 톤 패스: 에디터 → (m_hdrPostSet, m_sceneColor, 이전 상태 → ShaderResource)
         게임   → (m_hdrPostSet, 백버퍼, Present → RenderTarget)
 프리뷰: UploadPerFrameConstants(미리보기 카메라) → RenderPreviewPass → 프리뷰 톤 패스</code></pre>
-<p>메인 톤 패스를 프리뷰 패스보다 <b>먼저</b> 둔 이유: 프리뷰 패스가 b0를 다른 카메라로 덮어쓰기 전에 톤 패스를 끝내 두면, 톤 패스가 b0의 카메라 값과 무관하게 동작합니다.</p>
+<p>메인 톤 패스를 미리보기 패스보다 <b>먼저</b> 둔 이유: 미리보기 패스가 b0를 다른 카메라로 덮어쓰기 전에 메인 톤 패스를 끝내 두므로, 메인 톤 패스는 그 덮어쓴 값의 영향을 받지 않습니다.</p>
 <h3>단계 6: 톤매핑 호출 이동</h3>
 <table>
 <tr><th>파일</th><th>변경</th></tr>
@@ -170,7 +170,7 @@ cmd.Barrier(output, RenderTarget, outputAfter);</code></pre>
 <tr><td><code>SkyboxPixelShader.hlsl</code></td><td><code>ApplyExposureToneMap</code> 호출 제거, 큐브 샘플을 그대로 반환</td></tr>
 <tr><td><code>Common.hlsli</code></td><td>함수는 그대로. 주석을 "톤 PS만 부름"으로 갱신</td></tr>
 </table>
-<p>이 변경은 5번(패스 전환)과 <b>같은 시점에</b> 들어갑니다. 한쪽만 들어가면 톤매핑이 두 번 적용되거나 한 번도 안 됩니다. 지금 <code>ApplyExposureToneMap</code>의 호출처는 <code>TonemapPixelShader.hlsl</code> 한 곳뿐입니다 (grep 확인).</p>
+<p>이 변경은 단계 5(패스 전환)과 <b>같은 시점에</b> 들어갑니다. 한쪽만 들어가면 톤매핑이 두 번 적용되거나 한 번도 안 됩니다. 지금 <code>ApplyExposureToneMap</code>의 호출처는 <code>TonemapPixelShader.hlsl</code> 한 곳뿐입니다 (grep 확인).</p>
 <h3>단계 7: 주석·문구</h3>
 <p><code>Renderer.h</code>의 프레임 구조 설명과 <code>srgbOutput</code> 설명, <code>Engine::Render</code> 주석, <code>ShaderConstants.h</code>의 <code>outputParams</code> 설명, <code>BasicPixelShader</code>의 unlit 주석을 새 구조에 맞췄습니다. UI 문구(Exposure, "ACES tone mapping")는 그대로 둡니다.</p>
 </section>
@@ -182,11 +182,11 @@ cmd.Barrier(output, RenderTarget, outputAfter);</code></pre>
 <tr><td>톤 패스 상수</td><td>기존 <code>PerFrame</code>(b0)를 재사용 (<code>Layout_Post</code>의 b0)</td><td>노출·톤매핑·디버그 번호가 이미 b0에 있음. 새 구조체와 <code>static_assert</code>를 늘리지 않음. 후처리가 늘면 전용 상수버퍼로 분리 가능</td></tr>
 <tr><td>HDR 읽기</td><td><code>Texture2D.Load</code>, 샘플러 없음</td><td>입출력 크기가 같음. 슬롯 충돌 회피</td></tr>
 <tr><td>sRGB 인코딩</td><td>톤 패스의 sRGB RTV가 담당. F5(<code>srgbOutput</code>)는 이 뷰만 바꿈</td><td>FP16에는 하드웨어 sRGB 인코딩이 없음. 씬은 선형만 다룸</td></tr>
-<tr><td>디버그 뷰 1~7</td><td>톤 PS가 <code>debugParams.x &gt; 0.5</code>면 <code>saturate</code>만</td><td>기존에도 톤매핑 전에 조기 return했음. 같은 의미 유지</td></tr>
+<tr><td>디버그 뷰 1~7</td><td>톤 PS가 <code>debugParams.x &gt; 0.5</code>면 <code>saturate</code>만 적용</td><td>기존에도 톤매핑 전에 조기 return했음. 같은 의미 유지</td></tr>
 <tr><td><b>unlit(감마 검증용) 재질</b></td><td><b>그대로 허용</b> (사용자 결정)</td><td>이제 unlit 픽셀도 노출·ACES를 거침. <b>톤매핑이 켜진 씬에서는 "128 회색이 128로 읽힘" 검증이 맞지 않음</b>. 감마 검증은 톤매핑을 끄고 노출 1에서 할 것</td></tr>
 <tr><td><b>클리어 색</b></td><td>HDR 타깃에 선형으로 클리어, 톤 패스를 거침</td><td><code>toneMapping=true</code> 또는 <code>exposure≠1</code>인 씬에서 <b>배경색이 이전과 달라짐</b>. 계획서가 허용한 의도된 변화</td></tr>
-<tr><td>메인 톤 패스 위치</td><td>프리뷰 패스보다 앞</td><td>b0가 프리뷰 카메라로 덮이기 전에 사용</td></tr>
-<tr><td>프리뷰 HDR</td><td>메인과 별도 텍스처·셋</td><td>미리보기 타깃(<code>m_previewColor</code>)은 씬 뷰와 크기가 달라 HDR 텍스처도 그 크기여야 함. 셋도 텍스처마다 따로 필요함 (<code>Layout_Post</code>의 t13이 가리키는 텍스처가 다름)</td></tr>
+<tr><td>메인 톤 패스 위치</td><td>미리보기 패스보다 앞</td><td>b0가 미리보기 카메라로 덮이기 전에 사용</td></tr>
+<tr><td>미리보기 HDR</td><td>메인과 별도 텍스처·셋</td><td>미리보기 타깃(<code>m_previewColor</code>)은 씬 뷰와 크기가 달라 HDR 텍스처도 그 크기여야 함. 셋도 텍스처마다 따로 필요함 (<code>Layout_Post</code>의 t13이 가리키는 텍스처가 다름)</td></tr>
 </table>
 <h3>RHI에서 확인한 것</h3>
 <ul>
@@ -200,8 +200,8 @@ cmd.Barrier(output, RenderTarget, outputAfter);</code></pre>
 <section id="verify">
 <h2>7. 검증</h2>
 <div class="box ok"><b>한 것:</b> Debug x64 MSBuild 통과 (경고 0, 오류 0). 셰이더 두 개를 포함해 프로젝트의 <code>FxCompile</code>이 모두 컴파일됨. <code>ApplyExposureToneMap</code> 호출처는 톤 PS 한 곳, 씬 패스에서 <code>srgbView = m_settings.srgbOutput</code>를 쓰는 곳은 없음 (grep).</div>
-<div class="box ok"><b>D3D11 실행 한 번:</b> (2026-10-28 주: <code>CubemapTest</code> 프로젝트는 <code>Projects/SherlockTestScenes</code> 로 합쳐져 삭제됐고, 이 씬은 <code>Assets/Scenes/Cubemap.json</code> 입니다. 같은 확인은 <code>--project=…\Projects\SherlockTestScenes\SherlockTestScenes.sherlock --load=Cubemap.json</code> 로 합니다. 아래는 당시 기록입니다.) <code>SherlockEditor.exe --project=CubemapTest --exit-after=40 --screenshot=...</code>. (2026-10-24 정정: <code>--project=</code> 는 이름이 아니라 프로젝트 폴더의 경로를 받습니다. 이름만 주면 프로젝트 없이 엔진 콘텐츠만으로 실행되므로, 같은 확인을 <code>--project=&lt;전체 경로&gt;\Projects\CubemapTest</code> 로 다시 했습니다. 아래 결과 뒤의 "다시 한 확인"을 보세요.) 로그에 <code>바인딩 대조: ToneMapPS t13/b0 OK</code>, <code>HDR 텍스처 1280x670</code>(첫 씬 뷰 크기)과 패널 크기가 바뀐 뒤 <code>HDR 텍스처 614x294</code>가 <b>크기가 바뀔 때 한 번씩만</b> 떴고, 오류 로그와 디버그 레이어 경고는 없었습니다. 스크린샷은 검지도 희지도 않게 구체·헬멧·하늘이 정상으로 보였습니다 (톤매핑 켜짐, 노출 1, IBL 0.5).<br><b>다시 한 확인(2026-10-24, Debug x64, D3D11, 전체 경로로 CubemapTest 프로젝트 열기):</b> <code>바인딩 대조: ToneMapPS t13·b0·b4 OK</code>(b4 는 이후 후처리 단계에서 생긴 <code>PostParams</code>), HDR 텍스처가 첫 씬 뷰 크기 1280x662 와 패널 크기가 바뀐 뒤 732x386·732x371 로 <b>크기가 바뀔 때만</b> 한 번씩 만들어졌고, 오류 로그는 없었습니다. 경고는 종료 때 Live Device 한 줄과, 이 프로젝트의 스크립트 DLL 이 아직 빌드되지 않았다는 안내 한 줄이었습니다. 위의 1280x670·614x294 는 뷰 크기가 달라서 나온 값이며(프로젝트 유무·창 레이아웃 차이로 보이나 원인은 조사하지 않음) 같은 값이 아니어도 "바뀔 때만 만든다"는 결론은 같습니다.</div>
-<div class="box warn"><b>하지 않은 것:</b> 이전 화면과의 픽셀 비교(기준 스크린샷이 없음), D3D12 백엔드 실행, Release 빌드, 게임 모드(<code>SherlockGame.exe</code>)와 카메라 미리보기 실행. 종료 시 로그에 <code>D3D11: Live ID3D11Device ... Refcount: 3</code> 경고가 한 줄 있었는데, 장치 자체에 대한 종료 시점 보고이고 개별 텍스처가 남았다는 줄은 없었습니다. 이 변경 이전에도 있었는지는 비교하지 못했습니다.</div>
+<div class="box ok"><p><b>D3D11 실행 한 번:</b> 2026-10-28 주 — <code>CubemapTest</code> 프로젝트는 <code>Projects/SherlockTestScenes</code> 로 합쳐져 삭제됐고, 해당 씬은 <code>Assets/Scenes/Cubemap.json</code> 입니다. 같은 확인은 <code>--project=…\Projects\SherlockTestScenes\SherlockTestScenes.sherlock --load=Cubemap.json</code> 로 합니다. 다음은 당시 기록입니다.</p><p><code>SherlockEditor.exe --project=CubemapTest --exit-after=40 --screenshot=...</code>.</p><p>2026-10-24 정정 — <code>--project=</code> 는 이름이 아니라 프로젝트 폴더의 경로를 받습니다. 이름만 주면 프로젝트 없이 엔진 콘텐츠만으로 실행되므로, 같은 확인을 <code>--project=&lt;전체 경로&gt;\Projects\CubemapTest</code> 로 다시 했습니다. 당시 기록 뒤의 "다시 한 확인"을 보세요.</p><p>당시 실행 로그에 <code>바인딩 대조: ToneMapPS t13/b0 OK</code>, <code>HDR 텍스처 1280x670</code>(첫 씬 뷰 크기)과 패널 크기가 바뀐 뒤 <code>HDR 텍스처 614x294</code>가 <b>크기가 바뀔 때 한 번씩만</b> 떴고, 오류 로그와 디버그 레이어 경고는 없었습니다. 스크린샷은 검지도 희지도 않게 구체·헬멧·하늘이 정상으로 보였습니다 (톤매핑 켜짐, 노출 1, IBL 0.5).</p><p><b>다시 한 확인(2026-10-24, Debug x64, D3D11, 전체 경로로 CubemapTest 프로젝트 열기):</b> <code>바인딩 대조: ToneMapPS t13·b0·b4 OK</code>(b4 는 이후 후처리 단계에서 생긴 <code>PostParams</code>)가 떴습니다. HDR 텍스처는 첫 씬 뷰 크기 1280x662 와 패널 크기가 바뀐 뒤 732x386·732x371 로 <b>크기가 바뀔 때만</b> 한 번씩 만들어졌고, 오류 로그는 없었습니다. 경고는 종료 때 Live Device 한 줄과, 이 프로젝트의 스크립트 DLL 이 아직 빌드되지 않았다는 안내 한 줄이었습니다.<br>위 당시 기록의 1280x670·614x294 는 뷰 크기가 달라서 나온 값이며(프로젝트 유무·창 레이아웃 차이로 보이나 원인은 조사하지 않음) 같은 값이 아니어도 "바뀔 때만 만든다"는 결론은 같습니다.</p></div>
+<div class="box warn"><p><b>하지 않은 것:</b> 이전 화면과의 픽셀 비교(기준 스크린샷이 없음), D3D12 백엔드 실행, Release 빌드, 게임 모드(<code>SherlockGame.exe</code>)와 카메라 미리보기 실행.</p><p>종료 시 로그에 <code>D3D11: Live ID3D11Device ... Refcount: 3</code> 경고가 한 줄 있었는데, 장치 자체에 대한 종료 시점 보고이고 개별 텍스처가 남았다는 줄은 없었습니다. 이 변경 이전에도 있었는지는 비교하지 못했습니다.</p></div>
 <h3>체크리스트</h3>
 <ol>
   <li>에디터를 실행해 씬이 이전과 같게 보이는지 확인. 톤매핑을 끈 씬은 거의 같고, 켠 씬은 <b>배경색만</b> 달라질 수 있음.</li>
@@ -210,9 +210,9 @@ cmd.Barrier(output, RenderTarget, outputAfter);</code></pre>
   <li><b>F5</b>(sRGB output) 토글이 이전과 같은 의미로 동작하는지 (끄면 감마 보정 없이 어두워짐).</li>
   <li>디버그 뷰 1~7이 톤매핑 없이 그대로 나오는지 (알베도 뷰가 노출에 영향을 받지 않아야 함).</li>
   <li><code>CubemapTest</code>(톤매핑 켜짐, IBL 0.5)에서 하늘과 하이라이트가 하얗게 날아가지 않는지. HDR 큐브의 태양이 이전보다 자연스럽게 눌리는지.</li>
-  <li>카메라 오브젝트를 선택해 프리뷰가 나오는지, 선택 해제 시 반납되는지.</li>
+  <li>카메라 오브젝트를 선택해 미리보기가 나오는지, 선택 해제 시 반납되는지.</li>
   <li>Play 모드(게임 시점)와 게임 창 리사이즈. 디버그 레이어 경고가 없어야 함.</li>
-  <li><code>engine.backend = d3d12</code>로 위 항목 반복. 특히 PSO RTV 포맷·배리어 경고.</li>
+  <li><code>engine.backend = d3d12</code>로 위 항목 반복. 특히 PSO RTV 포맷·배리어 경고를 확인.</li>
   <li>씬 저장·재로드 후 노출·톤매핑 값 유지.</li>
 </ol>
 <div class="box">스크린샷은 백버퍼를 읽으므로 HDR 값 자체(1을 넘는 값)는 확인할 수 없습니다. HDR 값 확인용 디버그 뷰는 이번 범위 밖입니다.</div>
@@ -229,7 +229,7 @@ cmd.Barrier(output, RenderTarget, outputAfter);</code></pre>
 <tr><td><code>Shaders/Common.hlsli</code></td><td>주석만</td></tr>
 <tr><td><code>Graphics/ShaderConstants.h</code></td><td><code>kSRVSlotSceneHdr = 13</code>, 주석</td></tr>
 <tr><td><code>Graphics/Renderer.h</code></td><td>멤버·함수 선언, 프레임 구조 주석</td></tr>
-<tr><td><code>Graphics/Renderer.cpp</code></td><td>셰이더 로드·대조, <code>Layout_Post</code>, 톤 PSO, HDR 타깃, 패스 전환, <code>RenderTonemapPass</code>, <code>SetPreviewTarget</code>, PSO RTV 포맷, <code>Shutdown</code></td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code></td><td>셰이더 로드·대조, <code>Layout_Post</code>, 톤 PSO,<br>HDR 타깃, 패스 전환, <code>RenderTonemapPass</code>,<br><code>SetPreviewTarget</code>, PSO RTV 포맷, <code>Shutdown</code></td></tr>
 <tr><td><code>Core/Engine.cpp</code></td><td><code>SetOutputSize</code> 호출 (<code>Initialize</code>, <code>OnResize</code>), 주석</td></tr>
 <tr><td><code>SherlockEngine.vcxproj</code>, <code>.filters</code></td><td><code>FxCompile</code> 두 개 등록 (SM 5.0)</td></tr>
 </table>

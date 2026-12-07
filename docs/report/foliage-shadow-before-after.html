@@ -35,8 +35,8 @@ figure { margin:14px 0; } figure img { width:100%; height:auto; border:1px solid
 <main>
 <header>
   <h1>풀 그림자 제외 비포/애프터</h1>
-  <p>2026-12-02 · 풀 1만 개와 돌 150개를 깐 인스턴싱 예제 씬 <code>InstancingFoliage.json</code> 이 Release 에서 50~60 FPS 대로 나온 데서 시작해, 원인을 <b>그림자 캐스케이드마다 풀 삼각형을 다시 그리는 GPU 비용</b>으로 좁히고, 재질에 <code>castShadows</code> 플래그를 추가해 <b>풀만</b> 그림자에서 뺀 과정과 전후 측정 기록입니다. 돌은 그대로 그림자를 드리웁니다.</p>
-  <p class="foot">조건: Release 빌드, 에디터 창 1280×720(씬 뷰 732×445), vsync 끔, 씬 파일의 기본 카메라, CSM 4단(2048² 아틀라스, 단마다 1024²), 인스턴싱 켬, GPU 컬링 끔. 같은 바이너리에서 풀 재질의 <code>castShadows</code> 만 다른 두 씬을 번갈아 실행했습니다. 아직 커밋하지 않았습니다.</p>
+  <p>2026-12-02<br>풀 1만 개와 돌 150개를 깐 인스턴싱 예제 씬 <code>InstancingFoliage.json</code> 이 Release 에서 50~60 FPS 대로 나온 데서 시작해, 원인을 <b>그림자 캐스케이드마다 풀 삼각형을 다시 그리는 GPU 비용</b>으로 좁혔습니다. 재질에 <code>castShadows</code> 플래그를 추가해 <b>풀만</b> 그림자에서 뺀 과정과 전후 측정 기록이며, 돌은 그대로 그림자를 드리웁니다.</p>
+  <p class="foot">조건: Release 빌드, 에디터 창 1280×720(씬 뷰 732×445), vsync 끔, 씬 파일의 기본 카메라, CSM 4단(2048² 아틀라스, 단마다 1024²), 인스턴싱 켬, GPU 컬링 끔.<br>같은 바이너리에서 풀 재질의 <code>castShadows</code> 만 다른 두 씬을 번갈아 실행했습니다. 아직 커밋하지 않았습니다.</p>
 </header>
 
 <section>
@@ -55,25 +55,27 @@ figure { margin:14px 0; } figure img { width:100%; height:auto; border:1px solid
     <tr><td>└ CPU 그림자 패스 제출</td><td>0.59</td><td>0.04</td><td class="up">-0.55</td><td>0.67</td><td>0.06</td><td class="up">-0.61</td></tr>
     <tr><td>CPU GUI</td><td>1.98</td><td>1.68</td><td>-0.30</td><td>1.89</td><td>1.73</td><td>-0.16</td></tr>
   </table>
-  <p>2회 실행 사이 차이는 프레임 간격 0.12ms, FPS 0.5 (D3D12 After 는 2.7) 이내였습니다. Before 의 프레임 간격(15.2~15.3ms)이 GPU 프레임과 같으므로 그때는 GPU 가 프레임을 정했습니다. After 는 GPU 4.6~4.7ms 와 CPU(GUI + 렌더) 약 4.6ms 가 거의 같아졌습니다(8절).</p>
+  <p>2회 실행 사이 차이는 프레임 간격 0.12ms, FPS 0.5 (D3D12 After 는 2.7) 이내였습니다.</p>
+  <p>Before 의 프레임 간격(15.2~15.3ms)이 GPU 프레임과 같으므로 그때는 GPU 가 프레임을 정했습니다. After 는 GPU 4.6~4.7ms 와 CPU(GUI + <code>Engine::Render</code>) 약 4.6ms 가 거의 같아졌습니다(8절).</p>
   <p><b>FPS (높을수록 좋음)</b></p>
 <div class="bar"><span class="lbl">D3D11 B</span><span class="fill before" style="width:30.8%"></span><span class="v">66.0</span></div>
 <div class="bar"><span class="lbl">D3D11 A</span><span class="fill " style="width:100%"></span><span class="v">214.0</span></div>
 <div class="bar"><span class="lbl">D3D12 B</span><span class="fill before" style="width:30.6%"></span><span class="v">65.4</span></div>
 <div class="bar"><span class="lbl">D3D12 A</span><span class="fill " style="width:97.6%"></span><span class="v">208.9</span></div>
-  <div class="box warn"><b>처음 본 "50 중반" 과 이 표의 66 FPS 는 다릅니다.</b> 50 중반은 사용자가 직접 실행한 Release 에서 본 값이고, 창 크기·카메라 위치가 기록되지 않아 같은 조건으로 재현하지 못했습니다. 이 보고서의 숫자는 모두 위 조건의 자동 실행 값입니다. 창이 크면 G-buffer·후처리가 늘고, 카메라가 풀 쪽을 보면 그림자 캐스케이드에 들어가는 풀이 늘어 더 느려질 수 있습니다 (추정).</div>
+  <div class="box warn"><b>처음 본 "50 중반" 과 이 표의 66 FPS 는 다릅니다.</b> 50 중반은 사용자가 직접 실행한 Release 에서 본 값이고, 창 크기·카메라 위치가 기록되지 않아 같은 조건으로 재현하지 못했습니다. 이 보고서의 숫자는 모두 머리말에 적은 조건의 자동 실행 값입니다. 창이 크면 G-buffer·후처리가 늘고, 카메라가 풀 쪽을 보면 그림자 캐스케이드에 들어가는 풀이 늘어 더 느려질 수 있습니다 (추정).</div>
 </section>
 
 <section>
   <h2>2. 씬 — <code>InstancingFoliage.json</code></h2>
   <table>
     <tr><th>오브젝트</th><th>개수</th><th>메시 · 삼각형</th><th>에셋 (모두 Poly Haven, CC0)</th></tr>
-    <tr><td>풀 덤불</td><td>10,879</td><td>8종, 290 ~ 2,287 (평균 약 930)</td><td><code>Models/GrassMedium01</code> — glTF 의 BLEND 재질을 알파를 합친 png + MASK(0.5) 로 고침 (블렌딩은 배치에서 빠지므로)</td></tr>
-    <tr><td>이끼 돌</td><td>150 (큰 바위 12)</td><td>6종, 5,000 ~ 16,548</td><td><code>Models/RockMossSet01</code></td></tr>
+    <tr><td>풀 덤불</td><td>10,879</td><td>8종, 290 ~ 2,287 (평균 약 930)</td><td><code>Models/GrassMedium01</code><br>glTF 의 BLEND 재질을 알파를 합친 png + MASK(0.5) 로 고침 (블렌딩은 배치에서 빠지므로)</td></tr>
+    <tr><td>이끼 돌</td><td>150 (그중 큰 바위 12)</td><td>6종, 5,000 ~ 16,548</td><td><code>Models/RockMossSet01</code></td></tr>
     <tr><td>바닥 판</td><td>1</td><td>90 m 평면</td><td><code>Textures/ForrestGround01</code></td></tr>
   </table>
-  <p>생성기는 <code>Projects/SherlockTestScenes/Scripts/Tests/make_foliage_test_scene.py</code> (시드 고정). 같은 모델 메시는 씬에서 공유되므로 인스턴스 배치는 풀 8 + 돌 6 = 14개이고, 메인 뷰 드로우는 인스턴싱을 끄면 7,827번, 켜면 18번입니다. 기본 카메라에서 배치 대상 가운데 보이는 오브젝트는 7,823개입니다(GPU 컬링 검증의 GPU·CPU 개수 일치. 인스턴싱 끔 드로우 7,827 과 4 차이가 나는데, 어떤 항목인지는 확인하지 않았습니다).</p>
-  <p>풀 한 장면의 삼각형은 약 930 × 10,879 ≈ <b>1천만 개</b>, 돌은 약 160만 개입니다. 이 숫자가 4절의 원인입니다.</p>
+  <p>생성기는 <code>Projects/SherlockTestScenes/Scripts/Tests/make_foliage_test_scene.py</code> (시드 고정)입니다. 같은 모델 메시는 씬에서 공유되므로 인스턴스 배치는 풀 8 + 돌 6 = 14개이고, 메인 뷰 드로우는 인스턴싱을 끄면 7,827번, 켜면 18번입니다.</p>
+  <p>기본 카메라에서 배치 대상 가운데 보이는 오브젝트는 7,823개입니다(GPU 컬링 검증의 GPU·CPU 개수 일치). 인스턴싱을 끈 드로우 수 7,827과는 4 차이가 나는데, 어떤 항목인지는 확인하지 않았습니다.</p>
+  <p>씬 전체의 풀 삼각형은 약 930 × 10,879 ≈ <b>1천만 개</b>, 돌은 약 160만 개입니다. 이 삼각형 수가 4절의 원인입니다.</p>
 </section>
 
 <section>
@@ -88,10 +90,12 @@ figure { margin:14px 0; } figure img { width:100%; height:auto; border:1px solid
     <tr><td>└ CPU 메인 패스 제출</td><td>33.6</td><td>1.1</td></tr>
     <tr><td>GPU 프레임</td><td>99.9</td><td>20.1</td></tr>
   </table>
-  <p>인스턴싱을 켜면 남는 가장 큰 CPU 구간이 <code>BuildDrawList</code> 37ms 여서 이것을 먼저 의심했습니다. 11-16 의 <a href="hierarchy-world-matrix-before-after.html">월드 행렬 계층 순회</a> 변경은 부모를 재귀로 다시 올라가는 비용만 없앤 것이고, 이 씬은 1.1만 개가 모두 루트라 해당이 없습니다. <code>BuildDrawList</code> 를 건너뛰는 경로(움직이지 않은 오브젝트 재사용)는 엔진에 없습니다.</p>
+  <p>인스턴싱을 켜면 남는 가장 큰 CPU 구간이 <code>BuildDrawList</code> 37ms 여서 이것을 먼저 의심했습니다.</p>
+  <p>11월 16일의 <a href="hierarchy-world-matrix-before-after.html">월드 행렬 계층 순회</a> 변경은 부모를 재귀로 다시 올라가는 비용만 없앤 것이고, 이 씬은 1.1만 개가 모두 루트라 해당이 없습니다. <code>BuildDrawList</code> 를 건너뛰는 경로(움직이지 않은 오브젝트 재사용)는 엔진에 없습니다.</p>
 
   <h3>3-2. Release 에서 다시 재고 구간을 나눔</h3>
-  <p>Release 에서는 <code>BuildDrawList</code> 가 <b>약 2.7ms</b> 였습니다 (Debug 의 37ms 는 대부분 STL 검사 비용으로 봅니다 — 추정, 따로 재지 않음). 임시 계측 코드(<code>__rdtsc</code> 로 오브젝트 본문을 구간별로 누적, 60프레임 평균, D3D11·D3D12 로 10회 실행, 표는 실행 사이 범위)로 나눈 결과입니다. 계측 코드는 측정 뒤 지웠습니다.</p>
+  <p>Release 에서는 <code>BuildDrawList</code> 가 <b>약 2.7ms</b> 였습니다. Debug 의 37ms 는 대부분 STL 검사 비용으로 봅니다(추정, 따로 재지 않음).</p>
+  <p>아래 표는 임시 계측 코드로 구간을 나눈 결과입니다(<code>__rdtsc</code> 로 오브젝트 본문을 구간별로 누적, 60프레임 평균, D3D11·D3D12 로 10회 실행, 표는 실행 사이 범위). 계측 코드는 측정 뒤 지웠습니다.</p>
   <table>
     <tr><th>구간 (Release, 11,030개)</th><th>ms</th><th>비율</th></tr>
     <tr><td>속도 버퍼 기록 — 지난 프레임 해시맵 조회 + 이번 프레임 삽입 (<code>MotionHistory::objects</code>)</td><td>0.83~1.25</td><td>약 33%</td></tr>
@@ -102,16 +106,22 @@ figure { margin:14px 0; } figure img { width:100%; height:auto; border:1px solid
     <tr><td>역행렬·경계 구</td><td>0.18~0.20</td><td></td></tr>
     <tr><td>정렬</td><td>0.15~0.17</td><td></td></tr>
   </table>
-  <p>가장 큰 몫은 속도 버퍼의 <code>std::unordered_map</code> 입니다(조회·삽입·<code>clear</code> 합쳐 약 1.3ms). 이 해시맵은 (1) <code>m_objects</code> 순서가 프레임마다 바뀔 수 있어 안정 ID 로 찾아야 하고, (2) 씬 파일·<code>Scene::SetObjectId</code> 의 ID 가 듬성듬성하며, (3) 두 벌을 맞바꾸기만 해도 지운 오브젝트가 저절로 빠지도록 고른 것이라, ID 를 그대로 배열 번호로 쓰면 이 성질이 깨집니다. 키는 ID 로 두고 노드 할당이 없는 오픈 어드레싱 표로 바꾸는 것이 맞는 방향이지만, 다음 절에서 보듯 <b>그때 프레임을 정한 것은 GPU 라서</b> 미뤘습니다.</p>
+  <p>가장 큰 몫은 속도 버퍼의 <code>std::unordered_map</code> 입니다(조회·삽입·<code>clear</code> 합쳐 약 1.3ms). 이 해시맵을 고른 이유는 다음과 같습니다.</p>
+  <ol>
+    <li><code>m_objects</code> 순서가 프레임마다 바뀔 수 있어 안정 ID 로 찾아야 합니다.</li>
+    <li>씬 파일·<code>Scene::SetObjectId</code> 의 ID 가 듬성듬성합니다.</li>
+    <li>두 벌을 맞바꾸기만 해도 지운 오브젝트가 저절로 빠집니다.</li>
+  </ol>
+  <p>ID 를 그대로 배열 번호로 쓰면 이 성질이 깨집니다. 키는 ID 로 두고 노드 할당이 없는 오픈 어드레싱 표로 바꾸는 것이 맞는 방향이지만, 다음 절에서 보듯 <b>그때 프레임을 정한 것은 GPU 라서</b> 미뤘습니다.</p>
 </section>
 
 <section>
   <h2>4. 진짜 원인 — GPU 그림자 패스</h2>
   <h3>4-1. Release 의 프레임 구성</h3>
-  <p>Release 에서 프레임 간격은 GPU 프레임(약 15.2ms)과 같았고, 그중 <b>그림자 패스가 12.1~12.3ms(약 80%)</b> 였습니다. CPU <code>Renderer::Render</code> 는 3.5~3.9ms 로 GPU 를 기다리는 쪽이었습니다 (D3D11 은 <code>Present</code> 9.5ms 가 그 대기).</p>
+  <p>Release 에서 프레임 간격은 GPU 프레임(약 15.2ms)과 같았고, 그중 <b>그림자 패스가 12.1~12.3ms(약 80%)</b> 였습니다. CPU <code>Renderer::Render</code> 는 3.5~3.9ms 에 그쳤고, CPU 쪽이 GPU 를 기다리고 있었습니다(D3D11 은 <code>Present</code> 9.5ms 가 그 대기).</p>
 
   <h3>4-2. "1만 개 드로우가 캐스케이드 4번" 인가</h3>
-  <p>드로우 호출 수는 아닙니다. 인스턴싱으로 캐스케이드마다 드로우는 배치 14개 정도이고, CPU 그림자 패스 제출은 0.6~0.8ms 뿐입니다. 비싼 것은 GPU 가 <b>풀 약 1천만 삼각형을 캐스케이드마다 다시 정점 처리</b>하는 일입니다. 씬의 그림자 설정만 바꾼 임시 씬으로 확인했습니다 (D3D12 Release, 60프레임 평균, ms).</p>
+  <p>드로우 호출 수는 아닙니다. 인스턴싱으로 캐스케이드마다 드로우는 배치 14개 정도이고, CPU 그림자 패스 제출은 0.6~0.8ms 뿐입니다. 비용이 큰 것은 GPU 가 <b>풀 약 1천만 삼각형을 캐스케이드마다 다시 정점 처리</b>하는 일입니다. 씬의 그림자 설정만 바꾼 임시 씬으로 확인했습니다 (D3D12 Release, 60프레임 평균, ms).</p>
   <table>
     <tr><th>조건</th><th>GPU 그림자 패스</th><th>GPU 프레임</th><th>실행</th></tr>
     <tr><td><b>CSM 4단 (기본)</b></td><td>12.0 ~ 12.8</td><td>15.1 ~ 16.1</td><td>3회</td></tr>
@@ -152,7 +162,8 @@ bool castShadows = true;</code></pre>
   <h3>6-2. 드로우 목록 — <code>Renderer::BuildDrawList</code> (<code>Graphics/Renderer.cpp</code>)</h3>
 <pre><code>// 재질의 castShadows 를 끈 물체(빽빽한 풀 등)도 그림자를 만들지 않음. 비 차폐 맵도 이 핸들을 따르므로 비를 가리지 않음.
 item.shadowPipeline = (material-&gt;unlit || !material-&gt;castShadows || item.blended || ocean) ? PipelineHandle{} : GetShadowPipelineFor(...);</code></pre>
-  <p>빈 <code>shadowPipeline</code> 은 unlit·블렌딩·바다가 이미 쓰던 길이라 그림자 뷰(<code>DrawDepthView</code>)·인스턴스 배치·비 차폐 맵이 모두 그대로 건너뜁니다. After 에서 <code>BuildDrawList</code> 도 0.4ms 줄었는데(1절 표), 풀의 그림자 PSO 조회가 빠진 몫으로 보이지만 원인은 재지 않았습니다. 코드가 바뀌지 않은 <code>Update</code>(0.010 → 0.005ms)·GUI(−0.2~−0.3ms)도 같이 줄었으므로, GPU 를 기다리던 Before 프레임 전체의 영향이 섞였을 수 있습니다.</p>
+  <p>빈 <code>shadowPipeline</code> 은 unlit·블렌딩·바다가 이미 쓰던 길이라 그림자 뷰(<code>DrawDepthView</code>)·인스턴스 배치·비 차폐 맵이 모두 풀 항목을 그대로 건너뜁니다.</p>
+  <p>After 에서 <code>BuildDrawList</code> 도 0.4ms 줄었는데(1절 표), 풀의 그림자 PSO 조회가 빠진 몫으로 보이지만 원인은 재지 않았습니다. 코드가 바뀌지 않은 <code>Update</code>(0.010 → 0.005ms)·GUI(−0.2~−0.3ms)도 같이 줄었으므로, GPU 를 기다리던 Before 프레임 전체의 영향이 섞였을 수 있습니다.</p>
   <h3>6-3. 저장·에디터·생성기</h3>
   <ul>
     <li><code>Scene/SceneSerializer.cpp</code> — 끈 경우에만 <code>"castShadows": false</code> 를 씀. 읽을 때 기본값 켬. 기존 씬 파일은 그대로입니다.</li>
@@ -195,11 +206,11 @@ item.shadowPipeline = (material-&gt;unlit || !material-&gt;castShadows || item.b
     <tr><td>모두 tiny</td><td>28</td><td>0.7</td><td>2.4</td></tr>
     <tr><td>풀 없음</td><td>0</td><td>0.55</td><td>2.4</td></tr>
   </table>
-  <p>풀이 차지하는 G-buffer 시간이 삼각형 수에 거의 비례합니다. 메인 패스도 정점 처리량이 병목이라 LOD 는 GPU 에 잘 듣지만, 8-1 처럼 CPU 가 같은 높이에 있어서 LOD 만으로는 FPS 가 크게 오르지 않습니다. 작은 메시는 화면 면적도 작아서 이 표는 "삼각형만 줄였을 때" 보다 조금 유리한 상한입니다.</p>
+  <p>풀이 차지하는 G-buffer 시간이 삼각형 수에 거의 비례합니다. 메인 패스도 정점 처리량이 병목이라 LOD 는 GPU 에 잘 듣지만, 8-1 처럼 CPU 시간도 GPU 와 비슷한 수준이어서 LOD 만으로는 FPS 가 크게 오르지 않습니다. 작은 메시는 화면 면적도 작아서 이 표는 "삼각형만 줄였을 때" 보다 개선 폭이 조금 크게 잡힌 상한입니다.</p>
   <h3>8-3. 다음 순서 (제안)</h3>
   <ol>
-    <li>CPU: 속도 버퍼 해시맵을 ID 키 그대로 노드 할당 없는 표로 (약 1ms 예상, 3-2), 그다음 PSO 조회 캐시. → 같은 날 진행. 구간을 더 나눠 재 보니 PSO 조회는 0.1ms 이하라 접고 재질 검사를 줄였습니다(<a href="builddrawlist-cpu-before-after.html">BuildDrawList CPU 비포/애프터</a>).</li>
-    <li>GPU: 메시 LOD — 고르는 일은 GPU 컬링 단계(<code>CS_InstanceCull</code>)에서 거리로 하면 CPU 부담이 없음. LOD 메시는 따로 만들어야 함. → 먼 풀을 카드로 바꾸는 <a href="../plan/foliage-billboard-lod-plan.html">계획</a>을 세움(1단계는 CPU 의 씬 패스에서 고름). → 같은 날 1·2단계 구현 (<a href="foliage-lod-before-after.html">먼 풀 카드 LOD 비포/애프터</a>).</li>
+    <li>CPU: 속도 버퍼 해시맵을 ID 키 그대로 노드 할당 없는 표로 (약 1ms 예상, 3-2), 그다음 PSO 조회 캐시.<br>→ 같은 날 진행. 구간을 더 나눠 재 보니 PSO 조회는 0.1ms 이하라 접고 재질 검사를 줄였습니다(<a href="builddrawlist-cpu-before-after.html">BuildDrawList CPU 비포/애프터</a>).</li>
+    <li>GPU: 메시 LOD — 고르는 일은 GPU 컬링 단계(<code>CS_InstanceCull</code>)에서 거리로 하면 CPU 부담이 없음. LOD 메시는 따로 만들어야 함.<br>→ 먼 풀을 카드로 바꾸는 <a href="../plan/foliage-billboard-lod-plan.html">계획</a>을 세움(1단계는 CPU 의 씬 패스에서 고름).<br>→ 같은 날 1·2단계 구현 (<a href="foliage-lod-before-after.html">먼 풀 카드 LOD 비포/애프터</a>).</li>
     <li>D3D12 업로드 링 한계 (7절).</li>
   </ol>
 </section>

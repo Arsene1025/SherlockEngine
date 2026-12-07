@@ -101,11 +101,11 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <div class="box ok" id="impl-changes"><p><b>구현하면서 바뀐 점 (2026-11-26).</b> 1~3단계를 한 번에 구현했고, 아래 결정과 기본값은 이 상자가 앞섭니다. 본문은 계획 당시 그대로 둡니다.</p>
 <ul>
 <li><b>테스트 씬은 하나.</b> <code>RainRoof.json</code>·<code>RainSponza.json</code> 대신 <code>Projects/SherlockTestScenes/Assets/Scenes/Rain.json</code> 하나를 씁니다. 생성기는 <code>Scripts/Tests/make_rain_test_scene.py</code>(단수)입니다. Sponza 복사본의 안뜰에 기둥 네 개 위 상자 지붕(x = −3 m)과 잎 컷아웃 양면 판(x = 3 m, 높이 1.8 m)을 놓고 <code>Rain</code> 오브젝트를 하나 더했습니다. 카메라는 안뜰 동쪽 (7.5, 2.8, 0.8)에서 서쪽을 봅니다. Sponza 안뜰은 대략 x −9~8 m, z −2~2 m 이고, 그 밖의 홀과 회랑은 지붕(재질 24, 높이 약 10~11 m)과 위층에 덮여 있습니다.</li>
-<li><b>b0 는 비 칸이 4개(576 → 640 B).</b> 3단계용 <code>rainSurface</code>(x 물결 세기, y 웅덩이 양)를 더했습니다. b8 <code>RainConstants</code> 는 튐 칸(<code>splashCount</code>·<code>splashTime</code>·<code>splashRadius</code>·<code>splashPeriod</code>·<code>splashSize</code>)까지 96 B 였고, 2026-12-07 튐 물방울로 바꾸면서 여섯 칸(<code>splashNearGrid</code>·<code>splashNearRadius</code>·<code>splashFarDrops</code>·<code>splashNearDrops</code>·<code>splashSpeed</code>·<code>splashBrightness</code>)과 빈 칸 둘을 더해 128 B 가 됐고, 같은 날 튐 방식·무작위 칸 넷(<code>splashMode</code>·<code>splashFlipbookSize</code>·<code>splashDropsMin</code>·<code>splashScatter</code>)과 빈 칸 둘을 더해 144 B 입니다. 레지스터는 계획대로 b8, t24 이고, 비 셋에 튐 플립북 t0·s0 이 더해졌습니다.</li>
+<li><b>b0 는 비 칸이 4개(576 → 640 B).</b> 3단계용 <code>rainSurface</code>(x 물결 세기, y 웅덩이 양)를 더했습니다. b8 <code>RainConstants</code> 는 튐 칸(<code>splashCount</code>·<code>splashTime</code>·<code>splashRadius</code>·<code>splashPeriod</code>·<code>splashSize</code>)까지 96 B 였습니다.<br>2026-12-07 튐 물방울로 바꾸면서 여섯 칸(<code>splashNearGrid</code>·<code>splashNearRadius</code>·<code>splashFarDrops</code>·<code>splashNearDrops</code>·<code>splashSpeed</code>·<code>splashBrightness</code>)과 빈 칸 둘을 더해 128 B 가 됐습니다.<br>같은 날 튐 방식·무작위 칸 넷(<code>splashMode</code>·<code>splashFlipbookSize</code>·<code>splashDropsMin</code>·<code>splashScatter</code>)과 빈 칸 둘을 더해 144 B 입니다. 레지스터는 계획대로 b8, t24 이고, 비 셋에 튐 플립북 t0·s0 이 더해졌습니다.</li>
 <li><b>차폐 맵 패스.</b> 그림자 뷰 하나를 그리던 본문을 <code>Renderer::DrawDepthView</code>(<code>RendererShadow.cpp</code>)로 빼서 그림자 아틀라스와 차폐 맵이 같이 씁니다. 차폐 맵 PSO 는 그림자 PSO 의 바이어스 없는 변형입니다(<code>GetShadowPipelineFor</code> 의 <code>noBias</code>, 키 비트 11). 비가 있는 프레임에만 <code>DrawItem::occluderPipeline</code> 을 채웁니다.</li>
-<li><b>기본값.</b> <code>brightness</code> 0.25 → 1.0, <code>streakLength</code> 0.3 → 0.4 로 바꿨습니다. 0.25 일 때는 4 mm 줄이 1 픽셀로 넓어지면서 어두워지고 IBL 세기 0.5 까지 곱해져 거의 보이지 않았습니다. 3단계 필드 <code>maxSplashes</code>(2000)와 <code>puddles</code>(0.5)를 더했습니다.</li>
-<li><b>튐은 왕관 대신 물방울 (2026-12-07).</b> 3단계 본문의 "커지며 사라지는 왕관 모양 스프라이트"는 빗방울이 닿은 자리에서 작은 물방울 몇 개가 포물선으로 튀었다가 다시 떨어지는 모양으로 바뀌었습니다. 여전히 상태 없이 VS 가 위치를 계산하고(GPU 파티클을 쓰지 않음), 기본값은 카메라 5 m 안의 칸 물방울 6 개, 그 밖 2 개이고, 물방울 굵기·개수·반경·튀는 속도·밝기는 <code>Rain</code> 컴포넌트 필드로 바꿀 수 있습니다. 자세한 내용은 <a href="rain-record.html#s3-splash">구현 기록 7.2</a>에 있습니다.</li>
-<li><b>튐 방식을 고를 수 있음 (2026-12-07).</b> <code>Rain::splashMode</code> 로 물방울(기본), 플립북(본문의 "왕관 모양 스프라이트"에 가까운, 미리 그린 그림을 튐 하나당 세로 빌보드 한 장으로), 둘 다 중 하나를 고릅니다. 플립북 아틀라스는 테스트 프로젝트의 <code>RainSplash/RainSplashFlipbook.png</code>(생성기 <code>make_rain_splash_flipbook.py</code>)이고, 못 읽으면 물방울만 그립니다. 튐마다 물방울 수(<code>splashDropsMin</code>)와 방향(<code>splashScatter</code>)을 무작위로 할 수도 있습니다. 기본값이면 화면은 물방울 방식 그대로입니다.</li>
+<li><b>기본값.</b> <code>brightness</code> 0.25 → 1.0, <code>streakLength</code> 0.3 → 0.4 로 바꿨습니다. 0.25 일 때는 4 mm 줄이 1 픽셀로 넓어지면서 어두워지고 IBL 세기 0.5 까지 곱해져 거의 보이지 않았습니다. 3단계 필드 <code>puddles</code>(0.5)를 더했습니다. 함께 더했던 <code>maxSplashes</code>(2000)는 같은 날 튐을 물결 칸에 맞추면서 뺐습니다.</li>
+<li><b>튐은 왕관 대신 물방울 (2026-12-07).</b> 3단계 본문의 "커지며 사라지는 왕관 모양 스프라이트"는 빗방울이 닿은 자리에서 작은 물방울 몇 개가 포물선으로 튀었다가 다시 떨어지는 모양으로 바뀌었습니다. 여전히 상태 없이 VS 가 위치를 계산합니다(GPU 파티클을 쓰지 않음). 물방울 수 기본값은 카메라 5 m 안의 칸이 6 개, 그 밖이 2 개입니다. 물방울 굵기·개수·반경·튀는 속도·밝기는 <code>Rain</code> 컴포넌트 필드로 바꿀 수 있습니다. 자세한 내용은 <a href="rain-record.html#s3-splash">구현 기록 7.2</a>에 있습니다.</li>
+<li><b>튐 방식을 고를 수 있음 (2026-12-07).</b> <code>Rain::splashMode</code> 로 물방울(기본), 플립북, 둘 다 중 하나를 고릅니다. 플립북은 본문의 "왕관 모양 스프라이트"에 가까운 방식으로, 미리 그린 그림을 튐 하나당 세로 빌보드 한 장으로 그립니다. 플립북 아틀라스는 테스트 프로젝트의 <code>RainSplash/RainSplashFlipbook.png</code>(생성기 <code>make_rain_splash_flipbook.py</code>)이고, 못 읽으면 물방울만 그립니다. 튐마다 물방울 수(<code>splashDropsMin</code>)와 방향(<code>splashScatter</code>)을 무작위로 할 수도 있습니다. 기본값이면 화면은 물방울 방식 그대로입니다.</li>
 <li><b>웅덩이</b>는 기울기 약 18° 이하인 면(<code>up</code> &gt; 0.95)에만 생깁니다. 0.85 로 두면 Sponza 경사 지붕에도 생겼습니다. 문턱은 <code>lerp(0.85, 0.3, puddles)</code> 입니다. 컷아웃 재질(<code>alphaCutoff</code> &gt; 0, 잎·철망)에는 웅덩이를 만들지 않습니다. 디버그 뷰 18 의 B 는 재질을 모르므로 이런 면에도 웅덩이 자리를 보여 줍니다.</li>
 <li><b>디버그 뷰 18</b>은 R = 비를 맞는 정도, G = 젖음, B = 웅덩이입니다. 에디터 이름은 "Rain exposure/wet/puddle" 입니다.</li>
 </ul>
@@ -130,17 +130,17 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <table>
 <thead><tr><th>구분</th><th>내용</th></tr></thead>
 <tbody>
-<tr><td>목표</td><td>카메라 주변 상자 안에 빗줄기가 바람 방향으로 비스듬히 떨어집니다. 지붕·처마·회랑 아래에는 비가 내리지 않습니다. 비를 맞는 표면은 어두워지고 매끄러워져 하늘과 조명이 비칩니다. 비가 그치면 표면이 천천히 마릅니다. 비 세기 값 하나로 빗줄기와 젖음이 같이 움직이고, 게임 스크립트에서도 바꿀 수 있습니다.</td></tr>
-<tr><td>범위 밖</td><td>빗방울과 물체의 물리 충돌, 실내로 들이치는 비스듬한 비(차폐는 수직으로만 봄), 굴절하는 빗방울, 화면에 맺히는 물방울, 비 안개·번개, 물이 흐르는 자국, 젖은 표면의 반사(SSR) — 이 엔진에는 SSR 이 없어서 젖은 바닥은 IBL 과 조명 하이라이트만 비춥니다.</td></tr>
-<tr><td>실패로 보는 것</td><td><code>Rain</code> 이 없는 씬, 또는 비 세기 0 인 씬의 화면이 조금이라도 달라지는 것. 지붕 아래로 비가 새는 것. 카메라를 움직일 때 빗줄기가 카메라를 따라 미끄러지는 것. 빗줄기가 픽셀보다 가늘어져 깜빡이는 것. 비가 내리는 자리와 젖는 자리가 어긋나는 것.</td></tr>
+<tr><td>목표</td><td>카메라 주변 상자 안에 빗줄기가 바람 방향으로 비스듬히 떨어집니다.<br>지붕·처마·회랑 아래에는 비가 내리지 않습니다.<br>비를 맞는 표면은 어두워지고 매끄러워져 하늘과 조명이 비칩니다.<br>비가 그치면 표면이 천천히 마릅니다.<br>비 세기 값 하나로 빗줄기와 젖음이 같이 움직이고, 게임 스크립트에서도 바꿀 수 있습니다.</td></tr>
+<tr><td>범위 밖</td><td>빗방울과 물체의 물리 충돌<br>실내로 들이치는 비스듬한 비(차폐는 수직으로만 봄)<br>굴절하는 빗방울<br>화면에 맺히는 물방울<br>비 안개·번개<br>물이 흐르는 자국<br>젖은 표면의 반사(SSR) — 이 엔진에는 SSR 이 없어서 젖은 바닥은 IBL 과 조명 하이라이트만 비춥니다.</td></tr>
+<tr><td>실패로 보는 것</td><td><code>Rain</code> 이 없는 씬, 또는 비 세기 0 인 씬의 화면이 조금이라도 달라지는 것.<br>지붕 아래로 비가 새는 것.<br>카메라를 움직일 때 빗줄기가 카메라를 따라 미끄러지는 것.<br>빗줄기가 픽셀보다 가늘어져 깜빡이는 것.<br>비가 내리는 자리와 젖는 자리가 어긋나는 것.</td></tr>
 </tbody>
 </table>
 <h3>단계</h3>
 <table>
 <thead><tr><th>단계</th><th>무엇을</th><th>끝났다는 증거</th></tr></thead>
 <tbody>
-<tr><td>1</td><td><code>Rain</code> 컴포넌트, 차폐 맵(D32 1024², 카메라 위 80 m 정사각형), <code>RenderRainOcclusionPass</code>, b0 비 칸 3개, 프레임 셋 t24, <code>RainVS</code>·<code>RainPS</code>(정점 셰이더가 빗방울 위치를 계산하는 절차적 파티클), <code>Pass_Rain</code>, <code>--rain-time</code>, 테스트 씬 두 개.</td><td>지붕 아래에 비가 없음. 카메라를 움직여도 빗줄기가 월드에 고정되어 보임. D3D11·D3D12 결과가 같음. <code>Rain</code> 이 없는 씬은 스크린샷이 그대로. <code>RainOcclusion</code>·<code>Rain</code> GPU 시간 기록.</td></tr>
-<tr><td>2</td><td><code>EvaluateMaterialSurface</code> 에 젖음(알베도·거칠기), 젖음이 비 세기를 천천히 따라가는 CPU 보간, 바다 제외.</td><td>열린 바닥만 젖고 회랑 바닥은 마름. 비 세기 0 이면 스크린샷이 1단계 전과 같음. 디퍼드·포워드 결과가 같음. G-buffer 시간 증가 기록.</td></tr>
+<tr><td>1</td><td><code>Rain</code> 컴포넌트<br>차폐 맵(D32 1024², 카메라 위 80 m 정사각형), <code>RenderRainOcclusionPass</code><br>b0 비 칸 3개, 프레임 셋 t24<br><code>RainVS</code>·<code>RainPS</code>(정점 셰이더가 빗방울 위치를 계산하는 절차적 파티클), <code>Pass_Rain</code><br><code>--rain-time</code>, 테스트 씬 두 개.</td><td>지붕 아래에 비가 없음.<br>카메라를 움직여도 빗줄기가 월드에 고정되어 보임.<br>D3D11·D3D12 결과가 같음.<br><code>Rain</code> 이 없는 씬은 스크린샷이 그대로.<br><code>RainOcclusion</code>·<code>Rain</code> GPU 시간 기록.</td></tr>
+<tr><td>2</td><td><code>EvaluateMaterialSurface</code> 에 젖음(알베도·거칠기)<br>젖음이 비 세기를 천천히 따라가는 CPU 보간<br>바다 제외.</td><td>열린 바닥만 젖고 회랑 바닥은 마름.<br>비 세기 0 이면 스크린샷이 1단계 전과 같음.<br>디퍼드·포워드 결과가 같음.<br>G-buffer 시간 증가 기록.</td></tr>
 <tr><td>3 <span class="tag">선택</span></td><td>차폐 맵 높이 위에서 튀는 물방울(<code>RainSplashVS</code>), 위를 보는 젖은 표면의 동심원 물결 노멀, 웅덩이 마스크.</td><td>튐이 지붕 위와 바닥에만 생기고 회랑 안에는 없음. 착수 여부는 2단계 화면을 보고 정함.</td></tr>
 </tbody>
 </table>
@@ -168,13 +168,13 @@ ApplyHdrEffects    ─ 블룸 · 모션 블러 · TAA (빗줄기는 속도를 �
   </ul>
   앞선 대화에서 "기존 파티클을 그대로 쓸 수 있다"고 한 것은 맞지 않았습니다. 그래서 이 계획은 파티클 시스템을 고치지 않고, 비 전용으로 작은 절차적 파티클을 따로 둡니다(<a href="#d-table">3.2</a>).</li>
 <li><b>파티클을 그리는 자리.</b> <code>RenderScenePass</code> 안에서 불투명·하늘을 다 그린 뒤 <code>SimulateParticles</code> → <code>SortParticles</code> → <code>DrawParticles</code> 순서로 갑니다(<code>RendererParticles.cpp</code>). 파티클 패스는 깊이를 읽기 전용으로 테스트하면서 같은 깊이를 t23 으로 읽습니다(<code>Layout_ParticleDepth</code>, 소프트 파티클). 비도 이 자리와 이 셋을 씁니다.</li>
-<li><b>그림자 패스.</b> <code>RenderShadowPass</code> 가 아틀라스 0(로컬 조명, 2048² 를 512² 16칸)과 1(CSM, 1024² 4칸, 이미 꽉 참)에 대해 <code>RenderShadowAtlasPass</code> 를 부릅니다(<code>Graphics/RendererShadow.cpp</code>). 뷰마다 뷰포트를 잡고 b5 <code>ShadowPassConstants</code> 를 올린 뒤, 절두체 컬링을 하고 <code>m_drawList</code> 를 <code>item.shadowPipeline</code> 으로 그립니다. <code>m_drawList</code> 는 메인 카메라로 미리 컬링되지 않은 전체 목록이고, 메인 패스가 그릴 때 절두체 검사를 합니다(<code>Renderer.cpp</code> 의 드로우 루프). 그래서 화면 밖 머리 위의 지붕도 차폐 맵에 들어갑니다. 그림자 PSO 의 컬링은 단면 재질이면 뒷면 컬링, 양면 재질이면 끔입니다(<code>GetShadowPipelineFor</code>). 그림자 PSO 에는 알파 테스트 변형(<code>Pass_ShadowAlpha</code>·<code>Pass_ShadowAlphaSkin</code>)이 있어 잎 같은 컷아웃 재질은 무늬대로 뚫립니다. 그림자 패스 전체는 <code>m_shadowViewCount &gt; 0</code> 일 때만 돕니다. 임의의 직교 카메라로 깊이만 그리는 범용 함수는 없지만, 뷰 루프 본문은 재사용할 수 있습니다.</li>
-<li><b>G-buffer.</b> MRT 6장(발광 hdr, GB0 알베도·AO, GB1 노멀, GB2 F0·거칠기, GB3 금속성·F90·클리어코트, 속도)입니다(<code>RendererDeferred.cpp</code> 의 <code>kGBufferFormats</code>, <code>Shaders/GBuffer.hlsli</code>). 알베도·거칠기·F0·노멀은 <code>Shaders/MaterialSurface.hlsli</code> 의 <code>EvaluateMaterialSurface</code> 에서 정해집니다. 이 함수는 G-buffer PS(<code>GBufferPixelShader.hlsl</code>)와 포워드 PS(<code>BasicPixelShader.hlsl</code>)가 같이 쓰고, 바다 PS 도 두 파일을 include 하므로 같이 탑니다. 입력 <code>VSOutput</code> 에 <code>worldPosition</code> 이 있어 차폐 맵 조회에 바로 쓸 수 있습니다. 알베도를 바꾸려면 F0 계산(<code>s.F0 = lerp(dielectricF0, s.albedo, s.metallic)</code>) 전에 해야 합니다. 강조 기능의 <code>HighlightAlbedo</code> 가 같은 자리에서 합니다.</li>
+<li><b>그림자 패스.</b> <code>RenderShadowPass</code> 가 아틀라스 0(로컬 조명, 2048² 를 512² 16칸)과 1(CSM, 1024² 4칸, 이미 꽉 참)에 대해 <code>RenderShadowAtlasPass</code> 를 부릅니다(<code>Graphics/RendererShadow.cpp</code>). 뷰마다 뷰포트를 잡고 b5 <code>ShadowPassConstants</code> 를 올린 뒤, 절두체 컬링을 하고 <code>m_drawList</code> 를 <code>item.shadowPipeline</code> 으로 그립니다.<br><code>m_drawList</code> 는 메인 카메라로 미리 컬링되지 않은 전체 목록이고, 메인 패스가 그릴 때 절두체 검사를 합니다(<code>Renderer.cpp</code> 의 드로우 루프). 그래서 화면 밖 머리 위의 지붕도 차폐 맵에 들어갑니다.<br>그림자 PSO 의 컬링은 단면 재질이면 뒷면 컬링, 양면 재질이면 끔입니다(<code>GetShadowPipelineFor</code>). 그림자 PSO 에는 알파 테스트 변형(<code>Pass_ShadowAlpha</code>·<code>Pass_ShadowAlphaSkin</code>)이 있어 잎 같은 컷아웃 재질은 무늬대로 뚫립니다.<br>그림자 패스 전체는 <code>m_shadowViewCount &gt; 0</code> 일 때만 돕니다. 임의의 직교 카메라로 깊이만 그리는 범용 함수는 없지만, 뷰 루프 본문은 재사용할 수 있습니다.</li>
+<li><b>G-buffer.</b> <code>RendererDeferred.cpp</code> 의 <code>kGBufferFormats</code> 와 <code>Shaders/GBuffer.hlsli</code> 기준으로 MRT 6장(발광 hdr, GB0 알베도·AO, GB1 노멀, GB2 F0·거칠기, GB3 금속성·F90·클리어코트, 속도)을 씁니다.<br>알베도·거칠기·F0·노멀은 <code>Shaders/MaterialSurface.hlsli</code> 의 <code>EvaluateMaterialSurface</code> 에서 정해집니다. 이 함수는 G-buffer PS(<code>GBufferPixelShader.hlsl</code>)와 포워드 PS(<code>BasicPixelShader.hlsl</code>)가 같이 쓰고, 바다 PS 도 두 파일을 include 하므로 같이 탑니다.<br>입력 <code>VSOutput</code> 에 <code>worldPosition</code> 이 있어 차폐 맵 조회에 바로 쓸 수 있습니다. 알베도를 바꾸려면 F0 계산(<code>s.F0 = lerp(dielectricF0, s.albedo, s.metallic)</code>) 전에 해야 합니다. 강조 기능의 <code>HighlightAlbedo</code> 가 같은 자리에서 합니다.</li>
 <li><b>상수 버퍼 슬롯.</b> b0~b13 은 모두 주인이 있습니다(<code>ShaderConstants.h</code>). 다만 번호는 셰이더 단계별·셋별로 나눠 씁니다. b8 은 파티클 이미터(<code>Layout_ParticleDraw</code>, VS|PS)이고 파티클 패스가 아닌 곳에서는 비어 있습니다. b0 <code>PerFrameConstants</code> 는 576 B 이고, 남는 칸은 <code>outputParams.w</code>, <code>shadowExtra.yzw</code>, <code>iblTint.w</code>, <code>clusterDepth.zw</code>, <code>aoParams.zw</code> 처럼 흩어져 있어 묶어 쓰기 어렵습니다.</li>
 <li><b>SRV 슬롯.</b> t0~t31 은 모두 어딘가에 선언되어 있지만, 한 PSO 안에서만 겹치지 않으면 됩니다. t24 는 TAA 히스토리(<code>Layout_Temporal</code>)와 정렬 개수 버퍼(<code>Layout_ParticleSort</code>)가 쓰는데, 두 셋은 프레임 셋(<code>Layout_Frame</code>)과 같은 패스에 묶이지 않습니다(<code>Renderer.cpp</code> 의 패스 표 <code>kPasses</code> 에서 확인). 그래서 t24 를 프레임 셋의 차폐 맵 자리로 쓸 수 있습니다. 프레임 셋의 SRV 는 지금 모두 PS 전용이고, 차폐 맵은 VS 에서도 읽어야 합니다.</li>
 <li><b>그리기 API.</b> RHI 에 <code>Draw(vertexCount, startVertex)</code> 가 있어 정점 버퍼 없이 <code>SV_VertexID</code> 만으로 쿼드를 그릴 수 있습니다(<code>RHI/CommandList.h</code>). 파티클은 <code>DrawInstancedIndirect</code> 를 씁니다.</li>
 <li><b>레이아웃.</b> <code>Layout_Count</code> 는 19 이고, PSO 하나가 쓰는 셋은 <code>kMaxBindingSets</code> = 4 까지입니다(<code>RHI/PipelineTypes.h</code>).</li>
-<li><b>컴포넌트와 씬 설정.</b> 바다처럼 <code>Behaviour</code> 하위 클래스에 <code>Reflect</code> 와 <code>SHERLOCK_BEHAVIOUR</code> 만 두면 씬 저장, 에디터 속성 패널, <code>--add-component</code> 가 따라옵니다(<code>Scene/Behaviour.h</code>). 렌더러는 <code>BuildDrawList</code> 에서 <code>CollectOcean</code> 처럼 찾아 씁니다. 씬 전체 설정은 <code>SceneEnvironment</code>(<code>Scene/Scene.h</code>; 후처리·그림자·SSAO)도 있지만, 직렬화(<code>SceneSerializer.cpp</code>)와 에디터 UI(<code>Editor/DebugUI.cpp</code>)를 손으로 늘려야 합니다.</li>
+<li><b>컴포넌트와 씬 설정.</b> 바다처럼 <code>Behaviour</code> 하위 클래스에 <code>Reflect</code> 와 <code>SHERLOCK_BEHAVIOUR</code> 만 두면 씬 저장, 에디터 속성 패널, <code>--add-component</code> 가 따라옵니다(<code>Scene/Behaviour.h</code>). 렌더러는 <code>BuildDrawList</code> 에서 <code>CollectOcean</code> 처럼 찾아 씁니다. 씬 전체 설정을 두는 곳으로 <code>SceneEnvironment</code>(<code>Scene/Scene.h</code>; 후처리·그림자·SSAO)도 있지만, 직렬화(<code>SceneSerializer.cpp</code>)와 에디터 UI(<code>Editor/DebugUI.cpp</code>)를 손으로 늘려야 합니다.</li>
 <li><b>GPU 시간 측정.</b> <code>GpuProfileScope</code>(<code>Core/Profiler.h</code>)로 ShadowPass, GBuffer, DeferredLight, MainPass, ParticleSim 같은 구간을 잽니다. 새 구간 이름만 붙이면 됩니다.</li>
 <li><b>시간.</b> b0 <code>time</code> 은 일시정지를 뺀 경과 시간이고 편집 모드에서도 흐릅니다. 시간을 고정하는 플래그는 바다 전용 <code>--ocean-time</code> 만 있습니다.</li>
 </ul>
@@ -206,11 +206,11 @@ ApplyHdrEffects    ─ 블룸 · 모션 블러 · TAA (빗줄기는 속도를 �
 <table>
 <thead><tr><th>항목</th><th>선택 <span class="tag p">제안</span></th><th>이유</th><th>검토한 다른 안</th></tr></thead>
 <tbody>
-<tr><td>빗줄기를 만드는 법</td><td><b>상태 없는 절차적 파티클.</b> 파티클 버퍼와 컴퓨트 없이, <code>RainVS</code> 가 <code>SV_VertexID / 6</code> 을 빗방울 번호로 보고 번호의 해시와 시간으로 위치를 바로 계산합니다(<a href="#d-drops">3.5</a>). <code>Draw(6 × 개수)</code> 한 번으로 그립니다.</td><td>빗방울은 속도가 일정해서 적분이 필요 없습니다. 생존·사망 목록, 원자 연산, 간접 인자, 정렬이 모두 빠지므로 가장 싸고, 실행마다 같은 그림이 나옵니다(스크린샷 비교에 유리). 기존 파티클 시스템은 건드리지 않습니다.</td><td><code>ParticleEmitter</code> 확장(상자 영역, 카메라 따라가기, 속도 늘이기, 차폐 맵 사망 판정을 이미터 공통 기능으로 넣음): b8 과 시뮬레이션 셰이더가 커지고 모든 이미터에 회귀 위험. 비 전용 컴퓨트 시뮬레이션: 할 일이 없는 적분에 버퍼만 듦</td></tr>
+<tr><td>빗줄기를 만드는 법</td><td><b>상태 없는 절차적 파티클.</b> 파티클 버퍼와 컴퓨트 없이, <code>RainVS</code> 가 <code>SV_VertexID / 6</code> 을 빗방울 번호로 보고 번호의 해시와 시간으로 위치를 바로 계산합니다(<a href="#d-drops">3.5</a>). <code>Draw(6 × 개수)</code> 한 번으로 그립니다.</td><td>빗방울은 속도가 일정해서 적분이 필요 없습니다. 생존·사망 목록, 원자 연산, 간접 인자, 정렬이 모두 빠지므로 가장 싸고, 실행마다 같은 그림이 나옵니다(스크린샷 비교에 유리). 기존 파티클 시스템은 건드리지 않습니다.</td><td><code>ParticleEmitter</code> 확장(상자 영역, 카메라 따라가기, 속도 늘이기, 차폐 맵 사망 판정을 이미터 공통 기능으로 넣음): b8 과 시뮬레이션 셰이더가 커지고 모든 이미터에 회귀 위험.<br>비 전용 컴퓨트 시뮬레이션: 할 일이 없는 적분에 버퍼만 듦</td></tr>
 <tr><td>카메라 따라가기</td><td>월드에 고정된 격자로 감습니다. 빗방울 위치는 월드 기준으로 정하고, 카메라를 중심으로 한 상자 안으로 <code>frac</code> 로 접어 넣습니다.</td><td>카메라가 움직여도 빗방울은 월드에 서 있어 미끄러져 보이지 않습니다. 상자 밖으로 나간 방울은 반대편에서 같은 방울이 나타납니다.</td><td>카메라 로컬 좌표에서 생성(카메라를 옮기면 비 전체가 같이 움직임)</td></tr>
 <tr><td>빗줄기 모양</td><td>속도 방향으로 길고, 시선과 속도에 수직인 방향으로 폭을 가진 쿼드(축 고정 빌보드). 폭은 화면에서 최소 1 픽셀로 키우고, 키운 만큼 밝기를 나눕니다.</td><td>빗줄기 폭(수 mm)은 몇 m 만 떨어져도 픽셀보다 가늘어져 깜빡입니다. 최소 폭 + 밝기 보정은 가는 선 그리기의 흔한 방법입니다.</td><td>카메라를 보는 정사각형(지금 파티클): 빗줄기로 안 보임</td></tr>
-<tr><td>블렌딩·조명</td><td>가산, 조명 없음. 색 × 밝기 × 환경광 세기(b0 <code>environmentParams.x</code>). 정렬 없음. 소프트 파티클처럼 장면 깊이(t23) 가까이에서 흐려지고, 카메라 바로 앞(0.5 m 안)에서도 흐려집니다.</td><td>가산은 순서와 무관해서 <code>SortParticles</code> 가 필요 없습니다. 어두운 실내에서 빗줄기가 혼자 밝게 뜨지 않도록 환경광을 곱합니다.</td><td>프리멀티플라이드 알파(정렬 필요), 조명 받는 빗방울(점광원 근처 반짝임 — 3단계 이후 후속 작업)</td></tr>
-<tr><td>차폐 맵 만드는 법</td><td><b>전용 D32 텍스처와 전용 패스</b>(<code>RenderRainOcclusionPass</code>). 그림자 뷰 루프의 본문(뷰포트 → b5 → 컬링 → <code>item.shadowPipeline</code> 으로 그리기)을 함수로 빼서 그림자 패스와 같이 씁니다.</td><td>그림자 PSO 를 그대로 쓰므로 스킨 메시와 알파 테스트(잎 사이로 비가 들어옴)가 저절로 됩니다. 그림자 아틀라스에 넣으면 그림자를 만드는 조명이 없는 씬에서 패스 자체가 돌지 않고(<code>m_shadowViewCount &gt; 0</code> 조건), b6 그림자 뷰 칸도 차지합니다.</td><td>그림자 아틀라스 2번 칸(위 이유로 제외). 씬에 손으로 그린 차폐 볼륨(지붕 상자): 에디터 작업이 생기고 실제 지붕과 어긋남</td></tr>
+<tr><td>블렌딩·조명</td><td>가산, 조명 없음. 색 × 밝기 × 환경광 세기(b0 <code>environmentParams.x</code>). 정렬 없음. 소프트 파티클처럼 장면 깊이(t23) 가까이에서 흐려지고, 카메라 바로 앞(0.5 m 안)에서도 흐려집니다.</td><td>가산은 순서와 무관해서 <code>SortParticles</code> 가 필요 없습니다. 어두운 실내에서 빗줄기가 혼자 밝게 뜨지 않도록 환경광을 곱합니다.</td><td>프리멀티플라이드 알파(정렬 필요)<br>조명 받는 빗방울(점광원 근처 반짝임 — 3단계 이후 후속 작업)</td></tr>
+<tr><td>차폐 맵 만드는 법</td><td><b>전용 D32 텍스처와 전용 패스</b>(<code>RenderRainOcclusionPass</code>). 그림자 뷰 루프의 본문(뷰포트 → b5 → 컬링 → <code>item.shadowPipeline</code> 으로 그리기)을 함수로 빼서 그림자 패스와 같이 씁니다.</td><td>그림자 PSO 를 그대로 쓰므로 스킨 메시와 알파 테스트(잎 사이로 비가 들어옴)가 저절로 됩니다. 그림자 아틀라스에 넣으면 그림자를 만드는 조명이 없는 씬에서 패스 자체가 돌지 않고(<code>m_shadowViewCount &gt; 0</code> 조건), b6 그림자 뷰 칸도 차지합니다.</td><td>그림자 아틀라스 2번 칸(왼쪽 '이유' 칸의 사유로 제외)<br>씬에 손으로 그린 차폐 볼륨(지붕 상자): 에디터 작업이 생기고 실제 지붕과 어긋남</td></tr>
 <tr><td>차폐 방향과 범위</td><td>바로 위에서 아래로(수직) 직교 투영. 카메라 xz 중심 80 m × 80 m, 1024²(텍셀 약 7.8 cm). 중심은 텍셀 크기로 스냅하고, 높이는 카메라 y + 50 m 에서 아래로 200 m 범위.</td><td>수직이면 행렬 없이 "xz → uv, 깊이 → y" 로 바로 바뀌어 b0 에 칸 몇 개면 됩니다(<a href="#d-cb">3.4</a>). 바람에 비가 기울어도 차이는 처마 끝 수십 cm 라 눈에 잘 띄지 않습니다. 스냅은 카메라가 움직일 때 지붕 가장자리가 지글거리지 않게 합니다.</td><td>비 방향으로 기운 투영(4×4 행렬이 필요해 b0 가 64 B 더 커짐 — 기운 비가 거슬리면 후속 작업)</td></tr>
 <tr><td>차폐 맵 갱신 주기</td><td>1단계는 매 프레임. <a href="#perf">4장</a> 측정에서 비싸면 "중심 칸이 바뀐 프레임 + 4 프레임마다"로 줄입니다.</td><td>움직이는 물체(캐릭터·문) 위의 비도 맞게 끊깁니다. 먼저 재 보고 줄입니다.</td><td>정적 오브젝트만 한 번 굽기(에디터에서 물체를 옮기면 틀림)</td></tr>
 <tr><td>차폐 맵 밖</td><td>"열린 하늘"로 봅니다(빗줄기도 내리고 표면도 젖음).</td><td>빗줄기 상자는 맵 안에 늘 들어갑니다. 80 m 밖의 젖음은 멀리 보이는 열린 땅이 대부분입니다.</td><td>맵 밖은 마름(먼 바닥이 갑자기 마른 띠로 보임)</td></tr>
@@ -271,7 +271,7 @@ struct alignas(16) RainConstants
 <li><b>차폐 맵 SRV</b>: t24 <code>kSRVSlotRainOcclusion</code>, 프레임 셋, <b>VS|PS</b>. 프레임 셋에 VS 가 읽는 SRV 가 처음 생기므로 D3D11 바인딩(단계별 SetShaderResources)과 D3D12 디스크립터 테이블 가시성을 같이 확인합니다(<a href="#unknown">8장</a>).</li>
 <li><b>뷰마다 다른 값은 b0 에서.</b> b8 은 프레임에 한 번만 올립니다. 상자 중심(카메라 위치)과 픽셀 크기는 메인 뷰와 미리보기 뷰가 다르므로, <code>RainVS</code> 가 뷰마다 다시 올라오는 b0 의 <code>cameraPosition</code>·<code>screenParams</code>·<code>proj</code> 로 직접 구합니다.</li>
 <li><b>b8</b> 은 <code>Layout_ParticleDraw</code> 의 <code>kCBSlotParticle</code> 과 번호만 같고, 두 셋은 같은 PSO 에 묶이지 않습니다. b13·b9 와 같은 규칙으로 주석에 적습니다.</li>
-<li>b0 가 커지면 <code>Layout_Post</code> 가 b0 를 다시 쓰는 톤 패스도 같이 커집니다. 구조체 끝에 붙이므로 기존 오프셋은 그대로입니다.</li>
+<li>b0 가 커지면 <code>Layout_Post</code> 가 b0 를 다시 쓰는 톤 패스의 b0 크기도 같이 커집니다. 구조체 끝에 붙이므로 기존 오프셋은 그대로입니다.</li>
 </ul>
 
 <h3 id="d-drops">3.5 빗방울 위치를 정하는 법</h3>
@@ -287,7 +287,7 @@ if (!RainExposed(p)) → 쿼드를 접어 버림(위치를 NaN 이 아닌 클립
 <span class="c">// 밝기 × streakWidth / 폭 (가늘어진 만큼 어둡게), × 카메라 근접 페이드</span></code></pre>
 <ul>
 <li><code>frac</code> 접기 때문에 방울 하나가 상자 경계를 넘는 순간 반대편으로 순간 이동합니다. 이때 길게 늘어난 쿼드가 화면을 가로지르지 않도록, 머리와 꼬리를 같은 접기 결과에서 만듭니다(꼬리를 따로 접지 않음). 상자 가장자리 10% 에서 밝기를 줄여 나타나고 사라지는 것을 감춥니다.</li>
-<li>시간이 오래 흐르면 <code>velocity × t</code> 가 커져 float 정밀도가 떨어집니다. 그래서 셰이더에 시간을 넘기지 않고, CPU 가 축마다 <code>fmod(velocity_i × t, boxSize_i)</code> 를 double 로 구해 <code>fallOffset</code> 으로 넘깁니다(바다의 위상 감기와 같은 이유). 위치가 상자 크기 주기의 <code>frac</code> 안에서만 쓰이므로 축마다 감아도 이어집니다. 시간 하나를 "상자 높이 / 낙하 속력" 주기로 감으면 y 는 이어지지만 바람이 있는 xz 는 감는 순간 모든 방울이 옆으로 한꺼번에 뜁니다.</li>
+<li>시간이 오래 흐르면 <code>velocity × t</code> 가 커져 float 정밀도가 떨어집니다. 그래서 셰이더에 시간을 넘기지 않고, CPU 가 축마다 <code>fmod(velocity_i × t, boxSize_i)</code> 를 double 로 구해 <code>fallOffset</code> 으로 넘깁니다(바다의 위상 감기와 같은 이유).<br>위치가 상자 크기 주기의 <code>frac</code> 안에서만 쓰이므로 축마다 감아도 이어집니다. 시간 하나를 "상자 높이 / 낙하 속력" 주기로 감으면 y 는 이어지지만 바람이 있는 xz 는 감는 순간 모든 방울이 옆으로 한꺼번에 뜁니다.</li>
 <li>차폐 판정은 머리 한 점만 봅니다. 빗줄기 꼬리가 지붕 아래로 0.3 m 들어가는 것은 PS 의 장면 깊이 페이드가 가립니다.</li>
 </ul>
 
@@ -319,14 +319,19 @@ void ApplyWetness(inout SurfaceData s, float3 worldPos, float3 vertexNormal)
 <li><input type="checkbox" disabled> <code>Scene/Rain.h/.cpp</code> <span class="tag p">새</span>: <code>Rain : Behaviour</code>, 3.3 필드, <code>Reflect</code>, <code>SHERLOCK_BEHAVIOUR(Rain)</code>. vcxproj·filters 에 추가.</li>
 <li><input type="checkbox" disabled> <code>Graphics/ShaderConstants.h</code>: <code>PerFrameConstants</code> 끝에 3.4 의 세 칸(<code>static_assert</code> 576 → 624), <code>RainConstants</code> + <code>static_assert</code>, <code>kSRVSlotRainOcclusion = 24</code>, b8 을 같이 쓴다는 주석. <code>Common.hlsli</code> 미러, <code>kConstantBuffers</code> 에 <code>{ "Rain", sizeof(RainConstants) }</code>.</li>
 <li><input type="checkbox" disabled> <code>Renderer.cpp</code> 의 <code>CreateLayouts</code>: 프레임 셋에 t24(VS|PS)와 점 샘플러(기존 것을 쓸 수 있는지 먼저 확인), 새 <code>Layout_Rain</code>(b8, VS|PS). <code>UpdateFrameSet</code> 에 차폐 맵 또는 1×1 기본 텍스처.</li>
-<li><input type="checkbox" disabled> <code>Graphics/RendererRain.cpp</code> <span class="tag p">새</span>: <code>CollectRain</code>, <code>UpdateRain</code>(젖음 보간 — 1단계는 b0 에 0 만, 차폐 맵 중심 스냅, b0·b8 채우기), <code>RenderRainOcclusionPass</code>, <code>DrawRain</code>. 바다의 <code>RendererOcean.cpp</code> 와 같은 관례.</li>
-<li><input type="checkbox" disabled> <code>RendererShadow.cpp</code>: 그림자 뷰 하나를 그리는 본문(뷰포트, b5, 컬링, 드로우 루프)을 함수로 빼고, 그림자 패스와 차폐 패스가 같이 부르게 합니다. 그림자 결과가 바뀌지 않는지 회귀 스크린샷으로 확인합니다.</li>
+<li><input type="checkbox" disabled> <code>Graphics/RendererRain.cpp</code> <span class="tag p">새</span>: <code>CollectRain</code>, <code>UpdateRain</code>(젖음 보간[1단계는 b0 에 0 만], 차폐 맵 중심 스냅, b0·b8 채우기), <code>RenderRainOcclusionPass</code>, <code>DrawRain</code>. 바다의 <code>RendererOcean.cpp</code> 와 같은 관례.</li>
+<li><input type="checkbox" disabled> <code>RendererShadow.cpp</code>: 그림자 뷰 하나를 그리는 본문(뷰포트, b5, 컬링, 드로우 루프)을 함수로 빼고, 그림자 패스와 차폐 맵 패스가 같이 부르게 합니다. 그림자 결과가 바뀌지 않는지 회귀 스크린샷으로 확인합니다.</li>
 <li><input type="checkbox" disabled> 차폐 맵 텍스처: D32, 해상도는 컴포넌트 값, 해상도가 바뀌면 다시 만듦. 깊이 지우기 1(= 가장 아래). 비가 없으면 만들지 않음.</li>
 <li><input type="checkbox" disabled> <code>Shaders/Rain.hlsli</code>, <code>RainVertexShader.hlsl</code>, <code>RainPixelShader.hlsl</code> <span class="tag p">새</span>: 3.4·3.5. PS 는 쿼드 가로 방향으로 부드러운 단면, 장면 깊이(t23) 페이드, 근접 페이드.</li>
 <li><input type="checkbox" disabled> <code>Renderer.h/.cpp</code>: <code>Shader_RainVS</code>·<code>Shader_RainPS</code>, <code>Pass_Rain</code>(가산, 깊이 테스트만, 쓰기 없음 — 가산 파티클 PSO 상태를 따름). <code>RenderScenePass</code> 의 <code>DrawParticles</code> 다음에 <code>DrawRain</code>. 메인·미리보기 두 뷰.</li>
 <li><input type="checkbox" disabled> <code>Render</code>: <code>RenderShadowPass</code> 다음에 <code>RenderRainOcclusionPass</code>, GPU 구간 이름 <code>RainOcclusion</code>. <code>DrawRain</code> 은 <code>Rain</code> 구간.</li>
 <li><input type="checkbox" disabled> <code>--rain-time=T</code>: <code>RenderSettings::rainTimeOverride</code>(음수 = 끔), <code>AppBase::ApplyRenderPathOptions</code> 에서 읽기. 통계 창에 빗방울 수·차폐 맵 드로우 수.</li>
-<li><input type="checkbox" disabled> 생성기 <code>Scripts/Tests/make_rain_test_scenes.py</code> <span class="tag p">새</span>: (1) <code>RainRoof.json</code> — 하늘·IBL 이 있는 기존 씬에서 하늘을 가져와 평면 바닥 + 기둥 네 개 위 납작한 상자 지붕 하나(판 하나면 단면 재질의 뒷면 컬링 때문에 위에서 볼 때 빠질 수 있어 상자로 둠) + 잎 컷아웃 재질(양면) 판 하나, 카메라는 지붕 가장자리를 비스듬히 봄. (2) <code>RainSponza.json</code> — ManyLights 생성기가 쓰는 Crytek Sponza 를 바탕으로 회랑 안·밖이 같이 보이는 카메라.</li>
+<li><input type="checkbox" disabled> 생성기 <code>Scripts/Tests/make_rain_test_scenes.py</code> <span class="tag p">새</span>:
+  <ul>
+  <li><code>RainRoof.json</code> — 하늘·IBL 이 있는 기존 씬에서 하늘을 가져와 평면 바닥, 기둥 네 개 위 납작한 상자 지붕 하나, 잎 컷아웃 재질(양면) 판 하나를 놓음. 지붕은 판 하나면 단면 재질의 뒷면 컬링 때문에 위에서 볼 때 빠질 수 있어 상자로 둠. 카메라는 지붕 가장자리를 비스듬히 봄.</li>
+  <li><code>RainSponza.json</code> — ManyLights 생성기가 쓰는 Crytek Sponza 를 바탕으로 회랑 안·밖이 같이 보이는 카메라.</li>
+  </ul>
+</li>
 </ul>
 <h3 id="s1-verify">1단계 검증</h3>
 <ul>
@@ -343,7 +348,7 @@ void ApplyWetness(inout SurfaceData s, float3 worldPos, float3 vertexNormal)
 <ul>
 <li><b>TAA 와 가는 빗줄기.</b> 빗줄기는 속도 버퍼를 쓰지 않아 TAA 가 뒤 배경의 속도로 재투영합니다. 빠르게 지나가는 가는 줄은 이웃 클램프에 깎여 흐려지거나 깜빡일 수 있습니다. 보고 거슬리면 대안은 빗줄기를 TAA 뒤, 톤매핑 전에 그리는 것입니다(<code>ApplyHdrEffects</code> 안, 지터 없는 행렬로). 이 경우 모션 블러도 안 받습니다. 1단계에서 화면을 보고 정합니다.</li>
 <li><b>프레임 셋 VS 가시성.</b> 프레임 셋에 VS 용 SRV 가 처음 생깁니다. D3D12 루트 시그니처가 단계별 테이블로 나뉘어 있으면 테이블이 하나 늘 수 있습니다(<a href="#unknown">8장</a>). 막히면 차폐 맵을 <code>Layout_Rain</code> 에도 따로 꽂고(VS 용), 프레임 셋 것은 PS 전용으로 둡니다.</li>
-<li><b>쓰는 중인 맵이 프레임 셋에 꽂혀 있음.</b> 그림자 PSO 의 셋 0 이 프레임 셋이라, 차폐 맵을 DSV 로 쓰는 동안 같은 맵이 t24 SRV 로도 꽂혀 있습니다. 그림자 아틀라스(t8·t14)도 지금 같은 상황입니다. D3D11 은 <code>BeginRenderPass</code> 가 깊이 타깃의 SRV 바인딩을 풀고(<code>D3D11CommandList.cpp</code> 의 <code>UnbindShaderResourcesOf</code>), D3D12 는 <code>Barrier</code> 로 상태를 DepthWrite → ShaderResource 로 바꿉니다(<code>RenderShadowAtlasPass</code>). 차폐 패스도 같은 순서를 따릅니다. 다만 t8·t14 는 PS 전용이고 PS 없는 그림자 PSO 는 읽지 않는 반면 t24 는 VS 가시성이므로, D3D12 GPU 기반 검증에서 경고가 나지 않는지 첫날 확인합니다. 경고가 나면 차폐 패스 동안 t24 에 1×1 기본 텍스처를 꽂은 프레임 셋을 따로 씁니다.</li>
+<li><b>쓰는 중인 맵이 프레임 셋에 꽂혀 있음.</b> 그림자 PSO 의 셋 0 이 프레임 셋이라, 차폐 맵을 DSV 로 쓰는 동안 같은 맵이 t24 SRV 로도 꽂혀 있습니다. 그림자 아틀라스(t8·t14)도 지금 같은 상황입니다.<br>D3D11 은 <code>BeginRenderPass</code> 가 깊이 타깃의 SRV 바인딩을 풀고(<code>D3D11CommandList.cpp</code> 의 <code>UnbindShaderResourcesOf</code>), D3D12 는 <code>Barrier</code> 로 상태를 DepthWrite → ShaderResource 로 바꿉니다(<code>RenderShadowAtlasPass</code>). 차폐 맵 패스도 같은 순서를 따릅니다.<br>다만 t8·t14 는 PS 전용이라 PS 없는 그림자 PSO 가 읽지 않습니다. 반면 t24 는 VS 가시성이므로 D3D12 GPU 기반 검증에서 경고가 나지 않는지 첫날 확인합니다. 경고가 나면 차폐 맵 패스 동안 t24 에 1×1 기본 텍스처를 꽂은 프레임 셋을 따로 씁니다.</li>
 <li><b>그림자 본문 분리.</b> 그림자 코드를 건드리므로 그림자 회귀가 가장 큰 위험입니다. 분리 커밋을 따로 두고 스크린샷으로 먼저 확인합니다.</li>
 </ul>
 </section>
@@ -383,7 +388,7 @@ void ApplyWetness(inout SurfaceData s, float3 worldPos, float3 vertexNormal)
 <table>
 <thead><tr><th>순위</th><th>항목</th><th>무엇에 비례</th><th>예상</th><th>줄이는 법</th></tr></thead>
 <tbody>
-<tr><td>1</td><td>차폐 맵 패스 (<code>RainOcclusion</code>)</td><td>80 m 정사각형 안의 드로우 수(CPU), 그 안의 삼각형 수(GPU). 해상도의 영향은 작음(깊이만 씀)</td><td>그림자 뷰 하나 수준. 기존 측정: 작은 데모 씬 그림자 패스 0.007 ms(<code>docs/overview/phase-record.html</code>), 바다 평면 하나가 그림자 패스에 +0.22 ms(<code>ocean-gerstner-record.html</code>), 큰 씬에서 그림자 드로우 제출이 CPU 2.3~2.9 ms(<code>docs/report/rendering-report-ol-testscene.html</code>). 차폐 맵은 뷰 하나라 이 값들 중 뷰 하나 몫</td><td>갱신 주기 줄이기(중심 칸이 바뀔 때 + 4 프레임마다), 크기 줄이기(60 m), 작은 물체(경계 구 반지름 0.3 m 미만) 빼기, 스킨 메시 빼기</td></tr>
+<tr><td>1</td><td>차폐 맵 패스 (<code>RainOcclusion</code>)</td><td>80 m 정사각형 안의 드로우 수(CPU), 그 안의 삼각형 수(GPU). 해상도의 영향은 작음(깊이만 씀)</td><td>그림자 뷰 하나 수준.<br>기존 측정:<br>· 작은 데모 씬 그림자 패스 0.007 ms(<code>docs/overview/phase-record.html</code>)<br>· 바다 평면 하나가 그림자 패스에 +0.22 ms(<code>ocean-gerstner-record.html</code>)<br>· 큰 씬에서 그림자 드로우 제출이 CPU 2.3~2.9 ms(<code>docs/report/rendering-report-ol-testscene.html</code>)<br>차폐 맵은 뷰 하나라 이 값들 중 뷰 하나 몫</td><td>갱신 주기 줄이기(중심 칸이 바뀔 때 + 4 프레임마다), 크기 줄이기(60 m), 작은 물체(경계 구 반지름 0.3 m 미만) 빼기, 스킨 메시 빼기</td></tr>
 <tr><td>2</td><td>빗줄기 그리기 (<code>Rain</code>)</td><td>화면에서 빗줄기가 덮는 픽셀 수(가산 오버드로). 카메라 1~2 m 안의 방울이 대부분을 차지</td><td>방울 2만 개 × 쿼드 하나는 정점 12만 개라 VS 는 작음. 근접 페이드를 0.5 m 로 두면 픽셀 비용도 작을 것으로 봄. 해상도에 비례</td><td><code>nearFade</code> 키우기, <code>maxDrops</code> 줄이기, 먼 방울 생략(상자 반폭 줄이기)</td></tr>
 <tr><td>3</td><td>젖은 표면 (G-buffer·포워드 PS)</td><td>불투명 픽셀 수 × (텍스처 1번 + 몇십 개 산술)</td><td>G-buffer PS 에 비하면 작음(그 PS 가 이미 재질 텍스처를 10번 넘게 읽음). 비가 없으면 분기 하나</td><td>2×2 비교를 쓰지 않음</td></tr>
 <tr><td>4</td><td>CPU 준비 (<code>UpdateRain</code>)</td><td>고정</td><td>상수 몇 개, 무시할 수준</td><td>—</td></tr>
@@ -447,12 +452,12 @@ void ApplyWetness(inout SurfaceData s, float3 worldPos, float3 vertexNormal)
 <ol>
 <li><b>프레임 셋의 VS 용 SRV.</b> 프레임 셋에 VS|PS SRV 를 넣었을 때 D3D12 루트 시그니처(테이블 수·크기)와 <code>ValidateBindings</code> 가 받아들이는지. D3D11 백엔드가 셋의 SRV 를 단계별로 나눠 꽂는지.</li>
 <li><b>b0 크기.</b> 576 → 624 B 가 D3D12 업로드 링 조각 규칙(256 B 배수로 올림)과 미리보기 뷰의 b0 재업로드에서 문제없는지. 두 크기 모두 768 B 로 올라가므로 괜찮을 것으로 봄.</li>
-<li><b>b5 재업로드.</b> 그림자 뷰마다 b5 를 올리는 방식이 링 조각이라 차폐 뷰 하나를 더 올려도 되는지(D3D12 "같은 Dynamic 버퍼를 한 프레임에 두 번" 규칙과 충돌하지 않는지).</li>
-<li><b>그림자 PSO 로 차폐 맵 그리기.</b> 그림자 PSO 의 깊이 바이어스(2000, 기울기 2.0)가 D32 차폐 맵에서 눈에 띄는 오프셋을 만들지 않는지. 블렌딩(유리) 재질에 <code>shadowPipeline</code> 이 있는지 — 없으면 유리 지붕 아래로 비가 샘.</li>
+<li><b>b5 재업로드.</b> 그림자 뷰마다 b5 를 링 조각으로 올리는데, 차폐 뷰 하나를 더 올려도 되는지(D3D12 "같은 Dynamic 버퍼를 한 프레임에 두 번" 규칙과 충돌하지 않는지).</li>
+<li><b>그림자 PSO 로 차폐 맵 그리기.</b> 그림자 PSO 의 깊이 바이어스(2000, 기울기 2.0)가 D32 차폐 맵에서 눈에 띄는 오프셋을 만들지 않는지.<br>블렌딩(유리) 재질에 <code>shadowPipeline</code> 이 있는지 — 없으면 유리 지붕 아래로 비가 샘.</li>
 <li><b>그림자 뷰 컬링 입력.</b> 그림자 본문의 절두체 컬링이 직교 뷰 행렬 하나로 동작하는지, 캐스케이드 전용 가정(텍셀 스냅·뷰 칸 번호)이 섞여 있지 않은지.</li>
 <li><b>점 샘플러.</b> 프레임 셋에 VS 에서 쓸 수 있는 점·클램프 샘플러가 있는지. 없으면 <code>Load</code> 로 읽음(샘플러 불필요).</li>
 <li><b>레이아웃 수.</b> <code>Layout_Count</code> 19 → 20 이 다른 고정 배열(예: 셋 캐시)에 걸리지 않는지.</li>
-<li><b>디버그 뷰 번호.</b> 뷰 18 이 비어 있는지, 에디터 디버그 뷰 목록에 이름을 넣는 곳.</li>
+<li><b>디버그 뷰 번호.</b> 뷰 18 이 비어 있는지, 에디터 디버그 뷰 목록에 이름을 어디에 넣는지.</li>
 <li><b>Sponza 테스트 씬의 바탕.</b> ManyLights 생성기(<code>make_deferred_test_scenes.py</code>)가 쓰는 Sponza 경로와 하늘·IBL 설정을 그대로 가져올 수 있는지.</li>
 </ol>
 </section>
@@ -464,7 +469,14 @@ void ApplyWetness(inout SurfaceData s, float3 worldPos, float3 vertexNormal)
 <li>Sarah Tariq, "Rain", NVIDIA Direct3D 10 SDK 화이트페이퍼 (2007). GPU 에서 상자 안 빗방울을 감아 쓰는 방식, 빗줄기 모양.</li>
 <li>Kshitiz Garg, Shree K. Nayar, "Photorealistic Rendering of Rain Streaks", SIGGRAPH 2006. 빗방울 크기·속도와 빗줄기 모양.</li>
 <li>Sébastien Lagarde, "Water drop" 연재 (2012~2013, 블로그). 특히 2b "Dynamic rain and its effects" — 젖은 표면의 알베도·거칠기 변화, 차폐 맵, 물결 노멀.</li>
-<li>이 엔진: <a href="vfx-gpu-particles-record.html">GPU 파티클 기록</a>(파티클 패스·소프트 파티클 자리), <a href="ocean-gerstner-plan.html">Gerstner 바다 구현 계획</a>(컴포넌트를 렌더러가 모으는 방식, 시간 고정 플래그, 위상 감기), <a href="object-highlight-record.html">강조·디졸브 구현 기록</a>(<code>EvaluateMaterialSurface</code> 에서 알베도를 바꾸는 자리, 그림자 알파 테스트 변형), <a href="rendering-roadmap-plan.html">렌더링 로드맵</a>.</li>
+<li>이 엔진:
+  <ul>
+  <li><a href="vfx-gpu-particles-record.html">GPU 파티클 기록</a> — 파티클 패스·소프트 파티클 자리</li>
+  <li><a href="ocean-gerstner-plan.html">Gerstner 바다 구현 계획</a> — 컴포넌트를 렌더러가 모으는 방식, 시간 고정 플래그, 위상 감기</li>
+  <li><a href="object-highlight-record.html">강조·디졸브 구현 기록</a> — <code>EvaluateMaterialSurface</code> 에서 알베도를 바꾸는 자리, 그림자 알파 테스트 변형</li>
+  <li><a href="rendering-roadmap-plan.html">렌더링 로드맵</a></li>
+  </ul>
+</li>
 </ul>
 </section>
 </main>

@@ -40,44 +40,63 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>GPU 파티클 학습 문서</h1>
   <p>파티클 풀·생존/사망 목록·간접 인자 — CPU가 파티클 하나하나를 모르는 채로 시뮬레이션하고 정렬해서 그리는 방법</p>
-  <p>2026-11-25 · 렌더러 공부 문서 묶음 중 하나입니다. GPU 파티클 이야기는 지금까지 <a href="../plan/vfx-gpu-particles-record.html">VFX GPU 파티클 구현 기록</a>(1~3단계, 2026-11-17)과 그 <a href="../plan/vfx-gpu-particles-record.html#arch">12장 구조 설명</a>, <a href="../overview/rendering-analysis.html#c20-24">rendering-analysis 20.24 적용 기록</a>, <a href="../overview/glossary.html#compute">용어집 4장 "GPU 컴퓨트·파티클"</a>에 있었습니다. 이 문서는 원리부터 다시 설명하고 현재 코드에 맞춰 정리합니다. 컴퓨트 셰이더·UAV·배리어의 기초는 <a href="../study/compute-uav-study.html">컴퓨트·UAV 학습 문서</a>에 있으므로 여기서는 다시 설명하지 않습니다.</p>
-  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 b8·t24 번호 공유, Effects 패스의 비 그리기, 통계 문구(1fc0e12)를 고치고, 1fc0e12 에서 코드 주석이 바로잡혀 낡은 주석 상자를 지웠습니다.</p>
-  <div class="box"><b>이 문서를 읽는 법.</b> 1장은 왜 GPU에서 하는가, 2장은 버퍼 배치, 3장은 한 프레임의 호출 순서, 4장은 시뮬레이션 커널 넷과 원자 연산, 5장은 간접 인자, 6장은 깊이를 읽는 두 기능(소프트 파티클·충돌), 7장은 알파 정렬, 8장은 그리기와 속도 버퍼·TAA와의 관계, 9장은 이미터 설정·저장·결정성, 10장은 코드 지도, 11장은 실험, 12장은 함정과 한계, 13장은 공부할 개념과 참고 문서입니다.</div>
-  <div class="box warn"><b>숫자에 대해.</b> 버퍼 크기·디스패치 수·정상 상태 파티클 수는 코드의 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. 기록 문서의 측정은 모두 2026-11-17의 픽셀 비교 검증(스크린샷 차이 픽셀 수와 최대 단계)이고 <span class="tag ok">확인함</span>으로 표시했습니다. CPU 시뮬레이션과 GPU 시뮬레이션의 시간을 비교한 측정은 기록에 없습니다. 측정에 쓴 씬 중 <code>ParticleTest.json</code>·<code>ParticleExhaust.json</code>·<code>ParticleDepth.json</code>·<code>ParticleDepthOff.json</code>·<code>ParticleAlpha.json</code>·<code>ParticleSpawnAlpha.json</code>은 지금 저장소에 없습니다. 실험(11장)은 남아 있는 <code>ParticleAll</code>·<code>ParticleAlphaSort</code>·<code>ParticleOrtho</code>로 짰습니다.</div>
+  <p>2026-11-25 · 렌더러 공부 문서 묶음 중 하나입니다. GPU 파티클 이야기는 지금까지 <a href="../plan/vfx-gpu-particles-record.html">VFX GPU 파티클 구현 기록</a>(1~3단계, 2026-11-17)과 같은 문서의 <a href="../plan/vfx-gpu-particles-record.html#arch">12장 구조 설명</a>에 있었습니다. <a href="../overview/rendering-analysis.html#c20-24">rendering-analysis 20.24 적용 기록</a>과 <a href="../overview/glossary.html#compute">용어집 4장 "GPU 컴퓨트·파티클"</a>에도 있었습니다.</p>
+  <p>이 문서는 원리부터 다시 설명하고 현재 코드에 맞춰 정리합니다. 컴퓨트 셰이더·UAV·배리어의 기초는 <a href="../study/compute-uav-study.html">컴퓨트·UAV 학습 문서</a>에 있으므로 여기서는 다시 설명하지 않습니다.</p>
+  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.<br>2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 b8·t24 번호 공유, Effects 패스의 비 그리기, 통계 문구(1fc0e12)를 고치고, 1fc0e12에서 코드 주석이 바로잡혀 낡은 주석 상자를 지웠습니다.</p>
+  <div class="box"><b>이 문서를 읽는 법.</b>
+    <ul>
+      <li>1장: 왜 GPU에서 하는가</li>
+      <li>2장: 버퍼 배치</li>
+      <li>3장: 한 프레임의 호출 순서</li>
+      <li>4장: 시뮬레이션 커널 넷과 원자 연산</li>
+      <li>5장: 간접 인자</li>
+      <li>6장: 깊이를 읽는 두 기능(소프트 파티클·충돌)</li>
+      <li>7장: 알파 정렬</li>
+      <li>8장: 그리기와 속도 버퍼·TAA와의 관계</li>
+      <li>9장: 이미터 설정·저장·결정성</li>
+      <li>10장: 코드 지도</li>
+      <li>11장: 실험</li>
+      <li>12장: 함정과 한계</li>
+      <li>13장: 공부할 개념과 참고 문서</li>
+    </ul>
+  </div>
+  <div class="box warn"><b>숫자에 대해.</b><br>버퍼 크기·디스패치 수·정상 상태 파티클 수는 코드의 식으로 계산한 값입니다. <span class="tag chk">계산값</span><br>기록 문서의 측정은 모두 2026-11-17의 픽셀 비교 검증(스크린샷 차이 픽셀 수와 최대 단계)이고 <span class="tag ok">확인함</span>으로 표시했습니다.<br>CPU 시뮬레이션과 GPU 시뮬레이션의 시간을 비교한 측정은 기록에 없습니다.<br>측정에 쓴 씬 중 <code>ParticleTest.json</code>·<code>ParticleExhaust.json</code>·<code>ParticleDepth.json</code>·<code>ParticleDepthOff.json</code>·<code>ParticleAlpha.json</code>·<code>ParticleSpawnAlpha.json</code>은 지금 저장소에 없습니다.<br>실험(11장)은 남아 있는 <code>ParticleAll</code>·<code>ParticleAlphaSort</code>·<code>ParticleOrtho</code>로 짰습니다.</div>
 </header>
 <nav><a href="#why">1. 왜 GPU에서</a><a href="#data">2. 버퍼 배치</a><a href="#frame">3. 한 프레임의 흐름</a><a href="#sim">4. 시뮬레이션 커널</a><a href="#indirect">5. 간접 인자</a><a href="#depth">6. 소프트·충돌</a><a href="#sort">7. 알파 정렬</a><a href="#draw">8. 그리기</a><a href="#emitter">9. 이미터 설정</a><a href="#code">10. 코드 지도</a><a href="#lab">11. 실험</a><a href="#pitfalls">12. 함정과 한계</a><a href="#study">13. 공부할 개념·참고</a></nav>
 
 <section id="why">
 <h2>1. 왜 GPU에서 시뮬레이션하는가</h2>
 <h3>1-1. CPU 파티클의 비용 구조</h3>
-<p>CPU에서 파티클을 돌리면 매 프레임 파티클 수만큼 위치·속도를 갱신하고, 그 결과를 정점 버퍼로 GPU에 올립니다. 계산량과 업로드량이 둘 다 파티클 수에 비례합니다. 파티클 하나의 계산은 몇 줄의 곱셈·덧셈이고 다른 파티클과 상관이 없어서, 한 스레드가 파티클 하나를 맡는 컴퓨트 셰이더에 잘 맞습니다. 데이터를 GPU에만 두면 업로드도 없어집니다.</p>
-<p>대신 CPU는 결과를 모르게 됩니다. 몇 개가 살아 있는지, 어디에 있는지는 GPU 버퍼에만 있고 우리 엔진은 그것을 읽어 오지 않습니다(리드백 없음, <code>Graphics/RendererParticles.cpp</code> 머리 주석). 그래서 "이번 프레임에 몇 개를 그릴지", "다음 프레임에 몇 스레드를 돌릴지"도 GPU가 정해야 하고, 그 수단이 간접 인자 버퍼(5장)입니다.</p>
+<p>CPU에서 파티클을 돌리면 매 프레임 파티클 수만큼 위치·속도를 갱신하고, 그 결과를 정점 버퍼로 GPU에 올립니다. 계산량과 업로드량이 둘 다 파티클 수에 비례합니다.</p>
+<p>파티클 하나의 계산은 몇 줄의 곱셈·덧셈이고 다른 파티클과 상관이 없어서, 한 스레드가 파티클 하나를 맡는 컴퓨트 셰이더에 잘 맞습니다. 데이터를 GPU에만 두면 업로드도 없어집니다.</p>
+<p>대신 CPU는 결과를 모르게 됩니다. 몇 개가 살아 있는지, 어디에 있는지는 GPU 버퍼에만 있고 우리 엔진은 이 버퍼를 CPU로 읽어 오지 않습니다(리드백 없음, <code>Graphics/RendererParticles.cpp</code> 머리 주석). 그래서 "이번 프레임에 몇 개를 그릴지", "다음 프레임에 몇 스레드를 돌릴지"도 GPU가 정해야 하고, 그 수단이 간접 인자 버퍼(5장)입니다.</p>
 <h3>1-2. 세 단계로 넘긴 것</h3>
-<p>구현 기록은 핵심을 "CPU 가 파티클 하나하나를 모르게 하는 것"이라고 적고, 단계마다 CPU가 아는 것을 하나씩 GPU로 넘겼습니다(<a href="../plan/vfx-gpu-particles-record.html#plan">기록 1장</a>). 세 단계 모두 2026-11-17에 끝났습니다.</p>
+<p>구현 기록은 핵심을 "CPU가 파티클 하나하나를 모르게 하는 것"이라고 적고 있으며, 이에 따라 단계마다 CPU가 아는 것을 하나씩 GPU로 넘겼습니다(<a href="../plan/vfx-gpu-particles-record.html#plan">기록 1장</a>). 세 단계 모두 2026-11-17에 끝났습니다.</p>
 <table>
 <tr><th>단계</th><th>CPU가 아는 것</th><th>GPU가 하는 것</th></tr>
 <tr><td>1 (링 버퍼)</td><td>생성 수, 링 버퍼 위치, 버퍼 크기 = 그리는 쿼드 수</td><td>생성 초기값, 적분, 빌보드</td></tr>
 <tr><td>2 (지금 구조의 뼈대)</td><td>이미터의 생성률뿐</td><td>사망 목록에서 꺼내 생성, 생존 목록 작성, 그리기·디스패치 인자 작성</td></tr>
 <tr><td>3</td><td>정렬 기준(카메라)</td><td>뷰마다 깊이 정렬, 깊이 버퍼와 충돌, 소프트 파티클</td></tr>
 </table>
-<p>이 방식의 대가도 코드에 남아 있습니다. CPU가 생존 수를 모르니 통계는 "원하는 생성 수"만 보여 주고(9-4), 알파 정렬은 생존 수가 아니라 버퍼 크기 전체를 정렬합니다(7-3). 생존 목록의 순서는 스레드 실행 순서에 달려 있어 실행마다 조금씩 다릅니다(9-3).</p>
+<p>CPU가 파티클 하나하나를 모르게 하는 방식에는 대가도 따릅니다. CPU가 생존 수를 모르니 통계는 생존 수 대신 "원하는 생성 수"를 보여 주고(9-4), 알파 정렬은 생존 수가 아니라 버퍼 크기 전체를 정렬합니다(7-3).</p>
+<p>또한 생존 목록의 순서는 스레드 실행 순서에 달려 있어 실행마다 조금씩 다릅니다(9-3).</p>
 </section>
 
 <section id="data">
 <h2>2. 버퍼 배치</h2>
-<p>이미터 하나가 GPU에 가진 것은 <code>Graphics/Renderer.h</code>의 <code>GpuEmitter</code>입니다. <code>Renderer::UpdateParticleEmitters</code>가 처음 보거나 <code>capacity</code>가 바뀐 이미터에 대해 만듭니다. <code>capacity</code>는 <code>maxParticles</code>를 [1, 262,144]로 자른 값입니다(<code>ParticleEmitter::kMaxParticlesLimit = 1 &lt;&lt; 18</code>).</p>
+<p>이미터 하나가 GPU에 두는 것은 <code>Graphics/Renderer.h</code>의 <code>GpuEmitter</code>입니다. <code>Renderer::UpdateParticleEmitters</code>가 처음 보거나 <code>capacity</code>가 바뀐 이미터마다 <code>GpuEmitter</code>를 만듭니다. <code>capacity</code>는 <code>maxParticles</code>를 [1, 262,144]로 자른 값입니다(<code>ParticleEmitter::kMaxParticlesLimit = 1 &lt;&lt; 18</code>).</p>
 <table>
 <tr><th>버퍼 (debugName)</th><th>크기</th><th>바인딩</th><th>내용</th></tr>
 <tr><td><code>SB_Particles</code></td><td>capacity × 32 B</td><td>u0 / t21</td><td>파티클 풀. <code>struct Particle</code> = <code>float3 position, float age, float3 velocity, float lifetime</code> (<code>kParticleStride</code> 32). <code>age &gt;= lifetime</code>이면 죽은 칸</td></tr>
 <tr><td><code>SB_ParticleDead</code></td><td>capacity × 4 B</td><td>u1</td><td>사망 목록. 비어 있는 슬롯 번호를 쌓는 스택. [0, <code>Dead</code>)가 유효</td></tr>
 <tr><td><code>SB_ParticleAlive0</code>, <code>Alive1</code></td><td>capacity × 4 B 두 개</td><td>u2 입력 / u3 출력 / t22</td><td>생존 목록. 지난 프레임 목록을 읽고 이번 프레임 목록에 씀. 프레임마다 역할이 바뀜(핑퐁)</td></tr>
-<tr><td><code>SB_ParticleCounters</code></td><td>8 × 4 B</td><td>u4 / 정렬 셋 t24</td><td>개수 6칸: <code>Alive</code>, <code>Dead</code>, <code>SimCount</code>, <code>EmitCount</code>, <code>EmitDeadBase</code>, <code>EmitAliveBase</code> (<code>Particle.hlsli</code>의 <code>kCounter*</code>). t24는 프레임 셋의 비 차폐 맵(VS·PS), 시간 셋의 TAA 히스토리와 번호가 같지만 정렬 셋은 CS 전용이라 한 패스에 같이 묶이지 않음</td></tr>
+<tr><td><code>SB_ParticleCounters</code></td><td>8 × 4 B</td><td>u4 / 정렬 셋 t24</td><td>개수 6칸: <code>Alive</code>, <code>Dead</code>, <code>SimCount</code>, <code>EmitCount</code>, <code>EmitDeadBase</code>, <code>EmitAliveBase</code> (<code>Particle.hlsli</code>의 <code>kCounter*</code>).<br>t24는 프레임 셋의 비 차폐 맵(VS·PS), 시간 셋의 TAA 히스토리와 번호가 같지만 정렬 셋은 CS 전용이라 한 패스에 같이 묶이지 않음</td></tr>
 <tr><td><code>RB_ParticleArgs</code></td><td>32 B (raw)</td><td>u5 / 간접 인자</td><td>바이트 0: 그리기 인자, 바이트 16: 시뮬레이션 디스패치 인자(5장)</td></tr>
-<tr><td><code>CB_ParticleEmitter</code></td><td>144 B (Dynamic)</td><td>b8</td><td>이미터 설정·dt·씨앗·생성 수. 시뮬레이션·정렬·그리기 셋이 같은 버퍼를 꽂음. 비 셋(<code>Layout_Rain</code>)의 b8 <code>RainConstants</code>와 번호가 같지만 두 셋은 같은 드로우에 묶이지 않음(<code>ShaderConstants.h</code> <code>kCBSlotRain</code> 주석)</td></tr>
-<tr><td><code>SB_ParticleSortKeys</code>, <code>SortIndices</code></td><td>N × 4 B 두 개, 뷰마다</td><td>정렬 셋 u0·u1 / t22</td><td>알파 이미터만. N = <code>ParticleSortCount(capacity)</code>(7장)</td></tr>
+<tr><td><code>CB_ParticleEmitter</code></td><td>144 B (Dynamic)</td><td>b8</td><td>이미터 설정·dt·씨앗·생성 수. 시뮬레이션·정렬·그리기 셋이 같은 버퍼를 꽂음.<br>비 셋(<code>Layout_Rain</code>)의 b8 <code>RainConstants</code>와 번호가 같지만 두 셋은 같은 드로우에 묶이지 않음(<code>ShaderConstants.h</code> <code>kCBSlotRain</code> 주석)</td></tr>
+<tr><td><code>SB_ParticleSortKeys</code>, <code>SortIndices</code></td><td>N × 4 B 두 개, 뷰마다</td><td>정렬 셋 u0·u1 / t22</td><td>알파 이미터만(7장). N = <code>ParticleSortCount(capacity)</code></td></tr>
 </table>
-<p>버퍼 크기는 정렬 버퍼와 144 B 상수 버퍼를 빼면 이미터마다 44 × capacity + 64 바이트입니다. 기본값 4,096이면 180,288 B(약 176 KB), 상한 262,144면 약 11 MB입니다. 알파 이미터는 뷰 2개 × 8 B × N이 더 붙습니다(N 1,024면 16 KB, 262,144면 4 MB). <span class="tag chk">계산값</span></p>
-<p>생존 목록 두 개는 <code>parity</code>로 고릅니다. <code>simSets[p]</code>는 u2 = <code>aliveLists[p]</code>, u3 = <code>aliveLists[1 − p]</code>이고, 그리기 셋 <code>drawSets[p]</code>의 t22는 그 프레임의 출력 <code>aliveLists[1 − p]</code>입니다. <code>UpdateParticleEmitters</code>가 버퍼를 새로 만든 프레임이 아니면 <code>parity ^= 1</code>로 바꿔서, 지난 프레임의 출력이 이번 프레임의 입력이 됩니다. 한 커널 안에서 같은 목록을 읽으면서 쓰지 않으려고 둘로 나눈 것입니다.</p>
+<p>버퍼 크기는 정렬 버퍼와 144 B 상수 버퍼를 빼면 이미터마다 44 × capacity + 64 B입니다. 기본값 4,096이면 180,288 B(약 176 KB), 상한 262,144면 약 11 MB입니다. 알파 이미터는 뷰 2개 × 8 B × N이 더 붙습니다(N 1,024면 16 KB, 262,144면 4 MB). <span class="tag chk">계산값</span></p>
+<p>생존 목록을 둘로 나눈 것은 한 커널 안에서 같은 목록을 읽으면서 쓰지 않으려는 것입니다. 두 목록은 <code>parity</code>로 고릅니다. <code>simSets[p]</code>는 u2 = <code>aliveLists[p]</code>, u3 = <code>aliveLists[1 − p]</code>이고, 그리기 셋 <code>drawSets[p]</code>의 t22는 이번 프레임의 출력 <code>aliveLists[1 − p]</code>입니다. 버퍼를 새로 만든 프레임이 아니면 <code>UpdateParticleEmitters</code>가 <code>parity ^= 1</code>로 바꿔서, 지난 프레임의 출력이 이번 프레임의 입력이 됩니다.</p>
 <figure>
 <svg viewBox="0 0 900 470" role="img" aria-label="capacity 8 인 이미터 하나에서 한 프레임 동안 버퍼가 바뀌는 모습">
   <defs><marker id="gp-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--ink3)"/></marker></defs>
@@ -109,7 +128,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <rect x="626" y="396" width="52" height="28" rx="3" style="fill:var(--fill);stroke:var(--line)"/><text x="652.0" y="414.0" text-anchor="middle"></text><text x="694" y="415">앞 3칸 Sim, 뒤 2칸 Emit</text><text x="12" y="456">args (raw 32 B)</text><rect x="220" y="436" width="170" height="28" rx="3" style="fill:var(--fill);stroke:var(--line)"/><text x="305.0" y="454.0" text-anchor="middle">바이트 0: {6, 5, 0, 0}</text>
   <rect x="400" y="436" width="170" height="28" rx="3" style="fill:var(--fill);stroke:var(--line)"/><text x="485.0" y="454.0" text-anchor="middle">바이트 16: {1, 1, 1}</text><text x="590" y="455">그리기 인스턴스 5 / 다음 프레임 Sim 1 그룹</text>
 </svg>
-<figcaption>그림 1. capacity 8인 이미터에서 한 프레임 동안 버퍼가 바뀌는 예. 파란 칸은 살아 있는 슬롯, 주황 칸은 Sim이 방금 사망 목록에 넣은 슬롯, 초록 칸은 Emit이 사망 목록 끝에서 꺼내 새 파티클을 쓴 슬롯(1과 3)입니다. 생존 목록 앞 3칸의 순서는 <code>InterlockedAdd</code>를 받은 순서라 실행마다 다를 수 있습니다. 예시 값입니다.</figcaption>
+<figcaption>그림 1. capacity 8인 이미터에서 한 프레임 동안 버퍼가 바뀌는 예.<br>파란 칸은 살아 있는 슬롯입니다. 주황 칸은 Sim이 방금 사망 목록에 넣은 슬롯이고, 초록 칸은 Emit이 사망 목록 끝에서 꺼내 새 파티클을 쓴 슬롯(1과 3)입니다.<br>출력 생존 목록 앞 3칸의 순서는 <code>InterlockedAdd</code>를 받은 순서라 실행마다 다를 수 있습니다. 예시 값입니다.</figcaption>
 </figure>
 </section>
 
@@ -117,12 +136,13 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <h2>3. 한 프레임의 흐름</h2>
 <h3>3-1. CPU 쪽</h3>
 <ul>
-<li><code>Renderer::BuildDrawList</code> → <code>CollectEmitter</code>: 오브젝트마다 <code>ParticleEmitter</code> 컴포넌트를 찾아 <code>FrameEmitter</code>(키, 컴포넌트 포인터, 월드 행렬 원점 = 위치, 로컬 +Y를 정규화한 방향)를 모읍니다. 메시가 없는 오브젝트도 이미터일 수 있어서 메시 검사보다 먼저 부릅니다. 컬링은 하지 않으므로 화면 밖 이미터도 시뮬레이션합니다.</li>
-<li><code>UpdateParticleEmitters</code>(업로드 구간): dt를 정하고, 버퍼·셋을 만들거나 다시 만들고, 이번 프레임 생성 수를 정해 b8을 올립니다. 알파 이미터가 있으면 뷰마다 view 행렬(b10), 이미터가 있으면 충돌용 메인 카메라 행렬(b9)도 올립니다. 이번 프레임에 보이지 않은 키(삭제·꺼짐)의 GPU 리소스는 여기서 지웁니다.</li>
+<li><code>Renderer::BuildDrawList</code> → <code>CollectEmitter</code>: 오브젝트마다 <code>ParticleEmitter</code> 컴포넌트를 찾아 <code>FrameEmitter</code>(키, 컴포넌트 포인터, 월드 행렬 원점인 위치, 로컬 +Y를 정규화한 방향)를 모읍니다. 메시가 없는 오브젝트도 이미터일 수 있어서 메시 검사보다 먼저 <code>CollectEmitter</code>를 부릅니다. 컬링은 하지 않으므로 화면 밖 이미터도 시뮬레이션합니다.</li>
+<li><code>UpdateParticleEmitters</code>(업로드 구간): <code>Render</code> 앞쪽 <code>ComputeEffectDt</code>가 구한 dt(<code>m_effectDt</code>)를 씁니다. 버퍼·셋을 만들거나 다시 만들고, 이번 프레임 생성 수를 정해 b8을 올립니다.<br>알파 이미터가 있으면 뷰마다 view 행렬(b10)을 올리고, 이미터가 하나라도 있으면 충돌용 메인 카메라 행렬(b9)도 올립니다.<br>이번 프레임에 보이지 않은 키(삭제·꺼짐)의 GPU 리소스는 여기서 지웁니다.</li>
 </ul>
 <p>생성 수는 <code>spawnRate × dt + spawnCarry</code>의 정수 부분이고, 소수 부분은 <code>spawnCarry</code>로 다음 프레임에 넘깁니다. 60 fps에서 <code>spawnRate</code> 1,500인 분수는 프레임마다 25개, 8인 바닥 안개는 7~8 프레임에 한 개 꼴입니다. <span class="tag chk">계산값</span></p>
 <h3>3-2. GPU 쪽</h3>
-<p><code>Renderer::RenderScenePass</code>는 첫 번째 패스(포워드 또는 디퍼드. 불투명 → 하늘 → 반투명)를 끝낸 뒤, 파티클·비·디버그 선 중 하나라도 있을 때만 두 번째 패스를 엽니다. 깊이를 <code>DepthRead</code>로 바꾸고, 메인 뷰(<code>viewIndex == 0</code>)에서만 <code>SimulateParticles</code>를, 뷰마다 <code>SortParticles</code>를 렌더 패스 밖에서 돌린 다음, hdr을 Load하고 깊이를 읽기 전용으로 붙인 Effects 패스에서 <code>DrawParticles</code>, <code>DrawRain</code>(비가 있을 때), <code>DrawDebugLines</code> 순서로 부릅니다. 빗줄기는 GPU 버퍼에 상태를 두지 않고 정점 셰이더가 해시와 시간으로 매 프레임 위치를 다시 계산하는 절차적 파티클이라, 이 문서의 시뮬레이션·정렬 단계가 없습니다(<a href="rain-study.html">비 학습 문서</a>).</p>
+<p><code>Renderer::RenderScenePass</code>는 첫 번째 패스(포워드 또는 디퍼드, 불투명 → 하늘 → 반투명)를 끝낸 뒤, 파티클·궤적·비·디버그 선 중 하나라도 있을 때만 두 번째 패스를 엽니다. 이 분기 안에서 먼저 깊이를 <code>DepthRead</code>로 바꾸고, 파티클이 있으면 렌더 패스 밖에서 메인 뷰(<code>viewIndex == 0</code>)에서만 <code>SimulateParticles</code>를, 뷰마다 <code>SortParticles</code>를 돌립니다. 그다음 hdr을 Load하고 깊이를 읽기 전용으로 붙인 Effects 패스에서 <code>DrawTrails</code>(궤적이 있을 때), <code>DrawParticles</code>, <code>DrawRain</code>(비가 있을 때), <code>DrawDebugLines</code> 순서로 부릅니다.</p>
+<p>빗줄기는 GPU 버퍼에 상태를 두지 않고 정점 셰이더가 해시와 시간으로 매 프레임 위치를 다시 계산하는 절차적 파티클이라, 이 문서의 시뮬레이션·정렬 단계가 없습니다(<a href="rain-study.html">비 학습 문서</a>).</p>
 <figure>
 <svg viewBox="0 0 900 280" role="img" aria-label="파티클이 있는 프레임에서 메인 뷰와 미리보기 뷰의 호출 순서">
   <defs><marker id="gp-ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--ink3)"/></marker></defs>
@@ -141,9 +161,10 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 </svg>
 <figcaption>그림 2. 파티클이 있는 프레임의 호출 순서. 패스 1은 불투명·하늘·반투명을 깊이와 함께 그리는 첫 번째 패스입니다. Reset은 버퍼를 새로 만든 프레임에만 돕니다. 카메라 미리보기 뷰는 시뮬레이션 없이 같은 버퍼를 자기 카메라로 정렬하고 그립니다. Args가 쓴 인자 중 바이트 0은 이번 프레임 그리기가, 바이트 16은 다음 프레임 Sim이 읽습니다.</figcaption>
 </figure>
-<p>시뮬레이션을 불투명 패스 뒤에 두는 이유는 주석에 적혀 있습니다. 컴퓨트는 렌더 패스 밖이어야 하고, 이번 프레임 불투명 깊이가 다 그려진 뒤라 충돌이 이번 프레임 깊이를 쓸 수 있습니다(<code>RenderScenePass</code>, <a href="../plan/vfx-gpu-particles-record.html#s3-pass">기록 11.2</a>). 두 구간은 <code>GpuProfileScope</code> 이름 <code>"ParticleSim"</code>·<code>"ParticleSort"</code>로 묶여 있어 <code>DebugUI::DrawProfilerPanel</code>의 GPU 구간에 나옵니다.</p>
+<p><code>RenderScenePass</code> 주석에 적혀 있듯 시뮬레이션을 불투명 패스 뒤에 두는 이유는 두 가지입니다. 컴퓨트는 렌더 패스 밖이어야 하고, 이번 프레임 불투명 깊이가 다 그려진 뒤라 충돌이 이번 프레임 깊이를 쓸 수 있기 때문입니다(<a href="../plan/vfx-gpu-particles-record.html#s3-pass">기록 11.2</a>).</p>
+<p>시뮬레이션·정렬 두 구간은 <code>GpuProfileScope</code> 이름 <code>"ParticleSim"</code>·<code>"ParticleSort"</code>로 묶여 있어 <code>DebugUI::DrawProfilerPanel</code>의 GPU 구간에 나옵니다.</p>
 <h3>3-3. 이미터 하나의 배리어</h3>
-<p><code>SimulateParticles</code>는 이미터마다 다음 순서로 기록합니다. 배리어의 일반 원리는 <a href="../study/compute-uav-study.html">컴퓨트·UAV 학습 문서</a>에 있습니다.</p>
+<p><code>SimulateParticles</code>는 이미터마다 다음 순서로 명령을 기록합니다. 배리어의 일반 원리는 <a href="../study/compute-uav-study.html">컴퓨트·UAV 학습 문서</a>에 있습니다.</p>
 <pre><code>Barrier(버퍼 6개 → UnorderedAccess)
 [needsReset] Reset, Dispatch(ceil(capacity/64))      → UavBarrier × 6
 Barrier(args → IndirectArgument)
@@ -159,52 +180,53 @@ Barrier(particles, aliveOut, counters → ShaderResource), Barrier(args → Indi
 <h2>4. 시뮬레이션 커널 넷</h2>
 <table>
 <tr><th>커널</th><th>디스패치</th><th>하는 일</th></tr>
-<tr><td><code>CS_ParticleReset</code></td><td>ceil(capacity / 64), 버퍼를 만든 프레임만</td><td>모든 칸을 죽은 파티클(age 1, lifetime 0)로, 사망 목록을 <code>capacity − 1 − i</code>로 채움(끝에서 꺼내므로 처음엔 슬롯 0, 1, 2… 순서로 쓰임). <code>Dead = capacity</code>, 인자 {6, 0, 0, 0}·{0, 1, 1}. D3D11은 초기 데이터 없이 만든 버퍼의 내용이 정해져 있지 않아서 필요함</td></tr>
-<tr><td><code>CS_ParticleSim</code></td><td>간접, 지난 프레임 Args가 정한 그룹 수</td><td>스레드 i가 입력 생존 목록 i번째 파티클을 적분하고, 살았으면 출력 생존 목록, 죽었으면 사망 목록에 <code>InterlockedAdd</code>로 넣음. <code>i &gt;= SimCount</code>이면 바로 돌아감(마지막 그룹의 남는 스레드)</td></tr>
-<tr><td><code>CS_ParticleArgs</code></td><td>1 × 1 × 1, 스레드 하나</td><td>생성 수 확정 <code>emit = min(spawnCount, Dead)</code>, 구간 시작 기록, <code>Alive</code>를 0으로 되돌림, 그리기·다음 Sim 인자 기록</td></tr>
+<tr><td><code>CS_ParticleReset</code></td><td>ceil(capacity / 64), 버퍼를 만든 프레임만</td><td>모든 칸을 죽은 파티클(age 1, lifetime 0)로, 사망 목록을 <code>capacity − 1 − i</code>로 채움(끝에서 꺼내므로 처음엔 슬롯 0, 1, 2… 순서로 쓰임).<br><code>Dead = capacity</code>, 인자 {6, 0, 0, 0}·{0, 1, 1}.<br>D3D11은 초기 데이터 없이 만든 버퍼의 내용이 정해져 있지 않아서 이 초기화가 필요함</td></tr>
+<tr><td><code>CS_ParticleSim</code></td><td>간접, 지난 프레임 Args가 정한 그룹 수</td><td>스레드 i가 입력 생존 목록 i번째 파티클을 적분하고, 살았으면 출력 생존 목록에, 죽었으면 사망 목록에 <code>InterlockedAdd</code>로 넣음. <code>i &gt;= SimCount</code>이면 바로 돌아감(마지막 그룹의 남는 스레드)</td></tr>
+<tr><td><code>CS_ParticleArgs</code></td><td>1 × 1 × 1, 스레드 하나</td><td>생성 수 확정 <code>emit = min(spawnCount, Dead)</code><br>구간 시작 기록<br><code>Alive</code>를 0으로 되돌림<br>그리기·다음 Sim 인자 기록</td></tr>
 <tr><td><code>CS_ParticleEmit</code></td><td>ceil(spawnCount / 64), CPU가 아는 크기</td><td>스레드 t가 <code>dead[EmitDeadBase + t]</code> 슬롯에 새 파티클을 쓰고 <code>aliveOut[EmitAliveBase + t]</code>에 붙임. <code>t &gt;= EmitCount</code>이면 돌아감</td></tr>
 </table>
 <h3>4-1. 원자 연산으로 목록 만들기</h3>
-<p>Sim의 스레드들은 동시에 끝나고, 각자 살았는지 죽었는지에 따라 두 목록 중 하나에 자기 번호를 넣어야 합니다. 같은 자리에 두 스레드가 쓰면 하나가 사라지므로, 자리를 원자 연산으로 받습니다.</p>
+<p>Sim의 스레드들은 동시에 끝나고, 각자 살았는지 죽었는지에 따라 생존 목록과 사망 목록 중 하나에 맡은 파티클의 슬롯 번호를 넣어야 합니다. 같은 자리에 두 스레드가 쓰면 하나가 사라지므로, 자리를 원자 연산으로 받습니다.</p>
 <pre><code>InterlockedAdd(particleCounters[kCounterAlive], 1, slot);   // 늘리기 전 값이 slot 으로 돌아옴
 particleAliveOut[slot] = index;</code></pre>
 <p><code>InterlockedAdd</code>는 더하기 전 값을 돌려주므로 스레드마다 서로 다른 <code>slot</code>을 받습니다. 결과 목록은 빈칸 없이 앞에서부터 채워집니다. 살아 있는 것만 골라 빽빽하게 모으는 이 작업을 스트림 압축(stream compaction)이라고 부릅니다. 죽은 슬롯은 같은 방법으로 사망 목록 끝(<code>kCounterDead</code>)에 붙습니다. 풀 자체는 옮기지 않으니 파티클 데이터를 복사하는 일은 없고, 번호 목록만 다시 만듭니다.</p>
 <p>원자적 덧붙이기는 순서를 보장하지 않습니다. 누적합(스캔)으로 각 스레드의 자리를 미리 계산하면 순서까지 고정할 수 있지만 패스가 더 필요합니다. 우리 엔진은 순서가 바뀌어도 그림이 같은 가산 이미터를 기본으로 두고, 순서가 중요한 알파 이미터는 따로 정렬합니다(7장). 순서 차이의 영향은 9-3에 있습니다.</p>
 <h3>4-2. Emit은 원자 연산 없이 자리를 안다</h3>
-<p>Args가 스레드 하나로 구간을 정해 둡니다. 사망 목록 끝에서 <code>emit</code>개를 꺼내므로 시작은 <code>Dead − emit</code>, 생존 목록에는 Sim이 채운 칸 바로 뒤(<code>Alive</code>)에 붙입니다. Emit 스레드 t는 이 두 시작값에 t만 더하면 되므로 원자 연산이 필요 없고, 같은 사망 목록이면 같은 슬롯에 같은 파티클이 들어갑니다(<code>CS_ParticleArgs</code> 주석).</p>
-<p>사망 목록이 비면 생성이 멈춥니다. 1단계 링 버퍼는 가장 오래된 파티클을 덮어썼는데, 지금은 빈 칸이 생길 때까지 기다립니다. 기록의 고갈 시험에서는 capacity 1,024인 분수(필요량 약 2,700)가 41 프레임 만에 다 차고, 첫 파티클이 죽는 108 프레임 무렵까지 생성이 멈춰 끊긴 덩어리로 나왔습니다 <span class="tag ok">확인함 (2026-11-17)</span> (<a href="../plan/vfx-gpu-particles-record.html#s2-verify">기록 10.3</a>, 그림 3).</p>
+<p>Args가 스레드 하나로 구간을 정해 둡니다. 사망 목록 끝에서 <code>emit</code>개를 꺼내므로 사망 목록의 시작은 <code>Dead − emit</code>이고, 생존 목록의 시작은 Sim이 채운 칸 바로 뒤(<code>Alive</code>)입니다. Emit 스레드 t는 이 두 시작값에 t만 더하면 되므로 원자 연산이 필요 없고, 사망 목록의 내용과 순서가 같으면 같은 슬롯에 같은 파티클이 들어갑니다(<code>CS_ParticleArgs</code> 주석).</p>
+<p>사망 목록이 비면 생성이 멈춥니다. 1단계 링 버퍼는 가장 오래된 파티클을 덮어썼는데, 지금은 빈 칸이 생길 때까지 기다립니다. 기록의 고갈 시험에서는 capacity 1,024인 분수(필요량 약 2,700)가 41 프레임 만에 다 찼습니다. 첫 파티클이 죽는 108 프레임 무렵까지 생성이 멈춰 끊긴 덩어리로 나왔습니다 <span class="tag ok">확인함 (2026-11-17)</span> (<a href="../plan/vfx-gpu-particles-record.html#s2-verify">기록 10.3</a>, 그림 3).</p>
 <figure style="max-width:620px"><img src="../images/2026-11-17-vfx-stage2-exhaust.png" alt="사망 목록 고갈로 끊긴 분수"><figcaption>그림 3. 사망 목록 고갈(<code>ParticleExhaust.json</code>, 240 프레임, 기록 문서의 그림 4). 이 씬 파일은 지금 저장소에 없습니다.</figcaption></figure>
 <h3>4-3. 적분</h3>
 <ul>
-<li><b>반암시적 오일러</b>: 속도에 <code>gravity × dt</code>를 먼저 더하고, 새 속도로 위치를 옮깁니다. 나이는 <code>age += dt</code>.</li>
-<li><b>바람·저항</b>: <code>drag &gt; 0</code>이면 <code>v = lerp(wind, v, exp(−drag·dt))</code>. <code>v += (wind − v)·drag·dt</code> 꼴은 <code>drag·dt</code>가 1을 넘으면 <code>wind</code>를 지나쳐 튀므로 지수형을 썼다고 기록돼 있습니다(<a href="../plan/vfx-gpu-particles-record.html#arch-wind">기록 12.16</a>). 오래 지나면 속도는 대략 <code>wind + gravity / drag</code>로 수렴합니다.</li>
-<li><b>프레임 안 출생 시각</b>: Emit은 t번째 파티클의 나이를 <code>dt × (1 − (t + 0.5) / spawnCount)</code>로 주고 그만큼 이미 움직인 위치·속도로 씁니다. 이렇게 하지 않으면 한 프레임에 태어난 파티클이 한 점에 뭉쳐 프레임마다 "층"이 보인다고 주석에 적혀 있습니다. 태어난 프레임에는 Sim이 돌지 않습니다(Sim이 Emit보다 먼저이므로).</li>
-<li><b>생성 위치·방향</b>: 반지름 <code>emitRadius</code> 구 안의 고른 점(반지름은 난수의 세제곱근)과, 방향 둘레 원뿔 안의 고른 방향(<code>cosθ</code>를 [<code>cos(spreadAngle)</code>, 1]에서 고르게)입니다(<code>RandomInCone</code>).</li>
+<li><b>반암시적 오일러</b>: 속도에 <code>gravity × dt</code>를 먼저 더하고, 새 속도로 위치를 옮깁니다. 나이는 <code>age += dt</code>로 늘립니다.</li>
+<li><b>바람·저항</b>: <code>drag &gt; 0</code>이면 <code>v = lerp(wind, v, exp(−drag·dt))</code>로 계산합니다. <code>v += (wind − v)·drag·dt</code> 꼴은 <code>drag·dt</code>가 1을 넘으면 <code>wind</code>를 지나쳐 튀므로 지수형을 썼다고 적혀 있습니다(<a href="../plan/vfx-gpu-particles-record.html#arch-wind">기록 12.16</a>). 오래 지나면 속도는 대략 <code>wind + gravity / drag</code>로 수렴합니다.</li>
+<li><b>프레임 안 출생 시각</b>: Emit은 t번째 파티클의 나이를 <code>dt × (1 − (t + 0.5) / spawnCount)</code>로 주고, 그만큼 이미 움직인 위치와 속도를 기록합니다. 이렇게 하지 않으면 한 프레임에 태어난 파티클이 한 점에 뭉쳐 프레임마다 "층"이 보인다고 주석에 적혀 있습니다. 태어난 프레임에는 Sim이 그 파티클을 적분하지 않습니다(그 프레임의 Sim은 Emit보다 먼저 돌았으므로).</li>
+<li><b>생성 위치·방향</b>: 위치는 반지름 <code>emitRadius</code> 구 안의 고른 점(반지름은 난수의 세제곱근)입니다. 방향은 이미터 방향 둘레 원뿔 안의 고른 방향(<code>cosθ</code>를 [<code>cos(spreadAngle)</code>, 1]에서 고르게)입니다(<code>RandomInCone</code>).</li>
 </ul>
 </section>
 
 <section id="indirect">
 <h2>5. 간접 인자</h2>
-<p>CPU가 생존 수를 모르므로 그리기와 시뮬레이션 디스패치의 크기는 GPU가 인자 버퍼에 직접 씁니다. <code>CS_ParticleArgs</code>가 프레임 끝 값을 확정하고 두 자리를 채웁니다.</p>
+<p>CPU가 생존 수를 모르므로 그리기와 시뮬레이션 디스패치의 크기는 GPU가 인자 버퍼에 직접 씁니다. <code>CS_ParticleArgs</code>가 이번 프레임의 최종 생존 수를 확정하고 두 자리를 채웁니다.</p>
 <table>
 <tr><th>오프셋</th><th>값</th><th>읽는 호출</th><th>시점</th></tr>
 <tr><td>0 (<code>kParticleArgsDrawOffset</code>)</td><td>{6, total, 0, 0} = 정점 6, 인스턴스 total, 시작 정점 0, 시작 인스턴스 0</td><td><code>DrawInstancedIndirect</code></td><td>이번 프레임 Effects 패스(뷰마다)</td></tr>
 <tr><td>16 (<code>kParticleArgsDispatchOffset</code>)</td><td>{ceil(total / 64), 1, 1}</td><td><code>DispatchIndirect</code></td><td>다음 프레임 Sim</td></tr>
 </table>
-<p><code>total = Alive + emit</code>은 이번 프레임 최종 생존 수이고, 같은 값이 <code>SimCount</code>에도 들어가 다음 프레임 Sim의 범위 검사와 이번 프레임 정렬(t24)에 쓰입니다. 그룹 수 0인 디스패치도 허용되므로, 아무도 없으면 Sim은 아무 일도 하지 않습니다(<code>CS_ParticleReset</code> 주석).</p>
+<p><code>total = Alive + emit</code>은 이번 프레임 최종 생존 수이고, 같은 값이 <code>SimCount</code>에도 들어가 다음 프레임 Sim의 범위 검사와 이번 프레임 정렬(t24)에 쓰입니다.</p>
+<p>그룹 수 0인 디스패치도 허용되므로, 파티클이 하나도 없으면 Sim은 아무 일도 하지 않습니다(<code>CS_ParticleReset</code> 주석).</p>
 <p>코드에 적힌 제약이 둘 있습니다.</p>
 <ul>
-<li><b>raw 버퍼</b>: 인자 버퍼는 구조체 버퍼일 수 없습니다. D3D11의 <code>DRAWINDIRECT_ARGS</code>는 <code>BUFFER_STRUCTURED</code>와 같이 쓸 수 없어서 <code>BufferBind_Raw | BufferBind_UnorderedAccess | BufferBind_IndirectArgs</code>로 만들고, 셰이더는 <code>RWByteAddressBuffer</code>의 <code>Store4</code>·<code>Store3</code>로 씁니다(<code>UpdateParticleEmitters</code> 주석).</li>
-<li><b>u5를 뺀 셋</b>: Sim이 도는 동안 인자 버퍼는 <code>IndirectArgument</code> 상태입니다. 그 상태의 버퍼를 UAV로 꽂아 두면 셰이더가 쓰지 않아도 두 백엔드가 거부하므로, Sim은 u5만 뺀 <code>Layout_ParticleStep</code>/<code>stepSets</code>를 씁니다(<code>Renderer.cpp</code>의 레이아웃 생성 주석).</li>
+<li><b>raw 버퍼</b>: 인자 버퍼는 구조체 버퍼일 수 없습니다. D3D11의 <code>DRAWINDIRECT_ARGS</code>는 <code>BUFFER_STRUCTURED</code>와 같이 쓸 수 없어서 <code>BufferBind_Raw | BufferBind_UnorderedAccess | BufferBind_IndirectArgs</code>로 만듭니다. 셰이더는 <code>RWByteAddressBuffer</code>의 <code>Store4</code>·<code>Store3</code>로 씁니다(<code>UpdateParticleEmitters</code> 주석).</li>
+<li><b>u5를 뺀 셋</b>: Sim이 도는 동안 인자 버퍼는 <code>IndirectArgument</code> 상태입니다. 그 상태의 버퍼를 UAV로 꽂아 두면 셰이더가 전혀 사용하지 않아도 두 백엔드가 거부하므로, Sim은 u5만 뺀 <code>Layout_ParticleStep</code>/<code>stepSets</code>를 씁니다(<code>Renderer.cpp</code>의 레이아웃 생성 주석).</li>
 </ul>
-<p>Emit 디스패치만은 CPU가 아는 <code>spawnCount</code>로 크기를 정합니다. 실제 생성 수는 Args가 줄일 수 있으므로 남는 스레드는 <code>EmitCount</code> 검사에서 돌아갑니다.</p>
+<p>한편 Emit 디스패치만은 CPU가 아는 <code>spawnCount</code>로 크기를 정합니다. 실제 생성 수는 Args가 줄일 수 있으므로 남는 스레드는 <code>EmitCount</code> 검사에서 돌아갑니다.</p>
 </section>
 
 <section id="depth">
 <h2>6. 깊이를 읽는 두 기능</h2>
-<p>Effects 패스는 깊이를 읽기 전용 DSV로 붙입니다. 깊이 테스트를 하면서 같은 깊이 텍스처를 PS(소프트 파티클)와 CS(충돌)가 t23으로 읽을 수 있습니다. 백엔드별 처리는 <a href="../plan/vfx-gpu-particles-record.html#s3-rhi">기록 11.1</a>에 있습니다. 둘 다 깊이 값을 뷰 공간 z로 되돌리는 <code>LinearViewDepth(d, a, b, perspective)</code>를 씁니다. a = 투영 <code>[2][2]</code>, b = <code>[3][2]</code>이고 원근이면 <code>b / (d − a)</code>, 직교면 <code>(d − b) / a</code>입니다.</p>
+<p>Effects 패스는 깊이를 읽기 전용 DSV로 붙입니다. 깊이 테스트를 하면서 같은 깊이 텍스처를 PS(소프트 파티클)와 CS(충돌)가 t23으로 읽을 수 있습니다. 백엔드별 처리는 <a href="../plan/vfx-gpu-particles-record.html#s3-rhi">기록 11.1</a>에 있습니다. PS와 CS 모두 깊이 값을 뷰 공간 z로 되돌리는 <code>LinearViewDepth(d, a, b, perspective)</code>를 씁니다. a = 투영 <code>[2][2]</code>, b = <code>[3][2]</code>이고 원근이면 <code>b / (d − a)</code>, 직교면 <code>(d − b) / a</code>입니다.</p>
 <h3>6-1. 소프트 파티클</h3>
-<p>평평한 쿼드가 바닥이나 벽을 뚫고 지나가면 만나는 자리에 딱 끊긴 선이 보입니다. <code>softness &gt; 0</code>이면 <code>PS_Particle</code>이 같은 픽셀의 씬 z와 파티클 z의 차이를 <code>softness</code>로 나눈 값(0~1)을 곱해 표면 근처에서 흐려지게 합니다. <code>GroundFog</code>(softness 0.6)는 표면에서 0.3 m 떨어진 픽셀이 절반 밝기입니다 <span class="tag chk">계산값</span>. 기록의 끔/켬 차이 그림은 안개 쿼드가 바닥과 만나는 띠에서만 최대 30 단계 어두워졌습니다 <span class="tag ok">확인함 (2026-11-17)</span> (<a href="../plan/vfx-gpu-particles-record.html#s3-depth">기록 11.3</a>).</p>
+<p>평평한 쿼드가 바닥이나 벽을 뚫고 지나가면 만나는 자리에 딱 끊긴 선이 보입니다. <code>softness &gt; 0</code>이면 <code>PS_Particle</code>이 같은 픽셀의 씬 z와 파티클 z의 차이를 <code>softness</code>로 나눈 값(0~1)을 곱해 표면 근처에서 흐려지게 합니다. <code>GroundFog</code>(softness 0.6)는 표면에서 0.3 m 떨어진 픽셀이 절반 밝기입니다 <span class="tag chk">계산값</span>. 기록의 끔/켬 차이 그림에서는 안개 쿼드가 바닥과 만나는 띠만 최대 30 단계 어두워졌습니다 <span class="tag ok">확인함 (2026-11-17)</span> (<a href="../plan/vfx-gpu-particles-record.html#s3-depth">기록 11.3</a>).</p>
 <p>TAA 지터는 투영 행렬의 0·1열만 바꿉니다(<code>UploadPerFrameConstants</code>의 <code>proj = unjitteredProj × Translation(jitter)</code>, 행 벡터). 소프트 파티클이 꺼내 쓰는 <code>_m22</code>·<code>_m32</code>·<code>_m23</code>은 그대로라 깊이 복원에는 영향이 없습니다 <span class="tag chk">계산값</span>.</p>
 <h3>6-2. 화면 공간 충돌</h3>
 <p><code>collide</code>를 켠 이미터는 Sim의 적분 뒤 <code>Collide</code>를 부릅니다.</p>
@@ -215,7 +237,9 @@ particleAliveOut[slot] = index;</code></pre>
 <li>충돌이면 위치를 적분 전으로 되돌리고, 표면으로 들어가는 속도 성분만 <code>(1 + bounce)</code>배 빼서 반사합니다. <code>bounce</code> 0이면 그 성분만 없어져 표면을 따라 미끄러집니다.</li>
 </ol>
 <p>두께를 법선 방향으로 재는 이유는 기록에 있습니다. 처음에는 뷰 z 차이로 쟀는데, 바닥을 10° 정도로 비스듬히 보는 직교 게임 화면에서 바닥 아래 0.1 m가 뷰 z로 0.57 m가 되어 빠른 파티클이 한 스텝에 두께를 넘었습니다. <code>ParticleOrtho.json</code>의 바닥 아래 밝은 픽셀은 충돌 끔 10,516 → 뷰 z 두께 1,050 → 법선 방향 두께 106이었습니다 <span class="tag ok">확인함 (2026-11-17)</span> (<a href="../plan/vfx-gpu-particles-record.html#s3-depth">기록 11.3</a>).</p>
-<p>깊이 버퍼는 보이는 표면 하나만 담습니다. 그래서 화면 밖이나 다른 물체에 가려진 곳에서는 충돌하지 않고, 미리보기 카메라가 있어도 메인 뷰의 깊이만 씁니다. 두께 0.3 m는 보이는 표면 뒤 이만큼까지를 충돌로 치는 허용치입니다. 표면 뒤로 법선 방향 0.3 m보다 깊이 들어간 파티클은 통과하고, 0.3 m보다 얇은 물체는 바로 뒤를 지나는 파티클까지 튕길 수 있습니다. 메시 충돌체나 SDF를 쓰는 방식보다 정확도는 낮지만, 씬 구조를 GPU에 따로 올리지 않아도 되는 방식입니다.</p>
+<p>깊이 버퍼는 보이는 표면 하나만 담습니다. 그래서 화면 밖이나 다른 물체에 가려진 곳에서는 충돌하지 않고, 미리보기 카메라가 있어도 메인 뷰의 깊이만 씁니다.</p>
+<p>두께 0.3 m는 보이는 표면 뒤 이만큼까지를 충돌로 치는 허용치입니다. 표면 뒤로 법선 방향 0.3 m보다 깊이 들어간 파티클은 통과하고, 0.3 m보다 얇은 물체는 바로 뒤를 지나는 파티클까지 튕길 수 있습니다.</p>
+<p>메시 충돌체나 SDF를 쓰는 방식보다 정확도는 낮지만, 씬 구조를 GPU에 따로 올리지 않아도 되는 방식입니다.</p>
 </section>
 
 <section id="sort">
@@ -224,7 +248,7 @@ particleAliveOut[slot] = index;</code></pre>
 <p>가산 블렌딩은 <code>dst + c</code>라 그리는 순서와 상관없이 결과가 같습니다(부동소수 반올림 차이만 남음). 알파 블렌딩(over 연산)은 <code>c·a + (1 − a)·dst</code>라 순서를 바꾸면 결과가 달라지고, 뒤에서 앞으로 그려야 맞습니다. 알파 이미터(<code>blendMode</code> 1)만 뷰마다 먼 것부터 정렬합니다. 정렬 순서는 카메라에 따라 다르므로 메인 뷰와 미리보기 뷰가 결과를 따로 가집니다(<code>kMaxParticleViews</code> 2).</p>
 <p>기록에는 시험하다 알게 된 점이 하나 있습니다. 한 이미터의 파티클 색이 모두 같으면 프리멀티플라이드 알파의 결과도 순서와 상관없습니다(c·a₂ + (1−a₂)(c·a₁ + (1−a₁)d)가 a₁, a₂에 대칭). 그래서 정렬 효과를 보려고 수명 끝 색 배율 <code>endTint</code>를 더했습니다(<a href="../plan/vfx-gpu-particles-record.html#s3-sort">기록 11.4</a>).</p>
 <h3>7-2. 키와 바이토닉 정렬</h3>
-<p><code>CS_ParticleSortInit</code>이 생존 목록의 앞 <code>SimCount</code>칸을 (키 = 이 뷰의 b10 view 행렬로 바꾼 뷰 공간 z, 값 = 파티클 번호)로 옮기고, 나머지 칸은 키 −3.0e38로 채웁니다. 내림차순으로 정렬하면 이 칸들이 맨 끝으로 가고, 그리기는 앞 total칸까지만 읽습니다.</p>
+<p><code>CS_ParticleSortInit</code>이 생존 목록의 앞 <code>SimCount</code>칸(이번 프레임 생존 수 total)을 키·값 쌍으로 옮깁니다. 키는 이 뷰의 b10 view 행렬로 바꾼 뷰 공간 z, 값은 파티클 번호입니다. 나머지 칸은 키 −3.0e38로 채웁니다. 내림차순으로 정렬하면 이 칸들이 맨 끝으로 가고, 그리기는 앞 total칸까지만 읽습니다.</p>
 <p>바이토닉 정렬은 비교 위치가 데이터와 상관없이 정해진 정렬망이라, 단계마다 스레드 하나가 짝 하나를 맡는 디스패치로 옮기기 쉽습니다. 길이가 2의 거듭제곱이어야 해서 <code>ParticleSortCount</code>가 capacity를 2의 거듭제곱으로 올립니다(최소 64 = 그룹 하나). <code>CS_ParticleSortStep</code>의 스레드 i는 짝 <code>l = i ^ j</code>와 비교하고(<code>l &gt; i</code>인 쪽만 일함), <code>(i &amp; k) == 0</code>인 묶음은 내림차순, 아니면 오름차순으로 맞춥니다. 마지막 k = N 단계 뒤 전체가 내림차순입니다.</p>
 <figure>
 <svg viewBox="0 0 720 340" role="img" aria-label="원소 8개의 바이토닉 정렬망. 우리 셰이더와 같은 비교 방향">
@@ -267,22 +291,22 @@ particleAliveOut[slot] = index;</code></pre>
 <figcaption>그림 4. 원소 8개의 바이토닉 정렬망(설명용. 실제 최소 길이는 64). 단계 (k, j) = (2,1), (4,2), (4,1), (8,4), (8,2), (8,1)의 여섯 번이고, 각 세로선이 <code>CS_ParticleSortStep</code> 스레드 하나의 비교·교환입니다. 화살표는 큰 키가 가는 쪽입니다. k 묶음이 끝날 때마다 길이 k인 열이 번갈아 내림·오름차순이 되고, 다음 k에서 그 둘이 합쳐집니다.</figcaption>
 </figure>
 <h3>7-3. 단계 수와 비용</h3>
-<p>N = 2<sup>m</sup>이면 단계는 m(m+1)/2번이고, 단계마다 N/64 그룹을 디스패치하고 그 앞에 키·번호 버퍼의 UAV 배리어를 겁니다(<code>SortParticles</code>). <span class="tag chk">계산값</span></p>
+<p>N = 2<sup>m</sup>이면 단계는 m(m+1)/2번입니다. 단계마다 키·번호 버퍼의 UAV 배리어를 건 뒤 N/64 그룹을 디스패치합니다(<code>SortParticles</code>). <span class="tag chk">계산값</span></p>
 <table>
-<tr><th>capacity</th><th>N</th><th>단계 수 (+ 준비 1)</th><th>단계당 그룹</th></tr>
+<tr><th>capacity</th><th>N</th><th>단계 수 (준비 1 별도)</th><th>단계당 그룹</th></tr>
 <tr><td>64 이하</td><td>64</td><td>21</td><td>1</td></tr>
 <tr><td>1,000 / 1,024 (<code>ParticleOrtho</code>·<code>ParticleAll</code>의 Smoke)</td><td>1,024</td><td>55</td><td>16</td></tr>
 <tr><td>4,096 (기본값)</td><td>4,096</td><td>78</td><td>64</td></tr>
 <tr><td>262,144 (상한)</td><td>262,144</td><td>171</td><td>4,096</td></tr>
 </table>
-<p>이 수는 뷰마다 곱해집니다. CPU가 생존 수를 모르므로 생존 파티클이 300개여도 capacity 전체를 정렬합니다(<a href="../plan/vfx-gpu-particles-record.html#s3-verify">기록 11.5 한계</a>). 그룹 공유 메모리 안에서 작은 j 단계를 한 번에 처리하거나 기수 정렬을 쓰면 디스패치 수를 줄일 수 있지만 지금 코드는 단계마다 한 번 디스패치하는 가장 단순한 형태입니다.</p>
-<p>(k, j)는 단계마다 미리 만든 Default 상수 버퍼(b11)에 들어 있습니다. 디스패치마다 다른 값을 Dynamic 버퍼 하나에 다시 올릴 수 없는 D3D12의 "프레임당 한 번" 규칙 때문이고, D3D12가 상수 버퍼를 256 B로 올리므로 <code>ParticleSortStepConstants</code>도 256 B입니다(<code>CS_ParticleSortStep</code> 주석, <code>EnsureParticleSortSteps</code>). 큰 N의 단계 목록은 작은 N의 목록을 앞에 그대로 가지므로 모든 이미터·뷰가 같이 씁니다.</p>
+<p>이 디스패치 횟수(준비 1 + 단계 수)는 뷰마다 따로 반복됩니다. CPU가 생존 수를 모르므로 생존 파티클이 300개여도 capacity 전체를 정렬합니다(<a href="../plan/vfx-gpu-particles-record.html#s3-verify">기록 11.5 한계</a>). 그룹 공유 메모리 안에서 작은 j 단계를 한 번에 처리하거나 기수 정렬을 쓰면 디스패치 수를 줄일 수 있지만 지금 코드는 단계마다 한 번 디스패치하는 가장 단순한 형태입니다.</p>
+<p>(k, j)는 단계마다 미리 만든 Default 상수 버퍼(b11)에 들어 있습니다. 디스패치마다 다른 값을 Dynamic 버퍼 하나에 다시 올릴 수 없는 D3D12의 "프레임당 한 번" 규칙 때문입니다. 또 D3D12가 상수 버퍼를 256 B로 올리므로 <code>ParticleSortStepConstants</code>도 256 B입니다(<code>CS_ParticleSortStep</code> 주석, <code>EnsureParticleSortSteps</code>). 큰 N의 단계 목록은 작은 N의 목록을 앞에 그대로 가지므로 모든 이미터·뷰가 같이 씁니다.</p>
 </section>
 
 <section id="draw">
 <h2>8. 그리기</h2>
 <h3>8-1. 정점 버퍼 없는 빌보드</h3>
-<p><code>VS_Particle</code>은 정점 입력이 없습니다. 인스턴스 하나가 파티클 하나이고, <code>SV_InstanceID</code>로 t22 목록(가산은 생존 목록, 정렬한 알파는 정렬된 번호)에서 파티클 번호를, <code>SV_VertexID % 6</code>으로 쿼드 모서리(삼각형 2개)를 정합니다. 파티클 중심을 뷰 공간으로 옮긴 뒤 xy에 <code>corner × size / 2</code>를 더하므로 카메라의 오른쪽·위 축을 따로 구하지 않아도 늘 화면을 향합니다.</p>
+<p><code>VS_Particle</code>은 정점 입력이 없습니다. 인스턴스 하나가 파티클 하나입니다. <code>SV_InstanceID</code>로 t22 목록(가산은 생존 목록, 정렬한 알파는 정렬된 번호)에서 파티클 번호를 꺼내고, <code>SV_VertexID % 6</code>으로 삼각형 2개로 된 쿼드 모서리를 정합니다. 파티클 중심을 뷰 공간으로 옮긴 뒤 xy에 <code>corner × size / 2</code>를 더하므로 카메라의 오른쪽·위 축을 따로 구하지 않아도 늘 화면을 향합니다.</p>
 <ul>
 <li>크기: <code>lerp(startSize, endSize, t)</code>, t = <code>age / lifetime</code>.</li>
 <li>페이드: <code>smoothstep(0, 0.1, t) × (1 − t)</code>. 처음 10% 동안 켜지고 끝까지 선형으로 꺼집니다(갑자기 생기고 사라지는 깜빡임 방지).</li>
@@ -292,20 +316,29 @@ particleAliveOut[slot] = index;</code></pre>
 <p><code>PS_Particle</code>은 텍스처 없이 쿼드 안 거리로 원형 감쇠 <code>(1 − r²)²</code>를 만들고 원 밖은 <code>discard</code>합니다. 반지름 절반 지점이 0.5625입니다 <span class="tag chk">계산값</span>. 그다음 소프트 감쇠를 곱하고 블렌드 모드에 따라 내보냅니다.</p>
 <table>
 <tr><th>모드</th><th>PS 출력</th><th>결과 (PSO: 색 <code>One + InvSrcAlpha</code>)</th><th>정렬</th></tr>
-<tr><td>0 가산</td><td><code>(color × falloff, 0)</code></td><td><code>dst × 1 + color</code></td><td>안 함</td></tr>
+<tr><td>0 가산</td><td><code>(color × falloff, 0)</code></td><td><code>dst × 1 + color × falloff</code></td><td>안 함</td></tr>
 <tr><td>1 알파</td><td><code>(color × cov, fade × cov)</code>, <code>cov = falloff × opacity</code></td><td><code>dst × (1 − α) + color·cov</code> (프리멀티플라이드)</td><td>뷰마다</td></tr>
 </table>
-<p>PSO 하나(<code>Pass_Particle</code>)로 두 모드를 그립니다. 컬링 없음, 깊이 테스트만 하고 쓰지 않음(불투명 뒤에 가려지되 서로는 가리지 않음), 알파 채널은 <code>Zero + One</code>으로 목적지 값 유지, 타깃은 메인 패스와 같은 FP16 hdr + D24S8입니다. <code>DrawParticles</code>는 정렬한 알파 이미터를 먼저, 나머지(가산, 정렬하지 않은 알파)를 그 위에 그립니다.</p>
-<p>파티클은 HDR 선형 값을 hdr 타깃에 더하므로 1을 넘는 불티는 블룸에 걸리고 노출·톤매핑을 거칩니다(<a href="../study/hdr-tonemapping-study.html">HDR·톤매핑 학습 문서</a>). 조명은 받지 않습니다. 색은 이미터 상수뿐이고 그림자도 드리우지 않습니다. 디퍼드 경로에서도 라이팅이 끝난 뒤 같은 Effects 패스에서 그리므로 G-buffer와 상관이 없습니다.</p>
+<p>PSO 하나(<code>Pass_Particle</code>)로 두 모드를 그립니다.</p>
+<ul>
+<li>컬링 없음</li>
+<li>깊이 테스트만 하고 쓰지 않음(불투명 뒤에 가려지되 서로는 가리지 않음)</li>
+<li>알파 채널은 <code>Zero + One</code>으로 목적지 값 유지</li>
+<li>타깃은 메인 패스와 같은 FP16 hdr + D24S8</li>
+</ul>
+<p><code>DrawParticles</code>는 정렬한 알파 이미터를 먼저, 나머지(가산, 정렬하지 않은 알파)를 그 위에 그립니다.</p>
+<p>파티클은 HDR 선형 값을 hdr 타깃에 더하므로 1을 넘는 불티는 블룸에 걸리고 노출·톤매핑을 거칩니다(<a href="../study/hdr-tonemapping-study.html">HDR·톤매핑 학습 문서</a>).</p>
+<p>조명은 받지 않습니다. 색은 이미터 상수뿐이고 그림자도 드리우지 않습니다. 디퍼드 경로에서도 라이팅이 끝난 뒤 같은 Effects 패스에서 그리므로 G-buffer와 상관이 없습니다.</p>
 <h3>8-3. 속도 버퍼·TAA와의 관계</h3>
-<p>Effects 패스는 색 타깃이 hdr 하나(<code>colorCount = 1</code>)이고 파티클 PSO도 <code>rtvCount = 1</code>이라 파티클은 속도를 쓰지 않습니다. 파티클이 덮은 픽셀의 속도 버퍼에는 뒤 표면의 값(배경이 없으면 0)이 남습니다. 반면 VS는 b0의 지터된 <code>proj</code>를 쓰므로 TAA 지터는 같이 받습니다. TAA는 파티클 픽셀을 뒤 표면의 움직임으로 재투영하고, 모션 블러도 뒤 표면의 속도로 번집니다. 계획 문서는 빠른 파티클은 히스토리 클리핑에 걸려 대체로 괜찮지만 약한 잔상이 남을 수 있다고 위험으로 적었고(<a href="../plan/velocity-motionblur-taa-plan.html#s3-risk">TAA 계획 3단계 위험</a>), 잔상을 따로 잰 기록은 없습니다. 원리는 <a href="../study/velocity-buffer-study.html">속도 버퍼</a>, <a href="../study/taa-study.html">TAA</a>, <a href="../study/motion-blur-study.html">모션 블러</a> 문서에 있습니다.</p>
+<p>Effects 패스는 색 타깃이 hdr 하나(<code>colorCount = 1</code>)이고 파티클 PSO도 <code>rtvCount = 1</code>이라 파티클은 속도를 쓰지 않습니다. 파티클이 덮은 픽셀의 속도 버퍼에는 뒤 표면의 값(배경이 없으면 0)이 남습니다. 반면 VS는 b0의 지터된 <code>proj</code>를 쓰므로 TAA 지터는 같이 받습니다.</p>
+<p>TAA는 파티클 픽셀을 뒤 표면의 움직임으로 재투영하고, 모션 블러도 뒤 표면의 속도로 번집니다. 계획 문서에서는 빠른 파티클이 히스토리 클리핑에 걸려 대체로 괜찮지만 약한 잔상이 남을 수 있다는 위험을 적었고(<a href="../plan/velocity-motionblur-taa-plan.html#s3-risk">TAA 계획 3단계 위험</a>), 잔상을 따로 잰 기록은 없습니다. 원리는 <a href="../study/velocity-buffer-study.html">속도 버퍼</a>, <a href="../study/taa-study.html">TAA</a>, <a href="../study/motion-blur-study.html">모션 블러</a> 문서에 있습니다.</p>
 <p>반투명 메시도 깊이를 쓰지 않고(<code>GetPipelineFor</code>의 blended 분기) 첫 번째 패스에서 먼저 그려지므로, 유리 뒤에 있는 파티클도 유리 위에 덧그려집니다. 반투명 메시와 파티클 사이의 정렬은 없습니다.</p>
 </section>
 
 <section id="emitter">
 <h2>9. 이미터 설정·저장·결정성</h2>
 <h3>9-1. 컴포넌트 속성</h3>
-<p><code>Scene/ParticleEmitter.h</code>의 <code>ParticleEmitter</code>는 값만 들고 있는 <code>Behaviour</code>이고 <code>Update</code>를 쓰지 않습니다. 시뮬레이션은 렌더러가 하므로 편집 모드에서도 파티클이 움직입니다. 위치는 소유 오브젝트의 월드 원점, 방향은 로컬 +Y이고, 파티클은 월드 공간에서 움직여서 오브젝트를 옮겨도 이미 나간 파티클은 따라오지 않습니다.</p>
+<p><code>Scene/ParticleEmitter.h</code>의 <code>ParticleEmitter</code>는 값만 들고 있는 <code>Behaviour</code>이고 <code>Update</code>를 쓰지 않습니다. 시뮬레이션은 렌더러가 하므로 편집 모드에서도 파티클이 움직입니다. 위치는 소유 오브젝트의 월드 원점, 방향은 로컬 +Y입니다. 파티클은 월드 공간에서 움직여서 오브젝트를 옮겨도 이미 나간 파티클은 따라오지 않습니다.</p>
 <table>
 <tr><th>속성 (기본값)</th><th>뜻</th><th>쓰는 곳</th></tr>
 <tr><td><code>maxParticles</code> (4096)</td><td>버퍼 칸 수. 바꾸면 버퍼를 다시 만듦</td><td>CPU, Reset, 정렬 길이</td></tr>
@@ -317,17 +350,19 @@ particleAliveOut[slot] = index;</code></pre>
 <tr><td><code>blendMode</code> (0), <code>opacity</code> (1)</td><td>0 가산, 1 알파(정렬), 알파 모드 불투명도</td><td>PS, 정렬 여부</td></tr>
 <tr><td><code>softness</code> (0), <code>collide</code> (false), <code>bounce</code> (0.5)</td><td>소프트 거리, 깊이 충돌, 반발 계수</td><td>PS, Sim</td></tr>
 </table>
-<p>정상 상태의 생존 수는 대략 <code>spawnRate × lifetime</code>입니다. <code>ParticleAll</code>의 분수는 1,500 × 1.8 = 2,700개(capacity 8,192), 연기는 60 × 5 = 300개(1,024)라 둘 다 고갈되지 않습니다 <span class="tag chk">계산값</span>. 한 번에 N개를 내는 설정은 없고, 짧은 버스트는 스크립트가 <code>spawnRate</code>를 잠깐 올렸다 0으로 내리는 식으로 만듭니다(<code>PulseEmitter</code>, <a href="../plan/vfx-gpu-particles-record.html#arch-wind">기록 12.16</a>).</p>
+<p>정상 상태의 생존 수는 대략 <code>spawnRate × lifetime</code>입니다. <code>ParticleAll</code>의 분수는 1,500 × 1.8 = 2,700개(capacity 8,192), 연기는 60 × 5 = 300개(1,024)라 둘 다 고갈되지 않습니다 <span class="tag chk">계산값</span>.</p>
+<p>한 번에 N개를 내는 설정은 없고, 짧은 버스트는 스크립트가 <code>spawnRate</code>를 잠깐 올렸다 0으로 내리는 식으로 만듭니다(<code>PulseEmitter</code>, <a href="../plan/vfx-gpu-particles-record.html#arch-wind">기록 12.16</a>).</p>
 <h3>9-2. 저장과 GPU 상태의 수명</h3>
 <ul>
 <li><b>저장</b>: <code>ParticleEmitter::Reflect</code>가 열거하는 이름이 그대로 씬 파일의 JSON 키입니다(<code>SceneSerializer</code>의 <code>JsonWriteVisitor</code>·<code>JsonReadVisitor</code>, 컴포넌트 <code>"type": "ParticleEmitter"</code>). 같은 <code>Reflect</code>가 인스펙터 편집 항목도 만듭니다. 이름을 바꾸면 기존 씬의 값이 기본값으로 돌아간다고 주석에 적혀 있습니다.</li>
 <li><b>키</b>: GPU 상태는 <code>오브젝트 ID × 16 + 순번</code>으로 찾습니다. undo나 씬 로드로 오브젝트를 다시 만들어도 ID가 같으면 이어서 씁니다. 순번이 15에서 잘리므로 한 오브젝트에서 17번째 이후 이미터는 키가 겹쳐 무시됩니다(<code>CollectEmitter</code>, <code>gpu.lastSeenFrame</code> 검사).</li>
-<li><b>지움</b>: 꺼지거나 삭제돼 이번 프레임에 보이지 않은 이미터는 버퍼째 지워지므로 날아가던 파티클도 그 자리에서 사라집니다. 다시 켜면 빈 버퍼에서 시작합니다. <code>maxParticles</code>를 바꾸면 상수 버퍼만 남기고 다시 만들어 파티클이 모두 사라집니다(<code>DestroyGpuEmitter</code>).</li>
+<li><b>지움</b>: 꺼지거나 삭제돼 이번 프레임에 보이지 않은 이미터는 버퍼째 지워지므로 날아가던 파티클도 그 자리에서 사라집니다. 다시 켜면 빈 버퍼에서 시작합니다. <code>maxParticles</code>를 바꾸면 상수 버퍼만 남기고 나머지를 다시 만들어 파티클이 모두 사라집니다(<code>DestroyGpuEmitter</code>).</li>
 <li><b>첫 프레임</b>: 버퍼를 새로 만든 프레임은 Reset만 하고 생성하지 않습니다(<code>needsReset</code>이면 <code>spawnCount</code> 0).</li>
 </ul>
 <h3>9-3. 시간과 결정성</h3>
 <p>dt는 <code>RenderSettings::particleFixedStep</code>이 있으면 그 값, 없으면 엔진 시계 차이를 [0, 0.1]초로 자른 값입니다(<code>kMaxParticleStep</code>, 멈췄다 돌아올 때 튀지 않게). <code>--particle-step=&lt;초&gt;</code>(에디터·게임 exe)로 시뮬레이션을 프레임 수에만 묶을 수 있습니다.</p>
-<p>난수는 <code>PcgHash(t ^ PcgHash(seed))</code>입니다. 상태를 들고 다니지 않는 해시라 스레드마다 (씨앗, t)만 있으면 되고, 같은 입력이면 같은 파티클이 나옵니다. 씨앗은 속성이 아니라 <code>GpuEmitter::seed</code>이고 0에서 시작해 프레임마다 1씩 늘어납니다. <code>maxParticles</code>를 바꿔 버퍼를 다시 만들어도(<code>DestroyGpuEmitter(gpu, false)</code>) 이어지고, 이미터를 껐다 켜거나 지우면 <code>UpdateParticleEmitters</code>가 <code>GpuEmitter</code>를 지우므로 0부터 다시 시작합니다. 모든 이미터가 0에서 시작하므로 같은 프레임에 생긴 이미터 둘은 같은 난수열을 씁니다.</p>
+<p>난수는 <code>PcgHash(t ^ PcgHash(seed))</code>입니다. 상태를 들고 다니지 않는 해시라 스레드마다 (씨앗, Emit 스레드 번호 t)만 있으면 되고, 같은 입력이면 같은 파티클이 나옵니다.</p>
+<p>씨앗은 속성이 아니라 <code>GpuEmitter::seed</code>이고 0에서 시작해 프레임마다 1씩 늘어납니다. <code>maxParticles</code>를 바꿔 버퍼를 다시 만들어도(<code>DestroyGpuEmitter(gpu, false)</code>) 이어지고, 이미터를 껐다 켜거나 지우면 <code>UpdateParticleEmitters</code>가 <code>GpuEmitter</code>를 지우므로 0부터 다시 시작합니다. 모든 이미터가 0에서 시작하므로 같은 프레임에 생긴 이미터 둘은 같은 난수열을 씁니다.</p>
 <p>그래도 결과가 비트 단위로 같지는 않습니다. Sim의 <code>InterlockedAdd</code> 순서가 실행마다 달라 생존·사망 목록 순서가 바뀌고, 사망 목록 순서가 바뀌면 새 파티클이 들어가는 슬롯도 바뀝니다. 가산 이미터는 FP16 덧셈 순서 차이로 최하위 단계만 흔들립니다. 기록의 측정은 다음과 같습니다 <span class="tag ok">확인함 (2026-11-17)</span>.</p>
 <table>
 <tr><th>비교</th><th>결과</th><th>출처</th></tr>
@@ -338,7 +373,8 @@ particleAliveOut[slot] = index;</code></pre>
 </table>
 <p>정렬을 끄면 차이가 커지는 것은 알파 블렌딩이 목록 순서에 민감하기 때문이고, 정렬하면 순서가 키로 정해져 다시 작아집니다.</p>
 <h3>9-4. 통계와 디버그</h3>
-<p><code>Renderer::Stats</code>의 <code>particleEmitters</code>·<code>particleCapacity</code>·<code>particlesSpawned</code>가 <code>Editor::DrawStats</code>에 한 줄로 나옵니다. <code>particlesSpawned</code>는 CPU가 원한 수라 사망 목록이 모자라 실제로 덜 태어났는지는 알 수 없습니다. 이 줄의 문구는 "capacity %u (only alive ones are drawn)   spawn requested this frame %u"입니다. <code>particleCapacity</code>는 버퍼 칸 수의 합이고, 간접 그리기라 실제로 그리는 쿼드는 생존 수만큼입니다(<code>Renderer.h</code>의 <code>Stats</code> 주석). <code>--particle-sort=0</code>은 알파 이미터를 정렬하지 않고 생존 목록 순서로 그리는 비교용 인자입니다.</p>
+<p><code>Renderer::Stats</code>의 <code>particleEmitters</code>·<code>particleCapacity</code>·<code>particlesSpawned</code>가 <code>Editor::DrawStats</code>에 한 줄로 나옵니다. 이 줄의 문구는 "particles: emitters %u   capacity %u (only alive ones are drawn)   spawn requested this frame %u"입니다. <code>particleCapacity</code>는 버퍼 칸 수의 합이고, 간접 그리기라 실제로 그리는 쿼드는 생존 수만큼입니다(<code>Renderer.h</code>의 <code>Stats</code> 주석). <code>particlesSpawned</code>는 CPU가 원한 수라 사망 목록이 모자라 실제로 덜 태어났는지는 알 수 없습니다.</p>
+<p><code>--particle-sort=0</code>은 알파 이미터를 정렬하지 않고 생존 목록 순서로 그리는 비교용 인자입니다.</p>
 </section>
 
 <section id="code">
@@ -347,7 +383,7 @@ particleAliveOut[slot] = index;</code></pre>
 <tr><th>무엇</th><th>위치</th><th>하는 일</th></tr>
 <tr><td>컴포넌트</td><td><code>Scene/ParticleEmitter.h/.cpp</code> <code>ParticleEmitter</code>, <code>Reflect</code></td><td>설정 값, 저장 키, 인스펙터 항목</td></tr>
 <tr><td>이미터 수집</td><td><code>Graphics/Renderer.cpp</code> <code>BuildDrawList</code> → <code>Graphics/RendererParticles.cpp</code> <code>CollectEmitter</code></td><td>키·위치·방향을 <code>m_frameEmitters</code>에</td></tr>
-<tr><td>CPU 준비</td><td><code>RendererParticles.cpp</code> <code>UpdateParticleEmitters</code>, <code>DestroyGpuEmitter</code></td><td>dt(2026-12-07 부터 <code>Render</code> 앞쪽 <code>ComputeEffectDt</code> 가 구한 <code>m_effectDt</code> 를 씀), 버퍼·셋 생성과 해제, 생성 수, b8·b9·b10 업로드</td></tr>
+<tr><td>CPU 준비</td><td><code>RendererParticles.cpp</code> <code>UpdateParticleEmitters</code>, <code>DestroyGpuEmitter</code></td><td>dt(2026-12-07부터 <code>Render</code> 앞쪽 <code>ComputeEffectDt</code>가 구한 <code>m_effectDt</code>를 씀), 버퍼·셋 생성과 해제, 생성 수, b8·b9·b10 업로드</td></tr>
 <tr><td>시뮬레이션 기록</td><td><code>RendererParticles.cpp</code> <code>SimulateParticles</code></td><td>Reset → Sim(간접) → Args → Emit, 배리어</td></tr>
 <tr><td>정렬 기록</td><td><code>RendererParticles.cpp</code> <code>SortParticles</code>, <code>EnsureParticleSortSteps</code></td><td>준비 1 + 단계 m(m+1)/2, (k, j) 상수 버퍼</td></tr>
 <tr><td>그리기 기록</td><td><code>RendererParticles.cpp</code> <code>DrawParticles</code>, <code>GetParticlePipeline</code></td><td>알파 먼저, <code>DrawInstancedIndirect</code></td></tr>
@@ -364,19 +400,19 @@ particleAliveOut[slot] = index;</code></pre>
 
 <section id="lab">
 <h2>11. 실험</h2>
-<p>씬은 <code>Projects/SherlockTestScenes/Assets/Scenes</code>의 <code>ParticleAll.json</code>(분수·불꽃 충돌, 연기 알파, 바닥 안개 소프트, 모닥불), <code>ParticleAlphaSort.json</code>, <code>ParticleOrtho.json</code>(직교 메인 카메라)을 씁니다. 씬 파일을 바꾸는 실험은 복사본에서 합니다. 스크린샷을 비교할 때는 <code>--particle-step=0.0166667</code>로 시간을 고정합니다.</p>
+<p>실험에는 <code>Projects/SherlockTestScenes/Assets/Scenes</code>의 씬 세 개를 씁니다. <code>ParticleAll.json</code>(분수·불꽃 충돌, 연기 알파, 바닥 안개 소프트, 모닥불), <code>ParticleAlphaSort.json</code>, <code>ParticleOrtho.json</code>(직교 메인 카메라)입니다. 씬 파일을 바꾸는 실험은 복사본에서 합니다. 스크린샷을 비교할 때는 <code>--particle-step=0.0166667</code>로 시간을 고정합니다.</p>
 <h3>E1. 같은 실행을 두 번 <span class="tag chk">예상</span></h3>
-<p><code>ParticleAll</code>을 고정 스텝 120 프레임으로 두 번 찍어 비교합니다. 기록은 513 픽셀 최대 1이었습니다 <span class="tag ok">확인함 (2026-11-17)</span>(9-3 표, <a href="../plan/vfx-gpu-particles-record.html#arch-wind">기록 12.16</a>). 다만 그때는 모닥불·<code>SparkPulse</code>가 생기기 전의 씬이라 지금 숫자는 다를 수 있습니다. 0이 아닌 이유는 생존 목록 순서입니다. 같은 비교를 <code>--particle-sort=0</code>으로 하면 연기(알파) 영역의 차이가 커질 것입니다 <span class="tag chk">예상</span>.</p>
+<p><code>ParticleAll</code>을 고정 스텝 120 프레임으로 두 번 찍어 비교합니다. 기록은 513 픽셀 최대 1이었습니다 <span class="tag ok">확인함 (2026-11-17)</span> (9-3 표, <a href="../plan/vfx-gpu-particles-record.html#arch-wind">기록 12.16</a>). 다만 그때는 모닥불·<code>SparkPulse</code>가 생기기 전의 씬이라 지금 숫자는 다를 수 있습니다. 0이 아닌 이유는 생존 목록 순서입니다. 같은 비교를 <code>--particle-sort=0</code>으로 하면 연기(알파) 영역의 차이가 커질 것입니다 <span class="tag chk">예상</span>.</p>
 <h3>E2. 정렬 끔과 켬 <span class="tag ok">확인함 (2026-11-17)</span></h3>
-<p><code>ParticleAlphaSort</code>는 파티클이 카메라 쪽으로 날아오며 어두워지는 연기입니다. <code>--particle-sort=0</code>과 기본(정렬)을 비교하면 정렬 쪽 구름이 더 어둡습니다. 가까운(오래된, 어두운) 파티클이 위에 그려지기 때문입니다. 기록은 구름 영역에서 정렬 쪽이 더 밝은 픽셀 0개, 안 정렬 쪽이 더 밝은 픽셀 6,651개(최대 20 단계)였습니다(<a href="../plan/vfx-gpu-particles-record.html#s3-sort">기록 11.4 그림 8</a>).</p>
+<p><code>ParticleAlphaSort</code>는 파티클이 카메라 쪽으로 날아오며 어두워지는 연기입니다. <code>--particle-sort=0</code>과 기본(정렬)을 비교하면 정렬 쪽 구름이 더 어둡습니다. 가까운(오래된, 어두운) 파티클이 위에 그려지기 때문입니다. 기록에서는 구름 영역에서 정렬 쪽이 더 밝은 픽셀 0개, 정렬하지 않은 쪽이 더 밝은 픽셀 6,651개(최대 20 단계)였습니다(<a href="../plan/vfx-gpu-particles-record.html#s3-sort">기록 11.4 그림 8</a>).</p>
 <h3>E3. 충돌 두께 <span class="tag ok">확인함 (2026-11-17)</span></h3>
-<p><code>ParticleOrtho</code>를 게임 모드로 돌리고 분수의 <code>collide</code>를 끈 것·켠 것을 비교합니다. 화면 아래 20%의 밝은 픽셀이 기록에서는 10,516 → 106이었습니다(6-2). 코드에서 <code>Collide</code>의 법선 방향 검사(<code>dot(p.position − center, n) &lt; −collisionThickness</code>)를 잠시 빼면 뷰 z 두께만 남아 다시 새기 시작할 것입니다 <span class="tag chk">예상</span>.</p>
+<p><code>ParticleOrtho</code>를 게임 모드로 돌리고 분수의 <code>collide</code>를 끈 것·켠 것을 비교합니다. 화면 아래 20%의 밝은 픽셀이 기록에서는 10,516 → 106이었습니다(6-2). 코드에서 <code>Collide</code>의 법선 방향 검사(<code>dot(p.position − center, n) &lt; −collisionThickness</code>)를 잠시 빼면 뷰 z 두께만 남아 파티클이 바닥 아래로 다시 새기 시작할 것입니다 <span class="tag chk">예상</span>.</p>
 <h3>E4. 사망 목록 고갈 <span class="tag chk">예상</span></h3>
-<p><code>ParticleAll</code> 복사본에서 <code>Fountain</code>의 <code>maxParticles</code>를 1,024로 줄입니다. 원하는 수가 프레임당 25개라 41 프레임쯤에 다 차고, 첫 파티클이 죽는 1.8초(108 프레임) 무렵까지 생성이 멈춥니다. 분수는 <a href="../plan/vfx-gpu-particles-record.html#s2-flow">기록</a>의 그림 4처럼 덩어리로 끊겨 나와야 하고, 통계 줄의 <code>spawn requested this frame</code>은 모든 이미터의 합이라, 그동안에도 분수 몫 25가 빠지지 않고 들어 있을 것입니다(CPU는 고갈을 모름).</p>
+<p><code>ParticleAll</code> 복사본에서 <code>Fountain</code>의 <code>maxParticles</code>를 1,024로 줄입니다. 원하는 수가 프레임당 25개라 41 프레임쯤에 다 차고, 첫 파티클이 죽는 1.8초(108 프레임) 무렵까지 생성이 멈춥니다. 분수는 <a href="../plan/vfx-gpu-particles-record.html#s2-flow">기록</a>의 그림 4처럼 덩어리로 끊겨 나와야 합니다. 통계 줄의 <code>spawn requested this frame</code>은 모든 이미터의 합이라, 그동안에도 분수 몫 25가 빠지지 않고 들어 있을 것입니다(CPU는 고갈을 모름).</p>
 <h3>E5. 소프트 파티클 <span class="tag chk">예상</span></h3>
-<p><code>ParticleAll</code> 복사본에서 <code>GroundFog</code>의 <code>softness</code>를 0.6 → 0으로 바꿔 비교합니다. 차이는 안개 쿼드가 바닥과 만나는 띠에만 생겨야 합니다. 기록의 같은 비교(지금 없는 <code>ParticleDepthOff</code>/<code>ParticleDepth</code>)는 최대 30 단계였습니다.</p>
+<p><code>ParticleAll</code> 복사본에서 <code>GroundFog</code>의 <code>softness</code>를 0.6 → 0으로 바꿔 비교합니다. 차이는 안개 쿼드가 바닥과 만나는 띠에만 생겨야 합니다. 기록의 같은 비교(지금 없는 <code>ParticleDepthOff</code>/<code>ParticleDepth</code>)에서는 차이가 최대 30 단계였습니다.</p>
 <h3>E6. 정렬 비용 보기 <span class="tag chk">예상</span></h3>
-<p>프로파일러 패널에서 <code>ParticleSort</code> 구간을 봅니다. <code>ParticleAll</code>의 Smoke(1,024 → 준비 1 + 55 단계)를 <code>blendMode</code> 0으로 바꾸면 이 구간이 거의 0이 되고, <code>maxParticles</code>를 8,192로 올리면 단계가 91로 늘어 시간이 늘 것입니다. 기록된 시간 값은 없으므로 직접 재야 합니다.</p>
+<p>프로파일러 패널에서 <code>ParticleSort</code> 구간을 봅니다. <code>ParticleAll</code>의 Smoke(1,024 → 준비 1 + 55 단계)를 <code>blendMode</code> 0으로 바꾸면 이 구간이 거의 0이 됩니다. 반대로 Smoke를 알파(<code>blendMode</code> 1)로 둔 채 <code>maxParticles</code>를 8,192로 올리면 단계가 91로 늘어나 시간이 더 걸릴 것입니다. 기록된 시간 값은 없으므로 직접 재야 합니다.</p>
 </section>
 
 <section id="pitfalls">
