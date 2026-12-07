@@ -125,14 +125,14 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td><code>b13</code></td><td>오브젝트 셋 <code>PrevSkin</code> (VS)</td><td>클러스터 비닝 셋 <code>ClusterBin</code> (CS)</td><td>컴퓨트 셋은 그래픽스 PSO에 들어가지 않음 (<code>kCBSlotPrevSkin</code> 주석)</td></tr>
 <tr><td><code>b0</code>, <code>t0</code>, <code>t1</code>, <code>u0</code>, <code>u1</code></td><td>프레임 셋 <code>PerFrame</code>, 재질 셋 알베도·노멀</td><td>GPU 컬링 셋 <code>InstanceCull</code>·후보·배치 표·간접 인자·인스턴스 스트림 (CS, 2026-12-01 <a href="gpu-culling-study.html">GPU 컬링</a>)</td><td>컴퓨트 셋은 그래픽스 PSO에 들어가지 않음 (<code>kCBSlotInstanceCull</code> 주석)</td></tr>
 <tr><td><code>t7</code></td><td>—</td><td>시간 셋 속도 버퍼, 비닝 셋 조명 경계 구</td><td>시간 셋과 비닝 셋은 다른 패스</td></tr>
-<tr><td><code>t0</code>, <code>s0</code></td><td>재질 셋 알베도·재질 샘플러</td><td>UI 텍스처 셋, UI 공통 셋</td><td>UI 패스는 자기 레이아웃 둘만 묶음 (<code>kCBSlotUI</code> 주석)</td></tr>
+<tr><td><code>t0</code>, <code>s0</code></td><td>재질 셋 알베도·재질 샘플러</td><td>UI 텍스처 셋, UI 공통 셋, 비 셋 튐 플립북 아틀라스·샘플러 (PS, 2026-12-07)</td><td>UI 패스는 자기 레이아웃 둘만 묶음 (<code>kCBSlotUI</code> 주석). 비 패스는 재질·UI 셋을 묶지 않음 (<code>kSRVSlotRainSplash</code> 위 주석)</td></tr>
 <tr><td><code>t20</code></td><td>재질 셋 디졸브 노이즈</td><td>후처리·컴퓨트 블러 셋 블러 가중치</td><td>후처리 패스는 재질 셋을 묶지 않음 (<code>kSRVSlotDissolveNoise</code> 주석)</td></tr>
 <tr><td><code>b8</code></td><td>—</td><td>파티클 이미터 <code>ParticleEmitter</code> (그리기 셋 VS·PS, 시뮬레이션·정렬 셋 CS), 비 셋 <code>Rain</code> (VS·PS)</td><td>비 패스는 셋 1에 파티클 그리기 셋 대신 비 셋을 묶음 (<code>kCBSlotRain</code> 주석)</td></tr>
 <tr><td><code>t24</code></td><td>프레임 셋 비 차폐 맵 (VS·PS)</td><td>시간 셋 TAA 히스토리 (PS), 파티클 정렬 셋 개수 버퍼 (CS)</td><td>시간 패스는 프레임 셋을 묶지 않고, 컴퓨트 셋은 그래픽스 PSO에 들어가지 않음 (<code>kSRVSlotRainOcclusion</code> 위 주석)</td></tr>
 <tr><td><code>t23</code>, <code>t25</code>~<code>t29</code></td><td>—</td><td>깊이·G-buffer·SSAO (뷰 셋들)</td><td>각 뷰 셋은 자기 패스에서만</td></tr>
 </table>
 <p>D3D11의 t·s 번호 공간이 스테이지마다 하나라서, 메인 패스의 세 셋은 구간을 나눠 씁니다. 재질은 <code>t0</code>~<code>t6</code>과 <code>t16</code>~<code>t20</code>, 프레임은 <code>t8</code>~<code>t15</code>, <code>t24</code>, <code>t30</code>·<code>t31</code>, 샘플러는 재질 <code>s0</code>, 프레임 <code>s4</code>·<code>s5</code>입니다. 클리어코트·투과 텍스처를 더할 때는 재질의 <code>t0</code>~<code>t6</code>에 이어 프레임 구간(<code>t8</code>~<code>t15</code>)을 피해 <code>t16</code>부터 썼습니다(<code>kSRVSlotClearcoat</code> 주석).</p>
-<p>쓰는 샘플러 레지스터 번호는 <code>s0</code>·<code>s4</code>·<code>s5</code>·<code>s6</code> 네 개입니다. <code>s0</code>은 재질이 고르는 프리셋(<code>SamplerPreset</code> 5종: LinearWrap, LinearClamp, AnisotropicWrap, PointWrap, PointNoMip), <code>s4</code>는 그림자 비교 샘플러(<code>Sampler_ShadowCompare</code>, <code>RendererShadow.cpp</code>)이며, <code>s5</code>(환경)·<code>s6</code>(후처리·시간)·UI의 <code>s0</code>은 모두 <code>LinearClamp</code> 프리셋입니다.</p>
+<p>쓰는 샘플러 레지스터 번호는 <code>s0</code>·<code>s4</code>·<code>s5</code>·<code>s6</code> 네 개입니다. <code>s0</code>은 재질이 고르는 프리셋(<code>SamplerPreset</code> 5종: LinearWrap, LinearClamp, AnisotropicWrap, PointWrap, PointNoMip), <code>s4</code>는 그림자 비교 샘플러(<code>Sampler_ShadowCompare</code>, <code>RendererShadow.cpp</code>)이며, <code>s5</code>(환경)·<code>s6</code>(후처리·시간)·UI의 <code>s0</code>·비 셋의 <code>s0</code>(튐 플립북)은 모두 <code>LinearClamp</code> 프리셋입니다.</p>
 <h3>3-2. 상수버퍼 표</h3>
 <p>크기는 <code>Graphics/ShaderConstants.h</code>의 <code>static_assert</code> 값입니다.</p>
 <table>
@@ -147,7 +147,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td><code>b5</code> / <code>b6</code></td><td><code>ShadowPass</code> / <code>Shadows</code> (<code>Lighting.hlsli</code>)</td><td>64 B / 2000 B</td><td>프레임</td><td>그림자 뷰마다 / 프레임마다</td></tr>
 <tr><td><code>b7</code> / <code>b13</code></td><td><code>Skin</code> / <code>PrevSkin</code> (<code>Mesh.hlsli</code>)</td><td>각 16,384 B (64 B × 256 조인트)</td><td>오브젝트</td><td>스키닝 드로우마다 + 프레임마다 단위행렬 한 번</td></tr>
 <tr><td><code>b8</code></td><td><code>ParticleEmitter</code> (<code>Particle.hlsli</code>)</td><td>144 B</td><td>파티클 시뮬레이션·정렬·그리기</td><td>이미터마다 프레임에 한 번</td></tr>
-<tr><td><code>b8</code></td><td><code>Rain</code> (<code>Rain.hlsli</code>, <code>RAIN_DRAW</code>)</td><td>128 B</td><td>빗줄기·튐 (<code>Layout_Rain</code>)</td><td>비가 있는 프레임에 한 번</td></tr>
+<tr><td><code>b8</code></td><td><code>Rain</code> (<code>Rain.hlsli</code>, <code>RAIN_DRAW</code>)</td><td>144 B</td><td>빗줄기·튐 (<code>Layout_Rain</code>)</td><td>비가 있는 프레임에 한 번</td></tr>
 <tr><td><code>b9</code></td><td><code>Ocean</code> (<code>Ocean.hlsli</code>)</td><td>288 B</td><td>오브젝트</td><td>프레임마다</td></tr>
 <tr><td><code>b9</code></td><td><code>ParticleCollision</code> (<code>ParticleSim.hlsli</code>)</td><td>160 B</td><td>충돌</td><td>프레임마다</td></tr>
 <tr><td><code>b10</code></td><td><code>ParticleSortView</code></td><td>64 B</td><td>정렬</td><td>뷰마다</td></tr>
@@ -167,7 +167,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td><code>Set_Frame</code> (<code>m_frameSet</code>)</td><td>1</td><td><code>Renderer::UpdateFrameSet</code>:<br>— 환경 텍스처(스카이박스·IBL)가 달라졌을 때<br>— 클러스터 비닝이 CPU↔GPU로 바뀌었을 때<br>— 조명·클러스터 버퍼를 키웠을 때<br>— <code>t24</code>에 꽂을 것이 비 차폐 맵과 흰 텍스처 사이에서 바뀌었을 때(<code>m_frameSetRainMap</code>)</td><td><code>b0</code>, <code>b2</code>, <code>b5</code>, <code>b6</code>, <code>t15</code>, CPU 비닝의 <code>t30</code>·<code>t31</code></td><td>씬 패스마다 (<code>kSetFrame</code>)</td></tr>
 <tr><td><code>Set_Object</code> (<code>m_objectSet</code>)</td><td>1</td><td>초기화 때 한 번</td><td><code>b1</code> (드로우마다), <code>b7</code>·<code>b13</code> (스키닝 드로우마다), <code>b9</code></td><td>패스 시작에 한 번. 드로우마다 다시 꽂지 않음</td></tr>
 <tr><td><code>Set_Material</code></td><td>재질마다</td><td><code>Renderer::GetOrCreateGpuMaterial</code>: 꽂힌 텍스처나 샘플러 핸들(<code>boundAlbedo</code> 등 12개)이 달라졌을 때</td><td><code>b3</code></td><td><code>DrawItems</code>에서 재질이 바뀔 때만</td></tr>
-<tr><td><code>Set_Rain</code> (<code>m_rainSet</code>)</td><td>1</td><td>초기화 때 한 번</td><td><code>b8</code> (비가 있는 프레임에 한 번, <code>UploadRainConstants</code>)</td><td>뷰마다 Effects 패스의 <code>DrawRain</code>에서 셋 1</td></tr>
+<tr><td><code>Set_Rain</code> (<code>m_rainSet</code>)</td><td>1</td><td>초기화 때 흰 텍스처로 한 번. <code>Renderer::UpdateRainSet</code>: <code>t0</code>에 꽂을 튐 플립북(흰 텍스처 ↔ 아틀라스)이나 텍스처 캐시 세대가 바뀌었을 때</td><td><code>b8</code> (비가 있는 프레임에 한 번, <code>UploadRainConstants</code>)</td><td>뷰마다 Effects 패스의 <code>DrawRain</code>에서 셋 1</td></tr>
 <tr><td>뷰 셋 (<code>ViewTarget</code>의 <code>hdrSet</code>, <code>gbufferSet</code>, <code>ssaoSet</code>, <code>ssaoBlurSet</code>, <code>temporalSet</code>, <code>particleDepthSet</code> 등)</td><td>뷰마다</td><td>뷰 타깃을 만들거나 크기가 바뀔 때 (<code>Graphics/RendererTargets.cpp</code>)</td><td><code>b0</code>, <code>b4</code>, <code>b12</code></td><td>그 패스에서</td></tr>
 <tr><td>컴퓨트 셋 (파티클·블러·비닝)</td><td>이미터·뷰·핑퐁마다</td><td>버퍼를 새로 만들 때</td><td><code>b4</code> (블러), <code>b8</code>, <code>b9</code> (충돌), <code>b10</code>, <code>b13</code> (비닝)</td><td><code>SetComputeResourceSet</code></td></tr>
 </table>
