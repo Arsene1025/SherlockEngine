@@ -40,9 +40,16 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>오브젝트 강조·디졸브 학습 문서</h1>
   <p>재질을 공유한 채 오브젝트 하나만 색을 바꾸거나 태워 없애는 법 — 값을 드로우마다 올리는 b1 에 싣는 이유, 256 바이트 경계, F0 전 색 섞기와 기하 노멀 가장자리 빛, 노이즈 문턱과 고른 분포, 그림자의 알파 테스트 변형, 우리 엔진의 코드 위치</p>
-  <p>2026-11-27 · 이 주제는 지금까지 <a href="../plan/object-highlight-record.html">오브젝트별 강조·디졸브 구현 기록</a>(강조 1~6장, 디졸브 7장)과 <a href="../overview/rendering-analysis.html#c10-6">rendering-analysis 10.6</a>(b1 배치), <a href="../overview/rendering-analysis.html#c4-8">4.8</a>·<a href="../overview/rendering-analysis.html#c14-5">14.5</a>·<a href="../overview/rendering-analysis.html#c14-7">14.7</a>(그림자 패스의 알파 테스트 변형), <a href="../overview/rendering-analysis.html#c7-7">7.7</a>(재질 셋 t20)에 흩어져 있었습니다. 계획 문서는 따로 없습니다. 이 문서는 설계 이유부터 다시 설명하고 지금 코드에 맞춰 정리합니다. 기존 문서는 그대로 두었습니다.</p>
+  <p>2026-11-27 · 이 주제는 지금까지 아래 문서에 흩어져 있었습니다.</p>
+<ul>
+<li><a href="../plan/object-highlight-record.html">오브젝트별 강조·디졸브 구현 기록</a> — 강조 1~6장, 디졸브 7장</li>
+<li><a href="../overview/rendering-analysis.html#c10-6">rendering-analysis 10.6</a> — b1 배치</li>
+<li>rendering-analysis <a href="../overview/rendering-analysis.html#c4-8">4.8</a>·<a href="../overview/rendering-analysis.html#c14-5">14.5</a>·<a href="../overview/rendering-analysis.html#c14-7">14.7</a> — 그림자 패스의 알파 테스트 변형</li>
+<li>rendering-analysis <a href="../overview/rendering-analysis.html#c7-7">7.7</a> — 재질 셋 t20</li>
+</ul>
+<p>계획 문서는 따로 없습니다. 이 문서는 설계 이유부터 다시 설명하고 지금 코드에 맞춰 정리합니다. 기존 문서는 그대로 두었습니다.</p>
   <p class="foot">기준: 커밋 0e20f6c(2026-11-26). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
-  <div class="box"><b>이 문서를 읽는 법.</b> 1장은 왜 이 방식인가(다른 방법과 비교), 2장은 원리(강조 세 가지, 디졸브 문턱, 노이즈 분포), 3장은 한 프레임에서 값이 지나는 길과 계층 상속, 4장은 b1·b3·t20 배치와 256 바이트, 5장은 셰이더, 6장은 그림자의 알파 테스트 변형, 7장은 렌더러의 다른 기능과 만나는 자리(디퍼드·포워드, 속도 버퍼·TAA, 비), 8장은 코드 지도, 9장은 실험, 10장은 함정, 11장은 공부할 개념과 참고 문서입니다.</div>
+  <div class="box"><b>이 문서를 읽는 법.</b><br>1장: 왜 이 방식인가(다른 방법과 비교)<br>2장: 원리(강조 세 가지, 디졸브 문턱, 노이즈 분포)<br>3장: 한 프레임에서 값이 지나는 길과 계층 상속<br>4장: b1·b3·t20 배치와 256 바이트<br>5장: 셰이더<br>6장: 그림자의 알파 테스트 변형<br>7장: 렌더러의 다른 기능과 만나는 자리(디퍼드·포워드, 속도 버퍼·TAA, 비)<br>8장: 코드 지도<br>9장: 실험<br>10장: 함정<br>11장: 공부할 개념과 참고 문서</div>
   <div class="box warn"><b>숫자에 대해.</b> 노이즈 분포와 면적 비율은 <code>TextureLoader::CreateTileableNoise</code> 를 Python(float64)으로 옮겨 계산한 값이고, 가장자리 빛 곡선과 업로드 링 드로우 수도 코드의 식을 옮겨 계산했습니다 <span class="tag chk">계산값</span>. 화면에서 잰 픽셀 수는 2026-11-26 구현 때 기록 문서에 남은 것이고 <span class="tag ok">확인함 (2026-11-26)</span>으로 표시했습니다. 이번 작업에서는 엔진을 실행하지 않았고, 돌려 보지 않은 실험은 <span class="tag chk">예상</span>으로 적었습니다.</div>
 </header>
 <nav><a href="#why">1. 왜 b1 인가</a><a href="#principle">2. 원리</a><a href="#flow">3. 한 프레임의 흐름</a><a href="#layout">4. b1 과 256 B</a><a href="#shaders">5. 셰이더</a><a href="#shadow">6. 그림자 변형</a><a href="#pipeline">7. 렌더러에 끼운 자리</a><a href="#code">8. 우리 코드</a><a href="#lab">9. 실험</a><a href="#pitfalls">10. 함정</a><a href="#study">11. 공부할 개념·참고</a></nav>
@@ -64,7 +71,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <h3>1-3. 오브젝트를 사라지게 하는 방법들</h3>
 <table>
 <tr><th>방법</th><th>원리</th><th>장단점</th></tr>
-<tr><td>알파 블렌드 페이드</td><td>알파를 1 → 0</td><td>반투명이 되면 블렌딩 패스로 가야 하고(정렬, 깊이 안 씀), 디퍼드 G-buffer 에 담을 수 없으며(<code>Renderer::CanUseDeferred</code>), 그림자 맵은 블렌딩 재질을 그리지 않습니다. 자기 몸끼리 겹친 면이 비쳐 보입니다</td></tr>
+<tr><td>알파 블렌드 페이드</td><td>알파를 1 → 0</td><td>반투명이 되면 블렌딩 패스로 가야 하고(정렬, 깊이 안 씀) 디퍼드 G-buffer 에 담을 수 없습니다(<code>Renderer::CanUseDeferred</code>).<br>그림자 맵은 블렌딩 재질을 그리지 않습니다. 자기 몸끼리 겹친 면이 비쳐 보입니다</td></tr>
 <tr><td>디더(스크린 도어) 투명</td><td>화면 좌표의 베이어 행렬과 알파를 비교해 <code>clip</code></td><td>불투명 경로 그대로라 디퍼드·그림자에 맞지만 무늬가 화면에 고정되어 카메라를 돌리면 미끄러집니다. TAA 가 있으면 섞여서 반투명처럼 보입니다</td></tr>
 <tr><td>노이즈 문턱 <code>clip</code> (채택)</td><td>표면에 붙은 노이즈 값 &lt; 문턱이면 버림. 문턱 바로 위에 발광 띠</td><td>불투명 경로 그대로이고 무늬가 표면(UV)에 붙어 움직입니다. 그림자도 같은 무늬로 뚫으려면 그림자 패스에 PS 가 필요합니다(6장). UV 섬 경계에서 무늬가 끊깁니다</td></tr>
 <tr><td>지오메트리 분해</td><td>삼각형을 조각으로 날림 (지오메트리 셰이더·컴퓨트)</td><td>가장 화려하지만 정점 단계를 새로 짜야 합니다. 범위 밖</td></tr>
@@ -85,14 +92,14 @@ dissolve  : a = 0 이면 clip 도 경계 빛도 건너뜀</code></pre>
 <p>메탈릭 워크플로에서 F0 는 금속성으로 섞습니다(<code>MaterialSurface.hlsli</code> 의 <code>EvaluateMaterialSurface</code>).</p>
 <pre><code>F0  = lerp(dielectricF0, albedo, metallic)     // 유전체 ≈ 0.04, 금속 = 자기 색
 kd  = (1 − F) · (1 − metallic)                 // 금속은 확산이 없음</code></pre>
-<p>금속(metallic = 1)의 색은 전부 F0, 곧 반사 색에서 나옵니다. 색 섞기를 F0 를 만든 뒤에 알베도에만 하면 금속은 확산이 0 이라 색이 바뀌지 않습니다. 그래서 <code>HighlightAlbedo</code> 를 <code>s.albedo</code> 를 정하는 첫 줄에서 부르고, 그 값이 아래의 F0 계산과 G-buffer gb0 로 그대로 흘러가게 했습니다. 기록에서 금속 상자(D_Metal)가 갈색에서 검붉은색으로 바뀌는 것으로 확인했습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/object-highlight-record.html#shader">기록 4장</a>.</p>
+<p>금속(metallic = 1)의 색은 전부 F0, 곧 반사 색에서 나옵니다. 색 섞기를 F0 를 만든 뒤에 알베도에만 하면 금속은 확산이 0 이라 색이 바뀌지 않습니다. 그래서 <code>HighlightAlbedo</code> 를 <code>s.albedo</code> 를 정하는 첫 줄에서 부르고, 그 값이 뒤이은 F0 계산과 G-buffer gb0 로 그대로 흘러가게 했습니다. 기록에서 금속 상자(D_Metal)가 갈색에서 검붉은색으로 바뀌는 것으로 확인했습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/object-highlight-record.html#shader">기록 4장</a>.</p>
 <table>
 <tr><th>섞는 자리</th><th>유전체</th><th>금속</th><th>디퍼드에서</th></tr>
 <tr><td>F0 전 알베도 (채택)</td><td>확산 색이 바뀜, 반사는 흰색 유지</td><td>반사 색이 바뀜</td><td>gb0·gb2 에 이미 섞인 값이 들어감</td></tr>
 <tr><td>F0 뒤 알베도</td><td>같음</td><td>바뀌지 않음</td><td>같음</td></tr>
 <tr><td>조명 결과에 곱하기</td><td>반사 하이라이트까지 물듦</td><td>바뀜</td><td>라이팅 패스가 오브젝트를 모르므로 G-buffer 칸이 하나 더 필요</td></tr>
 </table>
-<p>섞인 색은 조명을 받은 색이 됩니다. 어두운 곳에서는 붉게 섞어도 어둡게 보이므로, 조명과 상관없이 눈에 띄어야 하면 번쩍임을 같이 씁니다. 이 순서는 비의 젖음(<code>ApplyWetness</code>)과 같은 이유입니다. 젖음도 F0 전에 알베도·금속성·거칠기를 바꿔서 금속의 F0 가 따라가게 합니다(<a href="pbr-study.html">PBR 학습</a>).</p>
+<p>섞인 색은 조명을 받은 색이 됩니다. 어두운 곳에서는 붉게 섞어도 어둡게 보이므로, 조명과 상관없이 눈에 띄어야 하면 번쩍임을 같이 씁니다. 이 순서를 택한 이유는 비의 젖음(<code>ApplyWetness</code>)과 같습니다. 젖음도 F0 전에 알베도·금속성·거칠기를 바꿔서 금속의 F0 가 따라가게 합니다(<a href="pbr-study.html">PBR 학습</a>).</p>
 
 <h3>2-3. 발광 번쩍임</h3>
 <p>번쩍임은 발광에 색 × 세기를 더합니다. 발광은 조명 계산의 바깥에 있어서 그림자 속에서도 같은 밝기로 보이고, HDR 이라 1 을 넘으면 블룸이 번집니다. 포워드는 <code>ShadeLights</code> 의 시작값(<code>environment + s.emission</code>)으로 더하고, 디퍼드는 G-buffer 패스가 발광 칸(<code>view.hdr</code>, SV_Target0)에 써 두면 라이팅 패스가 그 위에 환경광과 직접광을 더합니다(<a href="deferred-gbuffer-study.html#meet">디퍼드 G-buffer 학습 3-1</a>). 발광 칸은 원래 있던 것이라 G-buffer 배치를 바꾸지 않았습니다.</p>
@@ -127,7 +134,7 @@ emission += flash.rgb + rim.rgb · rim</code></pre>
 n &lt; t + 0.0001            → clip (버림)
 t ≤ n &lt; t + w             → 경계 빛 = edge.rgb · (1 − (n − t) / w)   // 문턱에서 1, 띠 끝에서 0
 그 밖                      → 원래 표면</code></pre>
-<p>문턱을 a 가 아니라 a(1 + w) − w 로 둔 이유는 띠의 양 끝입니다. a 가 0 보다 조금 클 때 t 는 −w 근처라 버리는 픽셀은 거의 없고 노이즈 값이 가장 작은 곳에 띠만 먼저 나타납니다. a = 1 이면 t = 1 이라 띠까지 모두 사라집니다. 문턱을 그냥 a 로 두면 a = 1 에서도 1 − w 위의 띠가 남습니다. <code>clip</code> 의 0.0001 여유는 노이즈 값이 정확히 1(255)인 픽셀도 a = 1 에서 버리기 위한 것입니다.</p>
+<p>문턱을 a 가 아니라 a(1 + w) − w 로 둔 이유는 띠의 양 끝입니다. a 가 0 보다 조금 클 때 t 는 −w 근처라 버리는 픽셀은 거의 없고 노이즈 값이 가장 작은 곳에 띠만 먼저 나타납니다. a = 1 이면 t = 1 이라 띠까지 모두 사라집니다. 문턱을 그냥 a 로 두면 a 가 0 보다 조금만 커도 노이즈 값이 a 이상 a + w 미만인 픽셀(면적 약 w)이 한꺼번에 띠로 빛납니다. <code>clip</code> 의 0.0001 여유는 노이즈 값이 정확히 1(255)인 픽셀도 a = 1 에서 버리기 위한 것입니다.</p>
 <p>이 식에서 버려지는 면적은 t 입니다. 균일 분포에서 버린 면적 = a(1 + w) − w, 버린 면적 + 띠 = a(1 + w) 이고, 두 값과 a 의 차이는 w 보다 작습니다. 기본 w = 0.05 에서 a = 0.5 면 버린 면적은 47.5 %, 띠까지 52.5 % 입니다 <span class="tag chk">계산값</span>. 코드 주석의 "진행도가 사라진 면적의 비율과 거의 같다"는 이 정도의 차이를 뜻합니다.</p>
 
 <h3>2-6. 노이즈: 타일링되고 값이 고르게 퍼져야 하는 이유</h3>
@@ -161,7 +168,7 @@ t ≤ n &lt; t + w             → 경계 빛 = edge.rgb · (1 − (n − t) / w
 <tr><td>0.9</td><td>0.895</td><td>89.6 % / 4.7 %</td><td>99.7 %</td></tr>
 </table>
 <p>표와 그림은 <code>CreateTileableNoise(256, 8, 4, 1)</code>(<code>TextureCache</code> 의 <code>builtin:noise</code>)를 옮겨 계산한 값입니다 <span class="tag chk">계산값</span>. 순위 값은 255 단계로 양자화되므로 버린 면적이 t 보다 0.1~0.2 %p 큽니다.</p>
-<p>타일링은 격자 좌표를 <code>cells</code> 로 감아서(<code>x1 = (x0 + 1) % cells</code>) 얻습니다. 오른쪽 끝 픽셀은 왼쪽 끝 격자점과 보간되므로 가장자리가 이어집니다. 이음매가 없어야 하는 이유는 두 가지입니다. 메시 UV 가 [0, 1] 을 넘어 반복되는 모델이 흔하고, 재질의 <code>uvScale</code> 과 <code>dissolveNoiseScale</code> 이 UV 를 다시 곱하기 때문입니다. 첫 옥타브가 8 칸이라 한 장 안에서 큰 덩어리 8×8 개가 보이고, 마지막 옥타브는 64 칸(칸당 4 텍셀)입니다. 격자점 값은 (시드, 옥타브, x, y) 를 섞은 정수 해시이고 <code>std::rand</code> 같은 전역 상태를 쓰지 않아 같은 시드면 항상 같은 텍스처가 나옵니다.</p>
+<p>타일링은 격자 좌표를 <code>cells</code> 로 감아서(<code>x1 = (x0 + 1) % cells</code>) 얻습니다. 오른쪽 끝 픽셀은 왼쪽 끝 격자점과 보간되므로 가장자리가 이어집니다. 이음매가 없어야 하는 이유는 두 가지입니다. 메시 UV 가 [0, 1] 을 넘어 반복되는 모델이 흔하고, 재질의 <code>uvScale</code> 과 <code>dissolveNoiseScale</code> 이 UV 를 다시 곱하기 때문입니다.</p><p>첫 옥타브가 8 칸이라 한 장 안에서 큰 덩어리 8×8 개가 보이고, 마지막 옥타브는 64 칸(칸당 4 텍셀)입니다. 격자점 값은 (시드, 옥타브, x, y) 를 섞은 정수 해시이고 <code>std::rand</code> 같은 전역 상태를 쓰지 않아 같은 시드면 항상 같은 텍스처가 나옵니다.</p>
 <p>재질 칸이 비었을 때 흰색(1) 대신 이 노이즈를 쓰는 이유도 분포입니다. 흰색이면 F(t) 가 t &lt; 1 에서 0, t ≥ 1 에서 1 인 계단이라 a = 1 이 될 때까지 아무것도 사라지지 않다가 한 번에 사라집니다. 기본 노이즈 덕분에 재질이 넷인 마스터치프도 칸을 하나도 채우지 않고 사라집니다(<a href="../plan/object-highlight-record.html#dissolve-split">기록 7.1</a>).</p>
 </section>
 
@@ -191,7 +198,7 @@ t ≤ n &lt; t + w             → 경계 빛 = edge.rgb · (1 − (n − t) / w
 <tr><td>자식은 자기 Highlight, 부모는 Dissolve</td><td>Highlight 와 Dissolve 는 따로 풀리므로 자식은 자기 강조 + 부모의 디졸브</td></tr>
 </table>
 <p>한 오브젝트에 같은 종류를 둘 붙이면 목록에서 먼저 나오는 켜진 것 하나만 씁니다. 재생 중에 스크립트가 <code>AddBehaviour</code> 로 Dissolve 를 붙여도 다음 <code>BuildDrawList</code> 가 목록을 다시 보므로 그 프레임부터 그려집니다(<a href="../plan/object-highlight-record.html#dissolve-use">기록 7.2</a>). 순회 자체는 월드 행렬을 오브젝트당 한 번 구하는 기존 스택 순회에 포인터 두 개를 얹은 것이라 비용이 거의 늘지 않습니다(<a href="frame-structure-study.html#drawlist">프레임 구조 학습 6장</a>).</p>
-<p><code>addObject</code> 에서는 Highlight 블록이 <code>highlightFlash</code> 를 통째로 쓰면서 a 를 0 으로 두고, 그 뒤 Dissolve 블록이 <code>highlightFlash.w</code> 에 경계 폭을 씁니다. 두 블록의 순서를 바꾸면 강조가 경계 폭을 0 으로 덮습니다.</p>
+<p><code>addObject</code> 에서는 Highlight 블록이 <code>highlightFlash</code> 를 통째로 쓰면서 a 칸을 0 으로 두고, 그 뒤 Dissolve 블록이 같은 칸(<code>highlightFlash.w</code>)에 경계 폭을 씁니다. 두 블록의 순서를 바꾸면 강조가 경계 폭을 0 으로 덮습니다.</p>
 </section>
 
 <section id="layout">
@@ -211,7 +218,7 @@ t ≤ n &lt; t + w             → 경계 빛 = edge.rgb · (1 − (n − t) / w
 <p>행렬은 VS, 뒤의 네 칸은 PS 가 읽으므로 <code>Renderer::CreateLayouts</code> 는 b1 을 <code>ShaderStageMask_Vertex | ShaderStageMask_Pixel</code> 로 선언합니다. D3D11 백엔드는 마스크의 Pixel 비트를 보고 <code>PSSetConstantBuffers</code> 도 부르고(<code>D3D11CommandList.cpp</code>), D3D12 백엔드는 루트 CBV 의 가시성을 <code>D3D12_SHADER_VISIBILITY_ALL</code> 로 줍니다(<code>D3D12Device.cpp</code> 의 <code>VisibilityOf</code>). 바인딩 구조는 그대로이고 보이는 단계만 늘었습니다(<a href="binding-study.html#regmap">바인딩 학습 3장</a>).</p>
 
 <h3>4-2. 정확히 256 바이트로 맞춘 이유</h3>
-<p>D3D12 에서 b1 은 Dynamic 상수 버퍼라 리소스가 없고, <code>UpdateBuffer</code> 를 부를 때마다 프레임 업로드 링에서 새 조각을 떼어 그 GPU 주소를 루트 CBV 로 넘깁니다. 코드에는 256 정렬이 두 군데 있습니다.</p>
+<p>D3D12 에서 b1 은 Dynamic 상수 버퍼라 전용 GPU 버퍼 리소스를 따로 만들지 않고, <code>UpdateBuffer</code> 를 부를 때마다 프레임 업로드 링에서 새 조각을 떼어 그 GPU 주소를 루트 CBV 로 넘깁니다. 코드에는 256 정렬이 두 군데 있습니다.</p>
 <pre><code>// D3D12Device::CreateBuffer — 상수 버퍼 크기를 256 의 배수로 올림
 buffer.desc.size = (buffer.desc.size + 255) &amp; ~255u;
 // D3D12Device::UpdateBuffer → AllocateUpload(buffer-&gt;desc.size, …) — 시작 오프셋도 256 정렬
@@ -243,8 +250,8 @@ const uint64_t aligned = (ring.offset + 255) &amp; ~255ull;</code></pre>
 </svg>
 <figcaption>그림 3. 위: 지금의 b1 배치. 행렬 셋이 192 B 를 쓰고 남은 64 B 에 float4 넷이 들어갑니다. 아래: 업로드 링에서 드로우마다 떼는 조각. 272 B 면 조각이 512 B 가 됩니다.</figcaption>
 </figure>
-<p>링은 프레임 슬롯마다 <code>kUploadRingSize</code> = 8 MB 입니다. b1 만으로 셈하면 256 B 조각은 프레임당 최대 32,768 번, 512 B 조각은 16,384 번입니다 <span class="tag chk">계산값</span>. 실제 상한은 이보다 낮습니다. 같은 링을 b0·b3·b5(그림자 뷰마다)·b9 와 스킨 드로우의 b7 이 같이 쓰는데, b7 은 앞의 n 개 조인트만 복사해도 <code>desc.size</code> 인 16,384 B 를 통째로 뗍니다. 드로우 수에는 그림자 뷰마다 다시 그리는 드로우도 들어갑니다. 링이 차면 <code>AllocateUpload</code> 가 에러를 한 번 남기고 그 갱신을 버리므로, 그 드로우는 지난 조각의 값으로 그려집니다.</p>
-<p>처음 구현은 디졸브에 float4 두 칸을 더해 272 B 였습니다. 다섯 값(진행도, 폭, 경계 색 셋) 중 넷을 <code>dissolveEdge</code> 하나에 넣고, 폭은 번쩍임의 쓰지 않던 a 에 넣어 256 B 로 되돌렸습니다. 셰이더는 <code>DissolveAmount()</code>·<code>DissolveWidth()</code> 로만 읽으므로 칸 배치를 아는 곳은 <code>Dissolve.hlsli</code> 와 <code>addObject</code> 두 곳입니다. 접기 전과 뒤의 디졸브 화면은 픽셀이 같았습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/object-highlight-record.html#dissolve-verify">기록 7.6</a>. D3D11 은 <code>Map(WRITE_DISCARD)</code> 로 드라이버가 메모리를 바꿔 주므로 이 제약이 없고, 16 바이트 배수만 지키면 됩니다. 다음에 칸이 더 필요하면 b1 을 512 B 로 키우는 비용(드로우 상한 절반)과 구조화 버퍼·인스턴스 데이터로 옮기는 비용을 비교해야 합니다.</p>
+<p>링은 프레임 슬롯마다 <code>kUploadRingSize</code> = 8 MB 입니다. b1 만으로 셈하면 256 B 조각은 프레임당 최대 32,768 번, 512 B 조각은 16,384 번입니다 <span class="tag chk">계산값</span>.</p><p>실제 상한은 이보다 낮습니다. 같은 링을 b0·b3·b5(그림자 뷰마다)·b9 와 스킨 드로우의 b7 이 같이 쓰는데, b7 은 앞의 n 개 조인트만 복사해도 <code>desc.size</code> 인 16,384 B 를 통째로 뗍니다. 드로우 수에는 그림자 뷰마다 다시 그리는 드로우도 들어갑니다. 링이 차면 <code>AllocateUpload</code> 가 에러를 한 번 남기고 그 갱신을 버리므로, 그 드로우는 지난 조각의 값으로 그려집니다.</p>
+<p>처음 구현은 디졸브에 float4 두 칸을 더해 272 B 였습니다. 다섯 값(진행도, 폭, 경계 색 셋) 중 넷을 <code>dissolveEdge</code> 하나에 넣고, 폭은 번쩍임의 쓰지 않던 a 에 넣어 256 B 로 되돌렸습니다. 셰이더는 <code>DissolveAmount()</code>·<code>DissolveWidth()</code> 로만 읽으므로 칸 배치를 아는 곳은 <code>Dissolve.hlsli</code> 와 <code>addObject</code> 두 곳입니다. 접기 전과 뒤의 디졸브 화면은 픽셀이 같았습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/object-highlight-record.html#dissolve-verify">기록 7.6</a>.</p><p>D3D11 은 <code>Map(WRITE_DISCARD)</code> 로 드라이버가 메모리를 바꿔 주므로 이 제약이 없고, 16 바이트 배수만 지키면 됩니다. 다음에 칸이 더 필요하면 b1 을 512 B 로 키우는 비용(드로우 상한 절반)과 구조화 버퍼·인스턴스 데이터로 옮기는 비용을 비교해야 합니다.</p>
 
 <h3>4-3. 재질 쪽: b3 <code>dissolveNoiseScale</code> 과 t20</h3>
 <table>
@@ -253,7 +260,7 @@ const uint64_t aligned = (ring.offset + 255) &amp; ~255ull;</code></pre>
 <tr><td>노이즈 UV 배율</td><td><code>Material::dissolveNoiseScale</code> → b3 <code>MaterialConstants</code> 오프셋 100 (예전 <code>padding1</code>)</td><td>무늬 크기는 노이즈와 짝이라 재질에 둡니다. b3 크기 112 B 는 그대로</td></tr>
 <tr><td>진행도·경계</td><td>오브젝트 (b1)</td><td>오브젝트마다 다르고 매 프레임 바뀜</td></tr>
 </table>
-<p>"무늬는 재질, 진행은 인스턴스"로 나누는 것이 1-2 의 원칙을 디졸브에 적용한 결과입니다. t20 은 후처리 셋의 <code>kSRVSlotBlurWeights</code> 와 번호가 같지만 두 셋이 한 패스에 같이 묶이지 않고, 엔진 시작 때 바인딩 대조가 패스마다 레이아웃과 셰이더를 맞춰 봅니다(<a href="../overview/rendering-analysis.html#c7-7">rendering-analysis 7.7</a>, <a href="rhi-pso-study.html#shaders">RHI·PSO 학습 8장</a>). 노이즈는 선형으로 읽고 R 채널만 씁니다. 패키지 빌드(<code>GameBuilder</code>)는 이 칸의 파일을 모아 선형으로 변환해 싣고, 빈 칸(<code>builtin:noise</code>)은 엔진이 만드므로 실을 파일이 없습니다.</p>
+<p>"무늬는 재질, 진행은 인스턴스"로 나누는 것이 1-2 의 원칙을 디졸브에 적용한 결과입니다. t20 은 후처리 셋의 <code>kSRVSlotBlurWeights</code> 와 번호가 같지만 두 셋이 한 패스에 같이 묶이지 않고, 엔진 시작 때 바인딩 대조가 패스마다 레이아웃과 셰이더를 맞춰 봅니다(<a href="../overview/rendering-analysis.html#c7-7">rendering-analysis 7.7</a>, <a href="rhi-pso-study.html#shaders">RHI·PSO 학습 8장</a>). 노이즈는 선형으로 읽고 R 채널만 씁니다. 패키지 빌드(<code>GameBuilder</code>)는 노이즈 텍스처 칸의 파일을 모아 선형으로 변환해 싣고, 빈 칸(<code>builtin:noise</code>)은 엔진이 만드므로 실을 파일이 없습니다.</p>
 </section>
 
 <section id="shaders">
@@ -269,7 +276,7 @@ float3 HighlightEmission(float3 geometricNormal, float3 worldPosition)
     const float rim = pow(saturate(1.0f - saturate(dot(geometricNormal, viewDirection))), max(highlightRim.a, 0.1f));
     return highlightFlash.rgb + highlightRim.rgb * rim;
 }</code></pre>
-<p><code>EvaluateMaterialSurface</code> 는 첫 줄에서 <code>s.albedo = HighlightAlbedo(baseColorAlpha.rgb)</code>, 마지막 줄에서 <code>s.emission += HighlightEmission(s.geometricNormal, input.worldPosition) + DissolveEdgeEmission(DissolveNoise(input.uv))</code> 를 합니다. 포워드 <code>PS_Main</code> 과 G-buffer <code>PS_GBuffer</code> 가 이 함수를 같이 쓰므로 두 경로가 같은 값을 만듭니다(<a href="deferred-gbuffer-study.html#shared">디퍼드 G-buffer 학습 3-2</a>). 시선 방향은 포워드 조명과 같은 식이고, <code>SafeNormalize</code> 는 카메라가 표면 위에 있을 때의 0 나눗셈을 막습니다.</p>
+<p><code>EvaluateMaterialSurface</code> 는 첫 줄에서 <code>s.albedo = HighlightAlbedo(baseColorAlpha.rgb)</code> 를 구하고, 마지막 줄에서 <code>s.emission += HighlightEmission(s.geometricNormal, input.worldPosition) + DissolveEdgeEmission(DissolveNoise(input.uv))</code> 를 더합니다. 포워드 <code>PS_Main</code> 과 G-buffer <code>PS_GBuffer</code> 가 이 함수를 같이 쓰므로 두 경로가 같은 값을 만듭니다(<a href="deferred-gbuffer-study.html#shared">디퍼드 G-buffer 학습 3-2</a>). 시선 방향은 포워드 조명과 같은 식이고, <code>SafeNormalize</code> 는 카메라가 표면 위에 있을 때의 0 나눗셈을 막습니다.</p>
 
 <h3>5-2. 디졸브 함수 (<code>Dissolve.hlsli</code>)</h3>
 <pre><code>float DissolveNoise(float2 uv)   { return dissolveNoiseTexture.Sample(albedoSampler, uv * dissolveNoiseScale).r; }
@@ -282,14 +289,14 @@ float3 DissolveEdgeEmission(float noise)   // a &gt; 0 이고 w &gt; 0 일 때�
 <p>실제 파일은 같은 식을 <code>if</code> 블록과 반환문 하나로 씁니다. <code>uv</code> 는 VS 가 이미 재질의 <code>uvScale</code> 을 곱한 값이고, 샘플러는 재질의 <code>albedoSampler</code>(s0)입니다.</p>
 <table>
 <tr><th>PS</th><th>디졸브를 부르는 자리</th></tr>
-<tr><td><code>BasicPixelShader.hlsl</code> 의 <code>ShadeForward</code> (포워드·블렌드·unlit·바다 포워드)</td><td>알파 컷아웃 <code>clip</code> 바로 뒤에 <code>DissolveClip</code>. unlit 분기는 <code>HighlightAlbedo</code> + <code>HighlightEmission</code> + <code>DissolveEdgeEmission</code> 을 직접 더함</td></tr>
+<tr><td><code>BasicPixelShader.hlsl</code> 의 <code>ShadeForward</code> (포워드·블렌드·unlit·바다 포워드)</td><td>알파 컷아웃 <code>clip</code> 바로 뒤에 <code>DissolveClip</code>. unlit 분기는 <code>HighlightAlbedo</code> 결과에 <code>HighlightEmission</code> 과 <code>DissolveEdgeEmission</code> 을 직접 더함</td></tr>
 <tr><td><code>GBufferPixelShader.hlsl</code> 의 <code>PS_GBuffer</code> (디퍼드·바다 디퍼드)</td><td>같은 자리에 <code>DissolveClip</code>. 버린 픽셀은 깊이·G-buffer·속도를 모두 쓰지 않음</td></tr>
 <tr><td><code>ShadowAlphaPixelShader.hlsl</code> 의 <code>PS_ShadowAlpha</code></td><td>컷아웃 <code>clip</code> 뒤 <code>DissolveClip(DissolveNoise(input.uv))</code>. 색 출력 없음 (6장)</td></tr>
 </table>
 
 <h3>5-3. 변형 없이 분기 하나로 둔 비용</h3>
 <p>강조에는 분기가 없습니다. <code>lerp</code>, 정규화, 내적, <code>pow</code> 몇 개가 모든 메시 픽셀에서 돌고, 값이 0 이면 결과에 0 을 더합니다. 디졸브의 분기 <code>DissolveAmount() &gt; 0</code> 은 상수 버퍼 값이라 한 드로우의 모든 픽셀이 같은 쪽으로 갑니다. 이런 균일 분기는 웨이브 안에서 갈라지지 않아 분기 비용이 거의 없습니다.</p>
-<p>노이즈 샘플은 분기 밖에서 늘 합니다. <code>Sample</code> 은 밉을 고르려고 이웃 픽셀과의 UV 차이(암묵적 ddx·ddy)를 쓰는데, 이 값은 웨이브 안의 픽셀이 모두 같은 흐름을 탈 때만 정의됩니다. 클리어코트 텍스처를 분기 밖에서 샘플하는 것과 같은 이유입니다(<code>Dissolve.hlsli</code> 주석). 그래서 디졸브가 없는 모든 메시 픽셀도 256² 노이즈를 한 번 읽습니다. G-buffer·포워드 PS 는 <code>DissolveClip</code> 용과 <code>EvaluateMaterialSurface</code> 안의 경계 빛용으로 같은 좌표를 두 번 부르는데, 컴파일러가 하나로 합쳤는지는 확인하지 않았습니다.</p>
+<p>노이즈 샘플은 분기 밖에서 늘 합니다. <code>Sample</code> 은 밉을 고르려고 이웃 픽셀과의 UV 차이(암묵적 ddx·ddy)를 쓰는데, 이 값은 웨이브 안의 픽셀이 모두 같은 흐름을 탈 때만 정의됩니다. 클리어코트 텍스처를 분기 밖에서 샘플하는 것과 같은 이유입니다(<code>Dissolve.hlsli</code> 주석). 그래서 디졸브가 없는 모든 메시 픽셀도 256² 노이즈를 한 번 읽습니다. G-buffer·포워드 PS 는 <code>DissolveClip</code> 용과 <code>EvaluateMaterialSurface</code> 안의 경계 빛용으로 같은 좌표의 노이즈를 두 번 샘플하는데, 컴파일러가 하나로 합쳤는지는 확인하지 않았습니다.</p>
 <p>그림자 패스에서는 반대로 변형을 만들었습니다. 그림자 패스는 PS 가 아예 없는 경로라, 분기 하나를 넣으려면 모든 그림자 드로우에 PS 를 붙여야 하기 때문입니다(6장). 메인·G-buffer PS 에는 원래 컷아웃 <code>clip</code> 이 있었으므로 <code>clip</code> 하나를 더해도 셰이더의 성질(깊이를 PS 뒤에 확정하는지)은 바뀌지 않습니다(<a href="../plan/object-highlight-record.html#dissolve-shader">기록 7.3</a>).</p>
 </section>
 
@@ -311,10 +318,10 @@ if (alphaCutoff &gt; 0) clip(alpha − alphaCutoff);
 DissolveClip(DissolveNoise(uv));       // 메인 PS 와 같은 노이즈·문턱 → 몸과 그림자가 같은 무늬로 뚫림</code></pre>
 <p>깊이 바이어스·D32 포맷·렌더 타깃 0 개는 <code>Renderer::BuildPassDescs</code> 의 한 반복문이 네 패스(<code>Pass_Shadow</code>, <code>Pass_ShadowSkin</code>, <code>Pass_ShadowAlpha</code>, <code>Pass_ShadowAlphaSkin</code>)에 같이 넣으므로 변형끼리 그림자 모양이 어긋나지 않습니다.</p>
 
-<h3>6-3. 왜 셋이 셋이고, 왜 키 비트가 따로인가</h3>
+<h3>6-3. 왜 셋이 세 개이고, 왜 키 비트가 따로인가</h3>
 <p>PS 가 알베도 알파(t0), 노이즈(t20), <code>baseColor</code>·<code>alphaCutoff</code>·<code>uvScale</code>(b3)을 읽어야 하므로 재질 셋이 필요합니다. 셋 목록이 달라지면 D3D12 에서는 루트 시그니처가 달라집니다. <code>D3D12Device::GetOrCreateRootLayout</code> 이 루트 레이아웃을 셋 레이아웃 목록의 해시로 캐시하기 때문입니다. 알파 변형의 목록은 메인 패스와 같은 { 프레임, 오브젝트, 재질 } 이라 메인 패스의 루트 시그니처를 같이 쓰고, PS 없는 그림자 PSO 와는 다릅니다(<a href="binding-study.html#d3d12">바인딩 학습 5장</a>).</p>
-<p>그림자 루프 안에서 두 종류가 섞여 나오면 루트 시그니처가 바뀝니다. <code>D3D12CommandList::SetPipelineState</code> 는 루트가 바뀔 때 꽂힌 셋을 모두 다시 묶을 대상으로 표시하고, 드로우 직전의 <code>ApplyBindings</code> 는 현재 루트 레이아웃의 셋 수만큼만 돌기 때문에, PS 없는 변형으로 돌아갔을 때 셋 2 에 남은 재질 셋은 무시됩니다. 그래서 <code>DrawDepthView</code> 는 PSO 를 고른 뒤 재질 셋을 꽂고, 재질이 바뀔 때만 다시 꽂습니다(<code>DepthDrawState</code>).</p>
-<p>PSO 는 <code>Renderer::GetShadowPipelineFor</code> 의 키로 갈립니다. 이 키는 메인 패스 키와 다른 캐시(<code>m_shadowPipelines</code>)라 비트 뜻도 다릅니다. 메인 키(<code>GetPipelineFor</code>)의 비트 10 은 뒷면 컬링입니다.</p>
+<p>그림자 루프 안에서 두 종류가 섞여 나오면 루트 시그니처가 바뀝니다. <code>D3D12CommandList::SetPipelineState</code> 는 루트가 바뀔 때 꽂힌 셋을 모두 다시 묶을 대상으로 표시합니다. 드로우 직전의 <code>ApplyBindings</code> 는 현재 루트 레이아웃의 셋 수만큼만 돌기 때문에, PS 없는 변형으로 돌아갔을 때 셋 2 에 남은 재질 셋은 무시됩니다. 그래서 <code>DrawDepthView</code> 는 PSO 를 고른 뒤 재질 셋을 꽂고, 재질이 바뀔 때만 다시 꽂습니다(<code>DepthDrawState</code>).</p>
+<p>PSO 는 <code>Renderer::GetShadowPipelineFor</code> 의 키로 갈립니다. 이 키는 메인 패스 키와 다른 캐시(<code>m_shadowPipelines</code>)라 비트 뜻도 다릅니다. 예를 들어 메인 키(<code>GetPipelineFor</code>)의 비트 10 은 뒷면 컬링입니다.</p>
 <table>
 <tr><th>그림자 키 비트</th><th>뜻</th></tr>
 <tr><td>0~7</td><td>정점 형식 (스킨이면 <code>Pass_ShadowSkin</code>·<code>Pass_ShadowAlphaSkin</code>)</td></tr>
@@ -325,7 +332,7 @@ DissolveClip(DissolveNoise(uv));       // 메인 PS 와 같은 노이즈·문턱
 </table>
 
 <h3>6-4. 누구에게만 변형을 주는가</h3>
-<p>모든 그림자 드로우에 알파 PS 를 붙이면 코드는 단순해지지만, 그림자 뷰마다(CSM 캐스케이드 최대 넷, 스팟, 포인트 큐브 여섯 면) 모든 그림자 텍셀에서 PS 가 돌고 텍스처 둘을 읽습니다. PS 에 <code>clip</code> 이 있으면 깊이 쓰기를 PS 가 끝날 때까지 미뤄야 하므로 깊이 전용 패스의 빠른 경로도 잃습니다. 그래서 <code>shadowAlpha</code> 는 컷아웃 재질과 디졸브 중(amount &gt; 0)인 오브젝트에만 켜고, 나머지 불투명 재질과 amount = 0 인 Dissolve 는 PS 없는 경로에 남깁니다. 진행도가 0 에서 커지는 프레임에 PSO 가 바뀌고, 그 조합을 처음 쓰면 그때 PSO 를 만듭니다. 이 비용과 컷아웃이 많은 씬의 그림자 시간은 기록에서도 재지 않았습니다(<a href="../plan/object-highlight-record.html#todo">기록 6장</a>. Sponza 는 재질 26 개 중 3 개가 컷아웃).</p>
+<p>모든 그림자 드로우에 알파 PS 를 붙이면 코드는 단순해지지만, 그림자 뷰마다(CSM 캐스케이드 최대 넷, 스팟, 포인트 큐브 여섯 면) 모든 그림자 텍셀에서 PS 가 돌고 텍스처 둘을 읽습니다. PS 에 <code>clip</code> 이 있으면 깊이 쓰기를 PS 가 끝날 때까지 미뤄야 하므로 깊이 전용 패스의 빠른 경로도 잃습니다.</p><p>그래서 <code>shadowAlpha</code> 는 컷아웃 재질과 디졸브 중(amount &gt; 0)인 오브젝트에만 켜고, 나머지 불투명 재질과 amount = 0 인 Dissolve 는 PS 없는 경로에 남깁니다. 진행도가 0 에서 커지는 프레임에 PSO 가 바뀌고, 그 조합을 처음 쓰면 그때 PSO 를 만듭니다. 이 비용과 컷아웃이 많은 씬의 그림자 시간은 기록에서도 재지 않았습니다(<a href="../plan/object-highlight-record.html#todo">기록 6장</a>. Sponza 는 재질 26 개 중 3 개가 컷아웃).</p>
 
 <h3>6-5. 같이 고쳐진 것: 컷아웃 그림자</h3>
 <p>변형의 조건에 <code>alphaCutoff &gt; 0</code> 이 들어 있어서 디졸브와 상관없이 컷아웃 재질의 그림자도 잎 모양대로 뚫리게 되었습니다. 기능 추가가 기존 화면을 바꾼 유일한 곳이라 기록은 따로 쟀습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/object-highlight-record.html#dissolve-verify">기록 7.6</a>.</p>
@@ -342,17 +349,17 @@ DissolveClip(DissolveNoise(uv));       // 메인 PS 와 같은 노이즈·문턱
 <h2>7. 렌더러에 끼워 넣은 자리</h2>
 <table>
 <tr><th>항목</th><th>이 엔진에서</th><th>더 읽을 곳</th></tr>
-<tr><td>디퍼드</td><td>G-buffer PS 에서 색 섞기(gb0, F0 는 gb2), 발광 칸에 번쩍임·가장자리 빛·경계 빛. 라이팅 패스는 바뀐 것이 없음. 디퍼드 대 포워드 차이는 강조로 바뀐 픽셀 안에서 최대 18, 평균 1.08 로 기준끼리의 차이(최대 22) 안 <span class="tag ok">확인함 (2026-11-26)</span></td><td><a href="deferred-gbuffer-study.html#layout">디퍼드 G-buffer 학습 4장</a></td></tr>
+<tr><td>디퍼드</td><td>G-buffer PS 에서 색 섞기(gb0, F0 는 gb2), 발광 칸에 번쩍임·가장자리 빛·경계 빛. 라이팅 패스는 바뀐 것이 없음.<br>디퍼드 대 포워드 차이는 강조로 바뀐 픽셀 안에서 최대 18, 평균 1.08 로 기준끼리의 차이(최대 22) 안 <span class="tag ok">확인함 (2026-11-26)</span></td><td><a href="deferred-gbuffer-study.html#layout">디퍼드 G-buffer 학습 4장</a></td></tr>
 <tr><td>포워드·블렌드·unlit</td><td><code>ShadeForward</code>. unlit 은 조명이 없으므로 섞은 색 + 발광을 그대로 냄. 블렌드 재질도 <code>DissolveClip</code> 을 타지만 그림자는 원래 만들지 않음</td><td><a href="material-extensions-study.html#alpha">재질 확장 학습 5장</a></td></tr>
 <tr><td>바다</td><td>바다 PS 는 <code>BasicPixelShader.hlsl</code>·<code>GBufferPixelShader.hlsl</code> 을 include 해서 따로 고칠 것이 없음. 가장자리 빛은 픽셀에서 다시 구한 파도 노멀을 따름. 화면으로 확인하지 않음</td><td><a href="ocean-gerstner-study.html#shaders">Gerstner 바다 학습 6장</a></td></tr>
 <tr><td>스킨 메시</td><td>b1 은 같음. 그림자는 <code>Pass_ShadowAlphaSkin</code>. 기록의 DissolveHierarchy(마스터치프)에서 돎</td><td><a href="skinning-study.html#passes">스키닝 학습 6장</a></td></tr>
 <tr><td>그림자</td><td>강조는 그림자에 영향이 없음(색만 바꿈). 디졸브는 알파 테스트 변형 (6장)</td><td><a href="shadow-atlas-study.html#pass">그림자 아틀라스 학습 8장</a></td></tr>
-<tr><td>비 차폐 맵</td><td><code>occluderPipeline</code> 도 <code>GetShadowPipelineFor(…, item.shadowAlpha, true)</code>(그림자 키 비트 11)이고 <code>RenderRainOcclusionPass</code> 가 같은 <code>DrawDepthView</code> 를 부르므로, 알파 테스트 변형의 구멍이 차폐 맵에도 남아 비가 통과함. 컷아웃 쪽은 비 기록에서 잎 판 아래 바닥이 잎 무늬대로 젖는 것을 확인함 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#v-matrix">비 기록 9.1</a>. 디졸브 쪽은 같은 코드 경로이지만 화면으로 본 적이 없고, 강조·디졸브 기록에는 없음(비 작업이 뒤) <span class="tag chk">예상</span></td><td><a href="../plan/rain-record.html#occ-pass">비 기록 차폐 맵 패스</a></td></tr>
+<tr><td>비 차폐 맵</td><td><code>occluderPipeline</code> 도 <code>GetShadowPipelineFor(…, item.shadowAlpha, true)</code>(그림자 키 비트 11)이고 <code>RenderRainOcclusionPass</code> 가 같은 <code>DrawDepthView</code> 를 부르므로, 알파 테스트 변형의 구멍이 차폐 맵에도 남아 비가 통과함.<br>컷아웃 쪽은 비 기록에서 잎 판 아래 바닥이 잎 무늬대로 젖는 것을 확인함 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#v-matrix">비 기록 9.1</a>.<br>디졸브 쪽은 같은 코드 경로이지만 화면으로 본 적이 없고, 강조·디졸브 기록에는 없음(비 작업이 뒤) <span class="tag chk">예상</span></td><td><a href="../plan/rain-record.html#occ-pass">비 기록 차폐 맵 패스</a></td></tr>
 <tr><td>속도 버퍼</td><td>강조·디졸브는 위치를 바꾸지 않으므로 속도에 손대지 않음. <code>clip</code> 된 픽셀은 속도도 쓰지 않아 그 자리에는 뒤에 보이는 표면의 속도가 남음. 노이즈가 UV 에 붙어 있어 물체가 움직여도 무늬가 미끄러지지 않음</td><td><a href="velocity-buffer-study.html#sources">속도 버퍼 학습 4장</a></td></tr>
-<tr><td>TAA</td><td>따로 처리하지 않음. 사라지며 드러난 배경은 가려졌다 드러난 곳과 같아서 3×3 YCoCg 클리핑이 지난 색을 잘라 낼 것이고, 아주 밝은 번쩍임·경계 빛은 1/(1 + 밝기) 가중치 때문에 첫 프레임이 덜 밝게 들어올 수 있음. TAA 를 켜고 확인한 적은 없음 <span class="tag chk">예상</span></td><td><a href="taa-study.html#resolve">TAA 학습 5장</a></td></tr>
+<tr><td>TAA</td><td>따로 처리하지 않음.<br>사라지며 드러난 배경은 가려졌다 드러난 곳과 같아서 3×3 YCoCg 클리핑이 지난 색을 잘라 낼 것이고, 아주 밝은 번쩍임·경계 빛은 1/(1 + 밝기) 가중치 때문에 첫 프레임이 덜 밝게 들어올 수 있음.<br>TAA 를 켜고 확인한 적은 없음 <span class="tag chk">예상</span></td><td><a href="taa-study.html#resolve">TAA 학습 5장</a></td></tr>
 <tr><td>블룸</td><td>번쩍임·경계 빛은 HDR 발광이라 1 을 넘으면 블룸이 번짐 (경계 세기 기본 4) <span class="tag chk">예상</span></td><td><a href="post-process-study.html">후처리 학습</a></td></tr>
-<tr><td>디버그 뷰</td><td>G-buffer 경로는 디버그 뷰가 켜지면 발광을 0 으로 쓰고, <code>SurfaceDebugColor</code> 에는 발광을 보여 주는 뷰가 없음. 그래서 번쩍임·가장자리 빛·경계 빛은 뷰 0 에서만 보이고, 색 섞기는 알베도 뷰(1)에도, 디졸브 구멍은 모든 뷰에 보임</td><td><a href="frame-structure-study.html#debug">프레임 구조 학습 9장</a></td></tr>
-<tr><td>에디터·저장·패키지</td><td>컴포넌트는 Reflect 키가 곧 씬 파일 키(Highlight 7 개, Dissolve 4 개). 재질의 두 칸은 <code>DebugUI::DrawDissolveNoiseFields</code>(인스펙터 재질 칸과 Materials 탭 공용), <code>SceneSerializer</code> 는 기본값이 아닐 때만 키를 씀, <code>GameBuilder</code> 가 노이즈 파일을 선형으로 실음</td><td><a href="texture-pipeline-study.html#cache">텍스처 파이프라인 학습 6장</a></td></tr>
+<tr><td>디버그 뷰</td><td>G-buffer 경로는 디버그 뷰가 켜지면 발광을 0 으로 쓰고, <code>SurfaceDebugColor</code> 에는 발광을 보여 주는 뷰가 없음.<br>그래서 번쩍임·가장자리 빛·경계 빛은 뷰 0 에서만 보이고, 색 섞기는 알베도 뷰(1)에도, 디졸브 구멍은 모든 뷰에 보임</td><td><a href="frame-structure-study.html#debug">프레임 구조 학습 9장</a></td></tr>
+<tr><td>에디터·저장·패키지</td><td>컴포넌트는 Reflect 키가 곧 씬 파일 키(Highlight 7 개, Dissolve 4 개).<br>재질의 두 칸은 <code>DebugUI::DrawDissolveNoiseFields</code>(인스펙터 재질 칸과 Materials 탭 공용).<br><code>SceneSerializer</code> 는 기본값이 아닐 때만 키를 쓰고, <code>GameBuilder</code> 가 노이즈 파일을 선형으로 실음</td><td><a href="texture-pipeline-study.html#cache">텍스처 파이프라인 학습 6장</a></td></tr>
 </table>
 </section>
 
@@ -364,8 +371,8 @@ DissolveClip(DissolveNoise(uv));       // 메인 PS 와 같은 노이즈·문턱
 <tr><td><code>Scene/Dissolve.h</code>·<code>.cpp</code></td><td><code>Dissolve</code></td><td><code>amount</code>·<code>edgeWidth</code>·<code>edgeColor</code>·<code>edgeIntensity</code></td></tr>
 <tr><td><code>Scene/Material.h</code></td><td><code>Material::dissolveNoiseTexture</code>, <code>dissolveNoiseScale</code></td><td>재질별 노이즈 무늬와 배율</td></tr>
 <tr><td><code>Graphics/ShaderConstants.h</code></td><td><code>PerObjectConstants</code>, <code>MaterialConstants::dissolveNoiseScale</code>, <code>kSRVSlotDissolveNoise</code></td><td>b1 256 B 와 오프셋 <code>static_assert</code>, b3 오프셋 100, t20</td></tr>
-<tr><td><code>Graphics/Renderer.cpp</code></td><td><code>ResolveInherited&lt;T&gt;</code>, <code>Renderer::BuildDrawList</code>(<code>addObject</code>), <code>Renderer::UploadObjectConstants</code></td><td>계층 상속, 범위 자르기와 미리 곱하기, <code>shadowAlpha</code> 결정, b1 업로드</td></tr>
-<tr><td><code>Graphics/Renderer.cpp</code></td><td><code>Renderer::CreateLayouts</code>, <code>Renderer::BuildPassDescs</code>, <code>Renderer::GetShadowPipelineFor</code>, <code>Renderer::GetOrCreateGpuMaterial</code></td><td>b1 VS|PS, 재질 레이아웃의 t20, 그림자 네 패스의 바이어스, 키 비트 10, 노이즈 로드(<code>builtin:noise</code> 대체)</td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code></td><td><code>ResolveInherited&lt;T&gt;</code><br><code>Renderer::BuildDrawList</code>(<code>addObject</code>)<br><code>Renderer::UploadObjectConstants</code></td><td>계층 상속<br>범위 자르기와 미리 곱하기, <code>shadowAlpha</code> 결정<br>b1 업로드</td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code></td><td><code>Renderer::CreateLayouts</code><br><code>Renderer::BuildPassDescs</code><br><code>Renderer::GetShadowPipelineFor</code><br><code>Renderer::GetOrCreateGpuMaterial</code></td><td>b1 VS|PS, 재질 레이아웃의 t20<br>그림자 네 패스의 바이어스<br>키 비트 10<br>노이즈 로드(<code>builtin:noise</code> 대체)</td></tr>
 <tr><td><code>Graphics/Renderer.h</code></td><td><code>ObjectData</code>, <code>DrawItem::shadowAlpha</code>, <code>HierarchyFrame</code>, <code>Pass_ShadowAlpha</code>·<code>Pass_ShadowAlphaSkin</code></td><td>오브젝트별 네 칸, 그림자 변형 표시, 상속 포인터</td></tr>
 <tr><td><code>Graphics/RendererShadow.cpp</code></td><td><code>Renderer::RenderShadowPass</code>, <code>Renderer::DrawDepthView</code>, <code>DepthDrawState</code></td><td>알파 항목만 재질 셋을 꽂음 (그림자·비 차폐 공용 루프)</td></tr>
 <tr><td><code>Graphics/TextureLoader.cpp</code>, <code>Graphics/TextureCache.cpp</code></td><td><code>TextureLoader::CreateTileableNoise</code>, <code>builtin:noise</code></td><td>256², 격자 8 → 64, 4 옥타브, 순위 재매김, 선형, 밉</td></tr>
@@ -373,11 +380,11 @@ DissolveClip(DissolveNoise(uv));       // 메인 PS 와 같은 노이즈·문턱
 <tr><td><code>Shaders/MaterialSurface.hlsli</code></td><td><code>HighlightAlbedo</code>, <code>HighlightEmission</code>, <code>EvaluateMaterialSurface</code></td><td>F0 전 색 섞기, 발광에 더하기</td></tr>
 <tr><td><code>Shaders/Dissolve.hlsli</code></td><td><code>DissolveNoise</code>, <code>DissolveThreshold</code>, <code>DissolveClip</code>, <code>DissolveEdgeEmission</code></td><td>문턱 식과 경계 띠</td></tr>
 <tr><td><code>Shaders/BasicPixelShader.hlsl</code>, <code>Shaders/GBufferPixelShader.hlsl</code></td><td><code>ShadeForward</code>, <code>PS_GBuffer</code></td><td>컷아웃 뒤 <code>DissolveClip</code>, unlit 분기의 강조</td></tr>
-<tr><td><code>Shaders/ShadowAlpha.hlsli</code>, <code>ShadowAlphaVertexShader.hlsl</code>, <code>ShadowAlphaSkinVertexShader.hlsl</code>, <code>ShadowAlphaPixelShader.hlsl</code></td><td><code>VS_ShadowAlpha</code>, <code>VS_ShadowAlphaSkin</code>, <code>PS_ShadowAlpha</code></td><td>알파 테스트 그림자</td></tr>
+<tr><td><code>Shaders/ShadowAlpha.hlsli</code><br><code>ShadowAlphaVertexShader.hlsl</code><br><code>ShadowAlphaSkinVertexShader.hlsl</code><br><code>ShadowAlphaPixelShader.hlsl</code></td><td><code>VS_ShadowAlpha</code><br><code>VS_ShadowAlphaSkin</code><br><code>PS_ShadowAlpha</code></td><td>알파 테스트 그림자</td></tr>
 <tr><td><code>RHI/D3D12/D3D12Device.cpp</code></td><td><code>D3D12Device::CreateBuffer</code>, <code>UpdateBuffer</code>, <code>AllocateUpload</code>, <code>GetOrCreateRootLayout</code></td><td>256 올림, 링 조각, 셋 목록별 루트 시그니처</td></tr>
 <tr><td><code>RHI/D3D12/D3D12CommandList.cpp</code></td><td><code>D3D12CommandList::SetPipelineState</code>, <code>ApplyBindings</code></td><td>루트가 바뀌면 셋을 다시 묶음, 루트의 셋 수만큼만 바인딩</td></tr>
 <tr><td><code>Graphics/RendererRain.cpp</code></td><td><code>Renderer::RenderRainOcclusionPass</code></td><td>비 차폐 맵도 <code>DrawDepthView</code> 로 그려 알파 변형을 같이 씀</td></tr>
-<tr><td><code>Editor/DebugUI.cpp</code>, <code>Editor/Editor.cpp</code>, <code>Scene/SceneSerializer.cpp</code>, <code>Editor/GameBuilder.cpp</code></td><td><code>DebugUI::DrawDissolveNoiseFields</code>, 재질 저장·읽기, 패키지 텍스처 목록</td><td>재질 칸 편집·저장·패키지</td></tr>
+<tr><td><code>Editor/DebugUI.cpp</code>, <code>Editor/Editor.cpp</code><br><code>Scene/SceneSerializer.cpp</code><br><code>Editor/GameBuilder.cpp</code></td><td><code>DebugUI::DrawDissolveNoiseFields</code><br>재질 저장·읽기<br>패키지 텍스처 목록</td><td>재질 칸 편집·저장·패키지</td></tr>
 <tr><td><code>Projects/SherlockTestScenes/Scripts/Tests/</code></td><td><code>HitFlash</code>, <code>DissolveOut</code>, <code>make_highlight_test_scenes.py</code>, <code>make_dissolve_test_scenes.py</code></td><td>연출 예제와 테스트 씬 생성기</td></tr>
 </table>
 </section>
@@ -390,7 +397,7 @@ DissolveClip(DissolveNoise(uv));       // 메인 PS 와 같은 노이즈·문턱
 <h3>E2. 백엔드와 경로 <span class="tag ok">확인함 (2026-11-26)</span></h3>
 <p><code>Highlight.json</code> 은 D3D11 대 D3D12 가 3 픽셀(최대 1), <code>Dissolve.json</code> 은 0 픽셀이었습니다. 디퍼드 대 포워드는 <code>Dissolve.json</code> 이 최대 8, 8 초과 0 으로 기준 씬(<code>DamagedHelmet</code>, 최대 11)보다 작았습니다. b1 가시성을 바꾼 뒤 <code>--gpu-validation=1</code> 로 D3D12 GPU 기반 검증을 돌려 오류가 없었습니다.</p>
 <h3>E3. 계층 <span class="tag ok">확인함 (2026-11-26)</span></h3>
-<p><code>HighlightHierarchy.json</code>(마스터치프 루트에 빨강 + 가장자리, 01.Arms 에 0 값)은 <code>MasterChiefWalk.json</code> 과 10,924 픽셀이 달랐고 01.Arms 만 원래 색이었습니다. <code>DissolveHierarchy.json</code> 은 8,665 픽셀로, 노이즈 칸을 비운 재질 넷이 모두 사라졌습니다. 3-1 표의 "자식 Highlight 를 끄면 물려받음"은 확인하지 않았습니다. Inspector 에서 01.Arms 의 Highlight 를 끄면 팔도 빨개질 것입니다 <span class="tag chk">예상</span>.</p>
+<p><code>HighlightHierarchy.json</code>(마스터치프 루트에 빨강 + 가장자리, 01.Arms 에 0 값)은 <code>MasterChiefWalk.json</code> 과 10,924 픽셀이 달랐고 01.Arms 만 원래 색이었습니다. <code>DissolveHierarchy.json</code> 은 <code>MasterChiefWalk.json</code> 과 8,665 픽셀이 달랐고, 노이즈 칸을 비운 재질 넷이 모두 사라졌습니다. 3-1 표의 "자식 Highlight 를 끄면 물려받음"은 확인하지 않았습니다. Inspector 에서 01.Arms 의 Highlight 를 끄면 팔도 빨개질 것입니다 <span class="tag chk">예상</span>.</p>
 <h3>E4. 그림자 구멍 <span class="tag ok">확인함 (2026-11-26)</span></h3>
 <p><code>Dissolve.json</code> 을 <code>--debug-view=4</code>(그림자 계수)로 찍으면 바닥 그림자가 헬멧과 같은 무늬로 뚫립니다. <code>DissolveGone</code> 대 <code>DissolveNoHelmet</code> 은 조명 화면과 그림자 뷰 모두 0 픽셀이었습니다. 6-5 표가 컷아웃 쪽 결과입니다.</p>
 <h3>E5. 노이즈 분포 <span class="tag chk">계산값</span></h3>
@@ -402,7 +409,7 @@ DissolveClip(DissolveNoise(uv));       // 메인 PS 와 같은 노이즈·문턱
 <h3>E8. 비와 디졸브 <span class="tag chk">예상</span></h3>
 <p><code>Rain.json</code> 의 상자 지붕(<code>RainTest/Roof</code>)에 Dissolve 를 붙여 <code>amount</code> 0.5 로 두고 디버그 뷰 18(R = 비를 맞음)로 봅니다. 차폐 맵에도 노이즈 구멍이 나므로 지붕 아래 바닥에 같은 무늬로 젖은 점이 생길 것입니다. 지붕 상자가 컷아웃이 아니라도 디졸브 중이면 알파 변형으로 가기 때문입니다.</p>
 <h3>E9. 가장자리 지수 <span class="tag chk">예상</span></h3>
-<p><code>Highlight.json</code> 에서 가장자리 빛을 켠 오브젝트의 <code>rimPower</code> 를 1, 3, 8 로 바꿉니다. 그림 1 대로 1 이면 원판의 4 분의 1 이 반 이상 밝고, 8 이면 실루엣 한두 픽셀만 남을 것입니다. 노말맵이 강한 재질(<code>F_ClearcoatNormal</code>)에서도 테두리가 매끈하면 2-4 의 기하 노멀 선택이 맞게 동작한 것입니다.</p>
+<p><code>Highlight.json</code> 에서 가장자리 빛을 켠 오브젝트의 <code>rimPower</code> 를 1, 3, 8 로 바꿉니다. 그림 1 대로 1 이면 원판 면적의 4 분의 1 에서 세기가 0.5 를 넘고, 8 이면 실루엣 한두 픽셀만 남을 것입니다. 노말맵이 강한 재질(<code>F_ClearcoatNormal</code>)에서도 테두리가 매끈하면 2-4 의 기하 노멀 선택이 맞게 동작한 것입니다.</p>
 </section>
 
 <section id="pitfalls">
@@ -411,7 +418,7 @@ DissolveClip(DissolveNoise(uv));       // 메인 PS 와 같은 노이즈·문턱
 <tr><th>증상</th><th>원인</th><th>이 엔진에서</th></tr>
 <tr><td>디졸브 무늬가 메시 경계에서 끊김</td><td>노이즈 좌표가 메시 UV</td><td>UV 섬 경계·UV 없는 메시·UV 가 겹친 모델은 무늬가 이상함. 오브젝트 공간(트라이플래너) 방식은 하지 않음</td></tr>
 <tr><td>노이즈가 반복되지 않고 늘어짐</td><td><code>DissolveNoise</code> 가 재질의 <code>albedoSampler</code> 를 씀</td><td>재질 샘플러가 Clamp 프리셋이면 노이즈도 타일링되지 않음</td></tr>
-<tr><td>먼 물체는 시작이 늦고 가운데서 빨리 사라짐</td><td>밉이 노이즈를 평균해 값이 가운데로 모임</td><td>256² 에서 밉 3(32²)까지는 거의 같고, 밉 4(16²)에서 a = 0.1 의 면적이 5.7 → 1.6 %, 밉 5(8²)에서 a = 0.25 가 4.7 % (상자 필터 근사) <span class="tag chk">계산값</span></td></tr>
+<tr><td>먼 물체는 시작이 늦고 가운데서 빨리 사라짐</td><td>밉이 노이즈를 평균해 값이 가운데로 모임</td><td>256² 에서 밉 3(32²)까지는 거의 같음.<br>밉 4(16²)에서는 a = 0.1 의 면적이 5.7 → 1.6 %, 밉 5(8²)에서는 a = 0.25 가 4.7 % (상자 필터 근사) <span class="tag chk">계산값</span></td></tr>
 <tr><td>진행도와 사라진 면적이 조금 다름</td><td>문턱이 a(1 + w) − w</td><td>차이는 w 미만 (2-5)</td></tr>
 <tr><td>화면에서 경계 띠 두께가 들쭉날쭉</td><td><code>edgeWidth</code> 는 노이즈 값 단위</td><td>화면 두께는 노이즈 기울기와 UV 밀도, <code>dissolveNoiseScale</code> 에 따라 달라짐</td></tr>
 <tr><td>자식의 강조가 부모 값과 섞이지 않음</td><td>컴포넌트 포인터 하나를 고르는 상속</td><td>필드 단위 병합 없음 (3-1)</td></tr>
@@ -450,7 +457,7 @@ DissolveClip(DissolveNoise(uv));       // 메인 PS 와 같은 노이즈·문턱
 <li>Chris Wyman, Morgan McGuire, "Hashed Alpha Testing" (I3D 2017) — 알파 테스트·디더 투명의 깜빡임과 대안. 1-3</li>
 <li>Brian Karis, "High Quality Temporal Supersampling" (SIGGRAPH 2014 코스) — 1/(1 + 밝기) 가중치와 이웃 클리핑. 7장</li>
 <li>Akenine-Möller 외, <i>Real-Time Rendering</i> 4판의 알파 테스트·early-Z 절 — 5-3, 6-4</li>
-<li>우리 문서: <a href="../plan/object-highlight-record.html">오브젝트별 강조·디졸브 구현 기록</a>(검증 숫자), <a href="../overview/rendering-analysis.html#c10-6">rendering-analysis 10.6</a>, <a href="../overview/rendering-analysis.html#c14-5">14.5</a>, <a href="binding-study.html">바인딩 학습</a>, <a href="rhi-pso-study.html">RHI·PSO 학습</a>, <a href="shadow-map-study.html">그림자 맵 학습</a>, <a href="deferred-gbuffer-study.html">디퍼드 G-buffer 학습</a>, <a href="pbr-study.html">PBR 학습</a>, <a href="material-extensions-study.html">재질 확장 학습</a>, <a href="velocity-buffer-study.html">속도 버퍼 학습</a>, <a href="taa-study.html">TAA 학습</a></li>
+<li>우리 문서:<br><a href="../plan/object-highlight-record.html">오브젝트별 강조·디졸브 구현 기록</a>(검증 숫자), <a href="../overview/rendering-analysis.html#c10-6">rendering-analysis 10.6</a>, <a href="../overview/rendering-analysis.html#c14-5">14.5</a><br><a href="binding-study.html">바인딩 학습</a>, <a href="rhi-pso-study.html">RHI·PSO 학습</a>, <a href="shadow-map-study.html">그림자 맵 학습</a>, <a href="deferred-gbuffer-study.html">디퍼드 G-buffer 학습</a><br><a href="pbr-study.html">PBR 학습</a>, <a href="material-extensions-study.html">재질 확장 학습</a>, <a href="velocity-buffer-study.html">속도 버퍼 학습</a>, <a href="taa-study.html">TAA 학습</a></li>
 </ul>
 </section>
 </main>

@@ -53,11 +53,10 @@ void Renderer::CollectEmitter(const GameObject& object, const XMMATRIX& world)
 	}
 }
 
-void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
+// 효과 시간 dt (파티클·궤적·낙뢰가 같이 씀). 낙뢰가 조명보다 먼저 시간을 진행해야 해서 UpdateParticleEmitters 안에서
+// Render 맨 앞(조명 준비 전)으로 옮김 — 계산은 그대로라 값이 같음 (docs/plan/lightning-plan.html 4.3).
+void Renderer::ComputeEffectDt(float totalTime)
 {
-	//m_activeEmitterKeys->이번 프레임에 실제로 시뮬레이션 할 Emitter들의 키 목록
-	m_activeEmitterKeys.clear();
-
 	//이번 프레임 시뮬레이션 시간.
 	float dt = 0.0f;
 	//고정 된 값이 매 프레임 dt가 됨. 0.015를 주면 실제 시간과 관계없이 매 프레임 0.015씩 진행
@@ -80,6 +79,15 @@ void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
 	m_lastParticleTime = totalTime;
 	//검 궤적(UpdateTrails)도 같은 dt 를 씀. 거기서 m_lastParticleTime 으로 다시 구하면 0 이 되므로 여기서 남겨 둠
 	m_effectDt = dt;
+}
+
+void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
+{
+	//m_activeEmitterKeys->이번 프레임에 실제로 시뮬레이션 할 Emitter들의 키 목록
+	m_activeEmitterKeys.clear();
+
+	// 이번 프레임 시뮬레이션 시간: Render 앞의 ComputeEffectDt 가 구해 둔 값 (궤적·낙뢰와 같은 dt)
+	const float dt = m_effectDt;
 
 	//FrameEmitter는 입자를 나타내는 것이 아님
 	//ParticleEmitter 컴포넌트 하나.

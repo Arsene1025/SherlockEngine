@@ -347,7 +347,7 @@ particleAliveOut[slot] = index;</code></pre>
 <tr><th>무엇</th><th>위치</th><th>하는 일</th></tr>
 <tr><td>컴포넌트</td><td><code>Scene/ParticleEmitter.h/.cpp</code> <code>ParticleEmitter</code>, <code>Reflect</code></td><td>설정 값, 저장 키, 인스펙터 항목</td></tr>
 <tr><td>이미터 수집</td><td><code>Graphics/Renderer.cpp</code> <code>BuildDrawList</code> → <code>Graphics/RendererParticles.cpp</code> <code>CollectEmitter</code></td><td>키·위치·방향을 <code>m_frameEmitters</code>에</td></tr>
-<tr><td>CPU 준비</td><td><code>RendererParticles.cpp</code> <code>UpdateParticleEmitters</code>, <code>DestroyGpuEmitter</code></td><td>dt, 버퍼·셋 생성과 해제, 생성 수, b8·b9·b10 업로드</td></tr>
+<tr><td>CPU 준비</td><td><code>RendererParticles.cpp</code> <code>UpdateParticleEmitters</code>, <code>DestroyGpuEmitter</code></td><td>dt(2026-12-07 부터 <code>Render</code> 앞쪽 <code>ComputeEffectDt</code> 가 구한 <code>m_effectDt</code> 를 씀), 버퍼·셋 생성과 해제, 생성 수, b8·b9·b10 업로드</td></tr>
 <tr><td>시뮬레이션 기록</td><td><code>RendererParticles.cpp</code> <code>SimulateParticles</code></td><td>Reset → Sim(간접) → Args → Emit, 배리어</td></tr>
 <tr><td>정렬 기록</td><td><code>RendererParticles.cpp</code> <code>SortParticles</code>, <code>EnsureParticleSortSteps</code></td><td>준비 1 + 단계 m(m+1)/2, (k, j) 상수 버퍼</td></tr>
 <tr><td>그리기 기록</td><td><code>RendererParticles.cpp</code> <code>DrawParticles</code>, <code>GetParticlePipeline</code></td><td>알파 먼저, <code>DrawInstancedIndirect</code></td></tr>

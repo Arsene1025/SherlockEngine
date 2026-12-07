@@ -112,6 +112,9 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	// 검 궤적 (docs/plan/sword-trail-plan.html, Shaders/Trail.hlsli). 정점 버퍼 없이 SV_VertexID 로 단면 배열(t21)을 읽어 띠를 만듦
 	{ L"TrailVertexShader.hlsl", "VS_Trail", ShaderStage::Vertex, "TrailVS" },
 	{ L"TrailPixelShader.hlsl", "PS_Trail", ShaderStage::Pixel, "TrailPS" },
+	// 낙뢰 (docs/plan/lightning-plan.html, Shaders/Lightning.hlsli). 정점 버퍼 없이 SV_VertexID 로 점 배열(t21)을 읽어 카메라를 향하는 띠를 만듦
+	{ L"LightningVertexShader.hlsl", "VS_Lightning", ShaderStage::Vertex, "LightningVS" },
+	{ L"LightningPixelShader.hlsl", "PS_Lightning", ShaderStage::Pixel, "LightningPS" },
 };
 
 struct Renderer::PassInfo
@@ -161,6 +164,8 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
 	{ "GBufferLodFade", Shader_BasicLodFadeVS, Shader_GBufferLodFadePS, { Layout_Frame, Layout_Object, Layout_Material }, 3 },
 	// 검 궤적: 셋 번호가 파티클·비 패스와 같음 (kSetParticle = 궤적 셋, kSetParticleDepth = 이 뷰의 깊이)
 	{ "Trail", Shader_TrailVS, Shader_TrailPS, { Layout_Frame, Layout_Trail, Layout_ParticleDepth }, 3 },
+	// 낙뢰: 셋 1 은 궤적과 같은 모양 (b8 + t21) 이라 Layout_Trail 을 그대로 씀. 셋 2 = 이 뷰의 깊이 (t23, PS 가 직접 비교)
+	{ "Lightning", Shader_LightningVS, Shader_LightningPS, { Layout_Frame, Layout_Trail, Layout_ParticleDepth }, 3 },
 };
 
 struct Renderer::ComputePassInfo
@@ -235,6 +240,7 @@ namespace
 		{ "Outline", sizeof(OutlineConstants) },
 		{ "InstanceCull", sizeof(InstanceCullConstants) },
 		{ "Trail", sizeof(TrailConstants) },
+		{ "Lightning", sizeof(LightningConstants) },
 	};
 
 	// 레지스터 문자. 텍스처와 구조체 버퍼는 같은 t# 공간을 씀.
@@ -343,11 +349,9 @@ bool Renderer::Initialize(RHI::Device* device)
 		.debugName = "Set_UICommon",
 	});
 
-	m_rainSet = m_device->CreateResourceSet(ResourceSetDesc{
-		.layout = m_layouts[Layout_Rain],
-		.bindings = { { .buffer = m_rainCB } },   // b8
-		.debugName = "Set_Rain",
-	});
+	m_rainSetTexture = m_textures.GetWhite();   // 플립북을 쓰면 PrepareRain 이 다시 만듦 (UpdateRainSet)
+	m_rainSetGeneration = m_textures.GetGeneration();
+	m_rainSet = CreateRainSet(m_rainSetTexture);
 
 	m_outlineSet = m_device->CreateResourceSet(ResourceSetDesc{
 		.layout = m_layouts[Layout_Outline],
@@ -601,11 +605,13 @@ bool Renderer::CreateLayouts()
 	uiTextureLayout.debugName = "Layout_UITexture";
 	uiTextureLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotUITexture);   // t0
 
-	// 비 셋 (빗줄기·튐 패스의 셋 1): b8 RainConstants. 프레임 셋(b0, t24)·파티클 깊이 셋(t23)과 같이 묶임.
+	// 비 셋 (빗줄기·튐 패스의 셋 1): b8 RainConstants, t0 튐 플립북 (Rain::splashMode = 1·2 일 때만 읽음), s0 선형 Clamp. 프레임 셋(b0, t24)·파티클 깊이 셋(t23)과 같이 묶임.
 	BindingLayoutDesc& rainLayout = m_layoutDescs[Layout_Rain];
 	rainLayout = BindingLayoutDesc{};
 	rainLayout.debugName = "Layout_Rain";
 	rainLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kCBSlotRain);   // b8
+	rainLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotRainSplash);                     // t0 튐 플립북
+	rainLayout.Add(BindingType::Sampler, ShaderStageMask_Pixel, kSamplerSlotRainSplash);                        // s0
 
 	// 외곽선 셋 (외곽선 패스의 셋 2): b4 OutlineConstants. VS 가 두께·출력 크기, PS 가 색을 읽음.
 	BindingLayoutDesc& outlineLayout = m_layoutDescs[Layout_Outline];
@@ -734,6 +740,23 @@ void Renderer::BuildPassDescs()
 			}
 			rain.bindingLayoutCount = fixed.bindingLayoutCount;
 		}
+		// 낙뢰: 궤적과 같은 블렌드 (PS 가 알파 0 → 가산) 이지만 후처리 단계(TAA·모션 블러·블러 뒤, 블룸 앞)에 깊이 없이 그림.
+		// 가림은 PS 가 t23 을 읽어 직접 비교 (docs/plan/lightning-plan.html 4.5).
+		{
+			PipelineStateDesc& lightning = m_passDesc[Pass_Lightning];
+			const PipelineStateDesc fixed = lightning;
+			lightning = particle;
+			lightning.vs = fixed.vs;
+			lightning.ps = fixed.ps;
+			for (uint32_t i = 0; i < kMaxBindingSets; ++i)
+			{
+				lightning.bindingLayouts[i] = fixed.bindingLayouts[i];
+			}
+			lightning.bindingLayoutCount = fixed.bindingLayoutCount;
+			lightning.depthStencil.depthEnable = false;
+			lightning.depthStencil.depthWrite = false;
+			lightning.dsvFormat = Format::Unknown;
+		}
 	}
 
 	// 톤 패스와 블러·블룸: 풀스크린 삼각형, 깊이 없음 (dsvFormat 이 Unknown 이어야 깊이 없는 패스에 쓸 수 있음).
@@ -830,6 +853,7 @@ void Renderer::BuildPassDescs()
 	m_debugLinePipeline = PipelineHandle{};
 	m_particlePipeline = PipelineHandle{};
 	m_trailPipeline = PipelineHandle{};
+	m_lightningPipeline = PipelineHandle{};
 	m_rainPipeline = PipelineHandle{};
 	m_rainSplashPipeline = PipelineHandle{};
 	for (auto& bySkin : m_outlinePipelines)
@@ -1373,6 +1397,7 @@ void Renderer::Shutdown()
 	m_device->DestroyResourceSet(m_objectSet);
 	DestroyGpuEmitters();
 	DestroyTrails();   // 궤적 버퍼·셋 (RendererTrails.cpp)
+	DestroyLightning();   // 낙뢰 버퍼·셋 (RendererLightning.cpp)
 	DestroyGpuClusterResources();
 	m_device->DestroyResourceSet(m_blurWeightsSet);
 	m_device->DestroyResourceSet(m_outlineSet);
@@ -1448,6 +1473,7 @@ void Renderer::ResetTemporalHistory()
 	m_oceanHasPrev = false;   // 바다: 다음 프레임은 지난 위상 = 이번 위상 (속도 0)
 	m_rainSnapWetness = true; // 비: 씬 불러오기·재생 시작/정지 직후는 젖음을 바로 목표값으로 (천천히 젖어 가는 연출은 같은 씬 안에서만)
 	ClearTrailHistory();      // 검 궤적: 정지 자리와 재생 자리 (또는 다른 씬) 사이에 띠가 그어지지 않게 기록을 비움
+	ClearLightningHistory();  // 낙뢰: 진행 중 낙뢰를 끊고 첫 낙뢰 대기(firstDelay)부터 다시 — 재생할 때마다 같은 시각에 침
 }
 
 void Renderer::InvalidateScene(const Scene& scene, bool releaseTextures)
@@ -1525,6 +1551,13 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	// 방향광을 앞으로 모음 (안정 정렬 — 같은 종류끼리는 씬 순서). 클러스터드 경로가 "앞쪽 directionalCount 개만 전부 돌기"
 	// 를 하려고. CPU 구간 (Profiler 패널): Prepare = 조명·그림자 뷰·클러스터·환경·상수 준비, BuildDrawList, 패스의 드로우 제출
 	Profiler::BeginCpu("Prepare");
+	// 효과 시간 (파티클·궤적·낙뢰가 같이 씀). 낙뢰의 임시 점광원과 전역 번쩍임이 조명·b0 에 들어가야 하므로 조명보다 먼저 정함 —
+	// 번개는 지난 프레임에 모은 목록(값 복사본)으로 시간을 진행하고, 이번 프레임 목록은 BuildDrawList 뒤 UpdateLightning 이 맞춤.
+	ComputeEffectDt(totalTime);
+	{
+		ProfileScope cpuScope("AdvanceLightning");
+		AdvanceLightning(camera);
+	}
 	BuildGpuLights(scene);
 
 	// ---- 3a: 조명 경계 구 → 메인 카메라 절두체 컬링 → 그림자 후보 점수 순서 ----
@@ -1615,6 +1648,10 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	{
 		ProfileScope cpuScope("UpdateTrails");
 		UpdateTrails();                          // 검 궤적: 위에서 구한 효과 시간으로 단면을 기록·보간해 올림 (프레임에 한 번)
+	}
+	{
+		ProfileScope cpuScope("UpdateLightning");
+		UpdateLightning();                       // 낙뢰: 모은 목록에 상태를 맞추고 점·b8 을 올림 (시간은 프레임 앞 AdvanceLightning 이 진행함)
 	}
 	UploadOceanConstants(totalTime);             // b9: BuildDrawList 가 모은 바다의 파도·위상 (없으면 파도 0 개). 그림자 패스를 포함한 모든 드로우 전
 	UploadInstanceData();                        // t21: 오브젝트 행렬 (인스턴싱 3단계). 오브젝트 셋을 다시 만들 수 있으므로 드로우 전
@@ -1777,6 +1814,9 @@ void Renderer::BuildGpuLights(const Scene& scene)
 			m_gpuLights.push_back(gpu);
 		}
 	}
+	// 낙뢰 임시 점광원 (AdvanceLightning, 2단계): 씬 조명 뒤에 덧붙임. 그림자 없음 → m_lightSceneIndex 에는 넣지 않음 (그 표를 쓰는
+	// 그림자 점수는 castShadows 0 을 건너뛰고, 컬링 고정 조회는 표 길이까지만 돎). 씬 데이터는 바꾸지 않음.
+	m_gpuLights.insert(m_gpuLights.end(), m_lightningLights.begin(), m_lightningLights.end());
 }
 
 bool Renderer::UploadLights(const Scene& scene)
@@ -1818,6 +1858,13 @@ bool Renderer::UploadLights(const Scene& scene)
 
 	LightConstants constants = {};
 	constants.ambientColor = scene.ambientColor;
+	// 낙뢰 전역 번쩍임 (2단계): 환경이 없는 씬의 앰비언트에도 같은 배율 (환경이 있으면 IBL 세기 쪽 — UploadPerFrameConstants)
+	if (m_lightningFlashAmbient != 1.0f)
+	{
+		constants.ambientColor.x *= m_lightningFlashAmbient;
+		constants.ambientColor.y *= m_lightningFlashAmbient;
+		constants.ambientColor.z *= m_lightningFlashAmbient;
+	}
 	constants.lightCount = uploaded;
 	// BuildGpuLights 가 방향광을 앞으로 모았으므로 앞에서부터 방향광인 동안 셈.
 	uint32_t directionalCount = 0;
@@ -1964,6 +2011,7 @@ void Renderer::RebuildDrawList(const Scene& scene)
 
 	m_frameEmitters.clear();
 	m_frameTrails.clear();
+	m_frameLightning.clear();
 	m_frameOcean.active = false;
 	// 반환: 그리기 목록 캐시의 칸 번호 (기록하지 않으면 −1). parentNode = 부모 칸 번호.
 	const auto addObject = [&](const GameObject& object, const XMMATRIX& world, const Highlight* highlight, const Dissolve* dissolve, int32_t parentNode) -> int32_t
@@ -1985,6 +2033,7 @@ void Renderer::RebuildDrawList(const Scene& scene)
 		}
 		CollectEmitter(object, world);   // 메시가 없는 오브젝트도 이미터일 수 있으므로 아래 return 보다 먼저
 		CollectTrail(object, world);     // 궤적도 같음 (상태를 바꾸지 않음)
+		CollectLightning(object, world); // 낙뢰도 같음
 		const Mesh* mesh = object.GetMesh();
 		if (mesh == nullptr || !mesh->IsValid()) return nodeIndex;
 		const GpuMesh* gpuMesh = GetOrCreateGpuMesh(*mesh);
@@ -2988,8 +3037,9 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	perFrame.shadowParams = XMFLOAT4(1.0f / kShadowAtlasSize, m_shadowSettings.bias, m_shadowSettings.strength, m_shadowEnabledThisFrame ? 1.0f : 0.0f);
 	perFrame.debugParams = XMFLOAT4(static_cast<float>(m_settings.debugView), m_settings.debugDepthRange, 0.0f, 0.0f);
 	// ResolveEnvironment 가 이번 프레임에 정한 환경 (Render 맨 앞에서 불림)
-	perFrame.environmentParams = XMFLOAT4(m_environment.iblIntensity, static_cast<float>(m_environment.specularMips), m_environment.irradianceLod, m_environment.hasEnvironment ? 1.0f : 0.0f);
-	perFrame.outputParams = XMFLOAT4(m_environment.exposure, m_environment.toneMapping ? 1.0f : 0.0f, m_environment.hasBrdfLut ? 1.0f : 0.0f, 0.0f);
+	// 낙뢰 전역 번쩍임 (2단계, AdvanceLightning): IBL 세기 × (1 + flashAmbient × f), w 칸 = 하늘 배율에서 1 을 뺀 값 (PS_Sky 가 1 + w 를 곱함). 없으면 1·0.
+	perFrame.environmentParams = XMFLOAT4(m_environment.iblIntensity * m_lightningFlashAmbient, static_cast<float>(m_environment.specularMips), m_environment.irradianceLod, m_environment.hasEnvironment ? 1.0f : 0.0f);
+	perFrame.outputParams = XMFLOAT4(m_environment.exposure, m_environment.toneMapping ? 1.0f : 0.0f, m_environment.hasBrdfLut ? 1.0f : 0.0f, m_lightningFlashSky);
 	perFrame.shadowExtra = XMFLOAT4(m_shadowSettings.normalOffset, 0.0f, 0.0f, 0.0f);
 	perFrame.iblTint = XMFLOAT4(m_environment.iblTint.x, m_environment.iblTint.y, m_environment.iblTint.z, 0.0f);
 	// 디퍼드: 깊이 → 월드 위치 복원용 viewProj⁻¹, 픽셀 → UV 용 타깃 크기.

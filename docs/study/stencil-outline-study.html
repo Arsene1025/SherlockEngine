@@ -41,17 +41,23 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <main>
 <header>
   <h1>스텐실과 선택 외곽선 공부 문서</h1>
-  <p>스텐실 버퍼로 "고른 오브젝트의 테두리만" 칠하는 방법을 다룹니다. 스텐실 테스트가 무엇을 비교하고 무엇을 쓰는지, 그 설정이 PSO 와 동적 상태로 어떻게 나뉘는지, D3D11·D3D12 가 참조값을 다르게 받는 점을 우리 RHI 가 어떻게 맞췄는지, 에디터 선택 외곽선이 프레임 어디서 어떻게 그려지는지를 차례로 봅니다.</p>
+  <p>스텐실 버퍼로 "고른 오브젝트의 테두리만" 칠하는 방법을 다룹니다. 다음을 차례로 봅니다.</p>
+  <ul>
+    <li>스텐실 테스트가 무엇을 비교하고 무엇을 쓰는지</li>
+    <li>그 설정이 PSO 와 동적 상태로 어떻게 나뉘는지</li>
+    <li>D3D11·D3D12 가 참조값을 다르게 받는 점을 우리 RHI 가 어떻게 맞췄는지</li>
+    <li>에디터 선택 외곽선이 프레임 어디서 어떻게 그려지는지</li>
+  </ul>
   <p>2026-12-01 · <a href="../plan/rhi-features-plan.html#s2">RHI 기능 추가 계획 2단계</a>를 구현한 뒤 쓴 문서입니다.</p>
   <p class="foot">기준: 커밋 385a4ad + 작업 트리(2026-12-01, 1·2단계 구현). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다.</p>
-  <div class="box"><b>이 문서를 읽는 법.</b> 1장은 스텐실 테스트 자체, 2장은 그 설정이 어디에 들어가는지, 3장은 우리 RHI 의 타입과 참조값 규칙입니다. 4~6장이 외곽선 기법과 엔진 안의 자리, 7장이 실제 결과, 8장이 한계입니다.</div>
-  <div class="box warn"><b>확인한 범위.</b> D3D11·D3D12 두 백엔드, 디퍼드 경로, sRGB 출력(에디터 기본값)에서 확인했습니다. <code>srgbOutput</code> 을 끈 경우와 포워드 재질(<code>F_*</code>)을 고른 경우는 따로 찍지 않았습니다. 외곽선 패스는 톤 패스 뒤라 두 경우 모두 같은 코드를 지나지만, PSO 의 RTV 포맷이 달라지는 경로(<code>srgbOutput</code> 끔)는 실행으로 확인하지 않았습니다.</div>
+  <div class="box"><b>이 문서를 읽는 법.</b> 1장은 스텐실 테스트 자체, 2장은 그 설정이 어디에 들어가는지, 3장은 우리 RHI 의 타입과 참조값 규칙입니다. 4~6장이 외곽선 기법과 엔진 안의 자리, 7장이 실제 결과, 8장이 한계, 9장이 공부할 개념과 참고 문서입니다.</div>
+  <div class="box warn"><b>확인한 범위.</b> D3D11·D3D12 두 백엔드, 디퍼드 경로, sRGB 출력(에디터 기본값)에서 확인했습니다.<br><code>srgbOutput</code> 을 끈 경우와 포워드 재질(<code>F_*</code>)을 고른 경우는 스크린샷을 따로 찍지 않았습니다. 외곽선 패스는 톤 패스 뒤라 두 경우 모두 같은 코드를 지나지만, <code>srgbOutput</code> 을 꺼서 PSO 의 RTV 포맷이 달라지는 경로는 실행으로도 확인하지 않았습니다.</div>
 </header>
 <nav><a href="#stencil">1. 스텐실 테스트</a><a href="#where">2. 설정이 있는 자리</a><a href="#rhi">3. 우리 RHI</a><a href="#technique">4. 두 번 그리기</a><a href="#extrude">5. 부풀리기</a><a href="#frame">6. 프레임 안의 자리</a><a href="#lab">7. 결과</a><a href="#limits">8. 한계와 함정</a><a href="#study">9. 공부할 개념</a></nav>
 
 <section id="stencil">
 <h2>1. 스텐실 테스트</h2>
-<p>메인 뷰의 깊이 텍스처는 <code>D24_UNORM_S8_UINT</code> 입니다. 픽셀마다 32 비트이고, 그중 24 비트가 깊이, 8 비트가 <b>스텐실</b>입니다. 스텐실 값은 0~255 의 정수이고 셰이더가 직접 읽거나 쓰지 않습니다. 출력 병합(OM) 단계가 픽셀마다 정해진 비교를 하고, 그 결과에 따라 값을 바꿉니다.</p>
+<p>메인 뷰의 깊이 텍스처는 <code>D24_UNORM_S8_UINT</code> 입니다. 픽셀마다 32 비트이고, 그중 24 비트가 깊이, 8 비트가 <b>스텐실</b>입니다. 스텐실 값은 0~255 의 정수입니다. 셰이더는 이 값을 직접 읽거나 쓰지 않습니다. 출력 병합(OM) 단계가 픽셀마다 정해진 비교를 하고, 그 결과에 따라 값을 바꿉니다.</p>
 <p>비교식은 다음과 같습니다. <code>ref</code> 는 드로우 바깥에서 정하는 <b>참조값</b>, <code>stencil</code> 은 버퍼에 있는 값입니다.</p>
 <pre><code>(ref &amp; readMask)  func  (stencil &amp; readMask)      // func = Never, Less, Equal, …, NotEqual, Always</code></pre>
 <p>결과는 세 갈래로 나뉘고, 갈래마다 버퍼 값을 어떻게 바꿀지(연산)를 고릅니다.</p>
@@ -61,22 +67,32 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <tr><td><code>depthFailOp</code></td><td>스텐실은 참, 깊이 테스트가 거짓</td><td>버림</td></tr>
 <tr><td><code>passOp</code></td><td>둘 다 참</td><td>색을 씀</td></tr>
 </table>
-<p>연산은 <code>Keep</code>(그대로), <code>Zero</code>, <code>Replace</code>(참조값으로), <code>IncrSat</code>·<code>DecrSat</code>(1 더하고 빼되 0·255 에서 멈춤), <code>Invert</code>(비트 반전), <code>Incr</code>·<code>Decr</code>(넘치면 돌아감) 여덟 가지입니다. 바꾼 값은 <code>writeMask</code> 의 비트만 버퍼에 들어갑니다. 앞면 삼각형과 뒷면 삼각형은 서로 다른 함수·연산을 가질 수 있습니다(그림자 볼륨이 이것을 씀).</p>
+<p>연산은 여덟 가지입니다.</p>
+<ul>
+<li><code>Keep</code> — 그대로</li>
+<li><code>Zero</code></li>
+<li><code>Replace</code> — 참조값으로</li>
+<li><code>IncrSat</code>·<code>DecrSat</code> — 1 더하고 빼되 0·255 에서 멈춤</li>
+<li><code>Invert</code> — 비트 반전</li>
+<li><code>Incr</code>·<code>Decr</code> — 넘치면 돌아감</li>
+</ul>
+<p>바꾼 값은 <code>writeMask</code> 의 비트만 버퍼에 들어갑니다.</p>
+<p>앞면 삼각형과 뒷면 삼각형은 서로 다른 비교 함수·연산을 가질 수 있습니다(그림자 볼륨이 이것을 씀).</p>
 <div class="box">스텐실은 "이 픽셀에 무엇이 그려졌는가"를 정수로 표시해 두고, 뒤의 드로우가 그 표시를 보고 그릴지 말지를 정하는 장치입니다. 셰이더 코드 없이 고정 기능으로 돌아가므로 거의 공짜입니다.</div>
 </section>
 
 <section id="where">
 <h2>2. 설정이 있는 자리 — PSO 와 동적 상태</h2>
-<p>1장의 값 가운데 <b>참조값만</b> 동적 상태이고 나머지는 전부 깊이·스텐실 상태(PSO)에 들어갑니다.</p>
+<p>1장의 값 가운데 <b>참조값만</b> 동적 상태이고 나머지는 전부 PSO 안의 깊이·스텐실 상태에 들어갑니다.</p>
 <table>
 <tr><th>값</th><th>D3D11</th><th>D3D12</th></tr>
-<tr><td>스텐실 켬, readMask, writeMask, 면마다 func·failOp·depthFailOp·passOp</td><td><code>D3D11_DEPTH_STENCIL_DESC</code> → <code>ID3D11DepthStencilState</code></td><td>PSO 의 <code>D3D12_DEPTH_STENCIL_DESC</code></td></tr>
+<tr><td>스텐실 켬<br>readMask, writeMask<br>면마다 func·failOp·depthFailOp·passOp</td><td><code>D3D11_DEPTH_STENCIL_DESC</code> → <code>ID3D11DepthStencilState</code></td><td>PSO 의 <code>D3D12_DEPTH_STENCIL_DESC</code></td></tr>
 <tr><td>참조값</td><td><code>OMSetDepthStencilState(state, <b>ref</b>)</code> 의 두 번째 인자</td><td><code>ID3D12GraphicsCommandList::OMSetStencilRef(ref)</code></td></tr>
 </table>
 <p>같은 PSO 로 참조값만 바꿔 여러 번 그릴 수 있게 하려고 참조값을 PSO 밖에 둡니다(예: 오브젝트마다 다른 번호를 찍기). 두 API 의 차이는 참조값을 넘기는 방법에 있습니다.</p>
 <ul>
-<li><b>D3D11</b> 은 참조값이 상태 객체를 묶는 호출의 인자입니다. 참조값만 바꾸려 해도 상태 객체를 다시 넘겨야 하고, 상태 객체를 바꾸면 참조값도 다시 넘겨야 합니다.</li>
-<li><b>D3D12</b> 는 별도 호출이고, PSO 를 바꿔도 참조값은 그대로입니다. 커맨드 리스트를 Reset 하면 0 이 됩니다.</li>
+<li><b>D3D11</b> 에서는 참조값이 상태 객체를 묶는 호출의 인자입니다. 참조값만 바꾸려 해도 상태 객체를 다시 넘겨야 하고, 상태 객체를 바꾸면 참조값도 다시 넘겨야 합니다.</li>
+<li><b>D3D12</b> 에서는 참조값을 별도 호출로 넘기며, PSO 를 바꿔도 참조값은 그대로입니다. 커맨드 리스트를 Reset 하면 0 이 됩니다.</li>
 </ul>
 </section>
 
@@ -102,7 +118,8 @@ struct DepthStencilDesc
     StencilFaceDesc front;   // 앞면 (RasterizerDesc::frontCounterClockwise 로 정해짐)
     StencilFaceDesc back;    // 뒷면
 };</code></pre>
-<p>기본값(<code>Keep</code>/<code>Always</code>)은 2단계 전에 변환 함수가 고정으로 넣던 값과 같습니다. 그래서 스텐실을 쓰지 않는 기존 PSO 는 하나도 바뀌지 않았습니다. 면 설정은 PSO 캐시 키에도 들어갑니다(<code>RHI/PipelineTypes.cpp</code> 의 <code>HashDepthStencil</code>이 두 면의 네 값을 섞음). 변환은 <code>D3D11Convert::ToD3D11(DepthStencilDesc)</code>, <code>D3D12Convert::ToD3D12(DepthStencilDesc)</code>가 맡습니다.</p>
+<p>변환은 <code>D3D11Convert::ToD3D11(DepthStencilDesc)</code>, <code>D3D12Convert::ToD3D12(DepthStencilDesc)</code>가 맡습니다. 기본값(<code>Keep</code>/<code>Always</code>)은 2단계 전에 이 변환 함수들이 고정으로 넣던 값과 같아서, 스텐실을 쓰지 않는 기존 PSO 는 하나도 바뀌지 않았습니다.</p>
+<p>면 설정은 PSO 캐시 키에도 들어갑니다(<code>RHI/PipelineTypes.cpp</code> 의 <code>HashDepthStencil</code>이 두 면의 네 값을 섞음).</p>
 
 <h3>3-2. 참조값 — <code>RHI::CommandList::SetStencilRef</code></h3>
 <p>RHI 는 D3D12 의 모양을 따랐습니다. 규칙은 두 줄입니다.</p>
@@ -112,11 +129,11 @@ struct DepthStencilDesc
 </ul>
 <table>
 <tr><th>백엔드</th><th>SetStencilRef</th><th>SetPipelineState</th></tr>
-<tr><td>D3D12 (<code>D3D12CommandList</code>)</td><td><code>OMSetStencilRef(ref)</code></td><td>아무것도 안 함 (원래 남음)</td></tr>
-<tr><td>D3D11 (<code>D3D11CommandList</code>)</td><td>값을 <code>m_stencilRef</code> 에 기억하고, 마지막에 묶은 상태 객체 <code>m_boundDepthStencilState</code> 로 <code>OMSetDepthStencilState</code> 를 다시 부름</td><td><code>PipelineState::Bind(ctx, m_stencilRef)</code> — 기억한 참조값을 같이 넘김</td></tr>
+<tr><td>D3D12 (<code>D3D12CommandList</code>)</td><td><code>OMSetStencilRef(ref)</code></td><td>참조값에 대해 아무것도 안 함 (원래 남음)</td></tr>
+<tr><td>D3D11 (<code>D3D11CommandList</code>)</td><td>값을 <code>m_stencilRef</code> 에 기억함<br>마지막에 묶은 상태 객체 <code>m_boundDepthStencilState</code> 로 <code>OMSetDepthStencilState</code> 를 다시 부름</td><td><code>PipelineState::Bind(ctx, m_stencilRef)</code> — 기억한 참조값을 같이 넘김</td></tr>
 </table>
 <p>D3D11 쪽은 "PSO 를 바꿔도 참조값이 남는다"를 흉내 내려고 값을 기억합니다. 이 기억이 없으면 <code>PipelineState::Bind</code> 가 PSO 를 묶을 때마다 참조값을 0 으로 덮습니다. 실제로 그렇게 바꿔 보면 외곽선이 아예 나오지 않습니다(4장 끝).</p>
-<div class="box warn"><b>구현 중 생긴 문제.</b> D3D11 커맨드 리스트가 <code>ComPtr&lt;ID3D11DepthStencilState&gt;</code> 를 쥐게 되자, 장치를 정리할 때 디버그 레이어가 <code>Live ID3D11DepthStencilState</code> 를 보고했습니다. 커맨드 리스트는 <code>D3D11Device</code> 의 멤버라 장치보다 늦게 소멸하기 때문입니다. 1단계의 주석 인터페이스(<code>m_annotation</code>, 실체는 즉시 컨텍스트)도 같은 이유로 <code>Live ID3D11Context</code> 를 남기고 있었습니다. <code>D3D11CommandList::Release</code> 를 두고 <code>D3D11Device::ReleaseDevice</code> 가 살아 있는 객체 보고 전에 부르게 해서, 보고가 기준 상태(장치 한 줄)로 돌아왔습니다.</div>
+<div class="box warn"><b>구현 중 생긴 문제.</b><br>D3D11 커맨드 리스트가 <code>ComPtr&lt;ID3D11DepthStencilState&gt;</code> 를 쥐게 되자, 장치를 정리할 때 디버그 레이어가 <code>Live ID3D11DepthStencilState</code> 를 보고했습니다. 커맨드 리스트는 <code>D3D11Device</code> 의 멤버라 장치보다 늦게 소멸하기 때문입니다. 1단계의 주석 인터페이스(<code>m_annotation</code>, 실체는 즉시 컨텍스트)도 같은 이유로 <code>Live ID3D11Context</code> 를 남기고 있었습니다.<br><code>D3D11CommandList::Release</code> 함수를 새로 만들고, <code>D3D11Device::ReleaseDevice</code> 가 살아 있는 객체를 보고하기 전에 이 함수를 부르게 해서 보고 내용이 기준 상태(장치 한 줄)로 돌아왔습니다.</div>
 </section>
 
 <section id="technique">
@@ -146,12 +163,13 @@ struct DepthStencilDesc
 </figure>
 <table>
 <tr><th>단계</th><th>PSO 스텐실 설정</th><th>색</th><th>VS</th></tr>
-<tr><td>찍기</td><td><code>func = Always</code>, <code>passOp = Replace</code>, writeMask <code>0xFF</code></td><td>쓰기 마스크 0 (색은 안 씀)</td><td>두께 0 (부풀리지 않음)</td></tr>
+<tr><td>찍기</td><td><code>func = Always</code>, <code>passOp = Replace</code>, writeMask <code>0xFF</code></td><td>색 쓰기 마스크 0 (색은 안 씀)</td><td>두께 0 (부풀리지 않음)</td></tr>
 <tr><td>외곽선</td><td><code>func = NotEqual</code>, 연산 전부 <code>Keep</code>, writeMask 0</td><td>단색</td><td>두께 <code>m_outlineWidth</code> 픽셀</td></tr>
 </table>
 <p>참조값은 두 단계 모두 1 입니다. 패스 안에서 <code>SetStencilRef(1)</code> 을 <b>한 번만</b>, 찍기 PSO 를 묶기 <b>전에</b> 부르고 그 뒤로는 PSO 만 바꿉니다. 3-2 의 "PSO 를 바꿔도 남는다" 규칙이 실제로 쓰이는 자리입니다.</p>
-<p>고른 오브젝트에 서브메시·자식 오브젝트가 여럿이면 <b>전부 찍은 뒤 전부 외곽선</b>을 그립니다. 드로우마다 찍기 → 외곽선을 번갈아 하면, 먼저 그린 서브메시의 외곽선이 아직 찍지 않은 이웃 서브메시 위에 그려져 안쪽에 선이 생깁니다. 두 루프로 나누면 실루엣이 합쳐진 뒤 테두리를 그리게 됩니다(7장의 마스터 치프 그림에서 팔·몸 사이에 선이 없는 이유).</p>
-<p>깊이 테스트는 두 PSO 모두 끕니다. 가려진 부분도 외곽선이 보입니다(에디터에서 고른 물체를 찾기 쉽게). 가려진 쪽을 숨기려면 외곽선 PSO 만 깊이 테스트를 켜면 됩니다. 컬링도 끕니다. 부풀린 껍질은 오목한 곳에서 앞면만으로는 틈이 생기고, 찍기도 뒷면까지 찍으면 음수 스케일(미러) 오브젝트의 감기 순서를 따지지 않아도 됩니다.</p>
+<p>고른 오브젝트에 서브메시·자식 오브젝트가 여럿이면 <b>전부 찍은 뒤 외곽선을 전부</b> 그립니다. 드로우마다 찍기 → 외곽선을 번갈아 하면, 먼저 그린 서브메시의 외곽선이 아직 찍지 않은 이웃 서브메시 위에 그려져 안쪽에 선이 생깁니다. 두 루프로 나누면 실루엣이 합쳐진 뒤 테두리를 그리게 됩니다(7장의 마스터 치프 그림에서 팔·몸 사이에 선이 없는 이유).</p>
+<p>깊이 테스트는 두 PSO 모두 끕니다. 에디터에서 고른 오브젝트를 찾기 쉽도록 가려진 부분도 외곽선이 보이게 했습니다. 가려진 쪽을 숨기려면 외곽선 PSO 만 깊이 테스트를 켜면 됩니다.</p>
+<p>컬링도 끕니다. 부풀린 껍질은 오목한 곳에서 앞면만 그리면 틈이 생깁니다. 찍기 단계에서도 뒷면까지 찍으면 음수 스케일(미러) 오브젝트의 감기 순서를 따지지 않아도 됩니다.</p>
 <pre><code>// Graphics/RendererOutline.cpp — Renderer::GetOutlinePipeline (요약)
 desc.depthStencil.depthEnable = false;
 desc.depthStencil.stencilEnable = true;
@@ -161,14 +179,14 @@ else      { face.func = CompareFunc::NotEqual; desc.depthStencil.stencilWriteMas
 desc.depthStencil.front = face;
 desc.depthStencil.back = face;</code></pre>
 <h3>규칙을 일부러 깨 보기</h3>
-<p>D3D11 의 <code>D3D11CommandList::SetPipelineState</code> 에서 <code>state-&gt;Bind(ctx, m_stencilRef)</code> 를 <code>Bind(ctx, 0)</code> 으로 바꿔 빌드하고 같은 장면을 찍었습니다(확인 뒤 되돌림).</p>
+<p>D3D11 의 <code>D3D11CommandList::SetPipelineState</code> 에서 <code>state-&gt;Bind(ctx, m_stencilRef)</code> 를 <code>Bind(ctx, 0)</code> 으로 바꿔 빌드하고 같은 장면의 스크린샷을 찍었습니다(확인 뒤 되돌림).</p>
 <figure><img src="../images/2026-12-01-outline-broken-ref.png" alt="외곽선이 없는 빨간 구" style="max-width:440px"><figcaption>참조값이 PSO 를 묶을 때마다 0 이 되면: 정상 화면(7장 첫 그림)과 538 px 다르고, 그 픽셀이 정확히 외곽선입니다.</figcaption></figure>
 <ol>
-<li><code>SetStencilRef(1)</code> 은 그때 묶여 있던 (앞 패스의) 상태로 참조값 1 을 넘깁니다.</li>
+<li><code>SetStencilRef(1)</code> 은 그때 묶여 있던 앞 패스의 상태와 함께 참조값 1 을 넘깁니다.</li>
 <li>찍기 PSO 를 묶으면 참조값이 0 으로 덮입니다. <code>Replace</code> 가 0 을 쓰므로 스텐실은 0 그대로입니다.</li>
 <li>외곽선 PSO 도 참조값 0 으로 묶입니다. <code>NotEqual(0, 0)</code> 은 어디서나 거짓이라 아무 픽셀도 그려지지 않습니다.</li>
 </ol>
-<p>계획 문서는 이 경우 "외곽선이 오브젝트 전체를 덮는다"고 예상했습니다. 그 예상은 찍기 PSO 를 묶은 <b>뒤에</b> 참조값을 정하는 순서일 때 맞습니다(찍기는 1 을 쓰고, 외곽선 PSO 가 0 으로 덮여 <code>NotEqual(0, 1)</code> 이 실루엣 안에서도 참이 됨). 같은 버그라도 호출 순서에 따라 증상이 정반대로 나옵니다.</p>
+<p>계획 문서는 이 경우 "외곽선이 오브젝트 전체를 덮는다"고 예상했습니다. 그 예상은 찍기 PSO 를 묶은 <b>뒤에</b> 참조값을 정하는 순서일 때 맞습니다. 그때는 찍기가 1 을 쓰고, 외곽선 PSO 를 묶을 때 참조값이 0 으로 덮여 <code>NotEqual(0, 1)</code> 이 실루엣 안에서도 참이 됩니다. 같은 버그라도 호출 순서에 따라 증상이 정반대로 나옵니다.</p>
 </section>
 
 <section id="extrude">
@@ -176,7 +194,7 @@ desc.depthStencil.back = face;</code></pre>
 <p>정점을 월드 공간에서 법선 방향으로 밀면 멀리 있는 물체의 선은 가늘어지고 가까운 물체의 선은 굵어집니다. 에디터 선택 표시는 거리와 상관없이 같은 픽셀 두께가 보기 좋아서, 클립 공간에서 밉니다(<code>Shaders/Outline.hlsli</code> 의 <code>ExtrudeOutline</code>).</p>
 <ol>
 <li>월드 법선을 방향(w = 0)으로 투영해 클립 공간의 방향 <code>dirClip.xy</code> 를 얻습니다.</li>
-<li>x·y 의 픽셀 크기가 다르므로(종횡비) <code>dirClip.xy × 화면 크기</code> 로 픽셀 단위로 바꾼 뒤 정규화합니다. 이것을 빼먹으면 16:9 화면에서 좌우 선이 위아래 선보다 굵어집니다.</li>
+<li>화면 종횡비 때문에 클립 공간의 x·y 한 단위가 나타내는 픽셀 수가 다르므로, <code>dirClip.xy × 화면 크기</code> 로 픽셀 단위로 바꾼 뒤 정규화합니다. 화면 크기를 곱하는 단계를 빼먹으면 16:9 화면에서 좌우 선이 위아래 선보다 굵어집니다.</li>
 <li>NDC 는 화면 폭이 2 이므로 <code>방향 × 두께 × 2 / 화면 크기</code> 가 NDC 오프셋입니다.</li>
 <li>원근 나눗셈 뒤에 그 오프셋이 되도록 <code>w</code> 를 곱해 <code>clip.xy</code> 에 더합니다.</li>
 </ol>
@@ -186,8 +204,8 @@ const float len = length(dirPixels);
 const float2 dir = len &gt; 1.0e-5f ? dirPixels / len : float2(0.0f, 0.0f);   // 법선이 시선과 평행하면 밀지 않음
 const float2 offsetNdc = dir * width * 2.0f / screenSize;
 return float4(clip.xy + offsetNdc * clip.w, clip.zw);</code></pre>
-<p>행렬은 <code>viewProj</code> 가 아니라 <code>unjitteredViewProj</code> 입니다. 외곽선은 TAA 를 거치지 않는 톤 패스 뒤에 그리므로, 지터가 걸린 행렬을 쓰면 선이 프레임마다 반 픽셀씩 흔들립니다. 같은 이유로 찍기 드로우도 같은 함수를 지나도록(두께 0) 해서 두 드로우의 실루엣이 정확히 겹치게 했습니다.</p>
-<p>처음에는 두께가 0 이면 일찍 <code>return</code> 하게 썼는데, fxc 가 경고 X4000(초기화되지 않았을 수 있는 변수)을 냈습니다. 분기 대신 곱과 삼항 연산으로 바꿔 경고 없이 빌드됩니다.</p>
+<p>행렬은 <code>viewProj</code> 가 아니라 <code>unjitteredViewProj</code> 입니다. 외곽선은 톤 패스 뒤에 그려져 TAA 를 거치지 않으므로, 지터가 걸린 행렬을 쓰면 선이 프레임마다 반 픽셀씩 흔들립니다. 찍기 드로우도 같은 함수(두께 0)로 같은 <code>unjitteredViewProj</code> 변환을 거치게 해서, 두 드로우의 실루엣이 정확히 겹치게 했습니다.</p>
+<p>처음에는 두께가 0 이면 일찍 <code>return</code> 하게 썼는데, fxc 가 경고 X4000(초기화되지 않았을 수 있는 변수)을 냈습니다. 분기 대신 곱과 삼항 연산으로 바꾸니 경고 없이 빌드됩니다.</p>
 </section>
 
 <section id="frame">
@@ -199,12 +217,12 @@ if (!m_outlineIds.empty())
     RenderOutlinePass(cmd, output, w, h);   // ← 2단계
 RenderCanvasPass(...);           // 게임 UI</code></pre>
 <ul>
-<li><b>왜 톤 패스 뒤인가.</b> HDR 단계에 그리면 TAA 가 선을 지난 프레임과 섞고, 블룸이 번지게 하고, 노출이 색을 바꿉니다. 최종 출력에 그리면 지정한 색(선형 주황 (1, 0.42, 0.03), sRGB 뷰로 약 (255, 173, 49))이 그대로 나옵니다.</li>
-<li><b>렌더 패스.</b> 색은 톤 패스의 출력을 <code>Load</code> 로, 깊이는 메인 뷰의 깊이 텍스처를 <code>Load</code> 로 묶습니다. 출력 뷰는 톤 패스와 같게(<code>srgbView = srgbOutput</code>), PSO 의 RTV 포맷도 그에 맞춰 고릅니다(D3D12 는 PSO 포맷과 뷰 포맷이 다르면 그릴 수 없음).</li>
-<li><b>깊이 상태.</b> 톤 패스 뒤 깊이는 <code>DepthRead</code> 입니다(HDR 후처리가 읽음). 스텐실을 써야 하므로 <code>DepthWrite</code> 로 바꾸고, 끝나면 <code>DepthRead</code> 로 돌려놓습니다. 읽기 전용 DSV(<code>DepthAttachment::readOnly</code>)는 쓸 수 없습니다. 우리 RHI 는 읽기 전용 DSV 를 깊이와 스텐실 둘 다 읽기 전용(<code>READ_ONLY_DEPTH | READ_ONLY_STENCIL</code>)으로 만들기 때문입니다.</li>
+<li><b>왜 톤 패스 뒤인가.</b> HDR 단계에 그리면 TAA 가 선을 지난 프레임과 섞고, 블룸이 번지게 하고, 노출이 색을 바꿉니다. 최종 출력에 그리면 지정한 색이 그대로 나옵니다. 이 색은 선형 주황 (1, 0.42, 0.03), sRGB 뷰로 약 (255, 173, 49)입니다.</li>
+<li><b>렌더 패스.</b> 색은 톤 패스의 출력을 <code>Load</code> 로, 깊이는 메인 뷰의 깊이 텍스처를 <code>Load</code> 로 묶습니다. 출력 뷰는 톤 패스와 같게 맞추고(<code>srgbView = srgbOutput</code>), PSO 의 RTV 포맷도 그에 맞춰 고릅니다. D3D12 는 PSO 포맷과 뷰 포맷이 다르면 그릴 수 없습니다.</li>
+<li><b>깊이 상태.</b> 톤 패스 뒤 깊이는 <code>DepthRead</code> 입니다(HDR 후처리가 읽음). 스텐실을 써야 하므로 <code>DepthWrite</code> 로 바꾸고, 끝나면 <code>DepthRead</code> 로 돌려놓습니다.<br>읽기 전용 DSV(<code>DepthAttachment::readOnly</code>)는 쓸 수 없습니다. 우리 RHI 는 D24S8 깊이의 읽기 전용 DSV 를 깊이와 스텐실 둘 다 읽기 전용(<code>READ_ONLY_DEPTH | READ_ONLY_STENCIL</code>)으로 만들기 때문입니다.</li>
 <li><b>지난 프레임의 표시.</b> 메인 뷰의 깊이는 프레임마다 <code>ClearDepthStencilView(… DEPTH | STENCIL …)</code> 로 지워지므로 스텐실도 0 에서 시작합니다. 외곽선 패스 말고는 스텐실을 쓰는 곳이 없습니다.</li>
-<li><b>바인딩.</b> 셋 0 = 프레임(b0 의 <code>unjitteredViewProj</code>), 셋 1 = 오브젝트(b1 월드 행렬, b7 스킨 팔레트), 셋 2 = 외곽선(<code>Layout_Outline</code>, b4 <code>OutlineConstants</code> 32 B: 색, 두께·출력 크기). b4 는 후처리·UI 와 같은 번호지만 한 패스에 같이 묶이지 않습니다. D3D11 의 상수 버퍼 슬롯 b0~b13 이 모두 쓰이고 있어서 "패스 파라미터" 자리인 b4 를 다시 썼습니다.</li>
-<li><b>대상.</b> <code>Renderer::SetOutlineObjects(ids)</code> 에 <code>GameObject</code> id 를 넘깁니다. <code>BuildDrawList</code> 가 오브젝트마다 자기나 조상이 대상인지 보고 <code>ObjectData::outlined</code> 를 켭니다. 그래서 메시가 없는 루트를 고르면 자식 메시 전부에 외곽선이 생깁니다. 에디터(<code>Editor.cpp</code>, 씬 뷰 그리기)는 편집 모드에서만 고른 오브젝트 하나의 id 를 프레임마다 넘깁니다.</li>
+<li><b>바인딩.</b><ul><li>셋 0 = 프레임(b0 의 <code>unjitteredViewProj</code>)</li><li>셋 1 = 오브젝트(b1 월드 행렬, b7 스킨 팔레트)</li><li>셋 2 = 외곽선(<code>Layout_Outline</code>, b4 <code>OutlineConstants</code> 32 B: 색, 두께·출력 크기)</li></ul>b4 는 후처리·UI 와 같은 번호지만 한 패스에 같이 묶이지 않습니다. D3D11 의 상수 버퍼 슬롯 b0~b13 이 모두 쓰이고 있어서 "패스 파라미터" 자리인 b4 를 다시 썼습니다.</li>
+<li><b>대상.</b> <code>Renderer::SetOutlineObjects(ids)</code> 에 <code>GameObject</code> id 를 넘깁니다. <code>BuildDrawList</code> 가 오브젝트마다 자기나 조상이 대상인지 보고 <code>ObjectData::outlined</code> 를 켭니다. 그래서 메시가 없는 루트를 고르면 자식 메시 전부에 외곽선이 생깁니다.<br>에디터(<code>Editor.cpp</code>, 씬 뷰 그리기)는 편집 모드일 때만, 고른 오브젝트 하나의 id 를 프레임마다 넘깁니다.</li>
 <li><b>PSO.</b> 정적·스킨 × 찍기·외곽선 × sRGB 출력 여부, 최대 8 개를 <code>m_outlinePipelines</code> 에 캐시합니다. 셰이더 핫리로드 때 다른 PSO 캐시와 함께 비웁니다.</li>
 </ul>
 </section>
@@ -213,16 +231,16 @@ RenderCanvasPass(...);           // 게임 UI</code></pre>
 <h2>7. 결과</h2>
 <div class="figs">
 <figure><img src="../images/2026-12-01-outline-sphere.png" alt="빨간 구에 주황 외곽선"><figcaption>DeferredMaterials, <code>D_Dielectric</code> 선택. 드로우 2 (찍기 1 + 외곽선 1).</figcaption></figure>
-<figure><img src="../images/2026-12-01-outline-skinned.png" alt="마스터 치프 전체에 주황 외곽선"><figcaption>MasterChiefWalk, 메시 없는 루트 선택 → 스킨 메시 자식 4 개. 드로우 8. 서브메시 사이에 선이 없음.</figcaption></figure>
-<figure><img src="../images/2026-12-01-outline-behind.png" alt="유리 상자 뒤 구의 외곽선"><figcaption><code>D_BehindBlend</code>(유리 상자 뒤의 구) 선택 (D3D12). 깊이 테스트를 꺼서 가려진 쪽도 보임.</figcaption></figure>
+<figure><img src="../images/2026-12-01-outline-skinned.png" alt="마스터 치프 전체에 주황 외곽선"><figcaption>MasterChiefWalk, 메시 없는 루트 선택 → 스킨 메시 자식 4 개. 드로우 8. 자식 메시 사이에 선이 없음.</figcaption></figure>
+<figure><img src="../images/2026-12-01-outline-behind.png" alt="유리 상자 뒤 구의 외곽선"><figcaption>D3D12, <code>D_BehindBlend</code>(유리 상자 뒤의 구) 선택. 깊이 테스트를 꺼서 가려진 쪽도 보임.</figcaption></figure>
 <figure><img src="../images/2026-12-01-outline-cutout.png" alt="컷아웃 상자의 외곽선"><figcaption><code>D_Cutout</code> 선택. 선이 알파 구멍이 아니라 상자 외형을 따름 (8장).</figcaption></figure>
 </div>
 <table>
 <tr><th>확인</th><th>방법</th><th>결과</th></tr>
 <tr><td>선택이 없으면 화면이 그대로인가</td><td>Sponza·ManyLights64 × D3D11·D3D12, 2단계 전 기준 스크린샷과 씬 뷰 픽셀 비교</td><td>네 장 모두 차이 0 px</td></tr>
 <tr><td>두 백엔드가 같은가</td><td>같은 선택으로 D3D11·D3D12 스크린샷 비교</td><td><code>D_Dielectric</code> 3 px, 마스터 치프 1 px 차이(값 차이 최대 1)</td></tr>
-<tr><td>드로우 수</td><td><code>--select=…</code> 로 실행, 자동 검증 로그의 <code>outline=</code></td><td>구 2, 마스터 치프 8 (서브메시 4 × 2)</td></tr>
-<tr><td>마커 트리</td><td><code>--log-markers=1</code> (1단계)</td><td><code>TonemapPass → OutlinePass → UIPass</code>, 두 백엔드 같음. 구간 이름과 패스 이름이 같아 마커는 한 겹</td></tr>
+<tr><td>드로우 수</td><td><code>--select=…</code> 로 실행, 자동 검증 로그의 <code>outline=</code></td><td>구 2, 마스터 치프 8 (자식 메시 4 × 2)</td></tr>
+<tr><td>마커 트리</td><td><code>--log-markers=1</code> (1단계)</td><td><code>TonemapPass → OutlinePass → UIPass</code>, 두 백엔드 같음.<br>구간 이름과 패스 이름이 같아 마커는 한 겹</td></tr>
 <tr><td>GPU 검증</td><td>D3D12 <code>--gpu-validation=1</code>, 마스터 치프 선택</td><td>새 경고 없음 (기존 <code>Live ID3D12Device</code> 한 줄만)</td></tr>
 <tr><td>GPU 시간</td><td>프로파일러 <code>gpu:OutlinePass</code>, Debug 빌드, 마스터 치프</td><td>D3D11 0.015 ms, D3D12 0.045 ms</td></tr>
 </table>
@@ -230,20 +248,20 @@ RenderCanvasPass(...);           // 게임 UI</code></pre>
   --scene=MasterChiefWalk.json --backend=d3d12 --exit-after=40 ^
   --select="MasterChief_v5.5_walk 1" --screenshot=chief.png
 # 로그: 자동 검증: 렌더 통계 path=deferred … draws=33 outline=8 …</code></pre>
-<p>계획(<a href="../plan/rhi-features-plan.html#verify">검증 절</a>)은 새 테스트 씬 <code>Outline.json</code> 을 만들기로 했지만, 기존 씬에 정적 메시(DeferredMaterials)·스킨 계층(MasterChiefWalk)·가려진 오브젝트(<code>D_BehindBlend</code>)·컷아웃이 다 있어서 <code>--select</code> 로 확인했습니다.</p>
+<p>계획(<a href="../plan/rhi-features-plan.html#verify">검증 절</a>)에는 새 테스트 씬 <code>Outline.json</code> 을 만들기로 되어 있었습니다. 하지만 기존 씬에 정적 메시(DeferredMaterials), 스킨 계층(MasterChiefWalk), 가려진 오브젝트(<code>D_BehindBlend</code>), 컷아웃이 다 있어서 <code>--select</code> 로 확인했습니다.</p>
 </section>
 
 <section id="limits">
 <h2>8. 한계와 함정</h2>
 <table>
 <tr><th>상황</th><th>무슨 일이 생기나</th><th>왜</th></tr>
-<tr><td>컷아웃·디졸브 재질</td><td>선이 알파 구멍을 따르지 않고 메시 외형을 따름</td><td>외곽선 PS 는 알파 테스트를 하지 않음. 따르게 하려면 찍기에도 재질 셋을 묶고 <code>clip</code> 해야 함 (그림자의 <code>Pass_ShadowAlpha</code> 와 같은 변형)</td></tr>
+<tr><td>컷아웃·디졸브 재질</td><td>선이 알파 구멍을 따르지 않고 메시 외형을 따름</td><td>외곽선 PS 는 알파 테스트를 하지 않음.<br>따르게 하려면 찍기에도 재질 셋을 묶고 <code>clip</code> 해야 함 (그림자의 <code>Pass_ShadowAlpha</code> 와 같은 변형)</td></tr>
 <tr><td>바다</td><td>선이 파도가 아니라 평평한 원래 메시를 따름</td><td>외곽선 VS 는 Gerstner 변위를 하지 않음</td></tr>
 <tr><td>법선이 갈라진 하드 에지 메시 (상자)</td><td>두께가 크면 모서리에서 껍질이 벌어질 수 있음</td><td>모서리 정점이 면마다 다른 법선으로 다른 방향으로 밀림. 2 px 에서는 거의 보이지 않음</td></tr>
 <tr><td>화면 밖 오브젝트</td><td>그래도 드로우가 나감</td><td>외곽선 드로우는 절두체 컬링을 하지 않음 (대상이 몇 개뿐이라)</td></tr>
 <tr><td>통계</td><td><code>stats.draws</code> 에 외곽선 드로우가 포함됨</td><td>따로 보려면 <code>stats.outlineDraws</code></td></tr>
 <tr><td>카메라 미리보기·게임 모드</td><td>외곽선 없음</td><td>메인 뷰 전용, 에디터 편집 모드에서만 대상을 넘김</td></tr>
-<tr><td>읽기 전용 DSV 로 바꾸고 싶을 때</td><td>찍기가 아무것도 쓰지 못함</td><td>D24S8 의 읽기 전용 DSV 는 스텐실까지 읽기 전용 (6장)</td></tr>
+<tr><td>읽기 전용 DSV 로 바꾸고 싶을 때</td><td>찍기가 아무것도 쓰지 못함</td><td>우리 RHI 가 D24S8 의 읽기 전용 DSV 를 스텐실까지 읽기 전용으로 만듦 (6장)</td></tr>
 </table>
 </section>
 

@@ -37,10 +37,10 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <main>
 <header>
   <h1>그리기 목록 캐시 공부 문서</h1>
-  <p>매 프레임 처음부터 다시 만들던 그리기 목록을 프레임 사이에 들고 있다가, 바뀐 오브젝트만 다시 계산하는 방법을 다룹니다. "무엇이 바뀌었는지 어떻게 아는가"(바뀜 번호, 구조 번호, 알림이 없는 값), "바뀐 것을 어디까지 다시 계산하는가"(자세 바뀜과 구조 바뀜), 그리고 이런 캐시에서 가장 틀리기 쉬운 곳(속도 버퍼의 지난 프레임 값, 스크립트 DLL 과의 약속)과 그것을 잡는 검증 방법을 차례로 봅니다.</p>
+  <p>매 프레임 처음부터 다시 만들던 그리기 목록을 프레임 사이에 들고 있다가, 바뀐 오브젝트만 다시 계산하는 방법을 다룹니다. 먼저 무엇이 바뀌었는지 아는 방법(바뀜 번호, 구조 번호, 알림이 없는 값)과 바뀐 것을 어디까지 다시 계산할지 나누는 기준(자세 바뀜과 구조 바뀜)을 살펴봅니다. 이어서 이런 캐시에서 가장 틀리기 쉬운 곳(속도 버퍼의 지난 프레임 값, 스크립트 DLL 과의 약속)과 거기서 생기는 오류를 잡는 검증 방법을 차례로 봅니다.</p>
   <p>2026-12-02 · <a href="../plan/draw-list-cache-plan.html">그리기 목록 캐시 계획</a> 1단계를 구현한 뒤 쓴 문서입니다. 측정과 검증 결과는 <a href="../report/draw-list-cache-before-after.html">보고서</a>에 있습니다.</p>
   <p class="foot">기준: 커밋 ca55476 + 작업 트리(2026-12-02, 1단계 구현, 미커밋). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다.</p>
-  <div class="box"><b>이 문서를 읽는 법.</b> 1~2장은 엔진과 상관없는 일반 개념(왜 캐시하나, 바뀜을 아는 세 방법)입니다. 3~6장이 우리 구현(무엇을 기준으로 나누나, 바뀜 번호, 두 단계 확인, 속도 버퍼), 7장이 검증, 8장이 결과, 9장이 한계입니다.</div>
+  <div class="box"><b>이 문서를 읽는 법.</b> 1장은 이 엔진의 <code>BuildDrawList</code> 를 예로 들어 왜 캐시하는지를 다루고, 2장은 바뀜을 아는 일반적인 세 방법과 이 저장소의 선택을 다룹니다. 3~6장은 우리 구현(무엇을 기준으로 나누나, 바뀜 번호, 두 단계 확인, 속도 버퍼), 7장은 검증, 8장은 결과, 9장은 한계, 10장은 공부할 개념과 참고 문서입니다.</div>
 </header>
 <nav><a href="#why">1. 왜 캐시하나</a><a href="#detect">2. 바뀜을 아는 방법</a><a href="#split">3. 자세와 구조</a><a href="#stamp">4. 바뀜 번호</a><a href="#reuse">5. 두 단계 확인</a><a href="#motion">6. 속도 버퍼</a><a href="#verify">7. 검증</a><a href="#result">8. 결과</a><a href="#limits">9. 한계와 함정</a><a href="#study">10. 공부할 개념</a></nav>
 
@@ -68,7 +68,7 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 </table>
 <p>우리는 두 번째(바뀜 알림)를 골랐습니다. 이 저장소의 씬에는 static 표시가 없고, <code>Transform</code> 의 멤버가 private 이라 값을 바꾸는 길이 설정 함수로 좁혀져 있어 갈고리를 빠짐없이 걸 수 있었기 때문입니다. static 플래그는 계획 문서에 "나중에"로 남겼습니다.</p>
 <h3>더티 플래그 대신 번호를 쓰는 이유</h3>
-<p>가장 단순한 알림은 <code>bool dirty</code> 입니다. 값을 바꾸면 참, 렌더러가 읽고 거짓으로 돌림. 문제는 <b>읽는 쪽이 여럿이면</b> 누가 거짓으로 돌릴지 정할 수 없다는 것입니다(렌더러, 물리, 오디오가 모두 Transform 을 봄). 유니티의 <code>Transform.hasChanged</code> 가 이 모양이라, 쓰는 쪽이 직접 <code>false</code> 로 돌려야 하고 둘이 쓰면 서로의 표시를 지웁니다.</p>
+<p>가장 단순한 알림은 <code>bool dirty</code> 입니다. 값을 바꾸면 참으로 두고, 렌더러가 읽은 뒤 거짓으로 되돌립니다. 문제는 <b>읽는 쪽이 여럿이면</b> 누가 거짓으로 되돌릴지 정할 수 없다는 것입니다(렌더러, 물리, 오디오가 모두 Transform 을 봄). 유니티의 <code>Transform.hasChanged</code> 가 이 모양이라, 읽는 쪽이 직접 <code>false</code> 로 되돌려야 하고 둘이 함께 사용하면 서로의 표시를 지웁니다.</p>
 <p>번호는 이 문제가 없습니다. 값을 바꿀 때마다 번호가 오르고, 읽는 쪽은 저마다 "마지막으로 본 번호"를 들고 있다가 비교합니다. 아무도 번호를 되돌리지 않습니다.</p>
 </section>
 
@@ -77,7 +77,7 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <p>바뀜을 알았으면 다음은 "어디까지 다시 계산하나"입니다. 기준은 <b>그 값이 정렬 키에 들어가는가</b>입니다.</p>
 <table>
 <tr><th></th><th>자세 바뀜</th><th>구조 바뀜</th></tr>
-<tr><td>예</td><td>위치·회전·스케일, 부모가 움직임, 강조 색·디졸브 진행도, 스키닝 팔레트</td><td>오브젝트 추가·삭제, 부모 바꾸기, 메시·재질 교체, 컴포넌트 켜고 끄기, 재질의 양면·알파 블렌드 같은 필드, 거울 뒤집힘(행렬식 부호), 렌더 설정</td></tr>
+<tr><td>예</td><td>위치·회전·스케일, 부모가 움직임, 강조 색·디졸브 진행도, 스키닝 팔레트</td><td>오브젝트 추가·삭제<br>부모 바꾸기<br>메시·재질 교체<br>컴포넌트 켜고 끄기<br>재질의 양면·알파 블렌드 같은 필드<br>거울 뒤집힘(행렬식 부호)<br>렌더 설정</td></tr>
 <tr><td>바뀌는 것</td><td><code>m_objects</code> 의 그 칸 값</td><td>항목 수, 항목의 PSO·재질·메시, 정렬 순서, 배치 나누기</td></tr>
 <tr><td>처리</td><td>그 칸만 다시 계산 (<code>ReuseDrawList</code>)</td><td>전부 다시 만듦 (<code>RebuildDrawList</code> = 예전 코드 그대로)</td></tr>
 </table>
@@ -89,25 +89,31 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <section id="stamp">
 <h2>4. 바뀜 번호와 구조 번호</h2>
 <h3>4-1. Transform 바뀜 번호</h3>
-<p><code>Transform</code> 의 값을 바꾸는 모든 함수(<code>SetPosition</code>·<code>SetRotation</code>·<code>SetScale</code>, <code>Translate</code>·<code>TranslateLocal</code>·<code>Rotate</code>·<code>LookAt</code>, <code>SetLocalMatrix</code>, <code>SetPreTransform</code>·<code>ClearPreTransform</code>, 생성자)가 끝에서 <code>Touch()</code> 를 부릅니다(<code>Scene/Transform.cpp</code>).</p>
+<p><code>Transform</code> 의 값을 바꾸는 모든 함수가 끝에서 <code>Touch()</code> 를 부릅니다(<code>Scene/Transform.cpp</code>). 대상은 <code>SetPosition</code>·<code>SetRotation</code>·<code>SetScale</code>, <code>Translate</code>·<code>TranslateLocal</code>·<code>Rotate</code>·<code>LookAt</code>, <code>SetLocalMatrix</code>, <code>SetPreTransform</code>·<code>ClearPreTransform</code>, 그리고 생성자입니다.</p>
 <pre><code>void Transform::Touch()
 {
     stamp = RenderRevision::NextTransformStamp();   // 엔진 전역 카운터에서 새 번호
 }</code></pre>
-<p>번호를 오브젝트마다 +1 이 아니라 <b>전역 카운터</b>에서 받는 이유는 복사 대입 때문입니다. <code>Scene::AddModel</code> 같은 곳은 <code>Transform</code> 을 통째로 복사하는데, 복사는 설정 함수를 거치지 않습니다. 오브젝트마다 +1 이면 "번호 3 이던 오브젝트에 다른 오브젝트의 번호 3 짜리 값이 복사됨"이 가능하고, 렌더러는 번호가 같으니 바뀌지 않았다고 봅니다. 전역 카운터는 같은 번호를 두 번 나눠 주지 않으므로, 복사로 들어온 번호는 렌더러가 들고 있던 그 오브젝트의 옛 번호와 반드시 다릅니다.</p>
+<p>번호를 오브젝트마다 +1 이 아니라 <b>전역 카운터</b>에서 받는 이유는 복사 대입 때문입니다. <code>Scene::AddModel</code> 같은 곳은 <code>Transform</code> 을 통째로 복사하는데, 복사는 설정 함수를 거치지 않습니다. 오브젝트마다 +1 이면, 번호 3 이던 오브젝트에 다른 오브젝트의 번호 3 짜리 값이 복사되는 일이 생길 수 있고, 렌더러는 번호가 같으니 바뀌지 않았다고 봅니다. 전역 카운터는 같은 번호를 두 번 나눠 주지 않으므로, 복사로 들어온 번호는 렌더러가 들고 있던 그 오브젝트의 옛 번호와 반드시 다릅니다.</p>
 <p>카운터는 <code>std::atomic&lt;uint64_t&gt;</code> 이고 <code>memory_order_relaxed</code> 입니다(<code>Core/RenderRevision.cpp</code>). 번호가 겹치지 않기만 하면 되고 다른 메모리와의 순서는 필요 없습니다. 64 비트라 넘칠 걱정도 없습니다.</p>
 <h3>4-2. 구조 번호</h3>
-<p>전역 카운터 하나(<code>RenderRevision::BumpStructure</code>)를 구조를 바꾸는 함수가 올립니다: <code>Scene</code> 의 <code>AddObject</code>·<code>RemoveObject</code>·<code>ClearObjects</code>·<code>Clear</code>·<code>SetObjectId</code>·<code>SetMeshLod</code>, <code>GameObject</code> 의 <code>SetParent</code>·<code>SetSiblingIndex</code>·<code>DetachFromHierarchy</code>, 헤더에 인라인으로 있는 <code>SetMesh</code>·<code>SetMaterial</code>·<code>SetSlotMaterials</code>·<code>AddBehaviour</code>·<code>RemoveBehaviour</code>. 렌더러는 이 번호가 바뀐 프레임에 전부 다시 만듭니다. 되돌리기·재생 정지·씬 불러오기는 모두 이 함수들을 거치므로 따로 갈고리가 필요 없었습니다.</p>
+<p>구조를 바꾸는 함수들이 <code>RenderRevision::BumpStructure</code> 로 전역 카운터 하나를 올립니다.</p>
+<ul>
+<li><code>Scene</code>: <code>AddObject</code>·<code>RemoveObject</code>·<code>ClearObjects</code>·<code>Clear</code>·<code>SetObjectId</code>·<code>SetMeshLod</code></li>
+<li><code>GameObject</code>: <code>SetParent</code>·<code>SetSiblingIndex</code>·<code>DetachFromHierarchy</code></li>
+<li>헤더 인라인: <code>SetMesh</code>·<code>SetMaterial</code>·<code>SetSlotMaterials</code>·<code>AddBehaviour</code>·<code>RemoveBehaviour</code></li>
+</ul>
+<p>렌더러는 이 번호가 바뀐 프레임에 전부 다시 만듭니다. 되돌리기·재생 정지·씬 불러오기는 모두 이 함수들을 거치므로 따로 갈고리가 필요 없었습니다.</p>
 <p>캐시의 칸은 오브젝트를 생 포인터로 들고 있습니다(<code>DrawCacheNode::object</code>). 오브젝트를 지우면 구조 번호가 오르고, 렌더러는 칸을 쓰기 전에 번호부터 보므로 지워진 포인터를 읽지 않습니다. 구조 번호가 포인터의 유효 기간 역할도 하는 셈입니다.</p>
 <h3>4-3. 알림이 없는 값 — 좁혀서 매 프레임 확인</h3>
 <p>모든 값에 갈고리를 걸 수는 없었습니다. 재질 값(<code>Material</code> 의 public 필드), 컴포넌트 값(<code>Highlight</code>·<code>Dissolve</code>·<code>Ocean</code> 의 public 필드, <code>Behaviour::enabled</code>)은 스크립트와 에디터가 직접 씁니다. 이런 값은 확인 범위를 좁혀서 매 프레임 봅니다.</p>
 <ul>
-<li><b>재질</b>: 목록에 쓰인 재질(풀 씬은 셋)마다 PSO·플래그를 가르는 필드로 키를 만들어 비교합니다(<code>MaterialStructureKey</code>: 와이어프레임, 양면, 알파 블렌드, 투과 &gt; 0, 알파 컷오프 &gt; 0, unlit, 그림자, 클리어코트). 색·거칠기 같은 나머지 값은 어차피 <code>GetOrCreateGpuMaterial</code> 이 매 프레임 상수 버퍼로 올리므로 비교하지 않습니다.</li>
+<li><b>재질</b>: 목록에 쓰인 재질(풀 씬은 셋)마다 PSO·플래그를 가르는 필드로 키(<code>MaterialStructureKey</code>)를 만들어 비교합니다. 키에 들어가는 필드는 와이어프레임, 양면, 알파 블렌드, 투과 &gt; 0, 알파 컷오프 &gt; 0, unlit, 그림자, 클리어코트입니다. 색·거칠기 같은 나머지 값은 어차피 <code>GetOrCreateGpuMaterial</code> 이 매 프레임 상수 버퍼로 올리므로 비교하지 않습니다.</li>
 <li><b>컴포넌트</b>: 컴포넌트가 붙은 오브젝트만 강조·디졸브·바다를 다시 찾습니다(<code>DrawCacheNode::hasBehaviours</code>). 풀 1만 개에는 컴포넌트가 없으므로 이 비용이 없습니다.</li>
-<li><b>렌더러 전역</b>: 렌더 설정 넷(와이어프레임·컬링·메시 LOD·크로스페이드), 비가 오는지, 외곽선 대상 목록.</li>
+<li><b>렌더러 전역</b>: 렌더 설정 넷(와이어프레임·컬링·메시 LOD·크로스페이드), 비 여부, 외곽선 대상 목록을 비교합니다.</li>
 </ul>
 <h3>4-4. 스크립트 DLL 과의 약속 — API 버전 3</h3>
-<p><code>SetMesh</code> 같은 인라인 함수는 스크립트 DLL 안에 컴파일됩니다. 엔진만 새로 빌드하고 스크립트 DLL 이 옛 헤더로 빌드되어 있으면, 그 DLL 안의 <code>SetMesh</code> 는 구조 번호를 올리지 않습니다. 렌더러는 바뀐 줄 모르고 옛 메시로 그립니다. 또 <code>Transform</code> 에 8 바이트가 생겨 <code>GameObject</code> 의 멤버 위치가 밀렸으므로, 옛 DLL 은 틀린 자리를 읽습니다. 그래서 <code>SHERLOCK_SCRIPT_API_VERSION</code> 을 2 → 3 으로 올려 옛 DLL 을 불러오지 않게 했습니다(<code>Core/EngineApi.h</code>).</p>
+<p><code>SetMesh</code> 같은 인라인 함수는 스크립트 DLL 안에 컴파일됩니다. 엔진만 새로 빌드해 스크립트 DLL 이 옛 헤더로 빌드된 채 남아 있으면, 그 DLL 안의 <code>SetMesh</code> 는 구조 번호를 올리지 않습니다. 렌더러는 바뀐 줄 모르고 옛 메시로 그립니다. 또 <code>Transform</code> 에 8 바이트가 생겨 <code>GameObject</code> 의 멤버 위치가 밀렸으므로, 옛 DLL 은 틀린 자리를 읽습니다. 그래서 <code>SHERLOCK_SCRIPT_API_VERSION</code> 을 2 → 3 으로 올려 옛 DLL 을 불러오지 않게 했습니다(<code>Core/EngineApi.h</code>).</p>
 <div class="box warn">헤더의 인라인 함수에 갈고리를 거는 변경은 언제나 ABI 변경입니다. "엔진만 다시 빌드하면 된다"가 성립하지 않습니다.</div>
 </section>
 
@@ -140,16 +146,23 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <p>이 단계는 <code>m_objects</code>·속도 버퍼·이미터 같은 렌더러 상태를 건드리지 않습니다. 중간에 "다시 만들기"로 빠져나가도 반쯤 고친 상태가 남지 않게 하려는 것입니다(칸의 <code>stamp</code>·<code>world</code> 는 고치지만, 다시 만들면 칸을 모두 새로 만드므로 상관없음).</p>
 <p>"같은 곱셈 순서"는 중요합니다. 부동소수점 곱셈은 결합 법칙이 성립하지 않아 <code>(A × B) × C</code> 와 <code>A × (B × C)</code> 의 마지막 비트가 다를 수 있습니다. 다시 만드는 경로가 "자식 로컬 × 부모 월드"를 한 단계씩 하므로 캐시 경로도 똑같이 해야 7장의 비트 대조가 성립합니다.</p>
 <h3>5-3. 2단계: 반영</h3>
-<p>확인을 통과하면 <code>touched</code> 칸만 <code>ComputeObjectPose</code> 로 다시 계산해 <code>m_objects</code> 칸에 씁니다. 이 함수는 예전 <code>addObject</code> 람다 안에 있던 자세 계산(월드, 역전치, 경계 구, 강조·디졸브 값)을 떼어 낸 것으로, 두 경로가 같은 함수를 부릅니다. 같은 코드를 두 벌 두면 한쪽만 고치는 일이 생기기 때문입니다.</p>
+<p>확인을 통과하면 <code>touched</code> 칸만 <code>ComputeObjectPose</code> 로 다시 계산해 <code>m_objects</code> 칸에 씁니다. 이 함수는 예전 <code>addObject</code> 람다 안에 있던 자세 계산(월드, 역전치, 경계 구, 강조·디졸브 값)을 떼어 낸 것으로, 다시 만들기 경로와 캐시 경로가 같은 함수를 부릅니다. 같은 코드를 두 벌 두면 한쪽만 고치는 일이 생기기 때문입니다.</p>
 <p><code>m_drawList</code>·<code>m_farItems</code> 는 건드리지 않습니다. 항목의 PSO·재질·메시·정렬 순서가 그대로이기 때문입니다(3장).</p>
 <h3>5-4. 캐시를 버리는 곳</h3>
-<p>번호로 알 수 없는 큰 사건은 캐시를 직접 무효로 합니다: <code>InvalidateScene</code>·<code>InvalidateMesh</code>·<code>InvalidateMaterial</code>(GPU 자원을 버림), <code>ResetTemporalHistory</code>(속도 버퍼 표를 비움), 셰이더 다시 읽기(PSO 캐시를 비움 — 항목이 PSO 핸들을 들고 있음), <code>Shutdown</code>. 또 다시 만드는 중에 GPU 메시·재질·PSO 하나라도 만들지 못하면 그 프레임은 캐시하지 않습니다(<code>DrawListCache::buildFailed</code>). 캐시하면 실패한 항목이 영영 빠진 채로 남기 때문입니다.</p>
+<p>번호로 알 수 없는 큰 사건은 캐시를 직접 무효로 합니다.</p>
+<ul>
+<li><code>InvalidateScene</code>·<code>InvalidateMesh</code>·<code>InvalidateMaterial</code> — GPU 자원을 버림</li>
+<li><code>ResetTemporalHistory</code> — 속도 버퍼 표를 비움</li>
+<li>셰이더 다시 읽기 — PSO 캐시를 비움(항목이 PSO 핸들을 들고 있음)</li>
+<li><code>Shutdown</code></li>
+</ul>
+<p>또 다시 만드는 중에 GPU 메시·재질·PSO 하나라도 만들지 못하면 그 프레임은 캐시하지 않습니다(<code>DrawListCache::buildFailed</code>). 캐시하면 실패한 항목이 영영 빠진 채로 남기 때문입니다.</p>
 </section>
 
 <section id="motion">
 <h2>6. 속도 버퍼 — 가장 틀리기 쉬운 곳</h2>
 <p>모션 블러와 TAA 는 픽셀마다 "지난 프레임에 어디 있었나"가 필요하고, 그래서 <code>m_objects</code> 칸마다 <code>prevWorld</code> 가 있습니다(<a href="velocity-buffer-study.html">속도 버퍼 공부 문서</a>). 예전 코드는 매 프레임 <code>MotionTable::Exchange</code> 로 "지난 프레임에 이 id 로 쓴 월드"를 꺼내고 이번 월드를 넣었습니다.</p>
-<p>캐시 경로에서 정적인 풀 1만 개를 매 프레임 표에 넣고 빼면 캐시의 의미가 없으므로, 칸이 지난 값을 직접 들고 있게 했습니다.</p>
+<p>캐시 경로에서 정적인 풀 1만 개를 매 프레임 표에 넣고 빼면 캐시의 의미가 없으므로, <code>m_objects</code> 칸이 지난 값을 직접 들고 있게 했습니다.</p>
 <table>
 <tr><th>이번 프레임</th><th><code>prevWorld</code></th></tr>
 <tr><td>움직임 (<code>moved</code>)</td><td>칸에 있던 지난 월드 (덮어쓰기 전에 읽음)</td></tr>
@@ -159,9 +172,9 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 </table>
 <p>두 번째 줄을 빼먹기 쉽습니다. 오브젝트가 멈춘 첫 프레임에 <code>prevWorld</code> 가 "움직이던 마지막 프레임"의 값으로 남아 있으면, 멈춘 물체에 모션 블러가 한 프레임 더 걸립니다.</p>
 <h3>캐시 프레임 다음의 "다시 만들기"</h3>
-<p>여기서 함정이 하나 더 있습니다. 캐시 프레임이 이어지는 동안 정적인 오브젝트는 표에 쓰이지 않았으므로 표가 낡습니다. 그 뒤 구조가 바뀌어 다시 만들면, 다시 만드는 코드는 표에서 지난 값을 찾는데 표에는 여러 프레임 전 값이 있거나(그 사이 움직였다면) 아예 지워져 있습니다. 결과는 매 프레임 다시 만들 때와 다릅니다.</p>
+<p>여기서 함정이 하나 더 있습니다. 캐시 프레임이 이어지는 동안 스키닝이 아닌 오브젝트는 움직였든 아니든 표에 쓰이지 않으므로 표가 낡습니다. 그 뒤 구조가 바뀌어 다시 만들면, 다시 만드는 코드는 표에서 지난 값을 찾습니다. 그런데 표에는 그 사이 움직인 오브젝트의 여러 프레임 전 값이 남아 있거나, 항목이 아예 지워져 있습니다. 그래서 결과가 매 프레임 다시 만들 때와 달라집니다.</p>
 <p>그래서 캐시 프레임이 있었으면(<code>DrawListCache::motionStale</code>) 다시 만들기 직전에, 아직 남아 있는 <code>m_objects</code> 의 월드로 표를 채웁니다(<code>MotionTable::Refresh</code>, <code>RebuildDrawList</code> 앞부분). <code>Refresh</code> 는 <code>Exchange</code> 와 달리 "이번 프레임에 쓴 항목" 표시를 남기지 않아, 프레임 끝 정리가 매 프레임 다시 만들 때와 같은 항목을 지웁니다.</p>
-<div class="box">계획 문서(4.5)에는 이 경우가 빠져 있었습니다. 7장의 비트 대조는 정확히 이 경우("캐시 프레임 뒤 첫 다시 만들기")를 시험합니다 — 대조 모드에서 구조가 바뀐 프레임의 정답도 <code>Refresh</code> 를 거친 표로 만들어지므로, 표 채우기가 틀리면 그다음 캐시 프레임들의 <code>prevWorld</code> 가 다르게 나옵니다.</div>
+<div class="box">계획 문서(4.5)에는 이 경우가 빠져 있었습니다. 7장의 비트 대조는 정확히 이 경우("캐시 프레임 뒤 첫 다시 만들기")를 시험합니다. 대조 모드에서 구조가 바뀐 그 프레임은 정답과 캐시 경로가 둘 다 <code>Refresh</code> 를 거친 표를 쓰므로 그 프레임 자체는 비교되지 않지만, 표 채우기가 틀렸다면 그다음 캐시 프레임들의 <code>prevWorld</code> 에서 차이가 드러납니다.</div>
 </section>
 
 <section id="verify">
@@ -177,7 +190,7 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <h3>일부러 틀려 보기</h3>
 <p>대조가 정말 틀린 것을 잡는지 보려고, 캐시 경로에서 움직인 칸의 <code>prevWorld</code> 를 지난 값 대신 이번 값으로 쓰게 바꾼 빌드를 돌렸습니다. 1 % 가 움직이는 씬에서 곧바로 <code>다름 … objects 110/11030</code>, <code>첫 오브젝트 31: … prevWorld 0</code> 이 찍혔습니다. 움직이는 110 개가 정확히 잡혔습니다. 화면으로는 모션 블러가 꺼진 정도라 놓치기 쉬운 버그입니다.</p>
 <h3>경로마다 밟아 보기</h3>
-<p>대조는 "밟은 경로"만 검증합니다. 그래서 "다시 만든 이유"를 경로마다 세어(<code>DrawListCache::reasonCounts</code>, 로그의 <code>그리기 목록 캐시 reused=… structure=…</code> 줄), 각 이유가 실제로 한 번 이상 일어났는지 함께 봤습니다. 재질 필드·거울·컴포넌트를 실행 중에 바꾸는 자동 조작 인자(<code>--toggle-material</code>, <code>--mirror</code>, <code>--toggle-component</code>)는 이 때문에 만들었습니다. 밟지 못한 경로(<code>settings</code>·<code>scene</code>)는 <a href="../report/draw-list-cache-before-after.html">보고서 3-3</a>에 그렇게 적었습니다.</p>
+<p>대조는 "밟은 경로"만 검증합니다. 그래서 "다시 만든 이유"를 경로마다 세어 각 이유가 실제로 한 번 이상 일어났는지 함께 봤습니다(<code>DrawListCache::reasonCounts</code>, 로그의 <code>그리기 목록 캐시 reused=… structure=…</code> 줄). 재질 필드·거울·컴포넌트를 실행 중에 바꾸는 자동 조작 인자(<code>--toggle-material</code>, <code>--mirror</code>, <code>--toggle-component</code>)는 이 때문에 만들었습니다. 밟지 못한 경로(<code>settings</code>·<code>scene</code>)는 밟지 못했다고 <a href="../report/draw-list-cache-before-after.html">보고서 3-3</a>에 적었습니다.</p>
 </section>
 
 <section id="result">
@@ -188,7 +201,7 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <tr><td>1 % 회전</td><td>118</td><td>1.58 → 0.08 ms</td><td>4.38 → 3.07 ms</td></tr>
 <tr><td>10 % 회전</td><td>1,111</td><td>1.63 → 0.17 ms</td><td>4.51 → 3.07 ms</td></tr>
 </table>
-<p>캐시 경로의 비용은 두 부분입니다. 칸 1.1만 개를 도는 몫(번호 비교, 약 0.07 ms)과 다시 계산하는 칸마다 약 0.1 µs. 프레임은 <code>BuildDrawList</code> 만큼 줄지 않았는데, 프레임 간격이 GPU 프레임(약 3.0 ms)에 닿아 이제 GPU 가 프레임을 정하기 때문입니다. 남은 CPU 시간은 GPU 를 기다리는 데 씁니다(D3D11 은 <code>Present</code> 에서).</p>
+<p>캐시 경로의 비용은 두 부분입니다. 칸 1.1만 개를 돌며 번호를 비교하는 데 약 0.07 ms, 다시 계산하는 칸마다 약 0.1 µs 가 듭니다. 프레임 시간은 <code>BuildDrawList</code> 만큼 줄지 않았는데, 프레임 간격이 GPU 처리 시간(약 3.0 ms)에 닿아 이제 GPU 가 프레임 시간을 정하기 때문입니다. 남은 CPU 시간은 GPU 를 기다리는 데 쓰며, D3D11 에서는 <code>Present</code> 에서 기다립니다.</p>
 <p>계획의 2단계(바뀐 오브젝트를 목록에 밀어 넣어 1.1만 칸 순회 자체를 없앰)는 이 때문에 보류했습니다. 0.07 ms 를 더 줄여도 프레임에 드러나지 않습니다.</p>
 </section>
 
@@ -196,10 +209,10 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <h2>9. 한계와 함정</h2>
 <ul>
 <li><b>갈고리 하나가 빠지면 조용히 틀림.</b> 새 설정 함수를 <code>Transform</code> 에 더할 때 <code>Touch()</code> 를 잊거나, 구조를 바꾸는 새 함수가 <code>BumpStructure()</code> 를 잊으면 화면이 옛 상태로 남습니다. 에러가 나지 않습니다. 새 기능을 만들면 <code>--verify-draw-list-cache=1</code> 로 한 번 돌려 보는 것이 안전합니다.</li>
-<li><b>다시 만드는 프레임은 예전보다 비쌈.</b> 칸 정보를 기록하므로 약 +0.1 ms, 캐시 프레임 뒤라면 속도 버퍼 표 채우기가 더해집니다. 또 캐시를 끈 경로 자체도 이 기능 전보다 약 0.13~0.16 ms 느려졌는데 원인은 아직 모릅니다(<a href="../report/draw-list-cache-before-after.html">보고서 4-2</a>). 매 프레임 오브젝트를 만들고 지우는 씬에서는 손해일 수 있습니다.</li>
+<li><b>다시 만드는 프레임은 예전보다 비쌈.</b> 칸 정보를 기록하는 데 약 0.1 ms 가 늘고, 캐시 프레임 뒤라면 속도 버퍼 표 채우기 비용이 더해집니다. 또 캐시를 끈 경로 자체도 이 기능 전보다 약 0.13~0.16 ms 느려졌는데 원인은 아직 모릅니다(<a href="../report/draw-list-cache-before-after.html">보고서 4-2</a>). 매 프레임 오브젝트를 만들고 지우는 씬에서는 손해일 수 있습니다.</li>
 <li><b>매 프레임 확인하는 범위는 남음.</b> 컴포넌트가 붙은 오브젝트는 움직이지 않아도 매 프레임 다시 계산합니다(켜고 끄기 알림이 없어서). 컴포넌트가 붙은 오브젝트가 수천 개인 씬은 이득이 줄어듭니다.</li>
-<li><b>스레드.</b> 카운터는 원자적이지만, 다른 스레드가 렌더 중에 <code>Transform</code> 을 바꾸는 경우는 생각하지 않았습니다(이 엔진은 씬 갱신과 렌더가 같은 스레드).</li>
-<li><b>인스턴스 버퍼는 여전히 전부 올림.</b> 칸 값을 고친 뒤 t21 버퍼(<code>UploadInstanceData</code>)는 매 프레임 전체를 올립니다. 바뀐 범위만 올리는 것이 다음 단계 후보입니다.</li>
+<li><b>스레드.</b> 카운터는 원자적이지만, 다른 스레드가 렌더 중에 <code>Transform</code> 을 바꾸는 경우는 고려하지 않았습니다(이 엔진은 씬 갱신과 렌더가 같은 스레드에서 돌아갑니다).</li>
+<li><b>인스턴스 버퍼는 여전히 전부 올림.</b> <code>m_objects</code> 칸 값을 고친 뒤 인스턴스 버퍼(t21, <code>UploadInstanceData</code>)는 매 프레임 전체를 올립니다. 바뀐 범위만 올리는 것이 다음 단계 후보입니다.</li>
 </ul>
 </section>
 
@@ -209,7 +222,7 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <tr><th>개념</th><th>알아야 할 것</th><th>이 문서</th></tr>
 <tr><td>더티 플래그와 버전 번호</td><td>읽는 쪽이 여럿이면 플래그보다 번호. 전역 카운터는 복사 대입에도 안전</td><td>2, 4-1</td></tr>
 <tr><td>정렬 키와 무효화 범위</td><td>정렬 키에 들어가는 값이 바뀌면 구조, 아니면 자세</td><td>3</td></tr>
-<tr><td>알림이 없는 값</td><td>범위를 좁혀 매 프레임 확인 (재질 셋, 컴포넌트가 있는 오브젝트만)</td><td>4-3</td></tr>
+<tr><td>알림이 없는 값</td><td>범위를 좁혀 매 프레임 확인 (목록에 쓰인 재질과 컴포넌트가 있는 오브젝트만)</td><td>4-3</td></tr>
 <tr><td>인라인 함수와 ABI</td><td>헤더 인라인 함수의 동작을 바꾸면 그 헤더로 빌드한 모든 DLL 을 다시 빌드해야 함</td><td>4-4</td></tr>
 <tr><td>부동소수점 결합 법칙</td><td>같은 결과가 필요하면 같은 순서로 곱해야 함</td><td>5-2</td></tr>
 <tr><td>시간 상태가 있는 캐시</td><td>지난 프레임 값(속도 버퍼)은 "멈춘 첫 프레임"과 "캐시 뒤 첫 다시 만들기"에서 틀리기 쉬움</td><td>6</td></tr>

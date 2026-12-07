@@ -41,9 +41,22 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <h1>HDR·톤매핑 학습 문서</h1>
   <p>FP16 선형 HDR 타깃, 노출, ACES 근사 — 씬이 1을 넘는 밝기를 어디에 담고 어디서 화면 범위로 접는가</p>
   <p>2026-11-25 · 렌더러 공부 순서 중 "색 파이프라인과 컴퓨트 기초" 묶음의 두 번째 문서입니다. 이 주제는 지금까지 <a href="../plan/hdr-tonemapping-plan.html">HDR 계획</a>(2026-10-16), <a href="../plan/hdr-tonemapping-record.html">HDR 구현 기록</a>(2026-10-23), <a href="../overview/rendering-analysis.html#c12-14">rendering-analysis 12.14</a>, <a href="pbr-study.html#panel-F">PBR 학습 6장</a>에 나뉘어 있었습니다. PBR 학습 6장은 톤매핑이 무엇인지만 짧게 다루므로, 이 문서는 우리 구현의 구조와 숫자를 깊게 봅니다. sRGB 인코딩은 <a href="color-space-study.html#flow">색공간 학습 3장</a>에서 다루었으므로 여기서는 다시 설명하지 않습니다.</p>
-  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 디버그 뷰 범위(1~18, 5-3)와 FP16 타깃에 그리는 패스·PSO 목록의 비(3장 표, 7장)를 고쳤습니다.</p>
-  <div class="box"><b>이 문서를 읽는 법.</b> 1장은 HDR 타깃이 왜 필요한가와 2026-10-23 전에 무엇이 잘렸는가, 2장은 노출과 톤 곡선의 원리, 3장은 한 프레임에서 HDR 값이 지나는 패스, 4장은 FP16 타깃과 HDR 환경맵, 5장은 톤 패스 안쪽, 6장은 설정과 기본값, 7장은 코드 지도, 8장은 실험, 9장은 함정과 한계, 10장은 공부할 개념과 참고 문서입니다.</div>
-  <div class="box warn"><b>숫자에 대해.</b> 톤 곡선 값, FP16 범위·정밀도, 메모리 크기는 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. 실행해서 확인한 것은 구현 기록에 남은 2026-10-23·10-24 실행뿐이며 <span class="tag ok">확인함</span>으로 표시했습니다. 화면 측정값은 새로 만들지 않았습니다.</div>
+  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 5-3의 디버그 뷰 범위(1~18)와, 3장 표·7장에서 FP16 타깃에 그리는 패스·PSO 목록의 비(날씨) 항목을 고쳤습니다.</p>
+  <div class="box"><b>이 문서를 읽는 법.</b>
+  <ul>
+  <li>1장: HDR 타깃이 필요한 이유와 2026-10-23 전에 잘린 값</li>
+  <li>2장: 노출과 톤 곡선의 원리</li>
+  <li>3장: 한 프레임에서 HDR 값이 지나는 패스</li>
+  <li>4장: FP16 타깃과 HDR 환경맵</li>
+  <li>5장: 톤 패스 안쪽</li>
+  <li>6장: 설정과 기본값</li>
+  <li>7장: 코드 지도</li>
+  <li>8장: 실험</li>
+  <li>9장: 함정과 한계</li>
+  <li>10장: 공부할 개념과 참고 문서</li>
+  </ul>
+  </div>
+  <div class="box warn"><b>숫자에 대해.</b> 톤 곡선 값, FP16 범위·정밀도, 메모리 크기는 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. 실행해서 확인한 것은 구현 기록에 남은 2026-10-23·10-24 실행뿐이며 <span class="tag ok">확인함</span>으로 표시했습니다. 8장에서 실행하지 않고 예상한 결과는 <span class="tag chk">예상</span>으로 표시했습니다. 화면 측정값은 새로 만들지 않았습니다.</div>
 </header>
 <nav><a href="#why">1. 왜 HDR 타깃인가</a><a href="#curve">2. 노출과 톤 곡선</a><a href="#flow">3. 한 프레임의 흐름</a><a href="#target">4. FP16 타깃·HDR 환경맵</a><a href="#tonepass">5. 톤 패스</a><a href="#settings">6. 설정과 기본값</a><a href="#code">7. 우리 코드</a><a href="#lab">8. 실험</a><a href="#pitfalls">9. 함정과 한계</a><a href="#study">10. 공부할 개념·참고</a></nav>
 
@@ -58,13 +71,18 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <table>
 <tr><th>시기</th><th>구조</th><th>1을 넘는 값</th><th>근거</th></tr>
 <tr><td>HDR 큐브 지원 전</td><td>로더가 부동소수점 DDS를 8비트로 바꿔 올림</td><td>텍스처를 읽는 순간 잘림. 태양이 하얀 원판, 금속 반사가 1에서 멈춤</td><td><a href="../overview/rendering-analysis.html#c12-14">12.14</a> 함정 표</td></tr>
-<tr><td>HDR 큐브 지원 뒤 ~ 2026-10-23</td><td>큐브는 FP16. 머티리얼·스카이 PS 마지막 줄에서 <code>ApplyExposureToneMap</code>을 부르고 8비트 sRGB RTV에 씀</td><td>톤매핑 켬: 픽셀마다 눌려서 기록됨(잘리지는 않음). 톤매핑 끔: 기록할 때 잘림. 어느 쪽이든 타깃에는 1 이하만 남음</td><td><a href="../plan/hdr-tonemapping-plan.html#now">계획 1장</a></td></tr>
+<tr><td>HDR 큐브 지원 뒤 ~ 2026-10-23</td><td>큐브는 FP16. 머티리얼·스카이 PS 마지막 줄에서 <code>ApplyExposureToneMap</code>을 부르고 8비트 sRGB RTV에 씀</td><td>톤매핑 켬: 픽셀마다 눌려서 기록됨(잘리지는 않음).<br>톤매핑 끔: 기록할 때 잘림.<br>어느 쪽이든 타깃에는 1 이하만 남음</td><td><a href="../plan/hdr-tonemapping-plan.html#now">계획 1장</a></td></tr>
 <tr><td>2026-10-23 ~</td><td>씬 패스는 FP16 선형 타깃, 톤 패스가 노출·ACES 후 8비트로</td><td>톤 패스 전까지 그대로 남음</td><td><a href="../plan/hdr-tonemapping-record.html#flow">기록 2장</a></td></tr>
 </table>
 <p>가운데 시기의 문제는 "타깃에 1 이하만 남는다"는 점입니다. 톤매핑을 켜 두면 화면은 자연스럽게 보였지만, 타깃에 남은 값은 이미 접힌 값이었습니다. 그래서 반투명·가산 블렌딩은 접힌 값끼리 섞였고, 블룸처럼 "1을 넘는 부분"을 찾아야 하는 효과는 들어갈 자리가 없었습니다. 지금의 <code>Graphics/RendererPost.cpp</code> 머리 주석은 HDR 구간 후처리를 "선형 HDR 값에서 해야 1 을 넘는 밝기가 살아 있으므로 톤매핑 앞에 둠"이라고 적고 있습니다.</p>
 
 <h3>1-3. 바뀐 것과 바뀌지 않은 것</h3>
-<p>톤매핑 함수 자체는 새로 만들지 않았습니다. 계획서가 "노출과 ACES 톤매핑은 이미 있습니다"라고 적은 대로(<a href="../plan/hdr-tonemapping-plan.html#now">계획 1장</a>) 같은 식을 셰이더 끝에서 별도 패스로 옮겼고, 대신 중간 HDR 타깃과 톤 패스가 새로 생겼습니다. 기록이 의도된 변화로 적은 것은 두 가지입니다. 클리어 색이 이제 HDR 타깃에 선형으로 칠해지고 톤 패스를 거치므로 톤매핑을 켰거나 노출이 1이 아닌 씬은 배경색이 달라지고, unlit 재질도 노출·ACES를 거칩니다(<a href="../plan/hdr-tonemapping-record.html#decisions">기록 6장</a>, 코드는 <code>Renderer::RenderScenePass</code>의 <code>clearColor</code> 주석 "선형. 노출·ACES 를 거침"). 전후 화면의 픽셀 비교는 하지 않았다고 기록에 적혀 있습니다.</p>
+<p>톤매핑 함수 자체는 새로 만들지 않았습니다. 계획서가 "노출과 ACES 톤매핑은 이미 있습니다"라고 적은 대로(<a href="../plan/hdr-tonemapping-plan.html#now">계획 1장</a>) 같은 식을 셰이더 끝에서 별도 패스로 옮겼고, 대신 중간 HDR 타깃과 톤 패스가 새로 생겼습니다. 기록이 의도된 변화로 적은 것은 두 가지입니다(<a href="../plan/hdr-tonemapping-record.html#decisions">기록 6장</a>).</p>
+<ul>
+<li>클리어 색이 이제 HDR 타깃에 선형으로 칠해지고 톤 패스를 거치므로, 톤매핑을 켰거나 노출이 1이 아닌 씬은 배경색이 달라집니다(코드는 <code>Renderer::RenderScenePass</code>의 <code>clearColor</code> 주석 "선형. 노출·ACES 를 거침").</li>
+<li>unlit 재질도 노출·ACES를 거칩니다.</li>
+</ul>
+<p>전후 화면의 픽셀 비교는 하지 않았다고 기록에 적혀 있습니다.</p>
 </section>
 
 <section id="curve">
@@ -80,7 +98,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>식에서 바로 나오는 성질입니다 <span class="tag chk">계산값</span>.</p>
 <ul>
 <li>x → ∞ 일 때 2.51 / 2.43 ≈ 1.033으로 갑니다. 1을 조금 넘으므로 <code>saturate</code>가 필요하고, f(x) = 1이 되는 지점은 x ≈ 7.24입니다. 노출을 곱한 값이 7.24를 넘는 픽셀은 모두 흰색 1이 됩니다.</li>
-<li>f(x) = x 인 점이 x ≈ 0.062와 0.728 두 곳입니다. 0.062 아래(발끝)는 입력보다 어둡게, 0.062~0.728은 밝게, 0.728 위(어깨)는 어둡게 눌립니다. 그래서 같은 노출 1에서도 톤매핑을 켜면 어두운 곳은 더 어둡고 중간 톤은 더 밝아져 대비가 올라 보입니다.</li>
+<li>f(x) = x 인 점이 x ≈ 0.062와 0.728 두 곳입니다. 0.062 아래(발끝)는 입력보다 어둡게, 0.062~0.728은 더 밝게 나오고, 0.728 위(어깨)는 어둡게 눌립니다. 그래서 같은 노출 1에서도 톤매핑을 켜면 어두운 곳은 더 어둡고 중간 톤은 더 밝아져 대비가 올라 보입니다.</li>
 </ul>
 
 <figure>
@@ -129,7 +147,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>모두 <span class="tag chk">계산값</span>입니다. 마지막 열은 톤 패스의 sRGB RTV가 인코딩한 결과를 반올림한 값입니다. ACES 근사에서 x = 1인 픽셀은 232로 나가므로, 톤매핑을 켠 씬에서 "흰색 1"은 순백이 아닙니다. 255가 되려면 노출을 곱한 값이 7.24를 넘어야 합니다.</p>
 
 <h3>2-4. 왜 ACES 근사인가</h3>
-<p>어떤 곡선을 고를지에 대한 기록은 남아 있지 않습니다. 근사는 HDR 타깃보다 먼저 PS 끝에 들어와 있었고(12.14절을 처음 쓴 2026-10-08에 이미 있었음), HDR 작업은 그것을 그대로 옮겼습니다(<a href="../plan/hdr-tonemapping-plan.html#now">계획 1장</a>). 아래는 후보들의 차이를 정리한 설명입니다.</p>
+<p>어떤 곡선을 고를지에 대한 기록은 남아 있지 않습니다. ACES 근사는 HDR 타깃보다 먼저 PS 끝에 들어와 있었고(rendering-analysis 12.14절을 처음 쓴 2026-10-08에 이미 있었음), HDR 작업은 그 식을 그대로 옮겼습니다(<a href="../plan/hdr-tonemapping-plan.html#now">계획 1장</a>). 아래는 후보들의 차이를 정리한 설명입니다.</p>
 <table>
 <tr><th>곡선</th><th>장점</th><th>단점</th></tr>
 <tr><td>잘라내기 (<code>saturate</code>만)</td><td>1 이하는 그대로. 감마 검증·디버그에 좋음</td><td>1 위가 전부 흰색. 하이라이트가 평평하게 날아감</td></tr>
@@ -181,15 +199,15 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 </svg>
 <figcaption>그림 2. HDR 구간과 출력. 톤 패스 앞까지는 FP16 선형 값만 다루고, 8비트로 내려가는 곳은 톤 패스 하나입니다. 썸네일은 에디터의 <code>Post Stages</code> 창이 열려 있을 때만 그립니다.</figcaption>
 </figure>
-<p>순서는 <code>Graphics/Renderer.cpp</code>의 <code>Renderer::Render</code> 끝부분에 있습니다. <code>RenderScenePass</code>(메인 뷰) → <code>ApplyHdrEffects</code> → <code>RenderTonemapPass</code> → <code>RenderCanvasPass</code>(게임 UI) 다음, 카메라 미리보기가 켜져 있으면 미리보기 카메라로 b0를 다시 올리고 같은 네 단계를 미리보기 뷰(<code>m_previewView</code>)에 한 번 더 합니다.</p>
+<p>순서는 <code>Graphics/Renderer.cpp</code>의 <code>Renderer::Render</code> 끝부분에 있습니다. 먼저 메인 뷰에서 <code>RenderScenePass</code> → <code>ApplyHdrEffects</code> → <code>RenderTonemapPass</code> → <code>RenderCanvasPass</code>(게임 UI)의 네 단계를 실행합니다. 그다음 카메라 미리보기가 켜져 있으면 미리보기 카메라로 b0를 다시 올리고, <code>RenderCanvasPass</code>까지 같은 네 단계를 미리보기 뷰(<code>m_previewView</code>)에 한 번 더 실행합니다.</p>
 <table>
 <tr><th>단계</th><th>타깃</th><th>값</th><th>코드</th></tr>
-<tr><td>씬 패스 (포워드·디퍼드 라이팅·스카이·파티클·비·바다)</td><td><code>ViewTarget::hdr</code>, <code>R16G16B16A16_FLOAT</code></td><td>선형, 1을 넘어도 그대로</td><td>PSO <code>rtvFormats[0] = R16G16B16A16_FLOAT</code>: <code>GetPipelineFor</code>, <code>GetSkyPipeline</code>, <code>GetDebugLinePipeline</code>, 파티클 PSO(빗줄기·튐 PSO 도 이것을 복사), <code>RendererDeferred.cpp</code></td></tr>
+<tr><td>씬 패스 (포워드·디퍼드 라이팅·스카이·파티클·비·바다)</td><td><code>ViewTarget::hdr</code>, <code>R16G16B16A16_FLOAT</code></td><td>선형, 1을 넘어도 그대로</td><td>PSO <code>rtvFormats[0] = R16G16B16A16_FLOAT</code>:<br><code>GetPipelineFor</code>, <code>GetSkyPipeline</code>, <code>GetDebugLinePipeline</code>,<br>파티클 PSO(빗줄기·튐 PSO도 파티클 PSO 설정을 복사), <code>RendererDeferred.cpp</code></td></tr>
 <tr><td>HDR 후처리</td><td>같은 <code>hdr</code>에 제자리로</td><td>선형</td><td><code>Renderer::ApplyHdrEffects</code>. 순서 TAA → 모션 블러 → 블러 → 블룸 고정</td></tr>
 <tr><td>톤 패스</td><td>에디터 <code>m_mainView.color</code>, 게임 <code>GetBackBuffer()</code></td><td>노출·ACES·GreyScale 뒤 선형 0~1, RTV가 sRGB로</td><td><code>Renderer::RenderTonemapPass</code>, <code>GetTonemapPipeline</code></td></tr>
 <tr><td>UI</td><td>같은 출력의 UNORM 뷰</td><td>인코딩된 값</td><td><code>RenderCanvasPass</code>, <code>BeginUIPass</code> (<a href="color-space-study.html#flow">색공간 3장</a>)</td></tr>
 </table>
-<p>메인 톤 패스를 미리보기 패스보다 앞에 둔 이유는 코드 주석과 기록에 있습니다. 미리보기가 b0를 다른 카메라로 덮어쓰기 전에 끝내 두어, 톤 패스가 카메라 값에 의존하지 않게 하려는 것입니다(<a href="../plan/hdr-tonemapping-record.html#decisions">기록 6장</a>). 지금 톤 패스가 b0에서 읽는 것은 <code>outputParams</code>와 <code>debugParams</code>뿐이고, 노출·톤매핑은 씬 환경 값이라 두 카메라가 같습니다.</p>
+<p>메인 톤 패스를 미리보기 패스보다 앞에 둔 이유는 코드 주석과 기록에 있습니다. 미리보기가 b0를 다른 카메라로 덮어쓰기 전에 메인 톤 패스를 끝내 두어, 톤 패스가 혹시라도 카메라 값에 의존하지 않게 하려는 것입니다(<a href="../plan/hdr-tonemapping-record.html#decisions">기록 6장</a>). 실제로 지금 톤 패스가 b0에서 읽는 것은 <code>outputParams</code>와 <code>debugParams</code>뿐이고, 노출·톤매핑은 씬 환경 값이라 두 카메라가 같습니다.</p>
 </section>
 
 <section id="target">
@@ -203,12 +221,20 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>픽셀 크기</td><td>8바이트 (8비트 RGBA의 2배)</td><td>1920×1080이면 16,588,800바이트 ≈ 15.8 MiB</td></tr>
 <tr><td>하드웨어 sRGB 변형</td><td>없음</td><td>인코딩은 8비트로 내리는 톤 패스에서만 (<a href="color-space-study.html#flow">색공간 3-1</a>)</td></tr>
 </table>
-<p>32비트 float는 크기가 두 배이고 정밀도는 화면용으로 남습니다. <code>R11G11B10_FLOAT</code>는 4바이트라 작지만 알파가 없고 가수가 6·5비트입니다. 이 엔진이 FP16을 고른 이유로 기록된 것은 "1.0 을 넘는 값을 잃지 않도록"과 "float32 의 절반 크기"(<code>TextureLoader.cpp</code> 주석, 환경맵 쪽)이며, 렌더 타깃 쪽은 이미 RHI에 있던 포맷을 썼다고 계획서에 적혀 있습니다(<a href="../plan/hdr-tonemapping-plan.html#now">계획 1장</a>). 바인드 플래그는 RT·SRV·UAV입니다. UAV는 컴퓨트 블러의 세로 패스가 결과를 <code>hdr</code>에 되돌려 쓰기 위한 것입니다.</p>
-<p>뷰마다 따로 있습니다. 에디터 씬 뷰(<code>SetSceneTarget</code> → <code>"SceneView"</code>), 게임 모드(<code>EnsureGameTarget</code> → <code>"Game"</code>, 색 텍스처 없이 톤 패스가 백버퍼에 바로 씀), 카메라 미리보기(<code>SetPreviewTarget</code> → <code>"CameraPreview"</code>)가 각자 HDR·깊이·후처리 셋을 갖습니다. 크기가 바뀔 때만 다시 만들고, 씬 뷰와 게임 모드는 그때마다 <code>HDR 텍스처 WxH (R16G16B16A16_FLOAT)</code> 로그를 한 줄 남깁니다(미리보기는 실패할 때만 로그).</p>
+<p>32비트 float는 크기가 두 배이고 정밀도는 화면용으로는 필요 이상입니다. <code>R11G11B10_FLOAT</code>는 4바이트라 작지만 알파가 없고 가수가 6·5비트입니다.</p>
+<p>이 엔진이 FP16을 고른 이유로 환경맵 쪽에는 "1.0 을 넘는 값을 잃지 않도록"과 "float32 의 절반 크기"가 적혀 있습니다(<code>TextureLoader.cpp</code> 주석). 렌더 타깃 쪽은 이미 RHI에 있던 포맷을 썼다고 계획서에 적혀 있습니다(<a href="../plan/hdr-tonemapping-plan.html#now">계획 1장</a>).</p>
+<p>바인드 플래그는 RT·SRV·UAV입니다. UAV는 컴퓨트 블러의 세로 패스가 결과를 <code>hdr</code>에 되돌려 쓰기 위한 것입니다.</p>
+<p>HDR 타깃은 뷰마다 따로 있습니다. 다음 세 뷰가 각자 HDR·깊이·후처리 셋을 갖습니다.</p>
+<ul>
+<li>에디터 씬 뷰: <code>SetSceneTarget</code> → <code>"SceneView"</code></li>
+<li>게임 모드: <code>EnsureGameTarget</code> → <code>"Game"</code> (색 텍스처 없이 톤 패스가 백버퍼에 바로 씀)</li>
+<li>카메라 미리보기: <code>SetPreviewTarget</code> → <code>"CameraPreview"</code></li>
+</ul>
+<p>크기가 바뀔 때만 다시 만들고, 씬 뷰와 게임 모드는 그때마다 <code>HDR 텍스처 WxH (R16G16B16A16_FLOAT)</code> 로그를 한 줄 남깁니다(미리보기는 실패할 때만 로그).</p>
 
 <h3>4-2. HDR 환경맵도 FP16</h3>
 <p><code>TextureLoader.cpp</code>의 <code>FinishImage</code>는 원본이 부동소수점(<code>FORMAT_TYPE_FLOAT</code>)이거나 BC6H면 <code>R16G16B16A16_FLOAT</code>로 바꾸고 sRGB 라벨 요청을 무시합니다. 부동소수점 데이터는 이미 선형이기 때문입니다. 큐브 면 이미지 폴더는 8비트만 받으므로 HDR 큐브는 큐브 DDS로 줘야 합니다(<code>LoadCubeFromFile</code>의 오류 메시지).</p>
-<p><code>Shaders/SkyboxPixelShader.hlsl</code>의 <code>PS_Sky</code>는 큐브를 샘플한 선형 값을 그대로 FP16 타깃에 씁니다. 주석: "HDR 큐브(1 을 넘는 값)도 옴. 선형 값 그대로 FP16 타깃에 씀 — 노출·톤매핑은 TonemapPixelShader 가 함." 그러니 하늘과 물체가 같은 노출·같은 곡선을 거칩니다. <code>PS_Sky</code>는 큐브 값에 아무것도 곱하지 않으므로, IBL 세기(<code>iblIntensity</code>)·색(<code>iblTint</code>)은 배경 하늘에 영향을 주지 않습니다. 큐브와 IBL 자체는 <a href="ibl-study.html">IBL 학습</a>에서 다룹니다.</p>
+<p><code>Shaders/SkyboxPixelShader.hlsl</code>의 <code>PS_Sky</code>는 큐브를 샘플링한 선형 값을 그대로 FP16 타깃에 씁니다. 주석에도 "HDR 큐브(1 을 넘는 값)도 옴. 선형 값 그대로 FP16 타깃에 씀 — 노출·톤매핑은 TonemapPixelShader 가 함."이라고 적혀 있습니다. 그러니 하늘과 물체가 같은 노출·같은 곡선을 거칩니다. <code>PS_Sky</code>는 큐브 값에 아무것도 곱하지 않으므로, IBL 세기(<code>iblIntensity</code>)·색(<code>iblTint</code>)은 배경 하늘에 영향을 주지 않습니다. 큐브와 IBL 자체는 <a href="ibl-study.html">IBL 학습</a>에서 다룹니다.</p>
 </section>
 
 <section id="tonepass">
@@ -220,10 +246,15 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li><b>노출·톤 곡선.</b> <code>ApplyExposureToneMap(hdr)</code>.</li>
 <li><b>색 효과.</b> <code>postGrade.y &lt; 0.5</code>면 GreyScale(Rec.709 휘도로 <code>lerp</code>, 양 <code>postGrade.x</code>)을 적용합니다. 톤매핑을 끝낸 선형 값에 적용하며, 셰이더 주석은 대비·채도·비네트 같은 새 색 효과를 여기에 이어 붙인다고 적고 있습니다.</li>
 </ol>
-<p>상수는 두 곳에서 옵니다. 노출·톤매핑 스위치·디버그 번호는 b0 <code>PerFrame</code>의 <code>outputParams</code>·<code>debugParams</code>(<code>Renderer::UploadPerFrameConstants</code>가 채움. <code>outputParams</code>는 <code>m_environment</code>, <code>debugParams</code>는 <code>m_settings.debugView</code>·<code>debugDepthRange</code>에서 옴), 크기 비와 GreyScale은 b4 <code>PostParams</code>(<code>RenderTonemapPass</code>가 매 호출 올림)입니다. 셋은 <code>Layout_Post</code>(b0·b4·t13·s6·t20)이고 블러·블룸 패스와 같은 레이아웃을 씁니다.</p>
+<p>상수는 두 곳에서 옵니다.</p>
+<ul>
+<li>노출·톤매핑 스위치·디버그 번호: b0 <code>PerFrame</code>의 <code>outputParams</code>·<code>debugParams</code>. <code>Renderer::UploadPerFrameConstants</code>가 채우며 <code>outputParams</code>는 <code>m_environment</code>, <code>debugParams</code>는 <code>m_settings.debugView</code>·<code>debugDepthRange</code>에서 옵니다.</li>
+<li>크기 비와 GreyScale: b4 <code>PostParams</code>. <code>RenderTonemapPass</code>가 매 호출 올립니다.</li>
+</ul>
+<p>리소스 셋 레이아웃은 <code>Layout_Post</code>(b0·b4·t13·s6·t20)이고, 블러·블룸 패스와 같은 레이아웃을 씁니다.</p>
 
 <h3>5-2. 왜 각 PS의 끝이 아니라 따로 된 패스인가</h3>
-<p>기록된 이유와 구조에서 따라 나오는 결과를 나눠 적습니다.</p>
+<p>기록된 이유와 구조에서 비롯되는 결과를 나눠 적습니다.</p>
 <table>
 <tr><th>이유</th><th>출처</th></tr>
 <tr><td>후처리(블러·블룸 …)는 1을 넘는 선형 값에서 해야 하므로 톤매핑 앞에 있어야 함</td><td><code>RendererPost.cpp</code> 머리 주석</td></tr>
@@ -231,10 +262,10 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>FP16에는 sRGB 변형이 없으므로 인코딩은 8비트로 내리는 패스에서만 가능</td><td><a href="../plan/hdr-tonemapping-record.html#decisions">기록 6장</a></td></tr>
 <tr><td>씬 PSO는 항상 FP16 하나, sRGB 여부는 톤 PSO만 따짐 (D3D12 PSO의 RTV 포맷 일치)</td><td><code>GetPipelineFor</code> 주석, <a href="../plan/hdr-tonemapping-plan.html#pitfalls">계획 4장</a></td></tr>
 </table>
-<p>구조에서 따라 나오는 결과도 있습니다. 반투명·가산 파티클·바다가 HDR 값끼리 섞이고, 픽셀마다 한 번만 곡선을 지나므로 겹쳐 그린 픽셀도 곡선을 두 번 지나지 않습니다. 대가는 화면 크기 FP16 텍스처 하나(1080p 15.8 MiB <span class="tag chk">계산값</span>)와 전체 화면 삼각형 패스 하나입니다.</p>
+<p>구조에서 비롯되는 결과도 있습니다. 반투명·가산 파티클·바다가 HDR 값끼리 섞이고, 픽셀마다 한 번만 곡선을 지나므로 겹쳐 그린 픽셀도 곡선을 두 번 지나지 않습니다. 대가는 화면 크기 FP16 텍스처 하나(1080p 15.8 MiB <span class="tag chk">계산값</span>)와 전체 화면 삼각형 패스 하나입니다.</p>
 
 <h3>5-3. 디버그 뷰는 톤매핑을 건너뛴다</h3>
-<p>알베도·노멀·깊이 같은 디버그 뷰(<code>RenderSettings::debugView</code> 1~18)는 조명 결과가 아니라 0~1로 정한 색이므로, 노출을 곱하거나 곡선을 지나면 값을 읽을 수 없습니다. 톤 PS 주석은 "기존에도 톤매핑 전에 반환했음"이라고 적고 있어, PS 끝에서 톤매핑하던 시절의 의미를 그대로 지킨 것입니다. HDR 후처리 쪽도 디버그 뷰를 따로 다룹니다.</p>
+<p>알베도·노멀·깊이 같은 디버그 뷰(<code>RenderSettings::debugView</code> 1~18)는 조명 결과가 아니라 0~1로 정한 색이므로, 노출을 곱하거나 곡선을 지나면 값을 읽을 수 없습니다. 톤 PS 주석에 "기존에도 톤매핑 전에 반환했음"이라고 적혀 있듯, PS 끝에서 톤매핑하던 시절의 의미를 그대로 지킨 것입니다. HDR 후처리 쪽도 디버그 뷰를 따로 다룹니다.</p>
 <ul>
 <li>TAA: <code>Renderer::TaaActive</code>가 <code>debugView == 0</code>일 때만 켭니다.</li>
 <li>모션 블러: <code>ApplyHdrEffects</code>가 <code>debugView == 0</code>일 때만 켭니다.</li>
@@ -249,7 +280,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>에디터 씬 뷰 텍스처</td><td><code>Renderer.cpp</code> 프레임 끝 (<code>"TonemapPass"</code>)</td><td>끝나면 <code>ShaderResource</code>. ImGui가 UNORM SRV로 읽음</td></tr>
 <tr><td>게임 백버퍼</td><td>같은 자리, <code>IsOffscreen()</code>이 거짓일 때</td><td>끝나면 <code>RenderTarget</code>으로 남겨 UI 패스가 이어 그림</td></tr>
 <tr><td>카메라 미리보기</td><td><code>"PreviewTonemapPass"</code></td><td>미리보기 뷰의 자기 HDR을 같은 크기로</td></tr>
-<tr><td>후처리 단계 썸네일</td><td><code>Renderer::CapturePostStage</code></td><td>폭 min(384, HDR 폭)(<code>EnsureStageThumbs</code>), 6단계(Scene·TAA·Motion·Blur·Bloom·Final). Final만 GreyScale 포함, 나머지는 <code>skipGrade</code></td></tr>
+<tr><td>후처리 단계 썸네일</td><td><code>Renderer::CapturePostStage</code></td><td>폭 min(384, HDR 폭), 생성은 <code>EnsureStageThumbs</code>.<br>6단계: Scene·TAA·Motion·Blur·Bloom·Final.<br>Final만 GreyScale 포함, 나머지는 <code>skipGrade</code></td></tr>
 </table>
 <p>썸네일은 "지금까지의 HDR 결과를 톤매핑해 본 모습"입니다. 각 효과 직후의 <code>hdr</code>를 같은 노출·곡선으로 보여 주므로, 효과가 바꾼 것만 비교할 수 있습니다.</p>
 
@@ -264,11 +295,11 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td><code>exposure</code></td><td><code>Scene/Scene.h</code> 의 <code>SceneEnvironment</code></td><td>1.0</td><td>1.0</td><td>씬 JSON <code>"environment"</code>, 없으면 1.0</td></tr>
 <tr><td><code>toneMapping</code></td><td>같은 곳</td><td><code>false</code></td><td><code>true</code></td><td>같은 곳, 없으면 <code>false</code></td></tr>
 <tr><td><code>srgbOutput</code></td><td><code>Graphics/Renderer.h</code> 의 <code>RenderSettings</code></td><td><code>true</code></td><td>—</td><td>씬에 저장하지 않음 (F5)</td></tr>
-<tr><td>블룸 <code>bloomEnabled</code>·<code>bloomThreshold</code>·<code>bloomKnee</code>·<code>bloomIntensity</code></td><td><code>Scene/PostProcessSettings.h</code></td><td>끔, 1.0, 0.5, 0.5</td><td>—</td><td>씬 파일 <code>environment.postProcess</code>로 함께 저장 (<code>SceneEnvironment::post</code>)</td></tr>
+<tr><td>블룸 <code>bloomEnabled</code><br>블룸 <code>bloomThreshold</code><br>블룸 <code>bloomKnee</code><br>블룸 <code>bloomIntensity</code></td><td><code>Scene/PostProcessSettings.h</code></td><td>끔<br>1.0<br>0.5<br>0.5</td><td>—</td><td>씬 파일 <code>environment.postProcess</code>로 함께 저장 (<code>SceneEnvironment::post</code>)</td></tr>
 </table>
-<p>기본값이 둘인 데는 기록된 이유가 있습니다. 구조체와 직렬화 기본값(<code>SceneSerializer.cpp</code>의 <code>env.value("toneMapping", false)</code>)은 톤매핑 끔입니다. "환경이 없는 옛 씬의 색을 지키기 위해서"입니다(<a href="pbr-study.html#panel-F">PBR 학습 6장</a>, <a href="../overview/rendering-analysis.html#c12-14">12.14</a>). 반면 <code>Editor/EditorApp.cpp</code>의 <code>ApplyDefaultEnvironment</code>는 내장 씬(데모·헬멧·Sponza·새 씬·새 프로젝트)에 HDR IBL 세트를 깔고 톤매핑을 켭니다. 주석은 "HDR 이라 톤매핑을 켬"입니다.</p>
-<p>엔진 값은 <code>Renderer::ResolveEnvironment</code>가 씬 환경을 <code>m_environment</code>로 옮기고, <code>UploadPerFrameConstants</code>가 <code>outputParams = (exposure, toneMapping ? 1 : 0, hasBrdfLut ? 1 : 0, 0)</code>로 b0에 올립니다. 에디터 UI는 환경 패널의 <code>Exposure</code> 슬라이더와 <code>ACES tone mapping</code> 체크박스, 그 아래 <code>Post process</code> 묶음입니다(<code>Editor/DebugUI.cpp</code>). 환경의 일부이므로 되돌리기 이력과 씬 파일에 같이 들어갑니다.</p>
-<p>블룸은 HDR 구간 후처리 중 1을 넘는 값을 직접 쓰는 효과입니다. <code>PostPixelShader.hlsl</code> 모드 2가 채널 최댓값이 임계값(기본 1.0)을 넘는 만큼만 남기고 knee 구간을 2차 곡선으로 잇습니다. 축소 체인 5단계(<code>PostScratch::kBloomLevels</code>)를 거쳐 <code>hdr</code>에 가산합니다. 자세한 구조는 <a href="post-process-study.html">후처리 학습</a>에서 다룹니다.</p>
+<p><code>toneMapping</code>의 기본값이 둘인 데는 기록된 이유가 있습니다. 구조체와 직렬화 기본값(<code>SceneSerializer.cpp</code>의 <code>env.value("toneMapping", false)</code>)은 톤매핑 끔입니다. "환경이 없는 옛 씬의 색을 지키기 위해서"입니다(<a href="pbr-study.html#panel-F">PBR 학습 6장</a>, <a href="../overview/rendering-analysis.html#c12-14">12.14</a>). 반면 <code>Editor/EditorApp.cpp</code>의 <code>ApplyDefaultEnvironment</code>는 내장 씬(데모·헬멧·Sponza·새 씬·새 프로젝트)에 HDR IBL 세트를 깔고 톤매핑을 켭니다. 주석은 "HDR 이라 톤매핑을 켬"입니다.</p>
+<p>엔진에서는 <code>Renderer::ResolveEnvironment</code>가 씬 환경을 <code>m_environment</code>로 옮기고, <code>UploadPerFrameConstants</code>가 <code>outputParams = (exposure, toneMapping ? 1 : 0, hasBrdfLut ? 1 : 0, m_lightningFlashSky)</code>로 b0에 올립니다(w 는 2026-12-07 낙뢰의 하늘 배율 − 1, 번쩍임이 없으면 0 — <a href="../plan/lightning-record.html">낙뢰 구현 기록</a>). 에디터 UI는 환경 패널의 <code>Exposure</code> 슬라이더와 <code>ACES tone mapping</code> 체크박스, 그 아래 <code>Post process</code> 묶음입니다(<code>Editor/DebugUI.cpp</code>). 이 설정들은 환경의 일부이므로 되돌리기 이력과 씬 파일에 같이 들어갑니다.</p>
+<p>블룸은 HDR 구간 후처리 중 1을 넘는 값을 직접 쓰는 효과입니다. <code>PostPixelShader.hlsl</code> 모드 2에서는 채널 최댓값이 임계값(기본 1.0)을 넘는 만큼만 남기고, knee 구간을 2차 곡선으로 잇습니다. 축소 체인 5단계(<code>PostScratch::kBloomLevels</code>)를 거쳐 <code>hdr</code>에 가산합니다. 자세한 구조는 <a href="post-process-study.html">후처리 학습</a>에서 다룹니다.</p>
 </section>
 
 <section id="code">
@@ -279,16 +310,16 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>톤 PS</td><td><code>Shaders/TonemapPixelShader.hlsl</code> 의 <code>PS_Tonemap</code></td><td>크기 비로 <code>Load</code>, 디버그 우회, 노출·ACES, GreyScale</td></tr>
 <tr><td>전체 화면 삼각형</td><td><code>Shaders/ScreenVertexShader.hlsl</code> 의 <code>VS_Screen</code></td><td>정점 버퍼 없이 <code>SV_VertexID</code> 0~2</td></tr>
 <tr><td>상수 배치</td><td><code>Shaders/Common.hlsli</code> 의 <code>PerFrame.outputParams</code>, <code>Post.hlsli</code> 의 <code>PostParams</code></td><td>x 노출, y 톤매핑, z BRDF LUT / <code>postView</code>, <code>postGrade</code></td></tr>
-<tr><td>HDR 타깃</td><td><code>Graphics/RendererTargets.cpp</code> 의 <code>Renderer::CreateViewTarget</code>, <code>SetSceneTarget</code>, <code>EnsureGameTarget</code>, <code>SetPreviewTarget</code></td><td>뷰마다 <code>hdr</code>(FP16, RT·SRV·UAV)와 <code>hdrSet</code>(<code>Layout_Post</code>)</td></tr>
+<tr><td>HDR 타깃</td><td><code>Graphics/RendererTargets.cpp</code>:<br><code>Renderer::CreateViewTarget</code>, <code>SetSceneTarget</code>,<br><code>EnsureGameTarget</code>, <code>SetPreviewTarget</code></td><td>뷰마다 <code>hdr</code>(FP16, RT·SRV·UAV)와 <code>hdrSet</code>(<code>Layout_Post</code>)</td></tr>
 <tr><td>톤 패스 호출</td><td><code>Graphics/RendererPost.cpp</code> 의 <code>Renderer::RenderTonemapPass</code></td><td>b4 올림, <code>srgbView = m_settings.srgbOutput</code>, <code>LoadOp::DontCare</code></td></tr>
 <tr><td>톤 PSO</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::GetTonemapPipeline</code></td><td><code>m_tonemapPipelines[2]</code>, RTV 포맷만 다름</td></tr>
-<tr><td>씬 PSO 포맷</td><td><code>Renderer::GetPipelineFor</code>, <code>GetSkyPipeline</code>, <code>GetDebugLinePipeline</code>, <code>Graphics/RendererDeferred.cpp</code>, 파티클·비 PSO</td><td>항상 <code>R16G16B16A16_FLOAT</code></td></tr>
+<tr><td>씬 PSO 포맷</td><td><code>Renderer::GetPipelineFor</code>, <code>GetSkyPipeline</code>, <code>GetDebugLinePipeline</code>,<br><code>Graphics/RendererDeferred.cpp</code>, 파티클·비 PSO</td><td>항상 <code>R16G16B16A16_FLOAT</code></td></tr>
 <tr><td>HDR 후처리</td><td><code>Renderer::ApplyHdrEffects</code></td><td>TAA → 모션 블러 → 블러 → 블룸, 결과는 <code>hdr</code> 제자리</td></tr>
 <tr><td>단계 썸네일</td><td><code>Renderer::EnsureStageThumbs</code>, <code>CapturePostStage</code>, <code>RequestPostCapture</code></td><td>폭 min(384, HDR 폭) UNORM 6장, 톤 패스로 축소해 그림</td></tr>
 <tr><td>설정 값 → b0</td><td><code>Renderer::ResolveEnvironment</code>, <code>UploadPerFrameConstants</code></td><td><code>m_environment.exposure</code>·<code>toneMapping</code> → <code>outputParams</code></td></tr>
 <tr><td>HDR 텍스처 읽기</td><td><code>Graphics/TextureLoader.cpp</code> 의 <code>FinishImage</code></td><td>float·BC6H → <code>R16G16B16A16_FLOAT</code>, sRGB 무시</td></tr>
 <tr><td>스카이</td><td><code>Shaders/SkyboxPixelShader.hlsl</code> 의 <code>PS_Sky</code></td><td>큐브 값을 그대로 FP16에</td></tr>
-<tr><td>설정·UI</td><td><code>Scene/Scene.h</code> 의 <code>SceneEnvironment</code>, <code>Scene/SceneSerializer.cpp</code>, <code>Editor/DebugUI.cpp</code>, <code>Editor/EditorApp.cpp</code> 의 <code>ApplyDefaultEnvironment</code></td><td>기본값, 저장, 슬라이더, 내장 씬 기본 환경</td></tr>
+<tr><td>설정·UI</td><td><code>Scene/Scene.h</code> 의 <code>SceneEnvironment</code>,<br><code>Scene/SceneSerializer.cpp</code>, <code>Editor/DebugUI.cpp</code>,<br><code>Editor/EditorApp.cpp</code> 의 <code>ApplyDefaultEnvironment</code></td><td>기본값, 저장, 슬라이더, 내장 씬 기본 환경</td></tr>
 </table>
 </section>
 
@@ -297,7 +328,8 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>모두 에디터 환경 패널에서 바로 할 수 있습니다. 기본 HDR 세트가 깔린 내장 씬이나 <code>Projects/SherlockTestScenes</code>의 <code>Cubemap.json</code>이 좋습니다.</p>
 
 <h3>E1. 구현 직후 확인 <span class="tag ok">확인함 (2026-10-24)</span></h3>
-<p>구현 기록의 실행입니다(<a href="../plan/hdr-tonemapping-record.html#verify">기록 7장</a>). D3D11 Debug x64로 CubemapTest를 열었을 때 바인딩 대조에서 <code>ToneMapPS</code>의 t13·b0·b4가 OK였고, HDR 텍스처는 1280x662로 만들어진 뒤 패널 크기가 바뀔 때만(732x386, 732x371) 다시 만들어졌습니다. 오류 로그는 없었습니다. 10-23 첫 실행은 기록의 10-24 정정대로 프로젝트 경로가 잘못 주어진 실행이었고, 그때 스크린샷은 톤매핑 켬·노출 1·IBL 0.5에서 "구체·헬멧·하늘이 정상"이었다고 적혀 있습니다. 같은 기록에 "이전 화면과의 픽셀 비교, D3D12 실행, 게임 모드와 미리보기 실행은 하지 않음"도 적혀 있습니다.</p>
+<p>구현 기록의 실행입니다(<a href="../plan/hdr-tonemapping-record.html#verify">기록 7장</a>). D3D11 Debug x64로 CubemapTest를 열었을 때 바인딩 대조에서 <code>ToneMapPS</code>의 t13·b0·b4가 OK였고, HDR 텍스처는 1280x662로 만들어진 뒤 패널 크기가 바뀔 때만(732x386, 732x371) 다시 만들어졌습니다. 오류 로그는 없었습니다.</p>
+<p>10-23 첫 실행은 기록의 10-24 정정대로 프로젝트 경로가 잘못 주어진 실행이었고, 그때 스크린샷은 톤매핑 켬·노출 1·IBL 0.5에서 "구체·헬멧·하늘이 정상"이었다고 적혀 있습니다. 같은 기록에 "이전 화면과의 픽셀 비교, D3D12 실행, 게임 모드와 미리보기 실행은 하지 않음"도 적혀 있습니다.</p>
 
 <h3>E2. 톤매핑 끄고 켜기 <span class="tag chk">예상</span></h3>
 <p>노출 1에서 <code>ACES tone mapping</code>을 끕니다. 하늘의 태양 주변과 금속 하이라이트가 넓은 흰 면으로 뭉치고(그림 1의 잘라내기), 어두운 곳은 조금 밝아집니다(f(x) &lt; x 인 발끝이 사라지므로). 다시 켜면 하이라이트 안의 밝기 차이가 돌아오고 중간 톤이 밝아집니다.</p>
@@ -317,7 +349,8 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>감마 검증을 톤매핑 끔·노출 1에서 해야 하는 이유가 이 표입니다(<a href="../plan/hdr-tonemapping-record.html#decisions">기록 6장</a>).</p>
 
 <h3>E5. 디버그 뷰와 노출 <span class="tag chk">예상</span></h3>
-<p>디버그 뷰를 알베도로 두고 노출 슬라이더를 끝까지 움직입니다. 화면이 변하지 않아야 합니다(5-3). 블룸을 켜면 알베도 뷰에도 번짐이 보이는지도 확인할 수 있습니다. 코드상 블룸 조건에 <code>debugView</code>가 없어서 블룸이 적용됩니다. 다만 디버그 색은 1 이하라 기본 임계값 1.0·knee 0.5에서는 밝기 0.5~1 구간만 조금 추출되고(최대 비율 0.125, 세기 0.5를 곱함) 번짐은 약하게 보일 것입니다. 임계값을 낮추면 뚜렷해집니다. <span class="tag chk">예상</span></p>
+<p>디버그 뷰를 알베도로 두고 노출 슬라이더를 끝까지 움직입니다. 화면이 변하지 않아야 합니다(5-3).</p>
+<p>블룸을 켜면 알베도 뷰에도 번짐이 보이는지도 확인할 수 있습니다. 코드상 블룸 조건에 <code>debugView</code>가 없어서 블룸이 적용됩니다. 다만 디버그 색은 1 이하라 기본 임계값 1.0·knee 0.5에서는 밝기 0.5~1 구간만 조금 추출되고(최대 비율 0.125, 세기 0.5를 곱함) 번짐은 약하게 보일 것입니다. 임계값을 낮추면 뚜렷해집니다.</p>
 
 <h3>E6. 후처리 단계 썸네일 <span class="tag chk">예상</span></h3>
 <p>에디터의 <code>Post Stages</code> 창을 열고 블룸을 켭니다. Scene과 Bloom 썸네일은 같은 노출·곡선으로 그려지므로 차이는 블룸이 더한 빛뿐입니다. GreyScale을 올리면 Final만 흑백이 되어야 합니다(<code>skipGrade</code>).</p>
@@ -327,7 +360,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <h2>9. 함정과 알려진 한계</h2>
 <table>
 <tr><th>증상</th><th>원인</th><th>이 엔진에서</th></tr>
-<tr><td>중간 톤이 뜨고 흰색이 232 아래에서 멈춰 대비·채도가 빠짐</td><td>톤매핑 이중 적용 (PS 끝과 톤 패스 둘 다). 노출 1에서 0.18 → 0.267 → 0.397, 1 → 0.804 → 0.753 <span class="tag chk">계산값</span></td><td>계획서 함정 1번(계획서는 "어두움"이라고 적었지만 식으로는 중간 톤이 밝아짐). 지금 <code>ApplyExposureToneMap</code> 호출처는 톤 PS 하나</td></tr>
+<tr><td>중간 톤이 뜨고 흰색이 232 아래에서 멈춰 대비·채도가 빠짐</td><td>톤매핑 이중 적용 (PS 끝과 톤 패스 둘 다). 노출 1에서 0.18 → 0.267 → 0.397, 1 → 0.804 → 0.753 <span class="tag chk">계산값</span></td><td>계획서 함정 1번(계획서는 "어두움"이라고 적었지만 식으로는 중간 톤이 밝아짐).<br>지금 <code>ApplyExposureToneMap</code> 호출처는 톤 PS 하나</td></tr>
 <tr><td>톤매핑을 켰는데 회색 카드가 128이 아님</td><td>unlit도 톤 패스를 거침</td><td>의도된 동작. 0.216 → 154 (E4)</td></tr>
 <tr><td>배경 클리어 색이 지정한 숫자와 다름</td><td>클리어 색도 HDR 타깃에 선형으로 칠해지고 톤 패스를 거침</td><td>기록 6장에서 허용한 변화</td></tr>
 <tr><td>밝은 빨강·파랑 광원이 흰색 쪽으로 물 빠짐</td><td>곡선을 RGB 채널마다 따로 적용</td><td>ACES 색공간 변환이나 휘도 기반 곡선은 없음</td></tr>
@@ -355,7 +388,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>톤 곡선의 발끝과 어깨</td><td>f(x) = x 인 두 점, 7.24 흰 점, 중간 회색 0.18 → 0.267</td><td>2-2, 2-3</td></tr>
 <tr><td>채널별 톤매핑과 색상 이동</td><td>RGB 따로 누르면 밝은 포화색이 물 빠짐</td><td>2-4, 9</td></tr>
 <tr><td>half float</td><td>65504, 상대 정밀도, 8바이트/픽셀, sRGB 변형 없음</td><td>4-1</td></tr>
-<tr><td>전체 화면 패스</td><td>정점 버퍼 없는 삼각형, <code>Load</code>로 1:1 읽기, 크기 비로 축소</td><td>5-1</td></tr>
+<tr><td>전체 화면 패스</td><td>정점 버퍼 없는 삼각형, <code>Load</code>로 1:1 읽기, 크기 비로 축소</td><td>5-1, 7</td></tr>
 <tr><td>자동 노출</td><td>평균 로그 휘도·히스토그램, 적응 속도 (이 엔진에는 없음)</td><td>9-1</td></tr>
 </table>
 <h3 id="refs">참고 문서</h3>
@@ -365,7 +398,17 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li>John Hable, <a href="http://filmicworlds.com/blog/filmic-tonemapping-operators/">Filmic Tonemapping Operators</a> — 잘라내기·Reinhard·필름 곡선 비교. 2-4</li>
 <li>Reinhard 외, Photographic Tone Reproduction for Digital Images (SIGGRAPH 2002) — x/(1+x)와 키 값(중간 회색) 개념</li>
 <li>Real-Time Rendering 4판, 8.2절 Scene to Screen — 노출, 톤매핑, 색 등급의 이론</li>
-<li>우리 문서: <a href="../plan/hdr-tonemapping-plan.html">HDR 계획</a>(옮기기 전 구조와 함정), <a href="../plan/hdr-tonemapping-record.html">HDR 구현 기록</a>(프레임 흐름, 설계 결정, 검증), <a href="pbr-study.html#panel-F">PBR 학습 6장</a>, <a href="color-space-study.html#flow">색공간 학습 3장</a>, <a href="../overview/rendering-analysis.html#c12-14">rendering-analysis 12.14</a>(HDR 큐브), <a href="post-process-study.html">후처리 학습</a>(블러·블룸), <a href="../overview/glossary.html#graphics">용어집 3장</a></li>
+<li>우리 문서:
+  <ul>
+  <li><a href="../plan/hdr-tonemapping-plan.html">HDR 계획</a> — 옮기기 전 구조와 함정</li>
+  <li><a href="../plan/hdr-tonemapping-record.html">HDR 구현 기록</a> — 프레임 흐름, 설계 결정, 검증</li>
+  <li><a href="pbr-study.html#panel-F">PBR 학습 6장</a></li>
+  <li><a href="color-space-study.html#flow">색공간 학습 3장</a></li>
+  <li><a href="../overview/rendering-analysis.html#c12-14">rendering-analysis 12.14</a> — HDR 큐브</li>
+  <li><a href="post-process-study.html">후처리 학습</a> — 블러·블룸</li>
+  <li><a href="../overview/glossary.html#graphics">용어집 3장</a></li>
+  </ul>
+</li>
 </ul>
 </section>
 </main>

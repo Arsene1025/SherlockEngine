@@ -22,6 +22,7 @@ RainVSOutput CulledRain()
     output.quad = float2(0.0f, 0.0f);
     output.color = float3(0.0f, 0.0f, 0.0f);
     output.extra = float2(0.0f, 0.0f);
+    output.quad2 = float2(0.0f, 0.0f);
     return output;
 }
 
@@ -67,5 +68,6 @@ RainVSOutput VS_Rain(uint vertexId : SV_VertexID)
     output.quad = corner;
     output.color = rainColor * (edgeFade * widthScale * nearFade * RainEnvironmentScale());
     output.extra = float2(viewPosition.z, 0.0f);
+    output.quad2 = float2(0.0f, 0.0f);
     return output;
 }

@@ -465,6 +465,14 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 		return;
 	}
 
+	// 측정용 (--lightning-pre-taa=1): 번개를 TAA 앞에 그려 TAA 가 얼마나 지우는지 비교 (보통은 아래 블룸 앞에서 그림)
+	const bool drawLightning = !m_activeLightningKeys.empty() && m_settings.debugView == 0;
+	if (drawLightning && m_settings.lightningPreTaa)
+	{
+		GpuProfileScope gpuScope(cmd, "Lightning");
+		DrawLightning(cmd, view);
+	}
+
 	// ---- TAA: hdr (지터된 이번 프레임) + history[1−cur] → history[cur], 그 다음 history[cur] → hdr 복사 (모드 0). 다음 프레임은
 	// 방금 쓴 쪽을 읽음. 모션 블러보다 먼저 — 지터가 남은 이미지를 정리한 뒤 번지게 함 ----
 	const PipelineHandle taaPipeline = taa ? GetTemporalPipeline(Pass_Taa) : PipelineHandle{};
@@ -602,6 +610,14 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 		{
 			CapturePostStage(cmd, PostStage_Blur, "Blur", hdrSet, width, height, true);
 		}
+	}
+
+	// ---- 낙뢰 (RendererLightning.cpp, docs/plan/lightning-plan.html 4.5): TAA·모션 블러·블러 뒤, 블룸 앞 ----
+	// TAA 는 가늘고 밝은 새 선을 거의 지우고(밝기 역가중), 모션 블러는 배경 속도로 끌므로 그 뒤에 그림. 블룸이 빛 번짐을 만듦.
+	if (drawLightning && !m_settings.lightningPreTaa)
+	{
+		GpuProfileScope gpuScope(cmd, "Lightning");
+		DrawLightning(cmd, view);   // 단계 썸네일에는 Bloom 부터 보임
 	}
 
 	// ---- 블룸: 밝기 추출 + 축소 (hdr → 레벨 0) → 축소 체인 → 확대하며 가산 (레벨 n-1 → … → 0) → hdr 에 intensity 만큼 가산 ----

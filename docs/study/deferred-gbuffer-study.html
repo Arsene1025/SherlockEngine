@@ -42,7 +42,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <p>포워드와 디퍼드의 비용 차이, 우리 G-buffer의 채널 배치와 메모리, 옥타헤드럴 노멀, 깊이에서 위치 복원, 디퍼드 프레임에 남는 포워드 패스</p>
   <p>2026-11-25 · 렌더러 공부 순서 중 디퍼드·클러스터드·SSAO 묶음의 첫 문서입니다. 디퍼드 이야기는 지금까지 <a href="../plan/deferred-clustered-ssao-plan.html">디퍼드·클러스터드·SSAO 계획</a>(개념 2장, 2단계)과 <a href="../plan/deferred-clustered-ssao-record.html">같은 이름의 구현 기록</a>(2.1~2.4, 8장 검증), <a href="../overview/rendering-analysis.html#c20-26">rendering-analysis 20.26</a>에 있었습니다. 이 문서는 그 내용을 원리부터 다시 정리하고, 그 뒤에 들어온 속도 버퍼(G-buffer 패스의 여섯 번째 타깃)까지 지금 코드에 맞춰 적었습니다. 클러스터드 라이팅과 SSAO는 <a href="../study/clustered-lighting-study.html">클러스터드 라이팅 학습</a>과 <a href="../study/ssao-study.html">SSAO 학습</a>에서 다루고, 여기서는 디퍼드 프레임 어디에 끼는지만 적었습니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
-  <div class="box"><b>이 문서를 읽는 법.</b> 1~2장은 포워드와 디퍼드가 비용을 어디서 내는지, 3장은 우리 엔진의 디퍼드 프레임 순서와 두 경로가 HDR 타깃에서 만나는 방식, 4~6장은 G-buffer 배치·노멀 인코딩·위치 복원, 7장은 라이팅 패스, 8장은 디퍼드 프레임에서도 포워드로 남는 재질, 9장은 경로 스위치, 10장은 코드 지도, 11장은 실험, 12장은 함정과 한계, 13장은 공부할 개념과 참고 문서입니다.</div>
+  <div class="box"><b>이 문서를 읽는 법.</b><ul><li><b>1~2장</b>: 포워드와 디퍼드가 비용을 어디서 내는지</li><li><b>3장</b>: 우리 엔진의 디퍼드 프레임 순서와 두 경로가 HDR 타깃에서 만나는 방식</li><li><b>4~6장</b>: G-buffer 배치·노멀 인코딩·위치 복원</li><li><b>7장</b>: 라이팅 패스</li><li><b>8장</b>: 디퍼드 프레임에서도 포워드로 남는 재질</li><li><b>9장</b>: 경로 스위치</li><li><b>10장</b>: 코드 지도</li><li><b>11장</b>: 실험</li><li><b>12장</b>: 함정과 한계</li><li><b>13장</b>: 공부할 개념과 참고 문서</li></ul></div>
   <div class="box warn"><b>숫자에 대해.</b> 바이트 수, 노멀 각도 오차, 깊이 단계 같은 값은 식이나 짧은 스크립트로 계산한 값입니다 <span class="tag chk">계산값</span>. 화면 비교와 시간은 2026-11-18 구현 기록에 적힌 측정이고 <span class="tag ok">확인함</span>으로 표시했습니다. 그 측정은 속도 버퍼가 G-buffer 패스에 들어오기 전(MRT 5장)의 바이너리로 한 것이라, 지금 바이너리로 다시 재면 G-buffer 패스 시간은 조금 다를 수 있습니다.</div>
 </header>
 <nav><a href="#why">1. 왜 디퍼드인가</a><a href="#principle">2. 원리와 맞바꿈</a><a href="#flow">3. 우리 엔진의 흐름</a><a href="#layout">4. G-buffer 배치</a><a href="#oct">5. 옥타헤드럴 노멀</a><a href="#pos">6. 깊이에서 위치 복원</a><a href="#lighting">7. 라이팅 패스</a><a href="#forward">8. 포워드로 남는 것</a><a href="#switch">9. 경로 스위치</a><a href="#code">10. 우리 코드</a><a href="#lab">11. 실험</a><a href="#pitfalls">12. 함정과 한계</a><a href="#study">13. 공부할 개념·참고</a></nav>
@@ -51,7 +51,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <h2>1. 왜 디퍼드가 필요한가</h2>
 <h3>1-1. 포워드의 비용은 조각 수 × 조명 수</h3>
 <p>포워드는 물체를 래스터화하면서 그 조각(fragment)의 조명을 픽셀 셰이더 안에서 바로 계산합니다. 우리 포워드 PS는 <code>Shaders/BasicPixelShader.hlsl</code>의 <code>PS_Main</code>이고, 재질을 읽은 뒤(<code>EvaluateMaterialSurface</code>) <code>ShadeEnvironment</code>와 <code>ShadeLights</code>로 조명을 더합니다. 그래서 비용은 대략 "래스터화된 조각 수 × 픽셀마다 도는 조명 수"입니다.</p>
-<p>문제는 조각 수가 화면 픽셀 수보다 크다는 점입니다. 같은 픽셀을 물체 여럿이 덮으면(오버드로) 뒤에 그려진 앞쪽 물체가 결과를 덮어쓰고, 앞에서 계산한 조명은 버려집니다. 우리 엔진은 깊이 프리패스가 없고, 불투명 드로우를 앞에서 뒤 순서가 아니라 PSO·재질·메시 순으로 정렬합니다(<code>Renderer::BuildDrawList</code> 끝의 <code>std::sort</code>). 그래서 하드웨어 조기 깊이 테스트가 버려 주는 조각은 이미 앞쪽 물체가 그려진 자리뿐입니다.</p>
+<p>문제는 조각 수가 화면 픽셀 수보다 크다는 점입니다. 같은 픽셀을 물체 여럿이 덮으면(오버드로) 나중에 그려진 앞쪽 물체가 결과를 덮어쓰고, 먼저 계산한 조명은 버려집니다. 우리 엔진은 깊이 프리패스가 없고, 불투명 드로우를 앞에서 뒤 순서가 아니라 PSO·재질·메시 순으로 정렬합니다(<code>Renderer::RebuildDrawList</code> 끝의 <code>std::sort</code>). 그래서 하드웨어 조기 깊이 테스트가 버려 주는 조각은 이미 앞쪽 물체가 그려진 자리뿐입니다.</p>
 <h3>1-2. 조명 계산을 화면 픽셀마다 한 번으로</h3>
 <p>디퍼드는 계산을 두 번에 나눕니다. G-buffer 패스는 물체를 그리면서 조명을 하지 않고, 조명에 필요한 표면 값(albedo, 노멀, F0, 거칠기 …)만 여러 렌더 타깃에 적습니다. 라이팅 패스는 화면을 덮는 삼각형 하나를 그리며 픽셀마다 그 값을 읽어 조명을 한 번 계산합니다. 오버드로는 G-buffer 쓰기만 반복시키고, 조명 비용은 "화면 픽셀 × 조명"이 됩니다.</p>
 <table>
@@ -59,7 +59,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>포워드, 평균 오버드로 2</td><td>2 × 2,073,600 × 256 ≈ 10.6억 <span class="tag chk">계산값</span></td></tr>
 <tr><td>디퍼드 (오버드로와 무관)</td><td>2,073,600 × 256 ≈ 5.3억 <span class="tag chk">계산값</span></td></tr>
 </table>
-<p>실제로 쟀을 때 차이는 이보다 컸습니다. 조명 256 개 씬(<code>ManyLights256.json</code>, Debug 빌드, D3D11)에서 클러스터 없이 포워드 메인 패스가 48~56 ms, 디퍼드가 13~16 ms였습니다 <span class="tag ok">확인함 (2026-11-18)</span> (<a href="../plan/deferred-clustered-ssao-record.html#v-time">기록 8.3</a>, 자세한 조건은 11장 E6). 다만 픽셀마다 도는 조명 수 자체를 줄이는 일은 클러스터드 라이팅이 맡고, 클러스터드를 켜면 포워드도 2.7~3.7 ms로 내려갑니다. 디퍼드만으로 조명 수 문제가 풀리지는 않습니다.</p>
+<p>실제로 쟀을 때 차이는 이보다 컸습니다. 조명 256 개 씬(<code>ManyLights256.json</code>, Debug 빌드, D3D11)에서 클러스터 없이 포워드 메인 패스가 48~56 ms, 디퍼드가 13~16 ms였습니다(<a href="../plan/deferred-clustered-ssao-record.html#v-time">기록 8.3</a>, 자세한 조건은 11장 E6) <span class="tag ok">확인함 (2026-11-18)</span>. 다만 픽셀마다 도는 조명 수 자체를 줄이는 일은 클러스터드 라이팅이 맡고, 클러스터드를 켜면 포워드도 2.7~3.7 ms로 내려갑니다. 디퍼드만으로 조명 수 문제가 풀리지는 않습니다.</p>
 <h3>1-3. 이 엔진에서 디퍼드를 넣은 이유</h3>
 <p>계획 문서는 이 엔진에서 디퍼드의 실익을 "오버드로가 큰 씬의 조명 비용"보다 공부와 다음 단계의 토대로 적었습니다. MRT를 처음 실제로 써서 두 백엔드를 검증하고, SSAO가 G-buffer 노멀을 그대로 읽게 하려는 것입니다(<a href="../plan/deferred-clustered-ssao-plan.html#c-deferred-why">계획 2.1</a>). 지금은 SSAO가 디퍼드 프레임에서만 동작하므로(7-2) 이 의존이 코드에 그대로 남아 있습니다.</p>
 </section>
@@ -73,11 +73,11 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>메모리·대역폭</td><td>HDR + 속도 + 깊이 (16 B/px)</td><td>+ G-buffer 4장 (20 B/px)</td><td>1080p에서 G-buffer만 39.6 MiB <span class="tag chk">계산값</span> (4-2)</td></tr>
 <tr><td>반투명</td><td>먼 것부터 블렌딩하면 됨</td><td>G-buffer는 픽셀마다 표면 하나라 담을 수 없음</td><td>블렌딩·투과 재질은 디퍼드 프레임에서도 포워드로 (8장)</td></tr>
 <tr><td>재질 다양성</td><td>셰이더 안에서 자유</td><td>G-buffer에 담긴 값으로만 조명</td><td>unlit, 코팅 노멀 맵이 있는 재질은 포워드로 (8장)</td></tr>
-<tr><td>MSAA</td><td>쉬움</td><td>샘플마다 G-buffer와 조명이 필요해 어려움</td><td>MSAA를 쓰지 않음. 모든 텍스처가 <code>sampleCount = 1</code>(<code>RHI/ResourceDesc.h</code> 기본값). 가장자리 계단을 줄이려면 TAA를 켬(씬 후처리 설정 <code>taaEnabled</code>, 기본 끔. <a href="../study/taa-study.html">TAA 문서</a>)</td></tr>
+<tr><td>MSAA</td><td>쉬움</td><td>샘플마다 G-buffer와 조명이 필요해 어려움</td><td>MSAA를 쓰지 않음.<br>모든 텍스처가 <code>sampleCount = 1</code>(<code>RHI/ResourceDesc.h</code> 기본값).<br>가장자리 계단을 줄이려면 TAA를 켬(씬 후처리 설정 <code>taaEnabled</code>, 기본 끔 · <a href="../study/taa-study.html">TAA 문서</a>)</td></tr>
 <tr><td>화면 공간 효과</td><td>깊이만 남음</td><td>노멀·거칠기가 화면에 남아 SSAO 등이 바로 읽음</td><td>SSAO가 깊이와 GB1 노멀을 읽음</td></tr>
 </table>
 <h3>2-1. 대역폭이 디퍼드의 가장 큰 비용</h3>
-<p>G-buffer 패스는 덮은 조각마다 20 B를 더 쓰고, 라이팅 패스는 화면 픽셀마다 그것을 다시 읽습니다. 1080p 한 프레임에서 라이팅 패스가 읽는 양은 깊이 4 + G-buffer 20 + SSAO 1 = 25 B/px, 약 49.4 MiB이고, 가산 블렌딩이라 HDR 타깃 8 B를 읽고 8 B를 다시 씁니다(합계 41 B/px, 약 81.1 MiB) <span class="tag chk">계산값</span>. 캐시와 압축을 빼고 센 단순 합이라 실제 메모리 트래픽과는 다르지만, 조명이 적은 씬에서는 이 고정 비용이 디퍼드가 아끼는 조명 계산보다 클 수 있습니다. 조명 수가 아주 적고 오버드로가 작은 씬이라면 포워드가 더 쌀 수 있다는 뜻입니다.</p>
+<p>G-buffer 패스는 덮은 조각마다 20 B를 더 쓰고, 라이팅 패스는 화면 픽셀마다 그것을 다시 읽습니다. 1080p 한 프레임에서 라이팅 패스가 읽는 양은 깊이 4 + G-buffer 20 + SSAO 1 = 25 B/px, 약 49.4 MiB이고, 가산 블렌딩이라 HDR 타깃 8 B를 읽고 8 B를 다시 씁니다(합계 41 B/px, 약 81.1 MiB) <span class="tag chk">계산값</span>. 캐시와 압축을 빼고 센 단순 합이라 실제 메모리 트래픽과는 다르지만, 조명이 적은 씬에서는 이 고정 비용이 디퍼드가 아끼는 조명 계산보다 클 수 있습니다. 조명 수가 아주 적고 오버드로가 작은 씬이라면 포워드가 비용이 더 적을 수 있다는 뜻입니다.</p>
 </section>
 
 <section id="flow">
@@ -122,7 +122,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <text x="771" y="142" text-anchor="middle">포워드 프레임과 같은 경로</text>
   <text x="12" y="180">포워드 프레임(--deferred=0)은 앞의 네 칸 대신 패스 하나(DrawMode::All)가 불투명 → 하늘 → 블렌딩을 그립니다.</text>
 </svg>
-<figcaption>그림 1. 디퍼드 프레임의 씬 패스 순서. 범례의 "디퍼드 프레임 전용" 칸은 디퍼드 프레임에만 있는 패스, "G-buffer에 못 담는 것" 칸은 그런 재질과 하늘·블렌딩을 그리는 포워드 패스, "두 경로 공통" 칸은 포워드 프레임에서도 똑같이 도는 패스입니다.</figcaption>
+<figcaption>그림 1. 디퍼드 프레임의 씬 패스 순서.<br>범례의 "디퍼드 프레임 전용" 칸은 디퍼드 프레임에만 있는 패스입니다.<br>"G-buffer에 못 담는 것" 칸은 그런 재질과 하늘·블렌딩을 그리는 포워드 패스이고, "두 경로 공통" 칸은 포워드 프레임에서도 똑같이 도는 패스입니다.</figcaption>
 </figure>
 <table>
 <tr><th>순서</th><th>패스 이름</th><th>타깃과 상태</th><th>그리는 것</th></tr>
@@ -141,7 +141,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li><b>라이팅 패스</b>가 환경광 + 직접광을 가산합니다. 블렌드는 색 <code>One + One</code>, 알파 <code>Zero + One</code>이라 알파는 1단계 값이 그대로 남습니다(<code>Renderer::BuildPassDescs</code>의 <code>Pass_DeferredLight</code>). 깊이 1인 픽셀은 버리므로 배경은 클리어 색 그대로입니다.</li>
 <li><b>포워드 패스</b>가 같은 타깃과 같은 깊이를 Load로 이어받습니다. 포워드 불투명은 깊이 테스트로 디퍼드 물체 앞에 있는 부분만 덮어쓰고, 하늘은 G-buffer 깊이에 가려진 픽셀을 건너뛰며, 블렌딩 재질은 그 위에 섞입니다.</li>
 </ol>
-<p>속도 버퍼도 같은 식입니다. G-buffer 패스가 여섯 번째 타깃(<code>SV_Target5</code>)으로 디퍼드 물체의 속도를 쓰고, 포워드 패스가 Load로 이어 씁니다(<a href="../study/velocity-buffer-study.html">속도 버퍼 문서</a>). 두 경로가 같은 타깃에 쓰는 값이 같은 의미(선형 HDR 색, 같은 속도 규칙)를 가지므로, 픽셀 하나가 디퍼드로 그려졌는지 포워드로 그려졌는지는 뒤의 후처리(<a href="../study/post-process-study.html">후처리 문서</a>, <a href="../study/hdr-tonemapping-study.html">HDR·톤매핑 문서</a>)가 알 필요가 없습니다.</p>
+<p>속도 버퍼도 같은 식입니다. G-buffer 패스가 여섯 번째 타깃(<code>SV_Target5</code>)으로 디퍼드 물체의 속도를 쓰고, 포워드 패스가 Load로 이어 씁니다(<a href="../study/velocity-buffer-study.html">속도 버퍼 문서</a>). 디퍼드 쪽 패스(G-buffer·라이팅)와 포워드 패스가 같은 타깃에 쓰는 값이 같은 의미(선형 HDR 색, 같은 속도 규칙)를 가지므로, 픽셀 하나가 디퍼드로 그려졌는지 포워드로 그려졌는지는 뒤의 후처리(<a href="../study/post-process-study.html">후처리 문서</a>, <a href="../study/hdr-tonemapping-study.html">HDR·톤매핑 문서</a>)가 알 필요가 없습니다.</p>
 
 <h3 id="shared">3-2. 조명 함수는 한 벌</h3>
 <p>디퍼드를 넣을 때 포워드 PS를 둘로 쪼개 헤더로 옮겼습니다(<a href="../plan/deferred-clustered-ssao-record.html#c-shared">기록 2.4</a>). 그래서 두 경로의 차이는 "<code>SurfaceData</code>를 어디서 얻나"와 "위치를 어디서 얻나" 두 가지뿐입니다.</p>
@@ -151,7 +151,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td><code>Shaders/GBuffer.hlsli</code></td><td>G-buffer 한 픽셀 → <code>SurfaceData</code> (<code>LoadGBufferSurface</code>)</td><td>—</td><td><code>PS_DeferredLighting</code></td></tr>
 <tr><td><code>Shaders/Shading.hlsli</code></td><td><code>SurfaceData</code> + 위치 + 시선 → 색 (<code>ShadeEnvironment</code>, <code>ShadeLights</code>, 디버그 색)</td><td><code>PS_Main</code></td><td><code>PS_DeferredLighting</code></td></tr>
 </table>
-<p>조명 수식이 한 벌이므로 두 경로의 화면 차이는 G-buffer 양자화(8비트 albedo·F0·거칠기, FP16 노멀)와 깊이에서 복원한 위치의 오차만 남습니다. <code>RendererDeferred.cpp</code> 머리 주석과 기록 8.1이 이 차이를 잰 결과를 적어 두었습니다(11장 E1).</p>
+<p>조명 수식이 한 벌이므로 두 경로의 화면 차이는 G-buffer 양자화(8비트 albedo·F0·거칠기, FP16 노멀)와 깊이에서 복원한 위치의 오차에서만 생깁니다. <code>RendererDeferred.cpp</code> 머리 주석과 기록 8.1이 이 차이를 잰 결과를 적어 두었습니다(11장 E1).</p>
 </section>
 
 <section id="layout">
@@ -230,13 +230,13 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>SSAO 타깃 <code>ssaoRaw</code>·<code>ssaoBlur</code> (R8 둘, G-buffer와 함께 만들어짐)</td><td>2</td><td>4,147,200 B ≈ 4.0 MiB <span class="tag chk">계산값</span></td></tr>
 <tr><td>(비교) 위치 텍스처를 따로 둔다면 <code>R32G32B32A32_FLOAT</code></td><td>16</td><td>33,177,600 B ≈ 31.6 MiB <span class="tag chk">계산값</span></td></tr>
 </table>
-<p>MiB는 2<sup>20</sup> 바이트입니다. 이 메모리는 뷰마다 듭니다. <code>Graphics/RendererTargets.cpp</code>의 <code>CreateViewTarget</code>이 깊이를 만든 뒤 <code>CreateGBuffer</code>를 조건 없이 부르므로, 에디터의 메인 씬 뷰와 카메라 미리보기 뷰가 각자 G-buffer를 가지고, <code>--deferred=0</code>으로 꺼도 할당은 그대로 남습니다. 생성에 실패하면 로그를 남기고 그 뷰만 포워드로 그립니다(<code>ViewTarget::HasGBuffer</code>).</p>
+<p>MiB는 2<sup>20</sup> 바이트입니다. 디퍼드가 더하는 메모리(GB0~GB3와 SSAO 타깃)는 뷰마다 듭니다. <code>Graphics/RendererTargets.cpp</code>의 <code>CreateViewTarget</code>이 깊이를 만든 뒤 <code>CreateGBuffer</code>를 조건 없이 부르므로, 에디터의 메인 씬 뷰와 카메라 미리보기 뷰가 각자 G-buffer를 가지고, <code>--deferred=0</code>으로 꺼도 할당은 그대로 남습니다. 생성에 실패하면 로그를 남기고 그 뷰만 포워드로 그립니다(<code>ViewTarget::HasGBuffer</code>).</p>
 </section>
 
 <section id="oct">
 <h2>5. 옥타헤드럴 노멀 인코딩</h2>
 <h3>5-1. 왜 두 값으로 줄이나</h3>
-<p>단위 벡터는 길이가 1로 정해져 있어 자유도가 2입니다. xyz 세 값을 그대로 담으면 한 값은 낭비이고, 노멀 둘을 넣으려면 여섯 칸이 필요해 RGBA 한 장에 들어가지 않습니다. 두 값으로 줄이는 방법 중 구면 좌표(각도 둘)는 삼각함수가 들고 극 근처에 값이 몰립니다. 옥타헤드럴 인코딩은 덧셈과 절댓값만으로 구 전체를 정사각형 하나에 고르게 펴서, GB1 한 장(FP16 × 4)에 셰이딩 노멀(xy)과 기하 노멀(zw)을 함께 담을 수 있게 합니다. 코드는 <code>Shaders/Common.hlsli</code>의 <code>OctWrap</code>·<code>EncodeOct</code>·<code>DecodeOct</code>이고, SSAO도 같은 함수로 GB1을 읽기 때문에 <code>GBuffer.hlsli</code>가 아니라 <code>Common.hlsli</code>에 있습니다.</p>
+<p>단위 벡터는 길이가 1로 정해져 있어 자유도가 2입니다. xyz 세 값을 그대로 담으면 한 값은 낭비이고, 노멀 둘을 넣으려면 여섯 칸이 필요해 RGBA 한 장에 들어가지 않습니다. 두 값으로 줄이는 방법 중 구면 좌표(각도 둘)는 삼각함수가 들고 극 근처에 값이 몰립니다. 옥타헤드럴 인코딩은 덧셈과 절댓값만으로 구 전체를 정사각형 하나에 고르게 펴서, GB1 한 장(FP16 × 4)에 셰이딩 노멀(xy)과 기하 노멀(zw)을 함께 담을 수 있게 합니다.</p><p>코드는 <code>Shaders/Common.hlsli</code>의 <code>OctWrap</code>·<code>EncodeOct</code>·<code>DecodeOct</code>이고, SSAO도 같은 함수로 GB1을 읽기 때문에 <code>GBuffer.hlsli</code>가 아니라 <code>Common.hlsli</code>에 있습니다.</p>
 <figure>
 <svg viewBox="0 0 780 300" role="img" aria-label="옥타헤드럴 인코딩의 정사각형 배치">
   <defs><marker id="dgb-ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--ink3)"/></marker></defs>
@@ -267,7 +267,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 </svg>
 <figcaption>그림 3. 옥타헤드럴 인코딩의 정사각형. 위 반구는 안쪽 마름모에, 아래 반구의 네 삼각형은 바깥 귀퉁이에 들어갑니다. 예로 (0.577, 0.577, 0.577)은 마름모 안의 (0.33, 0.33), z만 뒤집은 (0.577, 0.577, −0.577)은 마름모 변을 넘어 접혀 귀퉁이 쪽 (0.67, 0.67)이 됩니다(점선 화살표). <span class="tag chk">계산값</span></figcaption>
 </figure>
-<p>디코드(<code>DecodeOct</code>)는 거꾸로 갑니다. (f.x, f.y, 1 − |f.x| − |f.y|)를 만들면 z가 음수인 점이 귀퉁이에 있던 점이고, <code>t = saturate(−z)</code>만큼 xy를 안쪽으로 되돌린 뒤 <code>normalize</code>합니다. 부호 고르기는 성분별 삼항 연산(<code>v &gt;= 0 ? 1 : −1</code>)으로 썼습니다. fxc(SM 5.0)의 벡터 삼항 연산은 성분마다 골라 HLSL 2021의 <code>select</code>와 같은 뜻이라는 것이 <code>OctWrap</code>의 주석이고, SM 5.0 fxc에 <code>select()</code>가 없다는 함정은 구현 기록에 적혀 있습니다(<a href="../plan/deferred-clustered-ssao-record.html#c-oct">기록 2.3</a>).</p>
+<p>디코드(<code>DecodeOct</code>)는 거꾸로 갑니다. (f.x, f.y, 1 − |f.x| − |f.y|)를 만들면 z가 음수인 점이 귀퉁이에 있던 점이고, <code>t = saturate(−z)</code>만큼 xy를 안쪽으로 되돌린 뒤 <code>normalize</code>합니다.</p><p>부호 고르기는 성분별 삼항 연산(<code>v &gt;= 0 ? 1 : −1</code>)으로 썼습니다. <code>OctWrap</code>의 주석에 따르면 fxc(SM 5.0)의 벡터 삼항 연산은 성분마다 값을 골라 HLSL 2021의 <code>select</code>와 같은 뜻입니다. SM 5.0 fxc에 <code>select()</code>가 없다는 함정은 구현 기록에 적혀 있습니다(<a href="../plan/deferred-clustered-ssao-record.html#c-oct">기록 2.3</a>).</p>
 <h3>5-2. 오차</h3>
 <p>균일한 무작위 단위 벡터 200만 개를 인코딩 → 양자화 → 디코드해서 원래 방향과의 각도를 쟀습니다(numpy 스크립트, 디코드 식은 <code>DecodeOct</code>와 같게). <span class="tag chk">계산값</span></p>
 <table>
@@ -277,8 +277,8 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>옥타헤드럴, UNORM 8비트 두 칸</td><td>16</td><td>0.34°</td><td>0.94°</td></tr>
 <tr><td>xyz를 UNORM 8비트 세 칸 (<code>n × 0.5 + 0.5</code>)</td><td>24</td><td>0.17°</td><td>0.39°</td></tr>
 </table>
-<p>FP32 → FP16 변환을 렌더 타깃이 어떤 반올림으로 하는지는 확인하지 않아 두 경우를 함께 적었습니다. 어느 쪽이든 0.12° 안쪽입니다. FP16은 0 근처가 촘촘하고 ±1 근처가 성기므로, 오차는 +z(정사각형 가운데) 근처가 작고(z &gt; 0.9에서 최대 0.016°, z &gt; 0.95에서 최대 0.009°, 반올림 가정 <span class="tag chk">계산값</span>) 아래 반구가 놓이는 바깥 쪽에서 커집니다. 8비트 두 칸으로 줄이면 하이라이트에 띠가 보일 수 있다는 것이 계획 문서가 FP16을 고른 이유입니다(<a href="../plan/deferred-clustered-ssao-plan.html#c-deferred-gbuffer">계획 2.3</a>).</p>
-<p>실제로도 노멀 정밀도는 두 경로 차이의 원인이 아니었습니다. GB1을 FP32(<code>R32G32B32A32_FLOAT</code>)로 바꿔도 포워드 대비 8단계 넘게 다른 픽셀 수가 75 → 75로 같았습니다 <span class="tag ok">확인함 (2026-11-18)</span> (<a href="../plan/deferred-clustered-ssao-record.html#c-oct">기록 2.3</a>).</p>
+<p>FP32 → FP16 변환을 렌더 타깃이 어떤 반올림으로 하는지는 확인하지 않아 두 경우를 함께 적었습니다. 어느 쪽이든 0.12° 안쪽입니다. FP16은 0 근처가 촘촘하고 ±1 근처가 성기므로, 오차는 +z(정사각형 가운데) 근처에서 작고 아래 반구가 놓이는 바깥 쪽에서 커집니다. 반올림 가정으로 z &gt; 0.9에서 최대 0.016°, z &gt; 0.95에서 최대 0.009°입니다 <span class="tag chk">계산값</span>. 8비트 두 칸으로 줄이면 하이라이트에 띠가 보일 수 있다는 것이 계획 문서가 FP16을 고른 이유입니다(<a href="../plan/deferred-clustered-ssao-plan.html#c-deferred-gbuffer">계획 2.3</a>).</p>
+<p>실제로도 노멀 정밀도는 두 경로 차이의 원인이 아니었습니다. GB1을 FP32(<code>R32G32B32A32_FLOAT</code>)로 바꿔도 포워드 대비 8단계 넘게 다른 픽셀 수가 75 → 75로 같았습니다(<a href="../plan/deferred-clustered-ssao-record.html#c-oct">기록 2.3</a>). <span class="tag ok">확인함 (2026-11-18)</span></p>
 </section>
 
 <section id="pos">
@@ -289,7 +289,7 @@ uv    = pixel * screenParams.zw;                                // 픽셀 중심
 ndc   = float4(uv.x * 2 - 1, 1 - uv.y * 2, deviceDepth, 1);     // y 는 위가 +1
 world = mul(ndc, invViewProj);                                  // viewProj 의 역
 return world.xyz / world.w;                                     // 원근 나눗셈을 되돌림</code></pre>
-<p>정점은 <code>clip = world · viewProj</code>, 화면은 <code>ndc = clip / clip.w</code>입니다. ndc의 xy는 픽셀 위치에서, z는 깊이 버퍼에서 알 수 있으므로 <code>(ndc, 1) · viewProj⁻¹</code>은 world / clip.w에 비례하는 점이 되고, 그 w로 나누면 월드 위치가 나옵니다. 원근·직교 모두 같은 식입니다(직교면 w = 1). 역행렬과 화면 크기는 <code>Renderer::UploadPerFrameConstants</code>가 b0의 <code>invViewProj</code>(<code>XMMatrixInverse(view * proj)</code>를 전치)와 <code>screenParams</code>(뷰 너비·높이와 역수)에 올립니다. 화면 크기가 뷰마다 다르므로(메인과 미리보기) 이 값도 뷰마다 올립니다. TAA가 켜지면 <code>invViewProj</code>에도 지터가 들어가 래스터화와 같은 행렬로 되돌립니다.</p>
+<p>정점은 <code>clip = world · viewProj</code>, 화면은 <code>ndc = clip / clip.w</code>입니다. ndc의 xy는 픽셀 위치에서, z는 깊이 버퍼에서 알 수 있으므로 <code>(ndc, 1) · viewProj⁻¹</code>은 world / clip.w에 비례하는 점이 되고, 그 결과의 w로 나누면 월드 위치가 나옵니다. 원근·직교 모두 같은 식입니다(직교면 w = 1).</p><p>역행렬과 화면 크기는 <code>Renderer::UploadPerFrameConstants</code>가 b0의 <code>invViewProj</code>와 <code>screenParams</code>에 올립니다. <code>invViewProj</code>에는 <code>XMMatrixInverse(view * proj)</code>의 전치 행렬이, <code>screenParams</code>에는 뷰 너비·높이와 그 역수가 들어갑니다. 화면 크기가 뷰마다 다르므로(메인과 미리보기) 이 값도 뷰마다 올립니다. TAA가 켜지면 <code>invViewProj</code>에도 지터가 들어가 래스터화와 같은 행렬로 되돌립니다.</p>
 <p>뷰 공간 z만 필요한 곳(클러스터 슬라이스, SSAO)은 역행렬 없이 투영 식을 거꾸로 푸는 <code>ViewDepthFromDevice</code>를 씁니다. 원근이면 z = P32 / (d − P22)입니다. 이 함수와 SSAO의 <code>ViewPositionFromDevice</code>는 <a href="../study/ssao-study.html">SSAO 문서</a>에서 다룹니다.</p>
 <h3>6-1. 정밀도</h3>
 <p>깊이는 <code>D24_UNORM_S8_UINT</code>이고, 원근 깊이는 1/z에 비례해서 먼 곳일수록 한 단계가 덮는 거리가 커집니다. 한 단계 Δz ≈ z² · 2<sup>−24</sup> / near이고, 카메라 기본 near는 0.1 m(<code>Scene/Camera.cpp</code>의 생성자)입니다. <span class="tag chk">계산값</span></p>
@@ -297,15 +297,15 @@ return world.xyz / world.w;                                     // 원근 나눗
 <tr><th>거리 z</th><th>10 m</th><th>100 m</th><th>1000 m</th></tr>
 <tr><td>깊이 한 단계 Δz (near 0.1)</td><td>약 0.06 mm</td><td>약 6 mm</td><td>약 0.6 m</td></tr>
 </table>
-<p>보통 셰이딩에는 보이지 않는 크기지만, 그림자 비교처럼 문턱값에 걸린 판정은 뒤집힐 수 있습니다. 기록 8.1에서 디퍼드와 포워드의 큰 차이 픽셀이 노멀 맵 범프 바닥 위에 점처럼 흩어져 있었고, 재질 입력(디버그 뷰 1·2·6·9·12)은 최대 1단계 차이로 같았으며, 차이는 그림자 계수(디버그 뷰 4)에서 났습니다. 노멀 맵이 그림자 UV를 옮기는 탓에 지역광 그림자 계수가 픽셀마다 급변하는 무늬가 생기고, 그 경계에 걸린 픽셀에서 복원 위치의 미세한 차이가 판정을 뒤집는다는 결론입니다 <span class="tag ok">확인함 (2026-11-18)</span> (<a href="../plan/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>). 줄이려면 깊이를 D32F(가능하면 reversed-Z)로 바꾸거나 위치를 직접 저장해야 하고, 기록 9장에 남은 일로 적혀 있습니다.</p>
+<p>보통 셰이딩에는 보이지 않는 크기지만, 그림자 비교처럼 문턱값에 걸린 판정은 뒤집힐 수 있습니다. 기록 8.1에서 디퍼드와 포워드의 큰 차이 픽셀은 노멀 맵 범프 바닥 위에 점처럼 흩어져 있었습니다. 재질 입력(디버그 뷰 1·2·6·9·12)은 최대 1단계 차이로 같았고, 차이는 그림자 계수(디버그 뷰 4)에서 났습니다.</p><p>노멀 맵이 그림자 UV를 옮기는 탓에 지역광 그림자 계수가 픽셀마다 급변하는 무늬가 생기고, 그 경계에 걸린 픽셀에서 복원 위치의 미세한 차이가 판정을 뒤집는다는 결론입니다(<a href="../plan/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>) <span class="tag ok">확인함 (2026-11-18)</span>. 이 오차를 줄이려면 깊이를 D32F(가능하면 reversed-Z)로 바꾸거나 위치를 직접 저장해야 하며, 이는 기록 9장에 남은 일로 적혀 있습니다.</p>
 </section>
 
 <section id="lighting">
 <h2>7. 라이팅 패스</h2>
-<p>라이팅 패스는 <code>Shaders/ScreenVertexShader.hlsl</code>의 <code>VS_Screen</code>(정점 버퍼 없이 <code>SV_VertexID</code> 0·1·2로 화면을 덮는 삼각형 하나)과 <code>Shaders/DeferredLightingPixelShader.hlsl</code>의 <code>PS_DeferredLighting</code>입니다. 사각형(삼각형 둘) 대신 큰 삼각형 하나를 쓰면 대각선 경계에서 픽셀 셰이더가 두 번 도는 일이 없습니다. PS가 픽셀마다 하는 일은 이렇습니다.</p>
+<p>라이팅 패스는 <code>Shaders/ScreenVertexShader.hlsl</code>의 <code>VS_Screen</code>과 <code>Shaders/DeferredLightingPixelShader.hlsl</code>의 <code>PS_DeferredLighting</code>으로 구성됩니다. <code>VS_Screen</code>은 정점 버퍼 없이 <code>SV_VertexID</code> 0·1·2로 화면을 덮는 삼각형 하나를 만듭니다. 사각형(삼각형 둘) 대신 큰 삼각형 하나를 쓰면 대각선 경계에서 픽셀 셰이더가 두 번 도는 일이 없습니다. PS가 픽셀마다 하는 일은 이렇습니다.</p>
 <ol>
 <li><code>gbufferDepth.Load</code>로 깊이를 읽고 1 이상(아무것도 안 그려진 배경)이면 <code>discard</code>. 하늘은 뒤의 포워드 패스가 그림</li>
-<li><code>ReconstructWorldPosition</code>으로 월드 위치, <code>LoadGBufferSurface</code>로 <code>SurfaceData</code>, 카메라 위치에서 시선 방향, <code>ViewDepthFromDevice</code>로 뷰 z(클러스터 찾기용)</li>
+<li><code>ReconstructWorldPosition</code>으로 월드 위치를, <code>LoadGBufferSurface</code>로 <code>SurfaceData</code>를, 카메라 위치에서 시선 방향을, <code>ViewDepthFromDevice</code>로 뷰 z(클러스터 찾기용)를 구함</li>
 <li>SSAO 결과가 있으면 t29에서 읽어 재질 AO와 합침. 기본은 <code>min</code>(같은 가림을 두 번 세지 않음), 설정에 따라 곱</li>
 <li>디버그 뷰면 디버그 색을 알파 0으로 내보내고 끝 (<code>SurfaceDebugColor</code>, <code>ClusterDebugColor</code>, 13 = SSAO)</li>
 <li><code>ShadeEnvironment(s, V, ao)</code>로 환경광(AO는 여기에만), <code>ShadeLights</code>로 직접광과 그림자를 더해 <code>view.hdr</code>에 가산</li>
@@ -327,25 +327,25 @@ return world.xyz / world.w;                                     // 원근 나눗
 <tr><th>재질·상황</th><th>어디로</th><th>이유 (<code>CanUseDeferred</code> 주석 등)</th></tr>
 <tr><td>알파 블렌딩 (<code>alphaBlend</code>)</td><td>포워드, 하늘 뒤에 먼 것부터</td><td>한 픽셀에 표면이 여럿 겹쳐야 하는데 G-buffer는 표면 하나</td></tr>
 <tr><td>투과 (<code>transmissionFactor &gt; 0</code>)</td><td>포워드 (블렌딩)</td><td>확산을 줄이고 알파를 바꾸는 값을 담을 칸이 없음. 지금은 <code>IsBlended</code>(<code>Scene/Material.h</code>)가 투과를 이미 블렌딩으로 분류하므로 <code>CanUseDeferred</code>의 투과 검사는 방어용</td></tr>
-<tr><td>unlit</td><td>포워드 불투명</td><td>조명을 받지 않고 알베도를 그대로 냄. 라이팅 패스를 거치면 안 됨(감마 검증 카드 <code>GrayCard128</code> 등)</td></tr>
+<tr><td>unlit</td><td>포워드 불투명</td><td>조명을 받지 않고 albedo를 그대로 냄. 라이팅 패스를 거치면 안 됨(감마 검증 카드 <code>GrayCard128</code> 등)</td></tr>
 <tr><td>클리어코트 + 코팅 노멀 맵</td><td>포워드 불투명</td><td>세 번째 노멀을 담을 칸이 없음. 코팅 노멀 맵이 없는 클리어코트는 코팅 노멀 = 기하 노멀이라 디퍼드로 감</td></tr>
 <tr><td>디버그 뷰 5 (UV)</td><td>그 프레임 전체가 포워드</td><td>G-buffer에 UV가 없음. <code>Renderer::UseDeferred</code>가 <code>debugView != 5</code>를 봄</td></tr>
 <tr><td>알파 컷아웃 (glTF MASK)</td><td>디퍼드</td><td><code>PS_GBuffer</code>가 <code>clip</code>으로 구멍 난 픽셀의 깊이·G-buffer를 쓰지 않음</td></tr>
-<tr><td>스킨 메시, 바다</td><td>디퍼드</td><td>스킨은 VS만 다른 PSO(<code>Pass_GBufferSkin</code>), 바다는 VS·PS가 다른 PSO(<code>Pass_GBufferOcean</code>: <code>OceanVS</code> + <code>PS_OceanGBuffer</code>, 픽셀에서 노멀·탄젠트를 다시 계산)</td></tr>
+<tr><td>스킨 메시, 바다</td><td>디퍼드</td><td>스킨은 VS만 다른 PSO(<code>Pass_GBufferSkin</code>)를 씀.<br>바다는 VS·PS가 다른 PSO(<code>Pass_GBufferOcean</code>: <code>OceanVS</code> + <code>PS_OceanGBuffer</code>)를 쓰며, 픽셀에서 노멀·탄젠트를 다시 계산</td></tr>
 <tr><td>하늘, 파티클, 디버그 선</td><td>포워드 패스 / 그 뒤 패스</td><td>재질 드로우가 아님. 하늘은 G-buffer 깊이로 가려진 채 그림</td></tr>
 </table>
-<p>G-buffer 패스와 포워드 패스는 같은 드로우 목록을 두 번 훑으며 맡은 항목만 그립니다(<code>Renderer::DrawItems</code>). G-buffer 패스는 <code>deferred &amp;&amp; !blended</code>, 포워드 패스는 그 나머지입니다. 절두체 컬링 통계도 맡은 항목만 세어 두 번 세지 않습니다. 기록의 <code>DeferredMaterials.json</code>은 G-buffer 드로우 6, 디퍼드 프레임의 포워드 불투명 2(unlit, 코팅 노멀 맵), 블렌딩 2(투과, 알파 블렌드)였고, Sponza는 G-buffer 103, 포워드 불투명 0이었습니다 <span class="tag ok">확인함 (2026-11-18)</span> (<a href="../plan/deferred-clustered-ssao-record.html#v-stats">기록 8.2</a>).</p>
+<p>G-buffer 패스와 포워드 패스는 같은 드로우 목록을 두 번 훑으며 맡은 항목만 그립니다(<code>Renderer::DrawItems</code>). G-buffer 패스는 <code>deferred &amp;&amp; !blended</code>, 포워드 패스는 그 나머지입니다. 절두체 컬링 통계도 맡은 항목만 세어 두 번 세지 않습니다.</p><p>기록의 <code>DeferredMaterials.json</code>은 G-buffer 드로우 6, 디퍼드 프레임의 포워드 불투명 2(unlit, 코팅 노멀 맵), 블렌딩 2(투과, 알파 블렌드)였고, Sponza는 G-buffer 103, 포워드 불투명 0이었습니다(<a href="../plan/deferred-clustered-ssao-record.html#v-stats">기록 8.2</a>). <span class="tag ok">확인함 (2026-11-18)</span></p>
 </section>
 
 <section id="switch">
 <h2>9. 경로 스위치와 설정</h2>
-<p>한 뷰를 디퍼드로 그리는 조건은 <code>Renderer::UseDeferred</code>의 세 가지가 모두 참일 때입니다: <code>RenderSettings::deferred</code>가 켜져 있고(기본 켬), 그 뷰에 G-buffer가 있고(<code>HasGBuffer</code>), 디버그 뷰가 5가 아님. 여기에 항목 단위 조건(8장)이 더해집니다.</p>
+<p>한 뷰를 디퍼드로 그리려면 <code>Renderer::UseDeferred</code>의 세 조건이 모두 참이어야 합니다.</p><ul><li><code>RenderSettings::deferred</code>가 켜져 있음(기본 켬)</li><li>그 뷰에 G-buffer가 있음(<code>HasGBuffer</code>)</li><li>디버그 뷰가 5가 아님</li></ul><p>여기에 항목 단위 조건(8장)이 더해집니다.</p>
 <table>
 <tr><th>무엇</th><th>어디서</th><th>메모</th></tr>
 <tr><td>Render Settings 의 <code>Deferred</code> 체크박스</td><td><code>Editor/DebugUI.cpp</code></td><td>실행 중 바로 바뀜. 씬 파일에 저장하지 않음(렌더러 경로 스위치)</td></tr>
 <tr><td><code>--deferred=1|0</code></td><td><code>App/AppBase.cpp</code> 의 <code>ApplyRenderPathOptions</code></td><td>에디터와 게임 exe가 같이 씀. 0이면 전부 포워드 — 비교용 기준 화면</td></tr>
-<tr><td>예전 경로 전체로 되돌리기</td><td><code>--deferred=0 --clustered=0 --shadow-priority=0</code></td><td>이 셋으로 작업 전 화면과 픽셀 단위로 같았음 <span class="tag ok">확인함 (2026-11-18)</span> (<a href="../plan/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>)</td></tr>
-<tr><td><code>--backend=d3d11|d3d12</code></td><td><code>App/AppBase.cpp</code>(인자 <code>backend</code>를 설정 키 <code>engine.backend</code>로 덮어씀), <code>Core/Engine.cpp</code>(그 설정을 읽어 백엔드 생성)</td><td>RHI 백엔드를 고르는 인자이고 렌더 경로와는 별개. 디퍼드는 두 백엔드에서 같은 화면(Sponza 0 px) <span class="tag ok">확인함 (2026-11-18)</span> (<a href="../plan/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>)</td></tr>
+<tr><td>예전 경로 전체로 되돌리기</td><td><code>--deferred=0 --clustered=0 --shadow-priority=0</code></td><td>이 셋으로 작업 전 화면과 픽셀 단위로 같았음(<a href="../plan/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>) <span class="tag ok">확인함 (2026-11-18)</span></td></tr>
+<tr><td><code>--backend=d3d11|d3d12</code></td><td><code>App/AppBase.cpp</code>: 인자 <code>backend</code>를 설정 키 <code>engine.backend</code>로 덮어씀<br><code>Core/Engine.cpp</code>: 그 설정을 읽어 백엔드 생성</td><td>RHI 백엔드를 고르는 인자이고 렌더 경로와는 별개.<br>디퍼드는 두 백엔드에서 같은 화면(Sponza 0 px, <a href="../plan/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>) <span class="tag ok">확인함 (2026-11-18)</span></td></tr>
 <tr><td>어느 경로로 그렸는지 보기</td><td><code>Renderer::Stats</code> 의 <code>deferredPath</code>·<code>gbufferDraws</code>·<code>forwardOpaqueDraws</code>·<code>ssao</code></td><td>Render Settings 의 통계 줄("path deferred + SSAO  G-buffer draws …"), 자동 검증 로그의 "렌더 통계 path=…" 줄</td></tr>
 </table>
 <p>SSAO 켜짐은 씬 환경 값(씬 파일에 저장)이고 <code>--ssao=1|0</code>으로 덮어씁니다. 디퍼드가 꺼진 프레임에서는 효과가 없습니다.</p>
@@ -375,7 +375,7 @@ return world.xyz / world.w;                                     // 원근 나눗
 
 <section id="lab">
 <h2>11. 실험</h2>
-<p>자동 검증 인자로 같은 씬을 두 번 찍어 비교하는 방법이 기본입니다. 예: <code>SherlockEditor.exe --project=…\SherlockTestScenes.sherlock --scene=DeferredMaterials.json --exit-after=40 --screenshot=a.png --deferred=0</code>, 그다음 <code>--deferred=1</code>로 <code>b.png</code>를 찍어 씬 뷰 영역을 픽셀 단위로 비교합니다. 코드를 잠깐 바꾸는 실험은 확인한 뒤 되돌립니다.</p>
+<p>자동 검증 인자로 같은 씬을 두 번 찍어 비교하는 방법이 기본입니다. 예를 들어 아래 명령으로 <code>a.png</code>를 찍고,<br><code>SherlockEditor.exe --project=…\SherlockTestScenes.sherlock --scene=DeferredMaterials.json --exit-after=40 --screenshot=a.png --deferred=0</code><br>그다음 <code>--deferred=1</code>로 <code>b.png</code>를 찍어 씬 뷰 영역을 픽셀 단위로 비교합니다. 코드를 잠깐 바꾸는 실험은 확인한 뒤 되돌립니다.</p>
 
 <h3>E1. 디퍼드 대 포워드 화면 비교 <span class="tag ok">확인함 (2026-11-18)</span></h3>
 <p><a href="../plan/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>의 결과입니다(씬 뷰 395×272, 차이 px = 한 채널이라도 다른 픽셀, &gt;8 = 8단계보다 크게 다른 픽셀).</p>
@@ -387,13 +387,13 @@ return world.xyz / world.w;                                     // 원근 나눗
 <tr><td>DeferredMaterials (SSAO 끔)</td><td>42,356 px, &gt;8 은 75 px, 최대 110</td><td>같음</td></tr>
 <tr><td>D3D11 대 D3D12 (디퍼드), Sponza</td><td>0 px</td><td>—</td></tr>
 </table>
-<p>"차이 px"가 큰 것은 대부분 1~3단계의 양자화이고, 눈에 띄는 차이는 &gt;8 열만 봐도 됩니다.</p>
+<p>"차이 px"가 큰 것은 대부분 1~3단계의 양자화이고, 눈에 띄는 차이는 결과 칸의 &gt;8 값만 봐도 됩니다.</p>
 
 <h3>E2. 재질 입력만 비교하기 <span class="tag ok">확인함 (2026-11-18)</span></h3>
 <p>디버그 뷰 1(albedo), 2(셰이딩 노멀), 6(금속성·거칠기), 9(F0), 12(기하 노멀)로 두 경로를 찍으면 G-buffer에 담긴 값 자체를 비교할 수 있습니다. 기록에서는 모두 최대 1단계 차이였습니다(<a href="../plan/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>). 조명 화면의 차이를 볼 때 이 비교를 먼저 하면 "G-buffer 값이 틀렸나, 조명 단계에서 갈렸나"를 가를 수 있습니다. 다음으로 디버그 뷰 4(그림자 계수)를 보면 6-1의 원인이 드러납니다.</p>
 
 <h3>E3. 복원 위치를 눈으로 보기 <span class="tag ok">확인함 (2026-11-18)</span></h3>
-<p>디버그 뷰 11(월드 위치 frac)은 복원 위치의 소수부를 색으로 냅니다. 복원이 맞으면 1 m 간격의 정수 격자가 바닥과 벽에 보입니다. 기록 그림: <a href="../plan/deferred-clustered-ssao-record.html#c-grid">기록 2.6 그림 2-1</a>(<a href="../images/2026-11-18-deferred-debugviews.png">deferred-debugviews.png</a>)의 위 줄 첫 장(<code>MultiShadow.json</code>의 디버그 뷰 11). 일부러 <code>ReconstructWorldPosition</code>에서 y 부호(<code>1 - uv.y * 2</code>)를 뒤집어 보면 격자가 화면 위아래로 뒤집힌 위치에 그려질 것입니다 <span class="tag chk">예상</span>.</p>
+<p>디버그 뷰 11(월드 위치 frac)은 복원 위치의 소수부를 색으로 냅니다. 복원이 맞으면 1 m 간격의 정수 격자가 바닥과 벽에 보입니다. <a href="../plan/deferred-clustered-ssao-record.html#c-grid">기록 2.6 그림 2-1</a>(<a href="../images/2026-11-18-deferred-debugviews.png">deferred-debugviews.png</a>)의 위 줄 첫 장이 <code>MultiShadow.json</code>의 디버그 뷰 11 화면입니다. 일부러 <code>ReconstructWorldPosition</code>에서 y 부호(<code>1 - uv.y * 2</code>)를 뒤집어 보면 격자가 화면 위아래로 뒤집힌 위치에 그려질 것입니다 <span class="tag chk">예상</span>.</p>
 
 <h3>E4. 어느 재질이 포워드로 가는지 세기 <span class="tag chk">예상</span></h3>
 <p><code>DeferredMaterials.json</code>을 열고 Render Settings 의 통계 줄에서 <code>G-buffer draws</code>와 <code>forward opaque</code>를 봅니다(기록 값 6과 2). unlit 재질의 unlit을 끄면 G-buffer 드로우가 하나 늘고 포워드 불투명이 하나 줄 것입니다. 디버그 뷰를 5(UV)로 바꾸면 통계 줄의 <code>path</code>가 <code>forward</code>로 바뀌고 SSAO 표시도 사라질 것입니다.</p>
@@ -402,7 +402,7 @@ return world.xyz / world.w;                                     // 원근 나눗
 <p><code>kGBufferFormats[1]</code>을 <code>R32G32B32A32_FLOAT</code>로 바꾸면 G-buffer가 1080p에서 15.8 MiB 늘어나지만 <span class="tag chk">계산값</span>, 포워드와의 &gt;8 차이는 75 → 75로 그대로였습니다(5-2). 바꿀 때는 <code>GetGBufferPipelineFor</code>가 같은 표에서 <code>rtvFormats</code>를 채우므로 한 곳만 고치면 됩니다.</p>
 
 <h3>E6. 조명이 많을 때의 시간 <span class="tag ok">확인함 (2026-11-18)</span></h3>
-<p>기록 8.3: <code>ManyLights256.json</code>, D3D11, Debug 빌드, 씬 뷰 1,675×973, 240 프레임째 GPU 타임스탬프. 조명 범위·세기를 키우기 전 씬으로 쟀고, 같은 설정에서 값이 두 갈래로 나뉘는 실행이 있었습니다(<a href="../plan/deferred-clustered-ssao-record.html#v-time">기록 8.3</a>).</p>
+<p>기록 8.3: <code>ManyLights256.json</code>, D3D11, Debug 빌드, 씬 뷰 1,675×973, 240 프레임째 GPU 타임스탬프. 조명 범위·세기를 키우기 전 씬으로 쟀고, 같은 설정을 여러 번 실행하면 값이 두 갈래로 나뉘는 경우가 있었습니다(<a href="../plan/deferred-clustered-ssao-record.html#v-time">기록 8.3</a>).</p>
 <table>
 <tr><th>설정</th><th>GPU 메인 패스</th><th>그중 G-buffer / 라이팅</th></tr>
 <tr><td>포워드, 클러스터 없음</td><td>48~56 ms</td><td>—</td></tr>
@@ -421,14 +421,14 @@ return world.xyz / world.w;                                     // 원근 나눗
 <tr><td>금속성·F90이 이상하게 밝음</td><td>GB3를 sRGB RTV로 씀</td><td>GB3 첨부는 <code>srgbView = false</code> (<a href="../study/color-space-study.html#formats">색공간 문서 5장</a>)</td></tr>
 <tr><td>디퍼드 디버그 뷰 색이 포워드보다 밝음</td><td>발광 위에 디버그 색이 가산됨</td><td>디버그 뷰면 <code>PS_GBuffer</code>가 발광 0을 씀</td></tr>
 <tr><td>노멀 맵 바닥에 점 같은 그림자 차이</td><td>D24 깊이로 복원한 위치의 미세한 차이가 그림자 판정을 뒤집음</td><td>고치지 않음. D32F·reversed-Z가 남은 일(6-1)</td></tr>
-<tr><td>포워드로 그린 물체(unlit, 코팅 노멀 맵 등)만 AO가 없고, 그 물체가 옆 바닥에 접촉 AO도 만들지 않음</td><td>SSAO는 G-buffer 패스 직후 깊이·GB1로 계산하는데, 그때 포워드 물체는 아직 깊이에도 GB1에도 없음</td><td>디퍼드 물체는 유리 뒤에 있어도 4단계에서 SSAO를 받고, 유리는 그 위에 섞임. 포워드 물체는 SSAO를 받지도 주지도 않음(7-2)</td></tr>
+<tr><td>포워드로 그린 물체(unlit, 코팅 노멀 맵 등)만 AO가 없고, 그 물체가 옆 바닥에 접촉 AO도 만들지 않음</td><td>SSAO는 G-buffer 패스 직후 깊이·GB1로 계산하는데, 그때 포워드 물체는 아직 깊이에도 GB1에도 없음</td><td>디퍼드 물체는 유리 뒤에 있어도 라이팅 패스(3장 4단계)에서 SSAO를 받고, 유리는 그 위에 섞임. 포워드 물체는 SSAO를 받지도 주지도 않음(7-2)</td></tr>
 <tr><td>코팅 노멀 맵을 넣었더니 그 물체만 SSAO가 빠짐</td><td>그 재질이 포워드로 감</td><td><code>CanUseDeferred</code>. 의도된 동작</td></tr>
 <tr><td>새 재질 값을 넣었는데 디퍼드에서만 반영 안 됨</td><td>G-buffer에 칸이 없음</td><td><code>LoadGBufferSurface</code>가 기본값을 넣음. 칸을 늘리거나 <code>CanUseDeferred</code>에서 포워드로 보내야 함(<a href="../study/material-extensions-study.html">재질 확장 문서</a>)</td></tr>
 <tr><td>디퍼드를 꺼도 메모리가 그대로</td><td>G-buffer는 뷰를 만들 때 항상 할당</td><td>1080p 뷰 하나에 G-buffer + SSAO 약 43.5 MiB <span class="tag chk">계산값</span>. 미리보기 뷰도 따로 가짐</td></tr>
 <tr><td>가장자리 계단</td><td>MSAA 없음</td><td>MSAA를 쓰지 않으니 디퍼드와 MSAA가 부딪칠 일도 없음. 계단을 줄이는 길은 TAA(기본 끔)</td></tr>
 <tr><td>반투명끼리 겹친 순서가 틀림</td><td>블렌딩은 물체 경계 구 중심 거리로만 정렬</td><td>디퍼드와 무관하게 포워드 블렌딩의 한계. 같은 물체 안 삼각형 순서는 정렬하지 않음</td></tr>
 </table>
-<div class="box warn"><b>문서와 코드가 다른 곳.</b> <code>Shaders/GBuffer.hlsli</code>·<code>GBufferPixelShader.hlsl</code> 머리 주석, <code>RendererDeferred.cpp</code>의 G-buffer 패스 주석(<code>RenderDeferredScene</code>)과 <code>Renderer::GetGBufferPipelineFor</code>의 RTV 포맷 주석, <code>Renderer.cpp</code> 셰이더 표의 <code>GBufferPS</code> 줄 주석, <code>Renderer.h</code>의 <code>Pass_GBuffer</code> 주석, 구현 기록은 "MRT 5장", "rtvCount = 5"로 적혀 있습니다. <code>RendererDeferred.cpp</code> 머리 주석의 1단계 설명("view.hdr (발광) + GB0~GB3 + 깊이")에도 속도 타깃이 빠져 있고, <code>kGBufferFormats</code> 위 주석의 "[0] 은 view.hdr"는 RTV 순서 이야기라 GB0부터 담는 이 4칸 배열의 [0]과 맞지 않습니다. 지금 코드는 속도 버퍼가 들어와 G-buffer 패스가 6장(<code>colorCount = 6</code>, <code>rtvCount = 6</code>)을 씁니다. 기록의 "픽셀당 28 바이트 + 깊이"도 속도 4 B가 빠진 값입니다. 이 문서는 지금 코드를 따랐습니다.</div>
+<div class="box warn"><b>문서와 코드가 다른 곳.</b><ul><li>코드 주석 중 아직 "MRT 5장"으로 적힌 것은 <code>Shaders/GBufferPixelShader.hlsl</code> 머리 주석 하나입니다.</li><li>구현 기록은 "MRT 5장", "rtvCount = 5"로 적혀 있고, 기록의 "픽셀당 28 바이트 + 깊이"도 속도 4 B가 빠진 값입니다.</li><li>지금 코드는 속도 버퍼가 들어와 G-buffer 패스가 6장(<code>colorCount = 6</code>, <code>rtvCount = 6</code>)을 쓰며, 이 문서는 지금 코드를 따랐습니다.</li></ul></div>
 </section>
 
 <section id="study">
@@ -449,7 +449,7 @@ return world.xyz / world.w;                                     // 원근 나눗
 <li>Cigolle 외, <a href="https://jcgt.org/published/0003/02/01/">A Survey of Efficient Representations for Independent Unit Vectors</a> (JCGT, 2014) — 옥타헤드럴 인코딩을 정리·비교한 논문이고 <code>Common.hlsli</code>가 인용함. 5장</li>
 <li>Real-Time Rendering 4판, 20장 Efficient Shading — 포워드·디퍼드·타일드·클러스터드의 비교</li>
 <li>Matt Pettineo, <a href="https://therealmjp.github.io/posts/position-from-depth-3/">Reconstructing Position From Depth</a> — 깊이에서 위치 복원 방법들. 6장</li>
-<li>우리 문서: <a href="../plan/deferred-clustered-ssao-plan.html#c-deferred-why">디퍼드 계획 2장</a>(개념), <a href="../plan/deferred-clustered-ssao-record.html#c-gbuffer">구현 기록 2.1~2.4</a>와 <a href="../plan/deferred-clustered-ssao-record.html#verify">8장 검증</a>, <a href="../study/color-space-study.html#textures">색공간 문서 4-4</a>(GB0·GB2 sRGB), <a href="../study/clustered-lighting-study.html">클러스터드 라이팅 학습</a>, <a href="../study/ssao-study.html">SSAO 학습</a>, <a href="../overview/glossary.html#graphics">용어집 3장</a>(G-buffer, 옥타헤드럴 노멀 인코딩, 깊이에서 위치 복원, MSAA)</li>
+<li>우리 문서:<ul><li><a href="../plan/deferred-clustered-ssao-plan.html#c-deferred-why">디퍼드 계획 2장</a>(개념)</li><li><a href="../plan/deferred-clustered-ssao-record.html#c-gbuffer">구현 기록 2.1~2.4</a>와 <a href="../plan/deferred-clustered-ssao-record.html#verify">8장 검증</a></li><li><a href="../study/color-space-study.html#textures">색공간 문서 4-4</a>(GB0·GB2 sRGB)</li><li><a href="../study/clustered-lighting-study.html">클러스터드 라이팅 학습</a>, <a href="../study/ssao-study.html">SSAO 학습</a></li><li><a href="../overview/glossary.html#graphics">용어집 3장</a>(G-buffer, 옥타헤드럴 노멀 인코딩, 깊이에서 위치 복원, MSAA)</li></ul></li>
 </ul>
 </section>
 </main>

@@ -129,8 +129,12 @@ constexpr uint32_t kSRVSlotUITexture = 0;
 // t24 (프레임 셋, VS·PS): 차폐 맵 (위에서 내려다본 깊이, D32 의 R32 뷰). 빗줄기 VS 가 빗방울을, 재질 PS 가 젖음을 판정함.
 // t24 는 TAA 히스토리(시간 셋)·파티클 정렬 개수(정렬 셋, CS)와 같은 번호지만 두 셋은 프레임 셋과 한 패스에 같이 묶이지 않음.
 // b8 (비 셋 Layout_Rain, VS·PS): 빗줄기·튐 상수. 파티클 이미터 b8 과 같은 번호, 같은 패스에 묶이지 않음 (b9·b13 공유와 같은 규칙).
+// t0·s0 (비 셋, PS): 튐 플립북 아틀라스와 선형 Clamp 샘플러 (Rain::splashMode = 1·2). 재질 t0/s0·UI t0 과 같은 번호지만 비 패스는
+// 재질·UI 셋을 묶지 않음. 물방울 방식이면 흰 텍스처가 꽂혀 있고 읽지 않음.
 constexpr uint32_t kSRVSlotRainOcclusion = 24;
 constexpr uint32_t kCBSlotRain = 8;
+constexpr uint32_t kSRVSlotRainSplash = 0;
+constexpr uint32_t kSamplerSlotRainSplash = 0;
 
 // ---- 검 궤적 (docs/plan/sword-trail-plan.html, Shaders/Trail.hlsli) ----
 // b8 (궤적 셋 Layout_Trail, VS·PS): 궤적 하나의 상수. 파티클·비 b8 과 같은 번호지만 같은 패스에 묶이지 않음.
@@ -276,11 +280,23 @@ struct alignas(16) RainConstants
 	float nearFade;                 // 카메라 근접 페이드 거리 (m)
 	float softDistance;             // 장면 깊이와 가까우면 흐려지는 거리 (m)
 	uint32_t seed;                  // 빗방울 해시 씨앗
-	uint32_t splashCount;           // 이번 프레임 그릴 튐 칸 수 = 2 × splashGrid² (3단계. 빗방울이 안 떨어진 칸은 VS 가 버림)
+	uint32_t splashCount;           // 이번 프레임 그릴 튐 쿼드 수 = 물방울 2 × (splashGrid² × splashFarDrops + splashNearGrid² × (splashNearDrops − splashFarDrops)) + 플립북 2 × splashGrid² (방식에 따라 한쪽만)
 	uint32_t splashGrid;            // 튐 격자 한 변의 칸 수 (칸 = 물결 칸 0.35 m, 카메라가 든 칸이 가운데)
 	float splashRadius;             // 튐이 생기는 원의 반지름 (m, 카메라 xz 중심)
-	float splashPeriod;             // 튐 하나의 수명 (초)
-	float splashSize;               // 튐 크기 (m)
+	float splashPeriod;             // 튐 하나의 수명 (초). 가장 높이 튄 물방울이 다시 떨어지는 시간보다 길어야 함
+	float splashSize;               // 튐 물방울 하나의 굵기 (m)
+	uint32_t splashNearGrid;        // 가까운 격자 한 변의 칸 수 (splashNearRadius 를 덮음. 이 칸들만 물방울을 더 냄)
+	float splashNearRadius;         // 이 안의 칸은 물방울 splashNearDrops 개, 밖은 splashFarDrops 개 (m)
+	uint32_t splashFarDrops;        // 튐 하나의 물방울 수 (모든 칸)
+	uint32_t splashNearDrops;       // 가까운 칸의 물방울 수 (splashFarDrops 이상)
+	float splashSpeed;              // 튀는 속도 배율 (Rain::splashSpeed)
+	float splashBrightness;         // 물방울 밝기 (rainColor 에 곱함)
+	uint32_t splashMode;            // 0 = 물방울, 1 = 플립북 (튐 하나 = 세로 빌보드 하나, 비 셋 t0 의 아틀라스), 2 = 둘 다 (쿼드 번호 = 물방울 구간 + 플립북 구간)
+	float splashFlipbookSize;       // 플립북 빌보드 한 변 (m)
+	uint32_t splashDropsMin;        // 튐마다 물방울 수를 [splashDropsMin, splashNearDrops] 에서 해시로 고름 (같으면 모두)
+	float splashScatter;            // 물방울 방향의 무작위 정도 0..1 (0 = 황금각으로 고르게)
+	float splashPad0;
+	float splashPad1;
 };
 
 // t21 TrailSection — 궤적 단면 하나 (Shaders/Trail.hlsli 의 struct TrailSection). 이웃한 두 단면이 사각형 하나(삼각형 2개).
@@ -307,6 +323,34 @@ struct alignas(16) TrailConstants
 	float time;                // 궤적 시계를 감은 값 (초) — 노이즈가 흐르는 속도
 	uint32_t blendMode;        // 0 가산 (알파 0 을 내보냄), 1 알파 (프리멀티플라이드)
 	uint32_t sectionCount;     // 단면 수 (구간 = 단면 수 − 1)
+	float padding;
+};
+
+// ---- 낙뢰 (docs/plan/lightning-plan.html, Shaders/Lightning.hlsli) ----
+// 셋은 궤적과 같은 Layout_Trail (b8 + t21) 을 씀 — 슬롯 구성이 같음. 셰이더가 b8·t21 을 다른 구조로 읽을 뿐.
+// t21 LightningPoint — 번개 선의 점 하나. 이웃한 두 점이 사각형 하나. brightness 가 음수면 "여기서 새 줄 시작"
+// (실제 밝기 = −brightness − 1). 앞 점과 잇지 않음 — 본줄기 뒤에 가지들을 이어 붙임.
+struct LightningPoint
+{
+	DirectX::XMFLOAT3 position;   // 월드
+	float brightness;             // 본줄기 1, 가지는 branchBrightness 에서 끝으로 갈수록 0. 새 줄의 첫 점이면 −(밝기 + 1)
+	float progress;               // 선도 진행도 (본줄기 누적 길이 비율, 가지는 출발점 + 가지 누적 길이 ÷ 본줄기 길이)
+	float isBranch;               // 1 = 가지
+	float padding[2];
+};
+
+// b8 Lightning — 번개 하나 (Shaders/Lightning.hlsli 의 cbuffer Lightning). 그리는 프레임마다 올림.
+struct alignas(16) LightningConstants
+{
+	DirectX::XMFLOAT3 color;   // 선형 RGB × intensity
+	float curve;               // 이번 프레임 밝기 곡선 값 (첫 뇌격 정점 = 1)
+	float reveal;              // 선도 진행도 (progress 가 이보다 큰 구간은 그리지 않음. 뇌격부터는 큰 값)
+	float width;               // 띠 폭 (m)
+	float coreWidth;           // 심 비율 (0..1)
+	float minPixelWidth;       // 최소 화면 폭 (픽셀)
+	float softDistance;        // 소프트 페이드 거리 (m). 0 = 끔
+	float branchFade;          // 가지 밝기 배율 (뇌격 뒤 빨리 어두워짐)
+	uint32_t pointCount;       // 점 수 (구간 = 점 수 − 1)
 	float padding;
 };
 
@@ -592,13 +636,18 @@ static_assert(sizeof(PostParamsConstants) == 80, "PostParamsConstants: 16 * 5");
 static_assert(sizeof(PerFrameConstants) == 640, "PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 4 (비)");
 static_assert(offsetof(PerFrameConstants, rainParams) == 576, "PerFrameConstants.rainParams");
 static_assert(offsetof(PerFrameConstants, rainSurface) == 624, "PerFrameConstants.rainSurface");
-static_assert(sizeof(RainConstants) == 96, "RainConstants: 16 * 6");
+static_assert(sizeof(RainConstants) == 144, "RainConstants: 16 * 9");
+static_assert(offsetof(RainConstants, splashDropsMin) == 128, "RainConstants.splashDropsMin");
 static_assert(sizeof(OutlineConstants) == 32, "OutlineConstants: 16 * 2");
 static_assert(sizeof(TrailSection) == 32, "TrailSection: 16 * 2 (구조체 버퍼 stride)");
 static_assert(sizeof(TrailConstants) == 64, "TrailConstants: 16 * 4");
+static_assert(sizeof(LightningPoint) == 32, "LightningPoint: 16 * 2 (구조체 버퍼 stride)");
+static_assert(sizeof(LightningConstants) == 48, "LightningConstants: 16 * 3");
 static_assert(sizeof(InstanceData) == 192, "InstanceData: 64 * 3 (구조체 버퍼 stride)");
 static_assert(offsetof(RainConstants, nearFade) == 64, "RainConstants.nearFade");
 static_assert(offsetof(RainConstants, splashGrid) == 80, "RainConstants.splashGrid");
+static_assert(offsetof(RainConstants, splashNearGrid) == 96, "RainConstants.splashNearGrid");
+static_assert(offsetof(RainConstants, splashSpeed) == 112, "RainConstants.splashSpeed");
 static_assert(offsetof(PerFrameConstants, unjitteredViewProj) == 432, "PerFrameConstants.unjitteredViewProj");
 static_assert(offsetof(PerFrameConstants, prevUnjitteredViewProj) == 496, "PerFrameConstants.prevUnjitteredViewProj");
 static_assert(offsetof(PerFrameConstants, temporalParams) == 560, "PerFrameConstants.temporalParams");

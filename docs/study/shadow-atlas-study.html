@@ -42,7 +42,14 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <p>조명 여러 개의 그림자 — 깊이 텍스처 한 장을 타일로 나눠 쓰는 이유, 스팟·포인트 광원의 뷰, 타일을 누구에게 줄지, 타일 안에서 샘플링하는 법</p>
   <p>2026-11-25 · 다중 광원 그림자 이야기는 지금까지 <a href="../plan/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>, <a href="../overview/rendering-analysis.html#c11-8">rendering-analysis 11.8</a>, <a href="../overview/rendering-analysis.html#c20-22">20.22 적용 기록</a>, 그림자 우선순위를 다룬 <a href="../plan/deferred-clustered-ssao-record.html#c-priority">디퍼드·클러스터드 기록 2.8</a>에 나뉘어 있었습니다. 그림자 맵 자체는 <a href="shadow-map-study.html">섀도 맵 학습</a>, 필터링은 <a href="pcf-study.html">PCF 학습</a>, 방향광 캐스케이드는 <a href="csm-study.html">CSM 학습</a>이 다룹니다. 이 문서는 그 사이에 빠져 있던 아틀라스 배치, 지역광(스팟·포인트)의 뷰, 뷰 목록 관리에 집중합니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
-  <div class="box"><b>이 문서를 읽는 법.</b> 1장은 왜 아틀라스인가, 2장은 두 아틀라스의 배치, 3장은 그림자 뷰 목록(C++ ↔ b6), 4장은 타일을 받는 조명을 고르는 규칙, 5~6장은 스팟과 포인트의 뷰, 7장은 타일 안에서의 샘플링과 바이어스, 8장은 그림자 패스 루프, 9장은 코드 지도, 10장은 실험, 11장은 함정과 한계, 12장은 공부할 개념과 참고 문서입니다. 그림자 맵의 기본 원리(깊이 비교, acne)와 PCF 커널의 이론은 위의 두 문서를 먼저 읽는 편이 좋습니다.</div>
+  <div class="box"><b>이 문서를 읽는 법.</b>
+<ul>
+<li>1장: 왜 아틀라스인가 · 2장: 두 아틀라스의 배치 · 3장: 그림자 뷰 목록(C++ ↔ b6)</li>
+<li>4장: 타일을 받는 조명을 고르는 규칙 · 5~6장: 스팟과 포인트의 뷰</li>
+<li>7장: 타일 안에서의 샘플링과 바이어스 · 8장: 그림자 패스 루프</li>
+<li>9장: 코드 지도 · 10장: 실험 · 11장: 함정과 한계 · 12장: 공부할 개념과 참고 문서</li>
+</ul>
+<p>그림자 맵의 기본 원리(깊이 비교, acne)와 PCF 커널의 이론은 위의 섀도 맵 학습과 PCF 학습 문서를 먼저 읽는 편이 좋습니다.</p></div>
   <div class="box warn"><b>숫자에 대해.</b> 아틀라스 크기, 시야각, 텍셀 크기처럼 상수와 식에서 나온 값은 <span class="tag chk">계산값</span>입니다. 실행해 보지 않은 결과는 <span class="tag chk">예상</span>으로 적었습니다. 측정값은 ManyLights 통계(2026-11-18) 하나뿐이고 <span class="tag ok">확인함</span>으로 표시했습니다. 그림 속 타일 배정은 한 가지 예이며, 실제 배정은 카메라와 점수에 따라 프레임마다 달라집니다.</div>
 </header>
 <nav><a href="#why">1. 왜 아틀라스인가</a><a href="#layout">2. 두 아틀라스</a><a href="#views">3. 그림자 뷰 목록</a><a href="#assign">4. 타일 배정</a><a href="#spot">5. 스팟 뷰</a><a href="#point">6. 포인트 6면</a><a href="#sample">7. 샘플링·바이어스</a><a href="#pass">8. 그림자 패스</a><a href="#code">9. 우리 코드</a><a href="#lab">10. 실험</a><a href="#pitfalls">11. 함정·한계</a><a href="#study">12. 공부할 개념·참고</a></nav>
@@ -50,7 +57,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <section id="why">
 <h2>1. 왜 아틀라스인가</h2>
 <h3>1-1. 조명마다 깊이 맵이 하나 이상 필요하다</h3>
-<p>그림자 맵은 "광원에서 본 가장 가까운 깊이"를 저장한 텍스처입니다. 조명이 하나면 맵도 하나지만, 그림자를 드리우는 조명이 여럿이면 조명마다 따로 그려야 합니다. 포인트 광원은 사방으로 빛을 내므로 한 번의 투영으로 담을 수 없고, 큐브의 여섯 면처럼 90° 뷰 여섯 개가 필요합니다. 방향광은 CSM으로 캐스케이드 네 개를 씁니다. 결국 한 프레임에 그릴 "그림자 뷰"의 수는 조명 수보다 많습니다.</p>
+<p>그림자 맵은 "광원에서 본 가장 가까운 깊이"를 저장한 텍스처입니다. 조명이 하나면 맵도 하나지만, 그림자를 드리우는 조명이 여럿이면 조명마다 따로 그려야 합니다. 포인트 광원은 사방으로 빛을 내므로 한 번의 투영으로 담을 수 없고, 큐브의 여섯 면처럼 90° 뷰 여섯 개가 필요합니다. 방향광은 CSM으로 캐스케이드를 기본 네 개 씁니다. 결국 한 프레임에 그릴 "그림자 뷰"의 수는 조명 수보다 많습니다.</p>
 <p>픽셀 셰이더는 각 조명을 계산할 때 그 조명의 뷰를 찾아 깊이를 비교해야 합니다. 뷰마다 텍스처가 따로 있으면 바인딩 슬롯이 뷰 수만큼 늘고, 조명 루프 안에서 "몇 번째 텍스처"를 고르는 일도 번거롭습니다.</p>
 
 <h3>1-2. 선택지</h3>
@@ -61,7 +68,13 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>큐브 섀도 맵</td><td>포인트 광원 하나에 <code>TextureCube</code>, 방향 벡터로 읽음</td><td>RHI의 큐브는 SRV 전용 (<code>D3D11Device::CreateTexture</code>가 큐브에 DSV·RTV를 거부)</td></tr>
 <tr><td>섀도 아틀라스</td><td>큰 2D 깊이 텍스처 한 장을 사각형으로 나누고, 뷰포트로 칸을 골라 그림</td><td>채택. 지역광용 t8, 방향광용 t14 두 장</td></tr>
 </table>
-<p>계획 문서의 결정 D1이 이유를 적어 두었습니다(<a href="../plan/multi-light-shadow-plan.html#decisions">계획 3장</a>). RHI에 2D 배열·큐브 DSV가 없었고, Unity URP·Godot·UE4 같은 엔진도 여러 종류의 조명을 섞을 때 아틀라스를 많이 쓰며, 아틀라스는 <code>CommandList::SetViewport</code> 하나만 더하면 되고 PS는 텍스처 하나와 비교 샘플러 하나(s4)를 그대로 쓸 수 있다는 것입니다. 지금도 <code>RHI/ResourceDesc.h</code>의 텍스처 차원은 2D와 큐브뿐이고, 큐브는 정사각형 ShaderResource 전용입니다.</p>
+<p>계획 문서의 결정 D1이 이유를 적어 두었습니다(<a href="../plan/multi-light-shadow-plan.html#decisions">계획 3장</a>).</p>
+<ul>
+<li>RHI에 2D 배열·큐브 DSV가 없었습니다.</li>
+<li>Unity URP·Godot·UE4 같은 엔진도 여러 종류의 조명을 섞을 때 아틀라스를 많이 씁니다.</li>
+<li>아틀라스는 <code>CommandList::SetViewport</code> 하나만 더하면 되고, PS는 텍스처 하나와 비교 샘플러 하나(s4)를 그대로 쓸 수 있습니다.</li>
+</ul>
+<p>지금도 <code>RHI/ResourceDesc.h</code>의 텍스처 차원은 2D와 큐브뿐이고, 큐브는 정사각형 ShaderResource 전용입니다.</p>
 <p>아틀라스의 비용은 두 가지입니다. 칸 사이에 벽이 없으므로 PCF 커널이 옆 칸을 읽지 않게 막아야 하고(7-2), 뷰마다 "아틀라스 안 어디인가"를 셰이더에 알려 줘야 합니다(3장의 <code>atlasRect</code>).</p>
 </section>
 
@@ -131,11 +144,17 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><th>C++ <code>Renderer::ShadowView</code></th><th>GPU <code>ShadowViewData</code> (b6, 96 B)</th><th>뜻</th></tr>
 <tr><td><code>viewProj</code> (행우선)</td><td><code>viewProj</code> (올릴 때 전치)</td><td>월드 → 이 뷰의 클립</td></tr>
 <tr><td><code>x, y, size</code> (픽셀), <code>atlas</code></td><td><code>atlasRect</code> = (x/W, y/H, size/W, size/H)</td><td>아틀라스 안의 UV 사각형. W·H는 그 뷰가 속한 아틀라스 크기</td></tr>
-<tr><td><code>params</code></td><td><code>params</code></td><td>x = NDC 깊이 바이어스, y = 텍셀의 월드 크기(직교) 또는 거리 1에서의 크기(원근), z = 1 원근 · 0 직교, w = 아틀라스 번호 (<code>UploadShadowConstants</code>가 채움)</td></tr>
+<tr><td><code>params</code></td><td><code>params</code></td><td>x = NDC 깊이 바이어스<br>y = 텍셀의 월드 크기(직교) 또는 거리 1에서의 크기(원근)<br>z = 1 원근 · 0 직교<br>w = 아틀라스 번호 (<code>UploadShadowConstants</code>가 채움)</td></tr>
 <tr><td><code>cullSphere</code></td><td>없음</td><td>지역광의 (위치, 범위). 그림자 패스의 캐스터 컬링에만 씀</td></tr>
-<tr><td><code>lightIndex</code></td><td>없음</td><td>에디터 아틀라스 미리보기의 "L번호". 끝에서 씬 조명 번호로 바꿔 둠</td></tr>
+<tr><td><code>lightIndex</code></td><td>없음</td><td>에디터 아틀라스 미리보기의 "L번호". <code>BuildShadowViews</code> 끝에서 씬 조명 번호로 바꿔 둠</td></tr>
 </table>
-<p>GPU 쪽 목록은 상수버퍼 b6 <code>Shadows</code>의 고정 배열입니다(<code>Shaders/Lighting.hlsli</code>, <code>Graphics/ShaderConstants.h</code>의 <code>ShadowConstants</code>). 조명 배열 t15는 구조체 버퍼라 수에 상한이 없지만, 뷰는 <code>MAX_SHADOW_VIEWS</code> = 20(방향광 4 + 지역광 타일 16, <code>Scene/Light.h</code>)으로 묶여 있습니다. b6 크기는 20 × 96 + 16 × 5 = 2000 B입니다 <span class="tag chk">계산값</span>. 뒤쪽 다섯 개의 <code>float4</code>는 캐스케이드 경계·원점·전방, <code>atlasParams</code>(x = 1/2048, y = PCF 여백 3, z = <code>localNormalBias</code>), <code>csmAtlasParams</code>입니다.</p>
+<p>GPU 쪽 목록은 상수버퍼 b6 <code>Shadows</code>의 고정 배열입니다(<code>Shaders/Lighting.hlsli</code>, <code>Graphics/ShaderConstants.h</code>의 <code>ShadowConstants</code>). 조명 배열 t15는 구조체 버퍼라 수에 상한이 없지만, 뷰는 <code>MAX_SHADOW_VIEWS</code> = 20(방향광 4 + 지역광 타일 16, <code>Scene/Light.h</code>)으로 묶여 있습니다.</p>
+<p>b6 크기는 20 × 96 + 16 × 5 = 2000 B입니다 <span class="tag chk">계산값</span>. 뒤쪽 다섯 개의 <code>float4</code>는 다음과 같습니다.</p>
+<ul>
+<li>캐스케이드 경계 · 원점 · 전방</li>
+<li><code>atlasParams</code> — x = 1/2048, y = PCF 여백 3, z = <code>localNormalBias</code></li>
+<li><code>csmAtlasParams</code></li>
+</ul>
 <p>그림자 패스의 정점 셰이더는 b1 월드 행렬(스킨 메시는 b7 <code>SkinMatrix</code>도)을 곱한 뒤, 뷰 정보로는 b5 <code>ShadowPass</code>(64 B)의 <code>shadowViewProj</code> 하나만 보고 b6는 읽지 않습니다. 뷰마다 b5를 다시 올리고, PS는 b6 전체를 프레임에 한 번 받습니다. 그림자가 꺼진 프레임에도 <code>UploadShadowConstants</code>는 뷰 0개짜리 b6와 단위 행렬 b5를 올립니다. D3D12는 Dynamic 상수버퍼가 프레임마다 갱신되지 않으면 경고하기 때문입니다(코드 주석).</p>
 <p>PS가 뷰를 찾는 규칙은 단순합니다. 스팟은 <code>shadowIndex</code>, CSM은 <code>shadowIndex + 캐스케이드</code>, 포인트는 <code>shadowIndex + 면</code>입니다. 그래서 한 조명의 뷰는 번호가 연속이어야 하고, 포인트는 6칸이 한꺼번에 비어 있을 때만 받습니다.</p>
 </section>
@@ -180,15 +199,16 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 
 <h3>4-2. 배정 규칙 (<code>Renderer::BuildShadowViews</code>)</h3>
 <ol>
-<li>순서 목록 = 방향광(<code>BuildGpuLights</code>가 앞으로 모아 둠, 씬 순서) + 점수 순 지역광(<code>m_shadowOrder</code>). <code>--shadow-priority=0</code>(<code>RenderSettings::shadowPriority</code>)이면 지역광은 조명 번호 순이고 화면 밖 조명도 들어갑니다.</li>
-<li>방향광: 첫 <code>castShadows</code> 방향광만 받습니다. CSM이면 <code>AddCascadeViews</code>, 아니면 <code>CsmSingleRect</code>에 단일 뷰. 두 번째 방향광부터는 건너뛰고 <code>m_skippedShadowLights</code>를 올립니다.</li>
-<li>스팟: <code>m_usedLocalTiles</code> &lt; 16이면 다음 타일 하나.</li>
-<li>포인트: 6칸이 남고 뷰 자리도 6개 남을 때만 다음 타일 6장. 모자라면 일부만 주지 않고 통째로 건너뜁니다. 건너뛴 뒤에도 다음 후보를 계속 보므로 6칸은 없어도 1칸이 남았으면 뒤의 스팟은 받습니다.</li>
+<li>순서 목록 = 방향광(<code>BuildGpuLights</code>가 앞으로 모아 둠, 씬 순서) + 점수 순 지역광(<code>m_shadowOrder</code>).<br><code>--shadow-priority=0</code>(<code>RenderSettings::shadowPriority</code>)이면 지역광은 조명 번호 순이고 화면 밖 조명도 들어갑니다.</li>
+<li>방향광: 첫 <code>castShadows</code> 방향광만 받습니다. CSM이면 <code>AddCascadeViews</code>를 쓰고, 아니면 <code>CsmSingleRect</code>에 단일 뷰를 둡니다. 두 번째 방향광부터는 건너뛰고 <code>m_skippedShadowLights</code>를 올립니다.</li>
+<li>스팟: <code>m_usedLocalTiles</code> &lt; 16이면 다음 타일 하나를 받습니다.</li>
+<li>포인트: 6칸이 남고 뷰 자리도 6개 남을 때만 다음 타일 6장을 받습니다. 모자라면 일부만 주지 않고 통째로 건너뜁니다. 건너뛴 뒤에도 다음 후보를 계속 보므로 6칸은 없어도 1칸이 남았으면 뒤의 스팟은 받습니다.</li>
 </ol>
-<p>건너뛴 조명 수는 <code>Renderer::GetSkippedShadowLights</code>로 나옵니다(<code>Renderer::Stats</code>에는 없음). 에디터 그림자 패널(<code>DebugUI::DrawShadowPanel</code>)의 "Shadow atlas" 트리(<code>Editor/DebugUI.cpp</code>)가 <code>views N / 20 local tiles N / 16 skipped lights N</code>으로 보여 주고, 자동 검증 로그(<code>EditorAutomation.cpp</code>)의 <code>skippedShadowLights=</code>에도 찍힙니다. 우선순위가 켜져 있으면 화면 밖 조명은 처음부터 후보가 아니므로 이 수에 들어가지 않습니다. 화면 밖 조명에 간 타일 수는 <code>Stats::shadowViewsOffscreen</code>입니다.</p>
+<p>건너뛴 조명 수는 <code>Renderer::GetSkippedShadowLights</code>로 나옵니다(<code>Renderer::Stats</code>에는 없음). 이 값은 <code>Editor/DebugUI.cpp</code>의 <code>DebugUI::DrawShadowPanel</code>이 그리는 그림자 패널 "Shadow atlas" 트리에 <code>views N / 20 local tiles N / 16 skipped lights N</code>으로 표시되고, <code>EditorAutomation.cpp</code>의 자동 검증 로그에도 <code>skippedShadowLights=</code>로 찍힙니다.</p>
+<p>우선순위가 켜져 있으면 화면 밖 조명은 처음부터 후보가 아니므로 건너뛴 조명 수에 들어가지 않습니다. 화면 밖 조명에 간 타일 수는 <code>Stats::shadowViewsOffscreen</code>입니다.</p>
 <p>계획 단계의 규칙(D10)은 "조명 번호 순 선착순"이었고, 점수 순 배정은 2026-11-18 디퍼드·클러스터드 작업의 3a 단계에서 들어왔습니다. 효과는 아래처럼 기록돼 있습니다.</p>
 <table>
-<tr><th>씬</th><th>3a 켬: 뷰 · 화면 밖 타일 · 못 받은 조명</th><th>3a 끔: 뷰 · 화면 밖 타일 · 못 받은 조명</th></tr>
+<tr><th>씬</th><th>점수 순 배정(3a) 켬: 뷰 · 화면 밖 타일 · 못 받은 조명</th><th>점수 순 배정(3a) 끔: 뷰 · 화면 밖 타일 · 못 받은 조명</th></tr>
 <tr><td>ManyLights64</td><td>18 · 0 · 3</td><td>20 · 8 · 12</td></tr>
 <tr><td>ManyLights (128)</td><td>20 · 0 · 4</td><td>20 · 6 · 14</td></tr>
 <tr><td>ManyLights256</td><td>20 · 0 · 7</td><td>20 · 6 · 14</td></tr>
@@ -198,11 +218,11 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 
 <section id="spot">
 <h2>5. 스팟 광원의 뷰</h2>
-<p>스팟은 원뿔 하나라 원근 투영 하나로 덮입니다. <code>Renderer::ComputeSpotViewProj</code>가 광원 위치에서 빛 방향으로 <code>XMMatrixLookToLH</code>를 만들고(빛이 거의 수직이면 up을 +Z로), 투영은 다음과 같습니다.</p>
+<p>스팟은 원뿔 하나라 원근 투영 하나로 덮입니다. <code>Renderer::ComputeSpotViewProj</code>가 광원 위치에서 빛 방향으로 <code>XMMatrixLookToLH</code>를 써서 뷰 행렬을 만들고(빛이 거의 수직이면 up을 +Z로), 투영은 다음과 같습니다.</p>
 <table>
 <tr><th>값</th><th>식</th><th>예: 바깥 원뿔 35° (<code>MultiShadow.json</code>의 스팟)</th></tr>
 <tr><td>시야각</td><td>2 · acos(<code>outerConeCos</code>) + 2°, [5°, 120°]로 clamp</td><td>72° <span class="tag chk">계산값</span></td></tr>
-<tr><td>near · far</td><td>0.1 (범위가 0.2 미만이면 range/2) · <code>range</code></td><td>0.1 · 20</td></tr>
+<tr><td>near<br>far</td><td>near: 0.1 (범위가 0.2 미만이면 range/2)<br>far: <code>range</code></td><td>0.1<br>20</td></tr>
 <tr><td><code>params.y</code></td><td>2 · tan(fov/2) / 512 (거리 1에서 텍셀 하나의 월드 길이)</td><td>2.84 mm, 거리 10 m에서 2.8 cm <span class="tag chk">계산값</span></td></tr>
 </table>
 <p>2°를 더하므로 절두체가 원뿔보다 한쪽에 1°씩 넓고, 원뿔 가장자리가 타일 맨 끝에 붙지 않습니다. 120° 상한은 의도된 한계입니다. 바깥 원뿔이 60°를 넘으면 원뿔 가장자리가 절두체 밖으로 나가 그 부분은 그림자가 없고, 그렇게 넓은 원근 투영은 가장자리 텍셀 밀도도 크게 떨어집니다(<a href="../plan/multi-light-shadow-plan.html#pitfalls">계획 5장 함정 표</a>).</p>
@@ -250,7 +270,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>PS의 <code>PointFace</code>(<code>Shaders/Shading.hlsli</code>)는 광원 → 표면 벡터의 성분 중 절댓값이 가장 큰 축을 고릅니다. 하드웨어가 큐브 텍스처를 샘플할 때 하는 일을 직접 쓴 것입니다. 동률이면 X, 그다음 Y가 이깁니다. <code>ShadowForLight</code>의 포인트 분기는 <code>SampleShadowView(shadowIndex + face, …)</code> 하나만 부르므로, 포인트 광원 하나의 그림자 비용은 스팟과 같은 PCF 25탭입니다.</p>
 <h3>6-2. 면 경계 이음매</h3>
 <p>시야각을 정확히 90°로 잡으면 문제가 생깁니다. 45° 경계 바로 옆 픽셀은 그 면 타일의 맨 가장자리 텍셀을 가리키는데, PCF UV는 가장자리에서 3 텍셀 안쪽으로 clamp됩니다(7-2). clamp된 위치는 실제 방향과 다른 곳의 깊이라서 경계를 따라 선이 생깁니다. 그래서 타일 512 텍셀 중 안쪽 506 텍셀이 정확히 90°를 덮도록 시야각을 넓혔습니다. tan(반각) = 512/506, 시야각 90.68°입니다 <span class="tag chk">계산값</span>. 계획 문서의 90.34°는 타일이 1024²이던 시절의 값입니다.</p>
-<p><code>params.y</code>는 2 · 1.0119 / 512 = 3.95 mm(거리 1 m 기준)이고, 거리 5 m에서 텍셀 하나가 약 2 cm입니다 <span class="tag chk">계산값</span>. 같은 512² 타일이라도 시야각 90°는 스팟 72°보다 텍셀이 1.4배 큽니다.</p>
+<p><code>params.y</code>는 2 · 1.0119 / 512 = 3.95 mm(거리 1 m 기준)이고, 거리 5 m에서 텍셀 하나가 약 2 cm입니다 <span class="tag chk">계산값</span>. 같은 512² 타일이라도 포인트 면(90.68°)은 스팟 72°보다 텍셀이 1.4배 큽니다.</p>
 </section>
 
 <section id="sample">
@@ -258,16 +278,16 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>모든 뷰는 <code>SampleShadowViewCoverage</code> 하나로 읽습니다. 방향광·캐스케이드·스팟·포인트 면의 차이는 뷰의 <code>params</code>에만 있습니다.</p>
 <ol>
 <li>원근 뷰(<code>params.z</code> = 1)면 받는 쪽 위치를 기하 노멀 방향으로 <code>localNormalBias × params.y × distanceToLight</code>만큼 밉니다. <code>distanceToLight</code>는 표면과 광원 사이의 유클리드 거리입니다.</li>
-<li>월드 → 뷰 클립 → NDC → 타일 안 UV (0..1). y는 뒤집습니다.</li>
-<li>노말 맵 차이(<code>normalDelta</code>)를 같은 행렬로 옮겨 UV에 더합니다(배율 <code>shadowExtra.x</code> = 에디터의 Normal offset).</li>
-<li>뷰 밖이면 "빛 받음"(1). 원근 뷰는 광원 뒤(w ≤ 0)와 near 앞(z &lt; 0)도 밖입니다.</li>
-<li>타일 UV → 아틀라스 UV, 여백만큼 안쪽으로 clamp, 깊이에서 <code>params.x</code>를 빼고 PCF 5×5 (<code>SampleCmpLevelZero</code> 25번). t8과 t14 중 어느 쪽인지는 <code>params.w</code>로 고릅니다.</li>
+<li>월드 → 뷰 클립 → NDC → 타일 안 UV (0..1) 순으로 변환하고 y는 뒤집습니다.</li>
+<li>노멀 맵 차이(<code>normalDelta</code>)를 같은 행렬로 옮겨 UV에 더합니다(배율 <code>shadowExtra.x</code> = 에디터의 Normal offset).</li>
+<li>뷰 밖이면 "빛 받음"(1)으로 처리합니다. 원근 뷰는 광원 뒤(w ≤ 0)와 near 앞(z &lt; 0)도 밖입니다.</li>
+<li>타일 UV를 아틀라스 UV로 옮기고 여백만큼 안쪽으로 clamp합니다.<br>깊이에서 <code>params.x</code>를 뺀 뒤 PCF 5×5 (<code>SampleCmpLevelZero</code> 25번)로 샘플링합니다. t8과 t14 중 어느 쪽인지는 <code>params.w</code>로 고릅니다.</li>
 </ol>
 <h3>7-1. 뷰 밖 = 빛 받음</h3>
-<p>단일 섀도 맵이던 시절에는 비교 샘플러의 Border 색 1이 "맵 밖은 빛을 받는다"를 맡았습니다. 아틀라스에서는 타일 바로 옆에 다른 타일이 있으므로 Border가 걸리지 않습니다. 그래서 셰이더가 타일 UV 0..1 범위를 직접 검사합니다. 샘플러의 Border 1은 아틀라스 전체 밖에 대한 안전장치로만 남았습니다(<code>CreateShadowResources</code>의 주석). 캐스케이드 블렌딩은 이 검사 결과(<code>coverage</code>)로 "다음 캐스케이드가 이 위치를 덮는가"를 확인합니다(<a href="csm-study.html#select">CSM 학습 3장</a>).</p>
+<p>단일 섀도 맵이던 시절에는 비교 샘플러의 Border 색 1 덕분에 맵 밖은 빛을 받도록 처리되었습니다. 아틀라스에서는 타일 바로 옆에 다른 타일이 있으므로 Border가 걸리지 않습니다. 그래서 셰이더가 타일 UV 0..1 범위를 직접 검사합니다. 샘플러의 Border 1은 아틀라스 전체 밖에 대한 안전장치로만 남았습니다(<code>CreateShadowResources</code>의 주석). 캐스케이드 블렌딩은 이 검사 결과(<code>coverage</code>)로 "다음 캐스케이드가 이 위치를 덮는가"를 확인합니다(<a href="csm-study.html#select">CSM 학습 3장</a>).</p>
 <h3>7-2. PCF 여백 clamp</h3>
 <p>5×5 커널은 중심에서 ±2 텍셀을 읽고, 비교 샘플러의 쌍선형 보간이 한 텍셀을 더 건드립니다. 그래서 <code>kShadowPcfBorder</code> = 3입니다. UV를 <code>[rect + 3 텍셀, rect + size − 3 텍셀]</code>로 clamp하면 커널이 옆 타일을 읽지 않습니다. 512² 타일에서 쓸 수 있는 영역은 506²이고 한 변의 98.8%입니다 <span class="tag chk">계산값</span>. 커널 자체와 비교 샘플러의 동작은 <a href="pcf-study.html#panel-D">PCF 학습 3장</a>에 있습니다.</p>
-<p>PCF 루프는 <code>[loop]</code>로 둡니다. <code>[unroll]</code>이면 이 함수가 인라인되는 자리마다 25탭이 펼쳐져 조명 PS에 <code>sample_c</code>가 1000개쯤 생기고, D3D12 GPU 기반 검증에서 드라이버 컴파일이 끝나지 않았다는 기록이 주석에 있습니다(2026-11-20).</p>
+<p>PCF 루프는 <code>[loop]</code>로 둡니다. <code>[unroll]</code>이면 <code>SampleShadowViewCoverage</code>가 인라인되는 자리마다 25탭이 펼쳐져 조명 PS에 <code>sample_c</code>가 1000개쯤 생기고, D3D12 GPU 기반 검증에서 드라이버 컴파일이 끝나지 않았다는 기록이 주석에 있습니다(2026-11-20).</p>
 <h3>7-3. 뷰 종류마다 다른 바이어스</h3>
 <table>
 <tr><th>뷰</th><th>NDC 바이어스 (<code>params.x</code>)</th><th>노멀 방향 오프셋</th><th>텍셀 월드 크기 (<code>params.y</code>)</th></tr>
@@ -275,8 +295,8 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>캐스케이드</td><td>bias × 단일 뷰 깊이 범위 / 캐스케이드 깊이 범위 (같은 월드 거리가 되게 환산)</td><td>없음</td><td>2 · 반지름 / 1024</td></tr>
 <tr><td>스팟·포인트 면</td><td>0</td><td><code>localNormalBias</code>(기본 1) × 텍셀 크기 × 거리</td><td>2 · tan(fov/2) / 512, 셰이더가 거리를 곱함</td></tr>
 </table>
-<p>원근 투영의 깊이는 1/z에 비례하는 비선형 값이라, 고정 NDC 바이어스는 광원에서 가까운 곳과 먼 곳에서 전혀 다른 월드 거리가 됩니다. 반면 그 위치의 텍셀 하나가 덮는 월드 크기는 거리에 비례하므로, "텍셀 몇 개만큼 노멀 방향으로 민다"는 거리와 상관없이 같은 효과를 냅니다. 이것이 계획의 결정 D7입니다(<a href="../plan/multi-light-shadow-plan.html#decisions">계획 3장</a>). 그래서 <code>ShadowSettings::localNormalBias</code>의 단위는 텍셀이고, 에디터 슬라이더 이름도 "Local normal bias (texels)"입니다. 캐스케이드 바이어스 환산식은 <a href="csm-study.html#bias">CSM 학습</a>, acne와 peter panning 자체는 <a href="shadow-map-study.html#panel-E">섀도 맵 학습 4장</a>에 있습니다.</p>
-<p>래스터라이저 깊이 바이어스는 모든 뷰가 같은 값을 씁니다(8-2). 계획은 이 값(<code>depthBias</code> 2000, slope 2.0)을 직교 맵 기준으로 맞춘 값이라고 적었고(<a href="../plan/multi-light-shadow-plan.html#s8">계획 8-C</a>), 지역광 전용 PSO를 따로 두는 것은 "acne가 남으면 추가"로 미뤄 둔 상태입니다(<a href="../plan/multi-light-shadow-plan.html#pitfalls">계획 함정 표</a>).</p>
+<p>원근 투영의 깊이는 1/z에 비례하는 비선형 값이라, 고정 NDC 바이어스는 광원에서 가까운 곳과 먼 곳에서 전혀 다른 월드 거리가 됩니다. 반면 그 위치의 텍셀 하나가 덮는 월드 크기는 거리에 비례하므로, "텍셀 몇 개만큼 노멀 방향으로 미는 방식"은 거리와 상관없이 같은 효과를 냅니다. 이것이 계획의 결정 D7입니다(<a href="../plan/multi-light-shadow-plan.html#decisions">계획 3장</a>). 그래서 <code>ShadowSettings::localNormalBias</code>의 단위는 텍셀이고, 에디터 슬라이더 이름도 "Local normal bias (texels)"입니다. 캐스케이드 바이어스 환산식은 <a href="csm-study.html#bias">CSM 학습</a>, acne와 peter panning 자체는 <a href="shadow-map-study.html#panel-E">섀도 맵 학습 4장</a>에 있습니다.</p>
+<p>래스터라이저 깊이 바이어스는 모든 뷰가 같은 값을 씁니다(8-2). 계획 문서에는 이 값(<code>depthBias</code> 2000, slope 2.0)이 직교 맵 기준으로 맞춘 값이라고 적혀 있고(<a href="../plan/multi-light-shadow-plan.html#s8">계획 8-C</a>), 지역광 전용 PSO를 따로 두는 것은 "acne가 남으면 추가"로 미뤄 둔 상태입니다(<a href="../plan/multi-light-shadow-plan.html#pitfalls">계획 함정 표</a>).</p>
 </section>
 
 <section id="pass">
@@ -300,12 +320,13 @@ Barrier(map, ShaderResource)                         메인 패스가 t8 / t14 �
 <h3>8-2. 그림자 PSO</h3>
 <table>
 <tr><th>항목</th><th>값</th><th>위치</th></tr>
-<tr><td>셰이더</td><td>VS만 (<code>VS_Shadow</code>, 스킨 메시는 <code>VS_ShadowSkin</code>), PS 없음, RTV 0개, DSV D32_FLOAT. 알파 컷아웃 재질·디졸브 중인 오브젝트는 알파 테스트 변형(<code>VS_ShadowAlpha</code>·<code>VS_ShadowAlphaSkin</code> + <code>PS_ShadowAlpha</code>, 재질 셋까지 묶음)</td><td><code>Renderer.cpp</code>의 <code>Pass_Shadow</code>·<code>Pass_ShadowSkin</code>·<code>Pass_ShadowAlpha</code>·<code>Pass_ShadowAlphaSkin</code> 설정</td></tr>
+<tr><td>셰이더</td><td>기본: VS만 (<code>VS_Shadow</code>, 스킨 메시는 <code>VS_ShadowSkin</code>), PS 없음, RTV 0개, DSV D32_FLOAT<br>알파 컷아웃 재질·디졸브 중인 오브젝트: 알파 테스트 변형 (<code>VS_ShadowAlpha</code>·<code>VS_ShadowAlphaSkin</code> + <code>PS_ShadowAlpha</code>, 재질 셋까지 묶음)</td><td><code>Renderer.cpp</code>의 <code>Pass_Shadow</code>·<code>Pass_ShadowSkin</code>·<code>Pass_ShadowAlpha</code>·<code>Pass_ShadowAlphaSkin</code> 설정</td></tr>
 <tr><td>래스터 깊이 바이어스</td><td><code>depthBias</code> 2000, <code>slopeScaledDepthBias</code> 2.0, <code>depthBiasClamp</code> 0.01</td><td>같은 곳</td></tr>
-<tr><td>컬링</td><td>뒷면 컬링, <code>doubleSided</code> 재질은 없음. 반사 행렬이면 앞면 정의를 뒤집음</td><td><code>Renderer::GetShadowPipelineFor</code> (키: 정점 포맷 · 반사(비트 8) · 양면(9) · 알파 테스트(10) · 바이어스 없음(11). 비트 11은 비 차폐 맵 전용 <code>DrawItem::occluderPipeline</code>이고, 그림자 뷰는 쓰지 않음)</td></tr>
-<tr><td>그림자를 만들지 않는 것</td><td>unlit, 블렌딩·투과 재질(<code>IsBlended</code>: <code>alphaBlend</code> 또는 <code>transmissionFactor</code> &gt; 0), <code>Material::castShadows</code>를 끈 재질(빽빽한 풀처럼 받기만 할 것, 에디터 재질의 Cast shadows), 바다</td><td><code>BuildDrawList</code>가 <code>shadowPipeline</code>을 빈 핸들로 둠</td></tr>
+<tr><td>컬링</td><td>뒷면 컬링, <code>doubleSided</code> 재질은 없음. 반사 행렬이면 앞면 정의를 뒤집음</td><td><code>Renderer::GetShadowPipelineFor</code><br>키: 정점 포맷 · 반사(비트 8) · 양면(9) · 알파 테스트(10) · 바이어스 없음(11)<br>비트 11은 비 차폐 맵 전용 <code>DrawItem::occluderPipeline</code>이고, 그림자 뷰는 쓰지 않음</td></tr>
+<tr><td>그림자를 만들지 않는 것</td><td>unlit<br>블렌딩·투과 재질(<code>IsBlended</code>: <code>alphaBlend</code> 또는 <code>transmissionFactor</code> &gt; 0)<br><code>Material::castShadows</code>를 끈 재질(빽빽한 풀처럼 받기만 할 것, 에디터 재질의 Cast shadows)<br>바다</td><td><code>BuildDrawList</code>가 <code>shadowPipeline</code>을 빈 핸들로 둠</td></tr>
 </table>
-<p>D32_FLOAT에서 <code>depthBias</code> 한 단위는 2^(지수 − 23)입니다. 깊이가 0.5~1이면 2^−24라서 2000단위는 약 1.2 × 10⁻⁴입니다 <span class="tag chk">계산값</span>. 스킨 메시의 그림자 VS는 메인 패스와 같은 b7 조인트 팔레트로 위치만 스킨합니다. <code>UploadObjectConstants(item.object, false)</code>가 b1과 b7을 올리고, 그림자는 속도를 쓰지 않으므로 b13(지난 프레임 팔레트)은 건너뜁니다.</p>
+<p>D32_FLOAT에서 <code>depthBias</code> 한 단위는 2^(지수 − 23)입니다. 깊이가 0.5~1이면 2^−24라서 2000단위는 약 1.2 × 10⁻⁴입니다 <span class="tag chk">계산값</span>.</p>
+<p>스킨 메시의 그림자 VS는 메인 패스와 같은 b7 조인트 팔레트로 위치만 스킨합니다. <code>UploadObjectConstants(item.object, false)</code>가 b1과 b7을 올리고, 그림자는 속도를 쓰지 않으므로 b13(지난 프레임 팔레트)은 건너뜁니다.</p>
 <p>b5는 뷰마다 <code>UpdateBuffer</code>로 덮어쓰고 프레임 셋은 다시 꽂지 않습니다. D3D12가 드로우 직전에 루트 CBV를 다시 바인딩하기 때문이라고 주석에 적혀 있습니다.</p>
 </section>
 
@@ -313,7 +334,7 @@ Barrier(map, ShaderResource)                         메인 패스가 t8 / t14 �
 <h2>9. 우리 코드 지도</h2>
 <table>
 <tr><th>무엇</th><th>위치</th><th>하는 일</th></tr>
-<tr><td>아틀라스 상수·뷰 구조체</td><td><code>Graphics/Renderer.h</code>의 <code>kShadowAtlasSize</code>·<code>kShadowTileSize</code>·<code>kShadowLocalTileCount</code>·<code>kShadowPcfBorder</code>·<code>kCsmCascadeSize</code>, <code>Renderer::ShadowView</code></td><td>2048² · 512² · 16 · 3 · 1024 ×4</td></tr>
+<tr><td>아틀라스 상수·뷰 구조체</td><td><code>Graphics/Renderer.h</code><br><code>kShadowAtlasSize</code> · <code>kShadowTileSize</code> · <code>kShadowLocalTileCount</code> · <code>kShadowPcfBorder</code> · <code>kCsmCascadeSize</code><br><code>Renderer::ShadowView</code></td><td>2048² · 512² · 16 · 3 · 1024 ×4</td></tr>
 <tr><td>뷰 상한</td><td><code>Scene/Light.h</code>의 <code>MAX_SHADOW_VIEWS</code>, <code>Shaders/Lighting.hlsli</code>의 같은 이름</td><td>20. 두 곳을 같이 바꿔야 함</td></tr>
 <tr><td>배치</td><td><code>Graphics/RendererShadow.cpp</code>의 <code>LocalTileRect</code>, <code>CsmRect</code>, <code>CsmSingleRect</code></td><td>타일 번호 → 픽셀 사각형</td></tr>
 <tr><td>리소스</td><td><code>Renderer::CreateShadowResources</code></td><td>D32 아틀라스 두 장(TYPELESS + DSV + SRV), 비교 샘플러 LessEqual · Border 1</td></tr>
@@ -323,10 +344,10 @@ Barrier(map, ShaderResource)                         메인 패스가 t8 / t14 �
 <tr><td>업로드</td><td><code>Renderer::UploadShadowConstants</code>, <code>Graphics/ShaderConstants.h</code>의 <code>ShadowViewData</code>·<code>ShadowConstants</code></td><td>b6 2000 B (전치, UV 사각형, 아틀라스 번호), b5 단위 행렬</td></tr>
 <tr><td>패스</td><td><code>Renderer::RenderShadowPass</code>, <code>RenderShadowAtlasPass</code>, <code>DrawDepthView</code>·<code>DepthDrawState</code></td><td>아틀라스마다 클리어 1번, 뷰마다 뷰포트·b5·컬링·드로우</td></tr>
 <tr><td>PSO</td><td><code>Renderer.cpp</code>의 <code>Pass_Shadow</code>·<code>Pass_ShadowSkin</code>·<code>Pass_ShadowAlpha</code>·<code>Pass_ShadowAlphaSkin</code> 설정, <code>Renderer::GetShadowPipelineFor</code></td><td>래스터 바이어스, 컬링 모드</td></tr>
-<tr><td>그림자 VS</td><td><code>Shaders/ShadowVertexShader.hlsl</code>, <code>ShadowSkinVertexShader.hlsl</code>, 알파 테스트 변형 <code>ShadowAlphaVertexShader.hlsl</code>·<code>ShadowAlphaSkinVertexShader.hlsl</code>·<code>ShadowAlphaPixelShader.hlsl</code>(<code>ShadowAlpha.hlsli</code>)</td><td>월드 × b5 행렬, 스킨은 b7 팔레트 먼저</td></tr>
+<tr><td>그림자 VS</td><td><code>Shaders/ShadowVertexShader.hlsl</code>, <code>ShadowSkinVertexShader.hlsl</code><br>알파 테스트 변형: <code>ShadowAlphaVertexShader.hlsl</code> · <code>ShadowAlphaSkinVertexShader.hlsl</code> · <code>ShadowAlphaPixelShader.hlsl</code> (<code>ShadowAlpha.hlsli</code>)</td><td>월드 × b5 행렬, 스킨은 b7 팔레트 먼저</td></tr>
 <tr><td>샘플링</td><td><code>Shaders/Shading.hlsli</code>의 <code>SampleShadowViewCoverage</code>, <code>PointFace</code>, <code>ShadowForLight</code></td><td>원근 노멀 오프셋, 타일 UV, 여백 clamp, PCF 5×5, 면 선택</td></tr>
 <tr><td>설정</td><td><code>Scene/ShadowSettings.h</code>, <code>RenderSettings::shadows</code>·<code>shadowPriority</code></td><td>씬에 저장되는 바이어스·<code>localNormalBias</code>, 렌더러 스위치(F8, <code>--shadow-priority</code>)</td></tr>
-<tr><td>에디터 표시</td><td><code>Editor/DebugUI.cpp</code>의 <code>DebugUI::DrawShadowPanel</code> ("Shadow atlas"·"CSM atlas" 트리)</td><td>아틀라스를 R 채널로 보여 주고 뷰 사각형과 L번호, views·tiles·skipped</td></tr>
+<tr><td>에디터 표시</td><td><code>Editor/DebugUI.cpp</code>의 <code>DebugUI::DrawShadowPanel</code> ("Shadow atlas"·"CSM atlas" 트리)</td><td>아틀라스를 R 채널로 보여 주고 뷰 사각형·L번호와 views·tiles·skipped를 표시</td></tr>
 </table>
 </section>
 
@@ -334,15 +355,33 @@ Barrier(map, ShaderResource)                         메인 패스가 t8 / t14 �
 <h2>10. 실험</h2>
 <p>테스트 씬은 <code>Projects/SherlockTestScenes/Assets/Scenes/</code>에 있습니다. 제목의 태그가 <span class="tag chk">예상</span>인 실험은 실행해 보지 않았습니다. 숫자가 다르면 먼저 씬의 조명 설정과 카메라 위치를 확인합니다.</p>
 <h3>E1. 아틀라스 미리보기 읽기 <span class="tag chk">예상</span></h3>
-<p><code>MultiShadow.json</code>(방향광 1, 스팟 2, 포인트 1, 모두 <code>castShadows</code>)을 열고 그림자 패널의 "Shadow atlas" 트리를 펼칩니다. 씬 파일에 CSM 키가 없어 기본값(켬, 캐스케이드 4)을 씁니다. 지역광 셋이 모두 화면 안에 있으면 <code>views 12 / 20 local tiles 8 / 16 skipped lights 0</code>이 나올 것입니다. 노란 테두리 중 같은 L번호가 붙은 칸 여섯 개가 포인트 광원입니다. 카메라를 움직여 스팟 하나를 화면 밖으로 보내면 점수 후보에서 빠지므로 타일이 7장으로 줄어야 합니다.</p>
+<ol>
+<li><code>MultiShadow.json</code>(방향광 1, 스팟 2, 포인트 1, 모두 <code>castShadows</code>)을 열고 그림자 패널의 "Shadow atlas" 트리를 펼칩니다. 씬 파일에 CSM 키가 없어 기본값(켬, 캐스케이드 4)을 씁니다.</li>
+<li>지역광 셋이 모두 화면 안에 있으면 <code>views 12 / 20 local tiles 8 / 16 skipped lights 0</code>이 나올 것입니다. 노란 테두리 중 같은 L번호가 붙은 칸 여섯 개가 포인트 광원입니다.</li>
+<li>카메라를 움직여 스팟 하나를 화면 밖으로 보내면 점수 후보에서 빠지므로 타일이 7장으로 줄어야 합니다.</li>
+</ol>
 <h3>E2. 타일이 모자랄 때 <span class="tag chk">예상</span></h3>
-<p>E1 씬에 포인트 광원을 하나 더 두고 Cast shadows를 켭니다. 2 + 6 + 6 = 14 ≤ 16이라 둘 다 받습니다. 세 번째 포인트를 더하면 6칸이 없으므로 점수가 가장 낮은 포인트가 건너뛰어지고 <code>skipped lights 1</code>이 됩니다. 이 상태에서 스팟을 하나 더하면 남은 2칸 중 1칸을 받습니다(포인트를 건너뛰어도 뒤의 후보를 계속 보기 때문). 세 포인트에 가까이 다가가 점수를 바꾸면 그림자를 잃는 포인트가 바뀝니다.</p>
+<ol>
+<li>E1 씬에 포인트 광원을 하나 더 두고 Cast shadows를 켭니다. 2 + 6 + 6 = 14 ≤ 16이라 둘 다 받습니다.</li>
+<li>세 번째 포인트를 더하면 6칸이 없으므로 점수가 가장 낮은 포인트를 건너뛰고 <code>skipped lights 1</code>이 됩니다.</li>
+<li>이 상태에서 스팟을 하나 더하면 남은 2칸 중 1칸을 받습니다(포인트를 건너뛰어도 뒤의 후보를 계속 보기 때문).</li>
+<li>세 포인트 중 하나에 가까이 다가가 점수를 바꾸면 그림자를 잃는 포인트가 바뀝니다.</li>
+</ol>
 <h3>E3. 우선순위 끄기 <span class="tag ok">확인함 (2026-11-18)</span></h3>
-<p><code>ManyLights64.json</code>을 <code>--shadow-priority=0</code>과 <code>=1</code>로 열어 통계 줄의 <code>offscreen shadow views</code>와 아틀라스 트리의 <code>skipped lights</code>를 비교합니다. 기록된 값은 4-2의 표입니다. 끄면 16장 중 8장이 화면 밖 조명에 가고, 켜면 0장입니다.</p>
+<p><code>ManyLights64.json</code>을 <code>--shadow-priority=0</code>과 <code>=1</code>로 열어 통계 줄의 <code>offscreen shadow views</code>와 아틀라스 트리의 <code>skipped lights</code>를 비교합니다.</p>
+<p>기록된 값은 4-2의 표입니다. 우선순위를 끄면 16장 중 8장이 화면 밖 조명에 가고, 켜면 0장입니다.</p>
 <h3>E4. 포인트 면 경계 <span class="tag chk">예상</span></h3>
-<p><code>--debug-view=4</code>(모든 조명의 그림자 계수를 곱한 흑백)로 E1 씬을 열고, 카메라를 포인트 광원 주위로 돌리며 바닥·벽의 45° 방향을 봅니다. 선이나 빈틈이 없어야 합니다. <code>ComputePointFaceViewProj</code>의 <code>tanHalf</code>를 잠깐 1.0으로 바꾸면 경계를 따라 PCF가 clamp된 자리에서 줄이 생길 것입니다. 확인한 뒤 되돌립니다.</p>
+<ol>
+<li><code>--debug-view=4</code>(모든 조명의 그림자 계수를 곱한 흑백)로 E1 씬을 열고, 카메라를 포인트 광원 주위로 돌리며 바닥·벽의 45° 방향을 봅니다. 선이나 빈틈이 없어야 합니다.</li>
+<li><code>ComputePointFaceViewProj</code>의 <code>tanHalf</code>를 잠깐 1.0으로 바꾸면 경계를 따라 PCF가 clamp된 자리에서 줄이 생길 것입니다. 확인한 뒤 되돌립니다.</li>
+</ol>
 <h3>E5. 지역광 노멀 오프셋 <span class="tag chk">예상</span></h3>
-<p>그림자 설정의 "Local normal bias (texels)"를 0, 1, 4로 바꿔 봅니다. 0이면 NDC 바이어스도 0이라 래스터 바이어스만 남아 스팟·포인트가 비추는 비스듬한 면에 acne가 보일 수 있고, 4면 물체와 바닥이 닿는 곳에서 그림자가 떨어져 보일 것입니다(peter panning). 방향광 그림자는 이 값의 영향을 받지 않아야 합니다.</p>
+<p>그림자 설정의 "Local normal bias (texels)"를 0, 1, 4로 바꿔 봅니다.</p>
+<ul>
+<li>0이면 NDC 바이어스도 0이라 래스터 바이어스만 남아 스팟·포인트가 비추는 비스듬한 면에 acne가 보일 수 있습니다.</li>
+<li>4면 물체와 바닥이 닿는 곳에서 그림자가 떨어져 보일 것입니다(peter panning).</li>
+<li>방향광 그림자는 이 값의 영향을 받지 않아야 합니다.</li>
+</ul>
 <h3>E6. 텍셀 크기 비교 <span class="tag chk">계산값</span></h3>
 <table>
 <tr><th>뷰</th><th>거리 2 m</th><th>5 m</th><th>10 m</th></tr>
@@ -359,7 +398,7 @@ Barrier(map, ShaderResource)                         메인 패스가 t8 / t14 �
 <tr><th>증상</th><th>원인</th><th>이 엔진에서</th></tr>
 <tr><td>타일 가장자리에 옆 조명의 그림자가 비침</td><td>PCF 커널이 타일 밖 텍셀을 읽음</td><td>UV를 여백 3 텍셀 안쪽으로 clamp (7-2)</td></tr>
 <tr><td>포인트 그림자에 45° 방향 선</td><td>시야각을 정확히 90°로 잡음, 또는 C++과 HLSL의 면 순서가 다름</td><td><code>tanHalf</code> = 512/506, <code>kLook</code>와 <code>PointFace</code>가 같은 순서 (6-2)</td></tr>
-<tr><td>면 경계 근처에서 그림자가 한 픽셀씩 빠짐 (가능성)</td><td><code>PointFace</code>는 밀기 전 위치로 면을 고르고, 샘플은 노멀 오프셋·노말 맵 UV 이동 뒤 위치로 함. 여백을 넘으면 "뷰 밖 = 빛 받음"</td><td>여백이 3 텍셀이라 오프셋이 작으면 걸리지 않을 것으로 보임. <code>localNormalBias</code>나 Normal offset을 크게 올릴 때 확인할 것 <span class="tag chk">예상</span></td></tr>
+<tr><td>면 경계 근처에서 그림자가 한 픽셀씩 빠짐 (가능성)</td><td><code>PointFace</code>는 밀기 전 위치로 면을 고르고, 샘플은 노멀 오프셋·노멀 맵 UV 이동 뒤 위치로 함. 여백을 넘으면 "뷰 밖 = 빛 받음"</td><td>여백이 3 텍셀이라 오프셋이 작으면 걸리지 않을 것으로 보입니다. <code>localNormalBias</code>나 Normal offset을 크게 올릴 때 확인합니다. <span class="tag chk">예상</span></td></tr>
 <tr><td>조명 하나가 그림자를 갑자기 잃음</td><td>타일 16장 부족. 점수 순서가 바뀜</td><td><code>skipped lights</code> 확인. 1.25배 가산점이 경계에서 깜빡임을 줄임 (4-1)</td></tr>
 <tr><td>두 번째 방향광에 그림자가 없음</td><td>CSM 아틀라스는 방향광 하나만</td><td>의도된 규칙. skipped로 셈</td></tr>
 <tr><td>미리보기 카메라에서만 보이는 조명에 그림자가 없음</td><td>점수와 배정은 메인 카메라 기준</td><td>의도된 한계 (<a href="../plan/deferred-clustered-ssao-record.html#notes">기록</a>)</td></tr>
@@ -376,7 +415,15 @@ Barrier(map, ShaderResource)                         메인 패스가 t8 / t14 �
 <li><b>포인트 비용.</b> 포인트 하나는 캐스터마다 최대 6번 그립니다. 지오메트리 셰이더나 인스턴싱으로 한 번에 여섯 면을 그리는 경로는 없고, 범위 구·면 절두체 컬링(8-1)이 그 수를 줄입니다. 포인트 그림자는 동시에 2개까지입니다.</li>
 <li><b>뷰 상한이 상수버퍼 크기에 묶임.</b> 타일을 늘리면 <code>MAX_SHADOW_VIEWS</code>, b6 크기, HLSL 상수를 같이 바꿔야 합니다.</li>
 </ul>
-<div class="box warn"><b>낡은 서술 주의.</b> <a href="../plan/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>의 4096² 아틀라스, 지역광 타일 1024², 포인트 시야각 90.34°, "조명 번호 순 선착순"(D10), <code>m_itemSpheres</code>는 계획 당시의 내용입니다. 지금은 2048² 두 장, 512² 타일, 90.68°, 점수 순 배정, <code>m_objects[…].sphere</code>입니다. 예전에는 <code>Lighting.hlsli</code>의 t14 주석, <code>CreateShadowResources</code>의 주석, 에디터 CSM 트리의 주석도 "캐스케이드마다 해상도가 다르다"고 적혀 있었지만, 지금은 세 곳 모두 "칸은 모두 1024²"로 고쳐져 있습니다(<code>kCsmCascadeSize</code>는 네 칸 모두 1024).</div>
+<div class="box warn"><b>낡은 서술 주의.</b> <a href="../plan/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>의 아래 내용은 계획 당시 기준이며, 지금은 다음과 같이 바뀌었습니다.
+<ul>
+<li>4096² 아틀라스 → 2048² 두 장</li>
+<li>지역광 타일 1024² → 512² 타일</li>
+<li>포인트 시야각 90.34° → 90.68°</li>
+<li>"조명 번호 순 선착순"(D10) → 점수 순 배정</li>
+<li><code>m_itemSpheres</code> → <code>m_objects[…].sphere</code></li>
+</ul>
+<p>예전에는 <code>Lighting.hlsli</code>의 t14 주석, <code>CreateShadowResources</code>의 주석, 에디터 CSM 트리의 주석도 "캐스케이드마다 해상도가 다르다"고 적혀 있었지만, 지금은 세 곳 모두 "칸은 모두 1024²"로 고쳐져 있습니다(<code>kCsmCascadeSize</code>는 네 칸 모두 1024).</p></div>
 </section>
 
 <section id="study">
@@ -397,7 +444,15 @@ Barrier(map, ShaderResource)                         메인 패스가 t8 / t14 �
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/en-us/windows/win32/dxtecharts/cascaded-shadow-maps">Cascaded Shadow Maps</a> — "큰 버퍼 하나 + 캐스케이드마다 뷰포트" 방식. 계획 D1의 근거 중 하나</li>
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/en-us/windows/win32/dxtecharts/common-techniques-to-improve-shadow-depth-maps">Common Techniques to Improve Shadow Depth Maps</a> — 바이어스, slope-scaled 바이어스, PCF. 7-3, 8-2</li>
 <li>Frank Luna, <i>Introduction to 3D Game Programming with DirectX 12</i>, 18.5 Dynamic Cube Maps · 20.4 Shadow Mapping · 20.5 Large PCF Kernels</li>
-<li>우리 문서: <a href="../plan/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>(설계 결정 D1~D10, 함정 표), <a href="../overview/rendering-analysis.html#c11-8">rendering-analysis 11.8</a>, <a href="../overview/rendering-analysis.html#c20-22">20.22</a>, <a href="../plan/deferred-clustered-ssao-record.html#c-priority">디퍼드·클러스터드 기록 2.8</a>, <a href="shadow-map-study.html">섀도 맵 학습</a>, <a href="pcf-study.html">PCF 학습</a>, <a href="csm-study.html">CSM 학습</a>, <a href="clustered-lighting-study.html">클러스터드 라이팅 학습</a>, <a href="../overview/glossary.html#graphics">용어집 3장</a></li>
+<li>우리 문서:
+  <ul>
+  <li><a href="../plan/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>(설계 결정 D1~D10, 함정 표)</li>
+  <li><a href="../overview/rendering-analysis.html#c11-8">rendering-analysis 11.8</a>, <a href="../overview/rendering-analysis.html#c20-22">20.22</a></li>
+  <li><a href="../plan/deferred-clustered-ssao-record.html#c-priority">디퍼드·클러스터드 기록 2.8</a></li>
+  <li><a href="shadow-map-study.html">섀도 맵 학습</a> · <a href="pcf-study.html">PCF 학습</a> · <a href="csm-study.html">CSM 학습</a> · <a href="clustered-lighting-study.html">클러스터드 라이팅 학습</a></li>
+  <li><a href="../overview/glossary.html#graphics">용어집 3장</a></li>
+  </ul>
+</li>
 </ul>
 </section>
 </main>

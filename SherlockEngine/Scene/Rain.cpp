@@ -24,6 +24,18 @@ void Rain::Reflect(PropertyVisitor& v)
 	v.Bool("splashes", splashes);
 	v.Bool("ripples", ripples);
 	v.Float("puddles", puddles, 0.01f);
+	v.Float("splashSize", splashSize, 0.0005f);
+	v.Int("splashDrops", splashDrops);
+	v.Int("splashFarDrops", splashFarDrops);
+	v.Float("splashNearRadius", splashNearRadius, 0.1f);
+	v.Float("splashSpeed", splashSpeed, 0.01f);
+	v.Float("splashBrightness", splashBrightness, 0.01f);
+	static const char* const kSplashModes[] = { "Droplets", "Flipbook", "Both" };
+	v.Enum("splashMode", splashMode, kSplashModes, 3);
+	v.Asset("splashTexture", splashTexture, PropertyVisitor::AssetKind::Texture);
+	v.Float("splashFlipbookSize", splashFlipbookSize, 0.005f);
+	v.Int("splashDropsMin", splashDropsMin);
+	v.Float("splashScatter", splashScatter, 0.01f);
 }
 
 SHERLOCK_BEHAVIOUR(Rain)

@@ -141,7 +141,7 @@ float RainPuddle(float3 p, float up, float wet)
 // ---- 빗방울이 닿는 자리 (물결 RainRipple 과 튐 RainSplashVertexShader 가 같이 씀) ----
 // 위를 보는 면을 0.35 m 칸으로 나누고 칸 두 겹을 엇갈려 겹침. 칸마다 1.3 Hz 로 빗방울이 하나씩 떨어지고, 떨어질 때마다 (주기 번호를
 // 해시에 섞어) 칸 안의 새 자리와 "이번에 떨어지는지" 를 다시 정함. 떨어지는 칸의 비율 = rainSurface.z (빗방울 비율 × 세기, CPU).
-// 물결은 그 자리에서 퍼지는 링, 튐은 같은 자리·같은 순간에 터지는 왕관이라 둘이 늘 짝을 이룸. 시간은 둘 다 b0 rainParams.w.
+// 물결은 그 자리에서 퍼지는 링, 튐은 같은 자리·같은 순간에 튀어 오르는 물방울이라 둘이 늘 짝을 이룸. 시간은 둘 다 b0 rainParams.w.
 // 칸 크기는 Graphics/RendererRain.cpp 의 kImpactCell 과 같아야 함 (튐 격자 크기 계산).
 static const float kRainImpactCell = 0.35f;   // m
 static const float kRainImpactRate = 1.3f;    // 칸마다 초당 떨어지는 횟수
@@ -207,7 +207,7 @@ float2 RainRipple(float3 p)
 }
 
 #ifdef RAIN_DRAW
-// b8 비 셋 (Layout_Rain). ShaderConstants.h 의 RainConstants 와 같은 순서 (96 바이트).
+// b8 비 셋 (Layout_Rain). ShaderConstants.h 의 RainConstants 와 같은 순서 (144 바이트).
 cbuffer Rain : register(b8)
 {
     float3 rainFallOffset;    // 축마다 fmod(velocity × t, boxSize)
@@ -221,12 +221,27 @@ cbuffer Rain : register(b8)
     float rainNearFade;       // m
     float rainSoftDistance;   // m
     uint rainSeed;
-    uint rainSplashCount;
-    uint rainSplashGrid;      // 튐 격자 한 변의 칸 수 (겹 하나 = 한 변²). 튐 번호 → 칸
-    float rainSplashRadius;   // m
-    float rainSplashPeriod;   // 초
-    float rainSplashSize;     // m
+    uint rainSplashCount;        // 튐 물방울 쿼드 수
+    uint rainSplashGrid;         // 튐 격자 한 변의 칸 수 (겹 하나 = 한 변²). 튐 번호 → 칸
+    float rainSplashRadius;      // m
+    float rainSplashPeriod;      // 초
+    float rainSplashSize;        // 물방울 굵기 (m)
+    uint rainSplashNearGrid;     // 가까운 격자 한 변의 칸 수
+    float rainSplashNearRadius;  // m. 이 안의 칸만 물방울을 rainSplashNearDrops 개까지 냄
+    uint rainSplashFarDrops;     // 모든 칸의 물방울 수
+    uint rainSplashNearDrops;    // 가까운 칸의 물방울 수
+    float rainSplashSpeed;       // 튀는 속도 배율
+    float rainSplashBrightness;  // 물방울 밝기 (rainColor 에 곱함)
+    uint rainSplashMode;         // 0 = 물방울, 1 = 플립북, 2 = 둘 다
+    float rainSplashFlipbookSize;   // 플립북 빌보드 한 변 (m)
+    uint rainSplashDropsMin;     // 튐마다 물방울 수를 이 값..rainSplashNearDrops 에서 고름 (같으면 무작위 없음)
+    float rainSplashScatter;     // 물방울 방향의 무작위 정도 0..1 (0 = 황금각으로 고르게)
+    float2 rainSplashPad;
 }
+
+// t0·s0 비 셋 (PS): 튐 플립북 아틀라스 (선형, R = 밝기) 와 선형 Clamp. 물방울 방식이면 흰 텍스처 (읽지 않음).
+Texture2D<float4> rainSplashTexture : register(t0);
+SamplerState rainSplashSampler : register(s0);
 
 // t23: 이 뷰의 깊이 (파티클 깊이 셋, DepthRead). 빗줄기·튐이 장면과 만나는 곳을 흐리게 함.
 Texture2D<float> rainSceneDepth : register(t23);
@@ -248,9 +263,10 @@ float RainEnvironmentScale()
 struct RainVSOutput
 {
     float4 position : SV_POSITION;
-    float2 quad : TEXCOORD0;    // 쿼드 안 위치. 빗줄기: x = 가로 −1..1, y = 머리 0 → 꼬리 1. 튐: −1..1
+    float2 quad : TEXCOORD0;    // 쿼드 안 위치. 빗줄기: x = 가로 −1..1, y = 머리 0 → 꼬리 1. 튐 물방울: x = 가로 −1..1, y = 길이 방향 −1..1. 플립북: 이번 프레임의 아틀라스 uv
     float3 color : TEXCOORD1;   // 페이드까지 곱한 HDR 색
-    float2 extra : TEXCOORD2;   // x = 뷰 z (소프트 페이드), y = 튐의 진행도 0..1 (빗줄기는 0)
+    float2 extra : TEXCOORD2;   // x = 뷰 z (소프트 페이드), y = 플립북 두 프레임 사이 비율 0..1 (튐 물방울은 −1, 빗줄기는 0)
+    float2 quad2 : TEXCOORD3;   // 플립북: 다음 프레임의 아틀라스 uv (quad = 이번 프레임 uv). 물방울·빗줄기는 0
 };
 
 // 장면 깊이와 가까우면 흐리게 (소프트 파티클과 같은 식). distance = 흐려지는 거리 (m). 빗줄기는 rainSoftDistance, 튐은 면 위에

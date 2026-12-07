@@ -41,8 +41,8 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <h1>SSAO 학습 문서</h1>
   <p>화면 공간 앰비언트 오클루전 — 무엇을 근사하는가, 깊이 버퍼로 가림을 세는 방법, 우리 엔진의 두 패스와 적용 자리, 한계</p>
   <p>2026-11-25 · SSAO 이야기는 지금까지 <a href="../plan/deferred-clustered-ssao-plan.html#c-ssao">디퍼드·클러스터드·SSAO 계획 4장</a>과 <a href="../plan/deferred-clustered-ssao-record.html#c-ssao">구현 기록 2.9</a>, <a href="../overview/rendering-analysis.html#c8-2">rendering-analysis 8.2</a>의 패스 목록에 나뉘어 있었습니다. 이 문서는 원리부터 다시 설명하고 지금 코드에 맞춰 정리합니다. 계획 문서와 코드가 다른 곳은 코드를 따랐고 9장 끝에 모아 두었습니다.</p>
-  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)와 1fc0e12 주석 정리에 맞춰 3장 표의 G-buffer 패스 출력을 MRT 6장(발광·GB0~GB3·속도)으로, 9장의 <code>GBuffer.hlsli</code> t29 주석 설명을 고쳤습니다.</p>
-  <div class="box"><b>이 문서를 읽는 법.</b> 1~2장은 이론(AO가 무엇이고 왜 화면 공간에서 구하는가, 반구 샘플링), 3장은 한 프레임에서 SSAO가 끼는 자리, 4장은 셰이더 세부(위치 복원, 커널, 회전, 비교와 범위 검사, 블러), 5장은 결과를 어디에 곱하는가, 6장은 설정, 7장은 코드 지도, 8장은 실험, 9장은 함정과 한계, 10장은 공부할 개념과 참고 문서입니다. 깊이에서 위치를 복원하는 기초는 <a href="../study/deferred-gbuffer-study.html">디퍼드·G-buffer 학습</a>에 있습니다.</div>
+  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.<br>2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)와 1fc0e12 주석 정리에 맞춰 3장 표의 G-buffer 패스 출력을 MRT 6장(발광·GB0~GB3·속도)으로 고쳤습니다. 9장의 <code>GBuffer.hlsli</code> t29 주석 설명도 함께 고쳤습니다.</p>
+  <div class="box"><p><b>이 문서를 읽는 법.</b></p><ul><li>1~2장: 이론(AO가 무엇이고 왜 화면 공간에서 구하는가, 반구 샘플링)</li><li>3장: 한 프레임에서 SSAO가 끼는 자리</li><li>4장: 셰이더 세부(위치 복원, 커널, 회전, 비교와 범위 검사, 블러)</li><li>5장: 결과를 어디에 곱하는가</li><li>6장: 설정</li><li>7장: 코드 지도</li><li>8장: 실험</li><li>9장: 함정과 한계</li><li>10장: 공부할 개념과 참고 문서</li></ul><p>깊이에서 위치를 복원하는 기초는 <a href="../study/deferred-gbuffer-study.html">디퍼드·G-buffer 학습</a>에 있습니다.</p></div>
   <div class="box warn"><b>숫자에 대해.</b> 식으로 계산한 값은 <span class="tag chk">계산값</span>, 해 보지 않은 실험의 결과는 <span class="tag chk">예상</span>으로 표시했습니다. 화면 비교와 시간 측정은 2026-11-18 구현 기록에서 가져왔고 <span class="tag ok">확인함</span>으로 표시했습니다. SSAO 값을 레이 트레이싱 AO 같은 정답과 비교한 적은 없습니다. 모양만 눈으로 확인했습니다.</div>
 </header>
 <nav><a href="#why">1. 왜 필요한가</a><a href="#principle">2. 원리</a><a href="#flow">3. 프레임 속 자리</a><a href="#detail">4. 셰이더 세부</a><a href="#apply">5. 적용 자리</a><a href="#settings">6. 설정</a><a href="#code">7. 코드 지도</a><a href="#lab">8. 실험</a><a href="#pitfalls">9. 함정과 한계</a><a href="#study">10. 공부할 개념·참고</a></nav>
@@ -50,8 +50,8 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <section id="why">
 <h2>1. 왜 필요한가</h2>
 <h3>1-1. 환경광은 가려진다</h3>
-<p>환경광(하늘빛, IBL)은 반구 전체에서 들어오는 빛입니다. 열린 바닥은 하늘 반구를 다 보지만, 벽과 바닥이 만나는 모서리나 물체끼리 닿는 틈은 주변 기하가 반구 일부를 막아서 빛을 덜 받습니다. 표면 한 점에서 반구의 몇 퍼센트가 막혀 있는가가 앰비언트 오클루전(AO)입니다. AO 1은 하나도 막히지 않음, 0은 다 막힘입니다.</p>
-<p>그림자 맵은 조명 하나의 방향에 대해서만 가림을 압니다(<a href="../study/shadow-map-study.html">그림자 맵 학습</a>). 방향이 정해지지 않은 환경광에는 그림자 맵을 쓸 수 없어서, 가림이 없으면 구석과 접촉면이 열린 면과 같은 밝기로 떠 보입니다. 물체가 바닥에 붙어 있는지 떠 있는지 구분이 잘 안 되는 것도 이 때문입니다.</p>
+<p>환경광(하늘빛, IBL)은 반구 전체에서 들어오는 빛입니다. 열린 바닥은 하늘 반구를 다 보지만, 벽과 바닥이 만나는 모서리나 물체끼리 닿는 틈은 주변 기하가 반구 일부를 막아서 빛을 덜 받습니다. 표면 한 점에서 반구가 얼마나 막혀 있는가를 나타내는 값이 앰비언트 오클루전(AO)입니다. 값은 1이 하나도 막히지 않음, 0이 다 막힘입니다.</p>
+<p>그림자 맵은 조명 하나의 방향에 대해서만 가림을 압니다(<a href="../study/shadow-map-study.html">그림자 맵 학습</a>). 방향이 정해지지 않은 환경광에는 그림자 맵을 쓸 수 없어서, AO(가림 계산)가 없으면 구석과 접촉면이 열린 면과 같은 밝기로 떠 보입니다. 물체가 바닥에 붙어 있는지 떠 있는지 구분이 잘 안 되는 것도 이 때문입니다.</p>
 
 <h3>1-2. AO를 얻는 방법들</h3>
 <table>
@@ -96,7 +96,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 </svg>
 <figcaption>그림 1. 벽 옆 바닥의 점 P. 노멀 방향 반구 안의 샘플 9개 중 3개가 벽 속에 들어가 가림으로 셉니다. 기본 설정(세기 1, 거듭제곱 1.5)이면 AO ≈ 0.54입니다 <span class="tag chk">계산값</span>. 반구 아래쪽(바닥 속)에는 처음부터 점을 만들지 않으므로 평평한 바닥이 자기 자신을 가리지 않습니다.</figcaption>
 </figure>
-<p>반구를 노멀 쪽으로만 세우는 이유는 그림 1 캡션 끝에 적은 대로입니다. 구(sphere) 전체에 점을 뿌리면 평평한 면에서도 절반이 바닥 속에 들어가 "가려진 비율 50%"에서 시작합니다. 반구로 세우면 열린 면은 0에서 시작하고 주변 기하가 있을 때만 값이 올라갑니다. 우리 셰이더도 커널을 탄젠트 공간 반구(z ≥ 0, z = 노멀 쪽)에만 만듭니다(4-2).</p>
+<p>반구를 노멀 쪽으로만 세우는 이유는 평평한 면이 자기 자신을 가리지 않게 하기 위해서입니다(그림 1). 구(sphere) 전체에 점을 뿌리면 평평한 면에서도 절반이 바닥 속에 들어가 "가려진 비율 50%"에서 시작합니다. 반면 반구로 세우면 열린 면은 가려진 비율이 0에서 시작하고 주변 기하가 있을 때만 올라갑니다. 우리 셰이더도 커널을 탄젠트 공간 반구(z ≥ 0, z = 노멀 쪽)에만 만듭니다(4-2).</p>
 </section>
 
 <section id="flow">
@@ -141,31 +141,35 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>두 셋(<code>ssaoSet</code>, <code>ssaoBlurSet</code>)은 t29만 다릅니다. SSAO 패스는 입력 AO가 필요 없어 흰 텍스처를 꽂고, 블러 패스는 <code>ssaoRaw</code>를 꽂습니다(<code>Renderer::CreateSsaoTargets</code>). 두 패스 모두 <code>LoadOp::DontCare</code>로 시작합니다. 모든 픽셀을 덮어쓰기 때문입니다.</p>
 
 <h3>3-1. 디퍼드 프레임에서만 도는 이유</h3>
-<p><code>RendererSsao.cpp</code> 머리 주석에 이유가 적혀 있습니다. SSAO는 G-buffer 노멀(GB1)이 있어야 하고, 깊이가 G-buffer 패스에서 이미 다 채워져 있어야 합니다. 포워드 프레임은 깊이와 셰이딩이 한 패스라 셰이딩하는 시점에 깊이가 완성돼 있지 않고, 깊이 프리패스는 따로 두지 않았습니다. 그래서 조건이 셋입니다(<code>RenderDeferredScene</code>).</p>
+<p><code>RendererSsao.cpp</code> 머리 주석에 이유가 적혀 있습니다. SSAO는 G-buffer 노멀(GB1)이 있어야 하고, 깊이가 G-buffer 패스에서 이미 다 채워져 있어야 합니다. 포워드 프레임은 깊이와 셰이딩이 한 패스라 셰이딩하는 시점에 깊이가 완성돼 있지 않고, 깊이 프리패스는 따로 두지 않았습니다. 그래서 SSAO 두 패스가 도는 조건이 셋입니다(<code>RenderDeferredScene</code>).</p>
 <ul>
 <li><code>UseDeferred(view)</code>: <code>RenderSettings::deferred</code>가 켜져 있고, 뷰에 G-buffer가 있고, 디버그 뷰가 5(UV)가 아님.</li>
 <li><code>m_ssaoSettings.enabled</code>: 씬의 <code>environment.ssao.enabled</code>, 또는 <code>--ssao=</code> 실행 인자의 덮어쓰기(<code>RenderSettings::ssaoOverride</code>).</li>
 <li><code>view.HasSsao()</code>: SSAO 타깃 생성에 성공했음. 실패하면 로그를 남기고 G-buffer 셋의 t29에 흰 텍스처를 꽂아 디퍼드는 SSAO 없이 계속 그립니다.</li>
 </ul>
-<p>꺼져 있어도 G-buffer 셋은 t29에 <code>ssaoBlur</code>를 꽂고 있으므로 <code>RenderDeferredScene</code>이 상태만 ShaderResource로 맞춥니다. 라이팅 PS는 b0 <code>aoParams.x</code>를 보고 읽을지 정하므로, 꺼진 프레임에는 지난 값이 남은 텍스처를 읽지 않고 1을 씁니다. b12 상수는 꺼져 있어도 프레임마다 올립니다. D3D12에서 그 프레임에 쓰지 않은 Dynamic 버퍼는 바인딩할 수 없기 때문입니다(<code>Renderer::UploadSsaoConstants</code> 주석).</p>
+<p>SSAO가 꺼져 있어도 G-buffer 셋은 t29에 <code>ssaoBlur</code>를 꽂고 있으므로 <code>RenderDeferredScene</code>이 상태만 ShaderResource로 맞춥니다. 라이팅 PS는 b0 <code>aoParams.x</code>를 보고 읽을지 정하므로, 꺼진 프레임에는 지난 값이 남은 텍스처를 읽지 않고 1을 씁니다.</p>
+<p>b12 상수는 SSAO가 꺼져 있어도 프레임마다 올립니다. D3D12에서 그 프레임에 쓰지 않은 Dynamic 버퍼는 바인딩할 수 없기 때문입니다(<code>Renderer::UploadSsaoConstants</code> 주석).</p>
 </section>
 
 <section id="detail">
 <h2>4. 셰이더 세부</h2>
 <h3>4-1. 뷰 공간 위치와 노멀</h3>
-<p><code>PS_Ssao</code>는 뷰 공간에서 계산합니다. 픽셀 좌표와 깊이로 <code>ViewPositionFromDevice</code>(<code>Common.hlsli</code>)가 뷰 공간 위치 P를 되살립니다. z는 <code>ViewDepthFromDevice</code>가 투영의 깊이 식을 거꾸로 풀어 구하고, x·y는 투영을 되돌립니다. 원근이면 <code>x = (x_ndc − P20)·z / P00</code>, 직교면 <code>x = (x_ndc − P30) / P00</code>입니다. <code>proj[2][3]</code>으로 원근·직교를 고르므로 직교 카메라에서도 같은 셰이더가 돕니다. TAA 지터는 b0 <code>proj</code>에 들어가 원근이면 P20·P21, 직교면 P30·P31 값을 옮기므로(<code>Renderer::UploadPerFrameConstants</code>), 같은 행렬로 되돌리는 복원도 지터를 함께 뺍니다. 깊이 복원의 기초는 <a href="../study/deferred-gbuffer-study.html">디퍼드·G-buffer 학습</a>, 지터는 <a href="../study/taa-study.html">TAA 학습</a>에 있습니다.</p>
-<p>노멀은 GB1의 옥타헤드럴 노멀을 <code>DecodeOct</code>로 풀고 <code>view</code>의 3×3으로 돌립니다. GB1의 첫 노멀은 노멀 맵을 적용한 셰이딩 노멀입니다. 우리 뷰 공간은 왼손 좌표라 z가 클수록 멉니다. 깊이 1(아무것도 그려지지 않은 배경)인 픽셀은 계산하지 않고 1을 냅니다.</p>
+<p><code>PS_Ssao</code>는 뷰 공간에서 계산합니다. 픽셀 좌표와 깊이로 <code>ViewPositionFromDevice</code>(<code>Common.hlsli</code>)가 뷰 공간 위치 P를 되살립니다. z는 <code>ViewDepthFromDevice</code>가 투영의 깊이 식을 거꾸로 풀어 구하고, x·y는 투영을 되돌립니다. 원근이면 <code>x = (x_ndc − P20)·z / P00</code>, 직교면 <code>x = (x_ndc − P30) / P00</code>입니다. <code>proj[2][3]</code>으로 원근·직교를 고르므로 직교 카메라에서도 같은 셰이더가 돕니다.</p>
+<p>TAA 지터는 b0 <code>proj</code>에 들어가 원근이면 P20·P21, 직교면 P30·P31 값을 옮깁니다(<code>Renderer::UploadPerFrameConstants</code>). 같은 행렬로 되돌리므로 복원할 때 지터도 함께 빠집니다. 깊이 복원의 기초는 <a href="../study/deferred-gbuffer-study.html">디퍼드·G-buffer 학습</a>, 지터는 <a href="../study/taa-study.html">TAA 학습</a>에 있습니다.</p>
+<p>노멀은 GB1의 옥타헤드럴 노멀을 <code>DecodeOct</code>로 풀고 <code>view</code>의 3×3으로 돌립니다. GB1에 든 두 노멀 중 첫 번째(xy)는 노멀 맵을 적용한 셰이딩 노멀입니다.</p>
+<p>우리 뷰 공간은 왼손 좌표라 z가 클수록 멉니다. 깊이 1(아무것도 그려지지 않은 배경)인 픽셀은 계산하지 않고 1을 냅니다.</p>
 
 <h3>4-2. 커널 — 반구 안의 점</h3>
-<p>커널은 CPU가 만듭니다(<code>Renderer::UploadSsaoConstants</code>). 시드 1337인 <code>std::mt19937</code>로 만들어 실행마다 같은 점이 나오고, 스크린샷 비교가 실행 사이에 흔들리지 않습니다. 샘플 수가 바뀔 때만 다시 만들고 b12 <code>SsaoParams.ssaoKernel[32]</code>에 올립니다(b12는 544 B).</p>
+<p>커널은 CPU가 만듭니다(<code>Renderer::UploadSsaoConstants</code>). 시드 1337인 <code>std::mt19937</code>로 만들어 실행마다 같은 점이 나오고, 스크린샷 비교가 실행 사이에 흔들리지 않습니다. 커널은 샘플 수가 바뀔 때만 다시 만들고, b12 <code>SsaoParams.ssaoKernel[32]</code>에는 프레임마다 올립니다(b12는 544 B).</p>
 <ol>
 <li><b>방향</b>: x, y ∈ [−1, 1], z ∈ [0, 1]을 뽑아 정규화. z ≥ 0이라 노멀 쪽 반구만 나옵니다. 상자 안의 점을 정규화하므로 방향은 반구 위에 고르지 않고 상자 모서리 쪽으로 조금 몰립니다. 코사인 가중도 하지 않습니다.</li>
 <li><b>길이</b>: <code>0.2 + 0.8 × (i + u) / n</code>, u는 [0, 1) 난수. 샘플 i가 길이 칸 [i/n, (i+1)/n) 하나씩을 맡는 층화(stratified) 분포라 반경의 0.2~1 사이에 고르게 퍼집니다. 평균 길이는 반경의 0.6배입니다 <span class="tag chk">계산값</span>.</li>
 </ol>
-<p>길이가 반경 방향으로 고르면, 바깥 껍질일수록 부피가 커서 부피당 점 밀도는 1/r²로 중심 쪽이 높습니다. 가까운 가림(접촉면)에 무게가 실리면서도 반경 끝까지 닿습니다. 처음에는 흔한 예제 식 "난수 × lerp(0.1, 1, (i/n)²)"를 썼는데, 난수와 제곱으로 두 번 몰려 평균 길이가 반경의 약 16%였습니다(코드 주석과 기록의 값. 식대로 계산하면 n = 16에서 약 19% <span class="tag chk">계산값</span>). 반경 0.6에서 실제로는 0.1 m 안만 보아서, 쌓인 구 사이 틈처럼 가림 물체가 0.2~0.5 m 떨어진 곳이 거의 어두워지지 않았습니다(<code>SsaoBalls.json</code>에서 발견, <a href="../plan/deferred-clustered-ssao-record.html#c-ssao">기록 2.9</a>). 지금은 반경 값이 실제로 닿는 거리에 가깝습니다.</p>
+<p>길이가 반경 방향으로 고르게 퍼져 있으면, 바깥 껍질일수록 부피가 커서 부피당 점 밀도는 1/r²로 중심 쪽이 높습니다. 가까운 가림(접촉면)에 무게가 실리면서도 반경 끝까지 닿습니다.</p>
+<p>처음에는 흔한 예제 식 "난수 × lerp(0.1, 1, (i/n)²)"를 썼는데, 난수와 제곱으로 두 번 몰려 평균 길이가 반경의 약 16%였습니다. 이는 코드 주석과 기록의 값이며, 식대로 계산하면 n = 16에서 약 19%입니다 <span class="tag chk">계산값</span>. 반경 0.6에서 실제로는 0.1 m 안만 보아서, 쌓인 구 사이 틈처럼 가림 물체가 0.2~0.5 m 떨어진 곳이 거의 어두워지지 않았습니다(<code>SsaoBalls.json</code>에서 발견, <a href="../plan/deferred-clustered-ssao-record.html#c-ssao">기록 2.9</a>). 지금은 반경 값이 실제로 닿는 거리에 가깝습니다.</p>
 
 <h3>4-3. 픽셀마다 커널 돌리기</h3>
-<p>16개 점을 모든 픽셀이 같은 방향으로 쓰면, 넓은 면에서 같은 오차가 이웃 픽셀로 이어져 띠(banding)가 생깁니다. <code>PS_Ssao</code>는 픽셀 좌표의 4×4 베이어 행렬 <code>BAYER4</code>에서 0~15를 골라 22.5°씩 다른 각도를 만들고 <span class="tag chk">계산값</span>, 그 각도의 벡터를 노멀에 수직으로 그람-슈미트 직교화해 탄젠트 T를 만듭니다. B = N × T입니다. 각도 벡터가 노멀과 거의 평행하면(|dot| &gt; 0.99) 다른 축의 벡터로 바꿉니다.</p>
+<p>16개 점을 모든 픽셀이 같은 방향으로 쓰면, 넓은 면에서 같은 오차가 이웃 픽셀로 이어져 띠(banding)가 생깁니다. <code>PS_Ssao</code>는 픽셀 좌표의 4×4 베이어 행렬 <code>BAYER4</code>에서 0~15를 골라 22.5°씩 다른 각도를 만듭니다 <span class="tag chk">계산값</span>. 그 각도의 벡터를 노멀에 수직으로 그람-슈미트 직교화해 탄젠트 T를 만듭니다. B = N × T입니다. 각도 벡터가 노멀과 거의 평행하면(|dot| &gt; 0.99) 다른 축의 벡터로 바꿉니다.</p>
 <p>이렇게 하면 띠가 4×4 주기의 잔무늬로 바뀌고, 바로 뒤의 4×4 블러가 그 무늬를 한 번에 평균합니다. 난수 텍스처 대신 상수 행렬을 쓴 이유는 셰이더 주석에 "결정적 (스크린샷 비교)"으로 적혀 있습니다. 무늬가 프레임마다 같으므로, 프레임마다 회전을 바꾸고 TAA로 누적해 샘플을 늘리는 방식은 쓰지 않습니다.</p>
 
 <h3>4-4. 가림 판정과 범위 검사</h3>
@@ -206,7 +210,7 @@ occlusion += (sceneZ ≤ S.z − bias ? 1 : 0) × range</code></pre>
   <text x="745" y="220" text-anchor="middle">|P.z − sceneZ| ≫ radius</text>
   <text x="480" y="244">가림이지만 smoothstep 가중으로 줄임 (Δz = 4r 이면 0.16)</text>
 </svg>
-<figcaption>그림 3. 옆에서 본 깊이 비교. (a) 샘플 S를 투영한 화면 위치에 S보다 가까운 표면이 그려져 있으면 S는 그 표면 뒤에 있으므로 가림입니다. (b) 배경 벽의 점 P는 카메라에 보이지만, P 근처의 샘플 S를 투영한 화면 위치(점선)에는 앞 기둥이 그려져 있습니다. S는 기둥 뒤에 있으므로 가림으로 셉니다. 기둥은 벽에서 한참 떨어져 있으니 실제 가림이 아닙니다. 범위 검사가 이런 샘플의 몫을 줄입니다.</figcaption>
+<figcaption>그림 3. 옆에서 본 깊이 비교.<br>(a) 샘플 S를 투영한 화면 위치에 S보다 가까운 표면이 그려져 있으면 S는 그 표면 뒤에 있으므로 가림입니다.<br>(b) 배경 벽의 점 P는 카메라에 보이지만, P 근처의 샘플 S를 투영한 화면 위치(점선)에는 앞 기둥이 그려져 있습니다. S는 기둥 뒤에 있으므로 가림으로 셉니다. 기둥은 벽에서 한참 떨어져 있으니 실제 가림이 아닙니다. 범위 검사가 이런 샘플의 몫을 줄입니다.</figcaption>
 </figure>
 <p><b>바이어스</b>(<code>ssaoBias</code>, 기본 0.025 m)는 비교에 두는 여유입니다. 샘플 점은 화면에 투영된 뒤 정수 픽셀(<code>int2(uv × 화면 크기)</code>)의 깊이와 비교하므로, 기운 면에서는 샘플 위치와 픽셀 중심의 깊이가 조금 다릅니다. 깊이 버퍼의 양자화도 오차를 더합니다. 이 오차로 평평한 면이 자기를 가리는 얼룩을 바이어스가 막습니다.</p>
 <p><b>범위 검사</b>는 가림 물체가 P에서 반경보다 멀리 떨어져 있을수록 그 샘플의 몫을 줄입니다. 기준 깊이는 가운데 픽셀 P의 z이고, 샘플 S의 z는 쓰지 않습니다. 값은 다음과 같습니다 <span class="tag chk">계산값</span>.</p>
@@ -214,16 +218,18 @@ occlusion += (sceneZ ≤ S.z − bias ? 1 : 0) × range</code></pre>
 <tr><th>|P.z − sceneZ|</th><th>≤ r</th><th>1.5r</th><th>2r</th><th>3r</th><th>4r</th></tr>
 <tr><td>가중 <code>smoothstep(0, 1, r / Δz)</code></td><td>1</td><td>0.74</td><td>0.5</td><td>0.26</td><td>0.16</td></tr>
 </table>
-<p>곧바로 0이 되지 않고 천천히 줄기 때문에, 반경의 2배 떨어진 앞 물체도 절반은 가림으로 셉니다. 9장의 후광 행이 이 꼬리입니다.</p>
-<p>마지막으로 <code>AO = pow(saturate(1 − occlusion / count × intensity), power)</code>입니다. <code>count</code>는 화면 밖이라 건너뛴 샘플도 포함한 전체 샘플 수입니다. 16개 중 4개가 가려지면 기본값에서 0.65, 8개면 0.35입니다 <span class="tag chk">계산값</span>. 출력은 <code>R8_UNORM</code> 한 채널입니다. AO는 0~1 값 하나라 8비트로 충분하고 블러가 계단을 지운다고 <code>CreateSsaoTargets</code> 주석에 적혀 있습니다.</p>
+<p>곧바로 0이 되지 않고 천천히 줄기 때문에, 반경의 2배 떨어진 앞 물체도 절반은 가림으로 셉니다. 9장 표 첫 행(후광)에서 말하는 꼬리가 이것입니다.</p>
+<p>마지막으로 <code>AO = pow(saturate(1 − occlusion / count × intensity), power)</code>입니다. <code>count</code>는 화면 밖이라 건너뛴 샘플도 포함한 전체 샘플 수입니다. 16개 중 4개가 가려지면 기본값에서 0.65, 8개면 0.35입니다 <span class="tag chk">계산값</span>.</p>
+<p>출력은 <code>R8_UNORM</code> 한 채널입니다. AO는 0~1 값 하나라 8비트로 충분하고 블러가 계단을 지운다고 <code>CreateSsaoTargets</code> 주석에 적혀 있습니다.</p>
 
 <h3>4-5. 블러 — 깊이로 이웃을 거르는 4×4 상자</h3>
-<p><code>PS_SsaoBlur</code>는 4×4 이웃 16개를 평균합니다. 베이어 무늬의 주기와 같아서 같은 표면 위에서는 무늬가 한 번에 사라집니다. 이웃의 뷰 z가 가운데와 <code>centerZ × 0.05 + bias</code>보다 많이 다르면 그 이웃은 빼고(가중 0), 남은 이웃만 평균합니다. 10 m 앞이면 허용 폭은 0.525 m입니다 <span class="tag chk">계산값</span>. 거리에 비례하는 이유는 멀수록 한 픽셀이 덮는 깊이 폭이 커지기 때문입니다(셰이더 주석).</p>
+<p><code>PS_SsaoBlur</code>는 4×4 이웃 16개를 평균합니다. 베이어 무늬의 주기와 같아서 같은 표면 위에서는 무늬가 한 번에 사라집니다. 이웃의 뷰 z가 가운데와 <code>centerZ × 0.05 + bias</code>보다 많이 다르면 그 이웃은 빼고(가중치 0), 남은 이웃만 평균합니다. 10 m 앞이면 허용 폭은 0.525 m입니다 <span class="tag chk">계산값</span>. 거리에 비례하는 이유는 멀수록 한 픽셀이 덮는 깊이 폭이 커지기 때문입니다(셰이더 주석).</p>
 <ul>
-<li>가중이 0 또는 1이고 노멀은 보지 않습니다. 셰이더 주석은 "간단한 양방향 필터"라고 부르지만, 거리·값에 따라 연속으로 가중하는 본래의 양방향(bilateral) 필터보다는 깊이로 이웃을 거르는 상자 블러에 가깝습니다.</li>
+<li>가중치가 0 또는 1이고 노멀은 보지 않습니다. 셰이더 주석은 "간단한 양방향 필터"라고 부르지만, 거리·값에 따라 연속으로 가중하는 본래의 양방향(bilateral) 필터보다는 깊이로 이웃을 거르는 상자 블러에 가깝습니다.</li>
 <li>오프셋이 −2~+1이라 상자 중심이 픽셀 중심보다 반 픽셀 왼쪽 위에 있습니다. AO가 반 픽셀 밀려 보일 수 있습니다 <span class="tag chk">계산값</span>.</li>
 <li>물체 경계에서 이웃 일부가 빠지면 16개 회전이 다 모이지 않아 무늬가 덜 지워집니다.</li>
-<li>창에 가운데 픽셀 자신이 항상 들어 있어서(깊이 차 0) 가중치 합은 1 이상입니다. "이웃이 하나도 없으면 원본 값을 씀" 분기는 방어용입니다. 배경 픽셀은 1입니다.</li>
+<li>창에 가운데 픽셀 자신이 항상 들어 있어서(깊이 차 0) 가중치 합은 1 이상입니다. "이웃이 하나도 없으면 원본 값을 씀" 분기는 방어용입니다.</li>
+<li>배경 픽셀은 1입니다.</li>
 </ul>
 </section>
 
@@ -249,14 +255,14 @@ color = ShadeLights(s, ..., environment)                    // 직접광은 ao �
 <h3>5-2. AO를 받지 않는 물체</h3>
 <ul>
 <li><b>포워드 프레임 전체</b>: <code>BasicPixelShader.hlsl</code>은 재질 AO만 씁니다(<code>ShadeEnvironment(s, viewDirection, s.ao)</code>).</li>
-<li><b>디퍼드 프레임의 포워드 물체</b>: unlit, 투과, 코팅 노멀 맵, 블렌딩 재질은 G-buffer에 들어가지 않고 라이팅 뒤에 그려집니다. 재질 AO는 받지만 SSAO는 받지 않고, SSAO 시점에 깊이에 없으므로 다른 물체에 SSAO를 드리우지도 않습니다. 파티클도 같습니다.</li>
+<li><b>디퍼드 프레임의 포워드 물체</b>: unlit, 투과, 코팅 노멀 맵, 블렌딩 재질은 G-buffer에 들어가지 않고 라이팅 뒤에 그려집니다. 재질 AO는 받지만 SSAO는 받지 않고, SSAO 패스 시점에 깊이 버퍼에 없으므로 다른 물체에 SSAO를 드리우지도 않습니다. 파티클도 같습니다.</li>
 <li>G-buffer로 그리는 스킨 메시(<code>Pass_GBufferSkin</code>)와 바다(<code>Pass_GBufferOcean</code>)는 받고 드리웁니다.</li>
 </ul>
 
 <h3>5-3. 디버그 뷰</h3>
 <table>
 <tr><th>번호</th><th>이름 (에디터 Debug view)</th><th>보여 주는 값</th></tr>
-<tr><td>13</td><td>SSAO</td><td>블러 뒤 SSAO 값 그대로(합치기 전). 디퍼드 프레임에서만. 포워드 프레임에서 13을 고르면 <code>BasicPS</code>가 처리하지 않아 라이팅된 화면이 나오지만, 디버그 뷰라서 톤 패스가 노출·톤매핑 없이 <code>saturate</code>만 함</td></tr>
+<tr><td>13</td><td>SSAO</td><td>블러 뒤 SSAO 값 그대로(합치기 전). 디퍼드 프레임에서만<br>포워드 프레임에서 13을 고르면 <code>BasicPS</code>가 처리하지 않아 라이팅된 화면이 나오지만, 디버그 뷰라서 톤 패스가 노출·톤매핑 없이 <code>saturate</code>만 함</td></tr>
 <tr><td>7</td><td>Occlusion</td><td>재질 AO(<code>s.ao</code>)만. SSAO와 합친 값이 아님</td></tr>
 </table>
 <p>디버그 뷰 값은 톤 패스의 sRGB RTV를 거치므로, AO 0.5는 화면 값 128이 아니라 188로 보입니다(<a href="../study/color-space-study.html">색공간 학습</a> E3과 같은 이유) <span class="tag chk">계산값</span>.</p>
@@ -275,7 +281,9 @@ color = ShadeLights(s, ..., environment)                    // 직접광은 ao �
 <tr><td><code>sampleCount</code></td><td>16</td><td>4~32</td><td>커널 점 수. C++·셰이더 모두 1~32로 자름 (<code>kMaxSsaoSamples</code>, <code>MAX_SSAO_SAMPLES</code>)</td></tr>
 <tr><td><code>multiply</code></td><td>false</td><td>체크박스</td><td>재질 AO와 합치기: false = min, true = 곱</td></tr>
 </table>
-<p>올릴 때 <code>UploadSsaoConstants</code>가 반경은 0.001 이상, 바이어스·세기는 0 이상, 거듭제곱은 0.01 이상으로 자릅니다. 테스트 씬은 <code>SsaoBalls.json</code>(반경 0.8, 세기 1.0)과 <code>SponzaSsao.json</code>(반경 0.5, 세기 1.2)이고 둘 다 샘플 16, 바이어스 0.025, 거듭제곱 1.5입니다. 이번 프레임에 SSAO를 그렸는지는 렌더 통계 줄의 <code>+ SSAO</code>(<code>Renderer::Stats::ssao</code>)로 봅니다.</p>
+<p>b12 상수를 올릴 때 <code>UploadSsaoConstants</code>가 반경은 0.001 이상, 바이어스·세기는 0 이상, 거듭제곱은 0.01 이상으로 자릅니다.</p>
+<p>테스트 씬은 <code>SsaoBalls.json</code>(반경 0.8, 세기 1.0)과 <code>SponzaSsao.json</code>(반경 0.5, 세기 1.2)이고 둘 다 샘플 16, 바이어스 0.025, 거듭제곱 1.5입니다.</p>
+<p>이번 프레임에 SSAO를 그렸는지는 렌더 통계 줄의 <code>+ SSAO</code>(<code>Renderer::Stats::ssao</code>)로 봅니다.</p>
 </section>
 
 <section id="code">
@@ -286,7 +294,7 @@ color = ShadeLights(s, ..., environment)                    // 직접광은 ao �
 <tr><td>저장·복원</td><td><code>Scene/SceneSerializer.cpp</code> 의 <code>EnvironmentToJson</code>, <code>ApplyEnvironment</code></td><td><code>environment.ssao</code></td></tr>
 <tr><td>실행 인자</td><td><code>App/AppBase.cpp</code> 의 <code>AppBase::ApplyRenderPathOptions</code>, <code>RenderSettings::ssaoOverride</code></td><td><code>--ssao=1|0</code>. −1이면 씬 값</td></tr>
 <tr><td>타깃과 셋</td><td><code>Graphics/RendererSsao.cpp</code> 의 <code>Renderer::CreateSsaoTargets</code>, <code>DestroySsaoTargets</code></td><td>뷰마다 R8 두 장(<code>ssaoRaw</code>, <code>ssaoBlur</code>)과 셋 두 벌. G-buffer와 함께 만들고 지움(<code>RendererDeferred.cpp</code> 의 <code>CreateGBuffer</code>)</td></tr>
-<tr><td>커널과 b12</td><td><code>Renderer::UploadSsaoConstants</code>, <code>Graphics/ShaderConstants.h</code> 의 <code>SsaoConstants</code></td><td>시드 1337 층화 커널, 544 B. 프레임에 한 번 (두 뷰가 같은 값)</td></tr>
+<tr><td>커널과 b12</td><td><code>Renderer::UploadSsaoConstants</code>, <code>Graphics/ShaderConstants.h</code> 의 <code>SsaoConstants</code></td><td>시드 1337 층화 커널, 544 B. 프레임에 한 번 (메인 뷰와 미리보기 뷰가 같은 값)</td></tr>
 <tr><td>두 패스</td><td><code>Renderer::RenderSsao</code>, <code>Renderer::GetSsaoPipeline</code></td><td>풀스크린 삼각형 둘. PSO는 <code>Pass_Ssao</code>·<code>Pass_SsaoBlur</code> 위에 RTV <code>R8_UNORM</code></td></tr>
 <tr><td>프레임 안의 자리</td><td><code>Graphics/RendererDeferred.cpp</code> 의 <code>Renderer::RenderDeferredScene</code></td><td>G-buffer 뒤, 라이팅 앞. 꺼짐이면 <code>ssaoBlur</code> 상태만 맞춤</td></tr>
 <tr><td>켜짐 여부 전달</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::UploadPerFrameConstants</code></td><td>b0 <code>aoParams</code> (x = 이 뷰에 결과 있음, y = 곱하기)</td></tr>
@@ -317,13 +325,15 @@ color = ShadeLights(s, ..., environment)                    // 직접광은 ao �
 <p>SSAO를 켠 SsaoBalls·SponzaSsao를 두 백엔드로 찍은 화면은 0 px 다릅니다(<a href="../plan/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>). 커널을 고정 시드로, 회전을 상수 행렬로 만든 덕분에 이런 픽셀 단위 비교가 가능합니다.</p>
 
 <h3>E3. 시간 <span class="tag ok">확인함 (2026-11-18)</span></h3>
-<p>ManyLights256, D3D11, Debug 빌드, 씬 뷰 1,675×973에서 SSAO 구간(두 패스)은 0.5~1.3 ms였습니다(<a href="../plan/deferred-clustered-ssao-record.html#v-time">기록 8.3</a>). 프레임 하나의 GPU 타임스탬프 값이라 참고용입니다. SSAO 구간을 Release로 잰 값은 없습니다. 2026-11-20 결함 수정 때 Release D3D11로 <code>SponzaSsao.json</code>을 오류 없이 돌린 기록만 있습니다(<a href="../plan/defect-fix-record.html#d3-verify">결함 수정 기록 3.5</a>). 같은 크기에서 픽셀당 읽기는 SSAO 패스가 깊이 17 + 노멀 1(샘플 16), 블러가 깊이 17 + AO 16입니다. 화면 전체로 약 163만 픽셀이고, 샘플 수를 32로 올리면 SSAO 패스의 깊이 읽기가 두 배가 됩니다 <span class="tag chk">계산값</span>.</p>
+<p>ManyLights256, D3D11, Debug 빌드, 씬 뷰 1,675×973에서 SSAO 구간(두 패스)은 0.5~1.3 ms였습니다(<a href="../plan/deferred-clustered-ssao-record.html#v-time">기록 8.3</a>). 프레임 하나의 GPU 타임스탬프 값이라 참고용입니다.</p>
+<p>SSAO 구간을 Release로 잰 값은 없습니다. 2026-11-20 결함 수정 때 Release D3D11로 <code>SponzaSsao.json</code>을 오류 없이 돌린 기록만 있습니다(<a href="../plan/defect-fix-record.html#d3-verify">결함 수정 기록 3.5</a>).</p>
+<p>같은 크기에서 픽셀당 읽기는 SSAO 패스가 깊이 17 + 노멀 1(샘플 16), 블러가 깊이 17 + AO 16입니다. 화면 전체로 약 163만 픽셀이고, 샘플 수를 32로 올리면 SSAO 패스의 샘플 깊이 읽기가 16에서 32로 두 배가 됩니다(가운데 픽셀 1번을 더하면 17 → 33) <span class="tag chk">계산값</span>.</p>
 
 <h3>E4. 반경 바꾸기 <span class="tag chk">예상</span></h3>
 <p>SsaoBalls에서 반경을 0.2와 2.0으로 바꿔 디버그 뷰 13을 봅니다. 0.2에서는 구가 닿는 바로 그 자리만 가늘게 어두워지고, 2.0에서는 구 더미 주변 바닥 전체가 넓게 어두워지며 구 뒤 벽에 후광이 생길 것입니다. 반경이 월드 고정이므로 같은 값을 <code>CascadeBigScene.json</code> 같은 큰 씬에 쓰면 AO가 거의 보이지 않습니다(<a href="../plan/deferred-clustered-ssao-plan.html#s5-risk">계획 5단계-6</a>).</p>
 
 <h3>E5. 샘플 수 4와 32 <span class="tag chk">예상</span></h3>
-<p>샘플 4에서는 블러가 4×4 창으로 16개 회전을 한 번씩 담으므로 면 위의 격자 무늬는 지워지지만 얼룩이 늘고, 물체 경계 쪽에는 무늬가 남고, 32에서는 16과 비슷한 모양에 잡음만 줄어들 것입니다. 블러는 끌 수 없으므로, 블러 전 무늬를 보려면 <code>PS_SsaoBlur</code>가 <code>ssaoInput.Load(int3(pixel, 0))</code>만 내도록 잠깐 바꾸고 확인한 뒤 되돌립니다.</p>
+<p>샘플 4에서는 블러가 4×4 창으로 16개 회전을 한 번씩 담으므로 면 위의 격자 무늬는 지워지지만 얼룩이 늘고 물체 경계 쪽에는 무늬가 남을 것입니다. 샘플 32에서는 16과 비슷한 모양에 잡음만 줄어들 것입니다. 블러는 끌 수 없으므로, 블러 전 무늬를 보려면 <code>PS_SsaoBlur</code>가 <code>ssaoInput.Load(int3(pixel, 0))</code>만 내도록 잠깐 바꾸고 확인한 뒤 되돌립니다.</p>
 
 <h3>E6. 화면 가장자리 <span class="tag chk">예상</span></h3>
 <p>벽 모서리를 화면 가운데에 두었다가 카메라를 돌려 화면 끝으로 보냅니다. 가장자리에 가까워지면 화면 밖으로 나간 샘플이 "가리지 않음"으로 세어져 모서리의 AO가 옅어질 것입니다(9장).</p>
@@ -336,7 +346,7 @@ color = ShadeLights(s, ..., environment)                    // 직접광은 ao �
 <tr><td>앞 물체 둘레의 배경에 어두운 테두리 (후광)</td><td>앞 물체 깊이가 배경 샘플을 가림으로 셈</td><td>범위 검사가 줄이지만 꼬리가 길어 2r 거리에서도 0.5가 남음 (4-4 표)</td></tr>
 <tr><td>화면 가장자리에서 AO가 옅어지고 카메라를 돌리면 바뀜</td><td>화면 밖 기하를 모름</td><td>화면 밖 샘플은 <code>continue</code>로 건너뛰지만 분모는 전체 <code>count</code> → 가리지 않음으로 셈</td></tr>
 <tr><td>얇은 판·기둥 뒤가 지나치게 어두움</td><td>깊이 버퍼는 앞면 한 겹만 담아 두께를 모름</td><td>표면 뒤는 모두 "속이 찬 곳"으로 봄. 앞 물체 뒤에 숨은 기하도 모름</td></tr>
-<tr><td>평평한 면의 얼룩 (자기 가림)</td><td>정수 픽셀 깊이와 샘플 깊이의 차이, 깊이 양자화</td><td>바이어스 0.025 m 고정. 뷰 깊이는 D24 표준 깊이이고, 기본 렌즈(<code>Camera::SetLens</code> 의 near 0.1, far 1000) 기준으로 한 단계가 10 m에서 0.00006 m, 200 m에서 0.024 m <span class="tag chk">계산값</span>. 200 m 넘으면 단계가 바이어스보다 커짐. 계획의 "bias × z" 대안은 넣지 않았음</td></tr>
+<tr><td>평평한 면의 얼룩 (자기 가림)</td><td>정수 픽셀 깊이와 샘플 깊이의 차이, 깊이 양자화</td><td>바이어스 0.025 m 고정<br>뷰 깊이는 D24 표준 깊이이고, 기본 렌즈(<code>Camera::SetLens</code> 의 near 0.1, far 1000) 기준으로 한 단계가 10 m에서 0.00006 m, 200 m에서 0.024 m <span class="tag chk">계산값</span><br>200 m 넘으면 단계가 바이어스보다 커짐. 계획의 "bias × z" 대안은 넣지 않았음</td></tr>
 <tr><td>물체 경계에 격자 무늬가 남음</td><td>블러가 깊이 다른 이웃을 빼서 16개 회전이 다 모이지 않음</td><td>4-5</td></tr>
 <tr><td>큰 씬에서 AO가 안 보이거나 작은 물체에서 과함</td><td>반경이 월드 단위 고정</td><td>씬마다 설정으로 둔 이유 (<a href="../plan/deferred-clustered-ssao-plan.html#s5-risk">계획 5단계-6</a>)</td></tr>
 <tr><td>노멀 맵이 강한 면에서 AO가 지글거림</td><td>셰이딩 노멀로 반구를 세움</td><td>계획은 기하 노멀로 바꿔 비교하자고 적었으나 지금은 셰이딩 노멀</td></tr>
@@ -352,7 +362,7 @@ color = ShadeLights(s, ..., environment)                    // 직접광은 ao �
 <li>커널 길이: 계획은 <code>lerp(0.1, 1, (i/N)²)</code>, 코드는 층화 <code>0.2 + 0.8 × (i + u)/n</code> (구현 기록에 고친 이력이 있음).</li>
 <li>샘플 수 범위: 계획은 8~32, 에디터 슬라이더는 4~32, 코드의 자르기는 1~32.</li>
 <li>디버그 뷰 7: 계획은 "합친 뒤 값", 코드는 재질 AO만.</li>
-<li>꺼졌을 때 t29: 계획은 흰 텍스처, 코드는 <code>ssaoBlur</code>를 그대로 꽂고 <code>aoParams.x</code>로 읽기를 막음. 흰 텍스처는 타깃 생성에 실패했을 때만. <code>GBuffer.hlsli</code> 주석도 지금은 이렇게 적음(1fc0e12).</li>
+<li>꺼졌을 때 G-buffer 셋의 t29: 계획은 흰 텍스처, 코드는 <code>ssaoBlur</code>를 그대로 꽂고 <code>aoParams.x</code>로 읽기를 막음. 흰 텍스처는 타깃 생성에 실패했을 때만. <code>GBuffer.hlsli</code> 주석도 지금은 이렇게 적음(1fc0e12).</li>
 </ul></div>
 </section>
 

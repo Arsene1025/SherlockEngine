@@ -2,6 +2,7 @@
 #include "Core/EngineApi.h"   // SHERLOCK_API (엔진 DLL 내보내기)
 #include "Scene/Behaviour.h"
 #include <DirectXMath.h>
+#include <string>
 
 // 비 (docs/plan/rain-plan.html). 어느 오브젝트에나 붙이면 카메라 주변에 빗줄기가 내리고, 비를 맞는 표면이 젖음.
 // 오브젝트의 위치는 쓰지 않음 — 비는 늘 카메라를 따라감 (빗방울은 월드 격자에 고정되어 카메라가 움직여도 미끄러지지 않음).
@@ -34,7 +35,21 @@ public:
 	int occlusionResolution = 1024;   // 차폐 맵 해상도 (512·1024·2048 중 가까운 것)
 	int seed = 1;                 // 빗방울 해시 씨앗
 	// ---- 3단계 ----
-	bool splashes = true;   // 지붕·바닥에서 튀는 물방울. 물결과 같은 자리·순간에 터지므로 수는 물결과 같이 maxDrops·세기를 따름
+	bool splashes = true;   // 지붕·바닥에서 튀는 물방울. 물결과 같은 자리·순간에 튀므로 튐 수는 물결과 같이 maxDrops·세기를 따름
 	bool ripples = true;    // 위를 보는 젖은 면의 동심원 물결. 링이 생기는 칸 수 = maxDrops / 20000 (최대 1) × 세기
 	float puddles = 0.5f;   // 웅덩이 양 0..1 (0 = 없음). 젖음이 충분할 때부터 자람
+	// ---- 튐 물방울 (splashes 가 켜졌을 때) ----
+	float splashSize = 0.005f;      // 물방울 굵기 (m). [0.001, 0.05]. 화면에서는 최소 1 픽셀로 키우고 키운 만큼 어둡게 함
+	int splashDrops = 6;            // 카메라 가까이 (splashNearRadius 안) 튐 하나의 물방울 수. [1, 16]
+	int splashFarDrops = 2;         // 그 밖 튐 하나의 물방울 수. [1, splashDrops]
+	float splashNearRadius = 5.0f;  // 물방울을 splashDrops 개까지 내는 반지름 (m). 더 내는 물방울은 이 안에서도 멀수록 하나씩 줄어듦
+	float splashSpeed = 1.0f;       // 튀는 속도 배율. [0.25, 2.2]. 1 이면 위로 0.8~1.6 m/s (높이 3~13 cm). 높이·거리는 제곱으로 커짐
+	float splashBrightness = 2.0f;  // 물방울 밝기 (빗줄기 color 에 곱함, 가산). 플립북 방식도 이 값을 씀
+	// ---- 튐 방식 ----
+	int splashMode = 0;             // 0 = 물방울 (위의 해석식 물방울), 1 = 플립북 (튐 하나당 그림 한 장, splashTexture), 2 = 둘 다
+	std::string splashTexture = "RainSplash/RainSplashFlipbook.png";   // 플립북 아틀라스 (Assets/Textures 기준). 못 읽으면 물방울만
+	float splashFlipbookSize = 0.12f;   // 플립북 빌보드 한 변 (m). [0.01, 1]. 튐 수명은 0.25 초 ÷ splashSpeed
+	// ---- 물방울 무작위 ----
+	int splashDropsMin = 16;        // 튐마다 물방울 수를 [splashDropsMin, 그 자리의 최대] 에서 무작위로. [1, splashDrops] 로 자름 (기본 16 = 무작위 없음)
+	float splashScatter = 0.0f;     // 물방울 방향의 무작위 정도 0..1. 0 = 고르게 퍼짐 (황금각), 1 = 물방울마다 아무 방향 (한쪽으로 몰리기도)
 };

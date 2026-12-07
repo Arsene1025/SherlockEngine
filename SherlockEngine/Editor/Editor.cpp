@@ -3436,9 +3436,13 @@ void Editor::DrawStats(Engine& engine, const char* sceneName, const ModelStats& 
 	{
 		ImGui::TextWrapped("trails: %u   sections %u (after curve fill)", stats.trails, stats.trailSections);
 	}
+	if (stats.lightning > 0 || stats.lightningLights > 0)
+	{
+		ImGui::TextWrapped("lightning: %u   points %u   flash lights %u   flash %.2f", stats.lightning, stats.lightningPoints, stats.lightningLights, stats.lightningFlash);
+	}
 	if (stats.rainActive)
 	{
-		ImGui::TextWrapped("rain: drops %u   splash cells %u   wetness %.2f   occlusion map draws %u (culled %u)", stats.rainDrops, stats.rainSplashes, stats.rainWetness, stats.rainOcclusionDraws, stats.rainOcclusionCulled);
+		ImGui::TextWrapped("rain: drops %u   splash drops %u   wetness %.2f   occlusion map draws %u (culled %u)", stats.rainDrops, stats.rainSplashes, stats.rainWetness, stats.rainOcclusionDraws, stats.rainOcclusionCulled);
 	}
 	DebugUI::DrawModelPanel(sceneName, modelStats, engine.GetScene().GetImageCount(), engine.GetScene().GetObjects().size());
 	DebugUI::DrawProfilerPanel();

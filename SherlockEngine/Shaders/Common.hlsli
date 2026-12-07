@@ -44,7 +44,7 @@ cbuffer PerFrame : register(b0)
     float4 shadowParams;      // x = 1/맵 크기, y = 깊이 바이어스, z = 세기(0..1), w = 사용 여부
     float4 debugParams;       // x = 디버그 뷰 (0 조명, 1 알베도, 2 노멀, 3 깊이, 4 그림자, 5 UV, 6 금속성/거칠기, 7 AO … 18 비. 목록은 Renderer.h RenderSettings::debugView), y = 깊이 범위
     float4 environmentParams; // x = IBL 세기, y = 반사 큐브 밉 수, z = 확산 조도를 읽을 밉, w = 환경 있음
-    float4 outputParams;      // x = 노출, y = 톤매핑, z = BRDF LUT 있음
+    float4 outputParams;      // x = 노출, y = 톤매핑, z = BRDF LUT 있음, w = 낙뢰 하늘 배율 − 1 (PS_Sky, 번쩍임이 없으면 0)
     float4 shadowExtra;       // x = 노말 섀도 오프셋 (노말맵이 그림자 UV 를 미는 배율)
     float4 iblTint;           // xyz = IBL 색 배율 (확산 조도·반사 프리필터에 곱함)
     matrix invViewProj;       // viewProj 의 역. 깊이 → 월드 위치 복원

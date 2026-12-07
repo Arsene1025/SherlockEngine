@@ -27,13 +27,16 @@ namespace
 {
 	constexpr float kMapHeightAbove = 100.0f;   // 차폐 맵 윗면 = 카메라 y (1 m 로 내림) + 이 값. 이보다 높은 지붕은 차폐로 보지 않음
 	constexpr float kMapDepthRange = 200.0f;    // 윗면에서 아래로 이 거리까지. 그 아래는 "열린 하늘" (깊이 1 = 아무것도 없음)
-	constexpr float kSplashPeriod = 0.35f;      // 튐 하나의 수명 (초). 칸의 빗방울 주기 1 / 1.3 초보다 짧아야 함
+	constexpr float kSplashMaxUp = 1.6f;        // 속도 배율 1 일 때 물방울이 위로 튀는 최대 속력 (m/s). RainSplashVertexShader 와 같아야 함
+	constexpr float kSplashGravity = 9.8f;      // RainSplashVertexShader 의 kSplashGravity
+	constexpr float kImpactCycle = 1.0f / 1.3f; // 칸의 빗방울 주기 (초, Rain.hlsli 의 1 / kRainImpactRate). 튐 수명은 이보다 짧아야 함
+	constexpr uint32_t kMaxSplashDrops = 16;    // 튐 하나의 물방울 수 상한 (그리는 쿼드 = 칸 수 × 물방울 수)
 	constexpr float kImpactCell = 0.35f;        // 빗방울이 닿는 칸 크기 (m). Shaders/Rain.hlsli 의 kRainImpactCell 과 같아야 함
 	constexpr uint32_t kMaxSplashGrid = 256;    // 튐 격자 한 변의 최대 칸 수 (겹 둘 → 최대 13만 개)
-	constexpr float kSplashSize = 0.12f;        // 튐 크기 (m)
 	constexpr float kSoftDistance = 0.3f;       // 빗줄기가 장면 깊이와 만나는 곳을 흐리게 하는 거리 (m)
 	constexpr float kReferenceDrops = 20000.0f; // maxDrops 기본값. 빗방울이 닿는 칸 비율(물결·튐)은 이 수에 대한 빗방울 비율(최대 1)을 곱함
 	constexpr double kRainTimeWrap = 1000.0;    // b0 rainParams.w (물결 시간) 를 감는 주기 (초)
+	constexpr float kFlipbookDuration = 0.25f;  // 플립북 튐 한 번의 길이 (초, splashSpeed 1 일 때). 아틀라스 16 프레임이 이 시간에 지나감. RainSplashVertexShader 와 같아야 함
 
 	// 512·1024·2048 중 가장 가까운 것 (텍스처를 아무 크기로 만들지 않게).
 	uint32_t SnapResolution(int value)
@@ -74,6 +77,7 @@ void Renderer::PrepareRain(const Scene& scene, const Camera& camera, float total
 	if (rain == nullptr)
 	{
 		m_rainPrevObject = 0;
+		UpdateRainSet(m_textures.GetWhite());   // 플립북 텍스처를 붙잡고 있지 않게
 		return;
 	}
 
@@ -167,15 +171,61 @@ void Renderer::PrepareRain(const Scene& scene, const Camera& camera, float total
 	c.nearFade = (std::max)(rain->nearFade, 0.01f);
 	c.softDistance = kSoftDistance;
 	c.seed = static_cast<uint32_t>(rain->seed);
-	// 튐은 물결과 같은 칸 (Rain.hlsli 의 RainImpactInCell) 에서 터짐: 카메라 주변 splashRadius 를 덮는 정사각 격자 두 겹의 칸마다 하나씩
-	// 그리고, 이번 주기에 빗방울이 떨어지지 않은 칸은 VS 가 버림. 그래서 그리는 수 = 칸 수, 실제로 보이는 수 ≈ 원 안 칸 × rainSurface.z ×
-	// (splashPeriod × 1.3).
+	// 튐은 물결과 같은 칸 (Rain.hlsli 의 RainImpactInCell) 에서 터짐: 카메라 주변 splashRadius 를 덮는 정사각 격자 두 겹의 칸마다 물방울
+	// splashFarDrops 개, 그 안의 splashNearRadius 를 덮는 작은 격자 두 겹의 칸마다 물방울을 splashDrops 개까지 더 그림 (Rain 의 값). 이번 주기에
+	// 빗방울이 떨어지지 않은 칸은 VS 가 버림. 그래서 그리는 쿼드 수는 칸 수 × 물방울 수이고, 실제로 보이는 튐 ≈ 원 안 칸 × rainSurface.z ×
+	// (비행 시간 × 1.3).
 	c.splashRadius = radius * 0.8f;
 	c.splashGrid = (std::min)(static_cast<uint32_t>(std::ceil(2.0f * c.splashRadius / kImpactCell)) + 2u, kMaxSplashGrid);
+	c.splashNearDrops = static_cast<uint32_t>(std::clamp(rain->splashDrops, 1, static_cast<int>(kMaxSplashDrops)));
+	c.splashFarDrops = static_cast<uint32_t>(std::clamp(rain->splashFarDrops, 1, static_cast<int>(c.splashNearDrops)));
+	c.splashNearRadius = std::clamp(rain->splashNearRadius, 0.0f, c.splashRadius);
+	// 더 내는 물방울이 없으면 가까운 격자도 없음 (쿼드 번호 뒤쪽 구간이 0)
+	const bool nearExtra = c.splashNearDrops > c.splashFarDrops && c.splashNearRadius > 0.0f;
+	c.splashNearGrid = nearExtra ? (std::min)(static_cast<uint32_t>(std::ceil(2.0f * c.splashNearRadius / kImpactCell)) + 2u, c.splashGrid) : 0u;
 	const bool splashes = rain->splashes && hasMap && frame.rainSurface.z > 0.0f;
-	c.splashCount = splashes ? 2u * c.splashGrid * c.splashGrid : 0u;
-	c.splashPeriod = kSplashPeriod;
-	c.splashSize = kSplashSize;
+
+	// 튐 방식 (Rain::splashMode): 0 = 물방울, 1 = 플립북, 2 = 둘 다. 플립북은 튐 하나 = 빌보드 하나로, 쿼드 번호의 물방울 구간 뒤에
+	// 칸 수만큼 붙음 (플립북만이면 물방울 구간 없음). 아틀라스를 못 읽으면 (Load2D 가 흰색을 돌려줌 — 흰 사각형이 되지 않게) 물방울
+	// 방식으로 그리고 이름마다 경고 한 번.
+	TextureHandle splashTexture = m_textures.GetWhite();
+	bool flipbook = false;
+	const bool wantsFlipbook = rain->splashMode == 1 || rain->splashMode == 2;
+	if (wantsFlipbook)
+	{
+		const TextureHandle loaded = rain->splashTexture.empty() ? TextureHandle{} : m_textures.Load2D(rain->splashTexture, false, &scene);
+		uint32_t width = 0;
+		uint32_t height = 0;
+		if (loaded.IsValid() && m_textures.GetSize2D(rain->splashTexture, false, width, height))
+		{
+			splashTexture = loaded;
+			flipbook = true;
+		}
+		else if (m_rainFlipbookWarned != rain->splashTexture)
+		{
+			m_rainFlipbookWarned = rain->splashTexture;
+			Log::Warn("Rain: 튐 플립북 '%s' 를 읽지 못함. 물방울 방식으로 그림.", rain->splashTexture.c_str());
+		}
+	}
+	UpdateRainSet(splashTexture);
+	const uint32_t splashMode = flipbook ? (rain->splashMode == 2 ? 2u : 1u) : 0u;
+	const uint32_t dropletQuads = splashMode == 1u ? 0u : 2u * (c.splashGrid * c.splashGrid * c.splashFarDrops + c.splashNearGrid * c.splashNearGrid * (c.splashNearDrops - c.splashFarDrops));
+	const uint32_t flipbookQuads = flipbook ? 2u * c.splashGrid * c.splashGrid : 0u;
+	c.splashCount = splashes ? dropletQuads + flipbookQuads : 0u;   // 쿼드 번호 = [물방울 구간][플립북 구간]
+	// 속도 배율의 상한 2.2: 가장 높이 튄 물방울의 비행 시간 2 × 1.6 × 2.2 / 9.8 ≈ 0.72 초가 칸의 빗방울 주기 0.77 초 안에 들게
+	c.splashSpeed = std::clamp(rain->splashSpeed, 0.25f, 2.2f);
+	// 튐 하나의 수명 (초): 물방울은 가장 높이 튄 물방울의 비행 시간, 플립북은 kFlipbookDuration ÷ 속도 배율, 둘 다면 긴 쪽.
+	// 플립북 프레임은 VS 가 같은 식으로 따로 구함 (이 값은 칸을 버리는 데만 씀)
+	const float dropletPeriod = 2.0f * kSplashMaxUp * c.splashSpeed / kSplashGravity + 0.02f;
+	const float flipbookPeriod = kFlipbookDuration / c.splashSpeed;
+	const float period = splashMode == 0u ? dropletPeriod : (splashMode == 1u ? flipbookPeriod : (std::max)(dropletPeriod, flipbookPeriod));
+	c.splashPeriod = (std::min)(period, kImpactCycle - 0.01f);
+	c.splashSize = std::clamp(rain->splashSize, 0.001f, 0.05f);
+	c.splashBrightness = (std::max)(rain->splashBrightness, 0.0f);
+	c.splashMode = splashMode;
+	c.splashFlipbookSize = std::clamp(rain->splashFlipbookSize, 0.01f, 1.0f);
+	c.splashDropsMin = static_cast<uint32_t>(std::clamp(rain->splashDropsMin, 1, static_cast<int>(c.splashNearDrops)));
+	c.splashScatter = std::clamp(rain->splashScatter, 0.0f, 1.0f);
 	frame.drawRain = c.dropCount > 0 || c.splashCount > 0;
 
 	m_stats.rainActive = true;
@@ -238,7 +288,7 @@ void Renderer::DrawRain(RHI::CommandList& cmd, const ViewTarget& view)
 		{
 			cmd.SetPipelineState(pipeline);
 			++m_stats.pipelineSwitches;
-			cmd.Draw(c.splashCount * 6u, 0);
+			cmd.Draw(c.splashCount * 6u, 0);   // 물방울 하나 = 쿼드 하나
 			++m_stats.draws;
 		}
 	}
@@ -252,6 +302,31 @@ PipelineHandle Renderer::GetRainPipeline(bool splash)
 	return cached;
 }
 
+ResourceSetHandle Renderer::CreateRainSet(TextureHandle splashTexture)
+{
+	return m_device->CreateResourceSet(ResourceSetDesc{
+		.layout = m_layouts[Layout_Rain],
+		.bindings = { { .buffer = m_rainCB }, { .texture = splashTexture }, { .sampler = GetSampler(SamplerPreset::LinearClamp) } },   // b8, t0, s0
+		.debugName = "Set_Rain",
+	});
+}
+
+void Renderer::UpdateRainSet(TextureHandle splashTexture)
+{
+	// 세대가 바뀌면 (텍스처 캐시 비움·핫리로드) 같은 핸들 값이라도 다시 만듦 — 지운 텍스처를 가리키는 셋을 묶지 않게.
+	if (splashTexture == m_rainSetTexture && m_rainSetGeneration == m_textures.GetGeneration() && m_rainSet.IsValid()) return;
+	const ResourceSetHandle created = CreateRainSet(splashTexture);
+	if (!created.IsValid())
+	{
+		Log::Error("Rain: 비 셋을 다시 만들지 못함. 이전 셋을 그대로 씀.");
+		return;
+	}
+	m_device->DestroyResourceSet(m_rainSet);
+	m_rainSet = created;
+	m_rainSetTexture = splashTexture;
+	m_rainSetGeneration = m_textures.GetGeneration();
+}
+
 void Renderer::DestroyRainResources()
 {
 	if (m_device == nullptr) return;
@@ -260,4 +335,5 @@ void Renderer::DestroyRainResources()
 	m_rainMapResolution = 0;
 	m_device->DestroyResourceSet(m_rainSet);
 	m_rainSet = ResourceSetHandle{};
+	m_rainSetTexture = TextureHandle{};
 }

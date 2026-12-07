@@ -72,7 +72,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>같은 "GPU 가 위치를 정하는 입자"지만 들고 있는 것이 전혀 다릅니다. GPU 파티클 쪽 내용은 <a href="gpu-particles-study.html">GPU 파티클 학습</a>을 기준으로 했습니다.</p>
 <table>
 <tr><th>항목</th><th>GPU 파티클 (<code>ParticleEmitter</code>)</th><th>비 (<code>Rain</code>)</th></tr>
-<tr><td>GPU 에 남는 상태</td><td>파티클 풀 32 B × capacity, 사망 목록, 생존 목록 두 개(핑퐁), 개수 버퍼, 간접 인자(<a href="gpu-particles-study.html#data">2장</a>)</td><td>없음. 프레임마다 b8 <code>RainConstants</code> 96 B 만 올림</td></tr>
+<tr><td>GPU 에 남는 상태</td><td>파티클 풀 32 B × capacity, 사망 목록, 생존 목록 두 개(핑퐁), 개수 버퍼, 간접 인자(<a href="gpu-particles-study.html#data">2장</a>)</td><td>없음. 프레임마다 b8 <code>RainConstants</code> 128 B 만 올림</td></tr>
 <tr><td>시뮬레이션</td><td>컴퓨트 <code>CS_ParticleEmit</code>·<code>CS_ParticleSim</code>·<code>CS_ParticleArgs</code> 등, 원자 연산으로 목록 관리(<a href="gpu-particles-study.html#sim">4장</a>)</td><td>없음. <code>VS_Rain</code> 이 정점마다 위치를 계산</td></tr>
 <tr><td>그리기 호출</td><td><code>DrawInstancedIndirect</code>. 그릴 수는 GPU 가 센 생존 수(<a href="gpu-particles-study.html#indirect">5장</a>)</td><td><code>Draw(dropCount × 6)</code>. 그릴 수를 CPU 가 앎, 정점 버퍼 없음</td></tr>
 <tr><td>생성과 사망</td><td>사망 목록에서 꺼내 생성, 수명이 다하면 반납</td><td>없음. 상자 경계를 넘으면 <code>frac</code> 으로 반대편에 다시 나타남</td></tr>
@@ -410,15 +410,17 @@ RainExposed(p) = p.y ≥ height(p.xz) − rainMapY.z      // 여유 = 텍셀 2 �
 </table>
 <p>젖음·웅덩이·물결은 모든 불투명 재질 PS 가 읽으므로 b8 이 아니라 b0 에 있어야 합니다. b0 는 576 → 640 B 가 되었고, D3D12 는 루트 CBV 를 256 B 단위로 떼므로 업로드 링 사용량은 768 B 로 같습니다(<a href="../plan/rain-record.html#binding">기록 8장</a>). <code>Graphics/ShaderConstants.h</code> 의 <code>static_assert</code> 가 <code>rainParams</code> = 576, <code>rainSurface</code> = 624 를 고정하고, HLSL 쪽은 <code>Shaders/Common.hlsli</code> 의 <code>cbuffer PerFrame</code> 끝입니다(<a href="../overview/rendering-analysis.html#c10-6">rendering-analysis 10.6</a>).</p>
 
-<h3>5-2. b8 <code>RainConstants</code> (96 B)</h3>
+<h3>5-2. b8 <code>RainConstants</code> (128 B)</h3>
 <table>
 <tr><th>오프셋</th><th>필드</th><th>내용</th></tr>
 <tr><td>0</td><td><code>fallOffset</code>, <code>boxBelow</code></td><td>축마다 fmod(velocity × t, boxSize) (2-3), 상자에서 카메라 아래 몫 1/3</td></tr>
 <tr><td>16</td><td><code>boxSize</code>, <code>dropCount</code></td><td>(2 × areaRadius, areaHeight, 2 × areaRadius), 이번 프레임 빗방울 수</td></tr>
 <tr><td>32</td><td><code>velocity</code>, <code>streakLength</code></td><td>(wind.x, −fallSpeed, wind.z), 빗줄기 길이</td></tr>
 <tr><td>48</td><td><code>color</code>, <code>streakWidth</code></td><td>color × brightness, 빗줄기 폭</td></tr>
-<tr><td>64</td><td><code>nearFade</code>, <code>softDistance</code>, <code>seed</code>, <code>splashCount</code></td><td>근접 페이드, 소프트 페이드 0.3 m, 해시 씨앗, 튐 칸 수 = 2 × splashGrid²</td></tr>
-<tr><td>80</td><td><code>splashGrid</code>, <code>splashRadius</code>, <code>splashPeriod</code>, <code>splashSize</code></td><td>튐 격자 한 변 칸 수, 0.8 × areaRadius, 0.35 s, 0.12 m</td></tr>
+<tr><td>64</td><td><code>nearFade</code>, <code>softDistance</code>, <code>seed</code>, <code>splashCount</code></td><td>근접 페이드, 소프트 페이드 0.3 m, 해시 씨앗, 튐 물방울 쿼드 수 = 2 × (splashGrid² × 2 + splashNearGrid² × 4)</td></tr>
+<tr><td>80</td><td><code>splashGrid</code>, <code>splashRadius</code>, <code>splashPeriod</code>, <code>splashSize</code></td><td>튐 격자 한 변 칸 수, 0.8 × areaRadius, 2 × 1.6 × splashSpeed / 9.8 + 0.02 s (기본 0.35 s), 물방울 굵기 (기본 5 mm)</td></tr>
+<tr><td>96</td><td><code>splashNearGrid</code>, <code>splashNearRadius</code>, <code>splashFarDrops</code>, <code>splashNearDrops</code></td><td>가까운 격자 한 변 칸 수, min(Rain::splashNearRadius, splashRadius), 모든 칸의 물방울 수 (기본 2), 가까운 칸의 물방울 수 (기본 6) (2026-12-07 추가)</td></tr>
+<tr><td>112</td><td><code>splashSpeed</code>, <code>splashBrightness</code>, 빈 칸 둘</td><td>튀는 속도 배율 (0.25~2.2), 물방울 밝기 (2026-12-07 추가)</td></tr>
 </table>
 <p>뷰마다 다른 값(카메라 위치, 픽셀 크기)은 b8 에 넣지 않습니다. b8 은 프레임에 한 번 올리고, <code>VS_Rain</code> 이 뷰마다 다시 올라오는 b0 의 <code>cameraPosition</code>·<code>proj</code>·<code>screenParams</code> 로 구합니다. 그래서 미리보기 카메라도 자기 주변에 비를 그립니다(차폐 맵은 메인 카메라 것 하나를 같이 씀). b8 은 파티클 이미터(<code>Layout_ParticleDraw</code>)와 번호가 같지만 두 셋은 같은 PSO 에 묶이지 않습니다. 이 규칙과 t24 를 TAA 히스토리·정렬 개수와 나눠 쓰는 규칙은 <a href="binding-study.html#regmap">바인딩 학습</a>에 있습니다.</p>
 
@@ -571,15 +573,22 @@ slope *= 0.35 × rainSurface.x × saturate(1 − 거리 / 25 m)
 <p>세기 <code>weight</code> 는 <code>ApplyWetNormal</code> 이 정합니다: 위를 보는 정도 <code>saturate((n.y − 0.7) / 0.3)</code>(약 46° 보다 가파르면 0), 젖음 <code>saturate(wet × 2 − 1)</code>(젖음 0.5 넘어서부터), 웅덩이일수록 셈(<code>lerp(0.4, 1, puddle)</code>). 카메라에서 25 m 밖은 0 입니다. 멀리서는 링이 픽셀보다 작아 노멀이 픽셀마다 들쭉날쭉해지고, 해 반사가 점으로 반짝이기만 합니다. <a href="ocean-gerstner-study.html#shaders">바다 학습 6-3</a>의 대역 제한과 같은 문제를 거리로 거칠게 자른 것입니다.</p>
 
 <h3>8-3. 튐 — <code>VS_RainSplash</code>·<code>PS_RainSplash</code></h3>
-<p>튐도 상태가 없습니다. 튐 하나 = 카메라 주변 격자의 칸 하나입니다.</p>
-<pre><code>splashRadius = 0.8 × areaRadius                           // 12 m
-splashGrid   = min(⌈2 × splashRadius / 0.35⌉ + 2, 256)    // 71
-splashCount  = 2 × splashGrid²                            // 두 겹, 10,082
-// VS: 번호 → (겹, 칸). 카메라 xz 가 든 칸이 가운데 — 칸은 월드에 고정
-//     RainImpactInCell → active 아님, 떨어진 지 0.35 s 넘음, 원 밖이면 버림
-//     바닥 y = RainOccluderHeight(xz) + 0.01 (지붕 위·잎 판·열린 바닥)</code></pre>
-<p>그리는 수는 늘 칸 수(10,082)이고 대부분은 VS 에서 버려집니다. 실제로 보이는 튐은 원 안 칸 약 7,386 × 비율 × (0.35 × 1.3) ≈ 3,360 개 정도이고, 바깥 1/4 반지름의 거리 페이드까지 치면 화면 기여는 그 약 77% 입니다 <span class="tag chk">계산값</span>. 버리는 정점이 많아도 정점 6 개짜리 쿼드라 VS 비용만 들고 PS 는 돌지 않습니다. 에디터 통계 줄의 <code>splash cells</code> 는 그린 칸 수입니다.</p>
-<p>튐의 바닥 높이는 차폐 맵에서 읽습니다. 차폐 맵은 "위에서 처음 닿는 면"이라 튐은 지붕 윗면이나 열린 바닥에만 생기고 회랑 안에는 생기지 않습니다. 충돌 이벤트가 필요 없습니다. 쿼드는 세로축이 월드 +y 이고 카메라 쪽을 보는 원통형 빌보드이며, PS 가 진행도 u 에 따라 반지름 <code>0.25 + 0.65√u</code> 로 커지는 왕관 고리(가시 <code>cos 6θ</code>, <code>(1 − u)²</code> 로 사라짐)를 그립니다. 소프트 페이드 거리는 빗줄기의 0.15 배입니다. 튐은 면에 붙어 있어 0.3 m 로 흐리면 통째로 사라집니다.</p>
+<p>튐도 상태가 없습니다. 빗방울이 칸에 닿은 자리에서 작은 물방울 몇 개가 포물선으로 튀었다가 다시 떨어집니다. 2026-12-07 전에는 칸 하나에 쿼드 하나를 세우고 커지는 왕관 고리를 그렸는데, 화면에서 크기만 커지는 원으로 보여서 바꿨습니다(<a href="../plan/rain-record.html#s3-splash">기록 7.2</a>).</p>
+<pre><code>splashRadius     = 0.8 × areaRadius                               // 12 m
+splashGrid       = min(⌈2 × splashRadius / 0.35⌉ + 2, 256)        // 71
+splashNearRadius = min(Rain::splashNearRadius, splashRadius)      // 5 m
+splashNearGrid   = min(⌈2 × splashNearRadius / 0.35⌉ + 2, splashGrid)   // 31
+splashCount      = 2 × (splashGrid² × far + splashNearGrid² × (near − far))   // 두 겹, 기본 (6, 2) 이면 27,852 쿼드
+// VS: 번호 앞쪽 = 모든 칸의 물방울 0·1, 뒤쪽 = 가까운 격자 칸의 물방울 2~5
+//     번호 → (겹, 칸). 카메라 xz 가 든 칸이 가운데 — 칸은 월드에 고정
+//     RainImpactInCell → active 아님, 떨어진 지 splashPeriod 넘음, 원 밖, 물방울 번호의 보이는 거리 밖이면 버림
+//     출발 y = RainOccluderHeight(xz) + 0.01 (지붕 위·잎 판·열린 바닥)
+//     위치 = 출발점 + v₀ t − ½ g t²,  t ≥ 2 v₀ᵧ / g (다시 출발 높이) 이면 버림</code></pre>
+<p><b>멀리 있는 칸은 물방울이 적습니다.</b> 기본값에서 모든 칸이 물방울 2 개를 내고, 카메라 5 m 안의 칸만 4 개를 더 냅니다. 5 m 는 5 mm 물방울이 1 픽셀쯤 되는 거리라 그보다 멀면 물방울을 늘려도 구별되지 않습니다. 더 내는 물방울은 번호마다 보이는 거리가 반경의 100 % 에서 40 % 쪽으로 고르게 줄어서(넷이면 100·85·70·55 %) 카메라에서 멀어질수록 하나씩 줄고, 경계 15 % 는 밝기로 흐립니다. 더 내는 물방울은 5 m 를 덮는 작은 격자(한 변 31 칸)에서만 그리므로 버리는 정점도 그 격자만큼만 늘어납니다.</p>
+<p><b>설정.</b> 물방울 굵기 <code>splashSize</code>, 가까운·먼 칸의 물방울 수 <code>splashDrops</code>·<code>splashFarDrops</code>(최대 16), 반경 <code>splashNearRadius</code>, 튀는 속도 배율 <code>splashSpeed</code>, 밝기 <code>splashBrightness</code> 는 <code>Rain</code> 컴포넌트 필드라 Inspector 와 씬 파일에서 바꿉니다. 범위 밖 값은 <code>PrepareRain</code> 이 자르고, 물방울 수를 늘리면 그리는 쿼드도 칸 수만큼 곱으로 늘어납니다(<a href="../plan/rain-record.html#s3-splash">기록 7.2</a>).</p>
+<p><b>물방울 하나의 운동.</b> 초기 속도 v₀ 는 칸·주기·물방울 번호의 해시입니다. 수평 방향은 튐마다 무작위로 돌린 뒤 물방울 번호마다 황금각(137.5°)만큼 벌려서, 물방울이 둘뿐인 먼 칸에서도 한쪽으로 몰리지 않습니다. 위로 0.8~1.6 m/s, 옆으로 0.3~1.0 m/s 에 <code>splashSpeed</code> 를 곱합니다. 배율 1 이면 높이 3~13 cm, 옆으로 최대 약 33 cm 날아가고(높이·거리는 배율의 제곱), 비행 시간은 최대 2 × 1.6 / 9.8 ≈ 0.33 s 입니다. 튐 수명 <code>splashPeriod</code> 는 CPU 가 이보다 0.02 s 길게 잡고, 배율 상한 2.2 는 그 수명(0.74 s)이 칸의 빗방울 주기 0.77 s 안에 들게 한 값입니다 <span class="tag chk">계산값</span>. 마지막 20 % 동안 밝기를 줄입니다.</p>
+<p>그리는 쿼드는 늘 27,852 개이고 대부분은 VS 에서 버려집니다. 한순간 보이는 튐은 원 안 칸 약 7,386 × 비율 × 1.3 × 평균 비행 시간 0.245 s ≈ 2,350 개, 물방울은 약 5,700 개입니다(거리 페이드 무시) <span class="tag chk">계산값</span>. 버리는 정점이 많아도 정점 6 개짜리 쿼드라 VS 비용만 들고 PS 는 돌지 않습니다. 튐을 켠 <code>Rain.json</code> 복사본에서 D3D12 <code>Rain</code> 구간은 튐 끔 0.017 ms, 켬 0.032 ms 였습니다(Debug) <span class="tag ok">확인함 (2026-12-07)</span>. 에디터 통계 줄의 <code>splash drops</code> 는 그린 물방울 쿼드 수입니다.</p>
+<p>튐의 출발 높이는 차폐 맵에서 읽습니다. 차폐 맵은 "위에서 처음 닿는 면"이라 튐은 지붕 윗면이나 열린 바닥에만 생기고 회랑 안에는 생기지 않습니다. 충돌 이벤트가 필요 없습니다. 물방울 하나는 속도 방향으로 속도 × 0.012 s 만큼 늘인, 화면을 향한 쿼드이고 PS 가 쿼드에 내접한 타원(<code>1 − |quad|²</code>)을 그립니다. 굵기는 <code>splashSize</code>(기본 5 mm) × (0.6~1.2)이고, 밝기는 <code>rainColor</code> × <code>splashBrightness</code>(기본 2)이며, 빗줄기처럼 화면에서 최소 1 픽셀로 키운 만큼 어둡게 합니다. 소프트 페이드 거리는 빗줄기의 0.15 배라 면에서 막 떠오르거나 내려앉는 물방울은 흐려집니다.</p>
 
 <h3>8-4. 빗방울 수·세기와 물결·튐의 양 (b30fed8)</h3>
 <pre><code>dropCount     = round(clamp(maxDrops, 0, 100000) × intensity)       // 빗줄기
@@ -599,7 +608,7 @@ rainSurface.z = dropRatio × intensity                                // 떨어�
 <tr><td>미리보기 뷰</td><td>빗줄기·튐은 미리보기 카메라 주변에 따로 그림(b0 기준), 차폐 맵·젖음은 메인 카메라 것</td><td><a href="../plan/rain-plan.html#d-table">계획 3.2</a></td></tr>
 <tr><td>시간 고정</td><td><code>--rain-time=초</code>(<code>AppBase::ApplyRenderPathOptions</code> → <code>RenderSettings::rainTimeOverride</code>). 빗줄기·튐·물결이 고정되고 젖음은 바로 목표값</td><td></td></tr>
 <tr><td>디버그 뷰 18</td><td>R = 비를 맞는 정도(<code>RainExposure</code>), G = 젖음, B = 웅덩이. 비가 없으면 R = 1, G = B = 0. 계산은 <code>Shading.hlsli</code>, 에디터 디버그 뷰 목록의 이름은 "Rain exposure/wet/puddle"(<code>Editor/Editor.cpp</code>)</td><td></td></tr>
-<tr><td>통계</td><td>에디터 Stats 창 <code>rain: drops … splash cells … wetness … occlusion map draws … (culled …)</code>(<code>Renderer::Stats</code> 의 <code>rain*</code>)</td><td></td></tr>
+<tr><td>통계</td><td>에디터 Stats 창 <code>rain: drops … splash drops … wetness … occlusion map draws … (culled …)</code>(<code>Renderer::Stats</code> 의 <code>rain*</code>)</td><td></td></tr>
 </table>
 <h3>9-1. 비용</h3>
 <p>계획은 차폐 맵 패스를 가장 큰 변수로 보았습니다. 씬을 위에서 한 번 더 그리는 것이라 그림자 뷰 하나 수준이고, 빗줄기 위치와 젖음 계산은 거의 공짜라는 예상이었습니다(<a href="../plan/rain-plan.html#perf">계획 4장</a>). 기록의 GPU 시간은 이렇습니다(<code>Rain.json</code>, 에디터 씬 뷰 732×445) <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#v-perf">기록 9.6</a>.</p>
@@ -655,7 +664,7 @@ rainSurface.z = dropRatio × intensity                                // 떨어�
 <h3>E5. 시간 하나로 감기 <span class="tag chk">예상</span></h3>
 <p><code>PrepareRain</code> 의 <code>fallOffset</code> 을 <code>velocity × fmod(time, boxSize.y / fallSpeed)</code> 로 바꾸고 <code>--rain-time</code> 없이 몇 초 봅니다. 약 1.33 s 마다 모든 빗방울이 x 로 2 m, z 로 0.67 m 한꺼번에 뛰는 것이 보일 것입니다(2-3).</p>
 <h3>E6. 빗방울 수와 물결·튐 <span class="tag chk">예상</span></h3>
-<p>Inspector 에서 <code>maxDrops</code> 를 20000 → 5000 으로 줄입니다. 통계 줄의 <code>drops</code> 는 5000, <code>splash cells</code> 는 10,082 그대로이고(그리는 칸 수), 화면의 튐과 물결 링은 1/4 로 드물어질 것입니다. 물결만 본 측정은 기록에 577 → 69 픽셀로 남아 있습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#s3-ripple">기록 7.3</a>. 40000 으로 늘리면 빗줄기만 늘고 물결·튐은 그대로일 것입니다(비율이 1 에서 잘림).</p>
+<p>Inspector 에서 <code>maxDrops</code> 를 20000 → 5000 으로 줄입니다. 통계 줄의 <code>drops</code> 는 5000, <code>splash drops</code> 는 27,852 그대로이고(그리는 물방울 쿼드 수), 화면의 튐과 물결 링은 1/4 로 드물어질 것입니다. 물결만 본 측정은 기록에 577 → 69 픽셀로 남아 있습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#s3-ripple">기록 7.3</a>. 40000 으로 늘리면 빗줄기만 늘고 물결·튐은 그대로일 것입니다(비율이 1 에서 잘림).</p>
 <h3>E7. 젖고 마르는 과정 <span class="tag chk">예상</span></h3>
 <p><code>--rain-time</code> 없이 에디터를 띄우고 Inspector 에서 <code>intensity</code> 를 1 → 0 으로 바꾼 뒤 통계 줄의 <code>wetness</code> 를 봅니다. 빗줄기는 바로 사라지고, 젖음은 60 s 뒤 약 0.37, 180 s 뒤 약 0.05 로 내려갈 것입니다(7-4 의 식, <code>dryTime</code> 60). 다시 1 로 올리면 20 s 에 약 0.63 까지 젖을 것입니다. 기록에서 확인하지 못한 항목입니다(<a href="../plan/rain-record.html#v-none">기록 9.7</a>).</p>
 <h3>E8. 카메라를 움직여도 빗방울이 남는가 <span class="tag chk">예상</span></h3>
@@ -683,7 +692,7 @@ rainSurface.z = dropRatio × intensity                                // 떨어�
 <tr><td>가로등 아래 빗줄기가 빛나지 않음</td><td>빗줄기는 환경광 세기만 곱함</td><td>지역광·그림자에 따라 밝기가 바뀌지 않음</td></tr>
 <tr><td>큰 지붕 가장자리에서 비가 샘</td><td>차폐 맵 밖(카메라 중심 80 m)은 열린 하늘. 맵 윗면(카메라 위 100 m)보다 높은 것도 무시</td><td><code>occlusionSize</code> 를 키우면 텍셀이 굵어짐</td></tr>
 <tr><td>미리보기 카메라 주변이 젖지 않거나 지붕 밑에 비</td><td>차폐 맵은 메인 카메라 것 하나</td><td>미리보기 카메라가 80 m 넘게 떨어지면 그 주변은 열린 하늘</td></tr>
-<tr><td>바로 위에서 보면 튐이 선</td><td>원통형 빌보드</td><td>면의 재질(물·흙)도 구분하지 않음</td></tr>
+<tr><td>지붕 가장자리 밖으로 튄 물방울이 허공에서 사라지거나 벽을 뚫음</td><td>물방울은 면과 충돌하지 않고, 출발한 높이로 돌아오면 사라짐</td><td>벽 쪽은 소프트 페이드로만 가림. 바람·면의 재질(물·흙)도 반영하지 않음</td></tr>
 <tr><td>디버그 뷰 18 의 B 가 잎 판에도 보임</td><td>디버그 뷰는 재질을 모름</td><td>실제 재질 PS 는 컷아웃이면 웅덩이 0</td></tr>
 <tr><td>스킨 메시 위의 비</td><td>코드상 스킨 그림자 PSO 를 그대로 쓰지만 테스트 씬에 스킨이 없음</td><td>확인하지 못함(<a href="../plan/rain-record.html#v-none">기록 9.7</a>)</td></tr>
 </table>

@@ -37,11 +37,11 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <main>
 <header>
   <h1>인스턴싱 공부 문서</h1>
-  <p>같은 메시·재질로 그리는 오브젝트 수천 개를 드로우 수천 번이 아니라 배치마다 <code>DrawIndexedInstanced</code> 한 번으로 그리는 방법을 다룹니다. 드로우 호출이 왜 비싼지, 정점 입력의 "인스턴스 단위" 분류가 무엇인지, <code>SV_InstanceID</code> 와 <code>StartInstanceLocation</code> 의 함정, 그리고 우리 엔진이 행렬 버퍼·인스턴스 스트림·셰이더 변형·배치 나누기로 이것을 어떻게 짰는지를 차례로 봅니다.</p>
+  <p>같은 메시·재질로 그리는 오브젝트 수천 개를 드로우 수천 번이 아니라 배치마다 <code>DrawIndexedInstanced</code> 한 번으로 그리는 방법을 다룹니다. 드로우 호출이 왜 비싼지, 정점 입력의 "인스턴스 단위" 분류가 무엇인지, <code>SV_InstanceID</code> 와 <code>StartInstanceLocation</code> 에 어떤 함정이 있는지를 먼저 봅니다. 이어서 우리 엔진이 행렬 버퍼·인스턴스 스트림·셰이더 변형·배치 나누기로 인스턴싱을 어떻게 짰는지를 차례로 살펴봅니다.</p>
   <p>2026-12-01 · <a href="../plan/rhi-features-plan.html#s3">RHI 기능 추가 계획 3단계</a>를 구현한 뒤 쓴 문서입니다.</p>
-  <p class="foot">기준: 커밋 385a4ad + 작업 트리(2026-12-01, 1~3단계 구현). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다. 2026-12-02: 메시 LOD 크로스페이드(<a href="../plan/foliage-billboard-lod-plan.html">계획</a>, <a href="../report/foliage-lod-before-after.html">보고서</a>)가 스트림 값의 위 비트, 셰이더 변형, PSO 키 비트 14, <code>PrepareInstanceRuns</code> 의 <code>withFade</code> 를 더해 3~6장을 고치고 6-4를 더했습니다.</p>
-  <div class="box"><b>이 문서를 읽는 법.</b> 1~3장은 엔진과 상관없는 일반 개념(비용, API, 인스턴스 번호)입니다. 4~6장이 우리 구현(데이터, 셰이더, 배치), 7장이 결과와 측정, 8장이 한계입니다. 3장 끝의 "일부러 틀려 보기"는 그림 한 장으로 3장 전체를 요약합니다.</div>
-  <div class="box warn"><b>확인한 범위.</b> D3D11·D3D12, 디퍼드 경로(에디터 기본값)와 포워드 경로(<code>--deferred=0</code>), Debug 빌드에서 확인했습니다. 카메라 미리보기 뷰는 같은 <code>DrawItems</code> 를 지나지만 이 단계에서는 따로 찍지 않았습니다(4단계에서 미리보기가 있는 변형 씬으로 확인 — <a href="gpu-culling-study.html#verify">GPU 컬링 문서 7-2</a>). 시간은 Debug 빌드 값이라 절대값보다 켬·끔의 비율을 보세요.</div>
+  <p class="foot">기준: 커밋 385a4ad + 작업 트리(2026-12-01, 1~3단계 구현). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다.<br>2026-12-02: 메시 LOD 크로스페이드(<a href="../plan/foliage-billboard-lod-plan.html">계획</a>, <a href="../report/foliage-lod-before-after.html">보고서</a>)에서 스트림 값의 위 비트, 셰이더 변형, PSO 키 비트 14, <code>PrepareInstanceRuns</code> 의 <code>withFade</code> 가 추가돼 3~6장을 고치고 6-4를 추가했습니다.</p>
+  <div class="box"><b>이 문서를 읽는 법.</b> 1~3장은 일반 개념(비용, API, 인스턴스 번호)을 다루고, 그 개념이 우리 엔진에서 어떻게 쓰이는지(2-1 우리 RHI, 3-1 실험)도 함께 적었습니다. 4~6장이 우리 구현(데이터, 셰이더, 배치), 7장이 결과와 측정, 8장이 한계입니다. 3장 끝의 "일부러 틀려 보기"는 그림 한 장으로 3장 전체를 요약합니다.</div>
+  <div class="box warn"><b>확인한 범위.</b> D3D11·D3D12, 디퍼드 경로(에디터 기본값)와 포워드 경로(<code>--deferred=0</code>), Debug 빌드에서 확인했습니다. 카메라 미리보기 뷰는 같은 <code>DrawItems</code> 를 지나지만 3단계에서는 따로 찍지 않았습니다(4단계에서 미리보기가 있는 변형 씬으로 확인 — <a href="gpu-culling-study.html#verify">GPU 컬링 문서 7-2</a>). 시간은 Debug 빌드 값이라 절대값보다 켬·끔의 비율을 보세요.</div>
 </header>
 <nav><a href="#cost">1. 드로우 호출의 비용</a><a href="#api">2. API</a><a href="#index">3. 인스턴스 번호</a><a href="#data">4. 데이터</a><a href="#shader">5. 셰이더 변형</a><a href="#batch">6. 배치 만들기</a><a href="#lab">7. 결과</a><a href="#limits">8. 한계와 함정</a><a href="#study">9. 공부할 개념</a></nav>
 
@@ -53,7 +53,13 @@ SetResourceSet(kSetMaterial, …)  // 바뀔 때만
 SetVertexBuffer / SetIndexBuffer // 바뀔 때만
 UploadObjectConstants(object)    // b1 256 B (월드 행렬 등) + b13 — 드로우마다
 DrawIndexed(indexCount, start)   // 드로우마다</code></pre>
-<p>GPU 입장에서 삼각형 수백 개짜리 상자는 아무것도 아닙니다. 비싼 쪽은 CPU 입니다. 드로우마다 상수 버퍼를 올리고(D3D11 은 <code>Map(WRITE_DISCARD)</code>, D3D12 는 업로드 링에서 조각을 받아 복사), 백엔드가 바인딩을 점검·적용하고(D3D12 는 <code>ApplyBindings</code> 가 루트 CBV 주소를 다시 넣음), 드라이버가 명령을 검증·기록합니다. 4,096 개를 그리면 이 일이 4,096 번, 그림자 캐스케이드 네 장까지 더하면 만 번이 넘습니다.</p>
+<p>GPU 입장에서 삼각형 수백 개짜리 상자는 아무것도 아닙니다. 비싼 쪽은 CPU 입니다. 드로우마다 다음 일이 반복됩니다.</p>
+<ul>
+<li>상수 버퍼를 올립니다(D3D11 은 <code>Map(WRITE_DISCARD)</code>, D3D12 는 업로드 링에서 조각을 받아 복사).</li>
+<li>백엔드가 바인딩을 점검·적용합니다(D3D12 는 <code>ApplyBindings</code> 가 루트 CBV 주소를 다시 넣음).</li>
+<li>드라이버가 명령을 검증·기록합니다.</li>
+</ul>
+<p>4,096 개를 그리면 이 일이 4,096 번, 그림자 캐스케이드 네 장까지 더하면 만 번이 넘습니다.</p>
 <p>인스턴싱은 "같은 PSO·재질·메시로 그리는 것들"을 한 번에 넘기는 방법입니다. 오브젝트마다 다른 값(월드 행렬)은 상수 버퍼 대신 <b>버퍼 하나에 모아 두고</b>, 셰이더가 "몇 번째 인스턴스인가"로 골라 읽습니다. 그러면 위의 다섯 줄이 배치마다 한 번이 됩니다.</p>
 <div class="box">인스턴싱은 GPU 일을 줄이지 않습니다. 정점 셰이더는 여전히 인스턴스 수 × 정점 수만큼 돌고, 픽셀 수도 같습니다. 줄어드는 것은 <b>호출 수와 그에 딸린 CPU 일</b>입니다. 7장 측정이 정확히 이 모양입니다.</div>
 </section>
@@ -70,12 +76,17 @@ void DrawIndexedInstanced(UINT IndexCountPerInstance, UINT InstanceCount,
 <tr><td>정점 단위</td><td><code>D3D11_INPUT_PER_VERTEX_DATA</code> / <code>D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA</code>, step rate 0</td><td>정점마다 다음 원소</td></tr>
 <tr><td>인스턴스 단위</td><td><code>D3D11_INPUT_PER_INSTANCE_DATA</code> / <code>D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA</code>, step rate N</td><td>인스턴스 N 개마다 다음 원소 (보통 1)</td></tr>
 </table>
-<p>그래서 "인스턴스마다 다른 값"을 넘기는 길은 두 가지입니다. (1) 인스턴스 단위 정점 버퍼에 값을 직접 넣거나(예: 행렬 네 줄을 <code>float4</code> 네 개로), (2) 셰이더가 인스턴스 번호로 다른 버퍼를 읽거나. 우리는 둘을 섞었습니다. 인스턴스 단위 정점 버퍼에는 <b>번호 하나</b>(<code>uint</code>)만 넣고, 행렬은 구조체 버퍼에서 읽습니다(4장). 왜 그런지는 3장에서 나옵니다.</p>
+<p>그래서 "인스턴스마다 다른 값"을 넘기는 길은 두 가지입니다.</p>
+<ol>
+<li>인스턴스 단위 정점 버퍼에 값을 직접 넣는 방법(예: 행렬 네 줄을 <code>float4</code> 네 개로)</li>
+<li>셰이더가 인스턴스 번호로 다른 버퍼를 읽는 방법</li>
+</ol>
+<p>우리는 둘을 섞었습니다. 인스턴스 단위 정점 버퍼에는 <b>번호 하나</b>(<code>uint</code>)만 넣고, 행렬은 구조체 버퍼에서 읽습니다(4장). 왜 그런지는 3장에서 나옵니다.</p>
 <h3>2-1. 우리 RHI</h3>
 <table>
 <tr><th>추가</th><th>자리</th><th>백엔드</th></tr>
-<tr><td><code>CommandList::DrawIndexedInstanced(indexCount, instanceCount, startIndex, baseVertex, startInstance)</code></td><td><code>RHI/CommandList.h</code></td><td>둘 다 그대로 부름. D3D12 는 그 전에 <code>ApplyBindings</code>, 두 백엔드 모두 읽기 전용 깊이 검사(<code>CheckReadOnlyDepthDraw</code>). D3D12 의 <code>DrawIndexed</code> 는 원래부터 <code>DrawIndexedInstanced(n, 1, …)</code> 였음</td></tr>
-<tr><td><code>VertexAttribute::perInstance</code>, <code>VertexSemantic::Instance</code>("INSTANCE")</td><td><code>RHI/PipelineTypes.h</code></td><td><code>PipelineState::Create</code>(D3D11)·<code>D3D12PipelineState</code> 가 분류와 step rate 1 로 바꿈. PSO 캐시 해시(<code>PipelineTypes.cpp</code>)에 포함</td></tr>
+<tr><td><code>CommandList::DrawIndexedInstanced(indexCount, instanceCount, startIndex, baseVertex, startInstance)</code></td><td><code>RHI/CommandList.h</code></td><td>둘 다 그대로 부름.<br>D3D12 는 그 전에 <code>ApplyBindings</code>, 두 백엔드 모두 읽기 전용 깊이 검사(<code>CheckReadOnlyDepthDraw</code>).<br>D3D12 의 <code>DrawIndexed</code> 는 원래부터 <code>DrawIndexedInstanced(n, 1, …)</code> 였음</td></tr>
+<tr><td><code>VertexAttribute::perInstance</code>, <code>VertexSemantic::Instance</code>("INSTANCE")</td><td><code>RHI/PipelineTypes.h</code></td><td><code>PipelineState::Create</code>(D3D11)·<code>D3D12PipelineState</code> 가 입력 분류를 인스턴스 단위로, step rate 를 1 로 설정.<br>PSO 캐시 해시(<code>PipelineTypes.cpp</code>)에 포함</td></tr>
 </table>
 <p>정점 버퍼는 슬롯마다 따로 꽂습니다. 메시는 슬롯 0(<code>SetVertexBuffer(vb)</code>), 인스턴스 스트림은 슬롯 1(<code>SetVertexBuffer(stream, 1)</code>)입니다. 스트라이드는 버퍼 Desc 의 <code>stride</code> 가 정하므로 슬롯 0 은 64 B(<code>VERTEX</code>), 슬롯 1 은 4 B 입니다.</p>
 </section>
@@ -94,7 +105,7 @@ void DrawIndexedInstanced(UINT IndexCountPerInstance, UINT InstanceCount,
 <li><b>루트 상수</b>: D3D12 에만 있습니다. D3D11 에서는 결국 상수 버퍼로 흉내 내야 합니다.</li>
 <li><b>인스턴스 단위 정점 속성</b>: 오프셋을 하드웨어가 더해 줍니다. RHI 에 분류 칸 하나만 더하면 됩니다. <b>이것을 골랐습니다.</b></li>
 </ul>
-<p>그래서 슬롯 1 의 스트림에는 배치들의 오브젝트 번호가 이어 붙어 있고, 배치 k 는 <code>startInstance = 배치 k 의 시작 위치</code> 로 그립니다. 정점 셰이더의 <code>input.instanceIndex</code> 는 곧바로 "이 인스턴스의 오브젝트 번호"이고, 그 번호로 행렬 버퍼를 읽습니다. 메시 LOD 크로스페이드 배치만은 값의 위 9 비트에 진행도를 함께 실으므로, 그 변형의 VS 는 아래 23 비트만 번호로 씁니다(6-4).</p>
+<p>그래서 슬롯 1 의 스트림에는 배치들의 오브젝트 번호가 이어 붙어 있고, 배치 k 는 <code>startInstance = 배치 k 의 시작 위치</code> 로 그립니다. 정점 셰이더의 <code>input.instanceIndex</code> 는 곧바로 "이 인스턴스의 오브젝트 번호"이고, 그 번호로 행렬 버퍼를 읽습니다. 메시 LOD 크로스페이드 배치만은 값의 위 9 비트에 나타나는 쪽 표시(비트 23)와 진행도(비트 24~31)를 함께 실으므로, 그 변형의 VS 는 아래 23 비트만 번호로 씁니다(6-4).</p>
 <figure>
 <svg viewBox="0 0 760 210" role="img" aria-label="인스턴스 스트림과 행렬 버퍼의 관계">
 <text x="14" y="24">인스턴스 스트림 (슬롯 1, uint, 패스마다 올림)</text>
@@ -117,7 +128,9 @@ void DrawIndexedInstanced(UINT IndexCountPerInstance, UINT InstanceCount,
 <figure><img src="../images/2026-12-01-instancing-grid.png" alt="네 가지 색 줄무늬로 늘어선 상자와 구 격자"><figcaption>정상. <code>Instancing.json</code>, 4,096 개.</figcaption></figure>
 <figure><img src="../images/2026-12-01-instancing-broken-start.png" alt="오브젝트가 두 무리로 몰려 겹치고 그림자와 몇몇 오브젝트만 제자리에 남은 화면"><figcaption><code>startInstance = 0</code>. 모든 배치가 스트림 맨 앞부터 읽어 같은 자리에 겹칩니다. 그림자와, 배치에 들지 않은 하나짜리 드로우(강조된 상자, 디졸브, 유리)는 제자리에 있습니다.</figcaption></figure>
 </div>
-<p>배치 k 는 스트림의 [0, count<sub>k</sub>) 를 읽습니다. 스트림 앞부분에는 그 패스 첫 배치의 오브젝트 번호가 있고, 배치가 첫 배치보다 크면 그 뒤 배치의 번호까지 이어서 읽습니다. 그래서 G-buffer 패스의 배치들(빨강·검정·초록 줄무늬)은 G-buffer 패스 스트림 앞부분이 가리키는 자리(빨강 줄무늬 쪽)에 겹쳐 그려지고, 포워드 패스의 배치(파랑)는 포워드 패스 스트림 앞부분의 자리에 겹칩니다. 스트림을 패스마다 처음부터 다시 올리기 때문에(6장) 패스마다 기준이 다릅니다. <code>SV_InstanceID</code> 로 행렬 버퍼를 바로 읽었다면 비슷하게, 모든 배치가 <code>m_objects</code> 의 앞쪽 오브젝트 자리에 그려졌을 것입니다.</p>
+<p>배치 k 는 스트림의 [0, count<sub>k</sub>) 를 읽습니다. 스트림 앞부분에는 그 패스 첫 배치의 오브젝트 번호가 있고, 배치가 첫 배치보다 크면 그 뒤 배치의 번호까지 이어서 읽습니다.</p>
+<p>그래서 G-buffer 패스의 배치들(빨강·검정·초록 줄무늬)은 G-buffer 패스 스트림 앞부분이 가리키는 자리, 즉 빨강 줄무늬 쪽에 겹쳐 그려집니다. 포워드 패스의 배치(파랑)도 마찬가지로 포워드 패스 스트림 앞부분의 자리에 겹칩니다. 스트림을 패스마다 처음부터 다시 올리기 때문에(6장) 패스마다 기준이 다릅니다.</p>
+<p><code>SV_InstanceID</code> 로 행렬 버퍼를 바로 읽었다면 비슷하게, 모든 배치가 <code>m_objects</code> 의 앞쪽 오브젝트 자리에 그려졌을 것입니다.</p>
 </section>
 
 <section id="data">
@@ -128,10 +141,10 @@ void DrawIndexedInstanced(UINT IndexCountPerInstance, UINT InstanceCount,
 <tr><td>원소</td><td><code>InstanceData</code> 192 B = <code>world</code>·<code>worldInvTranspose</code>·<code>prevWorld</code> (<code>Graphics/ShaderConstants.h</code>)</td><td>오브젝트 번호 4 B. 메시 LOD 크로스페이드 배치는 비트 0~22 가 번호, 23 이 나타나는 쪽 표시, 24~31 이 진행도(6-4)</td></tr>
 <tr><td>자리</td><td><b>t21</b>, <code>Layout_Object</code>(VS). 오브젝트 셋이 b1·b7·b13·b9 와 함께 묶음</td><td>정점 슬롯 1</td></tr>
 <tr><td>채우는 때</td><td>프레임에 한 번, <code>Renderer::UploadInstanceData</code> (BuildDrawList 뒤, 모든 드로우 전). <code>m_objects</code> 전부를 순서대로</td><td>패스·뷰마다, <code>Renderer::PrepareInstanceRuns</code> (컬링 뒤, 그 뷰의 배치만)</td></tr>
-<tr><td>크기</td><td>처음 256 개(48 KB). 모자라면 두 배로 다시 만들고 <b>오브젝트 셋도 다시 만듦</b>(<code>CreateObjectSet</code>) — 셋이 옛 버퍼를 가리키므로</td><td>처음 256 개. 프레임 시작에 "배치 가능한 항목 수"(메시 LOD 의 먼 메시 항목 <code>m_farItems</code> 포함) 이상으로 맞춰 둠 — 패스 도중에 버퍼를 바꾸지 않게</td></tr>
+<tr><td>크기</td><td>처음 256 개(48 KB).<br>모자라면 두 배로 다시 만들고 <b>오브젝트 셋도 다시 만듦</b>(<code>CreateObjectSet</code>) — 셋이 옛 버퍼를 가리키므로</td><td>처음 256 개.<br>프레임 시작에 "배치 가능한 항목 수"(메시 LOD 의 먼 메시 항목 <code>m_farItems</code> 포함) 이상으로 맞춰 둠 — 패스 도중에 버퍼를 바꾸지 않게</td></tr>
 </table>
 <ul>
-<li><b>왜 t21 인가.</b> D3D11 상수 버퍼 슬롯 b0~b13 은 다 찼고, t21 은 파티클 그리기 셋만 쓰는데(VS) 그 패스는 오브젝트 셋을 묶지 않습니다. 레이아웃이 다르면 같은 번호를 써도 됩니다.</li>
+<li><b>왜 t21 인가.</b> D3D11 상수 버퍼 슬롯 b0~b13 은 다 찼고, t21 은 파티클 그리기 셋의 VS 에서만 쓰는데 그 패스는 오브젝트 셋을 묶지 않습니다. 레이아웃이 다르면 같은 번호를 써도 됩니다.</li>
 <li><b>왜 <code>prevWorld</code> 까지.</b> 속도 버퍼(TAA·모션 블러의 입력)는 "지난 프레임 월드 × 지난 프레임 viewProj" 로 지난 위치를 구합니다. 인스턴스 VS 가 b1 을 읽지 않으므로 지난 행렬도 같은 버퍼에 있어야 합니다. 값은 <code>BuildDrawList</code> 가 b1 용으로 이미 계산해 둔 <code>ObjectData</code> 에서 그대로 옮깁니다.</li>
 <li><b>인스턴싱을 꺼도 원소 하나는 올림.</b> t21 은 오브젝트 셋에 늘 묶여 있고, D3D12 의 Dynamic 버퍼는 그 프레임에 한 번도 쓰지 않으면 유효한 주소가 없습니다. 그래서 끈 프레임에도 단위 행렬 하나를 올립니다.</li>
 <li><b>D3D12 의 주소.</b> Dynamic 버퍼는 <code>UpdateBuffer</code> 때마다 업로드 링에서 새 조각을 받으므로 주소가 바뀝니다. 그래서 스트림은 <b>올린 뒤에</b> <code>SetVertexBuffer(stream, 1)</code> 합니다. 앞 뷰의 드로우는 이미 옛 주소로 기록됐고, 그 조각은 프레임이 끝날 때까지 살아 있으므로 문제없습니다.</li>
@@ -149,7 +162,7 @@ void DrawIndexedInstanced(UINT IndexCountPerInstance, UINT InstanceCount,
 <tr><td><code>BasicInstancedVertexShader.hlsl</code></td><td><code>BasicVertexShader.hlsl</code>, <code>VS_Main</code></td><td><code>Pass_MainInstanced</code>(+ <code>BasicPS</code>), <code>Pass_GBufferInstanced</code>(+ <code>GBufferPS</code>)</td></tr>
 <tr><td><code>ShadowInstancedVertexShader.hlsl</code></td><td><code>ShadowVertexShader.hlsl</code>, <code>VS_Shadow</code></td><td><code>Pass_ShadowInstanced</code> (PS 없음)</td></tr>
 <tr><td><code>ShadowAlphaInstancedVertexShader.hlsl</code></td><td><code>ShadowAlphaVertexShader.hlsl</code>, <code>VS_ShadowAlpha</code></td><td><code>Pass_ShadowAlphaInstanced</code>(+ <code>ShadowAlphaPS</code>, 컷아웃 그림자)</td></tr>
-<tr><td><code>BasicLodFadeVertexShader.hlsl</code>, <code>BasicLodFadePixelShader.hlsl</code>, <code>GBufferLodFadePixelShader.hlsl</code></td><td>VS 는 <code>BasicVertexShader.hlsl</code>(<code>INSTANCED</code> + <code>LOD_FADE</code>), PS 는 <code>BasicPixelShader.hlsl</code>·<code>GBufferPixelShader.hlsl</code>(<code>LOD_FADE</code>)</td><td><code>Pass_MainLodFade</code>, <code>Pass_GBufferLodFade</code> (메시 LOD 크로스페이드, 2026-12-02, 6-4)</td></tr>
+<tr><td><code>BasicLodFadeVertexShader.hlsl</code><br><code>BasicLodFadePixelShader.hlsl</code><br><code>GBufferLodFadePixelShader.hlsl</code></td><td>VS: <code>BasicVertexShader.hlsl</code>(<code>INSTANCED</code> + <code>LOD_FADE</code>)<br>PS: <code>BasicPixelShader.hlsl</code>·<code>GBufferPixelShader.hlsl</code>(<code>LOD_FADE</code>)</td><td><code>Pass_MainLodFade</code>, <code>Pass_GBufferLodFade</code><br>(메시 LOD 크로스페이드, 2026-12-02, 6-4)</td></tr>
 </table>
 <p>원본 VS 본문은 행렬을 직접 쓰지 않고 <code>Shaders/Mesh.hlsli</code> 의 함수 하나로 읽게 바꿨습니다. 두 변형이 같은 본문을 씁니다.</p>
 <pre><code>// Shaders/Mesh.hlsli
@@ -176,9 +189,9 @@ const float4 worldPosition = mul(localPosition, object.world);
 vsOutput.prevClip = mul(mul(localPosition, object.prevWorld), prevUnjitteredViewProj);</code></pre>
 <ul>
 <li><b>PS 는 그대로입니다.</b> 픽셀 셰이더는 b1 의 행렬을 읽지 않습니다. 읽는 것은 강조 색·디졸브 칸뿐인데, 배치에는 강조·디졸브가 0 인 오브젝트만 들어가므로(6장) 첫 오브젝트의 b1 하나로 충분합니다. 예외는 메시 LOD 크로스페이드 변형입니다. <code>LOD_FADE</code> 를 정의한 PS 는 VS 가 넘긴 진행도로 픽셀을 버립니다(6-4).</li>
-<li><b>정점 레이아웃.</b> 인스턴스 PSO 는 <code>kVertexLayoutPCNTTInstanced</code>(<code>Graphics/VertexTypes.h</code>) — 보통 PCNTT 다섯 속성 뒤에 <code>{ Instance, R32_UINT, offset 0, inputSlot 1, perInstance }</code> 하나가 붙습니다. 그림자 VS 는 위치만 쓰지만, D3D 입력 레이아웃은 셰이더가 읽지 않는 요소가 있어도 됩니다.</li>
+<li><b>정점 레이아웃.</b> 인스턴스 PSO 는 <code>kVertexLayoutPCNTTInstanced</code>(<code>Graphics/VertexTypes.h</code>)를 씁니다. 보통 PCNTT 다섯 속성 뒤에 <code>{ Instance, R32_UINT, offset 0, inputSlot 1, perInstance }</code> 하나가 붙습니다. 그림자 VS 는 위치만 쓰지만, D3D 입력 레이아웃은 셰이더가 읽지 않는 요소가 있어도 됩니다.</li>
 <li><b>핫리로드.</b> 표의 셰이더를 다시 읽을 때는 표 전체를 다시 컴파일하고, 감시 목록은 <code>#include</code> 를 재귀로 따라갑니다. 그래서 <code>BasicVertexShader.hlsl</code> 이나 <code>Mesh.hlsli</code> 를 고치면 래퍼도 같이 바뀝니다.</li>
-<li><b>바인딩 대조.</b> 인스턴스 VS 의 t21 이 <code>Layout_Object</code> 에 VS 스테이지로 선언돼 있는지 셰이더 리플렉션으로 확인합니다(<code>Renderer</code> 의 셰이더 로드). 셰이더는 49 개에서 52 개가 됐습니다.</li>
+<li><b>바인딩 대조.</b> 인스턴스 VS 의 t21 이 <code>Layout_Object</code> 에 VS 스테이지로 선언돼 있는지 셰이더 리플렉션으로 확인합니다(<code>Renderer</code> 의 셰이더 로드).<br>3단계에서 셰이더는 49 개에서 52 개가 됐습니다.</li>
 </ul>
 <h3>5-1. PSO 키</h3>
 <table>
@@ -186,7 +199,7 @@ vsOutput.prevClip = mul(mul(localPosition, object.prevWorld), prevUnjitteredView
 <tr><td><code>m_mainPipelines</code></td><td><code>GetPipelineFor(…, instanced)</code></td><td>13</td><td rowspan="2">스킨·바다가 아닐 때만 (그 둘은 인스턴스 변형이 없음)</td></tr>
 <tr><td><code>m_gbufferPipelines</code></td><td><code>GetGBufferPipelineFor(…, instanced)</code></td><td>13</td></tr>
 <tr><td><code>m_shadowPipelines</code></td><td><code>GetShadowPipelineFor(…, alphaTest, noBias, instanced)</code></td><td>12</td><td>스킨이 아닐 때만. 비 차폐 맵(<code>noBias</code>)도 같은 함수</td></tr>
-<tr><td><code>m_mainPipelines</code>, <code>m_gbufferPipelines</code></td><td>같은 두 함수의 <code>lodFade</code></td><td>14</td><td>비트 13 과 함께만. 메시 LOD 크로스페이드 배치 (2026-12-02, 6-4)</td></tr>
+<tr><td><code>m_mainPipelines</code>,<br><code>m_gbufferPipelines</code></td><td>같은 두 함수의 <code>lodFade</code></td><td>14</td><td>비트 13 과 함께만 사용.<br>메시 LOD 크로스페이드 배치 (2026-12-02, 6-4)</td></tr>
 </table>
 <p>인스턴스 PSO 는 처음 필요할 때 만듭니다(배치가 생긴 재질만). 만들지 못하면 그 배치는 하나씩 그립니다.</p>
 </section>
@@ -233,7 +246,7 @@ for (run : m_instanceRuns)
                                                      // DrawIndexedInstanced(indexCount, count, indexStart, 0, streamStart)</code></pre>
 <ul>
 <li><b>컬링은 그대로 CPU 에서, 오브젝트마다.</b> 보이는 것만 스트림에 들어갑니다. 이 컬링을 GPU 로 옮기는 것이 4단계입니다.</li>
-<li><b>깊이 전용 뷰.</b> 그림자 PSO·차폐 PSO 는 모두 재질·정점 형식·미러·알파 테스트에서 나오므로, 메인 PSO·재질·메시가 같으면 이것들도 같습니다. 같은 키로 묶어도 됩니다. 알파 테스트 재질(<code>D_Cutout</code>)은 <code>Pass_ShadowAlphaInstanced</code> 로 재질 셋까지 묶고 그립니다.</li>
+<li><b>깊이 전용 뷰.</b> 그림자 PSO·비 차폐 PSO 는 모두 재질·정점 형식·미러·알파 테스트에서 나오므로, 메인 PSO·재질·메시가 같으면 그림자 PSO·비 차폐 PSO 도 같습니다. 같은 키로 묶어도 됩니다. 알파 테스트 재질(<code>D_Cutout</code>)은 <code>Pass_ShadowAlphaInstanced</code> 로 재질 셋까지 묶고 그립니다.</li>
 <li><b>통계.</b> <code>draws</code>·<code>shadowDraws</code> 는 호출 수라 배치 하나가 1 입니다. 배치 수·배치로 그린 항목 수는 카메라 뷰(<code>instancedBatches</code>·<code>instancedItems</code>)와 깊이 전용 뷰(<code>instancedDepthBatches</code>·<code>instancedDepthItems</code>)로 나눠 셉니다. 에디터 통계 줄과 자동 검증 로그에 나옵니다.</li>
 <li><b>끄기.</b> 에디터 렌더 설정의 <b>Instancing</b> 체크박스, 실행 인자 <code>--instancing=0</code>. 끄면 모든 구간이 하나짜리라 예전과 같은 호출이 나갑니다.</li>
 </ul>
@@ -244,8 +257,8 @@ for (run : m_instanceRuns)
 비트 23     1 = 나타나는 쪽 (먼 메시)       LOD_FADE_IN_BIT
 비트 24~31  f × 255 (1~254)</code></pre>
 <ul>
-<li><b>배치 나누기.</b> <code>DrawItems</code> 는 보이는 목록을 가까운 항목 · 먼 항목 · 경계의 가까운 항목 · 경계의 먼 항목 순으로 이어 붙이고, 같은 길이의 <code>m_visibleFade</code> 에 비트를 둡니다. <code>PrepareInstanceRuns(cmd, withFade)</code> 는 키가 같아도 크로스페이드 여부가 다르면 구간을 끊고, 크로스페이드 구간은 하나짜리여도 스트림으로 그립니다(<code>InstanceRun::fade</code>). 진행도를 넘길 곳이 스트림뿐이기 때문입니다.</li>
-<li><b>셰이더.</b> 크로스페이드 구간은 <code>lodFade</code> PSO(키 비트 14)로 그립니다. VS 는 아래 23 비트로 행렬을 읽고 진행도를 <code>nointerpolation</code> 으로 PS 에 넘깁니다. PS 는 화면 픽셀의 Interleaved Gradient Noise 와 비교해 먼 메시는 잡음 &lt; f, 가까운 메시는 잡음 ≥ f 인 픽셀만 남깁니다. 그래서 두 메시가 픽셀을 겹치지 않게 나눠 가집니다.</li>
+<li><b>배치 나누기.</b> <code>DrawItems</code> 는 보이는 목록을 가까운 항목 · 먼 항목 · 경계의 가까운 항목 · 경계의 먼 항목 순으로 이어 붙이고, 같은 길이의 <code>m_visibleFade</code> 에 위 비트 값을 둡니다. <code>PrepareInstanceRuns(cmd, withFade)</code> 는 키가 같아도 크로스페이드 여부가 다르면 구간을 끊고, 크로스페이드 구간은 하나짜리여도 스트림으로 그립니다(<code>InstanceRun::fade</code>). 진행도를 넘길 곳이 스트림뿐이기 때문입니다.</li>
+<li><b>셰이더.</b> 크로스페이드 구간은 <code>lodFade</code> PSO(키 비트 14)로 그립니다. VS 는 아래 23 비트로 행렬을 읽고 진행도를 <code>nointerpolation</code> 으로 PS 에 넘깁니다. PS 는 진행도 f 를 화면 픽셀의 잡음 값(Interleaved Gradient Noise)과 비교해 먼 메시는 잡음 &lt; f, 가까운 메시는 잡음 ≥ f 인 픽셀만 남깁니다. 그래서 두 메시가 픽셀을 겹치지 않게 나눠 가집니다.</li>
 <li><b>배치에 못 드는 오브젝트.</b> 그 오브젝트의 가까운·먼 항목 중 하나라도 <code>instanceable</code> 이 아니거나 인스턴싱이 꺼져 있으면, 크로스페이드 없이 <code>farDistance</code> 에서 바로 바꿉니다. <code>--lod-fade=0</code>(에디터 <b>LOD fade</b> 체크박스)도 같습니다.</li>
 <li><b>깊이 전용 뷰는 그대로.</b> <code>DrawDepthView</code> 는 <code>PrepareInstanceRuns(cmd)</code> 를 부르고 <code>m_drawList</code> 의 가까운 메시만 그립니다. GPU 컬링으로 그리는 패스도 메시 LOD 를 쓰지 않습니다.</li>
 <li><b>통계.</b> 먼 메시로 그린 항목 수 <code>lodFarItems</code> 와 그중 크로스페이드 항목 수 <code>lodFadeItems</code>. 에디터 통계 줄 "lod far N items (M fading)", 자동 검증 로그 <code>lodFar=</code>·<code>lodFade=</code> 에 나옵니다.</li>
@@ -262,21 +275,30 @@ for (run : m_instanceRuns)
 <tr><td>32~47</td><td><code>F_ClearcoatNormal</code>(파랑) — 디퍼드 프레임에서도 포워드로 그리는 불투명</td><td>MainInstanced, ShadowInstanced</td></tr>
 <tr><td>48~63</td><td><code>D_Cutout</code>(초록, <code>alphaCutoff</code> 0.5)</td><td>GBufferInstanced, ShadowAlphaInstanced</td></tr>
 </table>
-<p>행 홀짝으로 메시가 둘(상자, 낮은 구)이라 재질 × 메시 = 기본 배치 여덟입니다. 그 사이에 강조·디졸브·블렌딩 오브젝트(빠져야 하는 것), 이웃한 미러 넷씩(미러 배치), Rotator 둘(움직이는 인스턴스)을 섞었습니다. <code>InstancingRain.json</code> 은 같은 격자에 비를 더해 비 차폐 맵도 배치로 그리게 한 변형입니다.</p>
+<p>행 홀짝으로 메시가 둘(상자, 낮은 구)이라 재질 × 메시 = 기본 배치 여덟입니다. 그 사이에 다음 오브젝트를 섞었습니다.</p>
+<ul>
+<li>강조·디졸브·블렌딩 오브젝트(배치에서 빠져야 하는 것)</li>
+<li>같은 행에서 이웃한 미러 오브젝트 넷씩 묶음(묶음 하나가 미러 배치 하나)</li>
+<li>Rotator 둘(움직이는 인스턴스)</li>
+</ul>
+<p><code>InstancingRain.json</code> 은 같은 격자에 비를 더해 비 차폐 맵도 배치로 그리게 한 변형입니다.</p>
 <h3>7-2. 같은 화면인가</h3>
 <table>
 <tr><th>확인</th><th>방법</th><th>결과</th></tr>
 <tr><td>켬·끔이 같은가</td><td><code>Instancing</code>·<code>InstancingRain</code> × D3D11·D3D12 × 디퍼드·포워드(<code>--deferred=0</code>), <code>--instancing=1</code> 과 <code>=0</code> 스크린샷의 씬 뷰 비교</td><td>여덟 쌍 모두 차이 0 px</td></tr>
-<tr><td>기존 씬이 그대로인가</td><td>Sponza·ManyLights64 × 두 백엔드를 2단계 기준 스크린샷과 비교. DeferredMaterials·Dissolve·Rain·OceanHorizon·HighlightHitFlash 켬·끔 비교</td><td>0 px. 단 Sponza 계열(Sponza·ManyLights64·Rain)은 씬 뷰의 한 픽셀이 실행마다 0 과 1 px 사이를 오감 — 같은 빌드를 되풀이해도, 인스턴싱을 꺼도 그래서 코드와 무관한 흔들림. 이 씬들에는 배치가 생기지 않음(같은 메시가 반복되지 않음)</td></tr>
+<tr><td>기존 씬이 그대로인가</td><td>Sponza·ManyLights64 × 두 백엔드를 2단계 기준 스크린샷과 비교.<br>DeferredMaterials·Dissolve·Rain·OceanHorizon·HighlightHitFlash 켬·끔 비교</td><td>0 px.<br>단 Sponza 계열(Sponza·ManyLights64·Rain)은 씬 뷰의 한 픽셀이 실행마다 0 과 1 px 사이를 오감(같은 빌드를 되풀이해도, 인스턴싱을 꺼도 마찬가지라 코드와 무관한 흔들림).<br>이 씬들에는 같은 메시가 반복되지 않아 배치가 생기지 않음</td></tr>
 <tr><td>두 백엔드가 같은가</td><td>D3D11 과 D3D12 의 <code>Instancing</code> 스크린샷 비교</td><td>1 px (값 차이 1)</td></tr>
-<tr><td>네 인스턴스 패스를 다 지나는가</td><td>자동 검증 로그</td><td>카메라 뷰 배치 10 개(디퍼드에서 G-buffer 호출 11, 포워드 불투명 호출 5 — 미러 배치 포함. 포워드 경로에서는 전부 <code>Pass_MainInstanced</code>), 깊이 뷰 배치 39 개(캐스케이드 넷), 비 변형은 깊이 뷰 배치 50 개</td></tr>
+<tr><td>네 인스턴스 패스를 다 지나는가</td><td>자동 검증 로그</td><td>카메라 뷰 배치 10 개(디퍼드: G-buffer 호출 11, 포워드 불투명 호출 5, 미러 배치 포함 / 포워드 경로: 전부 <code>Pass_MainInstanced</code>).<br>깊이 뷰 배치 39 개(캐스케이드 넷), 비 변형(<code>InstancingRain</code>)은 깊이 뷰 배치 50 개</td></tr>
 <tr><td>GPU 검증</td><td>D3D12 <code>--gpu-validation=1</code>, <code>Instancing</code>·<code>InstancingRain</code></td><td>새 경고 없음 (기존 <code>Live ID3D12Device</code> 한 줄만)</td></tr>
 </table>
 <h3>7-3. 속도 버퍼</h3>
 <figure><img src="../images/2026-12-01-instancing-velocity.png" alt="검은 화면에 작은 물체 두 개만 색이 있는 속도 디버그 뷰" style="max-width:560px"><figcaption><code>--play=1 --debug-view=16</code>(속도). 색이 있는 것은 Rotator 를 단 두 오브젝트뿐이고, 둘 다 배치 안에 있습니다(G-buffer 줄무늬 하나, 포워드 줄무늬 하나).</figcaption></figure>
-<p>속도는 켬·끔 스크린샷을 픽셀로 비교할 수 없었습니다. <code>--play</code> 는 실제 프레임 시간으로 돌아서, 같은 설정을 두 번 찍어도 회전 각이 달라 약 600 px 이 다릅니다. 대신 네 장(두 백엔드 × 켬·끔)에서 속도가 0 이 아닌 영역을 세었습니다. 네 장 모두 정확히 두 덩어리이고 자리도 같았습니다. 나머지 4,000 여 인스턴스는 속도가 0 입니다. 그러니 t21 의 <code>prevWorld</code> 는 정지한 인스턴스에서 <code>world</code> 와 같고, 움직이는 인스턴스에서는 다릅니다. 회전 각에 따른 속도 크기가 맞는지는 눈으로만 봤습니다.</p>
+<p>속도는 켬·끔 스크린샷을 픽셀로 비교할 수 없었습니다. <code>--play</code> 는 실제 프레임 시간으로 돌아서, 같은 설정을 두 번 찍어도 회전 각이 달라 약 600 px 이 다릅니다.</p>
+<p>대신 네 장(두 백엔드 × 켬·끔)에서 속도가 0 이 아닌 영역을 세었습니다. 네 장 모두 정확히 두 덩어리이고 자리도 같았으며, 나머지 4,000 여 인스턴스는 속도가 0 입니다.</p>
+<p>그러니 t21 의 <code>prevWorld</code> 는 정지한 인스턴스에서 <code>world</code> 와 같고, 움직이는 인스턴스에서는 다릅니다. 회전 각에 따른 속도 크기가 맞는지는 눈으로만 봤습니다.</p>
 <h3>7-4. 측정</h3>
-<p><code>Instancing.json</code>, Debug 빌드, 120 프레임 실행 중 마지막 60 프레임 평균(<code>--avg-frames=60</code>), 단위 ms. 6-2 의 정렬 수정 뒤(카메라 뷰 배치 10 개, 드로우 20)에 같은 실행을 두 번 하고 평균을 냈습니다. 두 번의 차이는 인스턴싱을 끈 쪽에서 1% 안쪽, 켠 쪽에서 <code>Renderer::Render</code> 3~4%, 1 ms 이하인 <code>MainPass</code> 는 최대 9%(D3D12 0.64 / 0.59)였습니다. 다른 프로그램의 CPU 점유가 높으면(한 번은 67%) 모든 구간이 약 3 배로 나오므로, 기기가 조용할 때(약 20%) 잰 값만 넣었습니다. <a href="gpu-culling-study.html#measure">GPU 컬링 문서의 측정</a>도 같은 때 잰 것입니다.</p>
+<p><code>Instancing.json</code>, Debug 빌드, 120 프레임 실행 중 마지막 60 프레임 평균(<code>--avg-frames=60</code>), 단위 ms. 6-2 의 정렬 수정 뒤(카메라 뷰 배치 10 개, 드로우 20) 같은 실행을 두 번 하고 평균을 냈습니다.</p>
+<p>두 번의 차이는 인스턴싱을 끈 쪽에서 1% 안쪽이었고, 켠 쪽에서는 <code>Renderer::Render</code> 가 3~4%, 1 ms 이하인 <code>MainPass</code> 는 최대 9%(D3D12 0.64 / 0.59)였습니다. 다른 프로그램의 CPU 점유가 높으면(한 번은 67%) 모든 구간이 약 3 배로 나오므로, 기기가 조용할 때(약 20%) 잰 값만 넣었습니다. <a href="gpu-culling-study.html#measure">GPU 컬링 문서의 측정</a>도 같은 때 잰 것입니다.</p>
 <table>
 <tr><th>구간</th><th>D3D11 끔</th><th>D3D11 켬</th><th>D3D12 끔</th><th>D3D12 켬</th></tr>
 <tr><td>드로우 호출 (카메라 뷰, <code>draws</code>)</td><td class="n">3,257</td><td class="n">20</td><td class="n">3,257</td><td class="n">20</td></tr>
@@ -287,7 +309,7 @@ for (run : m_instanceRuns)
 <tr><td>GPU <code>Frame</code> (D3D12)</td><td></td><td></td><td class="n">2.9</td><td class="n">1.8</td></tr>
 </table>
 <ul>
-<li><b>줄어든 것은 CPU 의 패스 기록 시간입니다.</b> 그림자 패스는 8~25 배, 메인 패스는 26~28 배 빨라졌습니다. D3D12 가 끈 쪽에서 특히 느린 것은 드로우마다 하는 <code>ApplyBindings</code>(루트 CBV 주소 다시 넣기)와 업로드 링 복사 몫으로 보입니다. 함수별로 나눠 재지는 않았습니다.</li>
+<li><b>줄어든 것은 CPU 의 패스 기록 시간입니다.</b> 그림자 패스는 8~25 배, 메인 패스는 26~28 배 빨라졌습니다. D3D12 에서 인스턴싱을 끈 쪽이 특히 느린 것은 드로우마다 하는 <code>ApplyBindings</code>(루트 CBV 주소 다시 넣기)와 업로드 링 복사 몫으로 보입니다. 함수별로 나눠 재지는 않았습니다.</li>
 <li><b>이제 <code>BuildDrawList</code> 가 제일 큽니다.</b> 오브젝트마다 행렬·경계 구를 계산하고 항목을 정렬하는 일은 인스턴싱과 상관없이 그대로입니다. 렌더 시간 16 ms 중 13 ms 가 여기입니다. 컬링까지 GPU 로 넘기는 4단계, 그리고 더 나아가 정적 오브젝트의 행렬을 매 프레임 다시 계산하지 않는 것이 다음 차례입니다.</li>
 <li><b>GPU 시간은 D3D12 값만 보세요.</b> D3D11 의 GPU 타임스탬프는 끈 쪽에서 약 26 ms 로 나옵니다. D3D11 은 즉시 컨텍스트라 드라이버가 명령을 받아 넘기는 동안 GPU 가 노는 시간도 두 타임스탬프 사이에 들어가는 것으로 보입니다(D3D12 의 같은 장면은 2.9 ms). D3D12 의 2.9 → 1.8 ms 는 드로우마다의 GPU 쪽 상태 바꾸기가 줄어든 몫이고, 정점·픽셀 일은 같습니다(1장).</li>
 </ul>
@@ -295,19 +317,21 @@ for (run : m_instanceRuns)
   --scene=Instancing.json --backend=d3d12 --exit-after=40 --instancing=1 --screenshot=on.png
 # 로그: 자동 검증: 렌더 통계 … draws=20 … instancedBatches=10 instancedItems=3247
 #       instancedDepthBatches=39 instancedDepthItems=11061 … gbuffer=11 forwardOpaque=5 …</code></pre>
-<div class="box warn"><b>구현 중 드러난 옛 버그.</b> D3D12 에서 인스턴싱을 끈 <code>Instancing.json</code> 을 닫을 때 두세 번에 한 번 프로세스가 예외 코드 0x87D(KERNELBASE)로 죽었습니다. 엔진 로그는 정상이고, 죽는 자리는 <code>Renderer::Shutdown</code> 뒤, 장치 해제 전이었습니다. <code>Engine::Shutdown</code> 은 <code>ShutdownImGui</code> 를 <code>ReleaseDevice</code>(여기서 <code>WaitForGpu</code>)보다 먼저 부르는데, <code>imgui_impl_dx12</code> 는 폰트 텍스처·프레임별 버퍼·PSO 를 그 자리에서 바로 Release 합니다. 드로우가 3천 개를 넘어 GPU 가 프레임 몇 개 뒤처진 상태에서는 GPU 가 아직 쓰는 객체를 지우게 됩니다. <code>D3D12Device::ShutdownImGui</code> 가 먼저 <code>WaitForGpu</code> 하게 고친 뒤 40 번 연속 정상 종료했습니다(고치기 전에는 2~9 번에 한 번 죽음). 디버거가 없어 콜 스택은 잡지 못했고, 원인은 죽는 자리와 고친 뒤의 결과에서 추론한 것입니다.</div>
+<div class="box warn"><p><b>구현 중 드러난 옛 버그.</b> D3D12 에서 인스턴싱을 끈 <code>Instancing.json</code> 을 닫을 때 두세 번에 한 번 프로세스가 예외 코드 0x87D(KERNELBASE)로 죽었습니다. 엔진 로그는 정상이고, 죽는 자리는 <code>Renderer::Shutdown</code> 뒤, 장치 해제 전이었습니다.</p>
+<p><code>Engine::Shutdown</code> 은 <code>WaitForGpu</code> 를 부르는 <code>ReleaseDevice</code> 보다 <code>ShutdownImGui</code> 를 먼저 부르는데, <code>imgui_impl_dx12</code> 는 폰트 텍스처·프레임별 버퍼·PSO 를 그 자리에서 바로 Release 합니다. 드로우가 3천 개를 넘어 GPU 가 프레임 몇 개 뒤처진 상태에서는 GPU 가 아직 쓰는 객체를 지우게 됩니다.</p>
+<p><code>D3D12Device::ShutdownImGui</code> 가 먼저 <code>WaitForGpu</code> 하게 고친 뒤 40 번 연속 정상 종료했습니다(고치기 전에는 2~9 번에 한 번 죽음). 디버거가 없어 콜 스택은 잡지 못했고, 원인은 죽는 자리와 고친 뒤의 결과에서 추론한 것입니다.</p></div>
 </section>
 
 <section id="limits">
 <h2>8. 한계와 함정</h2>
 <table>
 <tr><th>상황</th><th>무슨 일이 생기나</th><th>왜</th></tr>
-<tr><td>오브젝트가 아주 많을 때 (D3D12)</td><td>16,384 개를 넘으면 행렬 버퍼가 32,768 개(6 MB)로 커져 다른 업로드와 합쳐 링(프레임당 8 MB)이 빠듯해지고, 32,768 개를 넘으면 65,536 개(12 MB)라 혼자서도 넘음</td><td>D3D12 의 Dynamic 버퍼 <code>UpdateBuffer</code> 는 실제로 쓰는 크기가 아니라 <b>버퍼 크기 전체</b>를 링에서 받음(<code>AllocateUpload(desc.size)</code>). 넘으면 로그 "프레임 업로드 링이 가득 참". 큰 씬이면 Default 버퍼 + 복사, 또는 바뀐 오브젝트만 올리기가 필요</td></tr>
+<tr><td>오브젝트가 아주 많을 때 (D3D12)</td><td>16,384 개를 넘으면 행렬 버퍼가 32,768 개(6 MB)로 커져 다른 업로드와 합쳐 링(프레임당 8 MB)이 빠듯해짐.<br>32,768 개를 넘으면 65,536 개(12 MB)라 혼자서도 링 용량을 넘김</td><td>D3D12 의 Dynamic 버퍼 <code>UpdateBuffer</code> 는 실제로 쓰는 크기가 아니라 <b>버퍼 크기 전체</b>를 링에서 받음(<code>AllocateUpload(desc.size)</code>).<br>링 용량을 넘으면 로그 "프레임 업로드 링이 가득 참".<br>큰 씬이면 Default 버퍼 + 복사, 또는 바뀐 오브젝트만 올리기가 필요</td></tr>
 <tr><td>강조·디졸브를 건 오브젝트</td><td>배치에서 빠져 하나씩 그림</td><td>PS 가 읽는 b1 강조 칸이 오브젝트마다 다름. 이 값도 t21 원소에 넣으면 배치에 넣을 수 있음</td></tr>
 <tr><td>나중에 PS 가 b1 의 다른 칸을 읽게 되면</td><td>배치의 두 번째 인스턴스부터 첫 오브젝트 값으로 그려짐</td><td>배치는 b1 을 첫 오브젝트 것 하나만 올림. 오브젝트마다 다른 값은 <code>InstanceData</code> 로 옮겨야 함</td></tr>
 <tr><td>스킨·바다·블렌딩</td><td>배치 없음</td><td>6-1 표</td></tr>
 <tr><td>같은 메시라도 정렬 순서에서 떨어져 있으면</td><td>다른 배치</td><td>연속 구간만 묶음. 정렬 키가 PSO → 재질 → 메시라 실제로는 붙어 있음. 정렬 키를 바꾸면 배치가 쪼개질 수 있음</td></tr>
-<tr><td>통계를 예전 값과 비교할 때</td><td><code>draws</code> 가 크게 줄어 보임</td><td>호출 수를 셈. 그린 항목 수는 <code>instancedItems</code> 를 더해서 봐야 함</td></tr>
+<tr><td>통계를 예전 값과 비교할 때</td><td><code>draws</code> 가 크게 줄어 보임</td><td><code>draws</code> 는 배치 하나를 1 로 셈. 그린 항목 수는 <code>draws</code> 에서 <code>instancedBatches</code> 를 빼고 <code>instancedItems</code> 를 더한 값으로 봐야 함</td></tr>
 <tr><td>CPU 일의 나머지</td><td><code>BuildDrawList</code> 가 4,096 개에 약 13 ms (Debug)</td><td>오브젝트마다 행렬·구·정렬. 7-4</td></tr>
 </table>
 </section>
@@ -325,8 +349,8 @@ for (run : m_instanceRuns)
 </table>
 <h3>해 볼 만한 실험</h3>
 <ul>
-<li>강조 값(b1 의 <code>highlightTint</code>·<code>highlightFlash</code>·<code>highlightRim</code>, PS 가 읽음)을 <code>InstanceData</code> 로 옮겨, 강조된 오브젝트도 배치에 넣어 보기 — VS 가 읽어 PS 로 넘겨야 함(보간하지 않는 <code>nointerpolation</code> 출력).</li>
-<li>인스턴스 스트림 대신 <code>SV_InstanceID</code> + b1 의 오프셋 칸으로 바꿔 보기 — b1 이 256 B 를 넘는 순간 D3D12 업로드 조각이 어떻게 되는지(<code>ShaderConstants.h</code> 의 <code>static_assert</code>).</li>
+<li>PS 가 읽는 강조 값(b1 의 <code>highlightTint</code>·<code>highlightFlash</code>·<code>highlightRim</code>)을 <code>InstanceData</code> 로 옮겨 강조된 오브젝트도 배치에 넣어 보기.<br>VS 가 읽어 보간하지 않는 <code>nointerpolation</code> 출력으로 PS 에 넘겨야 함.</li>
+<li>인스턴스 스트림 대신 <code>SV_InstanceID</code> + b1 의 오프셋 칸으로 바꿔 보기.<br>b1 이 256 B 를 넘는 순간 D3D12 업로드 조각이 어떻게 되는지 확인(<code>ShaderConstants.h</code> 의 <code>static_assert</code>).</li>
 <li><code>Instancing.json</code> 의 격자를 128 × 128 로 키워 D3D12 업로드 링이 어디서 가득 차는지 확인하기 (8장 첫 줄).</li>
 </ul>
 <h3 id="refs">참고 문서</h3>

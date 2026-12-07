@@ -5,13 +5,13 @@
     0.36000001430511475
   ],
   "camera": {
-    "pitch": 0.9790252447128296,
+    "pitch": 0.13903024792671204,
     "position": [
-      -1.1563218832015991,
-      5.589395999908447,
-      -0.3489195704460144
+      1.455825924873352,
+      3.792358875274658,
+      -0.29641708731651306
     ],
-    "yaw": -1.1661593914031982
+    "yaw": -1.5186576843261719
   },
   "clearColor": [
     0.3499999940395355,
@@ -1925,7 +1925,18 @@
           "puddles": 0.5,
           "ripples": true,
           "seed": 1,
-          "splashes": false,
+          "splashBrightness": 2.0,
+          "splashDrops": 6,
+          "splashDropsMin": 8,
+          "splashFarDrops": 2,
+          "splashFlipbookSize": 0.054999999701976776,
+          "splashMode": 2,
+          "splashNearRadius": 5.0,
+          "splashScatter": 1.0,
+          "splashSize": 0.014999999664723873,
+          "splashSpeed": 1.0,
+          "splashTexture": "RainSplash/RainSplashFlipbook.png",
+          "splashes": true,
           "streakLength": 0.4000000059604645,
           "streakWidth": 0.004000000189989805,
           "type": "Rain",

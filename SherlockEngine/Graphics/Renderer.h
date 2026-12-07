@@ -16,6 +16,7 @@
 #include "Scene/Camera.h"   // 컬링 고정용 카메라 사본 (m_cullFreezeCamera)
 #include "Scene/Light.h"
 #include "Scene/Ocean.h"   // OceanWave (m_frameOcean)
+#include "Scene/Lightning.h"   // LightningParams (번개 상태가 값 복사본을 들고 있음)
 #include "Graphics/ShaderConstants.h"   // RainConstants (m_frameRain)
 #include "Scene/PostProcessSettings.h"
 #include "Scene/ShadowSettings.h"
@@ -100,6 +101,12 @@ struct RenderSettings
 	bool verifyDrawListCache = false;
 	// 검 궤적 (docs/plan/sword-trail-plan.html): TrailRenderer 컴포넌트의 궤적을 기록하고 그림. 끄면 기록도 그리기도 하지 않음 (이 기능 전과 같은 화면). --trails=1|0.
 	bool trails = true;
+	// 낙뢰 (docs/plan/lightning-plan.html): Lightning 컴포넌트의 번개 띠를 그림. 끄면 시간·그리기·번쩍임 모두 안 함 (이 기능 전과 같은 화면). --lightning=1|0.
+	bool lightning = true;
+	// 낙뢰 조명 번쩍임 (2단계): 임시 점광원과 IBL·앰비언트·하늘 배율. 끄면 띠만 그림. --lightning-flash=1|0.
+	bool lightningFlash = true;
+	// 측정용: 번개 띠를 TAA 앞(후처리 맨 앞)에 그림 — TAA 가 가늘고 밝은 선을 얼마나 지우는지 재는 비교용 (docs/plan/lightning-plan.html 4.5). --lightning-pre-taa=1.
+	bool lightningPreTaa = false;
 	// SSAO 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.ssao.enabled), 0 = 끔, 1 = 켬. --ssao= 실행 인자가 씀 (저장하지 않음).
 	int ssaoOverride = -1;
 	// 모션 블러 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.post.motionBlurEnabled), 0 = 끔, 1 = 켬. --motion-blur= (저장하지 않음).
@@ -194,11 +201,15 @@ public:
 		uint32_t particleCapacity = 0;   // 그 이미터들의 버퍼 원소 합 (용량. 그리는 쿼드는 간접 드로우라 생존 수만큼)
 		uint32_t trails = 0;            // 이번 프레임에 그린 궤적 수 (단면이 둘 이상인 TrailRenderer)
 		uint32_t trailSections = 0;     // 그 궤적들의 단면 합 (보간한 뒤. 구간 = 단면 − 궤적 수)
+		uint32_t lightning = 0;         // 이번 프레임에 그린 번개 수 (곡선 값 > 0)
+		uint32_t lightningPoints = 0;   // 그 번개들의 점 합 (본줄기 + 가지)
+		uint32_t lightningLights = 0;   // 덧붙인 임시 점광원 수 (2단계)
+		float lightningFlash = 0.0f;    // 전역 번쩍임 값 f (2단계, 0 = 없음)
 		uint32_t particlesSpawned = 0;   // 이번 프레임에 생성을 요청한 수 (spawnCount 합. 사망 목록이 모자라면 실제로는 덜 태어남)
 		// ---- 비 (docs/plan/rain-plan.html) ----
 		bool rainActive = false;            // 이번 프레임에 Rain 이 있음
 		uint32_t rainDrops = 0;             // 그린 빗방울 수 (뷰 하나 기준. 차폐 판정으로 접힌 것 포함)
-		uint32_t rainSplashes = 0;          // 그린 튐 칸 수 (뷰 하나 기준, 빗방울이 안 떨어진 칸 포함)
+		uint32_t rainSplashes = 0;          // 그린 튐 물방울 쿼드 수 (뷰 하나 기준, 빗방울이 안 떨어진 칸·거리로 끊긴 물방울 포함)
 		uint32_t rainOcclusionDraws = 0;    // 차폐 맵 패스 드로우 수
 		uint32_t rainOcclusionCulled = 0;   // 차폐 맵 상자 밖이라 건너뛴 드로우 수
 		float rainWetness = 0.0f;           // b0 에 올린 젖음 (보간된 값)
@@ -573,6 +584,8 @@ private:
 		Shader_GBufferLodFadePS,
 		Shader_TrailVS,                  // 검 궤적 (docs/plan/sword-trail-plan.html, Shaders/Trail.hlsli)
 		Shader_TrailPS,
+		Shader_LightningVS,              // 낙뢰 (docs/plan/lightning-plan.html, Shaders/Lightning.hlsli)
+		Shader_LightningPS,
 		Shader_Count
 	};
 	enum LayoutId : uint32_t
@@ -643,6 +656,7 @@ private:
 		Pass_MainLodFade,             // 메시 LOD 크로스페이드: BasicLodFadeVS + BasicLodFadePS (인스턴스 변형과 같은 셋·정점 레이아웃)
 		Pass_GBufferLodFade,          // BasicLodFadeVS + GBufferLodFadePS
 		Pass_Trail,                   // TrailVS + TrailPS { 프레임, 궤적, 파티클 깊이 } — 파티클과 같은 상태 (컬링 없음, 깊이 테스트만, 프리멀티플라이드)
+		Pass_Lightning,               // LightningVS + LightningPS { 프레임, 번개 (Layout_Trail), 파티클 깊이 } — 후처리 단계, 깊이 없음, 프리멀티플라이드 (알파 0 → 가산)
 		Pass_Count
 	};
 	// 셋 인덱스 = 그 패스의 PipelineStateDesc::bindingLayouts 인덱스 (CommandList::SetResourceSet 의 첫 인자).
@@ -871,6 +885,19 @@ private:
 	void ClearTrailHistory();   // 기록만 비움 (GPU 버퍼는 둠). 씬 불러오기·재생 시작/정지·카메라 컷 (ResetTemporalHistory)
 	void DestroyTrails();
 
+	// ---- 낙뢰 (RendererLightning.cpp, docs/plan/lightning-plan.html) ----
+	// 프레임 앞에서 ComputeEffectDt 로 효과 dt 를 구하고, AdvanceLightning 이 번개 시간·낙뢰 시작·모양·곡선과 임시 점광원·전역 번쩍임을
+	// 정함 (조명·b0 을 올리기 전). BuildDrawList 가 CollectLightning 으로 모으고 (상태를 바꾸지 않음), 업로드 구간에서 UpdateLightning 이
+	// 목록을 맞추고 버퍼를 올림. ApplyHdrEffects 의 블러 뒤·블룸 앞에서 DrawLightning.
+	void ComputeEffectDt(float totalTime);
+	void AdvanceLightning(const Camera& camera);
+	void CollectLightning(const GameObject& object, const DirectX::XMMATRIX& world);
+	void UpdateLightning();
+	void DrawLightning(RHI::CommandList& cmd, const ViewTarget& view);
+	PipelineHandle GetLightningPipeline();
+	void ClearLightningHistory();   // 진행 중 낙뢰를 끊고 첫 낙뢰 대기를 다시 시작 (ResetTemporalHistory)
+	void DestroyLightning();
+
 	// ---- Gerstner 바다 (RendererOcean.cpp, docs/plan/ocean-gerstner-plan.html) ----
 	// BuildDrawList 가 오브젝트마다 CollectOcean 을 불러 첫 번째 바다의 파도를 이번 프레임 것으로 모음 (참 = 이 오브젝트가 바다).
 	// 그 뒤 UploadOceanConstants 가 b9 에 위상을 올림 — 바다가 없어도 프레임마다 한 번 (파도 0 개).
@@ -886,6 +913,9 @@ private:
 	void RenderRainOcclusionPass(RHI::CommandList& cmd);
 	void DrawRain(RHI::CommandList& cmd, const ViewTarget& view);
 	PipelineHandle GetRainPipeline(bool splash);
+	// 비 셋 { b8, t0 = 튐 플립북 (없으면 흰색), s0 }. UpdateRainSet: 꽂을 텍스처나 텍스처 캐시 세대가 바뀌었으면 다시 만듦.
+	ResourceSetHandle CreateRainSet(TextureHandle splashTexture);
+	void UpdateRainSet(TextureHandle splashTexture);
 	void DestroyRainResources();
 
 	// ---- 선택 외곽선 (RendererOutline.cpp, docs/plan/rhi-features-plan.html 2단계) ----
@@ -1188,6 +1218,7 @@ private:
 	PipelineHandle m_debugLinePipeline;
 	PipelineHandle m_particlePipeline;
 	PipelineHandle m_trailPipeline;
+	PipelineHandle m_lightningPipeline;
 	BufferHandle m_particleCollisionCB;                     // Dynamic b9 (ParticleCollisionConstants). 뷰마다의 충돌 셋이 가리킴
 	BufferHandle m_particleSortViewCB[kMaxParticleViews];   // Dynamic b10, 뷰마다 (알파 이미터가 있는 프레임에 올림)
 	struct ParticleSortStep
@@ -1236,7 +1267,7 @@ private:
 	std::vector<FrameEmitter> m_frameEmitters;   // BuildDrawList 가 채움
 	std::vector<uint64_t> m_activeEmitterKeys;   // 이번 프레임에 시뮬레이션·그리기할 키 (UpdateParticleEmitters 가 채움)
 	float m_lastParticleTime = -1.0f;
-	float m_effectDt = 0.0f;   // 이번 프레임 효과 시간 (UpdateParticleEmitters 가 구함 — 파티클·궤적이 같이 씀)
+	float m_effectDt = 0.0f;   // 이번 프레임 효과 시간 (Render 앞의 ComputeEffectDt 가 구함 — 파티클·궤적·낙뢰가 같이 씀)
 
 	// 검 궤적. 키 = 오브젝트 ID × 16 + 그 오브젝트 안에서 몇 번째 TrailRenderer 인지 (이미터와 같은 규칙).
 	struct TrailSample   // 기록한 원본 단면 (보간 전)
@@ -1273,6 +1304,50 @@ private:
 	std::vector<uint64_t> m_activeTrailKeys;      // 이번 프레임에 그릴 궤적 (UpdateTrails 가 채움)
 	std::vector<TrailSection> m_trailScratch;     // 보간 결과 (궤적마다 다시 씀)
 	double m_trailTime = 0.0;                     // 궤적 시계 = 효과 시간 dt 의 합 (--particle-step 이면 결정적)
+	// 낙뢰. 키 = 오브젝트 ID × 16 + 그 오브젝트 안에서 몇 번째 Lightning 인지 (이미터·궤적과 같은 규칙).
+	struct LightningState
+	{
+		LightningParams params;               // 지난 UpdateLightning 이 복사한 값 (다음 프레임 앞 AdvanceLightning 이 씀 — 컴포넌트 포인터는 그때 무효일 수 있음)
+		DirectX::XMFLOAT3 target = {};        // 오브젝트 위치 (월드, 지난 프레임에 모은 위치)
+		DirectX::XMFLOAT3 strikeTarget = {};  // 이번 낙뢰의 실제 낙하 지점 (target + targetSpread 안 무작위 수평 오프셋, 낙뢰 시작 때 정함)
+		bool initialized = false;             // 첫 낙뢰 대기를 정했는가
+		int lastSerial = 0;                   // 지난번 본 strikeSerial
+		double nextStrike = 0.0;              // 자동 낙뢰 시각 (번개 시계)
+		uint32_t strikeIndex = 0;             // 지금까지 친 낙뢰 수 (모양·간격 난수의 번호)
+		bool active = false;                  // 낙뢰 진행 중
+		double strikeStart = 0.0;             // 이번 낙뢰 시작 시각
+		uint32_t strokeCount = 0;             // 이번 낙뢰의 뇌격 수
+		float strokeTimes[8] = {};            // 뇌격 시작 (낙뢰 시작 기준 초)
+		float strokePeaks[8] = {};            // 뇌격 세기
+		float duration = 0.0f;                // 잔광까지 끝나는 시각 (낙뢰 시작 기준 초)
+		std::vector<LightningPoint> points;   // 이번 낙뢰의 모양 (본줄기 + 가지)
+		uint32_t lightAnchors = 0;            // 점광원 위치로 쓸 본줄기 점 수 (points 앞쪽 = 본줄기)
+		uint32_t mainCount = 0;               // 본줄기 점 수
+		bool pointsDirty = false;             // 버퍼에 다시 올려야 함
+		float curve = 0.0f;                   // 이번 프레임 곡선 값
+		float reveal = 0.0f;                  // 이번 프레임 선도 진행도
+		float branchFade = 1.0f;              // 이번 프레임 가지 배율
+		BufferHandle pointBuffer;             // Dynamic 구조체 버퍼 (LightningPoint × capacity)
+		BufferHandle constants;               // Dynamic b8 (LightningConstants)
+		ResourceSetHandle set;                // Layout_Trail
+		uint32_t capacity = 0;
+		uint32_t uploadedCount = 0;           // 버퍼에 든 점 수
+		uint64_t lastSeenFrame = 0;
+	};
+	struct FrameLightning
+	{
+		uint64_t key = 0;
+		const Lightning* lightning = nullptr;   // 이번 프레임 동안만 유효 (씬이 소유)
+		DirectX::XMFLOAT3 target = {};          // 낙하 지점 (월드)
+	};
+	std::unordered_map<uint64_t, LightningState> m_lightning;
+	std::vector<FrameLightning> m_frameLightning;   // BuildDrawList 가 채움
+	std::vector<uint64_t> m_activeLightningKeys;    // 이번 프레임에 그릴 번개 (UpdateLightning 이 채움)
+	std::vector<GpuLight> m_lightningLights;        // AdvanceLightning 이 만든 임시 점광원 (BuildGpuLights 가 씬 조명 뒤에 덧붙임)
+	float m_lightningFlash = 0.0f;                  // 전역 번쩍임 값 f (AdvanceLightning, 0 = 없음)
+	float m_lightningFlashAmbient = 1.0f;           // IBL 세기·앰비언트 배율 (번쩍임이 없으면 1)
+	float m_lightningFlashSky = 0.0f;               // b0 outputParams.w = 하늘 배율 − 1 (번쩍임이 없으면 0)
+	double m_lightningTime = 0.0;                   // 번개 시계 = 효과 시간 dt 의 합
 	// 바다: 이번 프레임의 첫 번째 바다 (CollectOcean) 와 b9. 지난 위상은 time − dt 가 아니라 지난 프레임에 실제로 쓴 시간으로 만듦.
 	struct FrameOcean
 	{
@@ -1307,7 +1382,7 @@ private:
 	};
 	FrameRain m_frameRain;
 	BufferHandle m_rainCB;                 // b8 Dynamic (RainConstants). 비가 있는 프레임에 한 번
-	ResourceSetHandle m_rainSet;           // Layout_Rain { b8 }
+	ResourceSetHandle m_rainSet;           // Layout_Rain { b8, t0 튐 플립북, s0 }
 	// 선택 외곽선
 	std::vector<uint64_t> m_outlineIds;    // SetOutlineObjects (GameObject id)
 	std::vector<uint32_t> m_outlineItems;  // 이번 프레임 외곽선을 그릴 m_drawList 인덱스 (RenderOutlinePass 가 채움, 할당 재사용)
@@ -1326,6 +1401,9 @@ private:
 	uint64_t m_rainPrevObject = 0;         // 지난 프레임의 Rain 오브젝트 id. 다르면 (새로 생김·바뀜) 젖음을 바로 목표값으로
 	bool m_rainSnapWetness = true;         // 다음 프레임 젖음을 바로 목표값으로 (ResetTemporalHistory·처음)
 	bool m_rainExtraWarned = false;        // 두 번째 Rain 경고 (한 번만)
+	TextureHandle m_rainSetTexture;        // 비 셋 t0 에 지금 꽂힌 튐 플립북 (없으면 흰색). 바뀌거나 텍스처 캐시 세대가 바뀌면 셋을 다시 만듦
+	uint64_t m_rainSetGeneration = UINT64_MAX;
+	std::string m_rainFlipbookWarned;      // 읽지 못한 플립북 이름 (같은 이름은 경고 한 번)
 	BufferHandle m_debugLineVB;                       // 동적 정점 버퍼 (DebugDraw::kMaxVertices 개)
 	// 게임 UI (RendererUI.cpp)
 	const UIDrawList* m_uiDrawList = nullptr;

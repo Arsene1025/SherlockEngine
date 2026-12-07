@@ -220,6 +220,10 @@ void DebugUI::DrawRenderSettingsPanel(Renderer& renderer, RHI::Device& device)
 	ImGui::Checkbox("LOD fade", &settings.lodFade);   // 경계 구간에서 두 메시를 디더로 섞음 (끄면 farDistance 에서 바로 바꿈)
 	SameLineIfFits(CheckboxWidth("Trails"));
 	ImGui::Checkbox("Trails", &settings.trails);   // TrailRenderer 검 궤적 (끄면 기록·그리기 안 함 — 비교용)
+	SameLineIfFits(CheckboxWidth("Lightning"));
+	ImGui::Checkbox("Lightning", &settings.lightning);   // Lightning 낙뢰 (끄면 시간·그리기·번쩍임 안 함 — 비교용)
+	SameLineIfFits(CheckboxWidth("Lightning flash"));
+	ImGui::Checkbox("Lightning flash", &settings.lightningFlash);   // 낙뢰 임시 점광원·IBL·하늘 번쩍임 (끄면 띠만)
 	bool vsync = device.IsVSync();
 	if (ImGui::Checkbox("VSync", &vsync))
 	{

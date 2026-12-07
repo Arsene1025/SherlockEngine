@@ -42,15 +42,26 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <p>선형·sRGB·감마 — 왜 구분하는가, 우리 엔진에서 색 값이 어떤 공간을 거쳐 화면에 나가는가, 직접 확인하는 실험</p>
   <p>2026-11-25 · 렌더러 공부 순서 중 "색 파이프라인과 컴퓨트 기초" 묶음의 첫 문서입니다. 색공간 이야기는 지금까지 <a href="../overview/rendering-analysis.html#c12">rendering-analysis 12장</a>, <a href="../plan/texture-pipeline-record.html">텍스처 파이프라인 기록</a>, <a href="../plan/hdr-tonemapping-record.html">HDR 기록</a>에 흩어져 있었습니다. 이 문서는 원리부터 다시 설명하고, 2026-10-23 HDR 전환 뒤의 현재 코드에 맞춰 정리합니다. 기존 rendering-analysis와 기록 문서의 설명은 그대로 두었습니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 4장 텍스처 표와 6장 코드 지도의 내장 텍스처에 디졸브 노이즈(선형)를 더했습니다.</p>
-  <div class="box"><b>이 문서를 읽는 법.</b> 1~2장은 이론(왜 선형으로 계산하는가, sRGB 곡선), 3장은 한 프레임에서 색 값이 거치는 공간, 4장은 텍스처마다 어떤 공간으로 읽는가, 5장은 포맷과 뷰, 6장은 코드 지도, 7장은 실험, 8장은 함정, 9장은 공부할 개념과 참고 문서입니다. 주제마다 "무슨 문제를 푸는가 → 왜 이 방법인가 → 코드 어디인가 → 한계" 순서로 썼습니다.</div>
-  <div class="box warn"><b>숫자에 대해.</b> sRGB 변환 값은 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. 화면에서 측정한 값은 <span class="tag ok">확인함</span>으로 표시했습니다. 측정은 2026-09-23(HDR 전환 전)에 했기 때문에, 지금 같은 결과를 보려면 톤매핑을 끄고 노출 1에서 해야 합니다(7장 E1).</div>
+  <div class="box"><b>이 문서를 읽는 법.</b>
+    <ul>
+      <li>1~2장: 이론(왜 선형으로 계산하는가, sRGB 곡선)</li>
+      <li>3장: 한 프레임에서 색 값이 거치는 공간</li>
+      <li>4장: 텍스처마다 어떤 공간으로 읽는가</li>
+      <li>5장: 포맷과 뷰</li>
+      <li>6장: 코드 지도</li>
+      <li>7장: 실험</li>
+      <li>8장: 함정</li>
+      <li>9장: 공부할 개념과 참고 문서</li>
+    </ul>
+    주제마다 "무슨 문제를 푸는가 → 왜 이 방법인가 → 코드 어디인가 → 한계" 순서로 썼습니다.</div>
+  <div class="box warn"><b>숫자에 대해.</b> sRGB 변환 값은 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. 화면에서 측정한 값은 <span class="tag ok">확인함</span>으로 표시했습니다. 측정은 2026-09-23(HDR 전환 전)에 했기 때문에, 지금도 그때와 같은 결과를 보려면 톤매핑을 끄고 노출 1로 두고 측정해야 합니다(7장 E1).</div>
 </header>
 <nav><a href="#why">1. 왜 구분하나</a><a href="#curve">2. sRGB 곡선</a><a href="#flow">3. 한 프레임의 흐름</a><a href="#textures">4. 텍스처별 공간</a><a href="#formats">5. 포맷과 뷰</a><a href="#code">6. 우리 코드</a><a href="#lab">7. 실험</a><a href="#pitfalls">8. 함정</a><a href="#study">9. 공부할 개념·참고</a></nav>
 
 <section id="why">
 <h2>1. 왜 색공간을 구분하는가</h2>
 <h3>1-1. 저장된 숫자는 밝기에 비례하지 않는다</h3>
-<p>8비트 픽셀 값 0~255는 빛의 세기를 그대로 담지 않습니다. 사람 눈은 어두운 쪽의 차이에 훨씬 민감해서, 세기를 고르게 256단계로 나누면 어두운 쪽은 계단이 보이고 밝은 쪽은 눈으로 구분하지 못하는 단계가 남습니다. 그래서 이미지 파일과 모니터는 값을 <b>비선형으로 인코딩</b>합니다. 어두운 쪽에 단계를 더 주는 곡선이고, 그 표준이 sRGB입니다. 픽셀 값 128은 "밝기 50%"가 아니라 빛의 세기로 약 21.6%입니다.</p>
+<p>8비트 픽셀 값 0~255는 빛의 세기를 그대로 담지 않습니다. 사람 눈은 어두운 쪽의 차이에 훨씬 민감해서, 세기를 고르게 256단계로 나누면 어두운 쪽은 계단이 보이고 밝은 쪽은 눈으로 구분하지 못하는 단계가 남습니다. 그래서 이미지 파일과 모니터는 값을 <b>비선형으로 인코딩</b>합니다. 이 인코딩은 어두운 쪽에 단계를 더 주는 곡선을 쓰며, 그 표준이 sRGB입니다. 픽셀 값 128은 "밝기 50%"가 아니라 빛의 세기로 약 21.6%입니다.</p>
 <ul>
 <li><b>인코딩된 값(sRGB)</b>: 파일과 모니터가 쓰는 숫자. 사람 눈에 고르게 나뉩니다.</li>
 <li><b>선형 값</b>: 빛의 세기에 비례하는 숫자. 값이 두 배면 빛도 두 배입니다.</li>
@@ -108,11 +119,11 @@ encode (선형 l → sRGB):  l ≤ 0.0031308 이면 l × 12.92,   아니면 1.05
 <h3>2-1. 변환은 하드웨어가 한다</h3>
 <p>우리 셰이더에는 sRGB 변환 코드(<code>pow</code>)가 없습니다. 텍스처나 렌더 타깃 뷰의 포맷에 <code>_SRGB</code>가 붙어 있으면 GPU가 변환합니다.</p>
 <ul>
-<li><b>SRV(읽기)</b>: <code>R8G8B8A8_UNORM_SRGB</code> 텍스처를 샘플하면 텍셀마다 먼저 선형으로 풀고 나서 필터링(이중선형·밉 보간)합니다. 셰이더가 받는 값은 이미 선형입니다. 셰이더에서 <code>pow</code>로 풀면 필터링이 인코딩된 값끼리 섞인 뒤라 1-2의 오차가 남으므로, 하드웨어 변환이 더 정확합니다.</li>
+<li><b>SRV(읽기)</b>: <code>R8G8B8A8_UNORM_SRGB</code> 텍스처를 샘플하면 텍셀마다 먼저 선형으로 풀고 나서 필터링(이중선형·밉 보간)합니다. 셰이더가 받는 값은 이미 선형입니다. 셰이더에서 <code>pow</code>로 풀면 인코딩된 값끼리 필터링으로 섞인 뒤라 1-2에서 본 오차가 남으므로, 하드웨어 변환이 더 정확합니다.</li>
 <li><b>RTV(쓰기)</b>: <code>_SRGB</code> 뷰에 쓰면 셰이더 출력(선형)을 인코딩해 저장합니다. 블렌딩이 켜져 있으면 저장된 값을 풀어서 선형에서 섞고 다시 인코딩합니다.</li>
 <li><b>알파는 변환하지 않습니다.</b> 알파는 색이 아니라 비율이기 때문입니다. G-buffer GB0의 AO와 GB2의 거칠기를 알파 채널에 넣어도 되는 이유입니다(4-4).</li>
 </ul>
-<p><code>_SRGB</code>는 바이트를 바꾸는 변환이 아니라 "이 바이트는 sRGB로 인코딩된 값이다"라는 <b>라벨</b>입니다. 같은 바이트를 UNORM으로 읽으면 인코딩된 숫자가 그대로 나오고, UNORM_SRGB로 읽으면 풀린 선형 값이 나옵니다. 5-2의 TYPELESS 방법이 이 성질을 이용합니다.</p>
+<p><code>_SRGB</code> 포맷 지정은 저장된 바이트를 바꾸는 변환이 아니라, "이 바이트는 sRGB로 인코딩된 값이다"라는 <b>라벨</b>입니다. 같은 바이트를 UNORM으로 읽으면 인코딩된 숫자가 그대로 나오고, UNORM_SRGB로 읽으면 풀린 선형 값이 나옵니다. 5-2의 TYPELESS 방법이 이 성질을 이용합니다.</p>
 </section>
 
 <section id="flow">
@@ -167,23 +178,24 @@ encode (선형 l → sRGB):  l ≤ 0.0031308 이면 l × 12.92,   아니면 1.05
 <p>디퍼드 경로는 3단계 전에 G-buffer를 거칩니다. albedo와 F0는 G-buffer에 sRGB로 저장되고, 라이팅 패스가 읽을 때 다시 선형으로 풀립니다(4-4).</p>
 
 <h3>3-1. 인코딩 자리가 톤 패스 하나뿐인 이유</h3>
-<p>FP16 포맷에는 <code>_SRGB</code> 변형이 없습니다. 하드웨어 sRGB 변환은 8비트 UNORM 계열(과 BC 계열)에만 있으므로, 씬을 FP16에 그리는 한 인코딩은 8비트로 내리는 마지막 패스, 즉 톤 패스에서만 할 수 있습니다. 또 인코딩은 0~1 범위를 전제로 하므로 1을 넘는 HDR 값을 노출·ACES로 0~1에 접은 다음이어야 합니다. 그래서 톤매핑과 인코딩이 같은 패스에 붙어 있습니다.</p>
-<p>HDR 전환(2026-10-23) 전에는 메인 PS가 끝에서 노출·톤매핑까지 마치고 8비트 sRGB RTV에 바로 썼습니다. 그래서 톤매핑을 끈 씬에서는 조명 합이 1을 넘으면 기록하는 순간 잘려서 흰색으로 날아갔고, 후처리도 0~1로 잘린 값만 받을 수 있었습니다. 지금은 FP16에 그대로 남아 있다가 톤 패스에서 접힙니다. 톤매핑 자체는 다음 문서(HDR·톤매핑)에서 다룹니다.</p>
+<p>FP16 포맷에는 <code>_SRGB</code> 변형이 없습니다. 하드웨어 sRGB 변환은 8비트 UNORM 계열과 BC 계열에만 있으므로, 씬을 FP16에 그리는 한 인코딩은 8비트로 내리는 마지막 패스, 즉 톤 패스에서만 할 수 있습니다. 또 인코딩은 0~1 범위를 전제로 하므로 1을 넘는 HDR 값을 노출·ACES로 0~1 범위로 줄인 다음이어야 합니다. 그래서 톤매핑과 인코딩이 같은 패스에 붙어 있습니다.</p>
+<p>HDR 전환(2026-10-23) 전에는 메인 PS가 마지막에 노출·톤매핑까지 마치고 8비트 sRGB RTV에 바로 썼습니다. 그래서 톤매핑을 끈 씬에서는 조명 합이 1을 넘으면 기록하는 순간 잘려서 흰색으로 날아갔고, 후처리도 0~1로 잘린 값만 받을 수 있었습니다. 지금은 1을 넘는 값도 FP16에 그대로 남아 있다가 톤 패스에서 0~1 범위로 줄어듭니다. 톤매핑 자체는 다음 문서(HDR·톤매핑)에서 다룹니다.</p>
 
 <h3>3-2. sRGB 출력 끄기 (F5)</h3>
-<p><code>RenderSettings::srgbOutput</code>(기본 켬)을 끄면 톤 패스만 UNORM RTV로 씁니다. 인코딩이 빠지니 화면이 어둡고 대비가 강해집니다. 비교·검증용 스위치이고, 에디터 디버그 UI의 <code>sRGB output</code> 체크박스(<code>Editor/DebugUI.cpp</code>)나 F5로 바꿉니다. D3D12는 PSO의 RTV 포맷이 뷰 포맷과 같아야 해서(5-3) 톤 PSO를 두 개 둡니다(<code>m_tonemapPipelines[2]</code>, 인덱스 = <code>srgbOutput</code>). 씬 패스는 FP16이라 이 스위치와 상관없습니다.</p>
+<p><code>RenderSettings::srgbOutput</code>(기본 켬)을 끄면 톤 패스와, 그 뒤 같은 출력에 그리는 에디터 선택 외곽선 패스가 UNORM RTV로 씁니다. 인코딩이 빠지니 화면이 어둡고 대비가 강해집니다. 비교·검증용 스위치이며, 에디터 디버그 UI의 <code>sRGB output</code> 체크박스(<code>Editor/DebugUI.cpp</code>)나 F5로 바꿉니다.</p>
+<p>D3D12는 5-3에서 보듯 PSO의 RTV 포맷이 뷰 포맷과 같아야 하므로 톤 PSO를 두 개 둡니다(<code>m_tonemapPipelines[2]</code>, 인덱스 = <code>srgbOutput</code>). 씬 패스는 FP16이라 이 스위치와 상관없습니다.</p>
 </section>
 
 <section id="textures">
 <h2>4. 텍스처마다 어떤 공간으로 읽는가</h2>
-<p>규칙은 <b>사람이 보는 색이면 sRGB, 계산에 쓰는 숫자면 선형</b>입니다. 이미지 편집기는 색을 sRGB로 저장하지만, 노멀 맵이나 거칠기 맵의 값은 방향·비율 같은 숫자라서 처음부터 선형입니다. 숫자 텍스처를 sRGB로 풀면 값이 어두운 쪽으로 휘어서 노멀 방향이나 거칠기가 틀어집니다(7장 E5).</p>
+<p>규칙은 <b>사람이 보는 색이면 sRGB, 계산에 쓰는 숫자면 선형</b>입니다. 이미지 편집기는 색을 sRGB로 저장하지만, 노멀 맵이나 거칠기 맵의 값은 방향·비율 같은 숫자라서 처음부터 선형입니다. 데이터 텍스처를 sRGB로 풀면 값이 어두운 쪽으로 휘어서 노멀 방향이나 거칠기가 틀어집니다(7장 E5).</p>
 <table>
 <tr><th>텍스처</th><th>공간</th><th>이유·코드</th></tr>
 <tr><td>알베도(base color)</td><td>sRGB (재질의 <code>albedoSrgb</code>, 기본 true)</td><td>색. glTF 규격도 sRGB로 정의하고 <code>GltfImporter.cpp</code> 가 true로 넣음</td></tr>
 <tr><td>발광(emissive)</td><td>sRGB</td><td>색</td></tr>
 <tr><td>반사 색(specularColor, KHR_materials_specular)</td><td>sRGB</td><td>색</td></tr>
 <tr><td>노멀, 코팅 노멀</td><td>선형</td><td>방향 벡터</td></tr>
-<tr><td>금속성·거칠기, AO, specular(A 채널), 클리어코트 세기·거칠기, 투과, 디졸브 노이즈</td><td>선형</td><td>비율. 디졸브 노이즈(<code>Material::dissolveNoiseTexture</code>, 비면 <code>builtin:noise</code>)는 진행도와 비교하는 문턱값 (<a href="object-highlight-dissolve-study.html">강조·디졸브 학습</a>)</td></tr>
+<tr><td>금속성·거칠기, AO, specular(A 채널), 클리어코트 세기·거칠기, 투과, 디졸브 노이즈</td><td>선형</td><td>비율.<br>디졸브 노이즈(<code>Material::dissolveNoiseTexture</code>, 비면 <code>builtin:noise</code>)는 진행도와 비교하는 문턱값 (<a href="object-highlight-dissolve-study.html">강조·디졸브 학습</a>)</td></tr>
 <tr><td>8비트 큐브맵(스카이박스)</td><td>sRGB</td><td>색. <code>TextureCache::LoadCube</code> 가 <code>LoadCubeFromFile(path, true, true, …)</code> 로 읽음 (<a href="../overview/rendering-analysis.html#c12-14">rendering-analysis 12.14</a>)</td></tr>
 <tr><td>float DDS, BC6H (HDR 환경맵)</td><td>선형, <code>R16G16B16A16_FLOAT</code></td><td>부동소수점 데이터는 이미 선형. 라벨을 붙이지 않음</td></tr>
 <tr><td>BRDF LUT</td><td>선형</td><td>데이터. <code>Renderer.cpp</code> 의 환경 바인딩이 <code>Load2D(environment.brdfLut, false, …)</code></td></tr>
@@ -193,19 +205,24 @@ encode (선형 l → sRGB):  l ≤ 0.0031308 이면 l × 12.92,   아니면 1.05
 <p>재질 칸별 결정은 모두 <code>Renderer::GetOrCreateGpuMaterial</code>의 <code>Load2D(이름, srgb, scene)</code> 호출에 모여 있습니다. 정점 색, <code>Material::baseColor</code>, 조명 색, <code>Scene::clearColor</code> 같은 숫자 입력은 변환 없이 선형으로 씁니다. glTF 규격도 <code>baseColorFactor</code>를 선형 계수로 정의합니다.</p>
 
 <h3>4-1. 로더는 바이트를 바꾸지 않고 라벨만 붙인다</h3>
-<p><code>TextureLoader.cpp</code> 의 <code>FinishImage</code>는 파일에 든 바이트(sRGB로 인코딩된 값)를 그대로 두고, 포맷 라벨만 <code>R8G8B8A8_UNORM_SRGB</code>나 <code>R8G8B8A8_UNORM</code>으로 붙입니다. WIC로 읽을 때도 <code>WIC_FLAGS_IGNORE_SRGB</code>를 줘서 파일의 색공간 메타데이터가 포맷을 바꾸지 못하게 하고, 라벨은 재질 쪽에서 정합니다.</p>
-<div class="box warn"><b>처음 구현 때 밟은 함정.</b> DirectXTex의 <code>Convert</code>로 UNORM → UNORM_SRGB를 하면 "선형 값을 sRGB로 인코딩"하는 변환이 일어납니다. 그 결과 128 회색이 188이 되었고 화면에서도 188로 읽혔습니다. 회색 128 검증(7장 E1)이 없었다면 "조금 밝다" 정도로 지나갔을 오류입니다. 그래서 이미 <code>_SRGB</code>인 DDS는 먼저 <code>OverrideFormat(MakeLinear(...))</code>로 라벨을 떼고, 포맷 변환은 UNORM끼리만 합니다.</div>
+<p><code>TextureLoader.cpp</code> 의 <code>FinishImage</code>는 파일에 든 바이트(색 텍스처라면 sRGB로 인코딩된 값)를 그대로 두고, 포맷 라벨만 <code>R8G8B8A8_UNORM_SRGB</code>나 <code>R8G8B8A8_UNORM</code>으로 붙입니다. WIC로 읽을 때도 <code>WIC_FLAGS_IGNORE_SRGB</code>를 줘서 파일의 색공간 메타데이터가 포맷을 바꾸지 못하게 하고, 라벨은 재질 쪽에서 정합니다.</p>
+<div class="box warn"><b>처음 구현 때 밟은 함정.</b> DirectXTex의 <code>Convert</code>로 UNORM → UNORM_SRGB를 하면 "선형 값을 sRGB로 인코딩"하는 변환이 일어납니다. 그 결과 128 회색이 188이 되었고 화면 픽셀도 188로 나왔습니다. 회색 128 검증(7장 E1)이 없었다면 "조금 밝다" 정도로 지나갔을 오류입니다. 그래서 이미 <code>_SRGB</code>인 DDS는 먼저 <code>OverrideFormat(MakeLinear(...))</code>로 라벨을 떼고, 포맷 변환은 UNORM끼리만 합니다.</div>
 <p>색인지 데이터인지는 이미지가 아니라 재질이 압니다. 같은 이미지가 한 재질에서는 색, 다른 재질에서는 데이터일 수 있습니다. 그래서 해석은 재질과 텍스처가 만나는 <code>Renderer::GetOrCreateGpuMaterial</code>에서 정하고, <code>TextureCache</code>는 색공간별로 캐시를 따로 둡니다(<code>m_2d[srgb ? 1 : 0]</code>).</p>
 
 <h3>4-2. 밉맵은 선형에서 평균 낸다</h3>
 <p>밉맵은 텍셀 넷을 하나로 평균 냅니다. 평균은 빛의 세기를 섞는 계산이라 선형에서 해야 합니다. sRGB 텍스처는 <code>GenerateMipMaps</code>에 <code>TEX_FILTER_SRGB</code>(= <code>SRGB_IN | SRGB_OUT</code>)를 줘서 풀고, 평균 내고, 다시 인코딩합니다. 1-2 표의 체커 예처럼 인코딩 값으로 평균 내면 멀리 있는 바닥이 어두워집니다. 밉을 CPU에서 만드는 이유는 D3D12에 D3D11의 <code>GenerateMips</code> 같은 기능이 없기 때문입니다.</p>
 
 <h3>4-3. BC7 변환본도 색공간별로 만든다</h3>
-<p>임포트 파이프라인(<code>TextureImporter.cpp</code> 의 <code>Build</code>)은 sRGB 텍스처를 <code>BC7_UNORM_SRGB</code>로, 데이터 텍스처를 <code>BC7_UNORM</code>으로 압축합니다. 다만 로더(4-1)와 길이 다릅니다. 로더는 WIC 메타데이터를 무시하고 라벨만 붙이지만, 임포트는 sRGB 텍스처를 <code>WIC_FLAGS_DEFAULT_SRGB</code>로 읽고 작업 포맷을 <code>R8G8B8A8_UNORM_SRGB</code>로 둡니다. 그리고 포맷 변환(<code>Convert</code>)·밉 생성에 <code>TEX_FILTER_SRGB</code>를, 압축(<code>Compress</code>)에 <code>TEX_COMPRESS_SRGB_IN</code>을 줘서 DirectXTex가 처음부터 끝까지 바이트를 sRGB로 인코딩된 값으로 다루게 합니다. 데이터 텍스처는 같은 자리에 <code>WIC_FLAGS_IGNORE_SRGB</code>·<code>TEX_FILTER_DEFAULT</code>가 들어갑니다. 캐시 키에 sRGB 여부가 들어가므로 같은 원본을 색과 데이터로 둘 다 쓰면 변환본이 두 개 생깁니다. 게임 빌드(<code>GameBuilder.cpp</code> 의 <code>kTextureSlots</code>)는 재질 칸별 색공간을 <code>GetOrCreateGpuMaterial</code>과 똑같이 맞춰야 합니다.</p>
+<p>임포트 파이프라인(<code>TextureImporter.cpp</code> 의 <code>Build</code>)은 sRGB 텍스처를 <code>BC7_UNORM_SRGB</code>로, 데이터 텍스처를 <code>BC7_UNORM</code>으로 압축합니다. 다만 로더(4-1)와 처리 방식이 다릅니다. 로더는 WIC 메타데이터를 무시하고 라벨만 붙이지만, 임포트는 다음처럼 다룹니다.</p>
+<ul>
+<li><b>sRGB 텍스처</b>: <code>WIC_FLAGS_DEFAULT_SRGB</code>로 읽고 작업 포맷을 <code>R8G8B8A8_UNORM_SRGB</code>로 둡니다. 포맷 변환(<code>Convert</code>)·밉 생성에는 <code>TEX_FILTER_SRGB</code>를, 압축(<code>Compress</code>)에는 <code>TEX_COMPRESS_SRGB_IN</code>을 줘서 DirectXTex가 처음부터 끝까지 바이트를 sRGB로 인코딩된 값으로 다루게 합니다.</li>
+<li><b>데이터 텍스처</b>: 같은 자리에 <code>WIC_FLAGS_IGNORE_SRGB</code>·<code>TEX_FILTER_DEFAULT</code>가 들어갑니다.</li>
+</ul>
+<p>캐시 키에 sRGB 여부가 들어가므로 같은 원본을 색과 데이터로 둘 다 쓰면 변환본이 두 개 생깁니다. 게임 빌드(<code>GameBuilder.cpp</code> 의 <code>kTextureSlots</code>)는 재질 칸별 색공간을 <code>GetOrCreateGpuMaterial</code>과 똑같이 맞춰야 합니다.</p>
 
 <h3>4-4. G-buffer의 색 채널은 sRGB로 저장한다</h3>
-<p>디퍼드 G-buffer에서 GB0(albedo + AO)와 GB2(F0 + 거칠기)는 <code>R8G8B8A8_UNORM_SRGB</code>입니다(<code>Shaders/GBuffer.hlsli</code> 머리 주석, <code>RendererDeferred.cpp</code>). 선형 값을 8비트에 그대로 담으면 어두운 쪽 단계가 모자라 1-1의 계단 문제가 생깁니다. 예를 들어 비금속의 F0 0.04는 선형 8비트로는 10번째 단계라 한 단계가 값의 약 10%나 되지만, sRGB로는 56번째 단계라 훨씬 촘촘합니다. <span class="tag chk">계산값</span> 쓸 때 인코딩하고 읽을 때 푸는 일은 하드웨어가 합니다.</p>
-<p>GB3(금속성·F90·클리어코트·코팅 거칠기)는 비율 값이라 <code>R8G8B8A8_UNORM</code>입니다. RT와 SRV를 겸하는 UNORM 텍스처는 TYPELESS로 만들어지므로(5-2), G-buffer 패스는 <code>srgbView = false</code>로 UNORM RTV를 골라야 합니다. 켜면 금속성이 감마 인코딩된 채 저장됩니다.</p>
+<p>디퍼드 G-buffer에서 GB0(albedo + AO)와 GB2(F0 + 거칠기)는 <code>R8G8B8A8_UNORM_SRGB</code>입니다(<code>Shaders/GBuffer.hlsli</code> 상단 주석, <code>RendererDeferred.cpp</code>). 선형 값을 8비트에 그대로 담으면 어두운 쪽 단계가 모자라 1-1의 계단 문제가 생깁니다. 예를 들어 비금속의 F0 0.04는 선형 8비트로는 10번째 단계라 한 단계가 값의 약 10%나 되지만, sRGB로는 56번째 단계라 훨씬 촘촘합니다. <span class="tag chk">계산값</span> 쓸 때 인코딩하고 읽을 때 푸는 일은 하드웨어가 합니다.</p>
+<p>GB3(금속성·F90·클리어코트·코팅 거칠기)는 비율 값이라 <code>R8G8B8A8_UNORM</code>입니다. RT와 SRV를 겸하는 UNORM 텍스처는 TYPELESS로 만들어지므로(5-2), G-buffer 패스는 <code>srgbView = false</code>로 UNORM RTV를 골라야 합니다. srgbView를 켜면 금속성이 감마 인코딩된 채 저장됩니다.</p>
 </section>
 
 <section id="formats">
@@ -219,10 +236,10 @@ encode (선형 l → sRGB):  l ≤ 0.0031308 이면 l × 12.92,   아니면 1.05
 <li><b>그릴 때</b>: 선형 결과를 sRGB로 인코딩해야 하므로 sRGB RTV가 필요합니다.</li>
 <li><b>ImGui가 읽을 때</b>: 이미 인코딩된 바이트를 그대로 백버퍼(UNORM 뷰)로 옮겨야 하므로 UNORM SRV가 필요합니다. sRGB SRV로 읽으면 선형으로 풀리고, ImGui가 그 값을 UNORM 뷰에 쓰면 인코딩이 빠져서 어두워집니다.</li>
 </ul>
-<p>한 리소스에 포맷이 다른 뷰를 두려면 리소스를 <code>R8G8B8A8_TYPELESS</code>로 만들어야 합니다. 두 백엔드의 <code>CreateTexture</code>는 "RT + SRV 겸용 <code>R8G8B8A8_UNORM</code>" 요청을 보면 자동으로 TYPELESS로 만듭니다(<code>colorRtAndSrv</code>). 패스는 <code>RenderPassDesc</code> 색 첨부의 <code>srgbView</code>로 RTV를 고르고, 뷰는 처음 요청할 때 만듭니다.</p>
+<p>한 리소스에 포맷이 다른 뷰를 두려면 리소스를 <code>R8G8B8A8_TYPELESS</code>로 만들어야 합니다. D3D11·D3D12 두 백엔드의 <code>CreateTexture</code>는 "RT + SRV 겸용 <code>R8G8B8A8_UNORM</code>" 요청을 보면 자동으로 TYPELESS로 만듭니다(<code>colorRtAndSrv</code>). 패스는 <code>RenderPassDesc</code> 색 첨부의 <code>srgbView</code>로 RTV를 고르고, 해당 뷰는 처음 요청될 때 만듭니다.</p>
 
 <h3>5-3. D3D12 PSO의 RTV 포맷은 뷰 포맷과 같아야 한다</h3>
-<p>D3D12는 PSO를 만들 때 <code>RTVFormats</code>를 고정하고, 실제로 묶은 RTV의 <b>뷰 포맷</b>(리소스 포맷이 아님)과 다르면 오류를 냅니다. D3D11은 이 값을 보지 않아서 D3D11에서만 확인하면 숨어 있다가 D3D12에서 드러납니다. 지금 PSO들의 RTV 포맷은 이렇습니다.</p>
+<p>D3D12는 PSO를 만들 때 <code>RTVFormats</code>를 고정하고, 실제로 묶은 RTV의 <b>뷰 포맷</b>(리소스 포맷이 아님)과 다르면 오류를 냅니다. D3D11은 PSO의 RTV 포맷과 뷰 포맷이 같은지 검사하지 않으므로, 둘이 어긋나도 D3D11에서만 확인하면 오류가 숨어 있다가 D3D12에서 드러납니다. 지금 PSO들의 RTV 포맷은 이렇습니다.</p>
 <table>
 <tr><th>PSO</th><th><code>rtvFormats[0]</code></th></tr>
 <tr><td>메인(포워드), 스카이, 파티클, 디퍼드 라이팅, HDR 후처리</td><td><code>R16G16B16A16_FLOAT</code></td></tr>
@@ -237,13 +254,13 @@ encode (선형 l → sRGB):  l ≤ 0.0031308 이면 l × 12.92,   아니면 1.05
 <table>
 <tr><th>무엇</th><th>위치</th><th>하는 일</th></tr>
 <tr><td>재질 칸별 색공간</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::GetOrCreateGpuMaterial</code></td><td>텍스처 칸마다 <code>Load2D(이름, srgb)</code>. 4장 표의 근거</td></tr>
-<tr><td>색공간별 캐시</td><td><code>Graphics/TextureCache.cpp</code> 의 <code>TextureCache::Load2D</code></td><td><code>m_2d[srgb]</code> 두 맵. 내장 <code>builtin:gray128</code>(감마 검증)·체커·흰색·<code>builtin:noise</code>(디졸브, 선형)</td></tr>
+<tr><td>색공간별 캐시</td><td><code>Graphics/TextureCache.cpp</code> 의 <code>TextureCache::Load2D</code></td><td><code>m_2d[srgb]</code> 두 맵.<br>내장 텍스처: <code>builtin:gray128</code>(감마 검증)·체커·흰색·<code>builtin:noise</code>(디졸브, 선형)</td></tr>
 <tr><td>라벨 붙이기·밉</td><td><code>Graphics/TextureLoader.cpp</code> 의 <code>FinishImage</code></td><td>바이트 그대로, 라벨만. <code>TEX_FILTER_SRGB</code> 밉. HDR은 FP16, BC는 압축 그대로</td></tr>
 <tr><td>BC7 변환본</td><td><code>Graphics/TextureImporter.cpp</code> 의 <code>Build</code></td><td><code>BC7_UNORM(_SRGB)</code>, <code>TEX_COMPRESS_SRGB_IN</code></td></tr>
 <tr><td>glTF 색공간</td><td><code>Graphics/Import/GltfImporter.cpp</code></td><td><code>albedoSrgb = true</code>, 계수는 선형 그대로</td></tr>
 <tr><td>G-buffer 포맷</td><td><code>Graphics/RendererDeferred.cpp</code>, <code>Shaders/GBuffer.hlsli</code></td><td>GB0·GB2 <code>_SRGB</code>, GB1 FP16, GB3 UNORM(<code>srgbView = false</code>)</td></tr>
 <tr><td>톤 패스와 인코딩</td><td><code>Shaders/TonemapPixelShader.hlsl</code> 의 <code>PS_Tonemap</code>, <code>Graphics/Renderer.cpp</code> 의 <code>Renderer::GetTonemapPipeline</code>, <code>Graphics/RendererPost.cpp</code></td><td>노출·ACES 뒤 선형 출력, sRGB RTV가 인코딩. 디버그 뷰는 <code>saturate</code>만</td></tr>
-<tr><td>sRGB 출력 스위치</td><td><code>Graphics/Renderer.h</code> 의 <code>RenderSettings::srgbOutput</code>, <code>Editor/EditorApp.cpp</code>(F5), <code>Editor/DebugUI.cpp</code></td><td>톤 패스 RTV만 바꿈</td></tr>
+<tr><td>sRGB 출력 스위치</td><td><code>Graphics/Renderer.h</code> 의 <code>RenderSettings::srgbOutput</code>, <code>Editor/EditorApp.cpp</code>(F5), <code>Editor/DebugUI.cpp</code></td><td>톤 패스와 에디터 선택 외곽선 패스의 RTV를 바꿈</td></tr>
 <tr><td>TYPELESS 규칙</td><td><code>RHI/D3D11/D3D11Device.cpp</code>·<code>RHI/D3D12/D3D12Device.cpp</code> 의 <code>CreateTexture</code></td><td><code>colorRtAndSrv</code>면 TYPELESS. sRGB RTV + UNORM SRV</td></tr>
 <tr><td>스왑체인</td><td><code>D3D11Device::InitDirect3D</code>, <code>D3D12Device::InitSwapChain</code></td><td>flip 모델, <code>R8G8B8A8_UNORM</code></td></tr>
 <tr><td>UI 경로</td><td><code>Graphics/RendererTargets.cpp</code> 의 <code>Renderer::BeginUIPass</code>, <code>Graphics/RendererUI.cpp</code> 의 <code>Renderer::RenderCanvasPass</code></td><td>UNORM 뷰에 감마 공간으로 덧그림</td></tr>
@@ -256,7 +273,8 @@ encode (선형 l → sRGB):  l ≤ 0.0031308 이면 l × 12.92,   아니면 1.05
 <p>에디터에서 바로 해 볼 수 있는 것부터 적었습니다. 코드를 잠깐 바꾸는 실험(E5)은 확인한 뒤 되돌립니다.</p>
 
 <h3>E1. 회색 카드 128 <span class="tag ok">확인함 (2026-09-23)</span></h3>
-<p>데모 씬의 <code>GrayCard128</code>(텍스처 <code>builtin:gray128</code>, unlit)을 화면에서 찍어 픽셀 값을 읽습니다. 텍스처 128 → 선형 0.216으로 풀림 → sRGB RTV가 다시 128로 인코딩하는 왕복이 맞는지 보는 실험입니다. <b>지금 할 때 주의</b>: HDR 전환 뒤에는 unlit 픽셀도 톤 패스의 노출·ACES를 거칩니다. 환경 패널에서 톤매핑이 켜져 있으면 끄고 노출을 1로 둡니다.</p>
+<p>데모 씬의 <code>GrayCard128</code>(텍스처 <code>builtin:gray128</code>, unlit)을 화면에서 찍어 픽셀 값을 읽습니다. 텍스처 128이 선형 0.216으로 풀렸다가 sRGB RTV에서 다시 128로 인코딩되는 왕복이 맞는지 보는 실험입니다.</p>
+<p><b>지금 할 때 주의</b>: HDR 전환 뒤에는 unlit 픽셀도 톤 패스의 노출·ACES를 거칩니다. 환경 패널에서 톤매핑이 켜져 있으면 끄고 노출을 1로 둡니다.</p>
 <table>
 <tr><th>측정 지점</th><th>선형 값</th><th>sRGB 켬</th><th>sRGB 끔 (F5)</th></tr>
 <tr><td>회색 카드 (텍스처 128, unlit)</td><td>0.216</td><td>128</td><td>55</td></tr>
@@ -266,10 +284,10 @@ encode (선형 l → sRGB):  l ≤ 0.0031308 이면 l × 12.92,   아니면 1.05
 <p>예측과 측정이 여섯 값 모두 같았고, D3D11과 D3D12의 결과도 같았습니다. 비교 그림: <a href="../images/2026-09-23-phase5-srgb-compare.png">phase5-srgb-compare.png</a>, <a href="../images/2026-09-23-phase5-srgb-off.png">phase5-srgb-off.png</a>.</p>
 
 <h3>E2. sRGB 출력 끄기 <span class="tag chk">예상</span></h3>
-<p>F5로 <code>srgbOutput</code>을 끕니다. 인코딩이 빠지므로 2장 표의 "선형 → 8비트 그대로" 값이 나옵니다. 중간 톤이 크게 어두워지고(선형 0.5가 188 대신 128로 나옴), 검정과 흰색은 그대로입니다. 어두운 영역이 뭉개져 보이는 것이 1-1의 "어두운 쪽 단계 부족"입니다.</p>
+<p>F5로 <code>srgbOutput</code>을 끕니다. 인코딩이 빠지므로 2장 표의 55 행처럼 선형 값을 인코딩 없이 8비트로 쓴 값이 나옵니다. 중간 톤이 크게 어두워지고(선형 0.5가 188 대신 128로 나옴), 검정과 흰색은 그대로입니다. 어두운 영역이 뭉개져 보이는 것이 1-1에서 말한 어두운 쪽 단계 부족입니다.</p>
 
 <h3>E3. 노멀 디버그 뷰의 188 <span class="tag chk">계산값</span></h3>
-<p>디버그 뷰 2(노멀)에서 위를 향한 면(노멀 (0, 1, 0))은 <code>n × 0.5 + 0.5</code> = (0.5, 1, 0.5)를 출력합니다. 톤 패스는 디버그 뷰에서 <code>saturate</code>만 하고 sRGB RTV가 인코딩하므로, 화면 값은 (128, 255, 128)이 아니라 (188, 255, 188)입니다. 디버그 색을 픽셀 값으로 읽을 때는 이 인코딩을 되돌려 생각해야 합니다. rendering-analysis에도 같은 값이 적혀 있습니다.</p>
+<p>디버그 뷰 2(노멀)에서 노멀이 (0, 1, 0)인 위를 향한 면은 <code>n × 0.5 + 0.5</code> = (0.5, 1, 0.5)를 출력합니다. 톤 패스는 디버그 뷰에서 <code>saturate</code>만 하고 sRGB RTV가 인코딩하므로, 화면 값은 (128, 255, 128)이 아니라 (188, 255, 188)입니다. 디버그 색을 픽셀 값으로 읽을 때는 이 인코딩을 되돌려 생각해야 합니다. rendering-analysis에도 같은 값이 적혀 있습니다.</p>
 
 <h3>E4. 밉 평균 비교 <span class="tag ok">그림 있음 (2026-09-23)</span></h3>
 <p>체커 바닥을 비스듬히 멀리까지 보면 작은 밉이 쓰입니다. 선형 평균이면 먼 바닥이 회색 약 170으로 수렴하고, 인코딩 값으로 평균 내면 135 쪽으로 어두워집니다(1-2 표의 계산값). 비교 그림: <a href="../images/2026-09-23-phase5-mip-compare.png">phase5-mip-compare.png</a>.</p>
@@ -295,7 +313,7 @@ encode (선형 l → sRGB):  l ≤ 0.0031308 이면 l × 12.92,   아니면 1.05
 <tr><td>게임 UI의 반투명 경계 색이 씬 블렌딩과 다름</td><td>UI는 감마 공간에서 섞음</td><td>의도된 선택. 디자인 도구(포토샵·피그마)에서 고른 색과 반투명 겹침이 그대로 나오게 하고, ImGui와도 같은 방식 (<a href="../plan/ui-canvas-plan.html#d-table">UI 캔버스 계획 3.2</a>)</td></tr>
 <tr><td>스크린샷으로 HDR 값을 확인할 수 없음</td><td>백버퍼는 인코딩된 8비트</td><td>1을 넘는 값은 디버그 뷰나 톤매핑 끈 화면으로 간접 확인</td></tr>
 </table>
-<div class="box warn"><b>낡은 서술 주의.</b> <a href="../overview/rendering-analysis.html#c12">rendering-analysis</a>의 일부 문장은 HDR 전환(2026-10-23) 전 구조로 남아 있습니다. 예를 들어 4장의 <code>RenderMainPass</code> 설명과 6장 PSO 예시 코드는 메인 패스가 <code>srgbView = m_settings.srgbOutput</code>, <code>rtvFormats[0] = srgbOutput ? …_SRGB : …</code>로 그린다고 적혀 있습니다. 지금 코드는 이 문서 3장의 구조입니다.</div>
+<div class="box warn"><b>낡은 서술 주의.</b> <a href="../overview/rendering-analysis.html#c12">rendering-analysis</a>의 일부 문장은 HDR 전환(2026-10-23) 전 구조로 남아 있습니다. 예를 들어 4장의 <code>RenderMainPass</code> 설명과 6장 PSO 예시 코드에는 메인 패스가 <code>srgbView = m_settings.srgbOutput</code>, <code>rtvFormats[0] = srgbOutput ? …_SRGB : …</code>로 그린다고 적혀 있습니다. 지금 코드는 이 문서 3장의 구조입니다.</div>
 </section>
 
 <section id="study">
@@ -317,7 +335,14 @@ encode (선형 l → sRGB):  l ≤ 0.0031308 이면 l × 12.92,   아니면 1.05
 <li>GPU Gems 3, 24장 <a href="https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-24-importance-being-linear">The Importance of Being Linear</a> — 선형으로 계산해야 하는 이유와 밉·블렌딩 오차. 1-2와 4-2</li>
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/windows/win32/direct3ddxgi/converting-data-color-space">Converting data for the color space</a> — DXGI <code>_SRGB</code> 포맷의 변환 규칙. 2-1</li>
 <li>Real-Time Rendering 4판, 5.6절 Display Encoding — 전달 함수와 감마의 이론</li>
-<li>우리 문서: <a href="../overview/rendering-analysis.html#c12">rendering-analysis 12장</a>(텍스처와 색공간, 12.5 회색 128 검증, 12.7 로더 함정), <a href="../plan/texture-pipeline-record.html">텍스처 파이프라인 기록</a>(BC7), <a href="../plan/hdr-tonemapping-record.html">HDR 기록</a>(인코딩 자리 이동), <a href="../overview/glossary.html#graphics">용어집 3장</a>(sRGB, 감마 공간 블렌딩)</li>
+<li>우리 문서:
+  <ul>
+    <li><a href="../overview/rendering-analysis.html#c12">rendering-analysis 12장</a>(텍스처와 색공간, 12.5 회색 128 검증, 12.7 로더 함정)</li>
+    <li><a href="../plan/texture-pipeline-record.html">텍스처 파이프라인 기록</a>(BC7)</li>
+    <li><a href="../plan/hdr-tonemapping-record.html">HDR 기록</a>(인코딩 자리 이동)</li>
+    <li><a href="../overview/glossary.html#graphics">용어집 3장</a>(sRGB, 감마 공간 블렌딩)</li>
+  </ul>
+</li>
 </ul>
 </section>
 </main>
