@@ -1,7 +1,8 @@
 // 재질 셋(Material.hlsli)과 메시 보간값(Mesh.hlsli 의 VSOutput)에서 SurfaceData 를 만듦.
 // 포워드 BasicPS 와 G-buffer PS 가 같이 씀 — 두 경로가 재질을 똑같이 읽어야 디퍼드 화면이 포워드와 같아짐.
 //
-// 두 단계로 나뉨:
+// 세 단계로 나뉨:
+//   MaterialParallaxUV       패럴랙스로 민 UV. PS 가 맨 앞에서 input.uv 를 이 값으로 바꿈 → 아래 두 함수와 디졸브 노이즈가 모두 밀린 UV 를 읽음
 //   MaterialBaseColor        기본색·알파 (텍스처 × 정점 색 × baseColor). 알파 컷아웃과 unlit 판정이 이 값만 씀
 //   EvaluateMaterialSurface  나머지 PBR 입력과 노멀 (노말맵·뒷면 뒤집기·클리어코트 노멀), 오브젝트별 강조·디졸브 경계 빛 (b1)
 // 디졸브의 clip 은 PS 가 컷아웃 clip 바로 뒤에서 직접 부름 (DissolveClip) — 이 파일은 경계 빛만 발광에 더함.
@@ -12,6 +13,40 @@
 #include "Material.hlsli"
 #include "Shading.hlsli"
 #include "Dissolve.hlsli"
+
+// 패럴랙스 (offset limiting, Welsh 2004 — docs/plan/character-materials-plan.html 3.7). 높이 맵을 원래 UV 로 읽고, 탄젠트 공간 시선 방향의
+// xy 를 (높이 − 기준면) × 배율만큼 곱해 UV 에 더함. V_ts.z 로 나누지 않아 스치는 각도에서도 오프셋이 배율을 넘지 않음.
+// 탄젠트 프레임은 EvaluateMaterialSurface 와 같은 식 (B 가 +v 방향 — 노멀 맵과 같은 규칙). parallaxScale 이 0 이면 UV 를 그대로 돌려줌
+// (상수 분기라 이전과 비트 단위로 같음). 높이 표본은 분기 밖에서 항상 읽음 (그래디언트는 균일한 흐름에서만 안전).
+float2 MaterialParallaxUV(VSOutput input, bool isFrontFace)
+{
+    const float height = heightTexture.Sample(albedoSampler, input.uv).r;
+    const float faceSign = isFrontFace ? 1.0f : -1.0f;
+    const float3 N = faceSign * SafeNormalize(input.normal, float3(0.0f, 1.0f, 0.0f));
+    const float3 T = SafeNormalize(input.tangent.xyz - N * dot(N, input.tangent.xyz), float3(1.0f, 0.0f, 0.0f));
+    const float3 B = cross(N, T) * input.tangent.w;
+    const float3 V = SafeNormalize(cameraPosition - input.worldPosition, N);
+    const float2 viewTangent = float2(dot(V, T), dot(V, B));
+    const float2 offset = viewTangent * ((height - parallaxRefPlane) * parallaxScale);
+    return parallaxScale != 0.0f ? input.uv + offset : input.uv;
+}
+
+// 캐릭터 재질 G-buffer 칸 (GB4, GBuffer.hlsli): r = 셰이딩 모델 ÷ 255, g = 피부 SSS 세기 (피부가 아니면 0). 포워드 디버그 뷰 19 도 같은 값을 씀.
+float4 MaterialCharacterData(float2 uv)
+{
+    const bool skin = shadingModel == SHADING_MODEL_SKIN;
+    const float sss = saturate(subsurfaceTexture.Sample(albedoSampler, uv).r * subsurfaceStrength);
+    return float4(shadingModel / 255.0f, skin ? sss : 0.0f, 0.0f, 0.0f);
+}
+
+// Reoriented Normal Mapping (Barré-Brisebois·Hill 2012, "Blending in Detail"). 두 탄젠트 공간 노멀 (단위 벡터) 에서 디테일을 기본 노멀이
+// 가리키는 방향으로 돌려 얹음. base = (0,0,1) 이면 detail 그대로, detail = (0,0,1) 이면 base 그대로.
+float3 BlendNormalsRnm(float3 base, float3 detail)
+{
+    const float3 t = base + float3(0.0f, 0.0f, 1.0f);
+    const float3 u = detail * float3(-1.0f, -1.0f, 1.0f);
+    return t * dot(t, u) / t.z - u;
+}
 
 // 재질의 기본색 × 정점 색 × 텍스처. sRGB 텍스처는 샘플링할 때 하드웨어가 선형으로 변환해 주므로
 // 여기서부터 모든 색은 선형 공간임.
@@ -116,6 +151,12 @@ SurfaceData EvaluateMaterialSurface(VSOutput input, bool isFrontFace, float4 bas
     const float3 B = cross(s.geometricNormal, T) * input.tangent.w;
     float3 tangentNormal = normalTexture.Sample(albedoSampler, input.uv).xyz * 2.0f - 1.0f;
     tangentNormal.xy *= normalStrength;
+    // 디테일 노멀 (얼굴 모공). 디테일 UV = UV × detailUvScale, 디테일 xy 에 세기 × 마스크를 곱함. 두 노멀을 단위 벡터로 맞춘 뒤 RNM 으로 얹음.
+    // 세기 0 이면 위의 값을 그대로 씀 (상수 분기 — 이전과 비트 단위로 같음). 표본은 분기 밖에서 항상 읽음.
+    float3 detailNormal = detailNormalTexture.Sample(albedoSampler, input.uv * detailUvScale).xyz * 2.0f - 1.0f;
+    detailNormal.xy *= detailNormalStrength * detailMaskTexture.Sample(albedoSampler, input.uv).r;
+    const float3 blendedNormal = BlendNormalsRnm(SafeNormalize(tangentNormal, float3(0.0f, 0.0f, 1.0f)), SafeNormalize(detailNormal, float3(0.0f, 0.0f, 1.0f)));
+    tangentNormal = detailNormalStrength > 0.0f ? blendedNormal : tangentNormal;
     s.normal = SafeNormalize(tangentNormal.x * T + tangentNormal.y * B + tangentNormal.z * s.geometricNormal, s.geometricNormal);
 #ifndef RAIN_NO_WETNESS
     // 웅덩이는 물이 표면 요철을 덮어 평평 (기하 노멀 쪽으로), 젖은 위쪽 면에는 빗방울 물결.

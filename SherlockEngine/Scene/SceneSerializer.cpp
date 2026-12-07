@@ -148,6 +148,21 @@ namespace
 		{
 			j["dissolveNoiseScale"] = m.dissolveNoiseScale;
 		}
+		// 캐릭터 재질 (docs/plan/character-materials-plan.html 4.2): 기본값이면 키를 쓰지 않음 — 이전 파일과 같은 모양
+		const Material defaults;
+		if (m.shadingModel != defaults.shadingModel) j["shadingModel"] = ShadingModelName(m.shadingModel);
+		if (!m.detailNormalTexture.empty()) j["detailNormalTexture"] = m.detailNormalTexture;
+		if (!m.detailMaskTexture.empty()) j["detailMaskTexture"] = m.detailMaskTexture;
+		if (m.detailUvScale != defaults.detailUvScale) j["detailUvScale"] = m.detailUvScale;
+		if (m.detailNormalStrength != defaults.detailNormalStrength) j["detailNormalStrength"] = m.detailNormalStrength;
+		if (!m.heightTexture.empty()) j["heightTexture"] = m.heightTexture;
+		if (m.parallaxScale != defaults.parallaxScale) j["parallaxScale"] = m.parallaxScale;
+		if (m.parallaxRefPlane != defaults.parallaxRefPlane) j["parallaxRefPlane"] = m.parallaxRefPlane;
+		if (!m.subsurfaceTexture.empty()) j["subsurfaceTexture"] = m.subsurfaceTexture;
+		if (m.subsurfaceStrength != defaults.subsurfaceStrength) j["subsurfaceStrength"] = m.subsurfaceStrength;
+		if (!m.hairDirectionTexture.empty()) j["hairDirectionTexture"] = m.hairDirectionTexture;
+		if (m.hairShift.x != defaults.hairShift.x || m.hairShift.y != defaults.hairShift.y) j["hairShift"] = ToJson(m.hairShift);
+		if (m.hairTransmission != defaults.hairTransmission) j["hairTransmission"] = m.hairTransmission;
 		j["wireframe"] = m.wireframe;
 		j["doubleSided"] = m.doubleSided;
 		if (!m.castShadows)   // 기본값(켬)이면 키를 쓰지 않아 이전 파일과 같은 모양
@@ -209,6 +224,19 @@ namespace
 		m.alphaCutoff = j.value("alphaCutoff", 0.0f);
 		m.dissolveNoiseTexture = j.value("dissolveNoiseTexture", m.dissolveNoiseTexture);
 		m.dissolveNoiseScale = j.value("dissolveNoiseScale", m.dissolveNoiseScale);
+		ParseShadingModel(j.value("shadingModel", std::string("default")), m.shadingModel);   // 모르는 이름은 기본값
+		m.detailNormalTexture = j.value("detailNormalTexture", m.detailNormalTexture);
+		m.detailMaskTexture = j.value("detailMaskTexture", m.detailMaskTexture);
+		m.detailUvScale = j.value("detailUvScale", m.detailUvScale);
+		m.detailNormalStrength = j.value("detailNormalStrength", m.detailNormalStrength);
+		m.heightTexture = j.value("heightTexture", m.heightTexture);
+		m.parallaxScale = j.value("parallaxScale", m.parallaxScale);
+		m.parallaxRefPlane = j.value("parallaxRefPlane", m.parallaxRefPlane);
+		m.subsurfaceTexture = j.value("subsurfaceTexture", m.subsurfaceTexture);
+		m.subsurfaceStrength = j.value("subsurfaceStrength", m.subsurfaceStrength);
+		m.hairDirectionTexture = j.value("hairDirectionTexture", m.hairDirectionTexture);
+		m.hairShift = ToFloat2(j.value("hairShift", json()), m.hairShift);
+		m.hairTransmission = j.value("hairTransmission", m.hairTransmission);
 		m.wireframe = j.value("wireframe", false);
 		m.doubleSided = j.value("doubleSided", false);
 		m.castShadows = j.value("castShadows", true);

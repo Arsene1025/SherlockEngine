@@ -90,13 +90,23 @@ constexpr uint32_t kSRVSlotGBuffer1 = 26;   // t26 GB1 R16G16B16A16_FLOAT: xy = 
 constexpr uint32_t kSRVSlotGBuffer2 = 27;   // t27 GB2 R8G8B8A8_UNORM_SRGB: rgb = F0, a = 거칠기 (알파는 sRGB 변환 없음)
 constexpr uint32_t kSRVSlotGBuffer3 = 28;   // t28 GB3 R8G8B8A8_UNORM: r = 금속성, g = F90, b = 클리어코트, a = 코팅 거칠기
 constexpr uint32_t kSRVSlotSsao = 29;       // t29 SSAO 결과 R8_UNORM (G-buffer 셋 = 라이팅이 읽음, SSAO 블러 셋 = 블러 입력)
+// 캐릭터 재질 (docs/plan/character-materials-plan.html 4.9). t32 이상은 kMaxSrvRegister 를 48 로 올려서 씀.
+constexpr uint32_t kSRVSlotGBuffer4 = 32;          // t32 GB4 R8G8B8A8_UNORM: r = 셰이딩 모델 ID ÷ 255, g = SSS 세기 (G-buffer 셋·SSS 셋)
+constexpr uint32_t kSRVSlotDetailNormal = 33;      // t33 (재질, 디테일 노멀 맵. 비면 평평한 노멀)
+constexpr uint32_t kSRVSlotDetailMask = 34;        // t34 (재질, R = 디테일 섞는 정도. 비면 흰색)
+constexpr uint32_t kSRVSlotHeight = 35;            // t35 (재질, R = 패럴랙스 높이. 비면 회색 0.5)
+constexpr uint32_t kSRVSlotHairDirection = 36;     // t36 (재질, 가닥 방향 맵. 비면 흰색 — 셰이더가 +V 를 씀)
+constexpr uint32_t kSRVSlotSubsurface = 37;        // t37 (재질, R = 피부 SSS 세기 / 머리카락 투과 세기. 비면 흰색)
 // 클러스터 (프레임 셋, 뷰마다 다시 올림): 클러스터마다 (조명 목록 시작, 개수), 그리고 조명 번호 목록.
 constexpr uint32_t kSRVSlotClusterGrid = 30;     // t30 StructuredBuffer<uint2>, kClusterCount 개
 constexpr uint32_t kSRVSlotClusterLights = 31;   // t31 StructuredBuffer<uint>, 조명 번호 (t15 인덱스)
 constexpr uint32_t kCBSlotSsao = 12;             // b12 SSAO 파라미터 + 커널 (SSAO 셋, 프레임에 한 번)
+// 피부 SSS 셋 (Layout_Sss, 뷰마다 가로·세로 두 벌, docs/plan/character-materials-plan.html 4.7): b0, b4 SssConstants, t13 입력, t23 깊이,
+// t25 GB0 (알베도), t32 GB4. b4·t13 은 후처리 셋과 같은 번호지만 두 셋이 한 패스에 같이 묶이지 않음.
+constexpr uint32_t kCBSlotSss = 4;               // b4 SssConstants (패스마다 올림 — 가로·세로)
 // GPU 클러스터 비닝 (컴퓨트, docs/plan/gpu-cluster-binning-record.html). 셋 하나 (Layout_ClusterBin, 뷰마다 한 벌).
 constexpr uint32_t kCBSlotClusterBin = 13;          // b13 ClusterBinConstants (뷰마다 Dynamic 한 벌, 프레임에 한 번)
-constexpr uint32_t kSRVSlotLightBounds = 7;         // t7 조명 경계 구 (월드, float4 — t15 와 같은 번호. w ≤ 0 은 방향광·빛 없음). 비닝 셋 전용 (t32 는 레지스터 상한 32 밖)
+constexpr uint32_t kSRVSlotLightBounds = 7;         // t7 조명 경계 구 (월드, float4 — t15 와 같은 번호. w ≤ 0 은 방향광·빛 없음). 비닝 셋 전용
 constexpr uint32_t kUAVSlotClusterViewBounds = 0;   // u0 경계 구를 이 뷰의 뷰 공간으로 옮긴 것 (float4)
 constexpr uint32_t kUAVSlotClusterTileCounts = 1;   // u1 타일마다 조명 수 (uint × kClusterTileCount, 통계·디버그용)
 constexpr uint32_t kUAVSlotClusterTileMasks = 2;    // u2 타일마다 조명 비트마스크 (비트 j = 조명 w·32 + j). 타일 t 는 [t · tileStride, …) — 고정 간격
@@ -183,6 +193,7 @@ enum ClusterStat : uint32_t
 };
 constexpr uint32_t kClusterStatCount = 8;   // 버퍼 크기 (32 바이트). 앞 ClusterStat_Count 칸만 씀
 constexpr uint32_t kMaxSsaoSamples = 32;    // b12 커널 배열 크기. Ssao.hlsli 의 MAX_SSAO_SAMPLES
+constexpr uint32_t kMaxSssSamples = 25;     // 피부 SSS 블러 커널 배열 크기. SssBlurPixelShader.hlsl 의 MAX_SSS_SAMPLES
 
 // 정렬 길이: capacity 이상인 가장 작은 2 의 거듭제곱 (최소 64). ParticleSort.hlsli 의 ParticleSortCount 와 같은 식.
 constexpr uint32_t ParticleSortCount(uint32_t capacity)
@@ -476,6 +487,14 @@ struct alignas(16) SsaoConstants
 	DirectX::XMFLOAT4 kernel[kMaxSsaoSamples];   // xyz = 샘플 오프셋, w = 미사용
 };
 
+// b4 (SSS 셋): 피부 SSS 블러 (SssBlurPixelShader.hlsl). 커널은 RendererSss.cpp UploadSssConstants 가 만듦.
+struct alignas(16) SssConstants
+{
+	DirectX::XMFLOAT4 kernel[kMaxSssSamples];   // rgb = 채널별 가중치 (채널마다 합 1), w = 오프셋 (mm). [0] = 가운데
+	DirectX::XMFLOAT4 params;                   // xy = 방향, z = 0.001 × sssWidth (커널 mm → m), w = 표본 수
+	DirectX::XMFLOAT4 params2;                  // x = 1 세로 (마지막) 패스, y = follow-surface 배율 (1/m)
+};
+
 // 재질: uvScale·unlit·normalStrength 를 포함함.
 // PBR. specularColor·shininess 자리(16~31)에 emissive·metallic 이, 끝의 패딩 자리에
 // roughness·occlusionStrength 가 들어감. 그 뒤로 확장 필드가 붙어 지금은 112B (아래 static_assert).
@@ -499,8 +518,16 @@ struct alignas(16) MaterialConstants
 	float transmissionFactor;   // KHR_materials_transmission. 0 = 끔
 	float blended;              // 1 = 블렌딩 패스로 그리는 재질 (알파 블렌드·투과). 출력을 미리 알파를 곱한 형태로 냄
 	float dissolveNoiseScale;   // 디졸브 노이즈 UV 배율 (Material::dissolveNoiseScale). 예전 padding1 자리
-	float padding2;
-	float padding3;
+	float shadingModel;         // ShadingModel (0 일반, 1 피부, 2 머리카락). 예전 padding2 자리
+	float subsurfaceStrength;   // 피부 SSS 세기 배율. 예전 padding3 자리
+	// 캐릭터 재질 (docs/plan/character-materials-plan.html 4.2). 112 → 144 바이트
+	float detailUvScale;          // 디테일 노멀 UV 배율
+	float detailNormalStrength;   // 0 = 디테일 노멀 무시
+	float parallaxScale;          // 0 = 패럴랙스 끔
+	float parallaxRefPlane;       // 오프셋 0 인 높이
+	DirectX::XMFLOAT2 hairShift;   // 두 갈래 반사의 접선 기울임 (1차, 2차)
+	float hairTransmission;        // 투과 세기 배율
+	float hairDirectionMap;        // 1 = 가닥 방향 맵 있음, 0 = 탄젠트 프레임의 +V
 };
 
 struct alignas(16) ShadowPassConstants
@@ -658,6 +685,8 @@ static_assert(offsetof(PerFrameConstants, clusterDepth) == 400, "PerFrameConstan
 static_assert(offsetof(PerFrameConstants, aoParams) == 416, "PerFrameConstants.aoParams");
 static_assert(sizeof(SsaoConstants) == 544, "SsaoConstants: 16 * 2 + 16 * 32");
 static_assert(offsetof(SsaoConstants, kernel) == 32, "SsaoConstants.kernel");
+static_assert(sizeof(SssConstants) == 16 * (kMaxSssSamples + 2), "SssConstants: 커널 25 + 파라미터 2");
+static_assert(offsetof(SssConstants, params) == 16 * kMaxSssSamples, "SssConstants.params");
 static_assert(offsetof(PerFrameConstants, cameraPosition) == 192, "PerFrameConstants.cameraPosition");
 static_assert(offsetof(PerFrameConstants, time) == 204, "PerFrameConstants.time");
 static_assert(offsetof(PerFrameConstants, shadowParams) == 208, "PerFrameConstants.shadowParams");
@@ -686,7 +715,7 @@ static_assert(sizeof(LightConstants) == 32, "LightConstants: 16 * 2");
 static_assert(offsetof(LightConstants, lightCount) == 12, "LightConstants.lightCount");
 static_assert(offsetof(LightConstants, directionalCount) == 16, "LightConstants.directionalCount");
 
-static_assert(sizeof(MaterialConstants) == 112, "MaterialConstants: 16 * 7");
+static_assert(sizeof(MaterialConstants) == 144, "MaterialConstants: 16 * 9");
 static_assert(offsetof(MaterialConstants, emissive) == 16, "MaterialConstants.emissive");
 static_assert(offsetof(MaterialConstants, metallic) == 28, "MaterialConstants.metallic");
 static_assert(offsetof(MaterialConstants, uvScale) == 32, "MaterialConstants.uvScale");
@@ -702,6 +731,9 @@ static_assert(offsetof(MaterialConstants, clearcoatFactor) == 80, "MaterialConst
 static_assert(offsetof(MaterialConstants, transmissionFactor) == 92, "MaterialConstants.transmissionFactor");
 static_assert(offsetof(MaterialConstants, blended) == 96, "MaterialConstants.blended");
 static_assert(offsetof(MaterialConstants, dissolveNoiseScale) == 100, "MaterialConstants.dissolveNoiseScale");
+static_assert(offsetof(MaterialConstants, shadingModel) == 104, "MaterialConstants.shadingModel");
+static_assert(offsetof(MaterialConstants, detailUvScale) == 112, "MaterialConstants.detailUvScale");
+static_assert(offsetof(MaterialConstants, hairShift) == 128, "MaterialConstants.hairShift");
 
 static_assert(sizeof(ShadowPassConstants) == 64, "ShadowPassConstants: 64");
 

@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계획 · 캐릭터 재질 (셰이딩 모델 · 머리카락 · 피부 SSS · 디테일 노멀 · 패럴랙스) — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+ul.todo { list-style: none; padding-left: 4px; }
+ul.todo > li { margin: 7px 0; padding-left: 26px; position: relative; }
+ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
+.foot { color: var(--ink3); font-size: 13px; }
+figure { margin: 14px 0; } figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 6px; }
+svg text { fill: var(--ink); font: 13px -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+svg .ln { stroke: var(--ink2); fill: none; }
+svg .sheet { fill: var(--accent-bg); stroke: var(--accent); }
+svg .curve { stroke: var(--accent); stroke-width: 2.5; fill: none; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#overview">0. 한눈에 보기</a>
+  <a href="#request">1. 요청과 범위</a>
+  <a href="#now">2. 지금 엔진 (코드 확인 결과)</a>
+  <b>개념</b>
+  <a href="#concept">3. 개념</a>
+  <a class="sub" href="#c-model">3.1 셰이딩 모델</a>
+  <a class="sub" href="#c-hair">3.2 이방성 머리카락 반사</a>
+  <a class="sub" href="#c-trans">3.3 머리카락 투과</a>
+  <a class="sub" href="#c-dither">3.4 디더 알파와 TAA</a>
+  <a class="sub" href="#c-sss">3.5 분리형 화면 공간 SSS</a>
+  <a class="sub" href="#c-detail">3.6 디테일 노멀 섞기</a>
+  <a class="sub" href="#c-parallax">3.7 패럴랙스</a>
+  <b>설계</b>
+  <a href="#design">4. 설계 결정</a>
+  <a class="sub" href="#d-table">4.1 결정 표</a>
+  <a class="sub" href="#d-material">4.2 재질 값</a>
+  <a class="sub" href="#d-gltf">4.3 glTF extras 형식</a>
+  <a class="sub" href="#d-gbuffer">4.4 G-buffer GB4</a>
+  <a class="sub" href="#d-order">4.5 프레임 안 순서</a>
+  <a class="sub" href="#d-split">4.6 라이팅 패스의 확산 분리</a>
+  <a class="sub" href="#d-sss">4.7 SSS 블러 패스</a>
+  <a class="sub" href="#d-hair">4.8 머리카락 포워드 경로</a>
+  <a class="sub" href="#d-slots">4.9 바인딩 번호</a>
+  <a class="sub" href="#d-cache">4.10 PSO 키와 그리기 목록 캐시</a>
+  <b>단계</b>
+  <a href="#s0">0단계 · 전달 형식 합의</a>
+  <a href="#s1">1단계 · 재질 입력</a>
+  <a href="#s2">2단계 · 셰이딩 모델 + GB4</a>
+  <a href="#s3">3단계 · 머리카락</a>
+  <a href="#s4">4단계 · 피부 SSS</a>
+  <a href="#s5">5단계 · 선택 과제</a>
+  <b>마무리</b>
+  <a href="#verify">5. 검증과 측정</a>
+  <a href="#commits">6. 커밋 단위</a>
+  <a href="#files">7. 바뀌는 파일</a>
+  <a href="#unknown">8. 미확인 사항과 요청자에게 물을 것</a>
+  <a href="#refs">9. 참고</a>
+</nav>
+<main>
+<header class="top">
+  <h1>캐릭터 재질 — 셰이딩 모델 · 머리카락 · 피부 SSS · 디테일 노멀 · 패럴랙스</h1>
+  <p>Celeste 캐릭터 재질 요청에 대한 계획입니다. 지금 엔진의 재질은 모두 같은 PBR 계산을 탑니다. 재질에 셰이딩 모델(일반·피부·머리카락)을 두고 픽셀마다 다른 계산을 하게 만들고, 머리카락의 이방성 반사(스페큘러)·투과, 피부의 화면 공간 SSS, 재질 입력 두 개(디테일 노멀·패럴랙스)를 붙입니다.</p>
+  <div class="box"><p><b>진행 방식.</b></p><ul><li>0단계: glTF 로 값을 넘기는 형식을 요청자와 정합니다.</li><li>1단계: 셰이딩 모델과 상관없는 재질 입력(디테일 노멀·패럴랙스)입니다.</li><li>2단계: 셰이딩 모델과 G-buffer 다섯 번째 장(GB4)을 만듭니다.</li><li>3단계: 머리카락(포워드 경로)을 붙입니다.</li><li>4단계: 피부 SSS(확산 분리 + 분리형 블러)를 붙입니다.</li><li>5단계(선택): 피부 투과(귀 뒤 역광), 시차 차폐 매핑 같은 것입니다.</li></ul></div>
+  <div class="box ok"><p><b>구현됨 (2026-12-07, 1~4단계).</b> 구현하면서 바뀐 점과 검증·측정 결과는 <a href="character-materials-record.html">캐릭터 재질 구현 기록</a>에 있습니다. 이 문서의 본문은 계획 당시 그대로입니다.</p><p>구현하면서 바뀐 점:</p><ul><li>프레임 번호는 b0 의 기존 <code>temporalParams.w</code> 를 쓰고, 디더 켬 여부는 <code>aoParams.z</code> 에 넣었습니다.</li><li>b3 는 160 → 144 B 입니다.</li><li>방향 맵이 없을 때는 상수 플래그로 처리하고, 기본 가닥 방향은 +U 에서 <b>+V</b> 로 바꿨습니다.</li><li>디더 잡음 범위는 0 ~ 2 × <code>alphaCutoff</code> 입니다. 0 ~ 1 이면 피부 위에 분홍 점이 남았습니다.</li><li>머리카락 반사 정규화는 0.2·√(n+2) 이고, 1차 반사에 Schlick 대신 F0 를 씁니다. 감싸는 확산 계수는 반사에도 곱하고, 투과는 sqrt(albedo)·(−L·V)^6 입니다.</li><li>확산 분리는 기존 함수를 포장하지 않고 분리용 함수를 따로 두었습니다.</li><li>SSS 타깃은 R11G11B10 대신 <b>RGBA16F</b> 입니다. R11G11B10 은 피부에서 4 LSB 차이가 났습니다.</li><li><code>Layout_Sss</code> 에 b0 을 넣고 샘플러는 뺐습니다.</li><li>렌더 설정의 "프로필 색"은 만들지 않았습니다.</li><li>테스트 씬은 맵 하나(<code>CharacterMaterials.json</code>)로 합쳤습니다.</li></ul></div>
+  <p>2026-12-07 작성. 기준: 커밋 <code>a40765c</code>. <span class="tag p">제안</span> 표시는 코드에 아직 없는 설계 권고입니다.</p>
+  <p><b>이 문서를 쓰는 동안 엔진 코드는 고치지 않았습니다.</b><br>Celeste 에셋(메시·텍스처)은 저장소에 없어서 텍스처의 좌표 공간·채널 배치는 확인하지 못했습니다. 3장의 기법 설명과 숫자는 기억에 의존했고 논문을 다시 확인하지 않았습니다. 확인하지 못한 것과 요청자에게 물을 것은 <a href="#unknown">8장</a>에 모았습니다.</p>
+  <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준이며, 테스트 프로젝트 파일은 저장소 루트 기준(Projects/…)입니다. 체크박스는 표시용이며 저장되지 않습니다.</p>
+</header>
+
+<section id="overview">
+<h2>0. 한눈에 보기</h2>
+<table>
+<thead><tr><th>부분</th><th>하는 일</th><th>어디서</th></tr></thead>
+<tbody>
+<tr><td>셰이딩 모델</td><td>재질에 일반·피부·머리카락 값을 둡니다. 피부는 G-buffer 의 새 장 GB4 에 ID 와 SSS 세기를 적고, 머리카락은 G-buffer 로 가지 않고 포워드로 그립니다</td><td>재질(CPU), G-buffer 패스</td></tr>
+<tr><td>머리카락</td><td>가닥 방향 맵으로 접선을 만들어 이방성 반사(두 갈래 Kajiya-Kay)를 하고, 뒤에서 오는 빛의 투과를 더합니다. 가장자리는 디더 알파 + TAA 로 부드럽게 합니다</td><td>포워드 패스의 머리카락 전용 PS</td></tr>
+<tr><td>피부 SSS</td><td>라이팅 패스가 피부 픽셀의 확산광을 따로 떼어 쓰고, 가로·세로 두 번의 깊이 인식 블러로 퍼뜨린 뒤 알베도를 곱해 HDR 에 더합니다</td><td>디퍼드 라이팅 뒤, 포워드 앞</td></tr>
+<tr><td>디테일 노멀</td><td>두 번째 노멀 맵을 UV 배율로 촘촘히 깔고 마스크만큼 기본 노멀에 섞습니다(얼굴 모공)</td><td><code>MaterialSurface.hlsli</code> (포워드·디퍼드 공통)</td></tr>
+<tr><td>패럴랙스</td><td>높이 맵으로 시선 방향에 따라 UV 를 밀어 홍채가 안쪽으로 들어가 보이게 합니다</td><td><code>MaterialSurface.hlsli</code> (포워드·디퍼드 공통)</td></tr>
+</tbody>
+</table>
+<div class="box warn"><p><b>앞 대화 정정.</b> 검토할 때 "메시 LOD 크로스페이드의 IGN 디더(<code>LodFade.hlsli</code>)를 머리카락 디더에 재사용하고 TAA 가 섞는다"고 했습니다. 그런데 그 IGN 은 화면 픽셀 좌표만 쓰고 프레임마다 바뀌지 않습니다(<code>LodFade.hlsli</code>·<code>Temporal.hlsli</code> 주석, 스크린샷 결정성을 위해 일부러 그렇게 둠). 무늬가 프레임마다 같으면 TAA 가 섞을 것이 없습니다. 그래서 머리카락 디더는 프레임 번호를 셰이더에 넘겨야 합니다(<a href="#c-dither">3.4</a>, <a href="#d-hair">4.8</a>).</p></div>
+</section>
+
+<section id="request">
+<h2>1. 요청과 범위</h2>
+<table>
+<thead><tr><th>요청 항목</th><th>요청 내용 (요약)</th><th>이 계획의 판단</th></tr></thead>
+<tbody>
+<tr><td>1. 셰이딩 모델</td><td>재질에 일반·머리카락·피부 값, G-buffer 에 기록, 디퍼드 라이팅이 픽셀마다 다른 계산</td><td>받아들임. 다만 G-buffer 에 적는 것은 피부만. 머리카락은 포워드(<a href="#d-table">4.1</a>)</td></tr>
+<tr><td>2. 머리카락</td><td>이방성 스페큘러, 역광 투과. 텍스처 <code>T_HAIR_WAVY_direction</code>·<code>T_HAIR_WAVY_translucency</code>. 지금 MASK 0.4 라 가장자리가 거침 → 알파 투 커버리지 또는 디더링 검토</td><td>받아들임. 알파 투 커버리지는 MSAA 타깃이 없어 쓸 수 없음 → 디더 + TAA</td></tr>
+<tr><td>3. 피부 SSS</td><td>피부 픽셀만 빛을 퍼뜨리는 화면 공간 패스. 텍스처 <code>T_CELESTE_HEAD_SSS</code>·<code>T_CELESTE_BODY_SSS</code>(세기 마스크)</td><td>받아들임. 라이팅 패스의 확산·반사 분리가 숨은 선행 작업. 디퍼드 프레임에서만 동작</td></tr>
+<tr><td>4. 재질 입력 2개</td><td>디테일 노멀(<code>T_CELESTE_HEAD_Normal_Microdetail</code>, 마스크 <code>T_CELESTE_HEAD_detail_weight</code>), 패럴랙스(<code>T_EYES_PARALLAX</code>, <code>T_EYES_HEIGHT</code>)</td><td>받아들임. 셰이딩 모델과 무관하므로 먼저 함</td></tr>
+<tr><td>결정 필요</td><td>glTF 표준에 자리가 없는 값을 재질 extras 로 넘길지, 엔진 재질 파일로 따로 지정할지</td><td>재질 <code>extras.sherlock</code> 로 넘김(<a href="#d-gltf">4.3</a>). 0단계에서 요청자와 합의</td></tr>
+</tbody>
+</table>
+<p>범위 밖: 머리카락 가닥(스트랜드) 지오메트리, 눈의 굴절·각막 하이라이트 전용 셰이딩, 천(cloth) 셰이딩 모델, 포워드 프레임의 SSS.</p>
+</section>
+
+<section id="now">
+<h2>2. 지금 엔진 (코드 확인 결과)</h2>
+<table>
+<thead><tr><th>항목</th><th>지금</th><th>코드</th></tr></thead>
+<tbody>
+<tr><td>재질 종류</td><td>셰이딩 모델 값이 없음. 모든 재질이 같은 Cook-Torrance(GGX) + IBL. 예외는 <code>unlit</code> 플래그뿐</td><td><code>Scene/Material.h</code> 의 <code>Material</code>, <code>Shaders/Shading.hlsli</code></td></tr>
+<tr><td>G-buffer</td><td>MRT 6장: view.hdr(발광) + GB0~GB3 + 속도.<br>GB0 albedo·AO / GB1 셰이딩·기하 노멀(옥타헤드럴, RGBA16F)<br>GB2 F0·거칠기 / GB3 금속성·F90·코팅·코팅 거칠기.<br><b>16채널이 모두 찼음</b></td><td><code>Shaders/GBuffer.hlsli</code>, <code>Graphics/RendererDeferred.cpp</code> 의 <code>kGBufferFormats</code>·<code>CreateGBuffer</code></td></tr>
+<tr><td>스텐실</td><td>깊이는 D24S8. 스텐실은 선택 외곽선이 톤 패스 뒤에 씀(참조값 1, 쓰기 마스크 0xFF)</td><td><code>Graphics/RendererOutline.cpp</code></td></tr>
+<tr><td>포워드로 빠지는 재질</td><td>블렌딩·unlit·투과·코팅 노멀 맵 재질은 디퍼드 프레임에서도 포워드로 그림. 포워드 패스는 디퍼드 라이팅 뒤에 깊이·속도를 이어 씀. 포워드 물체에는 SSAO 가 없음</td><td><code>RendererDeferred.cpp</code> 의 <code>CanUseDeferred</code>·<code>RenderDeferredScene</code> 5번, <code>Shaders/BasicPixelShader.hlsl</code> 주석</td></tr>
+<tr><td>디퍼드 프레임 순서</td><td>G-buffer → SSAO → 라이팅(풀스크린, view.hdr 에 One+One 가산) → 포워드(G-buffer 에 못 담는 불투명·하늘·블렌딩)</td><td><code>RendererDeferred.cpp</code> 의 <code>RenderDeferredScene</code></td></tr>
+<tr><td>라이팅 출력</td><td>확산과 반사를 더한 한 색만 냄(<code>ShadeEnvironment</code> → <code>ShadeLights</code>). 확산만 따로 얻는 경로 없음</td><td><code>Shaders/DeferredLightingPixelShader.hlsl</code>, <code>Shading.hlsli</code> 의 <code>ShadeLight</code>·<code>ShadeLights</code></td></tr>
+<tr><td>MSAA</td><td>메인 뷰 타깃은 단일 샘플. 렌더러 쪽에 표본 수를 정하는 곳이 없음 → 알파 투 커버리지 불가</td><td><code>Graphics/RendererTargets.cpp</code></td></tr>
+<tr><td>알파 컷아웃</td><td><code>alphaCutoff</code>(MASK). 그림자도 같은 알파로 구멍(알파 테스트 그림자 변형)</td><td><code>Material.h</code>, <code>Shaders/ShadowAlpha.hlsli</code></td></tr>
+<tr><td>TAA·지터</td><td>TAA 있음. 뷰마다 <code>frameIndex</code>(지터 위상)가 CPU 에 있음. 셰이더 쪽 IGN 은 픽셀 좌표만 씀(프레임과 무관)</td><td><code>Graphics/Renderer.h</code> 의 <code>ViewTarget::frameIndex</code>, <code>Shaders/Temporal.hlsli</code>, <code>Shaders/LodFade.hlsli</code></td></tr>
+<tr><td>탄젠트</td><td>glTF 에 탄젠트가 없으면 임포터가 계산. 노멀 맵 TBN 은 <code>MaterialSurface.hlsli</code> 에서 만듦. UV 는 한 벌(TEXCOORD_0)만</td><td><code>Graphics/Mesh.cpp</code> 의 <code>Mesh::ComputeTangents</code>, <code>Graphics/Import/GltfImporter.cpp</code></td></tr>
+<tr><td>재질 상수 b3</td><td>112 B. 남은 칸은 <code>padding2</code>·<code>padding3</code> 두 개</td><td><code>Graphics/ShaderConstants.h</code> 의 <code>MaterialConstants</code>, <code>Shaders/Material.hlsli</code></td></tr>
+<tr><td>재질 텍스처 번호</td><td>t0~t6, t16~t20 (12장) + s0. t7~t15 는 프레임·오브젝트 셋, t21~t31 은 파티클·G-buffer·클러스터 등이 씀. <b>t32 이상은 아무 셋도 안 씀</b></td><td><code>ShaderConstants.h</code> 의 <code>kSRVSlot*</code>, <code>Renderer.cpp</code> 의 <code>CreateLayouts</code></td></tr>
+<tr><td>RHI 바인딩 상한</td><td>SRV 레지스터 상한 <code>kMaxSrvRegister</code> = 32(t0~t31).<br><b>t32 이상은 레이아웃을 만들 때 거부됨</b>(D3D11·D3D12 둘 다).<br>D3D11 커맨드 리스트가 스테이지마다 이 크기의 추적 배열을 가짐.<br>레이아웃 하나의 슬롯 상한 <code>kMaxBindingSlots</code> = 24(재질 셋은 지금 14)</td><td><code>RHI/BindingTypes.h</code>, <code>RHI/D3D11/D3D11CommandList.h</code>, <code>D3D11Device.cpp</code>·<code>D3D12Device.cpp</code> 의 레이아웃 검사</td></tr>
+<tr><td>인스턴싱 배치</td><td>블렌딩·스키닝·바다·강조·디졸브가 아닌 항목만 인스턴스 배치에 듦(<code>item.instanceable</code>)</td><td><code>Renderer.cpp</code> 의 <code>RebuildDrawList</code>, <code>PrepareInstanceRuns</code></td></tr>
+<tr><td>기본 PS 가 조명 말고 하는 일</td><td>알파 컷아웃 clip, 디졸브 clip·가장자리 발광, 강조(색·발광), unlit, 디버그 뷰. 젖음은 <code>MaterialSurface.hlsli</code> 에서 함</td><td><code>Shaders/BasicPixelShader.hlsl</code></td></tr>
+<tr><td>glTF 임포터</td><td><code>KHR_materials_*</code>(emissive_strength·ior·specular·clearcoat·transmission)를 읽음. 재질 <code>extras</code> 는 읽지 않음</td><td><code>GltfImporter.cpp</code> 의 재질 읽기 구간</td></tr>
+<tr><td>재질 저장과 공유</td><td>모델 재질은 (모델 경로, 재질 번호)로 공유되고 씬 JSON 에 저장됨. 같은 모델을 다시 놓으면 씬에 있는 재질을 씀 → <b>씬 JSON 값이 다시 읽은 glTF 값보다 우선함</b></td><td><code>Scene/Scene.cpp</code> 의 <code>AddModel</code>·<code>FindModelMaterial</code>, <code>Scene/SceneSerializer.cpp</code></td></tr>
+<tr><td>재질 필드를 건드리는 곳</td><td>에디터 재질 패널, 되돌리기용 재질 비교, 게임 빌드의 텍스처 수집, GPU 재질 캐시, 재질 구조 키</td><td><code>Editor/DebugUI.cpp</code>, <code>Editor/Editor.cpp</code>, <code>Editor/GameBuilder.cpp</code>, <code>Renderer.cpp</code> 의 <code>GetOrCreateGpuMaterial</code>·<code>MaterialStructureKey</code></td></tr>
+<tr><td>메인 PSO 키</td><td>비트 0~7 정점 포맷, 8 거울, 9 와이어, 10 뒷면 컬링, 11 블렌딩, 12 바다, 13 인스턴싱, 14 LOD 페이드. 15 이상 비어 있음</td><td><code>Renderer.cpp</code> 의 <code>GetPipelineFor</code>, <code>RendererDeferred.cpp</code> 의 <code>GetGBufferPipelineFor</code></td></tr>
+<tr><td>디버그 뷰</td><td>0~18 사용(18 = 비 젖음). 19 부터 비어 있음</td><td><code>Shading.hlsli</code> 의 <code>SurfaceDebugColor</code>, <code>Editor/Editor.cpp</code> 의 Debug view 목록</td></tr>
+<tr><td>렌더러 리소스 개수</td><td>셰이더 61개, 패스 35개, 레이아웃 23개, MRT 상한 8</td><td><code>Renderer.h</code>(<code>Shader_Count</code>·<code>Pass_Count</code>·<code>Layout_Count</code>), <code>RHI/PipelineTypes.h</code> 의 <code>kMaxRenderTargets</code></td></tr>
+<tr><td>RT 별 블렌드</td><td><code>BlendDesc::independentBlend</code> 로 렌더 타깃마다 다른 블렌드 가능</td><td><code>RHI/PipelineTypes.h</code></td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="concept">
+<h2>3. 개념</h2>
+
+<h3 id="c-model">3.1 셰이딩 모델</h3>
+<p>셰이딩 모델은 "이 표면에 빛을 어떤 식으로 계산할지"를 고르는 값입니다. 포워드 렌더링에서는 재질마다 셰이더를 바꾸면 끝이지만, 디퍼드에서는 라이팅 패스가 화면 전체를 한 셰이더로 계산하므로 픽셀마다 "나는 피부다"라는 표시를 G-buffer 에 남겨야 합니다. 그 표시를 보고 라이팅 셰이더가 분기합니다.</p>
+<p>상용 엔진도 같은 방식입니다. 언리얼도 G-buffer 에 셰이딩 모델 ID 를 두고, 모델마다 추가 칸을 다르게 해석합니다. 이 계획도 GB4 한 장에 ID 와 모델별 값을 둡니다.</p>
+
+<h3 id="c-hair">3.2 이방성 머리카락 반사</h3>
+<p>머리카락 한 가닥은 가는 원통입니다. 원통에 비친 빛은 점이 아니라 원통 둘레 방향으로 늘어난 띠가 됩니다. 그래서 반사광이 노멀(N)이 아니라 가닥 방향(접선 T)으로 정해집니다. Kajiya-Kay 모델은 하프 벡터 H 와 T 사이 각의 사인으로 반사를 계산합니다.</p>
+<pre><code>sinTH = sqrt(1 − dot(T, H)²)
+spec  = smoothstep(−1, 0, dot(T, H)) · sinTH ^ exponent</code></pre>
+<p>실제 머리카락은 표면(R)에서 한 번, 안을 지나 뒤쪽 벽에서 반사돼 나오는 빛(TRT)에서 한 번, 두 개의 하이라이트가 생깁니다. 두 번째는 머리 색이 묻고 뿌리 쪽으로 조금 밀립니다. Scheuermann(ATI, 2004)은 이것을 T 를 노멀 쪽으로 조금씩 다르게 기울인(shift) 두 갈래 Kajiya-Kay 로 흉내 냈습니다. 이 계획은 이 방식을 씁니다.</p>
+<p>가닥 방향은 <code>T_HAIR_WAVY_direction</code> 에서 옵니다. 탄젠트 공간 방향 벡터라면 노멀 맵과 같은 TBN 으로 월드 공간 T 를 만듭니다. 이 텍스처의 좌표 공간과 인코딩은 확인하지 못했습니다(<a href="#unknown">8장</a>).</p>
+
+<h3 id="c-trans">3.3 머리카락 투과</h3>
+<p>머리카락은 얇아서 빛이 뒤에서 비치면 가장자리가 밝게 빛납니다(머리카락을 그대로 지나 나오는 빛, 즉 R·TT·TRT 중 TT). 간단히는 빛 방향의 반대(−L)가 시선(V)과 가까울수록 커지는 항을 더합니다.</p>
+<pre><code>back  = saturate(dot(−L, V))
+trans = translucency · hairTransmission · albedo · back ^ p · lightColor · shadow</code></pre>
+<p><code>translucency</code> 는 <code>T_HAIR_WAVY_translucency</code> 값입니다. 그림자(shadow)를 곱해야 머리 뒤에 가려진 빛이 투과로 새어 나오지 않습니다.</p>
+
+<h3 id="c-dither">3.4 디더 알파와 TAA</h3>
+<p>알파 테스트는 픽셀마다 "있다/없다"만 정하므로 가는 가닥 가장자리가 계단처럼 됩니다. 알파 투 커버리지는 MSAA 표본 단위로 이것을 나누는 방법이라 MSAA 타깃이 없는 이 엔진에서는 쓸 수 없습니다.</p>
+<p>디더 알파는 픽셀마다 문턱값을 잡음으로 바꿉니다. 알파 0.3 인 곳은 픽셀의 약 30 % 만 남습니다. 잡음을 프레임마다 바꾸면 TAA 가 여러 프레임을 섞어 반투명처럼 보이게 만듭니다. 깊이를 쓰는 불투명 패스 그대로라 정렬이 필요 없습니다. 대신 잡음이 프레임마다 바뀌어야 하므로 셰이더가 프레임 번호를 알아야 하고, TAA 를 끄면 지글거리는 점이 그대로 보입니다. TAA 가 꺼진 뷰는 지금처럼 알파 테스트로 돌아갑니다.</p>
+
+<h3 id="c-sss">3.5 분리형 화면 공간 SSS</h3>
+<p>피부는 빛이 표면 아래로 들어가 몇 mm 퍼진 뒤 다른 자리로 나옵니다. 그래서 그림자 경계가 붉게 번지고 굴곡이 부드러워 보입니다. 화면 공간 SSS 는 이것을 "확산광을 화면에서 흐리는 것"으로 근사합니다.</p>
+<ul>
+<li><b>확산광만 흐립니다.</b> 반사광은 표면에서 바로 튕긴 빛이라 퍼지지 않습니다. 그래서 라이팅 결과에서 확산광을 따로 떼어야 합니다.</li>
+<li><b>분리형(separable).</b> Jimenez 등(2015)은 피부의 확산 프로필을 가로·세로 두 번의 1D 블러로 나눠 픽셀당 표본 수를 줄였습니다. 커널은 피부 프로필(가우시안 몇 개의 합, d'Eon·Luebke 2007)에서 CPU 가 미리 만듭니다.</li>
+<li><b>월드 크기.</b> 퍼지는 거리는 mm 단위 월드 길이입니다. 화면에서는 멀리 있을수록 짧아지므로 블러 폭을 깊이로 나눕니다.</li>
+<li><b>깊이 경계.</b> 귀 뒤 배경처럼 깊이가 크게 다른 표본은 가운데 색으로 바꿔 빛이 다른 물체로 새지 않게 합니다(follow-surface).</li>
+<li><b>알베도.</b> 알베도까지 흐리면 피부 결이 뭉개집니다. 조도(알베도를 곱하기 전)만 흐리고 블러 뒤에 알베도를 곱하는 방식(post-scatter)을 씁니다.</li>
+</ul>
+
+<h3 id="c-detail">3.6 디테일 노멀 섞기</h3>
+<p>디테일 노멀은 작은 무늬(모공)를 UV 배율로 촘촘히 반복하는 두 번째 노멀 맵입니다. 두 노멀을 그냥 더하면 큰 굴곡 위에서 작은 무늬가 기울어지지 않습니다. Reoriented Normal Mapping(Barré-Brisebois·Hill 2012)은 디테일 노멀을 기본 노멀이 가리키는 방향으로 돌려서 얹습니다. 탄젠트 공간에서 계산이 몇 줄이라 비용이 거의 없습니다. 마스크(<code>detail_weight</code>)로 섞는 정도를 픽셀마다 줄입니다.</p>
+
+<h3 id="c-parallax">3.7 패럴랙스</h3>
+<p>패럴랙스 매핑은 높이 맵을 보고 시선 방향으로 UV 를 밀어 표면이 들어가거나 튀어나와 보이게 합니다. 눈에서는 각막 아래 들어간 홍채가 시선을 따라 움직여 보이게 합니다.</p>
+<pre><code>V_ts   = 탄젠트 공간 시선 방향
+offset = V_ts.xy · (height − refPlane) · parallaxScale   <span class="c">// offset limiting: V_ts.z 로 나누지 않음</span>
+uv'    = uv + offset   <span class="c">// 이 재질의 모든 텍스처 표본에 uv' 를 씀</span></code></pre>
+<p>V_ts.z 로 나누는 원래 식은 비스듬히 볼 때 오프셋이 끝없이 커지므로, 나누지 않는 offset limiting(Welsh 2004)을 씁니다. 여러 번 표본을 찍는 시차 차폐 매핑(POM)은 5단계입니다.</p>
+</section>
+
+<section id="design">
+<h2>4. 설계 결정</h2>
+
+<h3 id="d-table">4.1 결정 표</h3>
+<table>
+<thead><tr><th>결정</th><th>고른 것</th><th>대안과 버린 이유</th></tr></thead>
+<tbody>
+<tr><td>셰이딩 모델 ID 를 둘 곳</td><td>G-buffer 새 장 GB4(R8G8B8A8_UNORM). MRT 6 → 7</td><td>스텐실: 외곽선이 같은 스텐실을 덮어쓰고, 셰이더에서 스텐실을 읽으려면 D3D12 에서 평면 SRV 가 따로 필요함.<br>GB0.a(AO) 비트 나누기: 재질 AO 정밀도가 떨어짐.<br>GB3 를 모델마다 다르게 해석: 칸은 아끼지만 ID 자체를 둘 곳이 여전히 없음</td></tr>
+<tr><td>머리카락을 그리는 경로</td><td>포워드(<code>CanUseDeferred</code> 가 false). 코팅 노멀 맵 재질과 같은 우회</td><td>G-buffer 에 가닥 방향을 넣는 방법: GB4 의 남은 두 칸(옥타헤드럴 8비트)에 넣을 수 있지만, 투과·두 갈래 반사 값까지 라이팅 패스로 넘겨야 하고 디더 알파와 상관없이 칸을 씀. 포워드는 정점 탄젠트를 바로 씀.<br>대가: 머리카락에 SSAO 없음(포워드 물체 공통)</td></tr>
+<tr><td>머리카락 반사 모델</td><td>두 갈래 Kajiya-Kay(Scheuermann 2004) + 간단한 투과 항</td><td>Marschner 계열(언리얼의 Karis 2016): 더 정확하지만 항이 많고 가닥 방향 맵 하나로 얻을 수 있는 이득이 작음. 5단계로 미룸</td></tr>
+<tr><td>머리카락 가장자리</td><td>디더 알파(프레임마다 바뀌는 IGN) + TAA. TAA 가 꺼진 뷰는 알파 테스트</td><td>알파 투 커버리지: MSAA 없음.<br>알파 테스트 + 블렌딩 두 번 그리기: 정렬 문제와 그리기 두 배</td></tr>
+<tr><td>머리카락 그림자</td><td>지금의 알파 테스트 그림자(<code>alphaCutoff</code>) 그대로</td><td>그림자 맵에 디더를 쓰면 TAA 가 그림자 맵을 섞지 않아 얼룩이 남음</td></tr>
+<tr><td>SSS 방식</td><td>분리형 화면 공간 SSS(Jimenez 2015), 피부 프로필 하나, 표본 17개(설정으로 25)</td><td>미리 적분한 피부 조명(pre-integrated, Penner 2011): 패스가 필요 없지만 곡률 값이 필요하고 그림자 경계 번짐이 약함.<br>Burley 정규화 확산(언리얼 5 기본): 더 정확하지만 비용·구현량이 큼</td></tr>
+<tr><td>SSS 알베도</td><td>post-scatter: 조도만 흐리고 블러 뒤에 GB0 알베도를 곱함</td><td>pre-scatter: 알베도째 흐려서 피부 결이 뭉개짐. √알베도를 앞뒤로 나눠 곱하는 절충은 테스트에서 비교할 수 있게 상수로 남겨 둘 만함</td></tr>
+<tr><td>SSS 가 도는 프레임</td><td>디퍼드 프레임만. 포워드 프레임(디퍼드 끔, UV 디버그 뷰)의 피부는 일반 PBR</td><td>포워드에서 하려면 포워드 패스도 확산을 따로 내야 함. 요청 범위 밖</td></tr>
+<tr><td>디테일 노멀 섞기</td><td>Reoriented Normal Mapping, 탄젠트 공간</td><td>UDN·화이트아웃: 더 싸지만 큰 굴곡 위에서 디테일이 덜 기움. 비용 차이가 작아 RNM</td></tr>
+<tr><td>패럴랙스</td><td>오프셋 한 번(offset limiting)</td><td>POM: 홍채처럼 깊이가 얕은 곳에는 과함. 5단계</td></tr>
+<tr><td>값 전달</td><td>glTF 재질 <code>extras.sherlock</code></td><td>엔진 재질 파일을 따로 두기: 모델 하나에 파일이 둘이 되고 서로 어긋날 수 있음. 엔진에는 이미 씬 JSON 이라는 두 번째 저장소가 있음(<a href="#d-gltf">4.3</a>)</td></tr>
+</tbody>
+</table>
+
+<h3 id="d-material">4.2 재질 값 <span class="tag p">제안</span></h3>
+<table>
+<thead><tr><th>필드 (<code>Material</code>)</th><th>기본값</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><code>shadingModel</code></td><td><code>Default</code></td><td><code>enum class ShadingModel : uint8_t { Default, Skin, Hair }</code></td></tr>
+<tr><td><code>detailNormalTexture</code></td><td>""</td><td>디테일 노멀 맵(선형). 비면 디테일 없음</td></tr>
+<tr><td><code>detailMaskTexture</code></td><td>""</td><td>R = 섞는 정도. 비면 흰색(전체)</td></tr>
+<tr><td><code>detailUvScale</code></td><td>1</td><td>디테일 UV = 기본 UV × <code>uvScale</code> × 이 값</td></tr>
+<tr><td><code>detailNormalStrength</code></td><td>0</td><td>0 이면 디테일 노멀을 무시(이전과 같음)</td></tr>
+<tr><td><code>heightTexture</code></td><td>""</td><td>R = 높이(1 = 높음). 비면 패럴랙스 없음</td></tr>
+<tr><td><code>parallaxScale</code></td><td>0</td><td>UV 이동 배율. 0 = 끔</td></tr>
+<tr><td><code>parallaxRefPlane</code></td><td>0.5</td><td>오프셋이 0 이 되는 높이</td></tr>
+<tr><td><code>subsurfaceTexture</code></td><td>""</td><td>R = 피부에서는 SSS 세기, 머리카락에서는 투과 세기. 비면 흰색. 한 재질은 셰이딩 모델이 하나뿐이라 칸 하나를 나눠 씀</td></tr>
+<tr><td><code>subsurfaceStrength</code></td><td>1</td><td>피부 SSS 세기 배율(텍스처에 곱함)</td></tr>
+<tr><td><code>hairDirectionTexture</code></td><td>""</td><td>가닥 방향 맵. 비면 탄젠트(+U)를 가닥 방향으로 씀</td></tr>
+<tr><td><code>hairShift</code></td><td>(0.05, −0.05)</td><td>두 갈래 반사의 접선 기울임(1차·2차)</td></tr>
+<tr><td><code>hairTransmission</code></td><td>1</td><td>투과 세기 배율</td></tr>
+</tbody>
+</table>
+<p>재질 상수 b3 는 112 → 160 B(float4 세 개 추가). SSS 폭(mm)과 피부 프로필 색은 재질이 아니라 렌더 설정으로 둡니다. 커널을 재질마다 따로 만들지 않기 위해서입니다(프로필 하나).</p>
+
+<h3 id="d-gltf">4.3 glTF extras 형식 <span class="tag p">제안</span></h3>
+<pre><code>"materials": [{
+  "name": "M_Celeste_Head",
+  "pbrMetallicRoughness": { ... },
+  "normalTexture": { ... },
+  "extras": {
+    "sherlock": {
+      "shadingModel": "skin",                                   <span class="c">// "default" | "skin" | "hair"</span>
+      "subsurface":   { "texture": { "index": 7 }, "strength": 1.0 },
+      "detailNormal": { "texture": { "index": 8 }, "strength": 1.0, "uvScale": 12.0,
+                        "maskTexture": { "index": 9 } },
+      "parallax":     { "texture": { "index": 10 }, "scale": 0.03, "refPlane": 0.5 },
+      "hair":         { "directionTexture": { "index": 11 }, "shift": [0.05, -0.05], "transmission": 1.0 }
+    }
+  }
+}]</code></pre>
+<ul>
+<li>텍스처는 표준 슬롯과 같이 <code>textures[]</code> 번호로 가리킵니다. 임포터가 쓰는 <code>TextureName(modelName, root, …)</code> 를 그대로 쓸 수 있고, 샘플러도 glTF 규칙을 따릅니다.</li>
+<li>내보내기 도구가 표준 슬롯에 안 걸린 이미지를 <code>textures[]</code> 에 넣지 못하면 <code>{ "uri": "textures/T_EYES_HEIGHT.png" }</code>(glTF 파일 기준 상대 경로)도 받습니다.</li>
+<li><code>sherlock</code> 이름 아래 두면 다른 도구가 만든 <code>extras</code> 와 섞이지 않습니다. 모르는 키는 경고 한 번 뒤 무시합니다.</li>
+<li><b>저장 순서 주의.</b> 처음 놓을 때만 glTF 값이 들어가고, 그 뒤에는 씬 JSON 에 저장된 재질이 우선합니다(<code>FindModelMaterial</code>). 다시 내보낸 glTF 값을 기존 씬에 반영하는 "모델에서 재질 다시 읽기"는 5단계입니다. 요청자와 이 점을 맞춥니다.</li>
+</ul>
+
+<h3 id="d-gbuffer">4.4 G-buffer GB4 <span class="tag p">제안</span></h3>
+<table>
+<thead><tr><th>채널</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td>r</td><td>셰이딩 모델 ID ÷ 255 (0 일반, 1 피부. 2 머리카락은 예약 — 지금은 G-buffer 에 오지 않음)</td></tr>
+<tr><td>g</td><td>피부: SSS 세기(<code>subsurfaceTexture</code>.R × <code>subsurfaceStrength</code>). 그 밖: 0</td></tr>
+<tr><td>b, a</td><td>예약(나중에 SSS 프로필 번호, 머리카락을 디퍼드로 옮기면 가닥 방향)</td></tr>
+</tbody>
+</table>
+<ul>
+<li>MRT 순서는 기존 다섯 개(hdr, GB0~GB3)와 속도(SV_Target5) 번호를 그대로 두고 GB4 를 <b>SV_Target6</b> 으로 붙입니다. 기존 셰이더의 출력 번호가 바뀌지 않습니다.</li>
+<li>G-buffer 를 쓰는 픽셀 셰이더 세 개(<code>GBufferPixelShader</code>, <code>GBufferLodFadePixelShader</code>, <code>OceanGBufferPixelShader</code>)가 모두 GB4 를 써야 합니다. G-buffer 패스는 시작할 때 모든 타깃을 지우지만, 묶인 타깃에 PS 가 출력을 내지 않으면 그 픽셀에 쓰이는 값은 정의되지 않습니다.</li>
+<li>비용: 픽셀당 4 B 쓰기·읽기 추가. 1920×1080 에서 약 8 MB. G-buffer 패스 GPU 시간을 전후로 잽니다(5장).</li>
+<li>읽는 쪽: 라이팅 PS(분기)와 SSS 블러(t32, 번호는 4.9). SSAO 는 읽지 않습니다.</li>
+</ul>
+
+<h3 id="d-order">4.5 프레임 안 순서 <span class="tag p">제안</span></h3>
+<pre><code>RenderDeferredScene
+  1. G-buffer      MRT 7장 (hdr · GB0~GB3 · 속도 · <b>GB4</b>) + 깊이
+  2. 읽기 상태로
+  3. SSAO
+  4. 라이팅         hdr (가산) + <b>sssDiffuse (피부 확산 조도, 덮어씀)</b>
+  <b>4a. SSS 가로     sssDiffuse → sssTemp</b>
+  <b>4b. SSS 세로     sssTemp → hdr 에 × 알베도 가산</b>
+  5. 포워드         불투명(머리카락 포함) · 하늘 · 블렌딩</code></pre>
+<p>SSS 를 포워드 앞에 두는 이유: 포워드로 그리는 머리카락이 블러에 섞이지 않고, 머리카락이 피부를 가리는 자리는 블러 뒤에 머리카락이 덮습니다. SSS 를 쓰는 재질이 화면에 없으면(화면에 그려진 피부 픽셀 수를 세는 것이 아니라, 그리기 목록에 피부 재질이 있는지로 건너뛸지 정함, 4.10) 4a·4b 를 건너뛰고 라이팅도 기존 PSO 를 씁니다.</p>
+
+<h3 id="d-split">4.6 라이팅 패스의 확산 분리 <span class="tag p">제안</span></h3>
+<ul>
+<li><code>Shading.hlsli</code> 에 확산·반사를 따로 돌려주는 함수를 둡니다(<code>struct LightingSplit { float3 diffuse; float3 specular; }</code>). 기존 <code>ShadeLights</code>·<code>ShadeEnvironment</code> 는 둘을 더해 돌려주는 얇은 포장으로 남겨 포워드 셰이더 결과가 비트 단위로 같게 합니다.</li>
+<li>새 PS 변형 <code>DeferredLightingSssPS</code>(같은 파일, <code>#define SHERLOCK_SSS_SPLIT</code>)는 출력이 둘입니다.
+  <ul>
+  <li>SV_Target0 → view.hdr, One+One 가산(지금과 같음). 피부 픽셀은 반사만, 아닌 픽셀은 지금과 같은 합.</li>
+  <li>SV_Target1 → <code>sssDiffuse</code>(R11G11B10_FLOAT), 블렌드 없음. 피부 픽셀은 확산 조도(알베도를 곱하기 전, SSS 세기 0 인 픽셀도 포함), 아닌 픽셀은 0.</li>
+  </ul>
+  <code>independentBlend</code> 로 RT 마다 블렌드를 다르게 둡니다.</li>
+<li>라이팅 PS 는 하늘(깊이 1) 픽셀을 버리므로 <code>sssDiffuse</code> 는 라이팅 패스 시작에 0 으로 지웁니다(<code>LoadOp::Clear</code>).</li>
+<li>확산 조도는 직접광 확산(그림자 포함) + 환경광 확산(AO 포함)입니다. 확산에서 알베도를 빼려면 <code>DiffuseAlbedo</code> 를 곱하기 전 값을 써야 합니다. 금속성·투과가 있는 피부는 없다고 보고, 피부면 금속성을 무시합니다.</li>
+<li>SSS 세기가 0 인 피부 픽셀도 블러 뒤에 알베도를 곱해 되돌려야 하므로, 세기는 블러 폭에만 곱하고 빛을 빼먹지 않습니다.</li>
+</ul>
+
+<h3 id="d-sss">4.7 SSS 블러 패스 <span class="tag p">제안</span></h3>
+<ul>
+<li>셰이더 하나 <code>SssBlurPixelShader.hlsl</code>(<code>PS_SssBlur</code>) + 기존 <code>ScreenVS</code>. 방향(가로·세로)과 마지막 패스 여부는 상수로 넘깁니다. 패스 둘 <code>Pass_SssBlurH</code>(덮어쓰기)·<code>Pass_SssBlurV</code>(One+One 가산). 블렌드가 달라 패스 표에 따로 둡니다.</li>
+<li>레이아웃 <code>Layout_Sss</code> 는 후처리 셋과 같은 번호 습관을 따릅니다.<ul><li>b4: <code>SssConstants</code>(커널 표본 float4 × 25, 방향, 폭, 투영 배율)</li><li>t13: 입력</li><li>t23: 깊이</li><li>t25: GB0(세로 패스의 알베도)</li><li>t32: GB4</li><li>s6</li></ul></li>
+<li>표본마다: GB4.g 가 0 이거나 ID 가 피부가 아닌 표본은 가운데 색으로 대체, 깊이 차이가 크면 가운데 색 쪽으로 섞음(follow-surface).</li>
+<li>폭: <code>sssWidth</code>(월드 m) × 가운데 픽셀 SSS 세기 ÷ 뷰 깊이 × 투영 배율. 기본 폭은 테스트 씬에서 맞춥니다.</li>
+<li>커널: 피부 프로필(가우시안 합) + 표본 수로 CPU 가 만들고, 표본 수·프로필 색이 바뀔 때만 다시 만듭니다(SSAO 커널과 같은 방식, <code>RendererSsao.cpp</code> 의 <code>UploadSsaoConstants</code>).</li>
+<li>타깃: 뷰마다 <code>sssDiffuse</code>·<code>sssTemp</code> 두 장(R11G11B10_FLOAT, 픽셀당 4 B). <code>CreateGBuffer</code> 와 같이 만들고 지웁니다. 뷰 타깃을 만들 때(<code>RendererTargets.cpp</code>) 모든 뷰가 <code>CreateGBuffer</code> 를 타므로 미리보기 뷰도 같이 만들어집니다. 실패하면 그 뷰는 SSS 없이 그립니다.</li>
+</ul>
+
+<h3 id="d-hair">4.8 머리카락 포워드 경로 <span class="tag p">제안</span></h3>
+<ul>
+<li><code>CanUseDeferred</code>: <code>shadingModel == Hair</code> 면 false. 디퍼드 프레임에서는 <code>DrawMode::ForwardRest</code> 로, 포워드 프레임에서는 원래 포워드로 그려집니다. 두 프레임에서 머리카락 픽셀은 같은 계산입니다.</li>
+<li>새 PS 는 별도 파일이 아니라 <code>BasicPixelShader.hlsl</code> 의 변형(<code>#define SHERLOCK_HAIR</code>, <code>Shader_HairPS</code>)으로 만듭니다. 알파 컷아웃·디졸브 clip·디졸브 가장자리 발광·강조·unlit·디버그 뷰를 기본 PS 와 그대로 같이 쓰고, 조명 호출만 <code>Hair.hlsli</code> 의 함수로 바꿉니다. 캐릭터에 Dissolve 가 붙으면 머리카락도 같이 사라져야 하기 때문입니다.</li>
+<li>VS 는 <code>BasicVS</code>·스킨 VS 를 그대로 씁니다. 패스 <code>Pass_MainHair</code>·<code>Pass_MainHairSkin</code>. 인스턴싱·LOD 페이드 변형은 만들지 않고, 머리카락 재질은 <code>item.instanceable</code> 조건에서 빼서 인스턴스 배치에 들지 않게 합니다(들어가면 머리카락 PS 가 아닌 인스턴스 PSO 로 그려짐).</li>
+<li>PS 순서:<ol><li>알베도 알파</li><li>디더 판정(clip, 알파 컷아웃 자리)</li><li>디졸브 clip</li><li>표면(<code>MaterialSurface.hlsli</code>)</li><li>가닥 방향 T = TBN × direction, N 에 직교화</li><li>직접광마다 두 갈래 반사 + wrap 확산 + 투과(3.3)</li><li>환경광(IBL)은 기존 함수에 거칠기를 조금 올려 씀</li></ol></li>
+<li>디더: 문턱값 = IGN(픽셀 + 프레임 번호에 따른 오프셋). 프레임 번호는 b0 에 새로 넘깁니다(뷰의 <code>frameIndex</code>). b0 에 빈 칸이 있는지는 확인하지 않았습니다 — 없으면 float4 하나를 늘립니다(<a href="#unknown">8장</a>). TAA 가 꺼진 뷰는 문턱값 = <code>alphaCutoff</code>.</li>
+<li>속도: 포워드 패스가 이미 속도 RT 를 같이 씀. 디더로 뚫린 자리는 뒤 물체의 속도가 남아 TAA 가 맞게 되돌립니다.</li>
+</ul>
+
+<h3 id="d-slots">4.9 바인딩 번호 <span class="tag p">제안</span></h3>
+<table>
+<thead><tr><th>번호</th><th>셋</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td>t32</td><td>G-buffer 셋, SSS 셋</td><td>GB4</td></tr>
+<tr><td>t33</td><td>재질</td><td><code>detailNormalTexture</code> (비면 builtin:flatnormal)</td></tr>
+<tr><td>t34</td><td>재질</td><td><code>detailMaskTexture</code> (비면 흰색)</td></tr>
+<tr><td>t35</td><td>재질</td><td><code>heightTexture</code> (비면 builtin:gray128 — 높이 0.5 = refPlane 기본값이라 오프셋 0)</td></tr>
+<tr><td>t36</td><td>재질</td><td><code>hairDirectionTexture</code> (비면 탄젠트 방향을 뜻하는 1×1 텍스처, 인코딩이 정해지면 고름)</td></tr>
+<tr><td>t37</td><td>재질</td><td><code>subsurfaceTexture</code> (비면 흰색)</td></tr>
+<tr><td>b4</td><td>SSS 셋</td><td><code>SssConstants</code></td></tr>
+</tbody>
+</table>
+<div class="box warn"><p><b>레지스터 상한을 올려야 합니다.</b> 지금 RHI 의 SRV 레지스터 상한이 32(t0~t31)라서 t32~t37 은 레이아웃을 만들 때 거부됩니다. <code>RHI/BindingTypes.h</code> 의 <code>kMaxSrvRegister</code> 를 32 → 48 로 올립니다(D3D11 한도 128 안). D3D11 커맨드 리스트의 추적 배열이 이 크기라 스테이지마다 16 칸씩 늘고, 그 배열을 도는 루프도 16 번 더 돕니다. D3D12 는 테이블 하나라 루트 시그니처 예산과 무관합니다.</p><p>대안은 메인 패스에서 비어 있는 32 아래 번호(t7, t13, t22, t23, t25~t29)를 쓰는 것입니다. 그런데 이 번호들은 <code>Temporal.hlsli</code>·<code>GBuffer.hlsli</code> 등이 이미 선언하고 있어서, 한 셰이더가 두 헤더를 같이 include 하면 컴파일할 때 겹칩니다. 그래서 상한을 올리는 쪽을 고릅니다.</p></div>
+<p>재질 셋 슬롯은 14 → 19개로 레이아웃 슬롯 상한 24 안입니다. 재질 셋 SRV 는 12 → 17장입니다. 캐릭터가 아닌 재질도 기본 텍스처를 꽂아야 하므로 GPU 재질 셋 크기가 모든 재질에서 늘어납니다. 마스크 세 장(SSS, 투과, 디테일 가중치)은 내보내기 도구에서 한 장의 채널로 묶으면 두 칸을 아낄 수 있어서 0단계에서 요청자에게 제안합니다.</p>
+
+<h3 id="d-cache">4.10 PSO 키와 그리기 목록 캐시</h3>
+<ul>
+<li>메인 PSO 키 비트 15 = 머리카락 PS. G-buffer PSO 키는 바뀌지 않습니다(머리카락은 오지 않고, 피부는 같은 G-buffer PS 가 GB4 에 ID 만 다르게 씀).</li>
+<li><code>shadingModel</code> 은 <code>CanUseDeferred</code> 와 PSO 선택을 바꾸므로 <code>MaterialStructureKey</code> 에 넣습니다(<code>Renderer.cpp</code> 의 <code>MaterialStructureKey</code> 위 주석 규칙). 새 텍스처 이름은 GPU 재질 셋을 바꾸므로 <code>GetOrCreateGpuMaterial</code> 의 "바뀌지 않음" 비교에 넣습니다.</li>
+<li>"화면에 피부 재질이 있는지"는 그리기 목록을 만들 때 셉니다(캐시 재사용 경로에서도 유지). 이 값이 SSS 패스를 건너뛸지 정합니다.</li>
+</ul>
+</section>
+
+<section id="s0">
+<h2>0단계 — 전달 형식 합의 <span class="tag">코드 없음</span></h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> 요청자와 4.3 의 <code>extras.sherlock</code> 형식, 텍스처를 번호로 가리킬지 경로로 가리킬지 합의</li>
+<li><input type="checkbox" disabled> 8장의 질문(가닥 방향 맵 인코딩, 패럴랙스 텍스처 두 장의 역할, SSS 마스크 채널, 피부 프로필 값) 답 받기</li>
+<li><input type="checkbox" disabled> 마스크 텍스처 묶기 여부 결정</li>
+<li><input type="checkbox" disabled> 테스트용 Celeste glTF 한 벌 받기(머리·몸·머리카락·눈 재질 포함)</li>
+</ul>
+</section>
+
+<section id="s1">
+<h2>1단계 — 재질 입력 (디테일 노멀 · 패럴랙스 · extras 읽기) <span class="tag">셰이더 수 그대로</span></h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>Material</code>: 4.2 의 필드 전부(셰이딩 모델 포함, 2단계 전에는 저장·편집만)</li>
+<li><input type="checkbox" disabled> <code>RHI/BindingTypes.h</code>: <code>kMaxSrvRegister</code> 32 → 48(4.9). 이것만 바꾼 빌드로 기존 씬 0 px 확인</li>
+<li><input type="checkbox" disabled> <code>MaterialConstants</code>·<code>Material.hlsli</code>: b3 160 B, t33~t37 선언. <code>CreateLayouts</code> 의 재질 레이아웃에 t33~t37</li>
+<li><input type="checkbox" disabled> <code>GetOrCreateGpuMaterial</code>: 새 텍스처 이름 → 셋, 비교 항목. 상수 올리기</li>
+<li><input type="checkbox" disabled> <code>MaterialSurface.hlsli</code>: TBN 을 먼저 만들고 → 높이 표본 → UV 오프셋 → 나머지 표본. 디테일 노멀을 RNM 으로 기본 노멀에 섞음. 세기 0·높이 없음이면 이전과 같은 결과</li>
+<li><input type="checkbox" disabled> 그림자 알파 PS 는 <code>MaterialSurface.hlsli</code> 를 쓰지 않으므로(<code>ShadowAlpha.hlsli</code> 는 <code>Material.hlsli</code> 만 include) 패럴랙스가 적용되지 않음. 홍채에는 알파가 없어 문제없음</li>
+<li><input type="checkbox" disabled> <code>GltfImporter.cpp</code>: 재질 <code>extras.sherlock</code> 읽기(번호·uri 둘 다), 모르는 키 경고 한 번</li>
+<li><input type="checkbox" disabled> <code>SceneSerializer.cpp</code>: 새 필드 저장·읽기(기본값이면 키를 쓰지 않아 기존 씬 파일 모양 그대로)</li>
+<li><input type="checkbox" disabled> 에디터: <code>DebugUI.cpp</code> 재질 패널, <code>Editor.cpp</code> 재질 비교(되돌리기), <code>GameBuilder.cpp</code> 텍스처 수집 목록</li>
+<li><input type="checkbox" disabled> 테스트 씬 생성기 <code>make_character_material_test_scene.py</code>: 생성한 모공 노멀·홍채 높이 텍스처를 쓴 구 몇 개(Celeste 에셋을 받으면 그 모델로 바꿈)</li>
+</ul>
+</section>
+
+<section id="s2">
+<h2>2단계 — 셰이딩 모델 + GB4 <span class="tag">셰이더 수 그대로, G-buffer 패스 출력 6 → 7장</span></h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>RendererDeferred.cpp</code>: <code>kGBufferFormats</code>·이름에 GB4, <code>CreateGBuffer</code>·<code>DestroyGBuffer</code>, G-buffer 패스 <code>colorCount</code> 7, G-buffer 셋에 t32</li>
+<li><input type="checkbox" disabled> G-buffer PSO 의 RT 포맷 목록(패스 표)에 GB4</li>
+<li><input type="checkbox" disabled> G-buffer 픽셀 셰이더 세 개가 SV_Target6 에 ID·SSS 세기를 씀(바다·LOD 페이드는 0)</li>
+<li><input type="checkbox" disabled> <code>GBuffer.hlsli</code>: 배치 표 주석, <code>LoadGBufferSurface</code> 가 ID 와 세기를 읽음(<code>SurfaceData</code> 에 <code>shadingModel</code>·<code>subsurface</code>)</li>
+<li><input type="checkbox" disabled> 디버그 뷰 19 "Shading model / SSS"(r = 모델 색, g = 세기), 에디터 목록에 추가</li>
+<li><input type="checkbox" disabled> 이 단계에서는 라이팅 결과가 바뀌지 않음(피부도 일반과 같은 계산) → 기존 씬 0 px 로 확인</li>
+</ul>
+</section>
+
+<section id="s3">
+<h2>3단계 — 머리카락 <span class="tag">셰이더 1개, 패스 2개, 레이아웃 0개</span></h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>CanUseDeferred</code>: 머리카락이면 false</li>
+<li><input type="checkbox" disabled> <code>Renderer.h</code>: <code>Shader_HairPS</code>, <code>Pass_MainHair</code>·<code>Pass_MainHairSkin</code>. <code>GetPipelineFor</code> 키 비트 15</li>
+<li><input type="checkbox" disabled> <code>Shaders/Hair.hlsli</code>(두 갈래 Kajiya-Kay, 투과), <code>BasicPixelShader.hlsl</code> 의 <code>SHERLOCK_HAIR</code> 변형</li>
+<li><input type="checkbox" disabled> <code>item.instanceable</code> 조건에서 머리카락 재질 빼기</li>
+<li><input type="checkbox" disabled> b0 에 프레임 번호(뷰의 <code>frameIndex</code>), <code>Common.hlsli</code> 에 선언. 디더 문턱값</li>
+<li><input type="checkbox" disabled> 플래그 <code>--hair-dither=0|1</code>, Render Settings 체크박스</li>
+<li><input type="checkbox" disabled> 테스트 씬에 머리카락 카드(생성한 가닥 방향 맵) + 뒤쪽 점광원</li>
+</ul>
+</section>
+
+<section id="s4">
+<h2>4단계 — 피부 SSS <span class="tag">셰이더 2개, 패스 3개, 레이아웃 1개</span></h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>Shading.hlsli</code>: <code>LightingSplit</code> 함수와 기존 함수의 포장(포워드 결과 비트 단위 같음)</li>
+<li><input type="checkbox" disabled> <code>DeferredLightingPixelShader.hlsl</code> 에 <code>SHERLOCK_SSS_SPLIT</code> 변형 → <code>Shader_DeferredLightSssPS</code>, <code>Pass_DeferredLightSss</code>(RT 2장, RT 별 블렌드)</li>
+<li><input type="checkbox" disabled> <code>Shaders/SssBlurPixelShader.hlsl</code> → <code>Shader_SssBlurPS</code>, <code>Pass_SssBlurH</code>·<code>Pass_SssBlurV</code>, <code>Layout_Sss</code></li>
+<li><input type="checkbox" disabled> 새 파일 <code>Graphics/RendererSss.cpp</code>: 타깃 만들기·지우기, 커널 만들기, <code>SssConstants</code> 올리기, <code>RenderSss</code>(4a·4b)</li>
+<li><input type="checkbox" disabled> <code>RenderDeferredScene</code>: 피부가 있으면 4 번을 SSS 변형으로, 4a·4b 추가. GPU 프로파일 구간 "Sss"</li>
+<li><input type="checkbox" disabled> 렌더 설정: <code>sss</code>(켬), <code>sssWidth</code>, <code>sssSamples</code>(17·25), 프로필 색. 플래그 <code>--sss=0|1</code>, 통계 <code>sss=</code></li>
+<li><input type="checkbox" disabled> 디버그 뷰 20 "SSS diffuse"(블러 전 조도)</li>
+</ul>
+<p>리소스 개수(1~4단계 합): 셰이더 61 → 64, 패스 35 → 40, 레이아웃 23 → 24.</p>
+</section>
+
+<section id="s5">
+<h2>5단계 — 선택 과제</h2>
+<ul>
+<li><b>피부 투과.</b> 귀·콧망울처럼 얇은 곳이 역광에 붉게 비치는 것. 그림자 맵 깊이로 두께를 재는 방식(Jimenez 2010).</li>
+<li><b>SSS 비용 줄이기.</b> 피부 픽셀만 스텐실로 표시하고 블러를 스텐실 테스트로 제한(외곽선 스텐실 비트와 나눠 쓰기), 또는 캐릭터 화면 사각형으로 가위 자르기.</li>
+<li><b>머리카락 Marschner 모델.</b> R·TT·TRT 세 항(Karis 2016).</li>
+<li><b>머리카락을 디퍼드로.</b> GB4.b/a 에 가닥 방향을 넣어 SSAO 를 받게 함.</li>
+<li><b>POM.</b> 깊은 높이 맵에 여러 표본.</li>
+<li><b>모델에서 재질 다시 읽기.</b> 씬 JSON 재질을 다시 내보낸 glTF 값으로 덮는 에디터 명령(4.3).</li>
+<li><b>포워드 프레임의 SSS.</b> 포워드 패스도 확산을 따로 내게 함.</li>
+</ul>
+</section>
+
+<section id="verify">
+<h2>5. 검증과 측정</h2>
+<table>
+<thead><tr><th>확인</th><th>방법</th></tr></thead>
+<tbody>
+<tr><td>기본값이면 그대로</td><td>각 단계 뒤 기존 씬 몇 개(Sponza, DeferredMaterials, ManyLights64)를 이 작업 전 빌드와 비교해 0 px. 디테일 세기 0·패럴랙스 0·GB4 추가·<code>--sss=0</code> 각각</td></tr>
+<tr><td>포워드 포장</td><td>4단계 뒤 디퍼드를 끈 프레임이 이전 빌드와 0 px(<code>LightingSplit</code> 포장이 결과를 바꾸지 않음)</td></tr>
+<tr><td>디테일 노멀</td><td>가까이에서 모공이 보이고 마스크 0 인 자리에는 없음. 큰 굴곡 위에서 디테일이 같이 기우는지(RNM)</td></tr>
+<tr><td>패럴랙스</td><td>시선을 돌릴 때 홍채가 안쪽으로 움직임. 스치는 각도에서 UV 가 튀지 않음</td></tr>
+<tr><td>머리카락</td><td>하이라이트가 가닥과 수직인 띠로 생김, 두 번째 띠에 머리 색. 뒤에서 빛을 비추면 가장자리가 밝아지고, 그 빛을 가리면 사라짐</td></tr>
+<tr><td>디더 + TAA</td><td>TAA 켬: 가장자리가 부드럽고 정지 화면에서 지글거림이 없음(여러 프레임 뒤 두 장 차이). TAA 끔: 알파 테스트와 같은 화면</td></tr>
+<tr><td>결정성</td><td>디더가 프레임 번호를 쓰므로 같은 프레임 수 뒤 두 번 찍어 0 px</td></tr>
+<tr><td>디졸브·강조</td><td>캐릭터에 Dissolve·Highlight 를 붙였을 때 머리카락도 같이 사라지고 강조되는지</td></tr>
+<tr><td>머리카락 디퍼드·포워드</td><td>디퍼드 켬·끔에서 머리카락 픽셀이 같음(SSAO·SSS 차이가 없는 자리)</td></tr>
+<tr><td>SSS</td><td>그림자 경계가 붉게 번지는지, 귀 뒤 배경·머리카락·눈으로 번지지 않는지, 멀어지면 블러 폭이 줄어드는지. <code>--sss=0</code> 과 비교 스크린샷</td></tr>
+<tr><td>백엔드</td><td>D3D11 = D3D12 (몇 px 안)</td></tr>
+<tr><td>미리보기 뷰</td><td><code>--select=</code> 로 카메라 미리보기에도 SSS 타깃이 만들어지고 같은 결과인지</td></tr>
+<tr><td>캐시</td><td><code>--verify-draw-list-cache</code> 불일치 0. 에디터에서 셰이딩 모델을 바꾸면 다시 만들기가 일어나는지(이유별 집계)</td></tr>
+<tr><td>디버그 레이어</td><td>Debug 빌드 D3D11·D3D12 새 경고 없음, GBV 한 번(MRT 7장, RT 별 블렌드)</td></tr>
+<tr><td>비용</td><td>GPU "GBuffer" 구간 전후(GB4 쓰기), "DeferredLight" 전후(RT 2장), "Sss" 구간. 피부가 없는 씬에서 SSS 비용 0 인지</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="commits">
+<h2>6. 커밋 단위</h2>
+<ol>
+<li>1단계: 재질 필드·b3·재질 셋·디테일 노멀·패럴랙스·extras 읽기·저장·에디터·테스트 씬</li>
+<li>2단계: GB4·셰이딩 모델 기록·디버그 뷰 19</li>
+<li>3단계: 머리카락 PS·디더·프레임 번호·플래그</li>
+<li>4단계: 확산 분리·SSS 블러·설정·디버그 뷰 20</li>
+</ol>
+<p>단계마다 이 계획에 "구현하면서 바뀐 점"을 적고, 마지막에 구현 기록 문서를 따로 만듭니다. 용어집(docs/overview/glossary.html)에는 사용자에게 물은 뒤에만 넣습니다.</p>
+</section>
+
+<section id="files">
+<h2>7. 바뀌는 파일</h2>
+<table>
+<thead><tr><th>파일</th><th>변경</th></tr></thead>
+<tbody>
+<tr><td><code>Scene/Material.h</code></td><td><code>ShadingModel</code>, 4.2 의 필드</td></tr>
+<tr><td><code>Scene/SceneSerializer.cpp</code></td><td>새 필드 저장·읽기</td></tr>
+<tr><td><code>Graphics/Import/GltfImporter.cpp</code></td><td><code>extras.sherlock</code> 읽기</td></tr>
+<tr><td><code>Graphics/ShaderConstants.h</code></td><td><code>MaterialConstants</code> 160 B, t32~t37, <code>SssConstants</code></td></tr>
+<tr><td><code>Graphics/Renderer.h</code>, <code>Renderer.cpp</code></td><td>셰이더·패스·레이아웃 표, <code>CreateLayouts</code>, <code>GetPipelineFor</code> 비트 15, <code>GetOrCreateGpuMaterial</code>, <code>MaterialStructureKey</code>, <code>item.instanceable</code>, b0 프레임 번호, 설정·통계</td></tr>
+<tr><td><code>Graphics/RendererDeferred.cpp</code></td><td>GB4, <code>CanUseDeferred</code>, <code>RenderDeferredScene</code> 4·4a·4b</td></tr>
+<tr><td><code>Graphics/RendererSss.cpp</code></td><td>새 파일: SSS 타깃·커널·패스</td></tr>
+<tr><td><code>Graphics/RendererDrawListCache.cpp</code></td><td>피부 재질 수 유지</td></tr>
+<tr><td><code>Shaders/Material.hlsli</code>, <code>MaterialSurface.hlsli</code></td><td>새 상수·텍스처, 디테일 노멀, 패럴랙스</td></tr>
+<tr><td><code>Shaders/GBuffer.hlsli</code>, <code>GBufferPixelShader.hlsl</code>, <code>GBufferLodFadePixelShader.hlsl</code>, <code>OceanGBufferPixelShader.hlsl</code></td><td>GB4 쓰기·읽기</td></tr>
+<tr><td><code>Shaders/Shading.hlsli</code></td><td><code>LightingSplit</code>, <code>SurfaceData</code> 필드, 디버그 뷰 19·20</td></tr>
+<tr><td><code>Shaders/DeferredLightingPixelShader.hlsl</code></td><td>SSS 분리 변형</td></tr>
+<tr><td><code>Shaders/Hair.hlsli</code>, <code>SssBlurPixelShader.hlsl</code></td><td>새 셰이더</td></tr>
+<tr><td><code>Shaders/BasicPixelShader.hlsl</code></td><td>머리카락 변형(<code>SHERLOCK_HAIR</code>)</td></tr>
+<tr><td><code>RHI/BindingTypes.h</code></td><td><code>kMaxSrvRegister</code> 32 → 48</td></tr>
+<tr><td><code>Shaders/Common.hlsli</code></td><td>b0 프레임 번호</td></tr>
+<tr><td><code>Editor/DebugUI.cpp</code>, <code>Editor/Editor.cpp</code>, <code>Editor/GameBuilder.cpp</code></td><td>재질 패널, 재질 비교, 텍스처 수집, 디버그 뷰 목록, 체크박스</td></tr>
+<tr><td><code>App/AppBase.cpp</code>, <code>Editor/EditorAutomation.cpp</code></td><td><code>--sss</code>·<code>--hair-dither</code>, 자동 검증 로그</td></tr>
+<tr><td><code>SherlockEngine.vcxproj(.filters)</code></td><td>새 파일 등록(셰이더 복사 포함)</td></tr>
+<tr><td><code>Projects/SherlockTestScenes/Scripts/Tests/make_character_material_test_scene.py</code>, <code>Projects/SherlockTestScenes/Assets/Scenes/CharacterMaterials.json</code></td><td>테스트 씬 생성기와 결과</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="unknown">
+<h2>8. 미확인 사항과 요청자에게 물을 것</h2>
+<h3>요청자에게 물을 것</h3>
+<ul>
+<li><b>가닥 방향 맵(<code>T_HAIR_WAVY_direction</code>):</b> 탄젠트 공간인지, 어느 채널에 어떤 범위(0..1 → −1..1)로 들어 있는지, 언리얼 재질에서 Tangent 입력에 그대로 연결돼 있었는지.</li>
+<li><b>투과 텍스처(<code>T_HAIR_WAVY_translucency</code>):</b> 어느 채널인지, 언리얼에서 어느 입력(Scatter, Backlit 등)에 연결돼 있었는지.</li>
+<li><b>패럴랙스 텍스처 두 장:</b> <code>T_EYES_PARALLAX</code> 와 <code>T_EYES_HEIGHT</code> 의 역할 차이. 언리얼 눈 재질은 굴절 기반이라 하나는 마스크, 하나는 깊이일 수 있음. 마스크라면 칸이 하나 더 필요함.</li>
+<li><b>SSS 마스크:</b> 채널, 그리고 언리얼 Subsurface Profile 값(산란 반경, 산란·감쇠 색)을 같이 넘겨줄 수 있는지. 프로필 값이 없으면 기본 피부 프로필을 씀.</li>
+<li><b>내보내기 도구:</b> 직접 만든 도구인지, 표준 슬롯에 안 걸린 이미지도 <code>textures[]</code> 에 넣을 수 있는지(못 하면 uri 방식).</li>
+<li><b>마스크 묶기:</b> SSS·투과·디테일 가중치를 한 장의 채널로 묶어 내보낼 수 있는지.</li>
+<li><b>모델:</b> 스키닝 메시인지, 머리카락이 카드 메시인지, 탄젠트를 내보내는지.</li>
+<li><b>다시 내보내기:</b> 이미 씬에 놓은 재질은 씬 JSON 값이 우선한다는 점(4.3)이 작업 흐름에 맞는지.</li>
+</ul>
+<h3>코드에서 아직 확인하지 않은 것</h3>
+<ul>
+<li><b>b0 빈 칸:</b> 프레임 번호를 넣을 자리. <code>outputParams.w</code> 는 낙뢰가 쓰게 됐음. 없으면 float4 하나 추가.</li>
+<li><b>G-buffer PSO 의 RT 포맷 목록:</b> 패스 표에서 포맷을 어디서 정하는지(MRT 7장으로 늘릴 때 고칠 곳).</li>
+<li><b>숫자:</b> 3장의 기법 설명, 4.2 의 기본값, SSS 폭·표본 수는 기억에 의존했고 테스트 씬에서 맞춥니다. 비용은 재기 전에는 모릅니다.</li>
+</ul>
+</section>
+
+<section id="refs">
+<h2>9. 참고</h2>
+<ul>
+<li><a href="deferred-clustered-ssao-plan.html">디퍼드·클러스터드·SSAO 계획</a> — G-buffer 배치, "다른 셰이딩 모델은 채널을 더 쓰거나 포워드로"</li>
+<li><a href="deferred-clustered-ssao-record.html">디퍼드·클러스터드·SSAO 구현 기록</a> — 라이팅 패스, 포워드로 빠지는 재질</li>
+<li><a href="material-extensions-record.html">재질 확장 기록</a> — KHR 확장 읽기, 재질 셋 번호(t16~)</li>
+<li><a href="foliage-billboard-lod-plan.html">먼 풀 메시 LOD 계획</a> — IGN 디더(프레임과 무관)</li>
+<li><a href="velocity-motionblur-taa-plan.html">속도 버퍼·모션 블러·TAA 계획</a> — 지터, TAA 섞기</li>
+<li><a href="../study/character-engine-study.html">캐릭터 엔진 공부 문서</a> — 8장 피부·머리카락 갈래</li>
+<li>기억에 의존한 외부 자료(확인 안 함):<ul><li>J. Kajiya, T. Kay, "Rendering Fur with Three Dimensional Textures"(SIGGRAPH 1989)</li><li>T. Scheuermann, "Hair Rendering and Shading"(GDC 2004, ATI)</li><li>B. Karis, "Physically Based Hair Shading in Unreal"(SIGGRAPH 2016 강좌)</li><li>J. Jimenez 외, "Separable Subsurface Scattering"(Computer Graphics Forum 2015)</li><li>E. d'Eon, D. Luebke, "Advanced Techniques for Realistic Real-Time Skin Rendering"(GPU Gems 3, 14장, 2007)</li><li>J. Jimenez 외, "Real-Time Realistic Skin Translucency"(IEEE CG&amp;A 2010)</li><li>E. Penner, "Pre-Integrated Skin Shading"(SIGGRAPH 2011 강좌)</li><li>C. Barré-Brisebois, S. Hill, "Blending in Detail"(2012)</li><li>T. Welsh, "Parallax Mapping with Offset Limiting"(2004)</li></ul></li>
+</ul>
+</section>
+</main>
+</div>
+</body>
+</html>

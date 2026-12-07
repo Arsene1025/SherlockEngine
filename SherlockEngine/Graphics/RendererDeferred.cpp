@@ -28,15 +28,18 @@
 
 namespace
 {
-	// G-buffer 포맷 (Shaders/GBuffer.hlsli 의 배치 표와 같아야 함). 이 배열은 MRT [1]~[4] (GB0~GB3) — MRT [0] 은
-	// view.hdr (발광), [5] 는 view.velocity (kVelocityFormat).
-	constexpr Format kGBufferFormats[4] = {
+	// G-buffer 포맷 (Shaders/GBuffer.hlsli 의 배치 표와 같아야 함). 이 배열의 [0]~[3] 은 MRT [1]~[4] (GB0~GB3), [4] 는 MRT [6]
+	// (GB4) — MRT [0] 은 view.hdr (발광), [5] 는 view.velocity (kVelocityFormat). GB4 를 속도 뒤에 둔 것은 기존 MRT 번호
+	// (SV_Target0~5) 를 그대로 두려고 (캐릭터 재질, docs/plan/character-materials-plan.html).
+	constexpr uint32_t kGBufferCount = 5;
+	constexpr Format kGBufferFormats[kGBufferCount] = {
 		Format::R8G8B8A8_UNORM_SRGB,   // GB0 albedo + AO
 		Format::R16G16B16A16_FLOAT,    // GB1 옥타헤드럴 노멀 둘
 		Format::R8G8B8A8_UNORM_SRGB,   // GB2 F0 + 거칠기
 		Format::R8G8B8A8_UNORM,        // GB3 금속성·F90·코팅·코팅 거칠기
+		Format::R8G8B8A8_UNORM,        // GB4 셰이딩 모델·SSS 세기
 	};
-	constexpr const char* kGBufferNames[4] = { "_GB0_AlbedoAO", "_GB1_Normals", "_GB2_F0Rough", "_GB3_MetalF90Coat" };
+	constexpr const char* kGBufferNames[kGBufferCount] = { "_GB0_AlbedoAO", "_GB1_Normals", "_GB2_F0Rough", "_GB3_MetalF90Coat", "_GB4_ShadingModel" };
 }
 
 bool Renderer::CanUseDeferred(const Material& material) const
@@ -47,7 +50,9 @@ bool Renderer::CanUseDeferred(const Material& material) const
 	//   투과   — 확산을 줄이고 알파를 바꾸는 값을 저장할 칸이 없음. 지금은 IsBlended 가 투과 재질을 이미 블렌딩으로 분류하므로
 	//            아래 검사는 방어용 (IsBlended 규칙이 바뀌어도 G-buffer 로 오지 않게)
 	//   코팅 노멀 맵 — 세 번째 노멀을 저장할 칸이 없음 (코팅 노멀 = 기하 노멀로 가정하고 GB1 에 노멀 둘만 둠)
+	//   머리카락 — 셰이딩이 달라 포워드의 머리카락 PS 로 그림 (docs/plan/character-materials-plan.html 4.8)
 	if (IsBlended(material) || material.unlit) return false;
+	if (material.shadingModel == ShadingModel::Hair) return false;
 	if (material.transmissionFactor > 0.0f) return false;
 	if (material.clearcoatFactor > 0.0f && !material.clearcoatNormalTexture.empty()) return false;
 	return true;
@@ -61,7 +66,7 @@ bool Renderer::UseDeferred(const ViewTarget& view) const
 
 bool Renderer::CreateGBuffer(ViewTarget& view, const std::string& base)
 {
-	for (uint32_t i = 0; i < 4; ++i)
+	for (uint32_t i = 0; i < kGBufferCount; ++i)
 	{
 		const std::string name = base + kGBufferNames[i];
 		const TextureDesc desc{
@@ -83,13 +88,15 @@ bool Renderer::CreateGBuffer(ViewTarget& view, const std::string& base)
 
 	// SSAO 타깃은 G-buffer 가 있을 때만 의미가 있음 (노멀을 GB1 에서 읽음). 실패해도 디퍼드는 됨 — t29 에 흰색을 꽂음.
 	CreateSsaoTargets(view, base);
+	// 피부 SSS 타깃 (GB0·GB4·깊이를 읽음). 실패하면 이 뷰는 SSS 없이 그림.
+	CreateSssTargets(view, base);
 	const TextureHandle ao = view.ssaoBlur.IsValid() ? view.ssaoBlur : m_textures.GetWhite();
 
-	// 라이팅 PS 의 G-buffer 셋. 순서 = CreateLayouts 의 gbufferLayout: t23 깊이, t25~t28, t29 SSAO.
+	// 라이팅 PS 의 G-buffer 셋. 순서 = CreateLayouts 의 gbufferLayout: t23 깊이, t25~t28, t29 SSAO, t32 GB4.
 	const std::string setName = "Set_GBuffer_" + base;
 	view.gbufferSet = m_device->CreateResourceSet(ResourceSetDesc{
 		.layout = m_layouts[Layout_GBuffer],
-		.bindings = { { .texture = view.depth }, { .texture = view.gbuffer[0] }, { .texture = view.gbuffer[1] }, { .texture = view.gbuffer[2] }, { .texture = view.gbuffer[3] }, { .texture = ao } },
+		.bindings = { { .texture = view.depth }, { .texture = view.gbuffer[0] }, { .texture = view.gbuffer[1] }, { .texture = view.gbuffer[2] }, { .texture = view.gbuffer[3] }, { .texture = ao }, { .texture = view.gbuffer[4] } },
 		.debugName = setName.c_str(),
 	});
 	if (!view.gbufferSet.IsValid())
@@ -105,6 +112,7 @@ void Renderer::DestroyGBuffer(ViewTarget& view)
 {
 	if (m_device == nullptr) return;
 	DestroySsaoTargets(view);
+	DestroySssTargets(view);
 	if (view.gbufferSet.IsValid())
 	{
 		m_device->DestroyResourceSet(view.gbufferSet);
@@ -124,7 +132,7 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 {
 	const std::string base = debugName ? debugName : "View";
 
-	// ---- 1. G-buffer 패스: MRT 6장 (hdr·GB0~GB3·속도) + 깊이. 전부 지우고 시작 ----
+	// ---- 1. G-buffer 패스: MRT 7장 (hdr·GB0~GB3·속도·GB4) + 깊이. 전부 지우고 시작 ----
 	// 발광 타깃(view.hdr)은 클리어 색으로 지움 — 라이팅이 깊이 1 픽셀을 버리므로 하늘이 없는 씬은 이 색이 배경으로 남음.
 	// G-buffer 의 클리어 값은 의미가 없음 (배경 픽셀은 라이팅이 읽지 않음).
 	cmd.Barrier(view.hdr, ResourceState::RenderTarget);
@@ -147,8 +155,10 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 				{ .texture = view.gbuffer[3], .load = LoadOp::Clear, .srgbView = false },
 				// 속도 (0 = 움직임 없음). 포워드 패스가 Load 로 이어 씀 (포워드 불투명·하늘)
 				{ .texture = view.velocity, .load = LoadOp::Clear, .srgbView = false, .clearColor = { 0.0f, 0.0f, 0.0f, 0.0f } },
+				// GB4 셰이딩 모델 (0 = 일반). 배경 픽셀은 라이팅이 읽지 않음
+				{ .texture = view.gbuffer[4], .load = LoadOp::Clear, .srgbView = false, .clearColor = { 0.0f, 0.0f, 0.0f, 0.0f } },
 			},
-			.colorCount = 6,
+			.colorCount = 7,
 			.depth = { .texture = view.depth, .load = LoadOp::Clear },
 			.debugName = name.c_str(),
 		};
@@ -178,16 +188,29 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 	}
 
 	// ---- 4. 디퍼드 라이팅: 풀스크린 삼각형, 깊이 없음, view.hdr 에 가산 ----
+	// 피부 SSS (docs/plan/character-materials-plan.html 4.5): 그리기 목록에 디퍼드 피부가 있으면 SSS 변형 — 피부 픽셀의 확산 조도를
+	// sssDiffuse 에 따로 씀 (하늘 픽셀은 라이팅이 버리므로 0 으로 지우고 시작). 없으면 원래 PSO 그대로.
+	const bool sss = UseSss(view);
 	{
 		const std::string name = base + "DeferredLight";
-		const RenderPassDesc pass{
-			.colors = { { .texture = view.hdr, .load = LoadOp::Load } },
-			.colorCount = 1,
-			.debugName = name.c_str(),
-		};
+		if (sss)
+		{
+			cmd.Barrier(view.sssDiffuse, ResourceState::RenderTarget);
+		}
+		const RenderPassDesc pass = sss
+			? RenderPassDesc{
+				  .colors = { { .texture = view.hdr, .load = LoadOp::Load }, { .texture = view.sssDiffuse, .load = LoadOp::Clear, .clearColor = { 0.0f, 0.0f, 0.0f, 0.0f } } },
+				  .colorCount = 2,
+				  .debugName = name.c_str(),
+			  }
+			: RenderPassDesc{
+				  .colors = { { .texture = view.hdr, .load = LoadOp::Load } },
+				  .colorCount = 1,
+				  .debugName = name.c_str(),
+			  };
 		GpuProfileScope gpuScope(cmd, "DeferredLight");
 		cmd.BeginRenderPass(pass);
-		const PipelineHandle pipeline = GetDeferredLightPipeline();
+		const PipelineHandle pipeline = sss ? GetSssPipeline(Pass_DeferredLightSss) : GetDeferredLightPipeline();
 		if (pipeline.IsValid())
 		{
 			cmd.SetPipelineState(pipeline);
@@ -199,6 +222,14 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 			m_stats.triangles += 1;
 		}
 		cmd.EndRenderPass();
+	}
+
+	// ---- 4a·4b. 피부 SSS 블러: 가로 (sssDiffuse → sssTemp), 세로 (→ hdr 에 × 알베도 가산). 포워드 앞이라 머리카락·블렌딩은 섞이지 않음.
+	// 디버그 뷰 20 은 블러 전 조도를 라이팅이 직접 그렸으므로 건너뜀. 깊이는 아직 DepthRead (블러가 읽음).
+	if (sss && m_settings.debugView != 20)
+	{
+		GpuProfileScope gpuScope(cmd, "Sss");
+		RenderSss(cmd, view);
 	}
 
 	// ---- 5. 포워드: 깊이를 다시 쓰기 상태로 (포워드 불투명이 깊이를 씀). 하늘은 G-buffer 깊이로 가려짐 ----
@@ -220,6 +251,7 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 	{
 		m_stats.deferredPath = true;
 		m_stats.ssao = ssao;
+		m_stats.sss = sss && m_settings.debugView != 20;
 	}
 }
 
@@ -241,14 +273,15 @@ PipelineHandle Renderer::GetGBufferPipelineFor(const Material& material, VertexF
 	desc.rasterizer.frontCounterClockwise = mirrored ? !desc.rasterizer.frontCounterClockwise : desc.rasterizer.frontCounterClockwise;
 	desc.rasterizer.fill = wireframe ? FillMode::Wireframe : FillMode::Solid;
 	desc.rasterizer.cull = cullBack ? CullMode::Back : CullMode::None;
-	// MRT 6장의 포맷을 모두 적음 (D3D12 PSO 는 렌더 타깃 포맷을 알아야 함. 기본값은 [0] 만 있음).
+	// MRT 7장의 포맷을 모두 적음 (D3D12 PSO 는 렌더 타깃 포맷을 알아야 함. 기본값은 [0] 만 있음).
 	desc.rtvFormats[0] = Format::R16G16B16A16_FLOAT;
 	for (uint32_t i = 0; i < 4; ++i)
 	{
 		desc.rtvFormats[1 + i] = kGBufferFormats[i];
 	}
-	desc.rtvFormats[5] = kVelocityFormat;   // 속도 (GBufferPixelShader 의 SV_Target5)
-	desc.rtvCount = 6;
+	desc.rtvFormats[5] = kVelocityFormat;     // 속도 (GBufferPixelShader 의 SV_Target5)
+	desc.rtvFormats[6] = kGBufferFormats[4];  // GB4 (SV_Target6)
+	desc.rtvCount = 7;
 	desc.dsvFormat = Format::D24_UNORM_S8_UINT;
 	const PipelineHandle handle = m_device->CreatePipeline(desc);
 	if (handle.IsValid())

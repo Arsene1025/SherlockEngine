@@ -419,6 +419,13 @@ float3 ShadeLight(SurfaceData s, LightData light, float3 worldPosition, float3 v
     return result;
 }
 
+// 디버그 뷰 19 (캐릭터 재질): R = 피부, G = SSS 세기 (피부만), B = 머리카락. 입력은 GB4 와 같은 배치 (r = 셰이딩 모델 ÷ 255, g = SSS 세기).
+float3 CharacterDebugColor(float4 character)
+{
+    const uint model = (uint)round(character.r * 255.0f);
+    return float3(model == 1u ? 1.0f : 0.0f, character.g, model == 2u ? 1.0f : 0.0f);
+}
+
 // 정답 경로: t15 의 조명 전부. 2단계 디퍼드 라이팅의 기본이고, 클러스터드(3단계)를 끄면 이 함수로 돌아옴.
 // color 에 조명을 하나씩 더해 돌려줌 (시작값을 받는 이유: 부동소수점 덧셈은 순서가 바뀌면 최하위 비트가 달라짐 —
 // 리팩터 전 BasicPS 의 "환경 + 발광 → 조명 순서대로 +=" 와 같은 순서를 지켜 화면이 비트 단위로 같게 함).
@@ -517,6 +524,154 @@ float3 ShadeLights(SurfaceData s, float3 worldPosition, float3 viewDirection, fl
     return clusterParams.x > 0.5f
         ? ShadeClusteredLights(s, worldPosition, viewDirection, pixel, viewZ, color)
         : ShadeAllLights(s, worldPosition, viewDirection, color);
+}
+
+// ---- 피부 SSS 의 확산 분리 (docs/plan/character-materials-plan.html 4.6) ----
+// 디퍼드 라이팅의 SSS 변형(DeferredLightingSssPixelShader)이 피부 픽셀에만 씀. 위의 ShadeLight·ShadeEnvironment·ShadeLights 는
+// 그대로 둠 (포워드·피부 아닌 픽셀이 비트 단위로 같게). 아래 함수는 같은 식을 확산 몫만 "알베도를 곱하기 전 조도" 로 떼어 돌려줌:
+//   반환값 (반사) + diffuseIrradiance × DiffuseAlbedo(s) = 원래 함수의 값 (곱셈 순서만 달라 최하위 비트 1~2 차이).
+// 블러가 조도만 흐리고 뒤에 알베도를 곱함 (post-scatter — 피부 결이 뭉개지지 않음). kd 의 (1 − metallic)·(1 − F) 와 코팅 감쇠도
+// 조도에 남김.
+
+float3 ShadeEnvironmentSplit(SurfaceData s, float3 viewDirection, float ao, out float3 diffuseIrradiance)
+{
+    const float3 N = s.normal;
+    const float NdotV = max(dot(N, viewDirection), 0.0f);
+    const float3 F = FresnelSchlickRoughness(s.F0, s.F90, NdotV, s.roughness);
+    const float3 kd = (1.0f - F) * (1.0f - s.metallic);
+    float3 irradiance = ambientColor;
+    float3 prefiltered = ambientColor;
+    float intensity = 1.0f;
+    if (environmentParams.w > 0.5f)
+    {
+        irradiance = irradianceMap.SampleLevel(environmentSampler, N, environmentParams.z).rgb * iblTint.rgb;
+        const float maxLod = max(environmentParams.y - 1.0f, 0.0f);
+        prefiltered = prefilteredMap.SampleLevel(environmentSampler, reflect(-viewDirection, N), s.roughness * maxLod).rgb * iblTint.rgb;
+        intensity = environmentParams.x;
+    }
+    const float2 brdf = outputParams.z > 0.5f
+        ? brdfLut.SampleLevel(environmentSampler, float2(NdotV, 1.0f - s.roughness), 0.0f).rg
+        : EnvBRDFApprox(s.roughness, NdotV);
+    diffuseIrradiance = kd * irradiance * intensity * ao;
+    float3 specular = prefiltered * (s.F0 * brdf.x + s.F90 * brdf.y) * intensity * ao;
+    if (s.clearcoat > 0.0f)
+    {
+        float coatFresnel;
+        const float3 coatSpecular = EnvironmentClearcoat(s.clearcoatNormal, viewDirection, s.clearcoatRoughness, ao, coatFresnel);
+        const float baseScale = 1.0f - s.clearcoat * coatFresnel;
+        diffuseIrradiance *= baseScale;
+        specular = specular * baseScale + s.clearcoat * coatSpecular;
+    }
+    return specular;
+}
+
+float3 ShadeLightSplit(SurfaceData s, LightData light, float3 worldPosition, float3 viewDirection, float NdotV, out float3 diffuseIrradiance)
+{
+    diffuseIrradiance = float3(0.0f, 0.0f, 0.0f);
+    float3 result = float3(0.0f, 0.0f, 0.0f);
+    float3 surfaceToLight = float3(0.0f, 1.0f, 0.0f);
+    float attenuation = 1.0f;
+    float distanceToLight = 0.0f;
+    if (light.type == LIGHT_DIRECTIONAL)
+    {
+        surfaceToLight = SafeNormalize(-light.direction, float3(0.0f, 1.0f, 0.0f));
+    }
+    else
+    {
+        const float3 toLight = light.position - worldPosition;
+        distanceToLight = length(toLight);
+        surfaceToLight = SafeNormalize(toLight, float3(0.0f, 1.0f, 0.0f));
+        attenuation = CalculateDistanceAttenuation(light, distanceToLight);
+        if (light.type == LIGHT_SPOT)
+        {
+            const float3 lightDirection = SafeNormalize(light.direction, float3(0.0f, -1.0f, 0.0f));
+            const float coneCos = dot(lightDirection, -surfaceToLight);
+            const float coneWidth = max(light.innerConeCos - light.outerConeCos, EPSILON);
+            attenuation *= saturate((coneCos - light.outerConeCos) / coneWidth);
+        }
+    }
+
+    const float NdotL = saturate(dot(s.normal, surfaceToLight));
+    const float NdotLcc = s.clearcoat > 0.0f ? saturate(dot(s.clearcoatNormal, surfaceToLight)) : 0.0f;
+    if (NdotL > 0.0f || NdotLcc > 0.0f)
+    {
+        if (attenuation > 0.0f)
+        {
+            attenuation *= ShadowForLight(light, worldPosition, s.geometricNormal, s.normal - s.geometricNormal, distanceToLight);
+        }
+        const float3 halfVector = SafeNormalize(surfaceToLight + viewDirection, s.normal);
+        const float NdotH = saturate(dot(s.normal, halfVector));
+        const float VdotH = saturate(dot(viewDirection, halfVector));
+        const float3 radiance = light.color * max(light.intensity, 0.0f) * attenuation;
+        float3 baseSpecular = float3(0.0f, 0.0f, 0.0f);
+        float3 baseDiffuse = float3(0.0f, 0.0f, 0.0f);
+        if (NdotL > 0.0f)
+        {
+            const float D = DistributionGGX(NdotH, s.roughness * s.roughness);
+            const float G = GeometrySmith(NdotL, NdotV, s.roughness);
+            const float3 F = FresnelSchlick(s.F0, s.F90, VdotH);
+            const float3 specular = D * G * F / max(4.0f * NdotL * NdotV, EPSILON);
+            const float3 kd = (1.0f - F) * (1.0f - s.metallic);
+            baseSpecular = specular * PI * radiance * NdotL;
+            baseDiffuse = kd * radiance * NdotL;
+        }
+        if (s.clearcoat > 0.0f)
+        {
+            const float coatFresnel = s.clearcoat * (0.04f + 0.96f * pow(1.0f - VdotH, 5.0f));
+            float3 coatTerm = float3(0.0f, 0.0f, 0.0f);
+            if (NdotLcc > 0.0f)
+            {
+                const float NdotVcc = max(dot(s.clearcoatNormal, viewDirection), EPSILON);
+                const float NdotHcc = saturate(dot(s.clearcoatNormal, halfVector));
+                const float Dcc = DistributionGGX(NdotHcc, s.clearcoatRoughness * s.clearcoatRoughness);
+                const float Gcc = GeometrySmith(NdotLcc, NdotVcc, s.clearcoatRoughness);
+                coatTerm = (Dcc * Gcc * coatFresnel / max(4.0f * NdotLcc * NdotVcc, EPSILON) * PI).xxx * radiance * NdotLcc;
+            }
+            result = baseSpecular * (1.0f - coatFresnel) + coatTerm;
+            diffuseIrradiance = baseDiffuse * (1.0f - coatFresnel);
+        }
+        else
+        {
+            result = baseSpecular;
+            diffuseIrradiance = baseDiffuse;
+        }
+    }
+    return result;
+}
+
+// ShadeLights 와 같은 순회. color = 반사의 시작값 (환경 반사), diffuseIrradiance 에 확산 조도를 더해 감.
+float3 ShadeLightsSplit(SurfaceData s, float3 worldPosition, float3 viewDirection, float2 pixel, float viewZ, float3 color, inout float3 diffuseIrradiance)
+{
+    const float NdotV = max(dot(s.normal, viewDirection), EPSILON);
+    float3 irradiance;
+    [branch]
+    if (clusterParams.x > 0.5f)
+    {
+        const uint dirCount = min(directionalCount, lightCount);
+        [loop]
+        for (uint i = 0; i < dirCount; ++i)
+        {
+            color += ShadeLightSplit(s, lights[i], worldPosition, viewDirection, NdotV, irradiance);
+            diffuseIrradiance += irradiance;
+        }
+        const uint2 cell = clusterGrid[ClusterIndex(pixel, viewZ)];
+        [loop]
+        for (uint j = 0; j < cell.y; ++j)
+        {
+            color += ShadeLightSplit(s, lights[clusterLightIndices[cell.x + j]], worldPosition, viewDirection, NdotV, irradiance);
+            diffuseIrradiance += irradiance;
+        }
+    }
+    else
+    {
+        [loop]
+        for (uint i = 0; i < lightCount; ++i)
+        {
+            color += ShadeLightSplit(s, lights[i], worldPosition, viewDirection, NdotV, irradiance);
+            diffuseIrradiance += irradiance;
+        }
+    }
+    return color;
 }
 
 // 디버그 뷰 14 (클러스터 조명 수 히트맵: 0 검정 → 파랑 → 초록 → 빨강, 32 개 이상 흰색) · 15 (z 슬라이스 색띠).

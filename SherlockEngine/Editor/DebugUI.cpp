@@ -220,6 +220,18 @@ void DebugUI::DrawRenderSettingsPanel(Renderer& renderer, RHI::Device& device)
 	ImGui::Checkbox("LOD fade", &settings.lodFade);   // 경계 구간에서 두 메시를 디더로 섞음 (끄면 farDistance 에서 바로 바꿈)
 	SameLineIfFits(CheckboxWidth("Trails"));
 	ImGui::Checkbox("Trails", &settings.trails);   // TrailRenderer 검 궤적 (끄면 기록·그리기 안 함 — 비교용)
+	SameLineIfFits(CheckboxWidth("Skin SSS"));
+	ImGui::Checkbox("Skin SSS", &settings.sss);   // 디퍼드 피부의 확산광을 화면에서 흐림 (끄면 피부도 일반 계산)
+	if (settings.sss)
+	{
+		ImGui::SetNextItemWidth(120.0f);
+		ImGui::SliderFloat("SSS width", &settings.sssWidth, 0.0f, 4.0f, "%.2f");   // 1 = 커널 mm 를 월드 mm 그대로
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(80.0f);
+		ImGui::SliderInt("SSS samples", &settings.sssSamples, 5, 25);              // 방향마다 (홀수로 맞춤)
+	}
+	SameLineIfFits(CheckboxWidth("Hair dither"));
+	ImGui::Checkbox("Hair dither", &settings.hairDither);   // 머리카락 알파를 TAA 디더로 (끄거나 TAA 가 꺼지면 알파 컷아웃)
 	SameLineIfFits(CheckboxWidth("Lightning"));
 	ImGui::Checkbox("Lightning", &settings.lightning);   // Lightning 낙뢰 (끄면 시간·그리기·번쩍임 안 함 — 비교용)
 	SameLineIfFits(CheckboxWidth("Lightning flash"));
@@ -249,7 +261,7 @@ void DebugUI::DrawRenderSettingsPanel(Renderer& renderer, RHI::Device& device)
 	const Renderer::Stats& stats = renderer.GetStats();
 	ImGui::TextWrapped("draws %u (+%u shadow, %u views)   draw items %u, culled main %u / shadow %u   PSO switches %u   set switches %u   mesh switches %u   instanced %u batches / %u items (+%u / %u depth)   gpu cull %u batches / %u candidates / %u indirect draws   lod far %u items (%u fading)   draw list %s (%u touched%s%s)", stats.draws, stats.shadowDraws, stats.shadowViews, stats.drawItems, stats.culled, stats.shadowCulled, stats.pipelineSwitches, stats.resourceSetSwitches, stats.meshSwitches, stats.instancedBatches, stats.instancedItems, stats.instancedDepthBatches, stats.instancedDepthItems, stats.gpuCullBatches, stats.gpuCullCandidates, stats.gpuCullDraws, stats.lodFarItems, stats.lodFadeItems, stats.drawListReused ? "cached" : "rebuilt", stats.drawListTouched, stats.drawListReused ? "" : ", ", stats.drawListRebuildReason);
 	ImGui::TextWrapped("passes %u   barriers %u   markers %u   PSO cache %zu   GPU meshes %zu   GPU materials %zu   textures %zu   reloads %u   frame slot %u", stats.renderPasses, stats.barriers, stats.events, renderer.GetPipelineCount(), renderer.GetGpuMeshCount(), renderer.GetGpuMaterialCount(), renderer.GetTextureCount(), stats.shaderReloads, device.GetFrameIndex());
-	ImGui::TextWrapped("path %s%s   G-buffer draws %u   forward opaque %u   lights visible %u / culled %u   cluster refs %u (max %u per cluster, overflow %u, %s)   offscreen shadow views %u", stats.deferredPath ? "deferred" : "forward", stats.ssao ? " + SSAO" : "", stats.gbufferDraws, stats.forwardOpaqueDraws, stats.lightsVisible, stats.lightsCulled, stats.clusterLightRefs, stats.clusterMaxLights, stats.clusterOverflow, stats.clusterGpu ? "GPU" : "CPU", stats.shadowViewsOffscreen);
+	ImGui::TextWrapped("path %s%s   G-buffer draws %u   forward opaque %u   lights visible %u / culled %u   cluster refs %u (max %u per cluster, overflow %u, %s)   offscreen shadow views %u", stats.deferredPath ? "deferred" : "forward", stats.ssao ? (stats.sss ? " + SSAO + SSS" : " + SSAO") : (stats.sss ? " + SSS" : ""), stats.gbufferDraws, stats.forwardOpaqueDraws, stats.lightsVisible, stats.lightsCulled, stats.clusterLightRefs, stats.clusterMaxLights, stats.clusterOverflow, stats.clusterGpu ? "GPU" : "CPU", stats.shadowViewsOffscreen);
 	if (stats.clusterGpu)
 	{
 		// GPU 비닝의 1단계 (타일) 목록. 통계는 몇 프레임 늦게 읽은 값 (Staging 리드백)
@@ -665,6 +677,48 @@ void DebugUI::DrawDissolveNoiseFields(Material& material)
 	SliderFloatR("Dissolve noise scale", &material.dissolveNoiseScale, kDefaults.dissolveNoiseScale, 0.1f, 16.0f);
 }
 
+void DebugUI::DrawCharacterMaterialFields(Material& material)
+{
+	static const Material kDefaults;
+	// 텍스처 이름 칸: 이름 규칙은 다른 텍스처 칸과 같음 (Assets/Textures 기준, "asset:", "builtin:"). Enter 로 확정.
+	const auto textureField = [](const char* label, const char* hint, std::string& name)
+	{
+		char buffer[260];
+		strncpy_s(buffer, name.c_str(), _TRUNCATE);
+		if (ImGui::InputTextWithHint(label, hint, buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue))
+		{
+			name = buffer;
+		}
+	};
+	if (!ImGui::TreeNode("Character (shading model, detail, parallax)")) return;
+	static const char* kModels[] = { "Default", "Skin", "Hair" };
+	int model = static_cast<int>(material.shadingModel);
+	if (ImGui::Combo("Shading model", &model, kModels, IM_ARRAYSIZE(kModels)))
+	{
+		material.shadingModel = static_cast<ShadingModel>(model);
+	}
+	textureField("Detail normal", "(none)", material.detailNormalTexture);
+	textureField("Detail mask", "white", material.detailMaskTexture);
+	SliderFloatR("Detail strength", &material.detailNormalStrength, kDefaults.detailNormalStrength, 0.0f, 2.0f);
+	SliderFloatR("Detail UV scale", &material.detailUvScale, kDefaults.detailUvScale, 1.0f, 64.0f);
+	textureField("Height (parallax)", "(none)", material.heightTexture);
+	SliderFloatR("Parallax scale", &material.parallaxScale, kDefaults.parallaxScale, -0.1f, 0.1f, "%.4f");
+	SliderFloatR("Parallax ref plane", &material.parallaxRefPlane, kDefaults.parallaxRefPlane, 0.0f, 1.0f);
+	if (material.shadingModel == ShadingModel::Skin)
+	{
+		textureField("SSS mask", "white", material.subsurfaceTexture);
+		SliderFloatR("SSS strength", &material.subsurfaceStrength, kDefaults.subsurfaceStrength, 0.0f, 2.0f);
+	}
+	else if (material.shadingModel == ShadingModel::Hair)
+	{
+		textureField("Hair direction", "along +V", material.hairDirectionTexture);
+		textureField("Translucency", "white", material.subsurfaceTexture);
+		DragFloat2R("Hair shift", &material.hairShift.x, kDefaults.hairShift.x, kDefaults.hairShift.y, 0.005f, -0.5f, 0.5f);
+		SliderFloatR("Hair transmission", &material.hairTransmission, kDefaults.hairTransmission, 0.0f, 4.0f);
+	}
+	ImGui::TreePop();
+}
+
 void DebugUI::DrawTextureImportSettings(const Material& material, Renderer& renderer)
 {
 	struct Slot
@@ -686,6 +740,11 @@ void DebugUI::DrawTextureImportSettings(const Material& material, Renderer& rend
 		{ "Clearcoat normal", &material.clearcoatNormalTexture, false },
 		{ "Transmission", &material.transmissionTexture, false },
 		{ "Dissolve noise", &material.dissolveNoiseTexture, false },
+		{ "Detail normal", &material.detailNormalTexture, false },
+		{ "Detail mask", &material.detailMaskTexture, false },
+		{ "Height", &material.heightTexture, false },
+		{ "Hair direction", &material.hairDirectionTexture, false },
+		{ "SSS / translucency", &material.subsurfaceTexture, false },
 	};
 	static std::map<std::string, TextureImportSettings> pending;   // 아직 Apply 하지 않은 편집값 (이름별)
 	static const char* kSizes[] = { "Original", "4096", "2048", "1024", "512", "256", "128" };
@@ -812,6 +871,7 @@ void DebugUI::DrawMaterialPanel(Scene& scene, Renderer& renderer)
 			DragFloat2R("UV scale", &material.uvScale.x, kMaterialDefaults.uvScale.x, kMaterialDefaults.uvScale.y, 0.1f, 0.1f, 64.0f);
 			SliderFloatR("Normal strength", &material.normalStrength, kMaterialDefaults.normalStrength, 0.0f, 5.0f);
 			DrawDissolveNoiseFields(material);
+			DrawCharacterMaterialFields(material);
 			DrawTextureImportSettings(material, renderer);
 			ImGui::Checkbox("Unlit", &material.unlit);
 			SameLineIfFits(CheckboxWidth("Wireframe"));

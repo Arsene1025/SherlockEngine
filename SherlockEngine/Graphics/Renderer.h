@@ -101,6 +101,16 @@ struct RenderSettings
 	bool verifyDrawListCache = false;
 	// 검 궤적 (docs/plan/sword-trail-plan.html): TrailRenderer 컴포넌트의 궤적을 기록하고 그림. 끄면 기록도 그리기도 하지 않음 (이 기능 전과 같은 화면). --trails=1|0.
 	bool trails = true;
+	// 피부 SSS (docs/plan/character-materials-plan.html 3.5·4.5~4.7): 디퍼드 프레임에서 피부 재질의 확산광만 화면에서 흐림. 끄면 피부도
+	// 일반 재질과 같은 계산 (이 기능 전과 같은 화면). --sss=1|0.
+	bool sss = true;
+	// SSS 폭 배율: 1 = 커널의 mm 를 월드 mm 그대로 (사람 크기 캐릭터가 m 단위일 때). 재질의 SSS 세기를 곱함. --sss-width=
+	float sssWidth = 1.0f;
+	// SSS 표본 수 (방향마다). 17 또는 25. --sss-samples=
+	int sssSamples = 25;
+	// 머리카락 디더 알파 (docs/plan/character-materials-plan.html 3.4): TAA 가 켜진 뷰에서 머리카락 재질의 알파 문턱값을 픽셀·프레임마다
+	// 바뀌는 잡음으로. 끄거나 TAA 가 꺼지면 알파 컷아웃 그대로. --hair-dither=1|0.
+	bool hairDither = true;
 	// 낙뢰 (docs/plan/lightning-plan.html): Lightning 컴포넌트의 번개 띠를 그림. 끄면 시간·그리기·번쩍임 모두 안 함 (이 기능 전과 같은 화면). --lightning=1|0.
 	bool lightning = true;
 	// 낙뢰 조명 번쩍임 (2단계): 임시 점광원과 IBL·앰비언트·하늘 배율. 끄면 띠만 그림. --lightning-flash=1|0.
@@ -228,6 +238,7 @@ public:
 		bool clusterGpu = false;             // 이번 프레임 비닝을 컴퓨트로 했는가
 		uint32_t shadowViewsOffscreen = 0;   // 메인 카메라 절두체 밖 지역광에 간 그림자 뷰 수 (3a 를 끄면 늘어남 — 낭비된 아틀라스 타일)
 		bool ssao = false;                   // 이번 프레임 메인 뷰에 SSAO 를 그렸는가
+		bool sss = false;                    // 이번 프레임 메인 뷰에 피부 SSS 를 그렸는가
 		// ---- 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html) ----
 		bool drawListReused = false;            // 이번 프레임에 목록을 다시 만들지 않고 자세만 고쳤는가
 		uint32_t drawListTouched = 0;           // 그때 다시 계산한 오브젝트 수 (움직인 것 + 컴포넌트가 붙은 것)
@@ -431,13 +442,18 @@ private:
 		TextureHandle boundClearcoatNormal;
 		TextureHandle boundTransmission;   // KHR_materials_transmission
 		TextureHandle boundDissolveNoise;  // t20 디졸브 노이즈 (비면 builtin:noise)
+		TextureHandle boundDetailNormal;   // t33~t37 캐릭터 재질 (docs/plan/character-materials-plan.html)
+		TextureHandle boundDetailMask;
+		TextureHandle boundHeight;
+		TextureHandle boundHairDirection;
+		TextureHandle boundSubsurface;
 		SamplerHandle boundSampler;
 		uint64_t uploadedFrame = UINT64_MAX;   // 이번 프레임에 셋 검사와 상수 업로드를 마쳤는지 (같은 프레임의 다음 호출은 바로 돌려줌)
 		uint64_t cacheBuild = 0;               // 그리기 목록 캐시: 이 재질을 마지막으로 재질 목록에 넣은 RebuildDrawList 번호 (중복 없이 한 번만)
 
 		// 셋을 만들 때 본 입력의 사본. 프레임마다 이것과 재질을 비교해, 같으면 텍스처 이름 → 핸들 조회를
 		// 통째로 건너뜀 (바뀌는 것은 재질 편집·샘플러 덮어쓰기·텍스처 캐시 비우기뿐).
-		std::string albedoName, normalName, metallicRoughnessName, occlusionName, emissiveName, specularName, specularColorName, clearcoatName, clearcoatRoughnessName, clearcoatNormalName, transmissionName, dissolveNoiseName;
+		std::string albedoName, normalName, metallicRoughnessName, occlusionName, emissiveName, specularName, specularColorName, clearcoatName, clearcoatRoughnessName, clearcoatNormalName, transmissionName, dissolveNoiseName, detailNormalName, detailMaskName, heightName, hairDirectionName, subsurfaceName;
 		bool albedoSrgb = true;
 		SamplerHandle sampler;
 		uint64_t textureGeneration = UINT64_MAX;   // 셋을 만들 때의 TextureCache::GetGeneration()
@@ -586,6 +602,9 @@ private:
 		Shader_TrailPS,
 		Shader_LightningVS,              // 낙뢰 (docs/plan/lightning-plan.html, Shaders/Lightning.hlsli)
 		Shader_LightningPS,
+		Shader_HairPS,                   // 머리카락 (docs/plan/character-materials-plan.html, Shaders/Hair.hlsli): BasicPS 에 SHERLOCK_HAIR
+		Shader_DeferredLightSssPS,       // 피부 SSS (같은 계획 4.6·4.7): 디퍼드 라이팅에 SHERLOCK_SSS_SPLIT — 출력 둘 (hdr, sssDiffuse)
+		Shader_SssBlurPS,                // 분리형 블러 (가로·세로)
 		Shader_Count
 	};
 	enum LayoutId : uint32_t
@@ -613,12 +632,13 @@ private:
 		Layout_Outline,     // b4 외곽선 상수 (외곽선 패스의 셋 2)
 		Layout_InstanceCull,   // GPU 컬링 컴퓨트 { b0, t0, t1, u0, u1 } (4단계)
 		Layout_Trail,          // 검 궤적 { b8 궤적 상수, t21 단면 배열 } (궤적 패스의 셋 1)
+		Layout_Sss,            // 피부 SSS 블러 { b0, b4, t13, t23, t25, t32 } (docs/plan/character-materials-plan.html 4.7)
 		Layout_Count
 	};
 	// 패스 = (VS, PS, 레이아웃 목록). PSO Desc 의 셰이더·bindingLayouts 가 이 표에서 나오고, 바인딩 대조도 패스
 	// 단위로 함 (그 패스의 레이아웃에 선언된 슬롯만 통과).
 	// Pass_MainSkin / Pass_ShadowSkin / Pass_ShadowAlphaSkin 은 스키닝 메시용 (정점 포맷 PositionColorNormalTexcoordTangentSkin). 스킨 VS 만 다르고 PS·레이아웃은 같음.
-	// Pass_GBuffer / Pass_GBufferSkin: 디퍼드 G-buffer (MRT 6장 = 발광 hdr + GB0~GB3 + 속도, 재질 셋까지 메인과 같은 레이아웃). Pass_DeferredLight: 풀스크린
+	// Pass_GBuffer / Pass_GBufferSkin: 디퍼드 G-buffer (MRT 7장 = 발광 hdr + GB0~GB3 + 속도 + GB4, 재질 셋까지 메인과 같은 레이아웃). Pass_DeferredLight: 풀스크린
 	// 라이팅 { 프레임, G-buffer }. Pass_Ssao / Pass_SsaoBlur: 풀스크린 { SSAO }.
 	enum PassId : uint32_t
 	{
@@ -657,6 +677,11 @@ private:
 		Pass_GBufferLodFade,          // BasicLodFadeVS + GBufferLodFadePS
 		Pass_Trail,                   // TrailVS + TrailPS { 프레임, 궤적, 파티클 깊이 } — 파티클과 같은 상태 (컬링 없음, 깊이 테스트만, 프리멀티플라이드)
 		Pass_Lightning,               // LightningVS + LightningPS { 프레임, 번개 (Layout_Trail), 파티클 깊이 } — 후처리 단계, 깊이 없음, 프리멀티플라이드 (알파 0 → 가산)
+		Pass_MainHair,                // 머리카락: BasicVS + HairPS (메인과 같은 셋). 포워드 전용 — 머리카락 재질은 G-buffer 에 오지 않음
+		Pass_MainHairSkin,            // BasicSkinVS + HairPS
+		Pass_DeferredLightSss,        // ScreenVS + DeferredLightSssPS { 프레임, G-buffer } — RT 0 hdr 가산, RT 1 sssDiffuse 덮어쓰기 (RT 별 블렌드)
+		Pass_SssBlurH,                // ScreenVS + SssBlurPS { SSS } — sssDiffuse → sssTemp 덮어쓰기
+		Pass_SssBlurV,                // ScreenVS + SssBlurPS { SSS } — sssTemp → hdr 가산 (× 알베도)
 		Pass_Count
 	};
 	// 셋 인덱스 = 그 패스의 PipelineStateDesc::bindingLayouts 인덱스 (CommandList::SetResourceSet 의 첫 인자).
@@ -669,6 +694,7 @@ private:
 	static constexpr uint32_t kSetParticleDepth = 2;
 	static constexpr uint32_t kSetGBuffer = 1;                        // 디퍼드 라이팅 { 프레임, G-buffer }
 	static constexpr uint32_t kSetSsao = 0;                           // SSAO·블러 { SSAO }
+	static constexpr uint32_t kSetSss = 0;                            // 피부 SSS 블러 { SSS }
 	static constexpr uint32_t kSetTemporal = 0;                       // 속도 디버그·모션 블러·TAA { 시간 }
 	static constexpr uint32_t kSetUICommon = 0;                       // 게임 UI { UI 공통, UI 텍스처 }
 	static constexpr uint32_t kSetUITexture = 1;
@@ -843,6 +869,17 @@ private:
 	// depth (DepthRead) 와 GB1 (ShaderResource) 을 읽어 ssaoRaw → 블러 → ssaoBlur. 끝나면 ssaoBlur 가 ShaderResource.
 	void RenderSsao(RHI::CommandList& cmd, ViewTarget& view);
 	PipelineHandle GetSsaoPipeline(bool blur);
+
+	// ---- 피부 SSS (docs/plan/character-materials-plan.html 4.5~4.7, RendererSss.cpp) ----
+	bool CreateSssTargets(ViewTarget& view, const std::string& base);
+	void DestroySssTargets(ViewTarget& view);
+	// b4 를 올림 (커널은 표본 수가 바뀔 때만 다시 만듦). vertical = 세로 (마지막) 패스.
+	void UploadSssConstants(bool vertical);
+	// 들어올 때: sssDiffuse 가 RenderTarget (라이팅이 막 씀), 깊이 DepthRead, GB0·GB4 ShaderResource. 가로 → sssTemp, 세로 → hdr 가산.
+	void RenderSss(RHI::CommandList& cmd, ViewTarget& view);
+	PipelineHandle GetSssPipeline(PassId pass);
+	// 이번 프레임에 SSS 를 돌리는가: 설정이 켜짐 + 이 뷰에 타깃 + 그리기 목록에 디퍼드 피부 + 디버그 뷰 0·20 + PSO 를 만들 수 있음
+	bool UseSss(const ViewTarget& view);
 	// 디버그 선 (본·Raycast 등). 선은 Engine 이 소유한 DebugDraw 가 모으고, Renderer 는 읽기만 함: UploadDebugLines 가 그 월드 공간
 	// 선 목록을 프레임마다 동적 정점 버퍼에 올리고, DrawDebugLines 가 씬 패스 끝(하늘 뒤)에 깊이 테스트 없이 그림.
 	void UploadDebugLines(const DebugDraw& debugDraw);
@@ -981,7 +1018,7 @@ private:
 		ResourceSetHandle particleCollideSet;   // Layout_ParticleCollide: b9, t23 = depth (파티클 적분 CS, 충돌. 메인 뷰만 씀)
 		PostScratch post;                       // 블러·블룸 스크래치 (hdr 크기를 따름)
 		// 디퍼드 (2단계): G-buffer 4장 (배치는 Shaders/GBuffer.hlsli) + 라이팅 PS 가 읽는 셋 (t23 깊이, t25~t28, t29 SSAO)
-		TextureHandle gbuffer[4];
+		TextureHandle gbuffer[5];   // GB0~GB3, GB4 (셰이딩 모델) — RendererDeferred.cpp kGBufferFormats
 		ResourceSetHandle gbufferSet;
 		// SSAO (5단계): 원본(raw)과 블러 결과. R8_UNORM, 뷰 크기. ssaoSet = { b0, b12, t23 깊이, t26 노멀, t29 흰색 },
 		// ssaoBlurSet = 같은 것에 t29 = ssaoRaw. 라이팅은 G-buffer 셋의 t29 로 ssaoBlur 를 읽음.
@@ -989,6 +1026,14 @@ private:
 		TextureHandle ssaoBlur;
 		ResourceSetHandle ssaoSet;
 		ResourceSetHandle ssaoBlurSet;
+		// 피부 SSS (docs/plan/character-materials-plan.html 4.7): 라이팅의 피부 확산 조도 (sssDiffuse) 와 가로 블러 결과 (sssTemp).
+		// R16G16B16A16_FLOAT (R11G11B10 은 피부에서 4 LSB 차이), 뷰 크기. sssSetH = Layout_Sss { b0, b4, t13 sssDiffuse, t23 깊이, t25 GB0, t32 GB4 }, sssSetV = t13 sssTemp.
+		// 못 만들면 이 뷰는 SSS 없이 그림 (HasSss false).
+		TextureHandle sssDiffuse;
+		TextureHandle sssTemp;
+		ResourceSetHandle sssSetH;
+		ResourceSetHandle sssSetV;
+		bool HasSss() const { return sssSetV.IsValid(); }
 		// 속도 버퍼 (R16G16_FLOAT, 뷰 크기): G-buffer 패스·포워드 패스가 씀. temporalSet = Layout_Temporal { b0, b4, t13 hdr, t23 깊이,
 		// t7 속도, t24 흰 텍스처, s6 } — 속도 디버그·모션 블러가 읽음. temporal = 지난 프레임 카메라 (속도의 "이전").
 		TextureHandle velocity;
@@ -1141,7 +1186,7 @@ private:
 	// 갱신 빈도별 레이아웃 (LayoutId 순서). 선언 사본(m_layoutDescs)은 패스별 바인딩 대조가 씀.
 	//   Layout_Frame     b0 (VS|PS), b2 (PS), t8 그림자 맵, s4 비교 샘플러, t9 스카이박스, s5, t10~t12 IBL (모두 PS), b5 그림자 패스 행렬 (VS), b6 그림자 뷰 배열 (PS), t14 CSM, t15 조명 구조체 버퍼, t30·t31 클러스터 (모두 PS)
 	//   Layout_Object    b1, b7 스킨 팔레트, b13 지난 팔레트 (VS), b9 바다 (VS|PS)
-	//   Layout_Material  b3 (VS|PS), t0 알베도, t1 노멀, t2 금속성/거칠기, t3 AO, t4 발광, t5 반사 세기, t6 반사 색, t16~t18 클리어코트, t19 투과, t20 디졸브 노이즈, s0 (모두 PS)
+	//   Layout_Material  b3 (VS|PS), t0 알베도, t1 노멀, t2 금속성/거칠기, t3 AO, t4 발광, t5 반사 세기, t6 반사 색, t16~t18 클리어코트, t19 투과, t20 디졸브 노이즈, t33~t37 캐릭터 재질, s0 (모두 PS)
 	//   Layout_Post      b0, b4, t13, s6, t20 가중치 (모두 PS)
 	//   Layout_BlurCompute b4, t13 입력, u0 출력, t20 가중치 (모두 CS)
 	//   Layout_BlurWeights b4, u0 가중치 버퍼 (모두 CS)
@@ -1166,6 +1211,7 @@ private:
 	std::unordered_map<uint32_t, PipelineHandle> m_gbufferPipelines;   // GetGBufferPipelineFor (키는 메인과 같은 모양)
 	PipelineHandle m_deferredLightPipeline;
 	PipelineHandle m_ssaoPipelines[2];   // [blur]
+	PipelineHandle m_sssPipelines[3];    // [0] 라이팅 SSS 변형, [1] 가로, [2] 세로
 
 	// ---- 클러스터 (3b) ----
 	static constexpr uint32_t kInitialClusterLightRefs = 16384;   // t31 처음 원소 수 (64KB)
@@ -1214,6 +1260,11 @@ private:
 	BufferHandle m_ssaoCB;                         // b12 Dynamic (SsaoConstants)
 	std::vector<DirectX::XMFLOAT4> m_ssaoKernel;   // 반구 커널 (sampleCount 개). 샘플 수가 바뀔 때만 다시 만듦 (시드 고정이라 결정적)
 	SsaoSettings m_ssaoSettings;                   // 이번 프레임 (씬 환경에서 복사)
+
+	// ---- 피부 SSS ----
+	BufferHandle m_sssCB;                          // b4 Dynamic (SssConstants). 가로·세로 패스마다 올림
+	std::vector<DirectX::XMFLOAT4> m_sssKernel;    // 피부 프로필 커널 (sssSamples 개). 표본 수가 바뀔 때만 다시 만듦
+	bool m_drawListHasSkin = false;                // 그리기 목록에 디퍼드로 그리는 피부 재질이 있는가 (RebuildDrawList 가 셈, 캐시 프레임은 그대로)
 	PipelineHandle m_skyPipeline;
 	PipelineHandle m_debugLinePipeline;
 	PipelineHandle m_particlePipeline;

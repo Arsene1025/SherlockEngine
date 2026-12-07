@@ -21,9 +21,22 @@ enum class SamplerPreset : uint8_t
 	PointNoMip,        // 최근접 + 밉맵 끔. "밉맵이 없으면 어떻게 되나"의 대조군
 };
 
+// 셰이딩 모델 (docs/plan/character-materials-plan.html). 빛을 어떤 식으로 계산할지 고름.
+//   Default  지금까지의 PBR (Cook-Torrance GGX + IBL)
+//   Skin     디퍼드 프레임에서 확산광을 화면 공간으로 퍼뜨림 (분리형 SSS). G-buffer GB4 에 ID 와 SSS 세기를 적음. 포워드 프레임에서는 Default 와 같음
+//   Hair     두 갈래 Kajiya-Kay 반사 + 투과 + 디더 알파. G-buffer 로 가지 않고 포워드로 그림 (CanUseDeferred)
+enum class ShadingModel : uint8_t
+{
+	Default,
+	Skin,
+	Hair,
+};
+
 struct Material
 {
 	std::string name;
+
+	ShadingModel shadingModel = ShadingModel::Default;
 
 	DirectX::XMFLOAT4 baseColor = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);   // 정점 색·텍스처에 곱해짐
 
@@ -84,6 +97,29 @@ struct Material
 	std::string dissolveNoiseTexture;
 	float dissolveNoiseScale = 1.0f;
 
+	// 디테일 노멀 (얼굴 모공처럼 촘촘히 반복하는 두 번째 노멀 맵). 기본 노멀 위에 Reoriented Normal Mapping 으로 얹음.
+	// 디테일 UV = uvScale 을 곱한 UV × detailUvScale. 마스크 R 만큼 섞음. 세기 0 이면 디테일을 읽지 않은 것과 같음 (이전 결과 그대로).
+	std::string detailNormalTexture;   // 선형 노멀 맵. 비면 평평한 노멀
+	std::string detailMaskTexture;     // 선형. R = 섞는 정도. 비면 흰색 (전체)
+	float detailUvScale = 1.0f;
+	float detailNormalStrength = 0.0f;
+
+	// 패럴랙스 (offset limiting). 높이 맵을 보고 시선 방향으로 UV 를 밀어 표면이 들어가 보이게 함 (홍채). 이 재질의 모든 텍스처
+	// 표본에 밀린 UV 를 씀. 그림자 알파 PS 는 밀지 않음. 0 = 끔.
+	std::string heightTexture;   // 선형. R = 높이 (1 = 높음). 비면 패럴랙스 없음
+	float parallaxScale = 0.0f;
+	float parallaxRefPlane = 0.5f;   // 오프셋이 0 이 되는 높이
+
+	// 피부 SSS 세기(Skin) 또는 머리카락 투과 세기(Hair). 한 재질은 셰이딩 모델이 하나라 칸 하나를 나눠 씀.
+	std::string subsurfaceTexture;   // 선형. R = 세기. 비면 흰색
+	float subsurfaceStrength = 1.0f;   // Skin: SSS 세기 배율 (텍스처에 곱함, 0 이면 블러 폭 0)
+
+	// 머리카락 (Hair). 가닥 방향 맵은 탄젠트 공간 방향(노멀 맵과 같은 인코딩: RG 0..1 → −1..1, +X = u 증가, +Y = v 증가).
+	// 비면 +V 를 가닥 방향으로 씀 (머리카락 카드는 보통 가닥이 V 를 따라 놓임, Shaders/Hair.hlsli).
+	std::string hairDirectionTexture;
+	DirectX::XMFLOAT2 hairShift = DirectX::XMFLOAT2(0.05f, -0.05f);   // 두 갈래 반사(1차 R·2차 TRT)의 접선을 노멀 쪽으로 기울이는 양
+	float hairTransmission = 1.0f;                                     // 투과(역광) 세기 배율
+
 	// 파이프라인 상태에 영향을 주는 옵션. 값이 다르면 다른 PSO를 사용함.
 	bool wireframe = false;
 	bool doubleSided = false;   // 뒷면 컬링 끔
@@ -97,6 +133,26 @@ struct Material
 	std::wstring modelPath;
 	int modelMaterialIndex = -1;
 };
+
+// 씬 JSON·glTF extras 의 이름 ("default" | "skin" | "hair").
+inline const char* ShadingModelName(ShadingModel model)
+{
+	switch (model)
+	{
+	case ShadingModel::Skin: return "skin";
+	case ShadingModel::Hair: return "hair";
+	default:                 return "default";
+	}
+}
+
+// 모르는 이름이면 false (out 은 그대로).
+inline bool ParseShadingModel(const std::string& name, ShadingModel& out)
+{
+	if (name == "default") { out = ShadingModel::Default; return true; }
+	if (name == "skin") { out = ShadingModel::Skin; return true; }
+	if (name == "hair") { out = ShadingModel::Hair; return true; }
+	return false;
+}
 
 // 알파 블렌드나 투과가 있는 재질은 불투명 물체·하늘 뒤에 먼 것부터 블렌딩해서 그림.
 inline bool IsBlended(const Material& material)

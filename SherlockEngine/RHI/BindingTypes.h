@@ -55,7 +55,8 @@ struct BindingSlot
 constexpr uint32_t kMaxBindingSlots = 24;   // 레이아웃 하나의 슬롯 수
 
 // 레지스터 상한. CBV 와 샘플러는 D3D11 한도(14, 16) 그대로, SRV 는 D3D11 한도(128)보다 좁게 잡음 —
-// D3D11 커맨드 리스트가 스테이지마다 이 크기의 추적 배열을 가짐.
+// D3D11 커맨드 리스트가 스테이지마다 이 크기의 추적 배열을 가짐. SRV 는 캐릭터 재질(docs/plan/character-materials-plan.html 4.9)이
+// t32~t37 (GB4, 재질 텍스처 다섯 장)을 쓰면서 32 → 48.
 //
 // 레지스터 번호는 "한 PSO 가 쓰는 레이아웃들 안에서만" 겹치지 않으면 됨. 서로 다른 PSO(패스)는 같은 번호를
 // 다른 용도로 써도 됨 (예: G-buffer 를 읽는 라이팅 패스의 t0~t3 과 재질의 t0~t4). 그래서 패스가 늘어도 이
@@ -65,7 +66,7 @@ constexpr uint32_t kMaxBindingSlots = 24;   // 레이아웃 하나의 슬롯 수
 // 테이블이 1 DWORD 씩. 텍스처는 몇 장이든 테이블 하나라 예산을 쓰지 않고, 제약은 "한 PSO 의 CBV 수"에 걸림
 // (예산 초과는 GetOrCreateRootLayout 이 에러로 알림).
 constexpr uint8_t kMaxCbvRegister = 14;
-constexpr uint8_t kMaxSrvRegister = 32;
+constexpr uint8_t kMaxSrvRegister = 48;
 constexpr uint8_t kMaxSamplerRegister = 16;
 // UAV 는 D3D11.0 의 CS 슬롯 수 (D3D11_PS_CS_UAV_REGISTER_COUNT = 8). 64 는 D3D11.1 + FL11_1 이 필요한데 엔진은
 // FL11_0 과 ID3D11DeviceContext 를 씀.

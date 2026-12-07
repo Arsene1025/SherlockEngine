@@ -51,7 +51,7 @@ cbuffer PerFrame : register(b0)
     float4 screenParams;      // xy = 이 뷰의 렌더 타깃 크기, zw = 역수
     float4 clusterParams;     // x = 클러스터드 켜짐, y = 원근(1)/직교(0), z = near, w = far
     float4 clusterDepth;      // slice = floor(f(z) · x + y). 원근 f = log2, 직교 f = z
-    float4 aoParams;          // x = SSAO 결과 있음, y = 0 min(재질 AO, SSAO) / 1 곱
+    float4 aoParams;          // x = SSAO 결과 있음, y = 0 min(재질 AO, SSAO) / 1 곱, z = 머리카락 디더 알파 (TAA 가 켜진 뷰 + 설정, Hair.hlsli)
     // 속도 버퍼·TAA. proj·viewProj·invViewProj 는 TAA 가 켜지면 지터가 들어간 값이고, 속도는 아래 지터 없는 두 행렬로 계산함
     matrix unjitteredViewProj;      // 이번 프레임, 지터 없음
     matrix prevUnjitteredViewProj;  // 지난 프레임, 지터 없음 (이 뷰에 지난 프레임이 없으면 unjitteredViewProj 와 같음)

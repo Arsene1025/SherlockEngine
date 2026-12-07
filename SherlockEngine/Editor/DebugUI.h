@@ -57,6 +57,9 @@ namespace DebugUI
 	void DrawTextureImportSettings(const Material& material, Renderer& renderer);
 	// 재질의 디졸브 노이즈 칸 (텍스처 이름 입력 + UV 배율). 비우면 builtin:noise. Inspector 와 Materials 탭이 같이 씀.
 	void DrawDissolveNoiseFields(Material& material);
+	// 캐릭터 재질 칸 (셰이딩 모델, 디테일 노멀, 패럴랙스, SSS·투과, 가닥 방향 — docs/plan/character-materials-plan.html 4.2). 접힌 트리 하나.
+	// Inspector 와 Materials 탭이 같이 씀.
+	void DrawCharacterMaterialFields(Material& material);
 	// 현재 씬 이름, 모델 통계 (메시·서브메시·정점·삼각형·16비트 인덱스·탄젠트 생성·로드 시간), 씬 전환 안내를 표시함.
 	void DrawModelPanel(const char* sceneName, const ModelStats& stats, size_t sceneImages, size_t sceneObjects);
 

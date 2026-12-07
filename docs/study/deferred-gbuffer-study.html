@@ -41,7 +41,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <h1>디퍼드 셰이딩과 G-buffer 학습 문서</h1>
   <p>포워드와 디퍼드의 비용 차이, 우리 G-buffer의 채널 배치와 메모리, 옥타헤드럴 노멀, 깊이에서 위치 복원, 디퍼드 프레임에 남는 포워드 패스</p>
   <p>2026-11-25 · 렌더러 공부 순서 중 디퍼드·클러스터드·SSAO 묶음의 첫 문서입니다. 디퍼드 이야기는 지금까지 <a href="../plan/deferred-clustered-ssao-plan.html">디퍼드·클러스터드·SSAO 계획</a>(개념 2장, 2단계)과 <a href="../plan/deferred-clustered-ssao-record.html">같은 이름의 구현 기록</a>(2.1~2.4, 8장 검증), <a href="../overview/rendering-analysis.html#c20-26">rendering-analysis 20.26</a>에 있었습니다. 이 문서는 그 내용을 원리부터 다시 정리하고, 그 뒤에 들어온 속도 버퍼(G-buffer 패스의 여섯 번째 타깃)까지 지금 코드에 맞춰 적었습니다. 클러스터드 라이팅과 SSAO는 <a href="../study/clustered-lighting-study.html">클러스터드 라이팅 학습</a>과 <a href="../study/ssao-study.html">SSAO 학습</a>에서 다루고, 여기서는 디퍼드 프레임 어디에 끼는지만 적었습니다.</p>
-  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
+  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.<br>2026-12-07: 캐릭터 재질(<a href="../plan/character-materials-record.html">캐릭터 재질 구현 기록</a>)이 GB4(<code>R8G8B8A8_UNORM</code>, r = 셰이딩 모델, g = SSS 세기)를 더해 G-buffer 패스가 MRT 7장이 됐습니다. 본문의 장 수·<code>rtvCount</code>·채널 표·메모리 표를 고쳤고, 그림 2의 막대에는 GB4를 넣지 않았습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b><ul><li><b>1~2장</b>: 포워드와 디퍼드가 비용을 어디서 내는지</li><li><b>3장</b>: 우리 엔진의 디퍼드 프레임 순서와 두 경로가 HDR 타깃에서 만나는 방식</li><li><b>4~6장</b>: G-buffer 배치·노멀 인코딩·위치 복원</li><li><b>7장</b>: 라이팅 패스</li><li><b>8장</b>: 디퍼드 프레임에서도 포워드로 남는 재질</li><li><b>9장</b>: 경로 스위치</li><li><b>10장</b>: 코드 지도</li><li><b>11장</b>: 실험</li><li><b>12장</b>: 함정과 한계</li><li><b>13장</b>: 공부할 개념과 참고 문서</li></ul></div>
   <div class="box warn"><b>숫자에 대해.</b> 바이트 수, 노멀 각도 오차, 깊이 단계 같은 값은 식이나 짧은 스크립트로 계산한 값입니다 <span class="tag chk">계산값</span>. 화면 비교와 시간은 2026-11-18 구현 기록에 적힌 측정이고 <span class="tag ok">확인함</span>으로 표시했습니다. 그 측정은 속도 버퍼가 G-buffer 패스에 들어오기 전(MRT 5장)의 바이너리로 한 것이라, 지금 바이너리로 다시 재면 G-buffer 패스 시간은 조금 다를 수 있습니다.</div>
 </header>
@@ -91,7 +91,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <rect x="366" y="8" width="14" height="14" rx="3" style="fill:var(--paper);stroke:var(--ink3)"/><text x="386" y="20">두 경로 공통</text>
   <rect x="12" y="34" width="132" height="76" rx="8" style="fill:var(--accent-bg);stroke:var(--accent)"/>
   <text x="78" y="58" text-anchor="middle" style="fill:var(--ink);font-weight:600">G-buffer 패스</text>
-  <text x="78" y="78" text-anchor="middle">MRT 6장 + 깊이</text>
+  <text x="78" y="78" text-anchor="middle">MRT 7장 + 깊이</text>
   <text x="78" y="96" text-anchor="middle">조명 없음</text>
   <line x1="146" y1="72" x2="163" y2="72" class="ln" marker-end="url(#dgb-ar)"/>
   <rect x="166" y="34" width="132" height="76" rx="8" style="fill:var(--accent-bg);stroke:var(--accent)"/>
@@ -126,8 +126,8 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 </figure>
 <table>
 <tr><th>순서</th><th>패스 이름</th><th>타깃과 상태</th><th>그리는 것</th></tr>
-<tr><td>1</td><td><code>GBuffer</code></td><td><code>view.hdr</code> + GB0~GB3 + <code>view.velocity</code> 를 모두 Clear, 깊이 Clear·DepthWrite</td><td><code>DrawMode::GBuffer</code>: <code>item.deferred &amp;&amp; !item.blended</code> 인 항목만, G-buffer PSO로</td></tr>
-<tr><td>2</td><td>(배리어)</td><td>GB0~GB3 → ShaderResource, 깊이 → DepthRead</td><td>—</td></tr>
+<tr><td>1</td><td><code>GBuffer</code></td><td><code>view.hdr</code> + GB0~GB4 + <code>view.velocity</code> 를 모두 Clear, 깊이 Clear·DepthWrite</td><td><code>DrawMode::GBuffer</code>: <code>item.deferred &amp;&amp; !item.blended</code> 인 항목만, G-buffer PSO로</td></tr>
+<tr><td>2</td><td>(배리어)</td><td>GB0~GB4 → ShaderResource, 깊이 → DepthRead</td><td>—</td></tr>
 <tr><td>3</td><td><code>Ssao</code></td><td>켜져 있을 때만. 끄면 <code>ssaoBlur</code>를 SRV 상태로만 맞춤</td><td><code>RenderSsao</code> (<a href="../study/ssao-study.html">SSAO 문서</a>)</td></tr>
 <tr><td>4</td><td><code>DeferredLight</code></td><td><code>view.hdr</code> Load, 깊이 없음</td><td>풀스크린 삼각형 하나 (<code>cmd.Draw(3, 0)</code>)</td></tr>
 <tr><td>5</td><td><code>Forward</code></td><td>깊이 → DepthWrite, <code>view.hdr</code>·<code>view.velocity</code>·깊이 모두 Load</td><td><code>DrawMode::ForwardRest</code>: deferred가 아닌 불투명 → 하늘 → 블렌딩(먼 것부터)</td></tr>
@@ -156,7 +156,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 
 <section id="layout">
 <h2>4. G-buffer 배치</h2>
-<p>배치는 <code>Shaders/GBuffer.hlsli</code> 머리 주석의 표와 <code>RendererDeferred.cpp</code>의 <code>kGBufferFormats</code>가 같이 정합니다(두 곳이 같아야 함). PSO 쪽은 <code>Renderer::GetGBufferPipelineFor</code>가 <code>rtvFormats[0..5]</code>와 <code>rtvCount = 6</code>을 모두 적습니다. D3D12는 PSO의 RTV 포맷이 실제 타깃과 다르면 거부하기 때문입니다.</p>
+<p>배치는 <code>Shaders/GBuffer.hlsli</code> 머리 주석의 표와 <code>RendererDeferred.cpp</code>의 <code>kGBufferFormats</code>가 같이 정합니다(두 곳이 같아야 함). PSO 쪽은 <code>Renderer::GetGBufferPipelineFor</code>가 <code>rtvFormats[0..6]</code>와 <code>rtvCount = 7</code>을 모두 적습니다. D3D12는 PSO의 RTV 포맷이 실제 타깃과 다르면 거부하기 때문입니다.</p>
 <figure>
 <svg viewBox="4 0 940 340" role="img" aria-label="G-buffer 패스가 쓰는 타깃의 채널 배치">
   <rect x="12" y="8" width="14" height="14" rx="3" style="fill:var(--warn-bg);stroke:var(--warn)"/><text x="32" y="20">sRGB로 저장 (하드웨어 변환)</text>
@@ -204,7 +204,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 
   <text x="12" y="328">G-buffer 전용 20 B/px, 패스가 쓰는 전부 36 B/px. 1920×1080 에서 각각 39.6 MiB, 71.2 MiB</text>
 </svg>
-<figcaption>그림 2. G-buffer 패스(<code>PS_GBuffer</code>)가 쓰는 여섯 타깃과 깊이. 막대 길이는 비트 수에 비례합니다. 범례의 "포워드에도 있는 타깃" 칸(<code>view.hdr</code>, 속도, 깊이)을 빼면 디퍼드가 더하는 것은 GB0~GB3입니다. 스텐실은 쓰지 않습니다. <span class="tag chk">계산값</span></figcaption>
+<figcaption>그림 2. G-buffer 패스(<code>PS_GBuffer</code>)가 쓰는 타깃 여섯과 깊이(2026-12-07에 더해진 GB4는 그림에 없음). 막대 길이는 비트 수에 비례합니다. 범례의 "포워드에도 있는 타깃" 칸(<code>view.hdr</code>, 속도, 깊이)을 빼면 디퍼드가 더하는 것은 GB0~GB3(지금은 GB4까지)입니다. 스텐실은 쓰지 않습니다. <span class="tag chk">계산값</span></figcaption>
 </figure>
 
 <h3 id="channels">4-1. 채널마다 왜 그 포맷인가</h3>
@@ -215,6 +215,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>재질 AO, 거칠기</td><td>GB0·GB2 a</td><td>알파 채널은 sRGB 변환을 받지 않아 선형 값을 넣어도 됨. 거칠기는 읽을 때 <code>max(g2.a, 0.03)</code>으로 재질 쪽과 같은 하한을 다시 걸어 8비트 양자화로 0.03 밑으로 내려가지 않게 함</td></tr>
 <tr><td>노멀 둘</td><td>GB1, FP16 × 4</td><td>옥타헤드럴로 노멀 하나를 두 값에 담아 셰이딩 노멀과 기하 노멀을 한 장에 넣음(5장). 기하 노멀은 그림자 노멀 오프셋과 노멀 맵 그림자 이동이 씀</td></tr>
 <tr><td>금속성, F90, 코팅 세기·거칠기</td><td>GB3, UNORM</td><td>0~1 비율. UNORM RT+SRV 텍스처는 TYPELESS로 만들어지므로 패스에서 <code>srgbView = false</code>를 줘야 함(<a href="../study/color-space-study.html#formats">색공간 문서 5-2</a>)</td></tr>
+<tr><td>셰이딩 모델, SSS 세기</td><td>GB4, UNORM</td><td>r = 셰이딩 모델 ÷ 255(0 일반, 1 피부), g = 피부 SSS 세기. 디퍼드 라이팅의 SSS 변형이 피부 픽셀의 확산을 SSS 타깃으로 떼어 내고, SSS 블러가 이 칸으로 피부를 가림(2026-12-07, <a href="../plan/character-materials-record.html">캐릭터 재질 구현 기록</a>). 머리카락은 포워드라 G-buffer에 오지 않음</td></tr>
 <tr><td>위치</td><td>저장 안 함</td><td>깊이와 픽셀 좌표로 복원(6장)</td></tr>
 <tr><td>투과, 코팅 노멀, UV</td><td>저장 안 함</td><td>칸이 없음. 투과·코팅 노멀 맵 재질은 포워드로, UV 디버그 뷰는 프레임 전체를 포워드로(8장)</td></tr>
 </table>
@@ -223,14 +224,15 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <h3 id="bytes">4-2. 픽셀당 바이트와 1080p 메모리</h3>
 <table>
 <tr><th>무엇을 세나</th><th>B/px</th><th>1920×1080 (2,073,600 px)</th></tr>
-<tr><td>GB0~GB3 (디퍼드가 더하는 것, 계획 문서의 20 B)</td><td>4 + 8 + 4 + 4 = 20</td><td>41,472,000 B ≈ 39.6 MiB <span class="tag chk">계산값</span></td></tr>
-<tr><td>+ <code>view.hdr</code> (기록 문서의 "28 바이트 + 깊이")</td><td>28</td><td>58,060,800 B ≈ 55.4 MiB <span class="tag chk">계산값</span></td></tr>
-<tr><td>+ 속도 + D24S8 (G-buffer 패스가 쓰는 전부)</td><td>36</td><td>74,649,600 B ≈ 71.2 MiB <span class="tag chk">계산값</span></td></tr>
+<tr><td>GB0~GB4 (디퍼드가 더하는 것. 계획 문서의 20 B 에 2026-12-07 GB4 4 B)</td><td>4 + 8 + 4 + 4 + 4 = 24</td><td>49,766,400 B ≈ 47.5 MiB <span class="tag chk">계산값</span></td></tr>
+<tr><td>+ <code>view.hdr</code> (기록 문서의 "28 바이트 + 깊이"는 GB4 전 값)</td><td>32</td><td>66,355,200 B ≈ 63.3 MiB <span class="tag chk">계산값</span></td></tr>
+<tr><td>+ 속도 + D24S8 (G-buffer 패스가 쓰는 전부)</td><td>40</td><td>82,944,000 B ≈ 79.1 MiB <span class="tag chk">계산값</span></td></tr>
 <tr><td>포워드 프레임에도 있는 것 (hdr + 속도 + 깊이)</td><td>16</td><td>33,177,600 B ≈ 31.6 MiB <span class="tag chk">계산값</span></td></tr>
 <tr><td>SSAO 타깃 <code>ssaoRaw</code>·<code>ssaoBlur</code> (R8 둘, G-buffer와 함께 만들어짐)</td><td>2</td><td>4,147,200 B ≈ 4.0 MiB <span class="tag chk">계산값</span></td></tr>
+<tr><td>SSS 타깃 <code>sssDiffuse</code>·<code>sssTemp</code> (RGBA16F 둘, G-buffer와 함께 만들어짐, 2026-12-07)</td><td>16</td><td>33,177,600 B ≈ 31.6 MiB <span class="tag chk">계산값</span></td></tr>
 <tr><td>(비교) 위치 텍스처를 따로 둔다면 <code>R32G32B32A32_FLOAT</code></td><td>16</td><td>33,177,600 B ≈ 31.6 MiB <span class="tag chk">계산값</span></td></tr>
 </table>
-<p>MiB는 2<sup>20</sup> 바이트입니다. 디퍼드가 더하는 메모리(GB0~GB3와 SSAO 타깃)는 뷰마다 듭니다. <code>Graphics/RendererTargets.cpp</code>의 <code>CreateViewTarget</code>이 깊이를 만든 뒤 <code>CreateGBuffer</code>를 조건 없이 부르므로, 에디터의 메인 씬 뷰와 카메라 미리보기 뷰가 각자 G-buffer를 가지고, <code>--deferred=0</code>으로 꺼도 할당은 그대로 남습니다. 생성에 실패하면 로그를 남기고 그 뷰만 포워드로 그립니다(<code>ViewTarget::HasGBuffer</code>).</p>
+<p>MiB는 2<sup>20</sup> 바이트입니다. 디퍼드가 더하는 메모리(GB0~GB4, SSAO 타깃, SSS 타깃)는 뷰마다 듭니다. <code>Graphics/RendererTargets.cpp</code>의 <code>CreateViewTarget</code>이 깊이를 만든 뒤 <code>CreateGBuffer</code>를 조건 없이 부르므로, 에디터의 메인 씬 뷰와 카메라 미리보기 뷰가 각자 G-buffer를 가지고, <code>--deferred=0</code>으로 꺼도 할당은 그대로 남습니다. 생성에 실패하면 로그를 남기고 그 뷰만 포워드로 그립니다(<code>ViewTarget::HasGBuffer</code>).</p>
 </section>
 
 <section id="oct">
@@ -310,7 +312,7 @@ return world.xyz / world.w;                                     // 원근 나눗
 <li>디버그 뷰면 디버그 색을 알파 0으로 내보내고 끝 (<code>SurfaceDebugColor</code>, <code>ClusterDebugColor</code>, 13 = SSAO)</li>
 <li><code>ShadeEnvironment(s, V, ao)</code>로 환경광(AO는 여기에만), <code>ShadeLights</code>로 직접광과 그림자를 더해 <code>view.hdr</code>에 가산</li>
 </ol>
-<p>텍스처는 샘플러 없이 <code>Load</code>로 읽습니다. G-buffer와 화면 픽셀이 1:1이라 필터링할 이유가 없습니다. 리소스 셋은 두 개입니다. 셋 0은 포워드와 같은 프레임 셋(조명·그림자·IBL·클러스터), 셋 1은 뷰마다 만든 G-buffer 셋(<code>Layout_GBuffer</code>: t23 깊이, t25~t28 GB0~GB3, t29 SSAO)입니다. G-buffer 셋은 <code>Renderer::CreateGBuffer</code>가 만들고, SSAO 타깃을 못 만들었으면 t29에 흰색 1×1을 꽂아 AO가 1이 되게 합니다.</p>
+<p>텍스처는 샘플러 없이 <code>Load</code>로 읽습니다. G-buffer와 화면 픽셀이 1:1이라 필터링할 이유가 없습니다. 리소스 셋은 두 개입니다. 셋 0은 포워드와 같은 프레임 셋(조명·그림자·IBL·클러스터), 셋 1은 뷰마다 만든 G-buffer 셋(<code>Layout_GBuffer</code>: t23 깊이, t25~t28 GB0~GB3, t29 SSAO, t32 GB4)입니다. G-buffer 셋은 <code>Renderer::CreateGBuffer</code>가 만들고, SSAO 타깃을 못 만들었으면 t29에 흰색 1×1을 꽂아 AO가 1이 되게 합니다.</p>
 <h3>7-1. 깊이를 읽으면서 쓰지 않기</h3>
 <p>라이팅 패스 동안 깊이는 DepthRead 상태로 SRV로만 읽고, 패스에 깊이 첨부가 없습니다(<code>Pass_DeferredLight</code>는 깊이 테스트·쓰기 끔). 포워드 패스로 넘어갈 때 다시 DepthWrite로 바꿉니다. 한 텍스처를 같은 패스에서 RTV(또는 쓰기 DSV)이면서 SRV로 쓸 수 없다는 규칙 때문에 배리어가 이 자리에 있습니다(<a href="../plan/deferred-clustered-ssao-plan.html#c-deferred-mrt">계획 2.2</a>).</p>
 <h3 id="plugins">7-2. 클러스터드와 SSAO가 끼는 자리</h3>
@@ -358,11 +360,11 @@ return world.xyz / world.w;                                     // 원근 나눗
 <tr><td>경로 갈림길</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::RenderScenePass</code></td><td><code>UseDeferred</code>면 <code>RenderDeferredScene</code>, 아니면 <code>DrawMode::All</code> 한 패스</td></tr>
 <tr><td>디퍼드 씬 패스</td><td><code>Graphics/RendererDeferred.cpp</code> 의 <code>Renderer::RenderDeferredScene</code></td><td>G-buffer → 배리어 → SSAO → 라이팅 → 포워드. 3장 표</td></tr>
 <tr><td>재질 판정·뷰 판정</td><td><code>Renderer::CanUseDeferred</code>, <code>Renderer::UseDeferred</code></td><td>8장, 9장의 조건</td></tr>
-<tr><td>G-buffer 만들기·지우기</td><td><code>Renderer::CreateGBuffer</code>·<code>DestroyGBuffer</code>, 부르는 곳 <code>Graphics/RendererTargets.cpp</code> 의 <code>CreateViewTarget</code></td><td>GB0~GB3 텍스처, SSAO 타깃, G-buffer 셋. 실패하면 그 뷰는 포워드</td></tr>
+<tr><td>G-buffer 만들기·지우기</td><td><code>Renderer::CreateGBuffer</code>·<code>DestroyGBuffer</code>, 부르는 곳 <code>Graphics/RendererTargets.cpp</code> 의 <code>CreateViewTarget</code></td><td>GB0~GB4 텍스처, SSAO 타깃, SSS 타깃, G-buffer 셋. 실패하면 그 뷰는 포워드</td></tr>
 <tr><td>포맷 표</td><td><code>RendererDeferred.cpp</code> 의 <code>kGBufferFormats</code>, <code>Shaders/GBuffer.hlsli</code> 머리 주석</td><td>두 곳이 같아야 함</td></tr>
-<tr><td>PSO</td><td><code>Renderer::GetGBufferPipelineFor</code>, <code>GetDeferredLightPipeline</code>, <code>BuildPassDescs</code> 의 <code>Pass_DeferredLight</code> 블렌드</td><td>메인 PSO 키에서 블렌딩 비트를 뺀 키, <code>rtvCount = 6</code>. 라이팅은 가산, 깊이 없음</td></tr>
+<tr><td>PSO</td><td><code>Renderer::GetGBufferPipelineFor</code>, <code>GetDeferredLightPipeline</code>, <code>BuildPassDescs</code> 의 <code>Pass_DeferredLight</code> 블렌드</td><td>메인 PSO 키에서 블렌딩 비트를 뺀 키, <code>rtvCount = 7</code>. 라이팅은 가산, 깊이 없음</td></tr>
 <tr><td>드로우 목록 나누기</td><td><code>Renderer::BuildDrawList</code>(<code>DrawItem::deferred</code>·<code>gbufferPipeline</code>), <code>Renderer::DrawItems</code>(<code>DrawMode</code>)</td><td>한 목록을 두 패스가 나눠 그림</td></tr>
-<tr><td>G-buffer PS</td><td><code>Shaders/GBufferPixelShader.hlsl</code> 의 <code>PS_GBuffer</code></td><td>재질 → <code>SurfaceData</code> → MRT 6장. 조명 없음</td></tr>
+<tr><td>G-buffer PS</td><td><code>Shaders/GBufferPixelShader.hlsl</code> 의 <code>PS_GBuffer</code></td><td>재질 → <code>SurfaceData</code> → MRT 7장. 조명 없음</td></tr>
 <tr><td>G-buffer 읽기</td><td><code>Shaders/GBuffer.hlsli</code> 의 <code>LoadGBufferSurface</code></td><td>저장 안 한 칸을 기본값으로 채움</td></tr>
 <tr><td>라이팅 PS</td><td><code>Shaders/DeferredLightingPixelShader.hlsl</code> 의 <code>PS_DeferredLighting</code>, <code>Shaders/ScreenVertexShader.hlsl</code> 의 <code>VS_Screen</code></td><td>7장</td></tr>
 <tr><td>인코딩·복원</td><td><code>Shaders/Common.hlsli</code> 의 <code>EncodeOct</code>·<code>DecodeOct</code>·<code>OctWrap</code>, <code>ReconstructWorldPosition</code>, <code>ViewDepthFromDevice</code></td><td>5장, 6장</td></tr>
@@ -428,7 +430,7 @@ return world.xyz / world.w;                                     // 원근 나눗
 <tr><td>가장자리 계단</td><td>MSAA 없음</td><td>MSAA를 쓰지 않으니 디퍼드와 MSAA가 부딪칠 일도 없음. 계단을 줄이는 길은 TAA(기본 끔)</td></tr>
 <tr><td>반투명끼리 겹친 순서가 틀림</td><td>블렌딩은 물체 경계 구 중심 거리로만 정렬</td><td>디퍼드와 무관하게 포워드 블렌딩의 한계. 같은 물체 안 삼각형 순서는 정렬하지 않음</td></tr>
 </table>
-<div class="box warn"><b>문서와 코드가 다른 곳.</b><ul><li>코드 주석 중 아직 "MRT 5장"으로 적힌 것은 <code>Shaders/GBufferPixelShader.hlsl</code> 머리 주석 하나입니다.</li><li>구현 기록은 "MRT 5장", "rtvCount = 5"로 적혀 있고, 기록의 "픽셀당 28 바이트 + 깊이"도 속도 4 B가 빠진 값입니다.</li><li>지금 코드는 속도 버퍼가 들어와 G-buffer 패스가 6장(<code>colorCount = 6</code>, <code>rtvCount = 6</code>)을 쓰며, 이 문서는 지금 코드를 따랐습니다.</li></ul></div>
+<div class="box warn"><b>문서와 코드가 다른 곳.</b><ul><li>코드 주석(<code>Shaders/GBufferPixelShader.hlsl</code> 머리 주석)은 2026-12-07부터 "MRT 7장"으로 지금 코드와 같습니다.</li><li>구현 기록은 "MRT 5장", "rtvCount = 5"로 적혀 있고, 기록의 "픽셀당 28 바이트 + 깊이"도 속도 4 B가 빠진 값입니다.</li><li>지금 코드는 속도 버퍼와 GB4(2026-12-07)가 들어와 G-buffer 패스가 7장(<code>colorCount = 7</code>, <code>rtvCount = 7</code>)을 쓰며, 이 문서는 지금 코드를 따랐습니다.</li></ul></div>
 </section>
 
 <section id="study">

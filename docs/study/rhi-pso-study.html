@@ -41,8 +41,8 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <h1>RHI와 PSO 학습 문서</h1>
   <p>두 그래픽 API를 한 인터페이스 뒤에 두는 방법, 파이프라인 상태를 객체 하나로 묶는 이유, 그 객체를 찾고 버리는 캐시</p>
   <p>2026-11-25 · 이 프로젝트의 최종 목표인 RHI(Render Hardware Interface)와 PSO(Pipeline State Object)를 한 문서로 모았습니다. 지금까지 이 주제는 <a href="../overview/rendering-analysis.html#c5">rendering-analysis 5장(핸들·풀·Desc)</a>, <a href="../overview/rendering-analysis.html#c6">6장(PSO)</a>, <a href="../overview/rendering-analysis.html#c9">9장(두 백엔드)</a>, <a href="../overview/rendering-analysis.html#c19">19장 설계 결정</a>의 <a href="../overview/rendering-analysis.html#d21">D21</a>·<a href="../overview/rendering-analysis.html#d22">D22</a>, <a href="../overview/phase-record.html#p1-s8">1단계 기록</a>, <a href="../plan/rhi-roadmap-plan.html#overview">RHI 로드맵</a>에 나뉘어 있었습니다. 바인딩(루트 시그니처)은 <a href="../study/binding-study.html">바인딩 학습 문서</a>, 배리어·펜스·프레임 자원은 <a href="../study/gpu-sync-study.html">GPU 동기화 학습 문서</a>에서 따로 다룹니다.</p>
-  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25), 2026-12-01 갱신. 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 PassId 25개, 셰이더 46개, 그림자 키 비트 11(<code>noBias</code>)과 PSO 상한(그림자 32, 전체 약 121개), <code>BuildPassDescs</code>의 그림자 네 패스·비 패스 설명을 고쳤고, 1fc0e12에서 고쳐진 컴퓨트 해시 헤더 주석과 D3D11 <code>Barrier</code>의 바인딩 풀기를 반영했습니다. 2026-11-30: 1-3·2·5·6·7·9장에 실제 코드를 옮겨 넣었습니다(핸들·풀·Desc, <code>PipelineStateDesc</code>와 해시, 작은 키와 캐시, 두 백엔드의 PSO). 코드 블록 첫 줄에 파일과 함수 이름을 적었고, 줄인 곳은 <code>// …</code>로 표시했습니다. "예시"라고 적은 블록만 설명용으로 만든 코드입니다. 1-3의 빈 동작 목록과 1-4의 "왜 새게 두었나" 표도 이때 더했습니다. 2026-12-01: RHI 기능 네 단계(<a href="../plan/rhi-features-plan.html">계획</a> — 디버그 마커, 스텐실 외곽선, 인스턴싱, GPU 컬링)에 맞춰 PassId 31개, ComputePassId 15개, 셰이더 54개, 인스턴스 키 비트(메인·G-buffer 13, 그림자 12)와 PSO 상한(약 169개), 스텐실 연산·참조값(4-3, 5-1, 7-1), <code>ValidateBufferDesc</code>(9장), 12장의 한계와 다음 단계를 고쳤습니다. 2026-12-02: 메시 LOD 크로스페이드(<a href="../plan/foliage-billboard-lod-plan.html">계획</a>, <a href="../report/foliage-lod-before-after.html">보고서</a>)에 맞춰 PassId 33개, 셰이더 57개, 메인·G-buffer 키 비트 14(<code>lodFade</code>)와 PSO 상한(약 193개)을 고쳤습니다. 2026-12-04: 검 궤적(<a href="../plan/sword-trail-plan.html">계획</a>)의 <code>Pass_Trail</code> 에 맞춰 PassId 34개, 셰이더 59개, PSO 상한 약 194개로 고쳤습니다. 2026-12-07: 낙뢰(<a href="../plan/lightning-plan.html">계획</a>, <a href="../plan/lightning-record.html">구현 기록</a>)의 <code>Pass_Lightning</code> 에 맞춰 PassId 35개, 셰이더 61개, PSO 상한 약 195개로 고쳤습니다.</p>
-  <div class="box"><b>이 문서를 읽는 법.</b> 1장은 RHI가 왜 필요하고 어떤 모양을 골랐는가, 2장은 RHI의 어휘(핸들·풀·Desc), 3장은 계층과 두 인터페이스, 4장은 PSO가 상태를 묶는 이유, 5장은 <code>PipelineStateDesc</code>의 필드와 해시, 6장은 Renderer와 Device의 두 단계 캐시, 7장은 두 백엔드의 PSO 구현, 8장은 셰이더 컴파일과 바인딩 대조, 9장은 리소스 생성 규칙, 10장은 코드 지도, 11장은 실험, 12장은 함정과 한계·다음 단계, 13장은 공부할 개념과 참고 문서입니다. 주제마다 "무슨 문제를 푸는가 → 왜 이 방법인가 → 코드 어디인가 → 한계" 순서로 썼습니다.</div>
+  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25), 2026-12-01 갱신. 코드 위치는 파일과 함수·타입 이름으로 적었습니다.<br>2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 PassId 25개, 셰이더 46개, 그림자 키 비트 11(<code>noBias</code>), PSO 상한(그림자 32, 전체 약 121개), <code>BuildPassDescs</code>의 그림자 네 패스·비 패스 설명을 고쳤습니다. 1fc0e12에서 고쳐진 컴퓨트 해시 헤더 주석과 D3D11 <code>Barrier</code>의 바인딩 풀기도 반영했습니다.<br>2026-11-30: 1-3·2·5·6·7·9장에 실제 코드를 옮겨 넣었습니다(핸들·풀·Desc, <code>PipelineStateDesc</code>와 해시, 작은 키와 캐시, 두 백엔드의 PSO). 코드 블록 첫 줄에 파일과 함수 이름을 적었고, 줄인 곳은 <code>// …</code>로 표시했습니다. "예시"라고 적은 블록만 설명용으로 만든 코드입니다. 1-3의 빈 동작 목록과 1-4의 "왜 새게 두었나" 표도 이때 더했습니다.<br>2026-12-01: RHI 기능 네 단계(<a href="../plan/rhi-features-plan.html">계획</a> — 디버그 마커, 스텐실 외곽선, 인스턴싱, GPU 컬링)에 맞춰 PassId 31개, ComputePassId 15개, 셰이더 54개, 인스턴스 키 비트(메인·G-buffer 13, 그림자 12), PSO 상한(약 169개)을 반영했습니다. 스텐실 연산·참조값(4-3, 5-1, 7-1), <code>ValidateBufferDesc</code>(9장), 12장의 한계와 다음 단계도 함께 고쳤습니다.<br>2026-12-02: 메시 LOD 크로스페이드(<a href="../plan/foliage-billboard-lod-plan.html">계획</a>, <a href="../report/foliage-lod-before-after.html">보고서</a>)에 맞춰 PassId 33개, 셰이더 57개, 메인·G-buffer 키 비트 14(<code>lodFade</code>)와 PSO 상한(약 193개)을 고쳤습니다.<br>2026-12-04: 검 궤적(<a href="../plan/sword-trail-plan.html">계획</a>)의 <code>Pass_Trail</code> 에 맞춰 PassId 34개, 셰이더 59개, PSO 상한 약 194개로 고쳤습니다.<br>2026-12-07: 낙뢰(<a href="../plan/lightning-plan.html">계획</a>, <a href="../plan/lightning-record.html">구현 기록</a>)의 <code>Pass_Lightning</code> 에 맞춰 PassId 35개, 셰이더 61개, PSO 상한 약 195개로 고쳤습니다.<br>2026-12-07: 캐릭터 재질(<a href="../plan/character-materials-record.html">캐릭터 재질 구현 기록</a>)의 머리카락 패스 둘과 SSS 패스 셋에 맞춰 PassId 40개, 셰이더 64개, 메인 키 비트 15(<code>hairPs</code>)와 PSO 상한(약 230개)을 고쳤습니다.</p>
+  <div class="box"><b>이 문서를 읽는 법.</b><br>1장은 RHI가 왜 필요하고 어떤 모양을 골랐는가,<br>2장은 RHI의 어휘(핸들·풀·Desc),<br>3장은 계층과 두 인터페이스,<br>4장은 PSO가 상태를 묶는 이유,<br>5장은 <code>PipelineStateDesc</code>의 필드와 해시,<br>6장은 Renderer와 Device의 두 단계 캐시,<br>7장은 두 백엔드의 PSO 구현,<br>8장은 셰이더 컴파일과 바인딩 대조,<br>9장은 리소스 생성 규칙,<br>10장은 코드 지도,<br>11장은 실험,<br>12장은 함정과 한계·다음 단계,<br>13장은 공부할 개념과 참고 문서입니다.<br>주제마다 "무슨 문제를 푸는가 → 왜 이 방법인가 → 코드 어디인가 → 한계" 순서로 썼습니다.</div>
   <div class="box warn"><b>숫자에 대해.</b> 키 비트 수, PSO 조합 수 같은 값은 코드에서 센 값입니다 <span class="tag chk">계산값</span>. 로그와 화면으로 확인한 결과는 날짜와 함께 <span class="tag ok">확인함</span>으로 표시하고 출처를 링크했습니다. "D3D12 PSO 생성은 수~수십 ms"라는 말은 코드 주석(<code>RHI/PipelineTypes.cpp</code>)과 문서에 적힌 일반론이며, 이 엔진에서 잰 값이 아닙니다.</div>
 </header>
 <nav><a href="#why">1. 왜 RHI인가</a><a href="#vocab">2. 핸들·풀·Desc</a><a href="#layers">3. 계층과 인터페이스</a><a href="#pso">4. PSO가 묶는 것</a><a href="#desc">5. Desc와 해시</a><a href="#cache">6. 두 단계 캐시</a><a href="#backends">7. 두 백엔드의 PSO</a><a href="#shaders">8. 셰이더와 바인딩 대조</a><a href="#resources">9. 리소스 규칙</a><a href="#code">10. 우리 코드</a><a href="#lab">11. 실험</a><a href="#pitfalls">12. 함정·한계·다음 단계</a><a href="#study">13. 공부할 개념·참고</a></nav>
@@ -71,7 +71,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li><code>PipelineStateDesc</code>의 <code>rtvFormats</code>·<code>dsvFormat</code>·<code>sampleCount</code>: D3D11 백엔드는 읽지 않습니다. D3D11은 렌더 타깃을 바인딩할 때 포맷이 정해지므로 PSO에 담을 필요가 없습니다.</li>
 <li>그래픽 PSO의 <code>bindingLayouts</code>: D3D11 <code>PipelineStateCache</code>는 생성 로그에 레이아웃 개수만 찍습니다. 컴퓨트 PSO는 다릅니다. <code>D3D11Device::CreateComputePipeline</code>이 레이아웃이 유효한지, 슬롯이 모두 컴퓨트 전용인지 검사하므로 잘못된 레이아웃은 D3D11에서도 PSO를 만들 때 거부됩니다.</li>
 </ul>
-<p>앞의 두 함수가 D3D11에서 하는 일은 이것이 전부입니다. D3D12의 같은 함수는 여기서 <code>ResourceBarrier</code>를 기록합니다.</p>
+<p><code>Barrier</code>와 <code>UavBarrier</code>가 D3D11에서 하는 일은 위 목록에 적은 내용이 전부입니다. D3D12의 같은 함수는 여기서 <code>ResourceBarrier</code>를 기록합니다.</p>
 <pre><code>// RHI/D3D11/D3D11CommandList.cpp — D3D11CommandList::Barrier (뒷부분) · UavBarrier
 void D3D11CommandList::Barrier(TextureHandle handle, ResourceState after)
     // …
@@ -101,7 +101,7 @@ void D3D11CommandList::UavBarrier(TextureHandle handle)
     CheckUavState(texture);
 }</code></pre>
 <p>반대로 D3D11에서만 편한 것(즉시 Map, 자동 밉 생성, 암묵적 동기화)은 넣지 않았습니다(<code>RHI/Device.h</code> 머리 주석).</p>
-<p>이 순서가 맞았는지는 D3D12 백엔드를 붙일 때 시험됐습니다. 8단계 기록에 따르면 <code>RHI::Device</code>·<code>RHI::CommandList</code>의 메서드는 바뀌지 않았고, D3D11이 감춰 주던 다섯 가지(PSO의 렌더 타깃 포맷, 드로우마다 갱신되는 상수 버퍼, 일반 샘플러의 비교 함수, 시저 사각형, 텍스처 초기 상태)만 고쳤습니다(<a href="../overview/rendering-analysis.html#c9-11">9.11</a>).</p>
+<p>이 선택이 맞았는지는 D3D12 백엔드를 붙인 8단계에서 시험해 보았습니다. 그 단계의 기록에 따르면 <code>RHI::Device</code>·<code>RHI::CommandList</code>의 메서드는 바뀌지 않았고, D3D11이 감춰 주던 다섯 가지(PSO의 렌더 타깃 포맷, 드로우마다 갱신되는 상수 버퍼, 일반 샘플러의 비교 함수, 시저 사각형, 텍스처 초기 상태)만 고쳤습니다(<a href="../overview/rendering-analysis.html#c9-11">9.11</a>).</p>
 
 <h3>1-4. 새지 않는 것과 새는 것</h3>
 <table>
@@ -119,13 +119,13 @@ void D3D11CommandList::UavBarrier(TextureHandle handle)
 <p>새는 다섯 가지는 감추려면 감출 수 있었습니다. 감추는 비용이 새는 비용보다 커서 그대로 둔 것입니다. 항목마다 이유와, 그 때문에 생기는 문제를 적습니다.</p>
 <table>
 <tr><th>새는 것</th><th>왜 새게 두었나</th><th>문제는 없나</th></tr>
-<tr><td>D3D12의 요구 사항<br><code>rtvFormats</code>·<code>dsvFormat</code>·<code>sampleCount</code></td><td>D3D12 PSO는 출력 포맷까지 굳힌 객체라 만들 때 포맷을 알아야 합니다(<code>D3D12PipelineState.cpp</code>가 <code>RTVFormats</code>·<code>DSVFormat</code>·<code>SampleDesc</code>에 씀). 인터페이스에서 빼면 D3D12 백엔드가 드로우 때 바인딩된 타깃을 보고 PSO를 뒤늦게 만들어야 하고, 처음 나온 조합마다 프레임 중간에 PSO 생성이 끼어듭니다.</td><td>D3D11 실행에서는 값이 틀려도 아무 일이 없습니다. <code>Renderer</code>가 포맷을 상수로 적으므로(예: 메인 패스 FP16 + D24S8) 타깃 텍스처의 포맷을 바꿀 때 PSO Desc를 같이 고치지 않으면 D3D12에서만 문제가 드러납니다. Debug 빌드의 D3D12 디버그 레이어와 두 백엔드 픽셀 비교(11장 E3)가 이를 잡습니다.</td></tr>
+<tr><td>D3D12의 요구 사항<br><code>rtvFormats</code>·<code>dsvFormat</code>·<code>sampleCount</code></td><td>D3D12 PSO는 출력 포맷까지 굳힌 객체라 만들 때 포맷을 알아야 합니다(<code>D3D12PipelineState.cpp</code>가 <code>RTVFormats</code>·<code>DSVFormat</code>·<code>SampleDesc</code>에 씀).<br>인터페이스에서 빼면 D3D12 백엔드가 드로우 때 바인딩된 타깃을 보고 PSO를 뒤늦게 만들어야 하고, 처음 나온 조합마다 프레임 중간에 PSO 생성이 끼어듭니다.</td><td>D3D11 실행에서는 값이 틀려도 아무 일이 없습니다.<br><code>Renderer</code>가 포맷을 상수로 적으므로(예: 메인 패스 FP16 + D24S8) 타깃 텍스처의 포맷을 바꿀 때 PSO Desc를 같이 고치지 않으면 D3D12에서만 문제가 드러납니다.<br>Debug 빌드의 D3D12 디버그 레이어와 두 백엔드 픽셀 비교(11장 E3)가 이를 잡습니다.</td></tr>
 <tr><td>HLSL 레지스터 모델<br><code>BindingSlot</code>의 <code>b#/t#/s#/u#</code></td><td>셰이더가 <code>register(b#)</code>로 슬롯을 적고, D3D11의 <code>*SetConstantBuffers</code> 같은 바인딩 함수와 D3D12 루트 시그니처의 디스크립터 범위가 같은 레지스터 번호를 씁니다. 번호를 그대로 쓰면 셰이더와 C++ 사이에 변환 표가 필요 없습니다.</td><td>두 D3D 백엔드에서는 문제가 없습니다. <code>space</code>는 쓰지 않습니다(SM 5.0 fxc가 <code>space</code> 표기를 거부함, <code>Common.hlsli</code> 주석). Vulkan을 붙일 때는 레지스터를 set·binding 번호로 옮기는 규칙을 정해야 합니다.</td></tr>
-<tr><td>DXBC 바이트코드</td><td>D3D11은 DXBC만 받고 D3D12는 DXBC도 받습니다. 그래서 fxc로 만든 <code>.cso</code> 하나를 두 백엔드가 같이 쓰고, 셰이더 빌드도 하나입니다. 리플렉션이 <code>ID3D11ShaderReflection</code>이어도 바이트코드가 DXBC라 D3D12 실행에서 그대로 동작합니다.</td><td>셰이더 모델이 5.0에 묶입니다. <code>cs_5_0</code>은 float4 UAV를 읽을 수 없어서 블러가 입력을 SRV로 읽고, 웨이브 연산·메시 셰이더·레이 트레이싱 같은 SM 6 기능은 쓸 수 없습니다. 이런 기능이 필요해지면 dxc로 DXIL을 만드는 경로를 더해야 하고, 그때부터 셰이더 컴파일이 백엔드별로 갈립니다(<a href="../overview/rendering-analysis.html#c9-12">9.12</a>).</td></tr>
+<tr><td>DXBC 바이트코드</td><td>D3D11은 DXBC만 받고 D3D12는 DXBC도 받습니다.<br>그래서 fxc로 만든 <code>.cso</code> 하나를 두 백엔드가 같이 쓰고, 셰이더 빌드도 하나입니다.<br>리플렉션이 <code>ID3D11ShaderReflection</code>이어도 바이트코드가 DXBC라 D3D12 실행에서 그대로 동작합니다.</td><td>셰이더 모델이 5.0에 묶입니다.<br><code>cs_5_0</code>은 float4 UAV를 읽을 수 없어서 블러가 입력을 SRV로 읽고, 웨이브 연산·메시 셰이더·레이 트레이싱 같은 SM 6 기능은 쓸 수 없습니다.<br>이런 기능이 필요해지면 dxc로 DXIL을 만드는 경로를 더해야 하고, 그때부터 셰이더 컴파일이 백엔드별로 갈립니다(<a href="../overview/rendering-analysis.html#c9-12">9.12</a>).</td></tr>
 <tr><td>D3D11의 바인딩 충돌 처리<br><code>srvUnbinds</code>·<code>uavUnbinds</code></td><td>D3D11 런타임은 같은 리소스가 읽기와 쓰기에 동시에 바인딩되면 한쪽을 NULL로 바꿉니다. D3D11 백엔드는 이를 미리 풀고 푼 횟수를 셉니다. 셰이더가 0을 읽는 원인을 찾을 때 이 수가 단서가 됩니다.</td><td>통계 칸이라 렌더링 결과에는 영향이 없습니다. D3D12에서는 늘 0이므로 두 백엔드의 통계가 다르게 보인다는 점만 알면 됩니다.</td></tr>
-<tr><td>RHI 밖의 D3D11 장치<br><code>TextureImporter</code></td><td>DirectXTex의 GPU BC7 압축 함수(<code>Compress(ID3D11Device*, …)</code>)가 D3D11 장치만 받습니다. RHI를 거쳐 감싸려면 DirectXTex의 GPU 인코더를 RHI 위에 다시 짜야 합니다.</td><td>렌더러와 별개 장치라 리소스를 주고받지 않아 서로 간섭하지 않습니다. <code>GetGpuDevice</code>가 처음 압축할 때 한 번 만들어 프로그램이 끝날 때까지 두므로, 텍스처를 가져오는 동안에만 일하고 장치 하나만큼 메모리를 씁니다. 만들지 못하면 CPU 압축(<code>TEX_COMPRESS_BC7_QUICK</code>)으로 넘어갑니다. RHI 원칙의 예외이지만 렌더링 경로가 아니라 에셋 변환 단계라서 영향 범위가 좁습니다.</td></tr>
+<tr><td>RHI 밖의 D3D11 장치<br><code>TextureImporter</code></td><td>DirectXTex의 GPU BC7 압축 함수(<code>Compress(ID3D11Device*, …)</code>)가 D3D11 장치만 받습니다.<br>RHI를 거쳐 감싸려면 DirectXTex의 GPU 인코더를 RHI 위에 다시 짜야 합니다.</td><td>렌더러와 별개 장치라 리소스를 주고받지 않아 서로 간섭하지 않습니다.<br><code>GetGpuDevice</code>가 처음 압축할 때 한 번 만들어 프로그램이 끝날 때까지 두므로, 텍스처를 가져오는 동안에만 일하고 장치 하나만큼 메모리를 씁니다.<br>만들지 못하면 CPU 압축(<code>TEX_COMPRESS_BC7_QUICK</code>)으로 넘어갑니다.<br>RHI 원칙의 예외이지만 렌더링 경로가 아니라 에셋 변환 단계라서 영향 범위가 좁습니다.</td></tr>
 </table>
-<p>정리하면 앞의 네 가지는 "두 D3D 백엔드가 같은 셰이더와 같은 Desc로 돌아간다"를 얻으려고 치른 값이고, 지금 두 백엔드에서 잘못 동작하는 것은 없습니다. 주의할 것은 첫째 행 하나입니다. D3D11만 돌려 보면 PSO 포맷 실수가 보이지 않습니다. 나머지는 D3D가 아닌 API(Vulkan 등)를 붙일 때 다시 볼 목록입니다.</p>
+<p>정리하면 위 표의 앞 네 행은 "두 D3D 백엔드가 같은 셰이더와 같은 Desc로 돌아간다"를 얻으려고 치른 값이고, 지금 두 백엔드에서 잘못 동작하는 것은 없습니다. 주의할 것은 첫째 행 하나입니다. D3D11만 돌려 보면 PSO 포맷 실수가 보이지 않습니다. 그 네 행 중 나머지 세 행은 D3D가 아닌 API(Vulkan 등)를 붙일 때 다시 볼 목록입니다.</p>
 </section>
 
 <section id="vocab">
@@ -157,7 +157,7 @@ using ComputePipelineHandle = Handle&lt;ComputePipelineTag&gt;;   // 그래픽�
 using BufferHandle = Handle&lt;BufferTag&gt;;
 using TextureHandle = Handle&lt;TextureTag&gt;;
 // …</code></pre>
-<p><code>generation</code> 0은 빈 핸들로 예약돼 있어서, 기본 생성한 핸들은 <code>IsValid()</code>가 거짓입니다. 비교는 <code>operator&lt;=&gt; = default</code> 한 줄로 만들고, <code>ResourceHandle</code> 콘셉트가 "<code>Handle&lt;Tag&gt;</code>의 특수화이고 trivially copyable"인 타입만 풀에 들어가게 막습니다.</p>
+<p><code>generation</code> 0은 빈 핸들로 예약돼 있어서, 기본 생성한 핸들은 <code>IsValid()</code>가 거짓입니다. 비교는 <code>operator&lt;=&gt; = default</code> 한 줄로 만들고, <code>ResourceHandle</code> 콘셉트가 "<code>Handle&lt;Tag&gt;</code>의 특수화이고 trivially copyable"인 타입만 풀에 들어가게 제한합니다.</p>
 <pre><code>// RHI/Handle.h — ResourceHandle 콘셉트
 template &lt;typename T&gt;
 inline constexpr bool kIsHandle = false;   // 기본: 핸들이 아님
@@ -248,7 +248,8 @@ void Remove(HandleT handle)
 <tr><td><code>Get(a)</code></td><td>true, 2</td><td>비어 있음</td><td><code>nullptr</code>. index는 같지만 세대 1 ≠ 2</td></tr>
 <tr><td><code>Get(b)</code></td><td>true, 2</td><td>비어 있음</td><td>텍스처 B</td></tr>
 </table>
-<p>세대가 없었다면 넷째 줄에서 옛 핸들 <code>a</code>가 텍스처 B를 돌려받았을 것입니다. 넣을 때는 <code>Add(T&amp;&amp;)</code>로 이동해서, <code>ComPtr</code>의 AddRef/Release와 문자열 복사가 생기지 않게 합니다.</p>
+<p>세대가 없었다면 넷째 줄에서 옛 핸들 <code>a</code>가 텍스처 B를 돌려받았을 것입니다.</p>
+<p>넣을 때는 <code>Add(T&amp;&amp;)</code>로 이동해서, <code>ComPtr</code>의 AddRef/Release와 문자열 복사가 생기지 않게 합니다.</p>
 <p>백엔드는 리소스 종류마다 풀을 하나씩 들고, 생성 함수의 마지막 줄에서 풀에 넣어 핸들을 돌려줍니다. D3D12 백엔드(<code>D3D12Device.h</code>)도 같은 모양입니다.</p>
 <pre><code>// RHI/D3D11/D3D11Device.h — 풀 선언과 조회
 // 풀과 캐시는 m_device보다 뒤에 선언함. 멤버는 선언의 역순으로 파괴되므로
@@ -356,12 +357,13 @@ TextureDesc d{ .format = Format::D32_FLOAT, .width = 1024 };   // 컴파일 에�
 <figcaption>그림 1. 계층. 실선은 매 프레임의 호출, 점선은 시작할 때의 일(팩토리가 백엔드 하나를 만듦, Renderer가 <code>ShaderCompiler</code>로 바이트코드를 얻어 <code>CreateShader</code>로 넘김). 두 백엔드가 같은 DXBC를 받습니다.</figcaption>
 </figure>
 <h3>3-1. Device와 CommandList</h3>
-<p><code>RHI::Device</code>(<code>RHI/Device.h</code>)는 프레임 경계(<code>BeginFrame</code>·<code>EndFrame</code>), 리소스 생성·해제, PSO 생성과 무효화(<code>CreatePipeline</code>, <code>CreateComputePipeline</code>, <code>InvalidatePipelines</code>), 바인딩 레이아웃과 리소스 셋, ImGui 어댑터 다섯 메서드를 가집니다. <code>RHI::CommandList</code>(<code>RHI/CommandList.h</code>)는 렌더 패스, PSO·셋·버퍼 바인딩, 드로우와 디스패치(간접 포함), 배리어와 복사, 타임스탬프를 기록합니다. D3D11에서는 즉시 컨텍스트의 얇은 래퍼라 기록이 곧 실행이고, D3D12에서는 커맨드 리스트에 쌓였다가 <code>EndFrame</code>에서 제출됩니다.</p>
+<p><code>RHI::Device</code>(<code>RHI/Device.h</code>)는 프레임 경계(<code>BeginFrame</code>·<code>EndFrame</code>), 리소스 생성·해제, PSO 생성과 무효화(<code>CreatePipeline</code>, <code>CreateComputePipeline</code>, <code>InvalidatePipelines</code>), 바인딩 레이아웃과 리소스 셋, 그리고 ImGui 어댑터 메서드 다섯 개를 가집니다.</p>
+<p><code>RHI::CommandList</code>(<code>RHI/CommandList.h</code>)는 렌더 패스, PSO·셋·버퍼 바인딩, 드로우와 디스패치(간접 포함), 배리어와 복사, 타임스탬프를 기록합니다. D3D11에서는 즉시 컨텍스트의 얇은 래퍼라 기록이 곧 실행이고, D3D12에서는 커맨드 리스트에 쌓였다가 <code>EndFrame</code>에서 제출됩니다.</p>
 <table>
 <tr><th>RHI 호출</th><th>D3D11</th><th>D3D12</th></tr>
 <tr><td><code>CreateShader</code></td><td>VS/PS/CS 객체 + 바이트코드 사본(입력 레이아웃 검증용)</td><td>셰이더 객체가 없어 바이트코드만 보관, PSO 생성 때 넘김</td></tr>
 <tr><td><code>CreatePipeline</code></td><td>상태 객체 4개 + 셰이더 묶음 (7장)</td><td><code>CreateGraphicsPipelineState</code> (7장)</td></tr>
-<tr><td><code>SetPipelineState</code></td><td><code>PipelineState::Bind</code>의 호출 7개</td><td><code>SetPipelineState</code>, 루트 시그니처가 바뀌면 <code>SetGraphicsRootSignature</code>, <code>IASetPrimitiveTopology</code>. 같은 핸들이면 건너뜀</td></tr>
+<tr><td><code>SetPipelineState</code></td><td><code>PipelineState::Bind</code>의 호출 7개</td><td><code>SetPipelineState</code>와 <code>IASetPrimitiveTopology</code> 호출, 루트 시그니처가 바뀌면 <code>SetGraphicsRootSignature</code>도 호출. 같은 핸들이면 건너뜀</td></tr>
 <tr><td><code>SetResourceSet</code></td><td>슬롯마다 <code>*SSet*</code></td><td>디스크립터 테이블·루트 CBV (<a href="../study/binding-study.html">바인딩 문서</a>)</td></tr>
 <tr><td><code>Barrier</code></td><td>상태 기록만, 겹치는 SRV·UAV 바인딩 해제</td><td><code>ResourceBarrier</code> (<a href="../study/gpu-sync-study.html">동기화 문서</a>)</td></tr>
 <tr><td><code>BeginFrame</code></td><td>Dynamic 버퍼 슬롯 번호 갱신</td><td>펜스로 프레임 N − <code>kFrameCount</code> 완료를 기다리고 할당자 재사용</td></tr>
@@ -388,7 +390,9 @@ TextureDesc d{ .format = Format::D32_FLOAT, .width = 1024 };   // 컴파일 에�
 <tr><td>스텐실 비교 함수·연산·마스크 (앞·뒷면 <code>StencilFaceDesc</code>)</td><td>스텐실 참조값 (<code>SetStencilRef</code>)</td></tr>
 <tr><td>렌더 타깃 포맷과 개수, 깊이 포맷, 샘플 수</td><td>상수버퍼·텍스처·샘플러 (<code>SetResourceSet</code>)</td></tr>
 </table>
-<p>스텐실 참조값은 2026-12-01부터 <code>CommandList::SetStencilRef</code>로 바꿉니다(<a href="stencil-outline-study.html">선택 외곽선</a>). D3D12는 <code>OMSetStencilRef</code> 값이 PSO를 바꿔도 남고, D3D11은 참조값이 <code>OMSetDepthStencilState</code>의 인자라서 <code>D3D11CommandList</code>가 값을 기억해 두었다가 PSO를 바인딩할 때마다 함께 넘깁니다. 블렌드 팩터와 샘플 마스크는 아직 RHI 호출이 없어 D3D11 <code>PipelineState::Bind</code>는 기본값(<code>nullptr</code>, <code>0xFFFFFFFF</code>)을 넘기고, D3D12는 <code>SampleMask = UINT_MAX</code>를 넣습니다. 토폴로지는 D3D12에서 PSO에 "종류"(삼각형·선·점)만 들어가고 리스트·스트립 구분은 커맨드 리스트에 걸어서, <code>D3D12CommandList::SetPipelineState</code>가 <code>IASetPrimitiveTopology</code>를 함께 부릅니다.</p>
+<p>스텐실 참조값은 2026-12-01부터 <code>CommandList::SetStencilRef</code>로 바꿉니다(<a href="stencil-outline-study.html">선택 외곽선</a>). D3D12는 <code>OMSetStencilRef</code> 값이 PSO를 바꿔도 남고, D3D11은 참조값이 <code>OMSetDepthStencilState</code>의 인자라서 <code>D3D11CommandList</code>가 값을 기억해 두었다가 PSO를 바인딩할 때마다 함께 넘깁니다.</p>
+<p>블렌드 팩터와 샘플 마스크는 아직 RHI 호출이 없어 D3D11 <code>PipelineState::Bind</code>는 기본값(<code>nullptr</code>, <code>0xFFFFFFFF</code>)을 넘기고, D3D12는 <code>SampleMask = UINT_MAX</code>를 넣습니다.</p>
+<p>토폴로지는 D3D12에서 PSO에 "종류"(삼각형·선·점)만 들어가고 리스트·스트립 구분은 커맨드 리스트에 걸어서, <code>D3D12CommandList::SetPipelineState</code>가 <code>IASetPrimitiveTopology</code>를 함께 부릅니다.</p>
 </section>
 
 <section id="desc">
@@ -513,13 +517,14 @@ uint64_t PipelineStateDesc::Hash() const
 
     return h;
 }</code></pre>
-<p>핸들은 <code>index</code>와 <code>generation</code>을 둘 다 섞습니다. 같은 슬롯을 재사용한 새 셰이더는 다른 키가 됩니다. 불변식은 "<code>a == b</code>이면 <code>Hash(a) == Hash(b)</code>"이고, 그래서 <code>operator==</code>는 해시와 같은 필드를 같은 범위로 비교합니다. 하위 Desc(<code>RasterizerDesc</code> 등)의 <code>==</code>는 C++20 <code>= default</code>라 필드를 추가해도 비교에서 빠지지 않습니다. <code>PipelineStateDesc</code> 자체는 "쓰는 만큼만" 규칙 때문에 손으로 씁니다.</p>
+<p>핸들은 <code>index</code>와 <code>generation</code>을 둘 다 섞습니다. 같은 슬롯을 재사용한 새 셰이더는 다른 키가 됩니다.</p>
+<p>불변식은 "<code>a == b</code>이면 <code>Hash(a) == Hash(b)</code>"이고, 그래서 <code>operator==</code>는 해시와 같은 필드를 같은 범위로 비교합니다. 하위 Desc(<code>RasterizerDesc</code> 등)의 <code>==</code>는 C++20 <code>= default</code>라 필드를 추가해도 비교에서 빠지지 않습니다. <code>PipelineStateDesc</code> 자체는 "쓰는 만큼만" 규칙 때문에 손으로 씁니다.</p>
 </section>
 
 <section id="cache">
 <h2>6. 두 단계 캐시: Renderer의 작은 키, Device의 Desc 키</h2>
 <h3>6-1. 패스 표와 m_passDesc</h3>
-<p>Renderer는 그래픽스 패스를 <code>Graphics/Renderer.h</code>의 <code>PassId</code>(35개 <span class="tag chk">계산값</span>)로 나누고, <code>Graphics/Renderer.cpp</code>의 <code>kPasses</code> 표에 패스마다 (이름, VS, PS, 레이아웃 목록)을 적습니다.</p>
+<p>Renderer는 그래픽스 패스를 <code>Graphics/Renderer.h</code>의 <code>PassId</code>(40개 <span class="tag chk">계산값</span>)로 나누고, <code>Graphics/Renderer.cpp</code>의 <code>kPasses</code> 표에 패스마다 (이름, VS, PS, 레이아웃 목록)을 적습니다.</p>
 <pre><code>// Graphics/Renderer.cpp — PassInfo와 kPasses (앞 다섯 줄)
 struct Renderer::PassInfo
 {
@@ -538,7 +543,17 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
     { "Post", Shader_ScreenVS, Shader_PostPS, { Layout_Post }, 1 },
     // …</code></pre>
 <p>레이아웃 순서가 곧 셋 인덱스(<code>kSetFrame</code> = 0 등)입니다. 컴퓨트는 <code>ComputePassId</code>(15개 <span class="tag chk">계산값</span>)와 <code>kComputePasses</code>가 따로 있습니다. 마지막 둘은 GPU 컬링의 리셋·컬링 컴퓨트입니다(<a href="gpu-culling-study.html">GPU 컬링</a>).</p>
-<p><code>Renderer::BuildPassDescs</code>는 이 표와 지금의 셰이더 핸들로 <code>m_passDesc[Pass_Count]</code>를 채운 뒤, 패스마다 다른 고정 부분만 덮어씁니다. 그림자 여섯 패스(<code>Pass_Shadow</code>, <code>Pass_ShadowSkin</code>, 알파 테스트 변형 <code>Pass_ShadowAlpha</code>, <code>Pass_ShadowAlphaSkin</code>, 인스턴스 변형 <code>Pass_ShadowInstanced</code>, <code>Pass_ShadowAlphaInstanced</code>)는 <code>rtvCount = 0</code>, <code>dsvFormat = D32_FLOAT</code>, <code>depthBias = 2000</code>·<code>depthBiasClamp = 0.01</code>·<code>slopeScaledDepthBias = 2.0</code>, 비 두 패스(<code>Pass_Rain</code>, <code>Pass_RainSplash</code>)와 검 궤적 패스(<code>Pass_Trail</code>)는 파티클 Desc를 복사하고 셰이더·레이아웃만 표의 것으로 되돌려 파티클과 같은 상태(정점 입력 없음, 컬링 없음, 깊이 테스트만, 프리멀티플라이드 블렌드에 알파 0을 내보내는 가산), 낙뢰 패스(<code>Pass_Lightning</code>)도 같은 방식으로 파티클 Desc를 복사하되 깊이 테스트를 끄고 <code>dsvFormat = Unknown</code>(TAA 뒤 HDR 에 그리므로 깊이 타깃 없이 PS 가 t23 깊이를 직접 비교), 스카이는 <code>LessEqual</code>에 쓰기 끔, 풀스크린 패스는 깊이 없음(<code>dsvFormat = Unknown</code>), UI는 알파 블렌딩과 UNORM 출력입니다. 인스턴스 패스(<code>Pass_MainInstanced</code>, <code>Pass_GBufferInstanced</code>)와 메시 LOD 크로스페이드 패스(<code>Pass_MainLodFade</code>, <code>Pass_GBufferLodFade</code>)는 표의 셰이더만 다르고 덮어쓰는 것이 없으며, 외곽선 두 패스(<code>Pass_Outline</code>, <code>Pass_OutlineSkin</code>)의 스텐실·깊이 설정은 <code>GetOutlinePipeline</code>이 PSO를 만들 때 넣습니다. 마지막에 작은 키 캐시와 패스별 핸들을 전부 비웁니다. 셰이더를 추가하는 절차(<code>ShaderId</code> → <code>kShaders</code> → 필요하면 <code>PassId</code>·<code>kPasses</code> → <code>BuildPassDescs</code>)는 이 파일 머리 주석에 있고, 로드·핫리로드 감시·cbuffer 대조·바인딩 대조·해제는 모두 표를 돌기 때문에 다른 곳을 고칠 필요가 없습니다.</p>
+<p><code>Renderer::BuildPassDescs</code>는 이 표와 지금의 셰이더 핸들로 <code>m_passDesc[Pass_Count]</code>를 채운 뒤, 패스마다 다른 고정 부분만 덮어씁니다.</p>
+<ul>
+<li>그림자 여섯 패스(<code>Pass_Shadow</code>, <code>Pass_ShadowSkin</code>, 알파 테스트 변형 <code>Pass_ShadowAlpha</code>, <code>Pass_ShadowAlphaSkin</code>, 인스턴스 변형 <code>Pass_ShadowInstanced</code>, <code>Pass_ShadowAlphaInstanced</code>): <code>rtvCount = 0</code>, <code>dsvFormat = D32_FLOAT</code>, <code>depthBias = 2000</code>·<code>depthBiasClamp = 0.01</code>·<code>slopeScaledDepthBias = 2.0</code>입니다.</li>
+<li>비 두 패스(<code>Pass_Rain</code>, <code>Pass_RainSplash</code>)와 검 궤적 패스(<code>Pass_Trail</code>): 파티클 Desc를 복사하고 셰이더·레이아웃만 표의 것으로 되돌려 파티클과 같은 상태(정점 입력 없음, 컬링 없음, 깊이 테스트만, 프리멀티플라이드 블렌드에 알파 0을 내보내는 가산)로 둡니다.</li>
+<li>낙뢰 패스(<code>Pass_Lightning</code>): 같은 방식으로 파티클 Desc를 복사하되 깊이 테스트를 끄고 <code>dsvFormat = Unknown</code>으로 둡니다(TAA 뒤 HDR 에 그리므로 깊이 타깃 없이 PS 가 t23 깊이를 직접 비교).</li>
+<li>피부 SSS 세 패스: 라이팅 변형 <code>Pass_DeferredLightSss</code>는 RT별 블렌드(<code>independentBlend</code>)로 RT 0(hdr)은 <code>Pass_DeferredLight</code>와 같은 가산, RT 1(<code>sssDiffuse</code>)은 덮어쓰기입니다. 세로 블러 <code>Pass_SssBlurV</code>는 hdr에 같은 가산이고, 가로 블러 <code>Pass_SssBlurH</code>는 덮어씁니다. 머리카락 패스(<code>Pass_MainHair</code>, <code>Pass_MainHairSkin</code>)는 표의 셰이더만 다르고 덮어쓰는 것이 없습니다(2026-12-07).</li>
+<li>스카이·풀스크린·UI: 스카이는 <code>LessEqual</code>에 쓰기 끔, 풀스크린 패스는 깊이 없음(<code>dsvFormat = Unknown</code>), UI는 알파 블렌딩과 UNORM 출력입니다.</li>
+<li>인스턴스·메시 LOD 크로스페이드: 인스턴스 패스(<code>Pass_MainInstanced</code>, <code>Pass_GBufferInstanced</code>)와 메시 LOD 크로스페이드 패스(<code>Pass_MainLodFade</code>, <code>Pass_GBufferLodFade</code>)는 표의 셰이더만 다르고 덮어쓰는 것이 없습니다.</li>
+<li>외곽선 두 패스(<code>Pass_Outline</code>, <code>Pass_OutlineSkin</code>): 스텐실·깊이 설정은 <code>GetOutlinePipeline</code>이 PSO를 만들 때 넣습니다.</li>
+</ul>
+<p>마지막에 작은 키 캐시와 패스별 핸들을 전부 비웁니다. 셰이더를 추가하는 절차(<code>ShaderId</code> → <code>kShaders</code> → 필요하면 <code>PassId</code>·<code>kPasses</code> → <code>BuildPassDescs</code>)는 <code>Graphics/Renderer.cpp</code> 머리 주석에 있고, 로드·핫리로드 감시·cbuffer 대조·바인딩 대조·해제는 모두 표를 돌기 때문에 다른 곳을 고칠 필요가 없습니다.</p>
 
 <h3>6-2. 작은 키</h3>
 <p><code>Renderer::GetPipelineFor</code>는 <code>BuildDrawList</code>에서 드로우 항목마다 매 프레임 불립니다. 여기서 매번 <code>PipelineStateDesc</code> 전체를 복사하고 해시하면 낭비라서, 메인 PSO를 가르는 몇 가지만 비트로 접어 <code>m_mainPipelines</code>(<code>unordered_map&lt;uint32_t, PipelineHandle&gt;</code>)에서 먼저 찾습니다.</p>
@@ -607,10 +622,18 @@ PipelineHandle Renderer::GetPipelineFor(const Material&amp; material, VertexForm
 <rect x="670" y="144" width="96" height="40" style="fill:var(--accent-bg);stroke:var(--accent)"/><text x="718" y="169" text-anchor="middle">mirrored</text>
 <rect x="770" y="144" width="200" height="40" style="fill:var(--paper);stroke:var(--accent)"/><text x="784" y="169">vertexFormat</text>
 </svg>
-<figcaption>그림 2. 작은 키의 비트. 메인은 <code>Renderer::GetPipelineFor</code>, G-buffer는 <code>RendererDeferred.cpp</code>의 <code>GetGBufferPipelineFor</code>(블렌딩 재질은 G-buffer로 오지 않아 비트 11이 비어 있음), 그림자는 <code>GetShadowPipelineFor</code>(비트 9의 뜻이 <code>doubleSided</code>, 비트 10은 알파 테스트 변형 <code>Pass_ShadowAlpha</code>, 비트 11은 비 차폐 맵용 바이어스 없는 변형 <code>noBias</code>, 비트 12는 인스턴스 변형). 인스턴스 비트는 메인·G-buffer에서 13, 그림자에서 12입니다(2026-12-01, <a href="instancing-study.html">인스턴싱</a>). 메인·G-buffer의 비트 14는 메시 LOD 크로스페이드 변형 <code>lodFade</code>이고 비트 13과 함께만 켜집니다(2026-12-02, 그림에는 넣지 않음). 키는 맵마다 따로라 같은 숫자가 다른 뜻이어도 섞이지 않습니다.</figcaption>
+<figcaption>그림 2. 작은 키의 비트. 메인은 <code>Renderer::GetPipelineFor</code>, G-buffer는 <code>RendererDeferred.cpp</code>의 <code>GetGBufferPipelineFor</code>, 그림자는 <code>GetShadowPipelineFor</code>가 만듭니다. G-buffer에는 블렌딩 재질이 오지 않아 비트 11이 비어 있습니다. 그림자에서는 비트 9가 <code>doubleSided</code>, 비트 10이 알파 테스트 변형 <code>Pass_ShadowAlpha</code>, 비트 11이 비 차폐 맵용 바이어스 없는 변형 <code>noBias</code>, 비트 12가 인스턴스 변형입니다. 인스턴스 비트는 메인·G-buffer에서 13, 그림자에서 12입니다(2026-12-01, <a href="instancing-study.html">인스턴싱</a>). 메인·G-buffer의 비트 14는 메시 LOD 크로스페이드 변형 <code>lodFade</code>이고 비트 13과 함께만 켜집니다(2026-12-02, 그림에는 넣지 않음). 메인의 비트 15는 머리카락 PS 변형 <code>hairPs</code>입니다(2026-12-07, 그림에는 넣지 않음). 키는 맵마다 따로라 같은 숫자가 다른 뜻이어도 섞이지 않습니다.</figcaption>
 </figure>
-<p>각 비트가 Desc에서 바꾸는 것은 다음과 같습니다. <code>vertexFormat</code>은 정점 레이아웃과 스킨 VS(<code>Pass_MainSkin</code>), <code>mirrored</code>(월드 행렬의 행렬식이 음수)는 <code>frontCounterClockwise</code> 반전, <code>wireframe</code>은 <code>FillMode</code>, <code>cullBack</code>은 <code>CullMode</code>, <code>blended</code>는 프리멀티플라이드 블렌드·깊이 쓰기 끔·속도 RT(1번) 쓰기 막기(<code>independentBlend</code>), <code>ocean</code>은 <code>Pass_Ocean</code>(Gerstner VS)입니다. 바다 VS는 스킨 정점을 읽지 않으므로 스킨 포맷이면 비트 12를 켜지 않습니다. RTV는 항상 FP16 HDR + 속도(<code>R16G16_FLOAT</code>), <code>rtvCount = 2</code>, 깊이 <code>D24_UNORM_S8_UINT</code>입니다. sRGB 출력에 따라 달라지는 것은 톤 패스 PSO(<code>m_tonemapPipelines[2]</code>)뿐입니다(<a href="color-space-study.html#formats">색공간 문서 5장</a>). 그림자 키에서 <code>doubleSided</code>는 <code>CullMode</code>(양면이면 컬링 없음), <code>alphaTest</code>는 시작 Desc를 <code>Pass_ShadowAlpha</code>·<code>Pass_ShadowAlphaSkin</code>(PS가 있고 재질 셋까지 셋 세 개라 루트 시그니처도 다름)으로, <code>noBias</code>는 깊이 바이어스 세 값을 0으로 바꿉니다. <code>noBias</code> 변형은 <code>BuildDrawList</code>가 비가 있는 프레임에만 <code>DrawItem::occluderPipeline</code>으로 만듭니다. <code>instanced</code>는 시작 Desc를 인스턴스 패스(<code>Pass_MainInstanced</code>·<code>Pass_GBufferInstanced</code>·<code>Pass_ShadowInstanced</code>·<code>Pass_ShadowAlphaInstanced</code>)로, 정점 레이아웃을 슬롯 1의 인스턴스 번호가 붙은 <code>kVertexLayoutPCNTTInstanced</code>로 바꿉니다. 스킨 포맷이나 바다와는 함께 켜지지 않고, 배치가 실제로 생길 때 <code>DrawItems</code>·<code>DrawDepthView</code>가 요청합니다. <code>lodFade</code>(비트 14)는 인스턴스 변형일 때만 켜지고 시작 Desc를 <code>Pass_MainLodFade</code>·<code>Pass_GBufferLodFade</code>로 바꿉니다. 정점 레이아웃은 인스턴스 변형과 같습니다. VS가 인스턴스 스트림 값의 위 비트에서 크로스페이드 진행도를 꺼내 넘기고, PS가 그 값과 화면 잡음으로 픽셀을 버립니다. <code>DrawItems</code>가 메시 LOD의 경계 구간 배치를 그릴 때만 요청합니다(<a href="instancing-study.html#lod-fade">인스턴싱 6-4</a>).</p>
-<p>이 키로 나올 수 있는 PSO 수는 메인 80(스킨 아닌 포맷 2⁴ × 4 + 스킨 2⁴. 4는 바다·인스턴스·인스턴스 + LOD 크로스페이드·모두 아님 — 바다와 인스턴스는 함께 켜지지 않고, LOD 크로스페이드는 인스턴스와 함께만 켜짐), G-buffer 40(2³ × 4 + 2³), 그림자 48(스킨 아닌 포맷 2⁴ × 2 + 스킨 2⁴)입니다 <span class="tag chk">계산값</span>. 여기에 패스마다 몇 개인 것(스카이 1, 톤 2, 후처리 2, 디퍼드 라이팅 1, SSAO 2, 시간 패스 3, 파티클 1, 비 2, 궤적 1, 낙뢰 1, 디버그 선 1, UI 2, 외곽선 8 = 스킨 2 × 찍기·외곽선 2 × sRGB 출력 2)을 더하면 그래픽스 PSO는 많아야 약 195개입니다 <span class="tag chk">계산값</span>. 실제 씬은 그중 쓰는 조합만 만듭니다.</p>
+<p>각 비트가 Desc에서 바꾸는 것은 다음과 같습니다.</p>
+<ul>
+<li><b>메인 키</b>: <code>vertexFormat</code>은 정점 레이아웃과 스킨 VS(<code>Pass_MainSkin</code>), <code>mirrored</code>(월드 행렬의 행렬식이 음수)는 <code>frontCounterClockwise</code> 반전, <code>wireframe</code>은 <code>FillMode</code>, <code>cullBack</code>은 <code>CullMode</code>, <code>blended</code>는 프리멀티플라이드 블렌드·깊이 쓰기 끔·속도 RT(1번) 쓰기 막기(<code>independentBlend</code>), <code>ocean</code>은 <code>Pass_Ocean</code>(Gerstner VS)입니다. 바다 VS는 스킨 정점을 읽지 않으므로 스킨 포맷이면 비트 12를 켜지 않습니다.</li>
+<li><b>그림자 키</b>: <code>doubleSided</code>는 <code>CullMode</code>(양면이면 컬링 없음)를, <code>alphaTest</code>는 시작 Desc를 <code>Pass_ShadowAlpha</code>·<code>Pass_ShadowAlphaSkin</code>(PS가 있고 재질 셋까지 셋 세 개라 루트 시그니처도 다름)으로, <code>noBias</code>는 깊이 바이어스 세 값을 0으로 바꿉니다. <code>noBias</code> 변형은 <code>BuildDrawList</code>가 비가 있는 프레임에만 <code>DrawItem::occluderPipeline</code>으로 만듭니다.</li>
+<li><b><code>instanced</code></b>: 시작 Desc를 인스턴스 패스(<code>Pass_MainInstanced</code>·<code>Pass_GBufferInstanced</code>·<code>Pass_ShadowInstanced</code>·<code>Pass_ShadowAlphaInstanced</code>)로, 정점 레이아웃을 슬롯 1의 인스턴스 번호가 붙은 <code>kVertexLayoutPCNTTInstanced</code>로 바꿉니다. 스킨 포맷이나 바다와는 함께 켜지지 않고, 배치가 실제로 생길 때 <code>DrawItems</code>·<code>DrawDepthView</code>가 요청합니다.</li>
+<li><b><code>lodFade</code>(비트 14)</b>: 인스턴스 변형일 때만 켜지고 시작 Desc를 <code>Pass_MainLodFade</code>·<code>Pass_GBufferLodFade</code>로 바꿉니다. 정점 레이아웃은 인스턴스 변형과 같습니다. VS가 인스턴스 스트림 값의 위 비트에서 크로스페이드 진행도를 꺼내 넘기고, PS가 그 값과 화면 잡음으로 픽셀을 버립니다. <code>DrawItems</code>가 메시 LOD의 경계 구간 배치를 그릴 때만 요청합니다(<a href="instancing-study.html#lod-fade">인스턴싱 6-4</a>).</li>
+<li><b><code>hairPs</code>(비트 15)</b>: 셰이딩 모델이 머리카락인 재질에서 켜지고, 시작 Desc를 <code>Pass_MainHair</code>·<code>Pass_MainHairSkin</code>(PS가 <code>SHERLOCK_HAIR</code> 변형)으로 바꿉니다. 바다·인스턴스 변형과는 함께 켜지지 않습니다. 머리카락은 포워드 전용이라 G-buffer 키에는 이 비트가 없습니다(2026-12-07, <a href="../plan/character-materials-record.html">캐릭터 재질 구현 기록</a>).</li>
+</ul>
+<p>메인 패스의 RTV는 항상 FP16 HDR + 속도(<code>R16G16_FLOAT</code>), <code>rtvCount = 2</code>, 깊이 <code>D24_UNORM_S8_UINT</code>입니다. sRGB 출력에 따라 달라지는 것은 톤 패스 PSO(<code>m_tonemapPipelines[2]</code>)뿐입니다(<a href="color-space-study.html#formats">색공간 문서 5장</a>).</p>
+<p>이 키로 나올 수 있는 PSO 수는 메인 112(스킨 아닌 포맷 2⁴ × 5 + 스킨 2⁴ × 2), G-buffer 40(2³ × 4 + 2³), 그림자 48(스킨 아닌 포맷 2⁴ × 2 + 스킨 2⁴)입니다 <span class="tag chk">계산값</span>. 여기서 5는 바다·인스턴스·인스턴스 + LOD 크로스페이드·머리카락·모두 아님의 다섯 경우이고, 스킨의 2는 머리카락·아님입니다(바다와 인스턴스는 함께 켜지지 않고, LOD 크로스페이드는 인스턴스와 함께만, 머리카락은 바다·인스턴스가 아닐 때만 켜집니다). 여기에 패스마다 몇 개인 것(스카이 1, 톤 2, 후처리 2, 디퍼드 라이팅 2(SSS 변형 포함), SSS 블러 2, SSAO 2, 시간 패스 3, 파티클 1, 비 2, 궤적 1, 낙뢰 1, 디버그 선 1, UI 2, 외곽선 8 = 스킨 2 × 찍기·외곽선 2 × sRGB 출력 2)을 더하면 그래픽스 PSO는 많아야 약 230개입니다 <span class="tag chk">계산값</span>. 실제 씬은 그중 쓰는 조합만 만듭니다.</p>
 
 <h3>6-3. 찾는 흐름</h3>
 <figure>
@@ -675,7 +698,7 @@ PipelineHandle PipelineStateCache::GetOrCreate(D3D11Device&amp; device, const Pi
 }</code></pre>
 <p>두 단계를 두는 이유는 하는 일이 다르기 때문입니다. 작은 키는 "드로우마다 싸게 찾기"이고, Desc 키는 "내용이 같으면 객체 하나"를 보장합니다. 예를 들어 메인과 G-buffer는 작은 키 모양이 같아도 Desc가 달라 다른 PSO가 되고, 반대로 다른 경로에서 같은 Desc를 만들면 Device가 같은 핸들을 돌려줍니다.</p>
 <p>처음 만나는 조합은 그 프레임에 생성 비용을 치릅니다. 그래서 <code>Renderer::Initialize</code>는 첫 프레임 전에 기본 PSO 열 개(메인·그림자·스카이·톤·후처리 둘·G-buffer·디퍼드 라이팅·SSAO 둘)를 만들어 보고, 하나라도 실패하면 초기화를 실패시킵니다. 생성 실패를 시작할 때 보게 하려는 것입니다.</p>
-<p>찾은 핸들은 정렬에도 쓰입니다. <code>BuildDrawList</code>는 드로우 목록을 불투명 → 블렌딩, 그 안에서 <code>pipeline.index</code> → 재질 → 메시 순으로 정렬하고, <code>DrawItems</code>는 직전 드로우와 핸들이 같으면 <code>SetPipelineState</code>를 건너뜁니다(<code>lastPipeline</code>, 통계 <code>pipelineSwitches</code>). "직전" 기억은 패스 안에서만 유효해서, ImGui나 다른 패스가 상태를 바꿔도 패스의 첫 드로우에서 다시 겁니다.</p>
+<p>찾은 핸들은 정렬에도 쓰입니다. <code>BuildDrawList</code>는 드로우 목록을 불투명 → 블렌딩, 그 안에서 <code>pipeline.index</code> → 재질 → 메시 순으로 정렬하고, <code>DrawItems</code>는 직전 드로우와 핸들이 같으면 <code>SetPipelineState</code>를 건너뜁니다(<code>lastPipeline</code>, 통계 <code>pipelineSwitches</code>, Stats 창의 <code>PSO switches</code>). "직전" 기억은 패스 안에서만 유효해서, ImGui나 다른 패스가 상태를 바꿔도 패스의 첫 드로우에서 다시 겁니다.</p>
 
 <h3>6-4. 세대로 한꺼번에 버리기</h3>
 <p>PSO는 하나씩 지우지 않습니다. 셰이더 핫리로드(<code>Renderer::ReloadShaders</code>)는 새 셰이더를 컴파일한 뒤 <code>BuildPassDescs</code>로 새 셰이더 핸들을 Desc에 넣고 작은 키 캐시를 비운 다음, <code>Device::InvalidatePipelines</code>로 Device 캐시를 비웁니다. 캐시의 <code>Clear</code>는 세대를 1 올리므로, 이전 세대의 핸들은 <code>Get</code>에서 <code>nullptr</code>가 됩니다.</p>
@@ -710,7 +733,8 @@ void PipelineStateCache::Clear()
     }
 }</code></pre>
 <p>캐시가 비면 인덱스가 0부터 다시 시작해서, 세대가 없으면 옛 핸들이 엉뚱한 새 PSO를 가리킬 수 있었습니다. 컴퓨트 PSO도 같은 세대를 씁니다(D3D11은 <code>m_pipelines.GetGeneration()</code>을 빌려 쓰고, D3D12는 같은 캐시 클래스 안에 둠).</p>
-<p>두 백엔드의 차이는 해제 시점입니다. D3D11 <code>PipelineStateCache::Clear</code>는 객체를 바로 놓습니다. D3D12 <code>D3D12PipelineStateCache::Clear</code>는 GPU가 앞 프레임에서 아직 그 PSO를 쓰고 있을 수 있으므로 <code>Detach</code>한 <code>ID3D12PipelineState</code>를 <code>DeferRelease</code>에 넘기고, 그 프레임의 펜스가 지난 뒤 해제합니다(<a href="../study/gpu-sync-study.html">동기화 문서</a>). 컴파일이 실패하면 <code>ReloadShaders</code>가 이전 셰이더를 그대로 두고 캐시도 비우지 않습니다.</p>
+<p>두 백엔드의 차이는 해제 시점입니다. D3D11 <code>PipelineStateCache::Clear</code>는 객체를 바로 놓습니다. D3D12 <code>D3D12PipelineStateCache::Clear</code>는 GPU가 앞 프레임에서 아직 그 PSO를 쓰고 있을 수 있으므로 <code>Detach</code>한 <code>ID3D12PipelineState</code>를 <code>DeferRelease</code>에 넘기고, 그 프레임의 펜스가 지난 뒤 해제합니다(<a href="../study/gpu-sync-study.html">동기화 문서</a>).</p>
+<p>컴파일이 실패하면 <code>ReloadShaders</code>가 이전 셰이더를 그대로 두고 캐시도 비우지 않습니다.</p>
 </section>
 
 <section id="backends">
@@ -734,7 +758,7 @@ void PipelineState::Bind(ID3D11DeviceContext* context, uint8_t stencilRef) const
     context-&gt;OMSetBlendState(m_blendState.Get(), nullptr, 0xFFFFFFFF);
 }</code></pre>
 <p>1단계의 완료 기준은 "Renderer 코드에 개별 상태 호출이 남지 않는다"였고, grep으로 이 일곱 줄만 남았음을 확인했습니다 <span class="tag ok">확인함 (2026-09-23)</span> (<a href="../overview/phase-record.html#p1-s8">1단계 검증</a>).</p>
-<p>상태 객체는 PSO마다 따로 만듭니다. 같은 래스터라이저 설정을 여러 PSO가 공유하게 하는 하위 캐시는 "PSO 수가 늘어나면 추가"한다고 주석에 남아 있습니다. <code>D3D11CommandList::SetPipelineState</code>는 같은 핸들이어도 <code>Bind</code>를 다시 하는데, 건너뛰기는 Renderer의 <code>lastPipeline</code>이 맡습니다. 이 함수는 PSO의 깊이 쓰기 여부(<code>m_pipelineDepthWrite</code>)도 기억해 둡니다.</p>
+<p>상태 객체는 PSO마다 따로 만듭니다. 같은 래스터라이저 설정을 여러 PSO가 공유하게 하는 하위 캐시는 "PSO 수가 늘어나면 추가"한다고 주석에 남아 있습니다. <code>D3D11CommandList::SetPipelineState</code>는 같은 핸들이어도 <code>Bind</code>를 다시 하는데, 건너뛰기는 Renderer의 <code>lastPipeline</code>이 맡습니다. <code>D3D11CommandList::SetPipelineState</code>는 PSO의 깊이 쓰기 여부(<code>m_pipelineDepthWrite</code>)도 기억해 둡니다.</p>
 <h3>7-2. D3D12: 진짜 PSO와 공유 루트 시그니처</h3>
 <p><code>RHI/D3D12/D3D12PipelineState.cpp</code>의 <code>D3D12PipelineState::Create</code>는 먼저 <code>D3D12Device::GetOrCreateRootLayout</code>에서 레이아웃 조합에 맞는 루트 시그니처를 얻고(같은 조합이면 <code>shared_ptr</code>로 공유), <code>D3D12_GRAPHICS_PIPELINE_STATE_DESC</code>를 채워 <code>CreateGraphicsPipelineState</code>를 부릅니다. <code>rtvFormats</code>·<code>dsvFormat</code>·<code>sampleCount</code>가 실제로 쓰이는 곳이 여기입니다.</p>
 <pre><code>// RHI/D3D12/D3D12PipelineState.cpp — D3D12PipelineState::Create (일부)
@@ -763,7 +787,8 @@ pd.SampleDesc.Count = desc.sampleCount;
 pd.SampleDesc.Quality = 0;</code></pre>
 <p><code>D3D12CommandList::SetPipelineState</code>는 같은 핸들이면 건너뛰고, 루트 시그니처가 바뀌었을 때만 <code>SetGraphicsRootSignature</code>를 부르며 그때 모든 셋의 테이블을 dirty로 표시합니다. 루트 파라미터 배치는 <a href="../study/binding-study.html">바인딩 문서</a>에서 다룹니다.</p>
 <h3>7-3. 컴퓨트 PSO</h3>
-<p><code>ComputePipelineDesc</code>는 셰이더 하나와 레이아웃 목록뿐이라 그래픽스 Desc와 따로 둡니다. 정점 레이아웃·블렌드 같은 의미 없는 필드가 해시에 섞이지 않게 하려는 것입니다. 두 백엔드 모두 레이아웃의 슬롯이 전부 <code>ShaderStageMask_Compute</code>여야 받아들입니다. D3D11에는 컴퓨트 PSO 객체가 없어서 <code>D3D11Device::CreateComputePipeline</code>이 Desc와 <code>ID3D11ComputeShader</code>를 벡터에 넣고, D3D12는 <code>CreateComputePipelineState</code>로 만듭니다. 캐시 키 <code>ComputePipelineDesc::Hash</code>(<code>RHI/PipelineTypes.h</code>)는 그래픽스 쪽과 섞는 방식이 다릅니다. <code>h ^= v; h *= 1099511628211</code>을 되풀이하는 진짜 FNV-1a이고, 그래픽스 <code>PipelineStateDesc::Hash</code>는 시드만 FNV offset basis이고 섞기는 <code>HashCombine</code>입니다(5-2).</p>
+<p><code>ComputePipelineDesc</code>는 셰이더 하나와 레이아웃 목록뿐이라 그래픽스 Desc와 따로 둡니다. 정점 레이아웃·블렌드 같은 의미 없는 필드가 해시에 섞이지 않게 하려는 것입니다. 두 백엔드 모두 레이아웃의 슬롯이 전부 <code>ShaderStageMask_Compute</code>여야 받아들입니다. D3D11에는 컴퓨트 PSO 객체가 없어서 <code>D3D11Device::CreateComputePipeline</code>이 Desc와 <code>ID3D11ComputeShader</code>를 벡터에 넣고, D3D12는 <code>CreateComputePipelineState</code>로 만듭니다.</p>
+<p>캐시 키 <code>ComputePipelineDesc::Hash</code>(<code>RHI/PipelineTypes.h</code>)는 그래픽스 쪽과 섞는 방식이 다릅니다. <code>h ^= v; h *= 1099511628211</code>을 되풀이하는 진짜 FNV-1a이고, 그래픽스 <code>PipelineStateDesc::Hash</code>는 시드만 FNV offset basis이고 섞기는 <code>HashCombine</code>입니다(5-2).</p>
 <pre><code>// RHI/PipelineTypes.h — ComputePipelineDesc::Hash
 uint64_t Hash() const
 {
@@ -783,13 +808,14 @@ uint64_t Hash() const
     }
     return h;
 }</code></pre>
-<p>헤더 주석도 "PipelineStateDesc::Hash 는 boost 식 HashCombine — 방식이 다름"이라고 적습니다. 두 Desc는 서로 다른 캐시에 들어가므로 동작에는 영향이 없습니다. Renderer 쪽 <code>GetComputePipeline</code>은 실패를 <code>m_computeTried</code>로 기억해 매 프레임 다시 묻지 않습니다. 컴퓨트 경로 전체는 <a href="../study/compute-uav-study.html">컴퓨트·UAV 문서</a>에 있습니다.</p>
+<p>헤더 주석도 "PipelineStateDesc::Hash 는 boost 식 HashCombine — 방식이 다름"이라고 적습니다. 두 Desc는 서로 다른 캐시에 들어가므로 동작에는 영향이 없습니다.</p>
+<p>Renderer 쪽 <code>GetComputePipeline</code>은 실패를 <code>m_computeTried</code>로 기억해 매 프레임 다시 묻지 않습니다. 컴퓨트 경로 전체는 <a href="../study/compute-uav-study.html">컴퓨트·UAV 문서</a>에 있습니다.</p>
 </section>
 
 <section id="shaders">
 <h2>8. 셰이더 컴파일, 리플렉션, 바인딩 대조</h2>
 <h3>8-1. fxc, DXBC, SM 5.0</h3>
-<p>셰이더는 <code>kShaders</code> 표의 61개입니다 <span class="tag chk">계산값</span>. 빌드 때 MSBuild <code>FxCompile</code>(<code>SherlockEngine.vcxproj</code>, <code>&lt;ShaderModel&gt;5.0</code>)이 <code>.cso</code>를 만들고, 실행 시 <code>ShaderCompiler::LoadOrCompile</code>이 이를 읽습니다. Debug 빌드에서는 소스 <code>.hlsl</code>이나 그것이 include 하는 헤더 중 하나라도 <code>.cso</code>보다 새로우면 <code>D3DCompileFromFile</code>로 다시 컴파일합니다(<code>D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION</code>, Release는 <code>OPTIMIZATION_LEVEL3</code>). 프로파일은 <code>RHI/DXBC/ShaderCompiler.cpp</code>의 <code>GetTargetProfile</code>이 스테이지로 정합니다(<code>vs_5_0</code>, <code>ps_5_0</code>, <code>cs_5_0</code>). 호출자는 셰이더 모델을 모릅니다.</p>
+<p>셰이더는 <code>kShaders</code> 표의 64개입니다 <span class="tag chk">계산값</span>. 빌드 때 MSBuild <code>FxCompile</code>(<code>SherlockEngine.vcxproj</code>, <code>&lt;ShaderModel&gt;5.0</code>)이 <code>.cso</code>를 만들고, 실행 시 <code>ShaderCompiler::LoadOrCompile</code>이 이를 읽습니다. Debug 빌드에서는 소스 <code>.hlsl</code>이나 그것이 include 하는 헤더 중 하나라도 <code>.cso</code>보다 새로우면 <code>D3DCompileFromFile</code>로 다시 컴파일합니다. 런타임 컴파일 플래그는 Debug 빌드에서 <code>D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION</code>, Release 빌드에서 <code>OPTIMIZATION_LEVEL3</code>입니다. 프로파일은 <code>RHI/DXBC/ShaderCompiler.cpp</code>의 <code>GetTargetProfile</code>이 스테이지로 정합니다(<code>vs_5_0</code>, <code>ps_5_0</code>, <code>cs_5_0</code>). 호출자는 셰이더 모델을 모릅니다.</p>
 <p>D3D12는 DXBC(SM 5.x)와 DXIL(SM 6.x)을 모두 받습니다. 이 엔진은 두 백엔드에 같은 DXBC를 넘깁니다. <code>D3D12Device.h</code> 주석의 이유는 "두 백엔드가 같은 <code>.cso</code>를 쓰므로 픽셀 비교가 의미 있다"는 것이고, DXIL(dxc)은 SM 6 기능이 필요해지면 들인다고 적혀 있습니다. SM 5.0 DXBC라서 D3D12 루트 시그니처의 레지스터 space도 전부 0입니다(<code>D3D12PipelineState.h</code> 주석).</p>
 <h3>8-2. 리플렉션으로 C++와 HLSL을 대조한다</h3>
 <p><code>Renderer::LoadShaders</code>는 바이트코드를 얻은 뒤 두 가지를 검사하고, 통과해야 <code>CreateShader</code>로 핸들을 바꿉니다. 둘 다 <code>D3DReflect</code>(<code>ID3D11ShaderReflection</code>)로 DXBC를 읽습니다.</p>
@@ -797,7 +823,7 @@ uint64_t Hash() const
 <li><b>cbuffer 크기</b> (Debug만). <code>ReflectConstantBuffers</code>가 셰이더의 cbuffer를 전부 읽어 <code>kConstantBuffers</code> 표의 C++ 구조체 크기와 맞춥니다. 표에 없거나 크기가 다르면 로드 실패입니다. HLSL 패킹 규칙(float3 뒤 스칼라)이 어긋나면 화면이 조용히 깨지는 대신 여기서 잡힙니다.</li>
 <li><b>바인딩 대조</b> (<code>Renderer::ValidateBindings</code>). 패스마다 (1) 그 패스의 레이아웃끼리 같은 레지스터를 같은 스테이지에 선언하지 않았는지, (2) VS·PS가 실제로 쓰는 <code>b#/t#/s#/u#</code>가 그 패스의 레이아웃 중 하나에 그 스테이지로 선언됐는지 봅니다. 컴퓨트 패스도 같은 규칙(스테이지 Compute)입니다.</li>
 </ol>
-<p>로그는 슬롯마다 한 줄입니다. 통과하면 <code>바인딩 대조: [Main] BasicPS t0 ('…') OK</code>처럼, 빠지면 <code>바인딩 대조: [패스] 셰이더가 t3 ('…')를 쓰지만 이 패스의 BindingLayout에 그 스테이지로 선언되지 않음.</code> 꼴로 찍힙니다(<code>[패스]</code>는 <code>kPasses</code>의 이름, 셰이더는 <code>kShaders</code>의 디버그 이름). Debug에서는 실패하면 로드가 실패하고(핫리로드라면 이전 셰이더 유지), Release에서는 에러 로그만 남기고 계속합니다. 검사 단위가 패스인 이유는 레지스터가 PSO 하나 안에서만 유일하면 되기 때문입니다. 다른 패스는 같은 번호를 다른 용도로 써도 됩니다.</p>
+<p>바인딩 대조의 로그는 슬롯마다 한 줄입니다. 통과하면 <code>바인딩 대조: [Main] BasicPS t0 ('…') OK</code>처럼, 빠지면 <code>바인딩 대조: [패스] 셰이더가 t3 ('…')를 쓰지만 이 패스의 BindingLayout에 그 스테이지로 선언되지 않음.</code> 꼴로 찍힙니다(<code>[패스]</code>는 <code>kPasses</code>의 이름, 셰이더는 <code>kShaders</code>의 디버그 이름). 바인딩 대조에 실패하면 Debug에서는 로드가 실패하고(핫리로드라면 이전 셰이더 유지), Release에서는 에러 로그만 남기고 계속합니다. 검사 단위가 패스인 이유는 레지스터가 PSO 하나 안에서만 유일하면 되기 때문입니다. 다른 패스는 같은 번호를 다른 용도로 써도 됩니다.</p>
 <p>이 검사가 RHI에 특히 중요한 이유는 D3D11과 D3D12가 실수에 다르게 반응하기 때문입니다. D3D11은 선언 안 된 슬롯에 남아 있던 리소스를 그대로 읽어 "우연히 맞는" 화면을 낼 수 있고, D3D12는 루트 시그니처에 없는 레지스터를 쓰는 셰이더로 PSO를 만들지 못합니다. 셰이더를 고칠 때 한쪽 백엔드에서만 드러나는 오류를 로드 시점의 같은 메시지로 바꿔 줍니다.</p>
 </section>
 
@@ -805,7 +831,7 @@ uint64_t Hash() const
 <h2>9. 리소스 생성 규칙 (짧게)</h2>
 <p>리소스도 "Desc → 핸들"입니다. 규칙 중 두 백엔드가 똑같이 지켜야 하는 것은 RHI 헤더의 <code>constexpr</code> 함수로 올려 두어, 두 <code>CreateBuffer</code>·<code>CreateTexture</code>가 같은 이유로 거절합니다.</p>
 <ul>
-<li><code>RHI/ResourceDesc.h</code>의 <code>ValidateBufferDesc</code>: Raw·간접 인자·UAV 버퍼는 Default usage만, Raw는 stride 0·크기 4의 배수, 간접 인자는 Raw 필수. Dynamic 버퍼는 D3D12에서 업로드 링 조각이라 GPU가 쓸 수 없습니다.</li>
+<li><code>RHI/ResourceDesc.h</code>의 <code>ValidateBufferDesc</code>: Raw·간접 인자·UAV 버퍼는 Default usage만, Raw는 stride 0(정점 버퍼를 겸하면 정점 크기)·크기 4의 배수, 간접 인자는 Raw 필수. Dynamic 버퍼는 D3D12에서 업로드 링 조각이라 GPU가 쓸 수 없습니다.</li>
 <li><code>CanBeUnorderedAccess</code>: 텍스처 UAV는 2D만, 깊이·MSAA·sRGB·블록 압축은 안 됨.</li>
 <li>바인드 플래그(<code>TextureBind_*</code>, <code>BufferBind_*</code>)는 생성할 때 정합니다. <code>DepthStencil | ShaderResource</code>(그림자 맵·씬 깊이)와 렌더 타깃 + SRV인 UNORM 색 텍스처는 백엔드가 TYPELESS 리소스로 만들고 뷰마다 포맷을 줍니다(<a href="color-space-study.html#formats">색공간 문서 5장</a>).</li>
 <li><code>Format</code> 열거형은 DXGI 포맷의 부분집합이고, 헤더 주석은 "새 값은 끝에 붙임 (기존 값의 번호가 PSO 캐시 키에 들어감)"이라고 적습니다.</li>
@@ -873,9 +899,15 @@ constexpr const char* ValidateBufferDesc(const BufferDesc&amp; desc)
 <h3>E4. RTV 포맷을 틀리게 넣어 보기 <span class="tag chk">예상</span></h3>
 <p><code>GetPipelineFor</code>에서 <code>desc.rtvFormats[1] = kVelocityFormat</code>을 잠깐 <code>Format::R16G16B16A16_FLOAT</code>로 바꿉니다. D3D11은 이 필드를 읽지 않아 화면이 그대로이고, D3D12는 Debug Layer가 드로우마다 PSO와 RTV의 포맷 불일치를 보고해야 합니다. "D3D11이 감춰 주는 것"을 직접 보는 실험입니다.</p>
 <h3>E5. 바인딩 대조를 깨 보기 <span class="tag chk">예상</span></h3>
-<p><code>Renderer::CreateLayouts</code>에서 <code>Layout_Material</code>의 슬롯 하나(예: <code>Shaders/Material.hlsli</code>가 선언하는 t3 AO)를 잠깐 뺍니다. Debug 실행은 그 레지스터를 실제로 쓰는 셰이더와 패스마다(예: <code>[Main] BasicPS</code>, <code>[MainSkin] BasicPS</code>, G-buffer 패스는 <code>GBufferPS</code>) "선언되지 않음" 에러를 남기고 셰이더 로드에 실패해야 합니다. Release에서는 같은 에러가 찍히고 실행은 계속됩니다.</p>
+<p><code>Renderer::CreateLayouts</code>에서 <code>Layout_Material</code>의 슬롯 하나(예: <code>Shaders/Material.hlsli</code>가 선언하는 t3 AO)를 잠깐 뺍니다. Debug 빌드에서 실행하면 그 레지스터를 실제로 쓰는 셰이더와 패스마다(예: <code>[Main] BasicPS</code>, <code>[MainSkin] BasicPS</code>, <code>[GBuffer] GBufferPS</code>) "선언되지 않음" 에러를 남기고 셰이더 로드에 실패해야 합니다. Release에서는 같은 에러가 찍히고 실행은 계속됩니다.</p>
 <h3>E6. 정렬이 PSO 전환을 줄이는가 <span class="tag chk">예상</span></h3>
-<p>Stats 창에서 <code>draws</code>와 <code>PSO switches</code>를 봅니다. 불투명 재질이 모두 같은 설정이면 메인 패스의 전환은 거의 1입니다. 재질 하나를 양면(<code>doubleSided</code>)으로 바꾸면 메인·G-buffer 키의 <code>cullBack</code>과 그림자 키의 비트 9가 함께 달라지므로, <code>PSO cache</code>는 패스마다 하나씩 최대 세 개 늘고(그 경로가 이번 프레임에 쓰일 때) 각 패스의 전환도 하나씩 늘어야 합니다. 재질의 <code>alphaCutoff</code>를 0보다 크게 하면 메인·G-buffer 키는 그대로이고 그림자 키의 비트 10만 달라지므로 그림자 쪽만 하나 늘어야 합니다. 비가 있는 씬에서는 두 경우 모두 비 차폐 맵용 <code>noBias</code> 변형(비트 11)이 하나 더 생깁니다. 전환 수가 드로우 수에 가까우면 정렬이 동작하지 않는 것입니다.</p>
+<p>Stats 창에서 <code>draws</code>와 <code>PSO switches</code>를 봅니다. 불투명 재질이 모두 같은 설정이면 메인 패스의 전환은 거의 1입니다.</p>
+<ul>
+<li>재질 하나를 양면(<code>doubleSided</code>)으로 바꾸면 메인·G-buffer 키의 <code>cullBack</code>과 그림자 키의 비트 9가 함께 달라지므로, <code>PSO cache</code>는 패스마다 하나씩 최대 세 개 늘고(그 경로가 이번 프레임에 쓰일 때) 각 패스의 전환도 하나씩 늘어야 합니다.</li>
+<li>재질의 <code>alphaCutoff</code>를 0보다 크게 하면 메인·G-buffer 키는 그대로이고 그림자 키의 비트 10만 달라지므로, 그림자 쪽만 <code>PSO cache</code>가 하나 늘고 그림자 패스의 전환도 하나 늘어야 합니다.</li>
+<li>비가 있는 씬에서는 두 경우 모두 비 차폐 맵용 <code>noBias</code> 변형(비트 11)이 하나 더 생깁니다.</li>
+</ul>
+<p>전환 수가 드로우 수에 가까우면 정렬이 동작하지 않는 것입니다.</p>
 </section>
 
 <section id="pitfalls">
@@ -893,7 +925,7 @@ constexpr const char* ValidateBufferDesc(const BufferDesc&amp; desc)
 </table>
 <h3>12-1. 알려진 한계</h3>
 <ul>
-<li><b>조합 폭발.</b> PSO 수는 재질 옵션 × 정점 포맷 × 설정 × 패스의 곱입니다. 지금 상한은 약 195개(6-2)라 문제가 없지만, 키 비트가 하나 늘 때마다 메인 조합이 두 배가 됩니다. 대응은 관리입니다(캐시, 개수 통계, 필요하면 미리 생성).</li>
+<li><b>조합 폭발.</b> PSO 수는 재질 옵션 × 정점 포맷 × 설정 × 패스의 곱입니다. 지금 상한은 약 230개(6-2)라 문제가 없지만, 키 비트가 하나 늘 때마다 메인 조합이 두 배가 됩니다. 대응은 관리입니다(캐시, 개수 통계, 필요하면 미리 생성).</li>
 <li><b>디스크 캐시와 비동기 생성이 없음.</b> D3D12 PSO는 실행마다 처음부터 만들고(<code>ID3D12PipelineLibrary</code>나 cached blob을 쓰지 않음), 생성은 렌더 스레드에서 동기로 합니다.</li>
 <li><b>D3D11 상태 객체를 PSO끼리 공유하지 않음.</b> 하위 캐시는 PSO 수가 늘면 넣는다고 주석에만 있습니다.</li>
 <li><b>블렌드 팩터와 샘플 마스크가 없음.</b> 쓰는 단계가 오면 <code>CommandList</code>에 더합니다. 스텐실 연산·참조값은 2026-12-01 선택 외곽선에서 더했습니다(<a href="stencil-outline-study.html">선택 외곽선</a>).</li>
@@ -902,7 +934,14 @@ constexpr const char* ValidateBufferDesc(const BufferDesc&amp; desc)
 <li><b>핸들의 대소 비교는 쓰는 곳이 없음.</b> <code>&lt;=&gt;</code>가 만든 연산자이고, 정렬은 <code>pipeline.index</code>를 직접 비교합니다(<a href="../overview/rendering-analysis.html#d21">D21</a>).</li>
 </ul>
 <h3>12-2. 다음 단계</h3>
-<p><a href="../plan/rhi-roadmap-plan.html#overview">RHI 로드맵</a> 기준으로 RHI를 넓히는 일 가운데 끝난 것은 HDR 타깃, 컴퓨트 파이프라인과 UAV, GPU 파티클의 간접 그리기입니다(<a href="../plan/rhi-roadmap-plan.html#compute">3장</a>). 2026-12-01에는 <a href="../plan/rhi-features-plan.html">RHI 기능 계획</a>의 네 단계로 디버그 마커(<code>BeginEvent</code>·<code>EndEvent</code>), 스텐실 연산과 <code>SetStencilRef</code>, <code>DrawIndexedInstanced</code>(<a href="instancing-study.html">인스턴싱</a>), <code>DrawIndexedInstancedIndirect</code>와 버퍼 상태 <code>VertexBuffer</code>(<a href="gpu-culling-study.html">GPU 컬링</a>)를 더했습니다. 남은 것 중 RHI에 닿는 일은 다음과 같습니다.</p>
+<p><a href="../plan/rhi-roadmap-plan.html#overview">RHI 로드맵</a> 기준으로 RHI를 넓히는 일 가운데 끝난 것은 HDR 타깃, 컴퓨트 파이프라인과 UAV, GPU 파티클의 간접 그리기입니다(<a href="../plan/rhi-roadmap-plan.html#compute">3장</a>). 2026-12-01에는 <a href="../plan/rhi-features-plan.html">RHI 기능 계획</a>의 네 단계로 다음을 더했습니다.</p>
+<ul>
+<li>디버그 마커(<code>BeginEvent</code>·<code>EndEvent</code>)</li>
+<li>스텐실 연산과 <code>SetStencilRef</code></li>
+<li><code>DrawIndexedInstanced</code>(<a href="instancing-study.html">인스턴싱</a>)</li>
+<li><code>DrawIndexedInstancedIndirect</code>와 버퍼 상태 <code>VertexBuffer</code>(<a href="gpu-culling-study.html">GPU 컬링</a>)</li>
+</ul>
+<p>남은 것 중 RHI에 닿는 일은 다음과 같습니다.</p>
 <table>
 <tr><th>일</th><th>RHI에 더할 것</th><th>지금 코드</th></tr>
 <tr><td>엔진 안에서 IBL 생성 (<a href="../plan/rhi-roadmap-plan.html#ibl">로드맵 4장</a>)</td><td>큐브(2D 배열) UAV</td><td><code>CanBeUnorderedAccess</code>가 2D만 허용. 밉 단위 UAV(<code>ResourceBinding::mip</code>)는 이미 있음</td></tr>
@@ -931,7 +970,10 @@ constexpr const char* ValidateBufferDesc(const BufferDesc&amp; desc)
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/windows/win32/direct3dhlsl/specifying-compiler-targets">Specifying Compiler Targets</a> — 셰이더 모델과 프로파일, fxc와 dxc. 8-1</li>
 <li>NVIDIA, <a href="https://github.com/NVIDIA-RTX/NVRHI">NVRHI</a> — 가상 인터페이스 + 리소스 핸들로 D3D11·D3D12·Vulkan을 덮는 구조. 1-2</li>
 <li>floooh, <a href="https://floooh.github.io/2018/06/17/handles-vs-pointers.html">Handles are the better pointers</a> — sokol_gfx 저자의 핸들·세대 풀 설명. 2장</li>
-<li>우리 문서: <a href="../overview/rendering-analysis.html#c5">rendering-analysis 5장</a>(핸들·풀·Desc), <a href="../overview/rendering-analysis.html#c6">6장</a>(PSO, <a href="../overview/rendering-analysis.html#c6-12">6.12 함정</a>, <a href="../overview/rendering-analysis.html#c6-13">6.13 검증</a>), <a href="../overview/rendering-analysis.html#c9">9장</a>(두 백엔드), <a href="../overview/rendering-analysis.html#d21">D21</a>·<a href="../overview/rendering-analysis.html#d22">D22</a>, <a href="../plan/rhi-roadmap-plan.html#overview">RHI 로드맵</a>, <a href="../overview/glossary.html#graphics">용어집 그래픽스 묶음</a>(RHI, PSO), <a href="../study/binding-study.html">바인딩</a>, <a href="../study/gpu-sync-study.html">GPU 동기화</a>, <a href="../study/compute-uav-study.html">컴퓨트·UAV</a>, <a href="../study/frame-structure-study.html">프레임 구조</a></li>
+<li>우리 문서:<br>
+<a href="../overview/rendering-analysis.html#c5">rendering-analysis 5장</a>(핸들·풀·Desc), <a href="../overview/rendering-analysis.html#c6">6장</a>(PSO, <a href="../overview/rendering-analysis.html#c6-12">6.12 함정</a>, <a href="../overview/rendering-analysis.html#c6-13">6.13 검증</a>), <a href="../overview/rendering-analysis.html#c9">9장</a>(두 백엔드), <a href="../overview/rendering-analysis.html#d21">D21</a>·<a href="../overview/rendering-analysis.html#d22">D22</a><br>
+<a href="../plan/rhi-roadmap-plan.html#overview">RHI 로드맵</a>, <a href="../overview/glossary.html#graphics">용어집 그래픽스 묶음</a>(RHI, PSO)<br>
+<a href="../study/binding-study.html">바인딩</a>, <a href="../study/gpu-sync-study.html">GPU 동기화</a>, <a href="../study/compute-uav-study.html">컴퓨트·UAV</a>, <a href="../study/frame-structure-study.html">프레임 구조</a></li>
 </ul>
 </section>
 </main>

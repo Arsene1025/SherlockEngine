@@ -3,6 +3,9 @@
 // 조명 계산은 디퍼드 라이팅 PS(DeferredLightingPixelShader.hlsl)와 같은 함수를 씀.
 #include "MaterialSurface.hlsli"
 #include "Velocity.hlsli"
+#ifdef SHERLOCK_HAIR
+#include "Hair.hlsli"   // 머리카락 변형 (BasicHairPixelShader.hlsl)
+#endif
 
 // SV_Target1 = 속도 (포워드 패스의 RT 1). 반투명 PSO 는 RT 1 의 쓰기 마스크가 0 이라 속도 출력이 버려짐 (GetPipelineFor) —
 // 반투명은 속도를 쓰지 않음 (뒤 표면의 속도가 남음).
@@ -17,6 +20,7 @@ float4 ShadeForward(VSOutput input, bool isFrontFace);
 ForwardOutput PS_Main(VSOutput input, bool isFrontFace : SV_IsFrontFace)
 {
     ForwardOutput o;
+    input.uv = MaterialParallaxUV(input, isFrontFace);   // 패럴랙스: 이 재질의 모든 텍스처 표본이 민 UV 를 씀 (끄면 그대로)
     o.color = ShadeForward(input, isFrontFace);
     o.velocity = VelocityUV(input.currClip, input.prevClip);
     return o;
@@ -31,7 +35,11 @@ float4 ShadeForward(VSOutput input, bool isFrontFace)
     // 알파 컷아웃 (glTF MASK). 나뭇잎·격자처럼 알파로 구멍을 낸 재질에 씀.
     if (alphaCutoff > 0.0f)
     {
+#ifdef SHERLOCK_HAIR
+        clip(surface.a - HairAlphaThreshold(input.position.xy));   // 머리카락: TAA 가 켜진 뷰는 디더 문턱값 (Hair.hlsli)
+#else
         clip(surface.a - alphaCutoff);
+#endif
     }
 #ifdef LOD_FADE
     LodFadeClip(input.position, input.lodFade);   // 메시 LOD 크로스페이드 (BasicLodFadePixelShader)
@@ -65,6 +73,14 @@ float4 ShadeForward(VSOutput input, bool isFrontFace)
         {
             result = float4(frac(input.uv), 0.0f, 1.0f);
         }
+        else if (debugView == 19)
+        {
+            result = float4(CharacterDebugColor(MaterialCharacterData(input.uv)), 1.0f);
+        }
+        else if (debugView == 20)
+        {
+            result = float4(0.0f, 0.0f, 0.0f, 1.0f);   // 블러 전 SSS 조도 — 포워드 표면은 SSS 를 받지 않음 (디퍼드 피부만)
+        }
         else if (SurfaceDebugColor(debugView, s, input.worldPosition, debugColor))
         {
             result = float4(debugColor, 1.0f);
@@ -77,8 +93,15 @@ float4 ShadeForward(VSOutput input, bool isFrontFace)
         {
             // 환경광 (+ 클리어코트) + 발광, 그 위에 조명을 하나씩 더함 (클러스터드면 이 픽셀 클러스터의 지역광만).
             // 포워드에는 SSAO 를 쓰지 않음 — SSAO 는 G-buffer 노멀이 필요하고, 디퍼드 경로의 포워드 물체는 SSAO 뒤에 그려짐.
+#ifdef SHERLOCK_HAIR
+            // 머리카락: 두 갈래 Kajiya-Kay + 감싸는 확산 + 투과, 환경광은 거칠기를 올린 표면으로 (Hair.hlsli)
+            const HairData hair = EvaluateHair(input, s);
+            const float3 environment = ShadeEnvironment(HairEnvironmentSurface(s), viewDirection, s.ao);
+            const float3 finalColor = ShadeHairLights(s, hair, input.worldPosition, viewDirection, input.position.xy, viewZ, environment + s.emission);
+#else
             const float3 environment = ShadeEnvironment(s, viewDirection, s.ao);
             const float3 finalColor = ShadeLights(s, input.worldPosition, viewDirection, input.position.xy, viewZ, environment + s.emission);
+#endif
 
             // HDR: 선형 HDR 값을 그대로 FP16 타깃에 씀 (1 을 넘어도 잘리지 않음). 노출·ACES 는 TonemapPixelShader 가 함.
             // 블렌딩 패스 재질은 rgb 에 알파를 미리 곱해 내보냄 (블렌드: One, InvSrcAlpha). 투과로 비치는 몫은 시선 방향의 프레넬

@@ -79,6 +79,8 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	flag(L"lod-fade", settings.lodFade);                       // 메시 LOD 크로스페이드 (2단계, 0 = farDistance 에서 바로 바꿈)
 	flag(L"draw-list-cache", settings.drawListCache);          // 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html, 0 = 매 프레임 전부 다시 만듦)
 	flag(L"trails", settings.trails);                          // 검 궤적 (docs/plan/sword-trail-plan.html, 0 = 기록·그리기 안 함)
+	flag(L"sss", settings.sss);                                // 피부 SSS (docs/plan/character-materials-plan.html, 0 = 피부도 일반 계산)
+	flag(L"hair-dither", settings.hairDither);                 // 머리카락 디더 알파 (docs/plan/character-materials-plan.html, 0 = 알파 컷아웃)
 	flag(L"lightning", settings.lightning);                    // 낙뢰 (docs/plan/lightning-plan.html, 0 = 시간·그리기·번쩍임 안 함)
 	flag(L"lightning-flash", settings.lightningFlash);         // 낙뢰 조명 번쩍임 (2단계, 0 = 띠만)
 	flag(L"lightning-pre-taa", settings.lightningPreTaa);      // 측정용: 번개 띠를 TAA 앞에 그림 (TAA 가 지우는 정도 비교)
@@ -87,6 +89,16 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	if (!ssao.empty())
 	{
 		settings.ssaoOverride = ssao != L"0" ? 1 : 0;
+	}
+	const std::wstring sssWidth = GetCommandLineOption(L"sss-width");   // 피부 SSS 폭 배율 (1 = 커널 mm 를 월드 mm 그대로)
+	if (!sssWidth.empty())
+	{
+		settings.sssWidth = static_cast<float>(_wtof(sssWidth.c_str()));
+	}
+	const std::wstring sssSamples = GetCommandLineOption(L"sss-samples");   // 피부 SSS 표본 수 (방향마다, 5~25 홀수)
+	if (!sssSamples.empty())
+	{
+		settings.sssSamples = _wtoi(sssSamples.c_str());
 	}
 	const std::wstring motionBlur = GetCommandLineOption(L"motion-blur");   // 모션 블러 — 씬 값 덮어쓰기
 	if (!motionBlur.empty())

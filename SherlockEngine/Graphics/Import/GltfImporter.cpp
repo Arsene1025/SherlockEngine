@@ -3,6 +3,7 @@
 #include "Graphics/Import/ImportCommon.h"
 #include "Graphics/TextureImporter.h"
 #include "Core/Log.h"
+#include "Core/Paths.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -780,11 +781,12 @@ namespace
 		return name;
 	}
 
-	Material ConvertMaterial(const std::string& modelName, const json& root, const json* source, size_t index);
+	Material ConvertMaterial(const std::string& modelName, const json& root, const json* source, size_t index, const std::wstring& directory);
 
 	//materials[]를 Material로 변환
 	//맨 끝에 기본 재질을 하나 더 추가함(primitive에 material이 없을 때 쓰려고)
-	bool LoadMaterials(const json& root, const std::string& modelName, std::vector<Material>& outMaterials, std::string& error)
+	//directory = glTF 파일이 있는 폴더 (extras.sherlock 의 uri 텍스처를 찾을 때 씀)
+	bool LoadMaterials(const json& root, const std::string& modelName, const std::wstring& directory, std::vector<Material>& outMaterials, std::string& error)
 	{
 		outMaterials.clear();
 
@@ -804,10 +806,10 @@ namespace
 		outMaterials.reserve(count + 1);
 		for (size_t i = 0; i < count; ++i)
 		{
-			outMaterials.push_back(ConvertMaterial(modelName, root, &(*materials)[i], i));
+			outMaterials.push_back(ConvertMaterial(modelName, root, &(*materials)[i], i, directory));
 		}
 		//source가 nullptr이면 기본 재질
-		outMaterials.push_back(ConvertMaterial(modelName, root, nullptr, count));
+		outMaterials.push_back(ConvertMaterial(modelName, root, nullptr, count, directory));
 		return true;
 	}
 
@@ -886,8 +888,104 @@ namespace
 		return SamplerPreset::AnisotropicWrap;
 	}
 
+	//extras.sherlock 의 텍스처 칸 하나 → 엔진 텍스처 이름. 두 형식을 받음 (docs/plan/character-materials-plan.html 4.3):
+	//  { "index": N }  표준 슬롯과 같이 textures[N] → images → ImageName (모델 이미지로 이미 읽혀 있음)
+	//  { "uri": "textures/x.png" }  glTF 파일 기준 상대 경로 → "asset:" + Assets 기준 경로 (텍스처 캐시가 파일에서 읽음)
+	//없거나 못 찾으면 빈 문자열 (경고는 호출 쪽)
+	std::string SherlockTextureName(const std::string& modelName, const json& root, const json* info, const std::wstring& directory)
+	{
+		if (info == nullptr) return "";
+		if (info->contains("index")) return TextureName(modelName, root, info);
+		const auto uri = info->find("uri");
+		if (uri == info->end() || !uri->is_string() || uri->get<std::string>().empty()) return "";
+		std::wstring wide = ModelImport::ToWide(uri->get<std::string>());
+		for (wchar_t& c : wide)
+		{
+			if (c == L'/')
+			{
+				c = L'\\';
+			}
+		}
+		const std::wstring relative = Paths::ToAssetRelative(directory + wide);
+		if (relative.empty())
+		{
+			Log::Warn("glTF extras.sherlock: Assets 밖의 텍스처는 쓸 수 없음 (%s)", uri->get<std::string>().c_str());
+			return "";
+		}
+		return "asset:" + ModelImport::ToUtf8(relative);
+	}
+
+	//재질 extras.sherlock (엔진 전용 값: 셰이딩 모델·디테일 노멀·패럴랙스·SSS·머리카락). glTF 표준에 자리가 없는 값을 재질 extras 아래
+	//"sherlock" 이름으로 받음 — 다른 도구가 만든 extras 와 섞이지 않게. 모르는 키는 재질마다 경고 한 번 뒤 무시.
+	void ReadSherlockExtras(const std::string& modelName, const json& root, const json& source, const std::wstring& directory, Material& material)
+	{
+		const json* extras = JsonObject(source, "extras");
+		const json* sherlock = extras != nullptr ? JsonObject(*extras, "sherlock") : nullptr;
+		if (sherlock == nullptr) return;
+		std::string unknown;
+		for (auto it = sherlock->begin(); it != sherlock->end(); ++it)
+		{
+			const std::string& key = it.key();
+			if (key != "shadingModel" && key != "subsurface" && key != "detailNormal" && key != "parallax" && key != "hair")
+			{
+				unknown += unknown.empty() ? key : ", " + key;
+			}
+		}
+		if (!unknown.empty())
+		{
+			Log::Warn("glTF extras.sherlock: 모르는 키 무시 (%s: %s)", material.name.c_str(), unknown.c_str());
+		}
+		const auto model = sherlock->find("shadingModel");
+		if (model != sherlock->end() && model->is_string() && !ParseShadingModel(model->get<std::string>(), material.shadingModel))
+		{
+			Log::Warn("glTF extras.sherlock: 모르는 셰이딩 모델 '%s' (%s) — default", model->get<std::string>().c_str(), material.name.c_str());
+		}
+		const auto texture = [&](const json& obj, const char* key)
+		{
+			const json* info = JsonObject(obj, key);
+			const std::string name = SherlockTextureName(modelName, root, info, directory);
+			if (info != nullptr && name.empty())
+			{
+				Log::Warn("glTF extras.sherlock: 텍스처를 찾지 못함 (%s.%s)", material.name.c_str(), key);
+			}
+			return name;
+		};
+		if (const json* subsurface = JsonObject(*sherlock, "subsurface"))
+		{
+			material.subsurfaceTexture = texture(*subsurface, "texture");
+			material.subsurfaceStrength = JsonFloat(*subsurface, "strength", material.subsurfaceStrength);
+		}
+		if (const json* detail = JsonObject(*sherlock, "detailNormal"))
+		{
+			material.detailNormalTexture = texture(*detail, "texture");
+			material.detailMaskTexture = texture(*detail, "maskTexture");
+			material.detailNormalStrength = JsonFloat(*detail, "strength", 1.0f);
+			material.detailUvScale = JsonFloat(*detail, "uvScale", material.detailUvScale);
+		}
+		if (const json* parallax = JsonObject(*sherlock, "parallax"))
+		{
+			material.heightTexture = texture(*parallax, "texture");
+			material.parallaxScale = JsonFloat(*parallax, "scale", material.parallaxScale);
+			material.parallaxRefPlane = JsonFloat(*parallax, "refPlane", material.parallaxRefPlane);
+		}
+		if (const json* hair = JsonObject(*sherlock, "hair"))
+		{
+			material.hairDirectionTexture = texture(*hair, "directionTexture");
+			//투과 세기 텍스처는 SSS 마스크와 같은 칸 (한 재질은 셰이딩 모델이 하나)
+			const std::string translucency = texture(*hair, "translucencyTexture");
+			if (!translucency.empty())
+			{
+				material.subsurfaceTexture = translucency;
+			}
+			float shift[2] = { material.hairShift.x, material.hairShift.y };
+			JsonFloats(*hair, "shift", shift, 2);
+			material.hairShift = XMFLOAT2(shift[0], shift[1]);
+			material.hairTransmission = JsonFloat(*hair, "transmission", material.hairTransmission);
+		}
+	}
+
 	//glTF material 하나를 Material로 변환. source가 nullptr이면 기본 재질
-	Material ConvertMaterial(const std::string& modelName, const json& root, const json* source, size_t index)
+	Material ConvertMaterial(const std::string& modelName, const json& root, const json* source, size_t index, const std::wstring& directory)
 	{
 		Material material;
 		material.name = std::format("{}/material{}", modelName, index);
@@ -1032,6 +1130,7 @@ namespace
 				material.alphaBlend = true;
 			}
 		}
+		ReadSherlockExtras(modelName, root, *source, directory, material);
 		return material;
 	}
 
@@ -2072,7 +2171,7 @@ bool ModelLoader::LoadGltf(const std::wstring& path, const Options& options, Mod
 	}
 
 	//재질 변환
-	if (!LoadMaterials(root, out.name, out.materials, error))
+	if (!LoadMaterials(root, out.name, directory, out.materials, error))
 	{
 		Log::Error("glTF 재질 변환 실패 (%s): %s", error.c_str(), ModelImport::ToUtf8(path).c_str());
 		return false;

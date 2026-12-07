@@ -64,7 +64,7 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	{ L"ParticleVertexShader.hlsl", "VS_Particle", ShaderStage::Vertex, "ParticleVS" },                             // 파티클 빌보드 (t21 + t22 생존 목록 또는 알파 이미터의 정렬된 번호, SV_InstanceID)
 	{ L"ParticlePixelShader.hlsl", "PS_Particle", ShaderStage::Pixel, "ParticlePS" },
 	// 디퍼드·SSAO (docs/plan/deferred-clustered-ssao-record.html)
-	{ L"GBufferPixelShader.hlsl", "PS_GBuffer", ShaderStage::Pixel, "GBufferPS" },                           // 재질 → MRT 6장 (발광 hdr + G-buffer 넷 + 속도. VS 는 BasicVS/BasicSkinVS)
+	{ L"GBufferPixelShader.hlsl", "PS_GBuffer", ShaderStage::Pixel, "GBufferPS" },                           // 재질 → MRT 7장 (발광 hdr + G-buffer 넷 + 속도 + GB4 셰이딩 모델. VS 는 BasicVS/BasicSkinVS)
 	{ L"DeferredLightingPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightPS" },   // 풀스크린: G-buffer → 조명 (가산)
 	{ L"SsaoPixelShader.hlsl", "PS_Ssao", ShaderStage::Pixel, "SsaoPS" },                                    // 풀스크린: 깊이·노멀 → 가림 (R8)
 	{ L"SsaoBlurPixelShader.hlsl", "PS_SsaoBlur", ShaderStage::Pixel, "SsaoBlurPS" },                        // 4×4 깊이 가중 블러
@@ -115,6 +115,11 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	// 낙뢰 (docs/plan/lightning-plan.html, Shaders/Lightning.hlsli). 정점 버퍼 없이 SV_VertexID 로 점 배열(t21)을 읽어 카메라를 향하는 띠를 만듦
 	{ L"LightningVertexShader.hlsl", "VS_Lightning", ShaderStage::Vertex, "LightningVS" },
 	{ L"LightningPixelShader.hlsl", "PS_Lightning", ShaderStage::Pixel, "LightningPS" },
+	// 캐릭터 재질 (docs/plan/character-materials-plan.html): 머리카락 PS = BasicPS 에 SHERLOCK_HAIR (Shaders/Hair.hlsli)
+	{ L"BasicHairPixelShader.hlsl", "PS_Main", ShaderStage::Pixel, "HairPS" },
+	// 피부 SSS: 라이팅 변형 (출력 둘) + 분리형 블러
+	{ L"DeferredLightingSssPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightSssPS" },
+	{ L"SssBlurPixelShader.hlsl", "PS_SssBlur", ShaderStage::Pixel, "SssBlurPS" },
 };
 
 struct Renderer::PassInfo
@@ -166,6 +171,13 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
 	{ "Trail", Shader_TrailVS, Shader_TrailPS, { Layout_Frame, Layout_Trail, Layout_ParticleDepth }, 3 },
 	// 낙뢰: 셋 1 은 궤적과 같은 모양 (b8 + t21) 이라 Layout_Trail 을 그대로 씀. 셋 2 = 이 뷰의 깊이 (t23, PS 가 직접 비교)
 	{ "Lightning", Shader_LightningVS, Shader_LightningPS, { Layout_Frame, Layout_Trail, Layout_ParticleDepth }, 3 },
+	// 머리카락: 메인과 같은 셋·상태 (포워드). 인스턴싱·LOD 페이드·바다 변형은 없음 — 머리카락 재질은 인스턴스 배치에 들지 않음
+	{ "MainHair", Shader_BasicVS, Shader_HairPS, { Layout_Frame, Layout_Object, Layout_Material }, 3 },
+	{ "MainHairSkin", Shader_BasicSkinVS, Shader_HairPS, { Layout_Frame, Layout_Object, Layout_Material }, 3 },
+	// 피부 SSS: 라이팅 변형은 원래 라이팅과 같은 셋, 블러는 SSS 셋 하나
+	{ "DeferredLightSss", Shader_ScreenVS, Shader_DeferredLightSssPS, { Layout_Frame, Layout_GBuffer }, 2 },
+	{ "SssBlurH", Shader_ScreenVS, Shader_SssBlurPS, { Layout_Sss }, 1 },
+	{ "SssBlurV", Shader_ScreenVS, Shader_SssBlurPS, { Layout_Sss }, 1 },
 };
 
 struct Renderer::ComputePassInfo
@@ -232,6 +244,7 @@ namespace
 		{ "ParticleSortView", sizeof(ParticleSortViewConstants) },
 		{ "ParticleSortStep", sizeof(ParticleSortStepConstants) },
 		{ "SsaoParams", sizeof(SsaoConstants) },
+		{ "SssParams", sizeof(SssConstants) },
 		{ "PrevSkin", sizeof(PrevSkinConstants) },
 		{ "ClusterBin", sizeof(ClusterBinConstants) },
 		{ "Ocean", sizeof(OceanConstants) },
@@ -310,6 +323,7 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_shadowPassCB = makeCB(sizeof(ShadowPassConstants), "CB_ShadowPass");   // b5
 	m_shadowsCB = makeCB(sizeof(ShadowConstants), "CB_Shadows");             // b6
 	m_ssaoCB = makeCB(sizeof(SsaoConstants), "CB_Ssao");                     // b12 (SSAO 셋)
+	m_sssCB = makeCB(sizeof(SssConstants), "CB_Sss");                        // b4 (피부 SSS 셋, 패스마다)
 	m_uiCB = makeCB(sizeof(UIConstants), "CB_UI");                           // b4 (게임 UI 셋. 캔버스 행렬, 프레임에 한 번)
 	// 클러스터 (3b): 상자마다 (시작, 개수) 와 조명 번호 목록. 둘 다 프레임 셋(t30, t31)에 꽂히고 뷰마다 다시 올림 (Dynamic).
 	// 번호 목록은 모자라면 EnsureClusterCapacity 가 두 배로 다시 만듦.
@@ -317,7 +331,7 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_clusterIndexCapacity = kInitialClusterLightRefs;
 	m_clusterIndexBuffer = m_device->CreateBuffer(BufferDesc{ .size = m_clusterIndexCapacity * static_cast<uint32_t>(sizeof(uint32_t)), .usage = BufferUsage::Dynamic, .bindFlags = BufferBind_ShaderResource, .stride = sizeof(uint32_t), .debugName = "SB_ClusterLights" });
 	if (!m_perFrameCB.IsValid() || !m_perObjectCB.IsValid() || !m_skinCB.IsValid() || !m_prevSkinCB.IsValid() || !m_oceanCB.IsValid() || !m_debugLineVB.IsValid() || !m_lightCB.IsValid() || !m_lightBuffer.IsValid() || !m_postParamsCB.IsValid() ||
-		!m_shadowPassCB.IsValid() || !m_shadowsCB.IsValid() || !m_blurWeights.IsValid() || !m_ssaoCB.IsValid() || !m_clusterGridBuffer.IsValid() || !m_clusterIndexBuffer.IsValid() || !m_uiCB.IsValid() || !m_rainCB.IsValid() || !m_outlineCB.IsValid() || !m_instanceBuffer.IsValid() || !m_instanceStream.IsValid())
+		!m_shadowPassCB.IsValid() || !m_shadowsCB.IsValid() || !m_blurWeights.IsValid() || !m_ssaoCB.IsValid() || !m_sssCB.IsValid() || !m_clusterGridBuffer.IsValid() || !m_clusterIndexBuffer.IsValid() || !m_uiCB.IsValid() || !m_rainCB.IsValid() || !m_outlineCB.IsValid() || !m_instanceBuffer.IsValid() || !m_instanceStream.IsValid())
 	{
 		Log::Error("Renderer::Initialize : 상수버퍼 생성 실패.");
 		return false;
@@ -433,7 +447,8 @@ bool Renderer::CreateLayouts()
 	objectLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kCBSlotOcean);   // b9 바다 파도. 바다 VS·PS 만 읽음 (CS 충돌 셋의 b9 와는 한 패스에 같이 묶이지 않음)
 	objectLayout.Add(BindingType::BufferResource, ShaderStageMask_Vertex, kSRVSlotInstances);                     // t21 인스턴스 행렬. 인스턴스 VS 변형만 읽음 (3단계)
 
-	// 재질 셋: 상수(b3, uvScale 때문에 VS도), 알베도 t0, 노멀 t1, 금속성/거칠기 t2, AO t3, 발광 t4, 반사 세기 t5, 반사 색 t6, 클리어코트 t16~t18, 투과 t19, 디졸브 노이즈 t20, 샘플러 s0.
+	// 재질 셋: 상수(b3, uvScale 때문에 VS도), 알베도 t0, 노멀 t1, 금속성/거칠기 t2, AO t3, 발광 t4, 반사 세기 t5, 반사 색 t6, 클리어코트 t16~t18, 투과 t19, 디졸브 노이즈 t20,
+	// 캐릭터 재질 t33~t37 (디테일 노멀·마스크, 높이, 가닥 방향, SSS·투과 세기), 샘플러 s0. 슬롯 19 개 (상한 kMaxBindingSlots 24).
 	BindingLayoutDesc& materialLayout = m_layoutDescs[Layout_Material];
 	materialLayout = BindingLayoutDesc{};
 	materialLayout.debugName = "Layout_Material";
@@ -450,6 +465,11 @@ bool Renderer::CreateLayouts()
 	materialLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotClearcoatNormal);
 	materialLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotTransmission);
 	materialLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotDissolveNoise);   // t20 디졸브 노이즈
+	materialLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotDetailNormal);    // t33 디테일 노멀
+	materialLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotDetailMask);      // t34 디테일 마스크
+	materialLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotHeight);          // t35 패럴랙스 높이
+	materialLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotHairDirection);   // t36 가닥 방향
+	materialLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotSubsurface);      // t37 SSS·투과 세기
 	materialLayout.Add(BindingType::Sampler, ShaderStageMask_Pixel, kSamplerSlotMaterial);
 
 	// 후처리 셋: b0 (PerFrame: 노출·톤매핑·디버그 뷰), b4 (PostParams: 패스 파라미터), t13 (입력 텍스처), s6
@@ -555,6 +575,7 @@ bool Renderer::CreateLayouts()
 	gbufferLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer2);     // t27
 	gbufferLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer3);     // t28
 	gbufferLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotSsao);         // t29
+	gbufferLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer4);     // t32 셰이딩 모델 (캐릭터 재질)
 
 	// SSAO 셋 (SSAO·블러 패스의 셋 0, 뷰마다 두 벌): b0 (proj·invViewProj·화면 크기), b12 (반경·커널), t23 깊이, t26 노멀,
 	// t29 입력 AO (블러 셋만 의미 있음 — SSAO 셋은 흰색을 꽂음).
@@ -566,6 +587,17 @@ bool Renderer::CreateLayouts()
 	ssaoLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotSceneDepth);   // t23
 	ssaoLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer1);     // t26
 	ssaoLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotSsao);         // t29
+
+	// 피부 SSS 블러 셋 (뷰마다 가로·세로): b0 (투영·화면 크기), b4 커널, t13 입력, t23 깊이, t25 알베도, t32 GB4. 샘플러 없음 (전부 Load).
+	BindingLayoutDesc& sssLayout = m_layoutDescs[Layout_Sss];
+	sssLayout = BindingLayoutDesc{};
+	sssLayout.debugName = "Layout_Sss";
+	sssLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Pixel, kCBSlotPerFrame);      // b0
+	sssLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Pixel, kCBSlotSss);           // b4
+	sssLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotSceneHdr);     // t13 입력
+	sssLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotSceneDepth);   // t23
+	sssLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer0);     // t25
+	sssLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer4);     // t32
 
 	// 시간 셋 (속도 디버그·모션 블러·TAA 의 셋 0, 뷰마다): b0 (지터 없는 행렬·화면 크기), b4 (패스 파라미터), t13 입력 (hdr),
 	// t23 깊이, t7 속도, t24 히스토리 (TAA 만 의미 있음 — 다른 셋은 흰 텍스처), s6 선형 Clamp.
@@ -789,6 +821,13 @@ void Renderer::BuildPassDescs()
 		.alphaOp = BlendOp::Add,
 	};
 
+	// 피부 SSS: 라이팅 변형은 RT 0 (hdr) 를 원래 라이팅과 같은 가산, RT 1 (sssDiffuse) 은 덮어쓰기 — RT 별 블렌드.
+	// 세로 블러도 hdr 에 같은 가산 (알파는 기존 값 유지). 가로 블러는 덮어쓰기 (기본값).
+	m_passDesc[Pass_DeferredLightSss].blend.independentBlend = true;
+	m_passDesc[Pass_DeferredLightSss].blend.rt[0] = m_passDesc[Pass_DeferredLight].blend.rt[0];
+	m_passDesc[Pass_DeferredLightSss].blend.rt[1] = RenderTargetBlendDesc{};
+	m_passDesc[Pass_SssBlurV].blend.rt[0] = m_passDesc[Pass_DeferredLight].blend.rt[0];
+
 	// 가산 버전은 블룸 합성용: 출력 = 셰이더 출력 + 기존 값 (알파는 기존 값 유지).
 	m_postAddDesc = m_passDesc[Pass_Post];
 	m_postAddDesc.blend.rt[0] = RenderTargetBlendDesc{
@@ -846,6 +885,10 @@ void Renderer::BuildPassDescs()
 	InvalidateDrawListCache();   // 캐시의 DrawItem 이 옛 PSO 핸들을 들고 있음
 	m_deferredLightPipeline = PipelineHandle{};
 	for (PipelineHandle& handle : m_ssaoPipelines)
+	{
+		handle = PipelineHandle{};
+	}
+	for (PipelineHandle& handle : m_sssPipelines)
 	{
 		handle = PipelineHandle{};
 	}
@@ -1408,7 +1451,7 @@ void Renderer::Shutdown()
 		layout = BindingLayoutHandle{};
 	}
 	for (BufferHandle* buffer : { &m_perFrameCB, &m_perObjectCB, &m_skinCB, &m_prevSkinCB, &m_oceanCB, &m_rainCB, &m_outlineCB, &m_instanceBuffer, &m_instanceStream, &m_debugLineVB, &m_lightCB, &m_lightBuffer, &m_postParamsCB, &m_shadowPassCB, &m_shadowsCB, &m_blurWeights,
-								  &m_ssaoCB, &m_clusterGridBuffer, &m_clusterIndexBuffer })
+								  &m_ssaoCB, &m_sssCB, &m_clusterGridBuffer, &m_clusterIndexBuffer })
 	{
 		m_device->DestroyBuffer(*buffer);
 		*buffer = BufferHandle{};
@@ -1976,6 +2019,7 @@ void Renderer::RebuildDrawList(const Scene& scene)
 	m_drawList.clear();
 	m_farItems.clear();
 	m_objects.clear();
+	m_drawListHasSkin = false;   // fillItem 이 디퍼드 피부 항목을 만나면 켬 (SSS 패스를 돌릴지 — docs/plan/character-materials-plan.html 4.10)
 
 	// 메시 LOD (docs/plan/foliage-billboard-lod-plan.html): 씬의 연결(메시 종류 수만큼)을 가까운 메시의 GpuMesh 에 적어 둠. 아래 오브젝트
 	// 루프는 이미 구한 GpuMesh 의 lodStamp 하나만 비교함. 스키닝 메시는 잇지 않음 (팔레트·경계가 오브젝트마다라 단순한 메시 교체가 아님).
@@ -2126,12 +2170,14 @@ void Renderer::RebuildDrawList(const Scene& scene)
 				item.gbufferPipeline = GetGBufferPipelineFor(*material, source->GetVertexFormat(), mirrored, ocean);
 				item.deferred = item.gbufferPipeline.IsValid();
 			}
+			m_drawListHasSkin = m_drawListHasSkin || (item.deferred && material->shadingModel == ShadingModel::Skin);
 			item.material = material;
 			item.object = objectIndex;
 			// 인스턴싱 (3단계): 배치에 넣을 수 있는 항목. 블렌딩(먼 것부터 하나씩), 스키닝(팔레트가 오브젝트마다), 바다(파도 VS)는 빼고,
 			// 강조·디졸브가 걸린 오브젝트도 뺌 — 배치는 PS 가 읽는 b1 강조 칸을 첫 오브젝트 값 하나로 그리므로 모두 0 이어야 함.
 			item.mirrored = mirrored;
-			item.instanceable = !item.blended && !data.skinned && !ocean && highlight == nullptr && dissolve == nullptr;
+			// 머리카락 재질도 뺌 — 인스턴스 PSO 는 머리카락 PS 가 없음 (docs/plan/character-materials-plan.html 4.8).
+			item.instanceable = !item.blended && !data.skinned && !ocean && highlight == nullptr && dissolve == nullptr && material->shadingModel != ShadingModel::Hair;
 			return true;
 		};
 		const auto materialFor = [&](const Submesh& submesh)
@@ -3051,7 +3097,9 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	perFrame.clusterParams = XMFLOAT4(m_settings.clustered ? 1.0f : 0.0f, camera.IsUsePerspectiveProjection() ? 1.0f : 0.0f, camera.GetNearZ(), camera.GetFarZ());
 	perFrame.clusterDepth = ClusterDepthParams(camera);
 	// SSAO: 이 뷰에 결과가 있으면 라이팅이 t29 를 읽음. 합치는 방식은 씬 설정.
-	perFrame.aoParams = XMFLOAT4(ssaoReady ? 1.0f : 0.0f, m_ssaoSettings.multiply ? 1.0f : 0.0f, 0.0f, 0.0f);
+	// z = 머리카락 디더 알파: TAA 를 돌리는 뷰에서만 (TAA 가 없으면 잡음이 그대로 보여 알파 컷아웃으로 돌아감, Hair.hlsli).
+	const bool hairDither = m_settings.hairDither && TaaActive() && target.temporalSet.IsValid();
+	perFrame.aoParams = XMFLOAT4(ssaoReady ? 1.0f : 0.0f, m_ssaoSettings.multiply ? 1.0f : 0.0f, hairDither ? 1.0f : 0.0f, 0.0f);
 	// 비 (PrepareRain 이 이번 프레임에 정함. 비가 없으면 0 — 젖음·디버그 뷰 18 이 아무것도 하지 않음). 두 뷰가 같은 값.
 	perFrame.rainParams = m_frameRain.rainParams;
 	perFrame.rainMapXZ = m_frameRain.rainMapXZ;
@@ -3191,7 +3239,7 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 		? static_cast<SamplerPreset>(m_settings.samplerOverride)
 		: material.sampler;
 	const SamplerHandle sampler = GetSampler(preset);
-	const bool unchanged = gpuMaterial->set.IsValid() && gpuMaterial->textureGeneration == m_textures.GetGeneration() && gpuMaterial->sampler == sampler && gpuMaterial->albedoSrgb == material.albedoSrgb && gpuMaterial->albedoName == material.albedoTexture && gpuMaterial->normalName == material.normalTexture && gpuMaterial->metallicRoughnessName == material.metallicRoughnessTexture && gpuMaterial->occlusionName == material.occlusionTexture && gpuMaterial->emissiveName == material.emissiveTexture && gpuMaterial->specularName == material.specularTexture && gpuMaterial->specularColorName == material.specularColorTexture && gpuMaterial->clearcoatName == material.clearcoatTexture && gpuMaterial->clearcoatRoughnessName == material.clearcoatRoughnessTexture && gpuMaterial->clearcoatNormalName == material.clearcoatNormalTexture && gpuMaterial->transmissionName == material.transmissionTexture && gpuMaterial->dissolveNoiseName == material.dissolveNoiseTexture;
+	const bool unchanged = gpuMaterial->set.IsValid() && gpuMaterial->textureGeneration == m_textures.GetGeneration() && gpuMaterial->sampler == sampler && gpuMaterial->albedoSrgb == material.albedoSrgb && gpuMaterial->albedoName == material.albedoTexture && gpuMaterial->normalName == material.normalTexture && gpuMaterial->metallicRoughnessName == material.metallicRoughnessTexture && gpuMaterial->occlusionName == material.occlusionTexture && gpuMaterial->emissiveName == material.emissiveTexture && gpuMaterial->specularName == material.specularTexture && gpuMaterial->specularColorName == material.specularColorTexture && gpuMaterial->clearcoatName == material.clearcoatTexture && gpuMaterial->clearcoatRoughnessName == material.clearcoatRoughnessTexture && gpuMaterial->clearcoatNormalName == material.clearcoatNormalTexture && gpuMaterial->transmissionName == material.transmissionTexture && gpuMaterial->dissolveNoiseName == material.dissolveNoiseTexture && gpuMaterial->detailNormalName == material.detailNormalTexture && gpuMaterial->detailMaskName == material.detailMaskTexture && gpuMaterial->heightName == material.heightTexture && gpuMaterial->hairDirectionName == material.hairDirectionTexture && gpuMaterial->subsurfaceName == material.subsurfaceTexture;
 	if (!unchanged)
 	{
 		const TextureHandle albedo = m_textures.Load2D(material.albedoTexture, material.albedoSrgb, scene);
@@ -3210,14 +3258,21 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 		const TextureHandle clearcoatNormal = material.clearcoatNormalTexture.empty() ? m_textures.GetFlatNormal() : m_textures.Load2D(material.clearcoatNormalTexture, false, scene);
 		// 디졸브 노이즈: 빈 이름은 흰색이 아니라 엔진 기본 노이즈 — 흰색(1)이면 진행도가 끝날 때까지 안 사라지다 한꺼번에 사라짐.
 		const TextureHandle dissolveNoise = m_textures.Load2D(material.dissolveNoiseTexture.empty() ? std::string("builtin:noise") : material.dissolveNoiseTexture, false, scene);
+		// 캐릭터 재질 (docs/plan/character-materials-plan.html 4.9). 빈 이름의 대체: 디테일 노멀은 평평한 노멀, 높이는 회색 0.5 (= 기준면 기본값이라
+		// 오프셋 0), 나머지는 흰색 (디테일 마스크 전체, SSS·투과 세기 1, 가닥 방향은 셰이더가 hairDirectionMap = 0 을 보고 정점 탄젠트를 씀).
+		const TextureHandle detailNormal = material.detailNormalTexture.empty() ? m_textures.GetFlatNormal() : m_textures.Load2D(material.detailNormalTexture, false, scene);
+		const TextureHandle detailMask = m_textures.Load2D(material.detailMaskTexture, false, scene);
+		const TextureHandle height = m_textures.Load2D(material.heightTexture.empty() ? std::string("builtin:gray128") : material.heightTexture, false, scene);
+		const TextureHandle hairDirection = m_textures.Load2D(material.hairDirectionTexture, false, scene);
+		const TextureHandle subsurface = m_textures.Load2D(material.subsurfaceTexture, false, scene);
 
 		// 실제로 꽂히는 핸들이 달라졌을 때만 ResourceSet 을 다시 만듦. ResourceSet은 값 객체라 부분 갱신 기능이
 		// 없음 — D3D12 디스크립터 테이블도 다시 써야 함.
-		if (!gpuMaterial->set.IsValid() || gpuMaterial->boundAlbedo != albedo || gpuMaterial->boundNormal != normal || gpuMaterial->boundSampler != sampler || gpuMaterial->boundMetallicRoughness != metallicRoughness || gpuMaterial->boundOcclusion != occlusion || gpuMaterial->boundEmissive != emissive || gpuMaterial->boundSpecular != specular || gpuMaterial->boundSpecularColor != specularColor || gpuMaterial->boundClearcoat != clearcoat || gpuMaterial->boundClearcoatRoughness != clearcoatRoughness || gpuMaterial->boundClearcoatNormal != clearcoatNormal || gpuMaterial->boundTransmission != transmission || gpuMaterial->boundDissolveNoise != dissolveNoise)
+		if (!gpuMaterial->set.IsValid() || gpuMaterial->boundAlbedo != albedo || gpuMaterial->boundNormal != normal || gpuMaterial->boundSampler != sampler || gpuMaterial->boundMetallicRoughness != metallicRoughness || gpuMaterial->boundOcclusion != occlusion || gpuMaterial->boundEmissive != emissive || gpuMaterial->boundSpecular != specular || gpuMaterial->boundSpecularColor != specularColor || gpuMaterial->boundClearcoat != clearcoat || gpuMaterial->boundClearcoatRoughness != clearcoatRoughness || gpuMaterial->boundClearcoatNormal != clearcoatNormal || gpuMaterial->boundTransmission != transmission || gpuMaterial->boundDissolveNoise != dissolveNoise || gpuMaterial->boundDetailNormal != detailNormal || gpuMaterial->boundDetailMask != detailMask || gpuMaterial->boundHeight != height || gpuMaterial->boundHairDirection != hairDirection || gpuMaterial->boundSubsurface != subsurface)
 		{
 			m_device->DestroyResourceSet(gpuMaterial->set);
 			// 슬롯 순서는 CreateLayouts 의 materialLayout.Add(...) 순서: b3 상수, t0 알베도, t1 노멀, t2
-			// 금속성/거칠기, t3 AO, t4 발광, t5 반사 세기, t6 반사 색, t16~t18 클리어코트, t19 투과, t20 디졸브 노이즈, s0 샘플러.
+			// 금속성/거칠기, t3 AO, t4 발광, t5 반사 세기, t6 반사 색, t16~t18 클리어코트, t19 투과, t20 디졸브 노이즈, t33~t37 캐릭터 재질, s0 샘플러.
 			const ResourceSetDesc setDesc{
 				.layout = m_layouts[Layout_Material],
 				.bindings = {
@@ -3234,6 +3289,11 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 					{ .texture = clearcoatNormal },
 					{ .texture = transmission },
 					{ .texture = dissolveNoise },
+					{ .texture = detailNormal },
+					{ .texture = detailMask },
+					{ .texture = height },
+					{ .texture = hairDirection },
+					{ .texture = subsurface },
 					{ .sampler = sampler },
 				},
 				.debugName = "Set_Material",
@@ -3251,6 +3311,11 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 			gpuMaterial->boundClearcoatNormal = clearcoatNormal;
 			gpuMaterial->boundTransmission = transmission;
 			gpuMaterial->boundDissolveNoise = dissolveNoise;
+			gpuMaterial->boundDetailNormal = detailNormal;
+			gpuMaterial->boundDetailMask = detailMask;
+			gpuMaterial->boundHeight = height;
+			gpuMaterial->boundHairDirection = hairDirection;
+			gpuMaterial->boundSubsurface = subsurface;
 			gpuMaterial->boundSampler = sampler;
 			if (!gpuMaterial->set.IsValid())
 			{
@@ -3270,6 +3335,11 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 		gpuMaterial->clearcoatNormalName = material.clearcoatNormalTexture;
 		gpuMaterial->transmissionName = material.transmissionTexture;
 		gpuMaterial->dissolveNoiseName = material.dissolveNoiseTexture;
+		gpuMaterial->detailNormalName = material.detailNormalTexture;
+		gpuMaterial->detailMaskName = material.detailMaskTexture;
+		gpuMaterial->heightName = material.heightTexture;
+		gpuMaterial->hairDirectionName = material.hairDirectionTexture;
+		gpuMaterial->subsurfaceName = material.subsurfaceTexture;
 		gpuMaterial->albedoSrgb = material.albedoSrgb;
 		gpuMaterial->sampler = sampler;
 		gpuMaterial->textureGeneration = m_textures.GetGeneration();
@@ -3299,6 +3369,15 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 		constants.normalStrength = m_settings.normalMapping ? material.normalStrength : 0.0f;
 		constants.alphaCutoff = material.alphaCutoff;
 		constants.dissolveNoiseScale = material.dissolveNoiseScale;
+		constants.shadingModel = static_cast<float>(material.shadingModel);
+		constants.subsurfaceStrength = material.subsurfaceStrength;
+		constants.detailUvScale = material.detailUvScale;
+		constants.detailNormalStrength = m_settings.normalMapping ? material.detailNormalStrength : 0.0f;
+		constants.parallaxScale = material.parallaxScale;
+		constants.parallaxRefPlane = material.parallaxRefPlane;
+		constants.hairShift = material.hairShift;
+		constants.hairTransmission = material.hairTransmission;
+		constants.hairDirectionMap = material.hairDirectionTexture.empty() ? 0.0f : 1.0f;
 		m_device->UpdateBuffer(gpuMaterial->constants, &constants, sizeof(constants));
 		gpuMaterial->uploadedFrame = m_frameNumber;
 	}
@@ -3314,7 +3393,9 @@ uint32_t Renderer::MaterialStructureKey(const Material& material)
 	// 늘리면 여기도 고칠 것 (빠뜨리면 재질을 편집해도 캐시가 옛 PSO 로 그림 — --verify-draw-list-cache 가 잡음).
 	return (material.wireframe ? 1u : 0u) | (material.doubleSided ? 2u : 0u) | (material.alphaBlend ? 4u : 0u) | (material.transmissionFactor > 0.0f ? 8u : 0u) |
 		   (material.alphaCutoff > 0.0f ? 16u : 0u) | (material.unlit ? 32u : 0u) | (material.castShadows ? 64u : 0u) |
-		   (material.clearcoatFactor > 0.0f ? 128u : 0u) | (material.clearcoatNormalTexture.empty() ? 0u : 256u);
+		   (material.clearcoatFactor > 0.0f ? 128u : 0u) | (material.clearcoatNormalTexture.empty() ? 0u : 256u) |
+		   // 셰이딩 모델: 머리카락은 CanUseDeferred·PSO(비트 15)·instanceable 을, 피부는 그리기 목록의 피부 수(SSS 패스를 돌릴지)를 바꿈
+		   (static_cast<uint32_t>(material.shadingModel) << 9);
 }
 
 PipelineHandle Renderer::GetPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean, bool instanced, bool lodFade)
@@ -3330,11 +3411,14 @@ PipelineHandle Renderer::GetPipelineFor(const Material& material, VertexFormat v
 	const bool instancedVs = instanced && !skinned && !oceanVs;
 	// 메시 LOD 크로스페이드 변형 (비트 14): 인스턴스 변형에만 — 진행도가 인스턴스 스트림 번호에 실려 옴.
 	const bool lodFadeVs = lodFade && instancedVs;
-	const uint32_t key = static_cast<uint32_t>(vertexFormat) | (mirrored ? 1u << 8 : 0u) | (wireframe ? 1u << 9 : 0u) | (cullBack ? 1u << 10 : 0u) | (blended ? 1u << 11 : 0u) | (oceanVs ? 1u << 12 : 0u) | (instancedVs ? 1u << 13 : 0u) | (lodFadeVs ? 1u << 14 : 0u);
+	// 머리카락 PS (비트 15, docs/plan/character-materials-plan.html 4.10): 기본·스킨 VS 와만 (바다·인스턴스 변형은 없음).
+	const bool hairPs = material.shadingModel == ShadingModel::Hair && !oceanVs && !instancedVs;
+	const uint32_t key = static_cast<uint32_t>(vertexFormat) | (mirrored ? 1u << 8 : 0u) | (wireframe ? 1u << 9 : 0u) | (cullBack ? 1u << 10 : 0u) | (blended ? 1u << 11 : 0u) | (oceanVs ? 1u << 12 : 0u) | (instancedVs ? 1u << 13 : 0u) | (lodFadeVs ? 1u << 14 : 0u) | (hairPs ? 1u << 15 : 0u);
 	auto found = m_mainPipelines.find(key);
 	if (found != m_mainPipelines.end()) return found->second;
 
-	PipelineStateDesc desc = m_passDesc[skinned ? Pass_MainSkin : (oceanVs ? Pass_Ocean : (lodFadeVs ? Pass_MainLodFade : (instancedVs ? Pass_MainInstanced : Pass_Main)))];
+	PipelineStateDesc desc = m_passDesc[skinned ? (hairPs ? Pass_MainHairSkin : Pass_MainSkin)
+											   : (oceanVs ? Pass_Ocean : (lodFadeVs ? Pass_MainLodFade : (instancedVs ? Pass_MainInstanced : (hairPs ? Pass_MainHair : Pass_Main))))];
 	desc.vertexLayout = instancedVs ? kVertexLayoutPCNTTInstanced : GetVertexLayout(vertexFormat);
 	desc.rasterizer.frontCounterClockwise = mirrored ? !desc.rasterizer.frontCounterClockwise : desc.rasterizer.frontCounterClockwise;
 	desc.rasterizer.fill = wireframe ? FillMode::Wireframe : FillMode::Solid;

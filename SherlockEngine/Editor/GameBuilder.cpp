@@ -166,7 +166,7 @@ namespace
 		}
 		for (const auto& material : root.value("materials", nlohmann::json::array()))
 		{
-			for (const char* key : { "albedoTexture", "normalTexture", "metallicRoughnessTexture", "occlusionTexture", "emissiveTexture", "specularTexture", "specularColorTexture", "clearcoatTexture", "clearcoatRoughnessTexture", "clearcoatNormalTexture", "transmissionTexture", "dissolveNoiseTexture" })
+			for (const char* key : { "albedoTexture", "normalTexture", "metallicRoughnessTexture", "occlusionTexture", "emissiveTexture", "specularTexture", "specularColorTexture", "clearcoatTexture", "clearcoatRoughnessTexture", "clearcoatNormalTexture", "transmissionTexture", "dissolveNoiseTexture", "detailNormalTexture", "detailMaskTexture", "heightTexture", "hairDirectionTexture", "subsurfaceTexture" })
 			{
 				const std::string name = material.value(key, "");
 				if (name.empty() || name.rfind("builtin:", 0) == 0) continue;
@@ -265,6 +265,11 @@ namespace
 		{ "clearcoatNormalTexture", &Material::clearcoatNormalTexture, 0 },
 		{ "transmissionTexture", &Material::transmissionTexture, 0 },
 		{ "dissolveNoiseTexture", &Material::dissolveNoiseTexture, 0 },   // 비면 builtin:noise (패키지에 실을 것 없음)
+		{ "detailNormalTexture", &Material::detailNormalTexture, 0 },     // 캐릭터 재질 (docs/plan/character-materials-plan.html)
+		{ "detailMaskTexture", &Material::detailMaskTexture, 0 },
+		{ "heightTexture", &Material::heightTexture, 0 },
+		{ "hairDirectionTexture", &Material::hairDirectionTexture, 0 },
+		{ "subsurfaceTexture", &Material::subsurfaceTexture, 0 },
 	};
 
 	struct TextureCookInput

@@ -1643,6 +1643,7 @@ namespace
 		DebugUI::SliderFloatR("Transmission", &material.transmissionFactor, kDefaults.transmissionFactor, 0.0f, 1.0f);   // KHR_materials_transmission (알파 블렌딩으로 근사)
 		DebugUI::SliderFloatR("Alpha cutoff", &material.alphaCutoff, kDefaults.alphaCutoff, 0.0f, 1.0f);
 		DebugUI::DrawDissolveNoiseFields(material);
+		DebugUI::DrawCharacterMaterialFields(material);
 		ImGui::Checkbox("Alpha blend", &material.alphaBlend);
 		ImGui::Checkbox("Unlit", &material.unlit);
 		DebugUI::SameLineIfFits(DebugUI::CheckboxWidth("Wireframe"));
@@ -1720,6 +1721,30 @@ namespace
 		if (before.dissolveNoiseScale != after.dissolveNoiseScale)
 		{
 			target.dissolveNoiseScale = after.dissolveNoiseScale;
+		}
+		// 캐릭터 재질 (docs/plan/character-materials-plan.html 4.2)
+		const auto copyIf = [&](auto Material::* field)
+		{
+			if (before.*field != after.*field)
+			{
+				target.*field = after.*field;
+			}
+		};
+		copyIf(&Material::shadingModel);
+		copyIf(&Material::detailNormalTexture);
+		copyIf(&Material::detailMaskTexture);
+		copyIf(&Material::detailUvScale);
+		copyIf(&Material::detailNormalStrength);
+		copyIf(&Material::heightTexture);
+		copyIf(&Material::parallaxScale);
+		copyIf(&Material::parallaxRefPlane);
+		copyIf(&Material::subsurfaceTexture);
+		copyIf(&Material::subsurfaceStrength);
+		copyIf(&Material::hairDirectionTexture);
+		copyIf(&Material::hairTransmission);
+		if (before.hairShift.x != after.hairShift.x || before.hairShift.y != after.hairShift.y)
+		{
+			target.hairShift = after.hairShift;
 		}
 		if (before.unlit != after.unlit)
 		{
@@ -3375,7 +3400,7 @@ void Editor::DrawRenderSettings(Engine& engine)
 	// 5 (UV) 는 G-buffer 에 UV 가 없어 그 프레임을 포워드로 그림.
 	const char* views[] = { "Lit", "Albedo", "World normal", "Depth", "Shadow factor", "UV", "Metal(B)/Rough(G)", "Occlusion", "Shadow cascade", "Specular F0", "Clearcoat",
 							"World position (frac)", "Geometric normal", "SSAO", "Cluster light count", "Cluster depth slice",
-							"Velocity", "Velocity error", "Rain exposure/wet/puddle" };
+							"Velocity", "Velocity error", "Rain exposure/wet/puddle", "Shading model (R skin, G SSS, B hair)", "SSS diffuse (before blur)" };
 	ImGui::Combo("Debug view", &settings.debugView, views, IM_ARRAYSIZE(views));
 	if (settings.debugView == 3)
 	{
