@@ -170,6 +170,7 @@
     <ClInclude Include="Editor\EditorApp.h" />
     <ClInclude Include="Editor\EditorAutomation.h" />
     <ClInclude Include="Editor\EditorHistory.h" />
+    <ClInclude Include="Editor\ModelMaterialReload.h" />
     <ClInclude Include="Editor\Editor.h" />
     <ClInclude Include="Editor\ContentBrowser.h" />
     <ClInclude Include="Editor\ScriptCreator.h" />
@@ -272,6 +273,7 @@
     <ClCompile Include="Editor\EditorApp.cpp" />
     <ClCompile Include="Editor\EditorAutomation.cpp" />
     <ClCompile Include="Editor\EditorHistory.cpp" />
+    <ClCompile Include="Editor\ModelMaterialReload.cpp" />
     <ClCompile Include="Editor\Editor.cpp" />
     <ClCompile Include="Editor\ContentBrowser.cpp" />
     <ClCompile Include="Editor\ScriptCreator.cpp" />
@@ -863,6 +865,22 @@
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <EntryPointName>PS_SssBlur</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
+    <FxCompile Include="Shaders\DeferredLightingHairPixelShader.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>PS_DeferredLighting</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
+    <FxCompile Include="Shaders\DeferredLightingSssHairPixelShader.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>PS_DeferredLighting</EntryPointName>
       <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
       <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
       <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>

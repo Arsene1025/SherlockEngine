@@ -6,6 +6,7 @@
 #include <DirectXMath.h>
 #include "Editor/ContentBrowser.h"
 #include "Editor/GameBuilder.h"
+#include "Editor/ModelMaterialReload.h"
 #include "App/AppBase.h"   // Project
 #include <vector>
 #include "Scene/Camera.h"   // 카메라 미리보기용 임시 카메라
@@ -59,6 +60,8 @@ public:
 		std::function<void(int)> duplicateObject;   // 오브젝트 인덱스. 복제본은 원본과 같은 부모 아래 생기고 선택됨
 		std::function<void(int)> savePrefab;        // 오브젝트 인덱스 → <프로젝트 Assets>\Prefabs\<이름>.prefab
 		std::function<void(const std::wstring& relativePath, const DirectX::XMFLOAT3& position)> instantiatePrefab;
+		// 이름 붙은 되돌리기 한 단계로 실행 (앱의 명령 큐 → RunCommand). 모델에서 재질 다시 읽기가 씀
+		std::function<void(const std::string& label, std::function<void()> run)> command;
 	};
 
 	struct HistoryInfo   // 앱이 매 프레임 넣어 주는 표시용 정보 (Edit 메뉴)
@@ -186,7 +189,9 @@ private:
 	void DrawSceneView(Engine& engine, const Callbacks& callbacks);
 	void DrawHierarchy(Engine& engine, const Callbacks& callbacks);
 	void DrawHierarchyNode(Scene& scene, GameObject& object, const std::unordered_map<const GameObject*, int>& indexOf);   // 트리 항목 하나 (재귀)
-	void DrawInspector(Engine& engine);
+	void DrawInspector(Engine& engine, const Callbacks& callbacks);
+	// 모델에서 재질 다시 읽기 (stage5-plan 3.3): 인스펙터 버튼이 Prepare 한 결과를 보여 주고 고른 필드를 적용하는 창
+	void DrawMaterialReloadWindow(Engine& engine, const Callbacks& callbacks);
 	void DrawRenderSettings(Engine& engine);
 	void DrawStats(Engine& engine, const char* sceneName, const ModelStats& modelStats);
 	void DrawGizmo(Engine& engine, float x, float y, float width, float height);
@@ -261,6 +266,8 @@ private:
 	std::vector<uint64_t> m_outlineIds;   // 선택 외곽선으로 넘기는 id (프레임마다 다시 채움, 할당 재사용)
 	int m_selectedPrev = -2;   // 지난 프레임 끝의 m_selected. -2 = "밖에서 바꿨으니 인덱스에서 ID 를 다시 구하라"
 	uint64_t m_selectedId = 0;
+	ModelMaterialReload::Result m_materialReload;
+	bool m_materialReloadOpen = false;
 	void SyncSelection(Scene& scene);
 	int m_gizmoOperation = 0;    // 0 이동, 1 회전, 2 크기, 3 Rect (UI 요소. 그 밖의 오브젝트는 이동)
 	float m_sceneImageX = 0.0f, m_sceneImageY = 0.0f;

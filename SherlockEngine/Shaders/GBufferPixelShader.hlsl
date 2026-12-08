@@ -5,6 +5,7 @@
 #include "MaterialSurface.hlsli"
 #include "GBuffer.hlsli"
 #include "Velocity.hlsli"
+#include "Hair.hlsli"   // 머리카락 디퍼드 (stage5-plan 3.7): 디더 문턱값·가닥 방향. 다른 재질은 쓰지 않음 (재질 상수 분기)
 
 struct GBufferOutput
 {
@@ -24,7 +25,8 @@ GBufferOutput PS_GBuffer(VSOutput input, bool isFrontFace : SV_IsFrontFace)
     // 알파 컷아웃 (glTF MASK). 구멍 난 픽셀은 깊이도 G-buffer 도 쓰지 않음.
     if (alphaCutoff > 0.0f)
     {
-        clip(surface.a - alphaCutoff);
+        // 머리카락: TAA 가 켜진 뷰는 디더 문턱값 (포워드 머리카락 PS 와 같음, Hair.hlsli)
+        clip(surface.a - (shadingModel == SHADING_MODEL_HAIR ? HairAlphaThreshold(input.position.xy) : alphaCutoff));
     }
 #ifdef LOD_FADE
     LodFadeClip(input.position, input.lodFade);   // 메시 LOD 크로스페이드 (GBufferLodFadePixelShader)
@@ -43,5 +45,16 @@ GBufferOutput PS_GBuffer(VSOutput input, bool isFrontFace : SV_IsFrontFace)
     o.gb3 = float4(s.metallic, s.F90, s.clearcoat, s.clearcoatRoughness);
     o.velocity = VelocityUV(input.currClip, input.prevClip);
     o.gb4 = MaterialCharacterData(input.uv);
+    // 머리카락 (stage5-plan 3.7): 머리카락은 F90·클리어코트를 쓰지 않으므로 GB3 의 g·b·a 를 다르게 씀 — g = 1차 기울임 + 0.5,
+    // b = 투과 세기 ÷ 4, a = 2차 기울임 + 0.5 (r 금속성은 그대로). GB4: r = 2 (Kajiya-Kay) / 3 (Marschner), g = 다중 산란 배율 × 127/255 (1 이 정확히 담기게, 최대 약 2), b·a = 가닥 각도 16 비트.
+    // 각도의 기저는 라이팅 패스가 읽을 노멀 (GB1 의 FP16 옥타헤드럴을 되살린 값) 로 만듦 — 양쪽 기저가 같아야 각도가 같은 방향을 가리킴.
+    [branch]
+    if (shadingModel == SHADING_MODEL_HAIR)
+    {
+        const HairData hair = EvaluateHair(input, s);
+        const float3 storedNormal = DecodeOct(f16tof32(f32tof16(EncodeOct(s.normal))));
+        o.gb3 = float4(s.metallic, saturate(hair.shift.x + 0.5f), saturate(hair.transmission * 0.25f), saturate(hair.shift.y + 0.5f));
+        o.gb4 = float4((hair.model > 0.5f ? 3.0f : 2.0f) / 255.0f, saturate(hair.scatter * (127.0f / 255.0f)), EncodeHairStrand(hair.tangent, storedNormal));
+    }
     return o;
 }

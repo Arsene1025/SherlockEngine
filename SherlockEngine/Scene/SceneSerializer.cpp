@@ -158,11 +158,15 @@ namespace
 		if (!m.heightTexture.empty()) j["heightTexture"] = m.heightTexture;
 		if (m.parallaxScale != defaults.parallaxScale) j["parallaxScale"] = m.parallaxScale;
 		if (m.parallaxRefPlane != defaults.parallaxRefPlane) j["parallaxRefPlane"] = m.parallaxRefPlane;
+		if (m.parallaxSteps != defaults.parallaxSteps) j["parallaxSteps"] = m.parallaxSteps;
 		if (!m.subsurfaceTexture.empty()) j["subsurfaceTexture"] = m.subsurfaceTexture;
 		if (m.subsurfaceStrength != defaults.subsurfaceStrength) j["subsurfaceStrength"] = m.subsurfaceStrength;
+		if (m.skinTransmission != defaults.skinTransmission) j["skinTransmission"] = m.skinTransmission;
 		if (!m.hairDirectionTexture.empty()) j["hairDirectionTexture"] = m.hairDirectionTexture;
 		if (m.hairShift.x != defaults.hairShift.x || m.hairShift.y != defaults.hairShift.y) j["hairShift"] = ToJson(m.hairShift);
 		if (m.hairTransmission != defaults.hairTransmission) j["hairTransmission"] = m.hairTransmission;
+		if (m.hairModel != defaults.hairModel) j["hairModel"] = HairModelName(m.hairModel);
+		if (m.hairScatter != defaults.hairScatter) j["hairScatter"] = m.hairScatter;
 		j["wireframe"] = m.wireframe;
 		j["doubleSided"] = m.doubleSided;
 		if (!m.castShadows)   // 기본값(켬)이면 키를 쓰지 않아 이전 파일과 같은 모양
@@ -232,11 +236,15 @@ namespace
 		m.heightTexture = j.value("heightTexture", m.heightTexture);
 		m.parallaxScale = j.value("parallaxScale", m.parallaxScale);
 		m.parallaxRefPlane = j.value("parallaxRefPlane", m.parallaxRefPlane);
+		m.parallaxSteps = j.value("parallaxSteps", m.parallaxSteps);
 		m.subsurfaceTexture = j.value("subsurfaceTexture", m.subsurfaceTexture);
 		m.subsurfaceStrength = j.value("subsurfaceStrength", m.subsurfaceStrength);
+		m.skinTransmission = j.value("skinTransmission", m.skinTransmission);
 		m.hairDirectionTexture = j.value("hairDirectionTexture", m.hairDirectionTexture);
 		m.hairShift = ToFloat2(j.value("hairShift", json()), m.hairShift);
 		m.hairTransmission = j.value("hairTransmission", m.hairTransmission);
+		ParseHairModel(j.value("hairModel", std::string("kajiyaKay")), m.hairModel);   // 모르는 이름은 기본값
+		m.hairScatter = j.value("hairScatter", m.hairScatter);
 		m.wireframe = j.value("wireframe", false);
 		m.doubleSided = j.value("doubleSided", false);
 		m.castShadows = j.value("castShadows", true);

@@ -120,6 +120,7 @@ void EditorApp::ParseAutomation()
 	m_auto.reloadScripts = !GetCommandLineOption(L"reload-scripts").empty();
 	m_auto.stopAt = static_cast<uint64_t>(_wtoi64(GetCommandLineOption(L"stop-at").c_str()));
 	m_auto.addComponent = Log::ToUtf8(GetCommandLineOption(L"add-component").c_str());
+	m_auto.reloadModelMaterials = GetCommandLineOption(L"reload-model-materials");
 	{
 		const std::wstring addUI = GetCommandLineOption(L"add-ui");
 		m_auto.addUI = addUI.empty() ? -1 : _wtoi(addUI.c_str());
@@ -800,6 +801,29 @@ void EditorApp::RunAutomation()
 		Log::Info("자동 검증: '%s' 에 컴포넌트 %s %s", object->GetName().c_str(), a.addComponent.c_str(), added ? "추가" : "추가 실패");
 	});
 
+	at(10, !a.reloadModelMaterials.empty(), [&]
+	{
+		ModelMaterialReload::Result reload;
+		ModelMaterialReload::Prepare(scene, a.reloadModelMaterials, reload);
+		for (const std::string& warning : reload.warnings)
+		{
+			Log::Warn("자동 검증: reload-model-materials: %s", warning.c_str());
+		}
+		for (const ModelMaterialReload::FieldChange& change : reload.changes)
+		{
+			const ModelMaterialReload::Pair& pair = reload.pairs[change.pair];
+			const Material* current = scene.FindModelMaterial(reload.modelPath, pair.sceneIndex);
+			Log::Info("자동 검증: reload-model-materials 변경 '%s' %s: %s → %s", pair.name.c_str(), ModelMaterialReload::FieldName(change.field),
+					  current != nullptr ? ModelMaterialReload::FormatField(change.field, *current).c_str() : "(gone)", ModelMaterialReload::FormatField(change.field, pair.incoming).c_str());
+		}
+		size_t applied = 0;
+		RunCommand("Reload model materials", [&]()
+		{
+			applied = ModelMaterialReload::Apply(scene, reload);
+		});
+		Log::Info("자동 검증: reload-model-materials loaded=%d sceneMaterials=%zu modelMaterials=%zu changes=%zu applied=%zu", reload.loaded ? 1 : 0, reload.sceneMaterials, reload.modelMaterials, reload.changes.size(), applied);
+	});
+
 	at(10, a.addUI >= 0, [&]
 	{
 		int created = -1;
@@ -971,7 +995,7 @@ void EditorApp::RunAutomation()
 	{
 		// 렌더 경로 통계 (디퍼드·클러스터드·SSAO 검증용 — docs/plan/deferred-clustered-ssao-record.html 의 검증 절).
 		const Renderer::Stats& s = engine.GetRenderer().GetStats();
-		Log::Info("자동 검증: 렌더 통계 path=%s ssao=%d sss=%d passes=%u markers=%u draws=%u outline=%u instancedBatches=%u instancedItems=%u instancedDepthBatches=%u instancedDepthItems=%u gpuCullBatches=%u gpuCullCandidates=%u gpuCullDraws=%u gpuCullVisible=%u gpuCullExpected=%u culled=%u lodFar=%u lodFade=%u trails=%u trailSections=%u lightning=%u lightningPoints=%u lightningLights=%u lightningFlash=%.3f drawListReused=%d drawListTouched=%u drawListRebuilds=%llu drawListVerify=%llu/%llu triangles=%u gbuffer=%u forwardOpaque=%u lightsVisible=%u lightsCulled=%u clusterRefs=%u clusterMax=%u overflow=%u clusterGpu=%d tileRefs=%u tileMax=%u shadowViews=%u offscreenShadowViews=%u skippedShadowLights=%u", s.deferredPath ? "deferred" : "forward", s.ssao ? 1 : 0, s.sss ? 1 : 0, s.renderPasses, s.events, s.draws, s.outlineDraws, s.instancedBatches, s.instancedItems, s.instancedDepthBatches, s.instancedDepthItems, s.gpuCullBatches, s.gpuCullCandidates, s.gpuCullDraws, s.gpuCullVisible, s.gpuCullExpected, s.culled, s.lodFarItems, s.lodFadeItems, s.trails, s.trailSections, s.lightning, s.lightningPoints, s.lightningLights, static_cast<double>(s.lightningFlash), s.drawListReused ? 1 : 0, s.drawListTouched, static_cast<unsigned long long>(engine.GetRenderer().GetDrawListRebuilds()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyMismatchFrames()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyFrames()), s.triangles, s.gbufferDraws, s.forwardOpaqueDraws, s.lightsVisible, s.lightsCulled, s.clusterLightRefs, s.clusterMaxLights, s.clusterOverflow, s.clusterGpu ? 1 : 0, s.clusterTileRefs, s.clusterTileMaxLights, s.shadowViews, s.shadowViewsOffscreen, engine.GetRenderer().GetSkippedShadowLights());
+		Log::Info("자동 검증: 렌더 통계 path=%s ssao=%d sss=%d passes=%u markers=%u draws=%u outline=%u instancedBatches=%u instancedItems=%u instancedDepthBatches=%u instancedDepthItems=%u gpuCullBatches=%u gpuCullCandidates=%u gpuCullDraws=%u gpuCullVisible=%u gpuCullExpected=%u culled=%u lodFar=%u lodFade=%u trails=%u trailSections=%u lightning=%u lightningPoints=%u lightningLights=%u lightningFlash=%.3f drawListReused=%d drawListTouched=%u drawListRebuilds=%llu drawListVerify=%llu/%llu triangles=%u gbuffer=%u forwardOpaque=%u lightsVisible=%u lightsCulled=%u clusterRefs=%u clusterMax=%u overflow=%u clusterGpu=%d tileRefs=%u tileMax=%u shadowViews=%u offscreenShadowViews=%u skippedShadowLights=%u sssRectPixels=%u", s.deferredPath ? "deferred" : "forward", s.ssao ? 1 : 0, s.sss ? 1 : 0, s.renderPasses, s.events, s.draws, s.outlineDraws, s.instancedBatches, s.instancedItems, s.instancedDepthBatches, s.instancedDepthItems, s.gpuCullBatches, s.gpuCullCandidates, s.gpuCullDraws, s.gpuCullVisible, s.gpuCullExpected, s.culled, s.lodFarItems, s.lodFadeItems, s.trails, s.trailSections, s.lightning, s.lightningPoints, s.lightningLights, static_cast<double>(s.lightningFlash), s.drawListReused ? 1 : 0, s.drawListTouched, static_cast<unsigned long long>(engine.GetRenderer().GetDrawListRebuilds()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyMismatchFrames()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyFrames()), s.triangles, s.gbufferDraws, s.forwardOpaqueDraws, s.lightsVisible, s.lightsCulled, s.clusterLightRefs, s.clusterMaxLights, s.clusterOverflow, s.clusterGpu ? 1 : 0, s.clusterTileRefs, s.clusterTileMaxLights, s.shadowViews, s.shadowViewsOffscreen, engine.GetRenderer().GetSkippedShadowLights(), s.sssRectPixels);
 		Log::Info("자동 검증: 그리기 목록 캐시 %s", engine.GetRenderer().GetDrawListCacheSummary().c_str());
 		std::string timings;
 		for (const Profiler::CpuSample& sample : Profiler::GetCpuSamples())

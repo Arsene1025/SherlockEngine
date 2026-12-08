@@ -215,7 +215,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>재질 AO, 거칠기</td><td>GB0·GB2 a</td><td>알파 채널은 sRGB 변환을 받지 않아 선형 값을 넣어도 됨. 거칠기는 읽을 때 <code>max(g2.a, 0.03)</code>으로 재질 쪽과 같은 하한을 다시 걸어 8비트 양자화로 0.03 밑으로 내려가지 않게 함</td></tr>
 <tr><td>노멀 둘</td><td>GB1, FP16 × 4</td><td>옥타헤드럴로 노멀 하나를 두 값에 담아 셰이딩 노멀과 기하 노멀을 한 장에 넣음(5장). 기하 노멀은 그림자 노멀 오프셋과 노멀 맵 그림자 이동이 씀</td></tr>
 <tr><td>금속성, F90, 코팅 세기·거칠기</td><td>GB3, UNORM</td><td>0~1 비율. UNORM RT+SRV 텍스처는 TYPELESS로 만들어지므로 패스에서 <code>srgbView = false</code>를 줘야 함(<a href="../study/color-space-study.html#formats">색공간 문서 5-2</a>)</td></tr>
-<tr><td>셰이딩 모델, SSS 세기</td><td>GB4, UNORM</td><td>r = 셰이딩 모델 ÷ 255(0 일반, 1 피부), g = 피부 SSS 세기. 디퍼드 라이팅의 SSS 변형이 피부 픽셀의 확산을 SSS 타깃으로 떼어 내고, SSS 블러가 이 칸으로 피부를 가림(2026-12-07, <a href="../plan/character-materials-record.html">캐릭터 재질 구현 기록</a>). 머리카락은 포워드라 G-buffer에 오지 않음</td></tr>
+<tr><td>셰이딩 모델, SSS 세기</td><td>GB4, UNORM</td><td>r = 셰이딩 모델 ÷ 255(0 일반, 1 피부), g = 피부 SSS 세기. 디퍼드 라이팅의 SSS 변형이 피부 픽셀의 확산을 SSS 타깃으로 떼어 내고, SSS 블러가 이 칸으로 피부를 가림(2026-12-07, <a href="../plan/character-materials-record.html">캐릭터 재질 구현 기록</a>). 2026-12-08 부터 피부 픽셀의 b 에 투과 세기 ÷ 4 를 씀. 머리카락도 G-buffer 로 오며(설정 <code>hairDeferred</code>, 기본 켬), r = 2(Kajiya-Kay)·3(Marschner), g = 다중 산란 배율 <code>hairScatter</code> × 127/255, b·a = 가닥 각도 16 비트이고, GB3 의 g·b·a 를 기울임·투과로 바꿔 씀(<a href="../plan/character-materials-stage5-plan.html#t-hairdef">5단계 계획 3.7</a>)</td></tr>
 <tr><td>위치</td><td>저장 안 함</td><td>깊이와 픽셀 좌표로 복원(6장)</td></tr>
 <tr><td>투과, 코팅 노멀, UV</td><td>저장 안 함</td><td>칸이 없음. 투과·코팅 노멀 맵 재질은 포워드로, UV 디버그 뷰는 프레임 전체를 포워드로(8장)</td></tr>
 </table>

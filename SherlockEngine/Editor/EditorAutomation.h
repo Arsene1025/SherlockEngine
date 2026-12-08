@@ -71,6 +71,9 @@ struct EditorAutomation
 	bool reloadScripts = false;
 	uint64_t stopAt = 0;
 	std::string addComponent;
+	// --reload-model-materials=<Assets 기준 모델 경로>  10 프레임째 그 모델의 공유 재질을 glTF 에서 다시 읽어 바뀐 필드를 모두 적용
+	//   (인스펙터 버튼과 같은 Prepare·Apply, RunCommand 한 단계). 바뀐 필드를 로그에 하나씩 남김 (stage5-plan 3.3)
+	std::wstring reloadModelMaterials;
 	int addUI = -1;   // --add-ui=0|1: Hierarchy "+ UI" 의 Canvas·Image (선택한 오브젝트 기준, AddUIElement)
 	std::string newScript;   // --new-script=Name (2 프레임째 ScriptCreator::Create — Inspector 의 New Script 와 같은 경로, 열지는 않음)
 	std::string buildGame;   // --build-game=Name (3 프레임째 GameBuilder::Build — 에셋 전부, 폴더 열지 않음, 시작 씬 = --build-scene 또는 프로젝트 시작 씬)

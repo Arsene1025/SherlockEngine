@@ -528,6 +528,11 @@ struct alignas(16) MaterialConstants
 	DirectX::XMFLOAT2 hairShift;   // 두 갈래 반사의 접선 기울임 (1차, 2차)
 	float hairTransmission;        // 투과 세기 배율
 	float hairDirectionMap;        // 1 = 가닥 방향 맵 있음, 0 = 탄젠트 프레임의 +V
+	// 5단계 선택 과제 (docs/plan/character-materials-stage5-plan.html 4장). 144 → 160 바이트
+	float skinTransmission;   // 피부 투과 세기. 0 = 끔 (3.2)
+	float parallaxSteps;      // POM 최대 표본 수. 0 = 오프셋 한 번 (3.4)
+	float hairModel;          // 0 = Kajiya-Kay, 1 = Marschner (3.5)
+	float hairScatter;        // Marschner 다중 산란 배율 (3.5)
 };
 
 struct alignas(16) ShadowPassConstants
@@ -541,6 +546,7 @@ struct alignas(16) ShadowViewData
 	DirectX::XMFLOAT4 atlasRect;    // xy = 아틀라스 UV 시작, zw = UV 크기
 	DirectX::XMFLOAT4 params;       // x = NDC 깊이 바이어스, y = 텍셀의 월드 크기(직교) / 그 계수(원근, × 거리),
 									// z = 1 원근 · 0 직교, w = 0 이면 t8 의 메인 아틀라스 · 1 이면 t14 의 CSM 아틀라스
+	DirectX::XMFLOAT4 depthRange;   // x = near, y = far (m). 그림자 맵 깊이 → 빛 방향 거리 (피부 투과, stage5-plan 3.2). zw 미사용
 };
 
 struct alignas(16) ShadowConstants
@@ -715,7 +721,7 @@ static_assert(sizeof(LightConstants) == 32, "LightConstants: 16 * 2");
 static_assert(offsetof(LightConstants, lightCount) == 12, "LightConstants.lightCount");
 static_assert(offsetof(LightConstants, directionalCount) == 16, "LightConstants.directionalCount");
 
-static_assert(sizeof(MaterialConstants) == 144, "MaterialConstants: 16 * 9");
+static_assert(sizeof(MaterialConstants) == 160, "MaterialConstants: 16 * 10");
 static_assert(offsetof(MaterialConstants, emissive) == 16, "MaterialConstants.emissive");
 static_assert(offsetof(MaterialConstants, metallic) == 28, "MaterialConstants.metallic");
 static_assert(offsetof(MaterialConstants, uvScale) == 32, "MaterialConstants.uvScale");
@@ -734,19 +740,21 @@ static_assert(offsetof(MaterialConstants, dissolveNoiseScale) == 100, "MaterialC
 static_assert(offsetof(MaterialConstants, shadingModel) == 104, "MaterialConstants.shadingModel");
 static_assert(offsetof(MaterialConstants, detailUvScale) == 112, "MaterialConstants.detailUvScale");
 static_assert(offsetof(MaterialConstants, hairShift) == 128, "MaterialConstants.hairShift");
+static_assert(offsetof(MaterialConstants, skinTransmission) == 144, "MaterialConstants.skinTransmission");
 
 static_assert(sizeof(ShadowPassConstants) == 64, "ShadowPassConstants: 64");
 
-static_assert(sizeof(ShadowViewData) == 96, "ShadowViewData: 64 + 16 + 16");
+static_assert(sizeof(ShadowViewData) == 112, "ShadowViewData: 64 + 16 + 16 + 16");
 static_assert(offsetof(ShadowViewData, atlasRect) == 64, "ShadowViewData.atlasRect");
 static_assert(offsetof(ShadowViewData, params) == 80, "ShadowViewData.params");
+static_assert(offsetof(ShadowViewData, depthRange) == 96, "ShadowViewData.depthRange");
 
-static_assert(sizeof(ShadowConstants) == 2000, "ShadowConstants: 96*20 + 16*5");
-static_assert(offsetof(ShadowConstants, cascadeSplits) == 1920, "ShadowConstants.cascadeSplits");
-static_assert(offsetof(ShadowConstants, cascadeOrigin) == 1936, "ShadowConstants.cascadeOrigin");
-static_assert(offsetof(ShadowConstants, cascadeForward) == 1952, "ShadowConstants.cascadeForward");
-static_assert(offsetof(ShadowConstants, atlasParams) == 1968, "ShadowConstants.atlasParams");
-static_assert(offsetof(ShadowConstants, csmAtlasParams) == 1984, "ShadowConstants.csmAtlasParams");
+static_assert(sizeof(ShadowConstants) == 2320, "ShadowConstants: 112*20 + 16*5");
+static_assert(offsetof(ShadowConstants, cascadeSplits) == 2240, "ShadowConstants.cascadeSplits");
+static_assert(offsetof(ShadowConstants, cascadeOrigin) == 2256, "ShadowConstants.cascadeOrigin");
+static_assert(offsetof(ShadowConstants, cascadeForward) == 2272, "ShadowConstants.cascadeForward");
+static_assert(offsetof(ShadowConstants, atlasParams) == 2288, "ShadowConstants.atlasParams");
+static_assert(offsetof(ShadowConstants, csmAtlasParams) == 2304, "ShadowConstants.csmAtlasParams");
 
 // GPU 컬링 (b0, t0, t1 — Layout_InstanceCull). 평면은 CPU Frustum 의 값을 그대로 (같은 식으로 검사해 CPU 컬링과 결과를 맞춤).
 struct alignas(16) InstanceCullConstants

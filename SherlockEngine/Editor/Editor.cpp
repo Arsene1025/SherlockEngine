@@ -263,7 +263,8 @@ void Editor::Draw(Engine& engine, const char* sceneName, const ModelStats& model
 	}
 	DrawSceneView(engine, callbacks);
 	DrawHierarchy(engine, callbacks);
-	DrawInspector(engine);
+	DrawInspector(engine, callbacks);
+	DrawMaterialReloadWindow(engine, callbacks);
 	DrawRenderSettings(engine);
 	DrawStats(engine, sceneName, modelStats);
 	DrawContentBrowser(engine, callbacks);   // Stats 다음에 그림 — Stats 창의 도킹 노드에 따라 붙음
@@ -1738,10 +1739,14 @@ namespace
 		copyIf(&Material::heightTexture);
 		copyIf(&Material::parallaxScale);
 		copyIf(&Material::parallaxRefPlane);
+		copyIf(&Material::parallaxSteps);
 		copyIf(&Material::subsurfaceTexture);
 		copyIf(&Material::subsurfaceStrength);
+		copyIf(&Material::skinTransmission);
 		copyIf(&Material::hairDirectionTexture);
 		copyIf(&Material::hairTransmission);
+		copyIf(&Material::hairModel);
+		copyIf(&Material::hairScatter);
 		if (before.hairShift.x != after.hairShift.x || before.hairShift.y != after.hairShift.y)
 		{
 			target.hairShift = after.hairShift;
@@ -1824,7 +1829,7 @@ namespace
 	}
 }
 
-void Editor::DrawInspector(Engine& engine)
+void Editor::DrawInspector(Engine& engine, const Callbacks& callbacks)
 {
 	DebugUI::BeginPanel("Inspector");
 	Scene& scene = engine.GetScene();
@@ -1974,6 +1979,34 @@ void Editor::DrawInspector(Engine& engine)
 		ImGui::EndCombo();
 	}
 	DrawModelMaterials(scene, object, engine.GetRenderer());
+	{
+		// 모델에서 재질 다시 읽기 (stage5-plan 3.3). 이 오브젝트(와 자식)가 쓰는 모델 공유 재질의 모델마다 버튼 하나.
+		std::vector<Material*> slotMaterials;
+		CollectSlotMaterials(scene, object, slotMaterials);
+		std::vector<std::wstring> modelPaths;
+		for (const Material* material : slotMaterials)
+		{
+			if (material->modelMaterialIndex < 0 || material->modelPath.empty()) continue;
+			if (std::find(modelPaths.begin(), modelPaths.end(), material->modelPath) == modelPaths.end())
+			{
+				modelPaths.push_back(material->modelPath);
+			}
+		}
+		for (const std::wstring& path : modelPaths)
+		{
+			ImGui::PushID(Log::ToUtf8(path.c_str()).c_str());
+			if (ImGui::Button("Reload materials from model"))
+			{
+				ModelMaterialReload::Prepare(scene, path, m_materialReload);
+				m_materialReloadOpen = true;
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("read %s again and pick which changed material fields to apply\n(shared by every instance of the model; one undo step)", Log::ToUtf8(path.c_str()).c_str());
+			}
+			ImGui::PopID();
+		}
+	}
 	if (!object.GetSlotMaterials().empty())
 	{
 		ImGui::TextDisabled("submesh slots: %zu", object.GetSlotMaterials().size());
@@ -3391,6 +3424,90 @@ void Editor::DrawComponents(Engine& engine, GameObject& object)
 	}
 }
 
+void Editor::DrawMaterialReloadWindow(Engine& engine, const Callbacks& callbacks)
+{
+	if (!m_materialReloadOpen) return;
+	ModelMaterialReload::Result& reload = m_materialReload;
+	Scene& scene = engine.GetScene();
+	ImGui::SetNextWindowSize(ImVec2(760.0f, 420.0f), ImGuiCond_FirstUseEver);
+	if (!ImGui::Begin("Reload materials from model", &m_materialReloadOpen))
+	{
+		ImGui::End();
+		return;
+	}
+	ImGui::TextWrapped("%s", Log::ToUtf8(reload.modelPath.c_str()).c_str());
+	ImGui::TextDisabled("scene materials %zu   glTF materials %zu   changed fields %zu", reload.sceneMaterials, reload.modelMaterials, reload.changes.size());
+	for (const std::string& warning : reload.warnings)
+	{
+		ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.15f, 1.0f), "%s", warning.c_str());
+	}
+	if (reload.loaded && reload.changes.empty())
+	{
+		ImGui::TextUnformatted("No changes: the scene materials already match the glTF.");
+	}
+	size_t selected = 0;
+	for (const ModelMaterialReload::FieldChange& change : reload.changes)
+	{
+		selected += change.apply ? 1 : 0;
+	}
+	if (!reload.changes.empty())
+	{
+		if (ImGui::SmallButton("All"))
+		{
+			for (ModelMaterialReload::FieldChange& change : reload.changes) change.apply = true;
+		}
+		ImGui::SameLine();
+		if (ImGui::SmallButton("None"))
+		{
+			for (ModelMaterialReload::FieldChange& change : reload.changes) change.apply = false;
+		}
+		ImGui::SameLine();
+		ImGui::BeginDisabled(selected == 0 || playState != PlayState::Editing);
+		if (ImGui::Button(std::format("Apply {} field(s)", selected).c_str()) && callbacks.command)
+		{
+			Scene* target = &scene;
+			callbacks.command("Reload model materials", [target, result = reload]()
+			{
+				const size_t applied = ModelMaterialReload::Apply(*target, result);
+				Log::Info("모델에서 재질 다시 읽기: %s 필드 %zu 개 적용", Log::ToUtf8(result.modelPath.c_str()).c_str(), applied);
+			});
+			m_materialReloadOpen = false;
+		}
+		ImGui::EndDisabled();
+		if (ImGui::BeginTable("changes", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable))
+		{
+			ImGui::TableSetupScrollFreeze(0, 1);
+			ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 24.0f);
+			ImGui::TableSetupColumn("Material");
+			ImGui::TableSetupColumn("Field");
+			ImGui::TableSetupColumn("Scene");
+			ImGui::TableSetupColumn("glTF");
+			ImGui::TableHeadersRow();
+			for (size_t i = 0; i < reload.changes.size(); ++i)
+			{
+				ModelMaterialReload::FieldChange& change = reload.changes[i];
+				const ModelMaterialReload::Pair& pair = reload.pairs[change.pair];
+				const Material* current = scene.FindModelMaterial(reload.modelPath, pair.sceneIndex);
+				ImGui::PushID(static_cast<int>(i));
+				ImGui::TableNextRow();
+				ImGui::TableNextColumn();
+				ImGui::Checkbox("##apply", &change.apply);
+				ImGui::TableNextColumn();
+				ImGui::TextUnformatted(pair.name.c_str());
+				ImGui::TableNextColumn();
+				ImGui::TextUnformatted(ModelMaterialReload::FieldName(change.field));
+				ImGui::TableNextColumn();
+				ImGui::TextUnformatted(current != nullptr ? ModelMaterialReload::FormatField(change.field, *current).c_str() : "(gone)");
+				ImGui::TableNextColumn();
+				ImGui::TextUnformatted(ModelMaterialReload::FormatField(change.field, pair.incoming).c_str());
+				ImGui::PopID();
+			}
+			ImGui::EndTable();
+		}
+	}
+	ImGui::End();
+}
+
 void Editor::DrawRenderSettings(Engine& engine)
 {
 	DebugUI::BeginPanel("Render Settings");
@@ -3400,7 +3517,7 @@ void Editor::DrawRenderSettings(Engine& engine)
 	// 5 (UV) 는 G-buffer 에 UV 가 없어 그 프레임을 포워드로 그림.
 	const char* views[] = { "Lit", "Albedo", "World normal", "Depth", "Shadow factor", "UV", "Metal(B)/Rough(G)", "Occlusion", "Shadow cascade", "Specular F0", "Clearcoat",
 							"World position (frac)", "Geometric normal", "SSAO", "Cluster light count", "Cluster depth slice",
-							"Velocity", "Velocity error", "Rain exposure/wet/puddle", "Shading model (R skin, G SSS, B hair)", "SSS diffuse (before blur)" };
+							"Velocity", "Velocity error", "Rain exposure/wet/puddle", "Shading model (R skin, G SSS, B hair)", "SSS diffuse (before blur)", "Skin transmission", "Hair strand direction" };
 	ImGui::Combo("Debug view", &settings.debugView, views, IM_ARRAYSIZE(views));
 	if (settings.debugView == 3)
 	{

@@ -120,6 +120,9 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	// 피부 SSS: 라이팅 변형 (출력 둘) + 분리형 블러
 	{ L"DeferredLightingSssPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightSssPS" },
 	{ L"SssBlurPixelShader.hlsl", "PS_SssBlur", ShaderStage::Pixel, "SssBlurPS" },
+	// 머리카락 디퍼드 (stage5-plan 3.7): 라이팅의 머리카락 변형 (일반·SSS)
+	{ L"DeferredLightingHairPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightHairPS" },
+	{ L"DeferredLightingSssHairPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightSssHairPS" },
 };
 
 struct Renderer::PassInfo
@@ -178,6 +181,9 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
 	{ "DeferredLightSss", Shader_ScreenVS, Shader_DeferredLightSssPS, { Layout_Frame, Layout_GBuffer }, 2 },
 	{ "SssBlurH", Shader_ScreenVS, Shader_SssBlurPS, { Layout_Sss }, 1 },
 	{ "SssBlurV", Shader_ScreenVS, Shader_SssBlurPS, { Layout_Sss }, 1 },
+	// 머리카락 디퍼드: 원래 라이팅 두 변형과 같은 셋
+	{ "DeferredLightHair", Shader_ScreenVS, Shader_DeferredLightHairPS, { Layout_Frame, Layout_GBuffer }, 2 },
+	{ "DeferredLightSssHair", Shader_ScreenVS, Shader_DeferredLightSssHairPS, { Layout_Frame, Layout_GBuffer }, 2 },
 };
 
 struct Renderer::ComputePassInfo
@@ -802,8 +808,10 @@ void Renderer::BuildPassDescs()
 	}
 
 	// 디퍼드 라이팅·SSAO: 풀스크린 삼각형, 깊이 없음. 라이팅은 view.hdr 에 가산 (G-buffer 패스가 쓴 발광 + 조명. 알파 유지),
-	// SSAO 는 R8 타깃에 덮어씀. 타깃 포맷은 Get*Pipeline 이 채움.
-	for (PassId id : { Pass_DeferredLight, Pass_Ssao, Pass_SsaoBlur })
+	// SSAO 는 R8 타깃에 덮어씀. 타깃 포맷은 Get*Pipeline 이 채움. 라이팅의 SSS·머리카락 변형과 SSS 블러도 깊이 없이 그림 —
+	// 빠뜨리면 D3D12 가 깊이 형식 (D24) 과 비어 있는 DSV 가 다르다고 그릴 때마다 오류를 냄 (D3D11 은 조용히 깊이 검사를 건너뜀).
+	for (PassId id : { Pass_DeferredLight, Pass_Ssao, Pass_SsaoBlur, Pass_DeferredLightSss, Pass_SssBlurH, Pass_SssBlurV,
+					   Pass_DeferredLightHair, Pass_DeferredLightSssHair })
 	{
 		PipelineStateDesc& desc = m_passDesc[id];
 		desc.rasterizer.cull = CullMode::None;
@@ -827,6 +835,9 @@ void Renderer::BuildPassDescs()
 	m_passDesc[Pass_DeferredLightSss].blend.rt[0] = m_passDesc[Pass_DeferredLight].blend.rt[0];
 	m_passDesc[Pass_DeferredLightSss].blend.rt[1] = RenderTargetBlendDesc{};
 	m_passDesc[Pass_SssBlurV].blend.rt[0] = m_passDesc[Pass_DeferredLight].blend.rt[0];
+	// 머리카락 변형: 블렌드·래스터 상태는 원래 변형 그대로 (셰이더만 다름)
+	m_passDesc[Pass_DeferredLightHair].blend = m_passDesc[Pass_DeferredLight].blend;
+	m_passDesc[Pass_DeferredLightSssHair].blend = m_passDesc[Pass_DeferredLightSss].blend;
 
 	// 가산 버전은 블룸 합성용: 출력 = 셰이더 출력 + 기존 값 (알파는 기존 값 유지).
 	m_postAddDesc = m_passDesc[Pass_Post];
@@ -884,6 +895,7 @@ void Renderer::BuildPassDescs()
 	m_gbufferPipelines.clear();
 	InvalidateDrawListCache();   // 캐시의 DrawItem 이 옛 PSO 핸들을 들고 있음
 	m_deferredLightPipeline = PipelineHandle{};
+	m_deferredLightHairPipeline = PipelineHandle{};
 	for (PipelineHandle& handle : m_ssaoPipelines)
 	{
 		handle = PipelineHandle{};
@@ -2020,6 +2032,7 @@ void Renderer::RebuildDrawList(const Scene& scene)
 	m_farItems.clear();
 	m_objects.clear();
 	m_drawListHasSkin = false;   // fillItem 이 디퍼드 피부 항목을 만나면 켬 (SSS 패스를 돌릴지 — docs/plan/character-materials-plan.html 4.10)
+	m_drawListHasHair = false;   // 같은 방식으로 디퍼드 머리카락 (라이팅 머리카락 변형을 쓸지 — stage5-plan 3.7)
 
 	// 메시 LOD (docs/plan/foliage-billboard-lod-plan.html): 씬의 연결(메시 종류 수만큼)을 가까운 메시의 GpuMesh 에 적어 둠. 아래 오브젝트
 	// 루프는 이미 구한 GpuMesh 의 lodStamp 하나만 비교함. 스키닝 메시는 잇지 않음 (팔레트·경계가 오브젝트마다라 단순한 메시 교체가 아님).
@@ -2170,7 +2183,14 @@ void Renderer::RebuildDrawList(const Scene& scene)
 				item.gbufferPipeline = GetGBufferPipelineFor(*material, source->GetVertexFormat(), mirrored, ocean);
 				item.deferred = item.gbufferPipeline.IsValid();
 			}
+			if (item.deferred && material->shadingModel == ShadingModel::Hair && !GetDeferredLightPipeline(true).IsValid())
+			{
+				// 머리카락 디퍼드 (stage5-plan 3.7): 라이팅의 머리카락 변형을 못 만들면 G-buffer 에 넣지 않고 포워드 머리카락 PS 로
+				item.deferred = false;
+				item.gbufferPipeline = PipelineHandle{};
+			}
 			m_drawListHasSkin = m_drawListHasSkin || (item.deferred && material->shadingModel == ShadingModel::Skin);
+			m_drawListHasHair = m_drawListHasHair || (item.deferred && material->shadingModel == ShadingModel::Hair);
 			item.material = material;
 			item.object = objectIndex;
 			// 인스턴싱 (3단계): 배치에 넣을 수 있는 항목. 블렌딩(먼 것부터 하나씩), 스키닝(팔레트가 오브젝트마다), 바다(파도 VS)는 빼고,
@@ -2347,6 +2367,7 @@ void Renderer::RebuildDrawList(const Scene& scene)
 		cache.cullBack = m_settings.cullBack;
 		cache.meshLod = m_settings.meshLod;
 		cache.lodFade = m_settings.lodFade;
+		cache.hairDeferred = m_settings.hairDeferred;
 		cache.rain = m_frameRain.active;
 		cache.outlineIds = m_outlineIds;
 	}
@@ -3099,7 +3120,9 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	// SSAO: 이 뷰에 결과가 있으면 라이팅이 t29 를 읽음. 합치는 방식은 씬 설정.
 	// z = 머리카락 디더 알파: TAA 를 돌리는 뷰에서만 (TAA 가 없으면 잡음이 그대로 보여 알파 컷아웃으로 돌아감, Hair.hlsli).
 	const bool hairDither = m_settings.hairDither && TaaActive() && target.temporalSet.IsValid();
-	perFrame.aoParams = XMFLOAT4(ssaoReady ? 1.0f : 0.0f, m_ssaoSettings.multiply ? 1.0f : 0.0f, hairDither ? 1.0f : 0.0f, 0.0f);
+	// w = 피부 투과: 그림자 맵에서 잰 두께 (m) → 프로필 mm 배율 (1000 / SSS 폭). 0 = 끔 (stage5-plan 3.2, Shading.hlsli SkinTransmittance).
+	const float transmissionScale = m_settings.sssTransmission && m_settings.sssWidth > 0.0f ? 1000.0f / m_settings.sssWidth : 0.0f;
+	perFrame.aoParams = XMFLOAT4(ssaoReady ? 1.0f : 0.0f, m_ssaoSettings.multiply ? 1.0f : 0.0f, hairDither ? 1.0f : 0.0f, transmissionScale);
 	// 비 (PrepareRain 이 이번 프레임에 정함. 비가 없으면 0 — 젖음·디버그 뷰 18 이 아무것도 하지 않음). 두 뷰가 같은 값.
 	perFrame.rainParams = m_frameRain.rainParams;
 	perFrame.rainMapXZ = m_frameRain.rainMapXZ;
@@ -3378,6 +3401,10 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 		constants.hairShift = material.hairShift;
 		constants.hairTransmission = material.hairTransmission;
 		constants.hairDirectionMap = material.hairDirectionTexture.empty() ? 0.0f : 1.0f;
+		constants.skinTransmission = material.shadingModel == ShadingModel::Skin ? (std::max)(material.skinTransmission, 0.0f) : 0.0f;
+		constants.parallaxSteps = material.parallaxScale != 0.0f ? static_cast<float>(std::clamp(material.parallaxSteps, 0, 64)) : 0.0f;
+		constants.hairModel = static_cast<float>(material.hairModel);
+		constants.hairScatter = (std::max)(material.hairScatter, 0.0f);
 		m_device->UpdateBuffer(gpuMaterial->constants, &constants, sizeof(constants));
 		gpuMaterial->uploadedFrame = m_frameNumber;
 	}
@@ -3394,7 +3421,8 @@ uint32_t Renderer::MaterialStructureKey(const Material& material)
 	return (material.wireframe ? 1u : 0u) | (material.doubleSided ? 2u : 0u) | (material.alphaBlend ? 4u : 0u) | (material.transmissionFactor > 0.0f ? 8u : 0u) |
 		   (material.alphaCutoff > 0.0f ? 16u : 0u) | (material.unlit ? 32u : 0u) | (material.castShadows ? 64u : 0u) |
 		   (material.clearcoatFactor > 0.0f ? 128u : 0u) | (material.clearcoatNormalTexture.empty() ? 0u : 256u) |
-		   // 셰이딩 모델: 머리카락은 CanUseDeferred·PSO(비트 15)·instanceable 을, 피부는 그리기 목록의 피부 수(SSS 패스를 돌릴지)를 바꿈
+		   // 셰이딩 모델: 머리카락은 CanUseDeferred·PSO(비트 15)·instanceable·그리기 목록의 머리카락 여부(라이팅 머리카락 변형, stage5-plan 3.7)를,
+		   // 피부는 그리기 목록의 피부 수(SSS 패스를 돌릴지)를 바꿈. 머리카락 디퍼드 설정 (hairDeferred) 은 캐시의 설정 비교가 맡음
 		   (static_cast<uint32_t>(material.shadingModel) << 9);
 }
 

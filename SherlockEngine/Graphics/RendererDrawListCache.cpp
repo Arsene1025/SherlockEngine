@@ -105,7 +105,8 @@ bool Renderer::ReuseDrawList(const Scene& scene)
 	if (!cache.valid) { reason = "invalid"; return false; }
 	if (cache.scene != &scene) { reason = "scene"; return false; }
 	if (cache.structure != RenderRevision::GetStructure()) { reason = "structure"; return false; }
-	if (cache.wireframe != m_settings.wireframe || cache.cullBack != m_settings.cullBack || cache.meshLod != m_settings.meshLod || cache.lodFade != m_settings.lodFade)
+	if (cache.wireframe != m_settings.wireframe || cache.cullBack != m_settings.cullBack || cache.meshLod != m_settings.meshLod || cache.lodFade != m_settings.lodFade ||
+		cache.hairDeferred != m_settings.hairDeferred)
 	{
 		reason = "settings";
 		return false;

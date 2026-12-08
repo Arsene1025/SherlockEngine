@@ -50,9 +50,10 @@ bool Renderer::CanUseDeferred(const Material& material) const
 	//   투과   — 확산을 줄이고 알파를 바꾸는 값을 저장할 칸이 없음. 지금은 IsBlended 가 투과 재질을 이미 블렌딩으로 분류하므로
 	//            아래 검사는 방어용 (IsBlended 규칙이 바뀌어도 G-buffer 로 오지 않게)
 	//   코팅 노멀 맵 — 세 번째 노멀을 저장할 칸이 없음 (코팅 노멀 = 기하 노멀로 가정하고 GB1 에 노멀 둘만 둠)
-	//   머리카락 — 셰이딩이 달라 포워드의 머리카락 PS 로 그림 (docs/plan/character-materials-plan.html 4.8)
+	//   머리카락 — 설정 hairDeferred 를 끄면 포워드의 머리카락 PS 로 (docs/plan/character-materials-plan.html 4.8). 켜면 G-buffer 에
+	//            가닥 방향·기울임·투과를 담고 라이팅 머리카락 변형이 셰이딩 (stage5-plan 3.7)
 	if (IsBlended(material) || material.unlit) return false;
-	if (material.shadingModel == ShadingModel::Hair) return false;
+	if (material.shadingModel == ShadingModel::Hair && !m_settings.hairDeferred) return false;
 	if (material.transmissionFactor > 0.0f) return false;
 	if (material.clearcoatFactor > 0.0f && !material.clearcoatNormalTexture.empty()) return false;
 	return true;
@@ -88,8 +89,9 @@ bool Renderer::CreateGBuffer(ViewTarget& view, const std::string& base)
 
 	// SSAO 타깃은 G-buffer 가 있을 때만 의미가 있음 (노멀을 GB1 에서 읽음). 실패해도 디퍼드는 됨 — t29 에 흰색을 꽂음.
 	CreateSsaoTargets(view, base);
-	// 피부 SSS 타깃 (GB0·GB4·깊이를 읽음). 실패하면 이 뷰는 SSS 없이 그림.
-	CreateSssTargets(view, base);
+	// 피부 SSS 타깃 (GB0·GB4·깊이를 읽음)은 이 뷰가 SSS 를 처음 돌릴 때 만듦 (UseSss → EnsureSssTargets, stage5-plan 3.1).
+	view.sssName = base;
+	view.sssFailed = false;
 	const TextureHandle ao = view.ssaoBlur.IsValid() ? view.ssaoBlur : m_textures.GetWhite();
 
 	// 라이팅 PS 의 G-buffer 셋. 순서 = CreateLayouts 의 gbufferLayout: t23 깊이, t25~t28, t29 SSAO, t32 GB4.
@@ -210,7 +212,8 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 			  };
 		GpuProfileScope gpuScope(cmd, "DeferredLight");
 		cmd.BeginRenderPass(pass);
-		const PipelineHandle pipeline = sss ? GetSssPipeline(Pass_DeferredLightSss) : GetDeferredLightPipeline();
+		// 디퍼드 머리카락이 있는 프레임은 머리카락 변형 (stage5-plan 3.7)
+		const PipelineHandle pipeline = sss ? GetSssPipeline(m_drawListHasHair ? Pass_DeferredLightSssHair : Pass_DeferredLightSss) : GetDeferredLightPipeline(m_drawListHasHair);
 		if (pipeline.IsValid())
 		{
 			cmd.SetPipelineState(pipeline);
@@ -226,10 +229,10 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 
 	// ---- 4a·4b. 피부 SSS 블러: 가로 (sssDiffuse → sssTemp), 세로 (→ hdr 에 × 알베도 가산). 포워드 앞이라 머리카락·블렌딩은 섞이지 않음.
 	// 디버그 뷰 20 은 블러 전 조도를 라이팅이 직접 그렸으므로 건너뜀. 깊이는 아직 DepthRead (블러가 읽음).
-	if (sss && m_settings.debugView != 20)
+	if (sss && m_settings.debugView != 20 && m_settings.debugView != 21)
 	{
 		GpuProfileScope gpuScope(cmd, "Sss");
-		RenderSss(cmd, view);
+		RenderSss(cmd, view, camera, viewIndex == 0);
 	}
 
 	// ---- 5. 포워드: 깊이를 다시 쓰기 상태로 (포워드 불투명이 깊이를 씀). 하늘은 G-buffer 깊이로 가려짐 ----
@@ -291,13 +294,14 @@ PipelineHandle Renderer::GetGBufferPipelineFor(const Material& material, VertexF
 	return handle;
 }
 
-PipelineHandle Renderer::GetDeferredLightPipeline()
+PipelineHandle Renderer::GetDeferredLightPipeline(bool hair)
 {
-	if (m_deferredLightPipeline.IsValid()) return m_deferredLightPipeline;
+	PipelineHandle& cached = hair ? m_deferredLightHairPipeline : m_deferredLightPipeline;
+	if (cached.IsValid()) return cached;
 	// FP16 view.hdr 에 가산 (BuildPassDescs 의 Pass_DeferredLight 블렌드). 깊이 없음.
-	PipelineStateDesc desc = m_passDesc[Pass_DeferredLight];
+	PipelineStateDesc desc = m_passDesc[hair ? Pass_DeferredLightHair : Pass_DeferredLight];
 	desc.rtvFormats[0] = Format::R16G16B16A16_FLOAT;
 	desc.rtvCount = 1;
-	m_deferredLightPipeline = m_device->CreatePipeline(desc);
-	return m_deferredLightPipeline;
+	cached = m_device->CreatePipeline(desc);
+	return cached;
 }

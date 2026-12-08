@@ -77,9 +77,18 @@ float4 ShadeForward(VSOutput input, bool isFrontFace)
         {
             result = float4(CharacterDebugColor(MaterialCharacterData(input.uv)), 1.0f);
         }
-        else if (debugView == 20)
+        else if (debugView == 20 || debugView == 21)
         {
             result = float4(0.0f, 0.0f, 0.0f, 1.0f);   // 블러 전 SSS 조도 — 포워드 표면은 SSS 를 받지 않음 (디퍼드 피부만)
+        }
+        else if (debugView == 22)
+        {
+            // 가닥 방향 (× 0.5 + 0.5, stage5-plan 3.7) — 디퍼드 머리카락의 각도 인코딩과 비교하는 기준. 머리카락이 아니면 검정
+#ifdef SHERLOCK_HAIR
+            result = float4(EvaluateHair(input, s).tangent * 0.5f + 0.5f, 1.0f);
+#else
+            result = float4(0.0f, 0.0f, 0.0f, 1.0f);
+#endif
         }
         else if (SurfaceDebugColor(debugView, s, input.worldPosition, debugColor))
         {

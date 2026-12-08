@@ -18,25 +18,77 @@
 // xy 를 (높이 − 기준면) × 배율만큼 곱해 UV 에 더함. V_ts.z 로 나누지 않아 스치는 각도에서도 오프셋이 배율을 넘지 않음.
 // 탄젠트 프레임은 EvaluateMaterialSurface 와 같은 식 (B 가 +v 방향 — 노멀 맵과 같은 규칙). parallaxScale 이 0 이면 UV 를 그대로 돌려줌
 // (상수 분기라 이전과 비트 단위로 같음). 높이 표본은 분기 밖에서 항상 읽음 (그래디언트는 균일한 흐름에서만 안전).
-float2 MaterialParallaxUV(VSOutput input, bool isFrontFace)
+// 시차 차폐 매핑 (POM, Tatarchuk 2006 — docs/plan/character-materials-stage5-plan.html 3.4). 시선 광선을 높이 1 에서 0 까지 같은 간격으로
+// 내려가며 처음 높이 맵 아래로 들어간 단계를 찾고, 앞 단계와 사이를 직선으로 보정함. 기하 표면은 높이 parallaxRefPlane 에 있다고 봄 —
+// 높이 h 의 광선 점은 uv0 + (V.xy / V.z) × parallaxScale × (h − 기준면). 오프셋 한 번 (아래 MaterialParallaxUV) 과 같은 기준면·부호.
+// 표본은 SampleGrad (원래 UV 의 기울기): 반복문 안 Sample 은 기울기가 정의되지 않고, 밀린 UV 의 기울기는 홈 경계에서 튐.
+float2 ParallaxOcclusionUV(float2 uv0, float3 viewTangent)
 {
-    const float height = heightTexture.Sample(albedoSampler, input.uv).r;
-    const float faceSign = isFrontFace ? 1.0f : -1.0f;
-    const float3 N = faceSign * SafeNormalize(input.normal, float3(0.0f, 1.0f, 0.0f));
-    const float3 T = SafeNormalize(input.tangent.xyz - N * dot(N, input.tangent.xyz), float3(1.0f, 0.0f, 0.0f));
-    const float3 B = cross(N, T) * input.tangent.w;
-    const float3 V = SafeNormalize(cameraPosition - input.worldPosition, N);
-    const float2 viewTangent = float2(dot(V, T), dot(V, B));
-    const float2 offset = viewTangent * ((height - parallaxRefPlane) * parallaxScale);
-    return parallaxScale != 0.0f ? input.uv + offset : input.uv;
+    const float2 dx = ddx(uv0);
+    const float2 dy = ddy(uv0);
+    // 스치듯 볼수록 V.z → 0 이라 이동이 끝없이 커짐 — 0.1 아래로 내리지 않음
+    const float2 slope = viewTangent.xy / max(viewTangent.z, 0.1f) * parallaxScale;
+    // 비스듬할수록 단계를 늘림: 정면 (|V.z| = 1) 은 최대의 1/4
+    const float count = max(round(lerp(parallaxSteps, parallaxSteps * 0.25f, saturate(abs(viewTangent.z)))), 1.0f);
+    const float layer = 1.0f / count;
+    float rayHeight = 1.0f;
+    float surface = heightTexture.SampleGrad(albedoSampler, uv0 + slope * (rayHeight - parallaxRefPlane), dx, dy).r;
+    float prevRay = rayHeight;
+    float prevSurface = surface;
+    [loop]
+    for (uint i = 0; i < (uint)count && surface < rayHeight; ++i)
+    {
+        prevRay = rayHeight;
+        prevSurface = surface;
+        rayHeight -= layer;
+        surface = heightTexture.SampleGrad(albedoSampler, uv0 + slope * (rayHeight - parallaxRefPlane), dx, dy).r;
+    }
+    // 앞 단계는 광선이 표면 위 (above ≥ 0), 이번 단계는 아래 (below ≤ 0). 둘 사이 (광선 − 표면) 가 0 이 되는 높이.
+    // 첫 표본부터 닿았으면 (above = below = 0) 높이 1 그대로.
+    const float above = prevRay - prevSurface;
+    const float below = rayHeight - surface;
+    const float t = above / max(above - below, 1e-5f);
+    return uv0 + slope * (lerp(prevRay, rayHeight, t) - parallaxRefPlane);
 }
 
-// 캐릭터 재질 G-buffer 칸 (GB4, GBuffer.hlsli): r = 셰이딩 모델 ÷ 255, g = 피부 SSS 세기 (피부가 아니면 0). 포워드 디버그 뷰 19 도 같은 값을 씀.
+float2 MaterialParallaxUV(VSOutput input, bool isFrontFace)
+{
+    // 높이 읽기도 분기 안 — 패럴랙스 없는 재질 (대부분) 은 높이 텍스처를 읽지 않음. parallaxScale 은 재질 상수라 균일한 분기.
+    // 반환문은 하나 — 중간 return 이 있으면 fxc 가 X4000 (초기화 안 된 변수) 경고를 냄.
+    float2 uv = input.uv;
+    [branch]
+    if (parallaxScale != 0.0f)
+    {
+        const float faceSign = isFrontFace ? 1.0f : -1.0f;
+        const float3 N = faceSign * SafeNormalize(input.normal, float3(0.0f, 1.0f, 0.0f));
+        const float3 T = SafeNormalize(input.tangent.xyz - N * dot(N, input.tangent.xyz), float3(1.0f, 0.0f, 0.0f));
+        const float3 B = cross(N, T) * input.tangent.w;
+        const float3 V = SafeNormalize(cameraPosition - input.worldPosition, N);
+        const float2 viewTangent = float2(dot(V, T), dot(V, B));
+        [branch]
+        if (parallaxSteps >= 1.0f)
+        {
+            uv = ParallaxOcclusionUV(input.uv, float3(viewTangent, dot(V, N)));
+        }
+        else
+        {
+            // 오프셋 한 번 (오프셋 제한, V.z 로 나누지 않음)
+            const float height = heightTexture.Sample(albedoSampler, input.uv).r;
+            uv = input.uv + viewTangent * ((height - parallaxRefPlane) * parallaxScale);
+        }
+    }
+    return uv;
+}
+
+// 캐릭터 재질 G-buffer 칸 (GB4, GBuffer.hlsli): r = 셰이딩 모델 ÷ 255, g = 피부 SSS 세기 (피부가 아니면 0),
+// b = 피부 투과 세기 ÷ 4 (마스크 R × skinTransmission, docs/plan/character-materials-stage5-plan.html 3.2). 포워드 디버그 뷰 19 도 같은 값을 씀.
 float4 MaterialCharacterData(float2 uv)
 {
     const bool skin = shadingModel == SHADING_MODEL_SKIN;
-    const float sss = saturate(subsurfaceTexture.Sample(albedoSampler, uv).r * subsurfaceStrength);
-    return float4(shadingModel / 255.0f, skin ? sss : 0.0f, 0.0f, 0.0f);
+    const float mask = subsurfaceTexture.Sample(albedoSampler, uv).r;
+    const float sss = saturate(mask * subsurfaceStrength);
+    const float transmission = saturate(mask * skinTransmission * 0.25f);
+    return float4(shadingModel / 255.0f, skin ? sss : 0.0f, skin ? transmission : 0.0f, 0.0f);
 }
 
 // Reoriented Normal Mapping (Barré-Brisebois·Hill 2012, "Blending in Detail"). 두 탄젠트 공간 노멀 (단위 벡터) 에서 디테일을 기본 노멀이

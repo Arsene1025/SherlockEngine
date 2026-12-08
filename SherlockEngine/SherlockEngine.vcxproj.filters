@@ -65,6 +65,9 @@
     <ClCompile Include="Editor\EditorHistory.cpp">
       <Filter>Editor</Filter>
     </ClCompile>
+    <ClCompile Include="Editor\ModelMaterialReload.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
     <ClCompile Include="Editor\Editor.cpp">
       <Filter>Editor</Filter>
     </ClCompile>
@@ -333,6 +336,9 @@
       <Filter>Editor</Filter>
     </ClInclude>
     <ClInclude Include="Editor\EditorHistory.h">
+      <Filter>Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Editor\ModelMaterialReload.h">
       <Filter>Editor</Filter>
     </ClInclude>
     <ClInclude Include="Editor\Editor.h">
@@ -803,6 +809,12 @@
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="Shaders\SssBlurPixelShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\DeferredLightingHairPixelShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\DeferredLightingSssHairPixelShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="Shaders\GBufferPixelShader.hlsl">

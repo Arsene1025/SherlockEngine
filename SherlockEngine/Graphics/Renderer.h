@@ -108,6 +108,14 @@ struct RenderSettings
 	float sssWidth = 1.0f;
 	// SSS 표본 수 (방향마다). 17 또는 25. --sss-samples=
 	int sssSamples = 25;
+	// 피부 투과 (docs/plan/character-materials-stage5-plan.html 3.2): 그림자 맵 깊이로 잰 두께만큼 역광이 비침. 재질 skinTransmission 이
+	// 0 이면 계산하지 않음. SSS 라이팅 변형 안에서만 돎 (SSS 를 끄면 같이 꺼짐). --sss-transmission=1|0.
+	bool sssTransmission = true;
+	// SSS 블러를 피부 물체의 화면 사각형으로 줄임 (stage5-plan 3.6). 스키닝 메시는 경계를 몰라 화면 전체. --sss-rect=1|0.
+	bool sssRect = true;
+	// 머리카락을 G-buffer 로 그려 라이팅 패스에서 셰이딩 (SSAO 를 받음, stage5-plan 3.7). 끄면 포워드 머리카락 PS. --hair-deferred=1|0.
+	// 바꾸면 그리기 목록을 다시 만듦 (항목의 deferred·G-buffer PSO 가 바뀜).
+	bool hairDeferred = true;
 	// 머리카락 디더 알파 (docs/plan/character-materials-plan.html 3.4): TAA 가 켜진 뷰에서 머리카락 재질의 알파 문턱값을 픽셀·프레임마다
 	// 바뀌는 잡음으로. 끄거나 TAA 가 꺼지면 알파 컷아웃 그대로. --hair-dither=1|0.
 	bool hairDither = true;
@@ -239,6 +247,7 @@ public:
 		uint32_t shadowViewsOffscreen = 0;   // 메인 카메라 절두체 밖 지역광에 간 그림자 뷰 수 (3a 를 끄면 늘어남 — 낭비된 아틀라스 타일)
 		bool ssao = false;                   // 이번 프레임 메인 뷰에 SSAO 를 그렸는가
 		bool sss = false;                    // 이번 프레임 메인 뷰에 피부 SSS 를 그렸는가
+		uint32_t sssRectPixels = 0;          // 메인 뷰 SSS 블러가 돈 사각형 넓이 (픽셀, stage5-plan 3.6). 화면 전체면 뷰 크기
 		// ---- 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html) ----
 		bool drawListReused = false;            // 이번 프레임에 목록을 다시 만들지 않고 자세만 고쳤는가
 		uint32_t drawListTouched = 0;           // 그때 다시 계산한 오브젝트 수 (움직인 것 + 컴포넌트가 붙은 것)
@@ -276,6 +285,7 @@ public:
 		uint32_t x = 0, y = 0, size = 0;     // 아틀라스 안의 픽셀 사각형 (정사각형)
 		uint32_t atlas = 0;                  // 0 = 메인 아틀라스(m_shadowMap), 1 = CSM 아틀라스(m_csmMap)
 		DirectX::XMFLOAT4 params = {};       // b6 의 params 와 같은 뜻
+		DirectX::XMFLOAT2 depthRange = {};   // b6 의 depthRange (near, far)
 		DirectX::XMFLOAT4 cullSphere = {};   // 단계 6. xyz = 광원 위치, w = 범위. w = 0 이면 컬링 안 함
 		uint32_t lightIndex = 0;             // 씬 조명 번호 (Scene::GetLights 의 인덱스. BuildShadowViews 끝에서 t15 번호를 바꿔 둠)
 	};
@@ -605,6 +615,9 @@ private:
 		Shader_HairPS,                   // 머리카락 (docs/plan/character-materials-plan.html, Shaders/Hair.hlsli): BasicPS 에 SHERLOCK_HAIR
 		Shader_DeferredLightSssPS,       // 피부 SSS (같은 계획 4.6·4.7): 디퍼드 라이팅에 SHERLOCK_SSS_SPLIT — 출력 둘 (hdr, sssDiffuse)
 		Shader_SssBlurPS,                // 분리형 블러 (가로·세로)
+		// 머리카락 디퍼드 (docs/plan/character-materials-stage5-plan.html 3.7): 라이팅에 SHERLOCK_HAIR_DEFERRED — 일반·SSS 두 변형
+		Shader_DeferredLightHairPS,
+		Shader_DeferredLightSssHairPS,
 		Shader_Count
 	};
 	enum LayoutId : uint32_t
@@ -682,6 +695,8 @@ private:
 		Pass_DeferredLightSss,        // ScreenVS + DeferredLightSssPS { 프레임, G-buffer } — RT 0 hdr 가산, RT 1 sssDiffuse 덮어쓰기 (RT 별 블렌드)
 		Pass_SssBlurH,                // ScreenVS + SssBlurPS { SSS } — sssDiffuse → sssTemp 덮어쓰기
 		Pass_SssBlurV,                // ScreenVS + SssBlurPS { SSS } — sssTemp → hdr 가산 (× 알베도)
+		Pass_DeferredLightHair,       // ScreenVS + DeferredLightHairPS { 프레임, G-buffer } — Pass_DeferredLight 와 같은 상태, 머리카락 픽셀도 셰이딩 (3.7)
+		Pass_DeferredLightSssHair,    // ScreenVS + DeferredLightSssHairPS — Pass_DeferredLightSss 와 같은 상태 (피부 + 머리카락)
 		Pass_Count
 	};
 	// 셋 인덱스 = 그 패스의 PipelineStateDesc::bindingLayouts 인덱스 (CommandList::SetResourceSet 의 첫 인자).
@@ -833,7 +848,7 @@ private:
 	// 디퍼드 씬 패스: G-buffer 패스 → (SSAO) → 라이팅 패스 → 포워드 패스. RenderScenePass 가 디퍼드일 때 부름.
 	void RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, ViewTarget& view, const Camera& camera, const char* debugName, uint32_t viewIndex);
 	PipelineHandle GetGBufferPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean = false, bool instanced = false, bool lodFade = false);
-	PipelineHandle GetDeferredLightPipeline();
+	PipelineHandle GetDeferredLightPipeline(bool hair = false);   // hair: 머리카락 변형 (그리기 목록에 디퍼드 머리카락이 있는 프레임)
 
 	// ---- 3a·3b: 조명 컬링·그림자 우선순위·클러스터 (RendererClusters.cpp) ----
 	// 조명 하나의 경계 구 (월드). 방향광은 w < 0 (무한). 스팟은 원뿔을 담는 가장 작은 구, 포인트는 (위치, 범위).
@@ -876,10 +891,13 @@ private:
 	// b4 를 올림 (커널은 표본 수가 바뀔 때만 다시 만듦). vertical = 세로 (마지막) 패스.
 	void UploadSssConstants(bool vertical);
 	// 들어올 때: sssDiffuse 가 RenderTarget (라이팅이 막 씀), 깊이 DepthRead, GB0·GB4 ShaderResource. 가로 → sssTemp, 세로 → hdr 가산.
-	void RenderSss(RHI::CommandList& cmd, ViewTarget& view);
+	void RenderSss(RHI::CommandList& cmd, ViewTarget& view, const Camera& camera, bool mainView);
+	// 피부 항목 경계 구를 이 카메라 화면에 투영해 합친 사각형 (픽셀). false = 화면 전체 (경계를 모르는 스키닝 메시, near 에 걸침, 설정 끔).
+	bool ComputeSkinScreenRect(const Camera& camera, uint32_t width, uint32_t height, Viewport& rect) const;
 	PipelineHandle GetSssPipeline(PassId pass);
 	// 이번 프레임에 SSS 를 돌리는가: 설정이 켜짐 + 이 뷰에 타깃 + 그리기 목록에 디퍼드 피부 + 디버그 뷰 0·20 + PSO 를 만들 수 있음
-	bool UseSss(const ViewTarget& view);
+	bool UseSss(ViewTarget& view);
+	bool EnsureSssTargets(ViewTarget& view);
 	// 디버그 선 (본·Raycast 등). 선은 Engine 이 소유한 DebugDraw 가 모으고, Renderer 는 읽기만 함: UploadDebugLines 가 그 월드 공간
 	// 선 목록을 프레임마다 동적 정점 버퍼에 올리고, DrawDebugLines 가 씬 패스 끝(하늘 뒤)에 깊이 테스트 없이 그림.
 	void UploadDebugLines(const DebugDraw& debugDraw);
@@ -1029,6 +1047,11 @@ private:
 		// 피부 SSS (docs/plan/character-materials-plan.html 4.7): 라이팅의 피부 확산 조도 (sssDiffuse) 와 가로 블러 결과 (sssTemp).
 		// R16G16B16A16_FLOAT (R11G11B10 은 피부에서 4 LSB 차이), 뷰 크기. sssSetH = Layout_Sss { b0, b4, t13 sssDiffuse, t23 깊이, t25 GB0, t32 GB4 }, sssSetV = t13 sssTemp.
 		// 못 만들면 이 뷰는 SSS 없이 그림 (HasSss false).
+		// 지연 생성 (docs/plan/character-materials-stage5-plan.html 3.1): G-buffer 와 같이 만들지 않고 이 뷰가 SSS 를 처음 돌릴 때 만듦
+		// (EnsureSssTargets). 한 번 만들면 피부가 사라져도 남김. sssName = 디버그 이름 앞머리, sssFailed = 만들기 실패 (G-buffer 를
+		// 다시 만들 때까지 다시 시도하지 않음).
+		std::string sssName;
+		bool sssFailed = false;
 		TextureHandle sssDiffuse;
 		TextureHandle sssTemp;
 		ResourceSetHandle sssSetH;
@@ -1142,7 +1165,7 @@ private:
 	// 캐스케이드의 뷰 번호를 돌려줌 (실패 시 UINT32_MAX).
 	uint32_t AddCascadeViews(const Camera& camera, const GpuLight& light, uint32_t lightIndex);
 	// 새 뷰의 번호를 돌려줌. 자리가 없으면 UINT32_MAX.
-	uint32_t AddShadowView(const DirectX::XMMATRIX& viewProj, uint32_t x, uint32_t y, uint32_t size, const DirectX::XMFLOAT4& params, uint32_t lightIndex, uint32_t atlas = 0);
+	uint32_t AddShadowView(const DirectX::XMMATRIX& viewProj, uint32_t x, uint32_t y, uint32_t size, const DirectX::XMFLOAT4& params, uint32_t lightIndex, uint32_t atlas, DirectX::XMFLOAT2 depthRange);
 	void UploadShadowConstants();   // b6 전체 + b5 단위 행렬. 그림자가 꺼진 프레임에도 부름 (D3D12 의 Dynamic CB 갱신 검사)
 
 	const GpuMesh* GetOrCreateGpuMesh(const Mesh& mesh);
@@ -1210,8 +1233,9 @@ private:
 	std::unordered_map<uint32_t, PipelineHandle> m_shadowPipelines;
 	std::unordered_map<uint32_t, PipelineHandle> m_gbufferPipelines;   // GetGBufferPipelineFor (키는 메인과 같은 모양)
 	PipelineHandle m_deferredLightPipeline;
+	PipelineHandle m_deferredLightHairPipeline;
 	PipelineHandle m_ssaoPipelines[2];   // [blur]
-	PipelineHandle m_sssPipelines[3];    // [0] 라이팅 SSS 변형, [1] 가로, [2] 세로
+	PipelineHandle m_sssPipelines[4];    // [0] 라이팅 SSS 변형, [1] 가로, [2] 세로, [3] 라이팅 SSS + 머리카락 변형
 
 	// ---- 클러스터 (3b) ----
 	static constexpr uint32_t kInitialClusterLightRefs = 16384;   // t31 처음 원소 수 (64KB)
@@ -1265,6 +1289,7 @@ private:
 	BufferHandle m_sssCB;                          // b4 Dynamic (SssConstants). 가로·세로 패스마다 올림
 	std::vector<DirectX::XMFLOAT4> m_sssKernel;    // 피부 프로필 커널 (sssSamples 개). 표본 수가 바뀔 때만 다시 만듦
 	bool m_drawListHasSkin = false;                // 그리기 목록에 디퍼드로 그리는 피부 재질이 있는가 (RebuildDrawList 가 셈, 캐시 프레임은 그대로)
+	bool m_drawListHasHair = false;                // 그리기 목록에 디퍼드로 그리는 머리카락 재질이 있는가 — 라이팅 머리카락 변형을 쓸지 (stage5-plan 3.7)
 	PipelineHandle m_skyPipeline;
 	PipelineHandle m_debugLinePipeline;
 	PipelineHandle m_particlePipeline;
@@ -1646,7 +1671,7 @@ private:
 		bool motionStale = false;             // 캐시 프레임이 있었음: 정적인 오브젝트는 속도 버퍼 표에 쓰지 않았으므로 다시 만들 때 먼저 채움
 		const Scene* scene = nullptr;
 		uint64_t structure = 0;
-		bool wireframe = false, cullBack = false, meshLod = false, lodFade = false, rain = false;
+		bool wireframe = false, cullBack = false, meshLod = false, lodFade = false, rain = false, hairDeferred = false;
 		std::vector<uint64_t> outlineIds;
 		std::vector<DrawCacheNode> nodes;
 		std::vector<DrawCacheMaterial> materials;

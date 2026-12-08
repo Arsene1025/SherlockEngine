@@ -113,6 +113,21 @@ def make_textures():
     eye_height = np.clip((r - 0.215) / 0.03, 0.0, 1.0)   # 홍채 0, 흰자 1 (부드러운 경계)
     save_png("EyeHeight.png", eye_height, "L")
 
+    # POM 판 (5단계 3.4): 8 × 8 칸 격자, 칸 윗면 높이 1, 홈 바닥 0 (홈 폭 칸의 18 %, 가장자리 경사 3 %). 알베도는 칸마다 조금 다른 타일 색, 홈은 어두움
+    size = 512
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    cell_u = ((xx + 0.5) / size * 8.0) % 1.0
+    cell_v = ((yy + 0.5) / size * 8.0) % 1.0
+    edge = np.minimum(np.minimum(cell_u, 1.0 - cell_u), np.minimum(cell_v, 1.0 - cell_v))   # 칸 가장자리까지 거리 (칸 단위)
+    pom_height = np.clip((edge - 0.09) / 0.03, 0.0, 1.0)
+    save_png("PomHeight.png", pom_height, "L")
+    cell_id = (np.floor((xx + 0.5) / size * 8.0) + 8.0 * np.floor((yy + 0.5) / size * 8.0)).astype(np.int32)
+    tint = 0.85 + 0.15 * np.sin(cell_id * 12.9898)[..., None] * np.array([1.0, 0.8, 0.6])
+    tile = np.array([0.75, 0.55, 0.4]) * tint
+    groove = np.array([0.08, 0.07, 0.06])
+    pom_albedo = groove + (tile - groove) * pom_height[..., None]
+    save_png("PomAlbedo.png", np.power(np.clip(pom_albedo, 0.0, 1.0), 1 / 2.2), "RGB")
+
     # 머리카락: 256 × 512 카드 텍스처. 세로 가닥 (u 위치마다 굵기·밝기 다름), 아래(v→1)로 갈수록 가늘어짐
     w, h = 256, 512
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -257,6 +272,8 @@ def celeste_materials():
 # (docs/report/data/2026-12-07-character-materials/cshots.sh). 카메라 오브젝트로 두면 프러스텀 선이 다른 시점에 겹쳐 보여서 두지 않음.
 PROPS_X = 6.0      # 시험 물체 묶음을 Celeste 오른쪽으로 옮긴 거리 (뒤 점광원이 서로 닿지 않게)
 DEFAULT_X = -2.5   # 비교용 Celeste (캐릭터 설정 없음) 위치
+PLATES_X = -5.5    # 피부 투과 판 (두께 3·10·30 mm, 5단계 3.2). 뒤 스폿이 다른 물체에 닿지 않게 비교용 Celeste 왼쪽
+POM_X = -9.0       # 바닥에 눕힌 POM 판 둘 (오프셋 한 번 · POM 32 단계, 5단계 3.4)
 VIEWS = [
     ("View Face", (0.22, 1.63, -0.5), (0.0, 1.6, 0.0)),                                   # Celeste 얼굴 (기본 시점)
     ("View Face Default", (DEFAULT_X + 0.22, 1.63, -0.5), (DEFAULT_X, 1.6, 0.0)),          # 같은 각도, 들여온 그대로인 Celeste
@@ -265,6 +282,11 @@ VIEWS = [
     ("View Eyes", (PROPS_X - 2.6, 2.4, 0.3), (PROPS_X - 1.35, 2.0, 1.6)),                 # 눈 판 둘 (패럴랙스 있음·없음) 비스듬히
     ("View Hair Cards", (PROPS_X + 1.25, 2.0, 0.2), (PROPS_X + 1.25, 2.0, 1.5)),          # 머리카락 카드
     ("View Overview", (2.8, 3.0, -8.5), (2.8, 1.0, 1.0)),                                 # 전체
+    # 5단계 (docs/plan/character-materials-stage5-plan.html)
+    ("View Transmission Plates", (PLATES_X, 1.0, -1.1), (PLATES_X, 1.0, 0.0)),            # 두께가 다른 피부 판 셋 + 뒤 스폿 (3.2)
+    ("View Hair Marschner", (PROPS_X + 1.95, 2.0, 0.2), (PROPS_X + 1.95, 2.0, 1.5)),      # 왼쪽 Kajiya-Kay 카드, 오른쪽 Marschner 카드 (3.5)
+    ("View Parallax Plates", (POM_X, 0.75, -2.6), (POM_X, 0.0, -0.9)),                    # 왼쪽 오프셋 한 번, 오른쪽 POM — 비스듬히 (3.4)
+    ("View Hair Scatter", (PROPS_X + 0.4, 2.0, 0.2), (PROPS_X + 0.4, 2.0, 1.5)),          # 가운데 다중 산란 0.4 Marschner 카드, 오른쪽 Kajiya-Kay 카드 (3.5)
 ]
 
 
@@ -278,9 +300,9 @@ def make_scene():
     for m in imported:
         m = dict(m)
         if m["name"] in ("MI_CELESTE_HEAD_01", "MI_CELESTE_BODY_01"):
-            m.update(shadingModel="skin", **pores)
+            m.update(shadingModel="skin", skinTransmission=1.0, **pores)
         elif m["name"] == "MI_CELESTE_CARUNCLE_01":
-            m.update(shadingModel="skin")
+            m.update(shadingModel="skin", skinTransmission=1.0)
         elif m["name"] == "MI_CELESTE_Hair_06":
             m.update(shadingModel="hair", hairShift=[0.06, -0.06], hairTransmission=1.0)   # 방향 맵 없음 → +V
         elif m["name"].startswith("MI_CELESTE_EYES"):
@@ -303,6 +325,20 @@ def make_scene():
                  hairTransmission=1.5, sampler=1),
         material("Backdrop", baseColor=[0.25, 0.3, 0.35, 1.0], roughness=0.9),
         material("EyeFlat", albedoTexture=TEX + "EyeAlbedo.png", roughness=0.15, doubleSided=True, sampler=1),   # 패럴랙스 없는 비교용
+        material("Skin_Transmission", baseColor=skin_color, roughness=0.5, shadingModel="skin", skinTransmission=1.0),   # 투과 판 (5단계 3.2)
+        # POM 판 (5단계 3.4). 기준면 1 = 칸 윗면이 기하 면, 홈이 안으로 들어감. 깊이 parallaxScale 0.08 (판 1 m 에 8 cm)
+        material("Pom_Offset", albedoTexture=TEX + "PomAlbedo.png", roughness=0.6, heightTexture=TEX + "PomHeight.png", parallaxScale=0.08,
+                 parallaxRefPlane=1.0, sampler=2),
+        material("Pom_Occlusion", albedoTexture=TEX + "PomAlbedo.png", roughness=0.6, heightTexture=TEX + "PomHeight.png", parallaxScale=0.08,
+                 parallaxRefPlane=1.0, parallaxSteps=32, sampler=2),
+        # Marschner 머리카락 카드 (5단계 3.5) — Hair 와 같은 텍스처·값, 반사 모델만 다름
+        material("Hair_Marschner", albedoTexture=TEX + "HairAlbedo.png", roughness=0.45, alphaCutoff=0.4, doubleSided=True, shadingModel="hair",
+                 hairDirectionTexture=TEX + "HairDirection.png", subsurfaceTexture=TEX + "HairTranslucency.png", hairShift=[0.08, -0.04],
+                 hairTransmission=1.5, hairModel="marschner", sampler=1),
+        # 다중 산란을 낮춘 Marschner 카드 (hairScatter 0.4). Celeste 머리카락에서 0.3 ~ 0.45 면 평균 밝기가 Kajiya-Kay 와 비슷함
+        material("Hair_MarschnerLowScatter", albedoTexture=TEX + "HairAlbedo.png", roughness=0.45, alphaCutoff=0.4, doubleSided=True,
+                 shadingModel="hair", hairDirectionTexture=TEX + "HairDirection.png", subsurfaceTexture=TEX + "HairTranslucency.png",
+                 hairShift=[0.08, -0.04], hairTransmission=1.5, hairModel="marschner", hairScatter=0.4, sampler=1),
     ]
     first_character = len(props)
     first_reference = first_character + len(character)
@@ -337,14 +373,27 @@ def make_scene():
     add("EyeFlat", 3, 8, (x - 0.8, 2.0, 1.6), rotation=(face, 0.0, 0.0), scale=(0.9, 1.0, 0.9))
     for i, cx in enumerate((0.9, 1.25, 1.6)):
         add("HairCard%d" % i, 3, 6, (x + cx, 2.0, 1.5 + 0.08 * i), rotation=(face, 0.0, 0.0), scale=(0.5, 1.0, 1.0))
+    # Marschner 카드: Kajiya-Kay 카드 셋 오른쪽 (5단계 3.5). 시점 Hair Marschner 에서 오른쪽 Kajiya-Kay 카드와 나란히 보임
+    add("HairCardMarschner", 3, 12, (x + 2.3, 2.0, 1.5 + 0.16), rotation=(face, 0.0, 0.0), scale=(0.5, 1.0, 1.0))
+    # 다중 산란을 낮춘 Marschner 카드: Kajiya-Kay 카드 셋 왼쪽 빈자리 (오른쪽은 배경판 끝 x + 3 을 넘음). 시점 Hair Scatter
+    add("HairCardMarschnerLowScatter", 3, 13, (x + 0.4, 2.0, 1.5 + 0.16), rotation=(face, 0.0, 0.0), scale=(0.5, 1.0, 1.0))
     add("Backdrop", 3, 7, (x, 2.5, 4.5), rotation=(face, 0.0, 0.0), scale=(6.0, 1.0, 5.0))
+    # 피부 투과 판 셋 (두께 3·10·30 mm, 0.3 m 정사각형, −Z 를 봄). 뒤 스폿이 판 뒤에서 비춤 — 카메라 쪽 면에 두께에 따른 투과가 보여야 함
+    for i, thickness in enumerate((0.003, 0.01, 0.03)):
+        add("TransmissionPlate%d" % i, 2, 9, (PLATES_X - 0.4 + 0.4 * i, 1.0, 0.0), scale=(0.3, 0.3, thickness))
+    # POM 판 둘 (1 m 평면, 바닥 위 2 mm). 왼쪽 오프셋 한 번, 오른쪽 POM
+    add("ParallaxOffsetPlate", 3, 10, (POM_X - 0.6, 0.002, -0.9))
+    add("ParallaxOcclusionPlate", 3, 11, (POM_X + 0.6, 0.002, -0.9))
 
     key = dict(base["lights"][0], direction=[-0.6, -0.45, 0.65], intensity=1.5, color=[1.0, 0.97, 0.92], castShadows=True)
     point = dict(base["lights"][0], type=1, range=2.0, intensity=2.5, color=[1.0, 0.85, 0.7], castShadows=True)
     lights = [key,
               dict(point, position=[0.15, 1.75, 0.45]),                        # Celeste 뒤 (머리카락 투과)
               dict(point, position=[DEFAULT_X + 0.15, 1.75, 0.45]),            # 비교용 Celeste 뒤 (같은 배치)
-              dict(point, position=[x + 1.25, 2.1, 2.3], range=4.0, intensity=3.0)]   # 머리카락 카드 뒤
+              dict(point, position=[x + 1.25, 2.1, 2.3], range=4.0, intensity=3.0),   # 머리카락 카드 뒤
+              # 투과 판 뒤 스폿 (−Z 쪽을 비춤). 점광원은 그림자 타일 여섯을 써서 아틀라스가 모자라므로 스폿
+              dict(point, type=2, position=[PLATES_X, 1.0, 0.8], direction=[0.0, 0.0, -1.0], range=2.0, intensity=4.0,
+                   innerConeCos=math.cos(math.radians(30.0)), outerConeCos=math.cos(math.radians(40.0)), color=[1.0, 1.0, 1.0])]
     scene = dict(base)
     scene["materials"] = materials
     scene["meshes"] = meshes

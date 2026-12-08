@@ -6,7 +6,10 @@
 #include "RHI/BindingTypes.h"
 #include "Graphics/ShaderConstants.h"
 #include "Core/Log.h"
+#include "Graphics/Mesh.h"
 #include <algorithm>
+#include <DirectXCollision.h>
+#include <cfloat>
 #include <cmath>
 #include <string>
 
@@ -167,15 +170,137 @@ void Renderer::UploadSssConstants(bool vertical)
 	m_device->UpdateBuffer(m_sssCB, &constants, sizeof(constants));
 }
 
-bool Renderer::UseSss(const ViewTarget& view)
+bool Renderer::UseSss(ViewTarget& view)
 {
-	if (!m_settings.sss || !view.HasSss() || !m_drawListHasSkin) return false;
-	if (m_settings.debugView != 0 && m_settings.debugView != 20) return false;
-	return GetSssPipeline(Pass_DeferredLightSss).IsValid() && GetSssPipeline(Pass_SssBlurH).IsValid() && GetSssPipeline(Pass_SssBlurV).IsValid();
+	if (!m_settings.sss || !m_drawListHasSkin) return false;
+	if (m_settings.debugView != 0 && m_settings.debugView != 20 && m_settings.debugView != 21) return false;
+	if (!GetSssPipeline(Pass_DeferredLightSss).IsValid() || !GetSssPipeline(Pass_SssBlurH).IsValid() || !GetSssPipeline(Pass_SssBlurV).IsValid()) return false;
+	if (m_drawListHasHair && !GetSssPipeline(Pass_DeferredLightSssHair).IsValid()) return false;   // 피부 + 디퍼드 머리카락 프레임의 라이팅 변형 (3.7)
+	return EnsureSssTargets(view);
 }
 
-void Renderer::RenderSss(RHI::CommandList& cmd, ViewTarget& view)
+// 지연 생성 (stage5-plan 3.1): 피부가 없는 씬·뷰는 타깃 두 장 (1080p 약 33 MB) 을 만들지 않음. G-buffer 가 없는 뷰는 SSS 도 없음.
+// 커맨드 기록 중에 불림 — 리소스·셋 생성은 디바이스 일이라 기록과 무관함 (PSO 도 GetSssPipeline 이 같은 때 처음 만듦).
+bool Renderer::EnsureSssTargets(ViewTarget& view)
 {
+	if (view.HasSss()) return true;
+	if (view.sssFailed || !view.HasGBuffer()) return false;
+	if (!CreateSssTargets(view, view.sssName))
+	{
+		view.sssFailed = true;
+		return false;
+	}
+	Log::Info("SSS 타깃 생성 (%s, %ux%u)", view.sssName.c_str(), view.width, view.height);
+	return true;
+}
+
+namespace
+{
+	// 스키닝 메시의 보수적인 월드 경계 구. 정점 = Σ wⱼ · (v · Pⱼ) 이고 v 가 바인드 경계 구 S 안에 있으면, 각 v · Pⱼ 는 구 S · Pⱼ 안에 있고
+	// 가중 평균 (wⱼ 합 1, 모두 0 이상) 은 그 구들의 볼록 껍질 안에 있음. 조인트마다 옮긴 구를 감싸는 상자 → 상자를 감싸는 구.
+	// 정점이 쓰지 않는 조인트까지 넣으므로 크게 잡힐 수 있음 (정확한 경계가 아니라 넘지 않는 경계).
+	XMFLOAT4 SkinnedBoundingSphere(const XMFLOAT4X4& worldTransposed, const std::vector<XMFLOAT4X4>* palette, const Mesh& mesh)
+	{
+		const XMMATRIX world = XMMatrixTranspose(XMLoadFloat4x4(&worldTransposed));
+		const XMFLOAT3 localCenter = mesh.GetBounds().Center();
+		const float radius = mesh.GetBounds().Radius();
+		const auto axisScale = [](const XMMATRIX& m)
+		{
+			return (std::max)({ XMVectorGetX(XMVector3Length(m.r[0])), XMVectorGetX(XMVector3Length(m.r[1])), XMVectorGetX(XMVector3Length(m.r[2])) });
+		};
+		XMVECTOR lo = XMVectorReplicate(FLT_MAX);
+		XMVECTOR hi = XMVectorReplicate(-FLT_MAX);
+		const auto add = [&](const XMMATRIX& m)
+		{
+			const XMVECTOR c = XMVector3TransformCoord(XMLoadFloat3(&localCenter), m);
+			const XMVECTOR r = XMVectorReplicate(radius * axisScale(m));
+			lo = XMVectorMin(lo, XMVectorSubtract(c, r));
+			hi = XMVectorMax(hi, XMVectorAdd(c, r));
+		};
+		if (palette == nullptr || palette->empty())
+		{
+			add(world);   // 팔레트 없음 = 단위행렬 (바인드 자세 그대로, 업로드 규칙과 같음)
+		}
+		else
+		{
+			for (const XMFLOAT4X4& joint : *palette)
+			{
+				add(XMLoadFloat4x4(&joint) * world);   // 행 벡터 관례: v · Pⱼ · W
+			}
+		}
+		XMFLOAT3 center, half;
+		XMStoreFloat3(&center, XMVectorScale(XMVectorAdd(lo, hi), 0.5f));
+		XMStoreFloat3(&half, XMVectorScale(XMVectorSubtract(hi, lo), 0.5f));
+		return XMFLOAT4(center.x, center.y, center.z, sqrtf(half.x * half.x + half.y * half.y + half.z * half.z));
+	}
+}
+
+// 피부 블러 사각형 (stage5-plan 3.6). 블러 결과는 피부 픽셀에만 쓰임 — 가로 패스의 피부 아닌 픽셀 값은 세로 패스가 읽지 않고 (피부 아닌
+// 표본은 가운데 값으로 바꿈, GB4 로 판단), 세로 패스는 피부 아닌 픽셀에 0 을 더함. 그래서 사각형은 피부 픽셀만 덮으면 되고 커널 반경만큼
+// 넓힐 필요가 없음. 경계 구의 뷰 공간 상자 꼭짓점 8 개를 투영해 합침 (상자가 구를 덮고, 모두 near 앞이면 투영도 덮음). TAA 지터 몫으로 1 px 여유.
+bool Renderer::ComputeSkinScreenRect(const Camera& camera, uint32_t width, uint32_t height, Viewport& rect) const
+{
+	if (!m_settings.sssRect) return false;
+	const XMMATRIX view = camera.GetViewMatrix();
+	const XMMATRIX proj = camera.GetProjectionMatrix();
+	const bool perspective = camera.IsUsePerspectiveProjection();
+	BoundingFrustum frustum;
+	if (perspective)
+	{
+		BoundingFrustum::CreateFromMatrix(frustum, proj);   // 뷰 공간 절두체
+	}
+	float minX = FLT_MAX, minY = FLT_MAX, maxX = -FLT_MAX, maxY = -FLT_MAX;
+	for (const DrawItem& item : m_drawList)
+	{
+		if (!item.deferred || item.material == nullptr || item.material->shadingModel != ShadingModel::Skin) continue;
+		const ObjectData& data = m_objects[item.object];
+		XMFLOAT4 sphere = data.sphere;
+		if (data.skinned && item.mesh != nullptr)
+		{
+			sphere = SkinnedBoundingSphere(data.world, data.skinPalette, *item.mesh);   // 컬링용 구는 반지름이 1e9 (포즈 경계를 모름)
+		}
+		if (sphere.w >= 1.0e8f) return false;
+		XMFLOAT3 c;
+		XMStoreFloat3(&c, XMVector3TransformCoord(XMVectorSet(sphere.x, sphere.y, sphere.z, 1.0f), view));
+		const float r = sphere.w;
+		if (perspective)
+		{
+			// 절두체 밖 (카메라 옆·뒤) 구는 이 뷰에 픽셀이 없으므로 건너뜀. 안에 있으면서 near 에 걸치면 투영이 무너지므로 화면 전체.
+			if (frustum.Contains(BoundingSphere(c, r)) == DISJOINT) continue;
+			if (c.z - r <= camera.GetNearZ()) return false;
+		}
+		for (int corner = 0; corner < 8; ++corner)
+		{
+			const XMVECTOR p = XMVectorSet(c.x + ((corner & 1) ? r : -r), c.y + ((corner & 2) ? r : -r), c.z + ((corner & 4) ? r : -r), 1.0f);
+			XMFLOAT4 clip;
+			XMStoreFloat4(&clip, XMVector4Transform(p, proj));
+			minX = (std::min)(minX, clip.x / clip.w);
+			maxX = (std::max)(maxX, clip.x / clip.w);
+			minY = (std::min)(minY, clip.y / clip.w);
+			maxY = (std::max)(maxY, clip.y / clip.w);
+		}
+	}
+	if (minX > maxX) return false;   // 피부 항목 없음 (UseSss 가 거른 뒤라 일어나지 않음)
+	// NDC → 픽셀 (y 는 아래로). 화면으로 자름. 넓이 0 이면 화면에 피부가 없음 — 호출 쪽이 블러를 건너뜀.
+	const float w = static_cast<float>(width);
+	const float h = static_cast<float>(height);
+	const float x0 = std::clamp(floorf((minX * 0.5f + 0.5f) * w) - 1.0f, 0.0f, w);
+	const float x1 = std::clamp(ceilf((maxX * 0.5f + 0.5f) * w) + 1.0f, 0.0f, w);
+	const float y0 = std::clamp(floorf((-maxY * 0.5f + 0.5f) * h) - 1.0f, 0.0f, h);
+	const float y1 = std::clamp(ceilf((-minY * 0.5f + 0.5f) * h) + 1.0f, 0.0f, h);
+	rect = Viewport{ .x = x0, .y = y0, .width = (std::max)(x1 - x0, 0.0f), .height = (std::max)(y1 - y0, 0.0f) };
+	return true;
+}
+
+void Renderer::RenderSss(RHI::CommandList& cmd, ViewTarget& view, const Camera& camera, bool mainView)
+{
+	Viewport rect{};
+	const bool useRect = ComputeSkinScreenRect(camera, view.width, view.height, rect);
+	if (mainView)
+	{
+		m_stats.sssRectPixels = useRect ? static_cast<uint32_t>(rect.width * rect.height) : view.width * view.height;
+	}
+	if (useRect && (rect.width <= 0.0f || rect.height <= 0.0f)) return;   // 화면에 피부가 없음 — 더할 것도 없음
 	const auto fullscreen = [&](TextureHandle target, ResourceSetHandle set, PassId passId, LoadOp load, const char* name)
 	{
 		cmd.Barrier(target, ResourceState::RenderTarget);
@@ -185,6 +310,10 @@ void Renderer::RenderSss(RHI::CommandList& cmd, ViewTarget& view)
 			.debugName = name,
 		};
 		cmd.BeginRenderPass(pass);
+		if (useRect)
+		{
+			cmd.SetViewport(rect);   // 풀스크린 삼각형이 이 사각형만 덮음. 셰이더는 SV_Position (타깃 픽셀 좌표) 으로 읽어 그대로 (D3D12 는 가위도 같이)
+		}
 		cmd.SetPipelineState(GetSssPipeline(passId));
 		cmd.SetResourceSet(kSetSss, set);
 		cmd.Draw(3, 0);
@@ -203,11 +332,11 @@ void Renderer::RenderSss(RHI::CommandList& cmd, ViewTarget& view)
 
 PipelineHandle Renderer::GetSssPipeline(PassId pass)
 {
-	const uint32_t index = pass == Pass_DeferredLightSss ? 0u : (pass == Pass_SssBlurH ? 1u : 2u);
+	const uint32_t index = pass == Pass_DeferredLightSss ? 0u : (pass == Pass_SssBlurH ? 1u : (pass == Pass_SssBlurV ? 2u : 3u));   // 3 = Pass_DeferredLightSssHair
 	PipelineHandle& cached = m_sssPipelines[index];
 	if (cached.IsValid()) return cached;
 	PipelineStateDesc desc = m_passDesc[pass];
-	if (pass == Pass_DeferredLightSss)
+	if (pass == Pass_DeferredLightSss || pass == Pass_DeferredLightSssHair)
 	{
 		desc.rtvFormats[0] = Format::R16G16B16A16_FLOAT;   // hdr
 		desc.rtvFormats[1] = Format::R16G16B16A16_FLOAT;   // sssDiffuse

@@ -229,6 +229,9 @@ void DebugUI::DrawRenderSettingsPanel(Renderer& renderer, RHI::Device& device)
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(80.0f);
 		ImGui::SliderInt("SSS samples", &settings.sssSamples, 5, 25);              // 방향마다 (홀수로 맞춤)
+		ImGui::SameLine();
+		ImGui::Checkbox("Transmission", &settings.sssTransmission);                // 피부 투과 (재질 Transmission 이 0 이면 효과 없음)
+		ImGui::Checkbox("Hair in G-buffer", &settings.hairDeferred);               // 머리카락 디퍼드 (SSAO 를 받음). 끄면 포워드 머리카락 PS
 	}
 	SameLineIfFits(CheckboxWidth("Hair dither"));
 	ImGui::Checkbox("Hair dither", &settings.hairDither);   // 머리카락 알파를 TAA 디더로 (끄거나 TAA 가 꺼지면 알파 컷아웃)
@@ -704,10 +707,12 @@ void DebugUI::DrawCharacterMaterialFields(Material& material)
 	textureField("Height (parallax)", "(none)", material.heightTexture);
 	SliderFloatR("Parallax scale", &material.parallaxScale, kDefaults.parallaxScale, -0.1f, 0.1f, "%.4f");
 	SliderFloatR("Parallax ref plane", &material.parallaxRefPlane, kDefaults.parallaxRefPlane, 0.0f, 1.0f);
+	ImGui::SliderInt("POM steps (0 = offset)", &material.parallaxSteps, 0, 64);
 	if (material.shadingModel == ShadingModel::Skin)
 	{
 		textureField("SSS mask", "white", material.subsurfaceTexture);
 		SliderFloatR("SSS strength", &material.subsurfaceStrength, kDefaults.subsurfaceStrength, 0.0f, 2.0f);
+		SliderFloatR("Transmission", &material.skinTransmission, kDefaults.skinTransmission, 0.0f, 4.0f);
 	}
 	else if (material.shadingModel == ShadingModel::Hair)
 	{
@@ -715,6 +720,13 @@ void DebugUI::DrawCharacterMaterialFields(Material& material)
 		textureField("Translucency", "white", material.subsurfaceTexture);
 		DragFloat2R("Hair shift", &material.hairShift.x, kDefaults.hairShift.x, kDefaults.hairShift.y, 0.005f, -0.5f, 0.5f);
 		SliderFloatR("Hair transmission", &material.hairTransmission, kDefaults.hairTransmission, 0.0f, 4.0f);
+		static const char* kHairModels[] = { "Kajiya-Kay", "Marschner" };
+		int hairModel = static_cast<int>(material.hairModel);
+		if (ImGui::Combo("Hair model", &hairModel, kHairModels, IM_ARRAYSIZE(kHairModels)))
+		{
+			material.hairModel = static_cast<HairModel>(hairModel);
+		}
+		SliderFloatR("Hair scatter", &material.hairScatter, kDefaults.hairScatter, 0.0f, 2.0f);
 	}
 	ImGui::TreePop();
 }

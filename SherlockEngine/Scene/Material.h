@@ -32,6 +32,13 @@ enum class ShadingModel : uint8_t
 	Hair,
 };
 
+// 머리카락 반사 모델 (docs/plan/character-materials-stage5-plan.html 3.5). 씬 JSON·glTF extras 이름: "kajiyaKay" | "marschner".
+enum class HairModel : uint8_t
+{
+	KajiyaKay,
+	Marschner,
+};
+
 struct Material
 {
 	std::string name;
@@ -109,16 +116,20 @@ struct Material
 	std::string heightTexture;   // 선형. R = 높이 (1 = 높음). 비면 패럴랙스 없음
 	float parallaxScale = 0.0f;
 	float parallaxRefPlane = 0.5f;   // 오프셋이 0 이 되는 높이
+	int parallaxSteps = 0;           // POM (시차 차폐 매핑) 최대 표본 수. 0 = 오프셋 한 번 (stage5-plan 3.4)
 
 	// 피부 SSS 세기(Skin) 또는 머리카락 투과 세기(Hair). 한 재질은 셰이딩 모델이 하나라 칸 하나를 나눠 씀.
 	std::string subsurfaceTexture;   // 선형. R = 세기. 비면 흰색
 	float subsurfaceStrength = 1.0f;   // Skin: SSS 세기 배율 (텍스처에 곱함, 0 이면 블러 폭 0)
+	float skinTransmission = 0.0f;     // Skin: 투과 (얇은 곳이 역광에 비침) 세기. 텍스처 R 에 곱함. 0 = 끔 (stage5-plan 3.2)
 
 	// 머리카락 (Hair). 가닥 방향 맵은 탄젠트 공간 방향(노멀 맵과 같은 인코딩: RG 0..1 → −1..1, +X = u 증가, +Y = v 증가).
 	// 비면 +V 를 가닥 방향으로 씀 (머리카락 카드는 보통 가닥이 V 를 따라 놓임, Shaders/Hair.hlsli).
 	std::string hairDirectionTexture;
 	DirectX::XMFLOAT2 hairShift = DirectX::XMFLOAT2(0.05f, -0.05f);   // 두 갈래 반사(1차 R·2차 TRT)의 접선을 노멀 쪽으로 기울이는 양
 	float hairTransmission = 1.0f;                                     // 투과(역광) 세기 배율
+	HairModel hairModel = HairModel::KajiyaKay;                        // 반사 모델 (stage5-plan 3.5)
+	float hairScatter = 1.0f;                                          // Marschner 다중 산란 항의 배율 (0 ~ 2). 1 = Karis 근사 그대로
 
 	// 파이프라인 상태에 영향을 주는 옵션. 값이 다르면 다른 PSO를 사용함.
 	bool wireframe = false;
@@ -143,6 +154,19 @@ inline const char* ShadingModelName(ShadingModel model)
 	case ShadingModel::Hair: return "hair";
 	default:                 return "default";
 	}
+}
+
+inline const char* HairModelName(HairModel model)
+{
+	return model == HairModel::Marschner ? "marschner" : "kajiyaKay";
+}
+
+// 모르는 이름이면 false (out 은 그대로).
+inline bool ParseHairModel(const std::string& name, HairModel& out)
+{
+	if (name == "kajiyaKay") { out = HairModel::KajiyaKay; return true; }
+	if (name == "marschner") { out = HairModel::Marschner; return true; }
+	return false;
 }
 
 // 모르는 이름이면 false (out 은 그대로).

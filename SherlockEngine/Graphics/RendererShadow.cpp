@@ -174,7 +174,7 @@ XMMATRIX Renderer::ComputePointFaceViewProj(const GpuLight& light, uint32_t face
 	return view * XMMatrixPerspectiveFovLH(fov, 1.0f, 0.05f, (std::max)(light.range, 0.06f));
 }
 
-uint32_t Renderer::AddShadowView(const XMMATRIX& viewProj, uint32_t x, uint32_t y, uint32_t size, const XMFLOAT4& params, uint32_t lightIndex, uint32_t atlas)
+uint32_t Renderer::AddShadowView(const XMMATRIX& viewProj, uint32_t x, uint32_t y, uint32_t size, const XMFLOAT4& params, uint32_t lightIndex, uint32_t atlas, XMFLOAT2 depthRange)
 {
 	static bool warnedFull = false;
 	if (m_shadowViewCount >= MAX_SHADOW_VIEWS)
@@ -194,6 +194,7 @@ uint32_t Renderer::AddShadowView(const XMMATRIX& viewProj, uint32_t x, uint32_t 
 	view.size = size;
 	view.atlas = atlas;
 	view.params = params;
+	view.depthRange = depthRange;
 	view.cullSphere = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
 	view.lightIndex = lightIndex;
 	return index;
@@ -366,7 +367,7 @@ uint32_t Renderer::AddCascadeViews(const Camera& camera, const GpuLight& light, 
 		// 5) 사각형과 params. 바이어스는 단일 뷰와 같은 "월드 거리"가 되도록 깊이 범위 비로 환산함.
 		const float singleRange = m_shadowSettings.distance * 2.0f + m_shadowSettings.orthoSize;
 		const XMFLOAT4 params(m_shadowSettings.bias * singleRange / (2.0f * radius + back), 2.0f * radius / rect.size, 0.0f, 0.0f);
-		const uint32_t index = AddShadowView(view * proj, rect.x, rect.y, rect.size, params, lightIndex, 1);   // 1 = CSM 아틀라스
+		const uint32_t index = AddShadowView(view * proj, rect.x, rect.y, rect.size, params, lightIndex, 1, XMFLOAT2(0.0f, 2.0f * radius + back));   // 1 = CSM 아틀라스. 깊이 범위는 위 proj 와 같음
 		if (c == 0)
 		{
 			first = index;
@@ -468,7 +469,7 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 			// 단일 뷰도 CSM 전용 아틀라스(atlas 1)에 그림. 텍셀의 월드 크기는 그 뷰의 해상도 기준.
 			const AtlasRect rect = CsmSingleRect();
 			const XMFLOAT4 params(m_shadowSettings.bias, m_shadowSettings.orthoSize / rect.size, 0.0f, 0.0f);
-			const uint32_t view = AddShadowView(ComputeLightViewProj(light), rect.x, rect.y, rect.size, params, i, 1);
+			const uint32_t view = AddShadowView(ComputeLightViewProj(light), rect.x, rect.y, rect.size, params, i, 1, XMFLOAT2(0.1f, m_shadowSettings.distance * 2.0f + m_shadowSettings.orthoSize));   // 깊이 범위 = ComputeLightViewProj
 			if (view != UINT32_MAX)
 			{
 				light.shadowIndex = static_cast<int32_t>(view);
@@ -486,7 +487,8 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 			const AtlasRect rect = LocalTileRect(m_usedLocalTiles++);
 			// y = 거리 1 에서 텍셀 하나가 덮는 월드 길이 (2 · tan(fov/2) / 해상도). 셰이더가 거리를 곱함. z = 1 원근.
 			const XMFLOAT4 params(0.0f, 2.0f * tanHalf / rect.size, 1.0f, 0.0f);
-			const uint32_t view = AddShadowView(viewProj, rect.x, rect.y, rect.size, params, i);
+			const float nearZ = (light.range < 0.2f) ? light.range * 0.5f : 0.1f;   // ComputeSpotViewProj 와 같은 값
+			const uint32_t view = AddShadowView(viewProj, rect.x, rect.y, rect.size, params, i, 0, XMFLOAT2(nearZ, (std::max)(light.range, nearZ + 0.01f)));
 			if (view != UINT32_MAX)
 			{
 				light.shadowIndex = static_cast<int32_t>(view);
@@ -508,7 +510,7 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 			for (uint32_t face = 0; face < 6; ++face)
 			{
 				const AtlasRect rect = LocalTileRect(m_usedLocalTiles++);
-				const uint32_t view = AddShadowView(ComputePointFaceViewProj(light, face), rect.x, rect.y, rect.size, params, i);
+				const uint32_t view = AddShadowView(ComputePointFaceViewProj(light, face), rect.x, rect.y, rect.size, params, i, 0, XMFLOAT2(0.05f, (std::max)(light.range, 0.06f)));   // ComputePointFaceViewProj 와 같은 값
 				if (view == UINT32_MAX) break;   // 위에서 자리를 확인했으므로 일어나지 않음
 				if (face == 0)
 				{
@@ -564,6 +566,7 @@ void Renderer::UploadShadowConstants()
 		data.atlasRect = XMFLOAT4(view.x / width, view.y / height, view.size / width, view.size / height);
 		data.params = view.params;
 		data.params.w = static_cast<float>(view.atlas);   // 셰이더가 t8 / t14 중 어느 쪽을 읽을지 고름
+		data.depthRange = XMFLOAT4(view.depthRange.x, view.depthRange.y, 0.0f, 0.0f);
 	}
 	constants.atlasParams = XMFLOAT4(1.0f / kShadowAtlasSize, static_cast<float>(kShadowPcfBorder), m_shadowSettings.localNormalBias, 0.0f);
 	constants.csmAtlasParams = XMFLOAT4(1.0f / kCsmAtlasWidth, 1.0f / kCsmAtlasHeight, 0.0f, 0.0f);

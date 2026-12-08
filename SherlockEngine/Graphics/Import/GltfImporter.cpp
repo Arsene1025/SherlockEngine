@@ -954,6 +954,7 @@ namespace
 		{
 			material.subsurfaceTexture = texture(*subsurface, "texture");
 			material.subsurfaceStrength = JsonFloat(*subsurface, "strength", material.subsurfaceStrength);
+			material.skinTransmission = JsonFloat(*subsurface, "transmission", material.skinTransmission);
 		}
 		if (const json* detail = JsonObject(*sherlock, "detailNormal"))
 		{
@@ -967,6 +968,7 @@ namespace
 			material.heightTexture = texture(*parallax, "texture");
 			material.parallaxScale = JsonFloat(*parallax, "scale", material.parallaxScale);
 			material.parallaxRefPlane = JsonFloat(*parallax, "refPlane", material.parallaxRefPlane);
+			material.parallaxSteps = static_cast<int>(JsonFloat(*parallax, "steps", static_cast<float>(material.parallaxSteps)));
 		}
 		if (const json* hair = JsonObject(*sherlock, "hair"))
 		{
@@ -981,6 +983,12 @@ namespace
 			JsonFloats(*hair, "shift", shift, 2);
 			material.hairShift = XMFLOAT2(shift[0], shift[1]);
 			material.hairTransmission = JsonFloat(*hair, "transmission", material.hairTransmission);
+			material.hairScatter = JsonFloat(*hair, "scatter", material.hairScatter);
+			const auto hairModel = hair->find("model");
+			if (hairModel != hair->end() && hairModel->is_string() && !ParseHairModel(hairModel->get<std::string>(), material.hairModel))
+			{
+				Log::Warn("glTF extras.sherlock: 모르는 머리카락 모델 '%s' (%s) — kajiyaKay", hairModel->get<std::string>().c_str(), material.name.c_str());
+			}
 		}
 	}
 

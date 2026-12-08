@@ -163,6 +163,10 @@ bool EditorApp::OnInitialize()
 			SavePrefabOf(id);
 		});
 	};
+	m_editorCallbacks.command = [this](const std::string& label, std::function<void()> run)
+	{
+		Enqueue(label, std::move(run));
+	};
 	m_editorCallbacks.instantiatePrefab = [this](const std::wstring& path, const XMFLOAT3& position)
 	{
 		Enqueue("Instantiate prefab", [this, path, position]()

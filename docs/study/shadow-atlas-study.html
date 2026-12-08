@@ -141,15 +141,16 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <h2>3. 그림자 뷰 목록</h2>
 <p>"그림자 뷰"는 아틀라스의 사각형 하나와 그 사각형에 그릴 광원 행렬 하나의 묶음입니다. 방향광 CSM은 뷰 2~4개(<code>cascadeCount</code>를 2~4로 clamp, 기본 4), 스팟은 1개, 포인트는 6개를 씁니다. 프레임마다 <code>Renderer::BuildShadowViews</code>가 목록을 처음부터 다시 만들고, 조명의 GPU 사본 <code>GpuLight::shadowIndex</code>(HLSL <code>LightData.shadowIndex</code>)에 그 조명의 첫 뷰 번호를 적습니다. 그림자가 없는 조명은 −1입니다.</p>
 <table>
-<tr><th>C++ <code>Renderer::ShadowView</code></th><th>GPU <code>ShadowViewData</code> (b6, 96 B)</th><th>뜻</th></tr>
+<tr><th>C++ <code>Renderer::ShadowView</code></th><th>GPU <code>ShadowViewData</code> (b6, 112 B)</th><th>뜻</th></tr>
 <tr><td><code>viewProj</code> (행우선)</td><td><code>viewProj</code> (올릴 때 전치)</td><td>월드 → 이 뷰의 클립</td></tr>
 <tr><td><code>x, y, size</code> (픽셀), <code>atlas</code></td><td><code>atlasRect</code> = (x/W, y/H, size/W, size/H)</td><td>아틀라스 안의 UV 사각형. W·H는 그 뷰가 속한 아틀라스 크기</td></tr>
 <tr><td><code>params</code></td><td><code>params</code></td><td>x = NDC 깊이 바이어스<br>y = 텍셀의 월드 크기(직교) 또는 거리 1에서의 크기(원근)<br>z = 1 원근 · 0 직교<br>w = 아틀라스 번호 (<code>UploadShadowConstants</code>가 채움)</td></tr>
+<tr><td><code>depthRange</code> (near, far)</td><td><code>depthRange</code> (xy, zw 미사용)</td><td>그림자 맵 깊이를 빛 방향 거리(m)로 되돌릴 때 씀. 피부 투과가 두께를 잼 (2026-12-08, <a href="../plan/character-materials-stage5-plan.html#t-trans">계획 3.2</a>)</td></tr>
 <tr><td><code>cullSphere</code></td><td>없음</td><td>지역광의 (위치, 범위). 그림자 패스의 캐스터 컬링에만 씀</td></tr>
 <tr><td><code>lightIndex</code></td><td>없음</td><td>에디터 아틀라스 미리보기의 "L번호". <code>BuildShadowViews</code> 끝에서 씬 조명 번호로 바꿔 둠</td></tr>
 </table>
 <p>GPU 쪽 목록은 상수버퍼 b6 <code>Shadows</code>의 고정 배열입니다(<code>Shaders/Lighting.hlsli</code>, <code>Graphics/ShaderConstants.h</code>의 <code>ShadowConstants</code>). 조명 배열 t15는 구조체 버퍼라 수에 상한이 없지만, 뷰는 <code>MAX_SHADOW_VIEWS</code> = 20(방향광 4 + 지역광 타일 16, <code>Scene/Light.h</code>)으로 묶여 있습니다.</p>
-<p>b6 크기는 20 × 96 + 16 × 5 = 2000 B입니다 <span class="tag chk">계산값</span>. 뒤쪽 다섯 개의 <code>float4</code>는 다음과 같습니다.</p>
+<p>b6 크기는 20 × 112 + 16 × 5 = 2320 B입니다 <span class="tag chk">계산값</span>. 뒤쪽 다섯 개의 <code>float4</code>는 다음과 같습니다.</p>
 <ul>
 <li>캐스케이드 경계 · 원점 · 전방</li>
 <li><code>atlasParams</code> — x = 1/2048, y = PCF 여백 3, z = <code>localNormalBias</code></li>
@@ -182,7 +183,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <rect x="460" y="140" width="190" height="58" rx="6" style="fill:var(--warn-bg);stroke:var(--warn)"/>
   <text x="555" y="164" text-anchor="middle">자리 없음</text><text x="555" y="184" text-anchor="middle">skipped +1, 그림자 없음</text>
   <rect x="680" y="140" width="200" height="58" rx="6" style="fill:var(--paper);stroke:var(--ink3)"/>
-  <text x="780" y="164" text-anchor="middle">UploadShadowConstants</text><text x="780" y="184" text-anchor="middle">b6 뷰 배열 2000 B</text>
+  <text x="780" y="164" text-anchor="middle">UploadShadowConstants</text><text x="780" y="184" text-anchor="middle">b6 뷰 배열 2320 B</text>
   <line class="ln" x1="700" y1="82" x2="124" y2="136" marker-end="url(#satlas-ar)"/>
   <line class="ln" x1="730" y1="82" x2="344" y2="136" marker-end="url(#satlas-ar)"/>
   <line class="ln" x1="755" y1="82" x2="558" y2="136" marker-end="url(#satlas-ar)"/>
@@ -341,7 +342,7 @@ Barrier(map, ShaderResource)                         메인 패스가 t8 / t14 �
 <tr><td>점수</td><td><code>Graphics/RendererClusters.cpp</code>의 <code>Renderer::CullLights</code>, <code>ComputeLightBounds</code></td><td>절두체 컬링, (r/D)² × 밝기, ×1.25 → <code>m_shadowOrder</code></td></tr>
 <tr><td>배정</td><td><code>Renderer::BuildShadowViews</code>, <code>Renderer::AddShadowView</code></td><td>방향광 → 점수 순 지역광, 타일·뷰 부족이면 건너뜀, 히스테리시스 기록</td></tr>
 <tr><td>뷰 행렬</td><td><code>ComputeLightViewProj</code>, <code>ComputeSpotViewProj</code>, <code>ComputePointFaceViewProj</code>, <code>AddCascadeViews</code></td><td>직교 단일 · 스팟 원근 · 포인트 90.68° · 캐스케이드</td></tr>
-<tr><td>업로드</td><td><code>Renderer::UploadShadowConstants</code>, <code>Graphics/ShaderConstants.h</code>의 <code>ShadowViewData</code>·<code>ShadowConstants</code></td><td>b6 2000 B (전치, UV 사각형, 아틀라스 번호), b5 단위 행렬</td></tr>
+<tr><td>업로드</td><td><code>Renderer::UploadShadowConstants</code>, <code>Graphics/ShaderConstants.h</code>의 <code>ShadowViewData</code>·<code>ShadowConstants</code></td><td>b6 2320 B (전치, UV 사각형, 아틀라스 번호), b5 단위 행렬</td></tr>
 <tr><td>패스</td><td><code>Renderer::RenderShadowPass</code>, <code>RenderShadowAtlasPass</code>, <code>DrawDepthView</code>·<code>DepthDrawState</code></td><td>아틀라스마다 클리어 1번, 뷰마다 뷰포트·b5·컬링·드로우</td></tr>
 <tr><td>PSO</td><td><code>Renderer.cpp</code>의 <code>Pass_Shadow</code>·<code>Pass_ShadowSkin</code>·<code>Pass_ShadowAlpha</code>·<code>Pass_ShadowAlphaSkin</code> 설정, <code>Renderer::GetShadowPipelineFor</code></td><td>래스터 바이어스, 컬링 모드</td></tr>
 <tr><td>그림자 VS</td><td><code>Shaders/ShadowVertexShader.hlsl</code>, <code>ShadowSkinVertexShader.hlsl</code><br>알파 테스트 변형: <code>ShadowAlphaVertexShader.hlsl</code> · <code>ShadowAlphaSkinVertexShader.hlsl</code> · <code>ShadowAlphaPixelShader.hlsl</code> (<code>ShadowAlpha.hlsli</code>)</td><td>월드 × b5 행렬, 스킨은 b7 팔레트 먼저</td></tr>

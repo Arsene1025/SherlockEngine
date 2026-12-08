@@ -167,6 +167,34 @@
       ],
       "range": 4.0,
       "type": 1
+    },
+    {
+      "attenuation": [
+        1.0,
+        0.7,
+        1.8
+      ],
+      "castShadows": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "direction": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "innerConeCos": 0.8660254037844387,
+      "intensity": 4.0,
+      "outerConeCos": 0.766044443118978,
+      "position": [
+        -5.5,
+        1.0,
+        0.8
+      ],
+      "range": 2.0,
+      "type": 2
     }
   ],
   "materials": [
@@ -487,6 +515,199 @@
     },
     {
       "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.8,
+        0.55,
+        0.45,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Skin_Transmission",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.5,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "shadingModel": "skin",
+      "skinTransmission": 1.0
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "asset:Textures\\CharacterTest\\PomAlbedo.png",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Pom_Offset",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.6,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "heightTexture": "asset:Textures\\CharacterTest\\PomHeight.png",
+      "parallaxScale": 0.08,
+      "parallaxRefPlane": 1.0
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "asset:Textures\\CharacterTest\\PomAlbedo.png",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Pom_Occlusion",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.6,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "heightTexture": "asset:Textures\\CharacterTest\\PomHeight.png",
+      "parallaxScale": 0.08,
+      "parallaxRefPlane": 1.0,
+      "parallaxSteps": 32
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "asset:Textures\\CharacterTest\\HairAlbedo.png",
+      "alphaCutoff": 0.4,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Hair_Marschner",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.45,
+      "sampler": 1,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "shadingModel": "hair",
+      "hairDirectionTexture": "asset:Textures\\CharacterTest\\HairDirection.png",
+      "subsurfaceTexture": "asset:Textures\\CharacterTest\\HairTranslucency.png",
+      "hairShift": [
+        0.08,
+        -0.04
+      ],
+      "hairTransmission": 1.5,
+      "hairModel": "marschner"
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "asset:Textures\\CharacterTest\\HairAlbedo.png",
+      "alphaCutoff": 0.4,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Hair_MarschnerLowScatter",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.45,
+      "sampler": 1,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "shadingModel": "hair",
+      "hairDirectionTexture": "asset:Textures\\CharacterTest\\HairDirection.png",
+      "subsurfaceTexture": "asset:Textures\\CharacterTest\\HairTranslucency.png",
+      "hairShift": [
+        0.08,
+        -0.04
+      ],
+      "hairTransmission": 1.5,
+      "hairModel": "marschner",
+      "hairScatter": 0.4
+    },
+    {
+      "albedoSrgb": true,
       "albedoTexture": "Celeste/0 T_CELESTE_HEAD_BaseColor.jpg",
       "alphaCutoff": 0.0,
       "baseColor": [
@@ -518,6 +739,7 @@
       ],
       "wireframe": false,
       "shadingModel": "skin",
+      "skinTransmission": 1.0,
       "detailNormalTexture": "asset:Textures\\CharacterTest\\PoreNormal.png",
       "detailNormalStrength": 0.3,
       "detailUvScale": 40.0
@@ -587,7 +809,8 @@
         1.0
       ],
       "wireframe": false,
-      "shadingModel": "skin"
+      "shadingModel": "skin",
+      "skinTransmission": 1.0
     },
     {
       "albedoSrgb": true,
@@ -727,6 +950,7 @@
       ],
       "wireframe": false,
       "shadingModel": "skin",
+      "skinTransmission": 1.0,
       "detailNormalTexture": "asset:Textures\\CharacterTest\\PoreNormal.png",
       "detailNormalStrength": 0.3,
       "detailUvScale": 40.0
@@ -1266,7 +1490,7 @@
     },
     {
       "id": 2,
-      "material": 18,
+      "material": 23,
       "mesh": 4,
       "name": "Celeste",
       "position": [
@@ -1285,21 +1509,21 @@
         1.0
       ],
       "slotMaterials": [
-        9,
-        10,
-        11,
-        12,
-        13,
         14,
         15,
         16,
         17,
-        18
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
       ]
     },
     {
       "id": 3,
-      "material": 28,
+      "material": 33,
       "mesh": 4,
       "name": "Celeste Default",
       "position": [
@@ -1318,16 +1542,16 @@
         1.0
       ],
       "slotMaterials": [
-        19,
-        20,
-        21,
-        22,
-        23,
         24,
         25,
         26,
         27,
-        28
+        28,
+        29,
+        30,
+        31,
+        32,
+        33
       ]
     },
     {
@@ -1521,6 +1745,48 @@
     },
     {
       "id": 13,
+      "material": 12,
+      "mesh": 3,
+      "name": "HairCardMarschner",
+      "position": [
+        8.3,
+        2.0,
+        1.66
+      ],
+      "rotation": [
+        -1.5707963267948966,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.5,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": 14,
+      "material": 13,
+      "mesh": 3,
+      "name": "HairCardMarschnerLowScatter",
+      "position": [
+        6.4,
+        2.0,
+        1.66
+      ],
+      "rotation": [
+        -1.5707963267948966,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.5,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": 15,
       "material": 7,
       "mesh": 3,
       "name": "Backdrop",
@@ -1538,6 +1804,111 @@
         6.0,
         1.0,
         5.0
+      ]
+    },
+    {
+      "id": 16,
+      "material": 9,
+      "mesh": 2,
+      "name": "TransmissionPlate0",
+      "position": [
+        -5.9,
+        1.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.3,
+        0.3,
+        0.003
+      ]
+    },
+    {
+      "id": 17,
+      "material": 9,
+      "mesh": 2,
+      "name": "TransmissionPlate1",
+      "position": [
+        -5.5,
+        1.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.3,
+        0.3,
+        0.01
+      ]
+    },
+    {
+      "id": 18,
+      "material": 9,
+      "mesh": 2,
+      "name": "TransmissionPlate2",
+      "position": [
+        -5.1000000000000005,
+        1.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.3,
+        0.3,
+        0.03
+      ]
+    },
+    {
+      "id": 19,
+      "material": 10,
+      "mesh": 3,
+      "name": "ParallaxOffsetPlate",
+      "position": [
+        -9.6,
+        0.002,
+        -0.9
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": 20,
+      "material": 11,
+      "mesh": 3,
+      "name": "ParallaxOcclusionPlate",
+      "position": [
+        -8.4,
+        0.002,
+        -0.9
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
       ]
     }
   ],

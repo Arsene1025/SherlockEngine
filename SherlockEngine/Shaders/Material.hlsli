@@ -36,6 +36,11 @@ cbuffer Material : register(b3)
     float2 hairShift;             // 두 갈래 반사의 접선 기울임 (1차, 2차)
     float hairTransmission;       // 투과 세기 배율
     float hairDirectionMap;       // 1 = 가닥 방향 맵 있음 (t36), 0 = 탄젠트 프레임의 +V 를 가닥 방향으로 (Hair.hlsli)
+    // 5단계 선택 과제 (docs/plan/character-materials-stage5-plan.html). 144 → 160 바이트
+    float skinTransmission;       // 피부 투과 세기. 0 = 끔
+    float parallaxSteps;          // POM 최대 표본 수. 0 = 오프셋 한 번
+    float hairModel;              // 0 = Kajiya-Kay, 1 = Marschner
+    float hairScatter;            // Marschner 다중 산란 항의 배율 (0 ~ 2)
 }
 
 static const float SHADING_MODEL_DEFAULT = 0.0f;

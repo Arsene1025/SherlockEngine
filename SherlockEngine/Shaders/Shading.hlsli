@@ -419,11 +419,11 @@ float3 ShadeLight(SurfaceData s, LightData light, float3 worldPosition, float3 v
     return result;
 }
 
-// 디버그 뷰 19 (캐릭터 재질): R = 피부, G = SSS 세기 (피부만), B = 머리카락. 입력은 GB4 와 같은 배치 (r = 셰이딩 모델 ÷ 255, g = SSS 세기).
+// 디버그 뷰 19 (캐릭터 재질): R = 피부, G = SSS 세기 (피부만), B = 머리카락 (Kajiya-Kay·Marschner). 입력은 GB4 와 같은 배치 (r = 셰이딩 모델 ÷ 255, g = SSS 세기).
 float3 CharacterDebugColor(float4 character)
 {
     const uint model = (uint)round(character.r * 255.0f);
-    return float3(model == 1u ? 1.0f : 0.0f, character.g, model == 2u ? 1.0f : 0.0f);
+    return float3(model == 1u ? 1.0f : 0.0f, character.g, model >= 2u ? 1.0f : 0.0f);   // G-buffer 의 3 = Marschner 머리카락 (stage5-plan 3.7)
 }
 
 // 정답 경로: t15 의 조명 전부. 2단계 디퍼드 라이팅의 기본이고, 클러스터드(3단계)를 끄면 이 함수로 돌아옴.
@@ -639,8 +639,128 @@ float3 ShadeLightSplit(SurfaceData s, LightData light, float3 worldPosition, flo
     return result;
 }
 
+// ---- 피부 투과 (docs/plan/character-materials-stage5-plan.html 3.2, Jimenez 등 2010 "Real-Time Realistic Skin Translucency") ----
+// 그림자 맵에는 빛을 향한 앞면의 깊이가 있으므로 (그림자 패스는 뒷면 컬링), 피부 안쪽으로 조금 밀어 넣은 점과 그 깊이의 차가 빛이 피부 안을
+// 지난 거리. 투과율은 SSS 커널과 같은 d'Eon·Luebke 여섯 가우시안 (RendererSss.cpp kSkinProfile) 을 거리 d 만큼 떨어진 평면에서 적분한
+// 값: ∫ R(√(r² + d²)) 2πr dr = Σ wᵢ · exp(−d² / (2 vᵢ)) (d mm, vᵢ mm²). 빨강의 큰 분산 가중치가 커서 두꺼울수록 빨강만 남음.
+
+// 그림자 뷰 하나에서 p 의 깊이와 그림자 맵 깊이의 차 (m, 빛 방향). 뷰 밖이면 −1. 그림자 맵은 Load 한 번 (샘플러 없음).
+float ShadowViewThickness(uint viewIndex, float3 p)
+{
+    float result = -1.0f;
+    const ShadowViewData view = shadowViews[viewIndex];
+    const bool perspective = view.params.z > 0.5f;
+    const float4 clip = mul(float4(p, 1.0f), view.viewProj);
+    const float3 ndc = clip.xyz / max(abs(clip.w), EPSILON) * sign(clip.w);
+    const float2 local = float2(ndc.x * 0.5f + 0.5f, -ndc.y * 0.5f + 0.5f);
+    const bool inside = clip.w > 0.0f && all(local >= 0.0f) && all(local <= 1.0f) && ndc.z <= 1.0f && (!perspective || ndc.z >= 0.0f);
+    if (inside)
+    {
+        // 타일 UV → 아틀라스 텍셀. 타일 밖 텍셀을 읽지 않게 자름 (SampleShadowViewCoverage 와 같은 아틀라스 선택).
+        const bool csm = view.params.w > 0.5f;
+        const float2 atlasSize = 1.0f / (csm ? csmAtlasParams.xy : shadowAtlasParams.xx);
+        const float2 first = view.atlasRect.xy * atlasSize;
+        const float2 last = (view.atlasRect.xy + view.atlasRect.zw) * atlasSize - 1.0f;
+        const int2 texel = int2(clamp(floor((view.atlasRect.xy + local * view.atlasRect.zw) * atlasSize), first, last));
+        const float occluder = csm ? csmMap.Load(int3(texel, 0)).r : shadowMap.Load(int3(texel, 0)).r;
+        // NDC 깊이 → 빛 시점 z (m). 원근 (D3D LH): z = n·f / (f − d·(f − n)), 직교: z = n + d·(f − n).
+        const float n = view.depthRange.x;
+        const float f = view.depthRange.y;
+        const float zOccluder = perspective ? n * f / max(f - occluder * (f - n), EPSILON) : n + occluder * (f - n);
+        const float zPoint = perspective ? n * f / max(f - ndc.z * (f - n), EPSILON) : n + ndc.z * (f - n);
+        result = max(zPoint - zOccluder, 0.0f);
+    }
+    return result;
+}
+
+// 조명 하나의 투과 조도 (그림자·NdotL 없이, 감쇠·원뿔은 포함한 radiance 를 받음). 그림자 맵이 없는 빛은 두께를 몰라 0.
+float3 SkinTransmittance(LightData light, float3 worldPosition, float3 geometricNormal, float3 normal, float3 surfaceToLight, float3 radiance)
+{
+    float3 result = float3(0.0f, 0.0f, 0.0f);
+    if (light.shadowIndex >= 0)
+    {
+        // 자기 표면을 잡지 않게 피부 안쪽으로 1 mm 밀어 넣음 (Jimenez 의 5 mm 는 3 mm 판처럼 얇은 곳에서 뒷면을 지나쳐 두께가 0 이 됨)
+        const float3 p = worldPosition - geometricNormal * 0.001f;
+        int viewIndex = -1;
+        if (light.type == LIGHT_DIRECTIONAL)
+        {
+            const int c = cascadeOrigin.w > 0.5f ? SelectCascade(p) : 0;
+            viewIndex = c >= 0 ? light.shadowIndex + c : -1;
+        }
+        else if (light.type == LIGHT_SPOT)
+        {
+            viewIndex = light.shadowIndex;
+        }
+        else
+        {
+            viewIndex = light.shadowIndex + (int)PointFace(p - light.position);
+        }
+        const float thickness = viewIndex >= 0 ? ShadowViewThickness((uint)viewIndex, p) : -1.0f;
+        if (thickness >= 0.0f)
+        {
+            const float d = thickness * aoParams.w;   // mm (÷ SSS 폭)
+            const float dd = -d * d * 0.5f;
+            const float3 profile = float3(0.233f, 0.455f, 0.649f) * exp(dd / 0.0064f)
+                                 + float3(0.100f, 0.336f, 0.344f) * exp(dd / 0.0484f)
+                                 + float3(0.118f, 0.198f, 0.000f) * exp(dd / 0.187f)
+                                 + float3(0.113f, 0.007f, 0.007f) * exp(dd / 0.567f)
+                                 + float3(0.358f, 0.004f, 0.000f) * exp(dd / 1.99f)
+                                 + float3(0.078f, 0.000f, 0.000f) * exp(dd / 7.41f);
+            // 뒤에서 오는 빛일수록 (노멀 반대쪽) 많이. Jimenez 2010 의 0.3 여유는 뺌 — 그림자 패스의 기울기 바이어스가 빛을 스치는 면의
+            // 그림자 맵 깊이를 크게 밀어 두께가 0 에 가깝게 재지고, 여유만큼 얼굴 그림자 쪽 가장자리 전체가 하얗게 밝아졌음.
+            // 기하 면이 빛을 등진 정도 (0 → 1, 내적 −0.5 에서 다 켜짐). 명암 경계 바로 너머는 빛 방향으로 지나는 두께가 실제로도 0 에 가까워
+            // 투과가 가장 밝게 나와 얼굴 윤곽에 가는 선이 생겼음 — 경계 근처만 줄이고, 뒤에서 비추는 빛 (내적 −0.5 아래) 은 그대로 둠.
+            const float backFacing = saturate(-dot(geometricNormal, surfaceToLight) * 2.0f);
+            result = profile * radiance * (saturate(dot(-normal, surfaceToLight)) * backFacing);
+        }
+    }
+    return result;
+}
+
+// 빛 하나의 radiance (그림자 없음) 와 빛 방향. ShadeLightSplit 와 같은 감쇠·원뿔.
+float3 LightRadianceNoShadow(LightData light, float3 worldPosition, out float3 surfaceToLight)
+{
+    surfaceToLight = float3(0.0f, 1.0f, 0.0f);
+    float attenuation = 1.0f;
+    if (light.type == LIGHT_DIRECTIONAL)
+    {
+        surfaceToLight = SafeNormalize(-light.direction, float3(0.0f, 1.0f, 0.0f));
+    }
+    else
+    {
+        const float3 toLight = light.position - worldPosition;
+        const float distanceToLight = length(toLight);
+        surfaceToLight = SafeNormalize(toLight, float3(0.0f, 1.0f, 0.0f));
+        attenuation = CalculateDistanceAttenuation(light, distanceToLight);
+        if (light.type == LIGHT_SPOT)
+        {
+            const float3 lightDirection = SafeNormalize(light.direction, float3(0.0f, -1.0f, 0.0f));
+            const float coneCos = dot(lightDirection, -surfaceToLight);
+            const float coneWidth = max(light.innerConeCos - light.outerConeCos, EPSILON);
+            attenuation *= saturate((coneCos - light.outerConeCos) / coneWidth);
+        }
+    }
+    return light.color * max(light.intensity, 0.0f) * attenuation;
+}
+
+void AddSkinTransmittance(SurfaceData s, LightData light, float3 worldPosition, float transmission, inout float3 transmitted)
+{
+    [branch]
+    if (transmission > 0.0f)
+    {
+        float3 surfaceToLight;
+        const float3 radiance = LightRadianceNoShadow(light, worldPosition, surfaceToLight);
+        // 그 빛의 그림자 안에 있는 몫만 (빛을 직접 받는 점은 뒤에서 오는 빛이 아님). 빛을 스치는 면은 그림자 패스의 기울기 바이어스 때문에
+        // 두께가 0 에 가깝게 재져 실루엣을 따라 선이 생겼음 — 그런 점은 그림자 판정에서 빛을 받는 쪽으로 나와 여기서 걸러짐.
+        const float distanceToLight = light.type == LIGHT_DIRECTIONAL ? 0.0f : length(light.position - worldPosition);
+        const float occluded = 1.0f - ShadowForLight(light, worldPosition, s.geometricNormal, s.normal - s.geometricNormal, distanceToLight);
+        transmitted += (transmission * occluded) * SkinTransmittance(light, worldPosition, s.geometricNormal, s.normal, surfaceToLight, radiance);
+    }
+}
+
 // ShadeLights 와 같은 순회. color = 반사의 시작값 (환경 반사), diffuseIrradiance 에 확산 조도를 더해 감.
-float3 ShadeLightsSplit(SurfaceData s, float3 worldPosition, float3 viewDirection, float2 pixel, float viewZ, float3 color, inout float3 diffuseIrradiance)
+// transmission > 0 이면 빛마다 피부 투과 조도를 transmitted 에 더함 (0 이면 이전과 같은 계산).
+float3 ShadeLightsSplit(SurfaceData s, float3 worldPosition, float3 viewDirection, float2 pixel, float viewZ, float3 color, inout float3 diffuseIrradiance, float transmission, inout float3 transmitted)
 {
     const float NdotV = max(dot(s.normal, viewDirection), EPSILON);
     float3 irradiance;
@@ -653,13 +773,16 @@ float3 ShadeLightsSplit(SurfaceData s, float3 worldPosition, float3 viewDirectio
         {
             color += ShadeLightSplit(s, lights[i], worldPosition, viewDirection, NdotV, irradiance);
             diffuseIrradiance += irradiance;
+            AddSkinTransmittance(s, lights[i], worldPosition, transmission, transmitted);
         }
         const uint2 cell = clusterGrid[ClusterIndex(pixel, viewZ)];
         [loop]
         for (uint j = 0; j < cell.y; ++j)
         {
-            color += ShadeLightSplit(s, lights[clusterLightIndices[cell.x + j]], worldPosition, viewDirection, NdotV, irradiance);
+            const LightData light = lights[clusterLightIndices[cell.x + j]];
+            color += ShadeLightSplit(s, light, worldPosition, viewDirection, NdotV, irradiance);
             diffuseIrradiance += irradiance;
+            AddSkinTransmittance(s, light, worldPosition, transmission, transmitted);
         }
     }
     else
@@ -669,6 +792,7 @@ float3 ShadeLightsSplit(SurfaceData s, float3 worldPosition, float3 viewDirectio
         {
             color += ShadeLightSplit(s, lights[i], worldPosition, viewDirection, NdotV, irradiance);
             diffuseIrradiance += irradiance;
+            AddSkinTransmittance(s, lights[i], worldPosition, transmission, transmitted);
         }
     }
     return color;
