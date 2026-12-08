@@ -34,11 +34,11 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <div class="box warn"><p><b>경로 표기</b> — 이 문서에 적힌 <code>App/…</code> 경로는 작성 당시 값입니다. 지금은 에디터 코드가 <code>SherlockEngine/Editor/</code> 에, <code>Rigidbody</code> · <code>FollowTarget</code> 이 <code>SherlockEngine/Scene/</code> 에 있습니다. 이 문서는 기록이라 본문은 고치지 않았습니다.</p></div>
 <div class="box warn"><p><b>이름 표기 (2026-11-26 기준)</b> — 코드 조각과 본문의 멤버·함수 이름도 작성 당시 값입니다. 지금 코드에서는 다음과 같습니다.</p>
 <ul>
-<li><code>m_hdrColor</code>·<code>m_hdrPostSet</code>·<code>m_hdrWidth</code>/<code>m_hdrHeight</code>·<code>m_sceneColor</code> → <code>m_mainView</code>(<code>Renderer::ViewTarget</code>)의 <code>hdr</code>·<code>hdrSet</code>·<code>width</code>/<code>height</code>·<code>color</code>. <code>m_previewHdr</code>·<code>m_previewHdrPostSet</code>·<code>m_previewWidth</code>/<code>m_previewHeight</code> → <code>m_previewView</code> 의 같은 멤버. <code>m_postMain</code>·<code>m_postPreview</code> → 각 뷰의 <code>post</code>(<code>PostScratch</code>).</li>
+<li><code>m_hdrColor</code>·<code>m_hdrPostSet</code>·<code>m_hdrWidth</code>/<code>m_hdrHeight</code>·<code>m_sceneColor</code> → <code>m_mainView</code>(<code>Renderer::ViewTarget</code>)의 <code>hdr</code>·<code>hdrSet</code>·<code>width</code>/<code>height</code>·<code>color</code>.<br><code>m_previewHdr</code>·<code>m_previewHdrPostSet</code>·<code>m_previewWidth</code>/<code>m_previewHeight</code> → <code>m_previewView</code> 의 같은 멤버.<br><code>m_postMain</code>·<code>m_postPreview</code> → 각 뷰의 <code>post</code>(<code>PostScratch</code>).</li>
 <li><code>m_hdrColorState</code>·<code>m_previewHdrState</code>·<code>m_sceneColorState</code>·<code>m_stageThumbStates</code> → 없음. 텍스처 상태는 백엔드가 추적합니다(<code>CommandList::Barrier</code>). 썸네일은 <code>m_stageThumbs</code>(<code>PostStageThumb</code>).</li>
-<li><code>EnsureHdrTargets</code>/<code>DestroyHdrTargets</code> → <code>CreateViewTarget</code>/<code>DestroyViewTarget</code>(<code>Graphics/RendererTargets.cpp</code>). 후처리 셋 이름 <code>Set_Post_HDR</code>·<code>Set_Post_PreviewHDR</code> → <code>"Set_Post_" + 뷰 이름</code>(<code>Set_Post_SceneView</code>, <code>Set_Post_CameraPreview</code>, <code>Set_Post_Game</code>).</li>
-<li><code>m_postLayout</code> → <code>m_layouts[Layout_Post]</code>. <code>m_tonemapDesc</code>·<code>m_postDesc</code> → <code>m_passDesc[Pass_Tonemap]</code>·<code>m_passDesc[Pass_Post]</code>(가산 블렌드판은 <code>m_postAddDesc</code>). <code>m_postPs</code>·<code>kPostPixelShaderFile</code> → <code>m_shaders[Shader_PostPS]</code> 와 <code>Renderer::kShaders</code> 표의 <code>PostPixelShader.hlsl</code> 줄.</li>
-<li><code>ApplyHdrEffects</code> 인자 → <code>(cmd, view, capture)</code>. <code>RenderTonemapPass</code> 인자 → <code>(cmd, hdrSet, output, outputAfter, debugName, srcW, srcH, dstW, dstH, skipGrade)</code>.</li>
+<li><code>EnsureHdrTargets</code>/<code>DestroyHdrTargets</code> → <code>CreateViewTarget</code>/<code>DestroyViewTarget</code>(<code>Graphics/RendererTargets.cpp</code>).<br>후처리 셋 이름 <code>Set_Post_HDR</code>·<code>Set_Post_PreviewHDR</code> → <code>"Set_Post_" + 뷰 이름</code>(<code>Set_Post_SceneView</code>, <code>Set_Post_CameraPreview</code>, <code>Set_Post_Game</code>).</li>
+<li><code>m_postLayout</code> → <code>m_layouts[Layout_Post]</code>.<br><code>m_tonemapDesc</code>·<code>m_postDesc</code> → <code>m_passDesc[Pass_Tonemap]</code>·<code>m_passDesc[Pass_Post]</code>(가산 블렌드판은 <code>m_postAddDesc</code>).<br><code>m_postPs</code>·<code>kPostPixelShaderFile</code> → <code>m_shaders[Shader_PostPS]</code> 와 <code>Renderer::kShaders</code> 표의 <code>PostPixelShader.hlsl</code> 줄.</li>
+<li><code>ApplyHdrEffects</code> 인자 → <code>(cmd, view, capture)</code>.<br><code>RenderTonemapPass</code> 인자 → <code>(cmd, hdrSet, output, outputAfter, debugName, srcW, srcH, dstW, dstH, skipGrade)</code>.</li>
 <li><code>cbuffer PostParams</code> → <code>Shaders/Post.hlsli</code>(<code>PostPixelShader.hlsl</code>·<code>TonemapPixelShader.hlsl</code> 가 include).</li>
 </ul></div>
 
@@ -75,7 +75,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <tr><th>결정</th><th>이유</th></tr>
 <tr><td>순서를 엔진이 고정 (사용자는 값만 조절)</td><td>블러·블룸은 선형 HDR 값에서 해야 1을 넘는 밝기가 살아 있습니다. 톤매핑 전/후를 사용자가 바꾸게 하면 결과가 깨집니다. 상용 엔진도 순서는 엔진이 정합니다.</td></tr>
 <tr><td>효과의 결과는 항상 hdr 텍스처에 "제자리"로 남김</td><td>마지막 패스가 hdr 에 되돌려 쓰므로 톤 패스와 그 입력 셋(<code>m_hdrPostSet</code>)은 효과가 몇 개 켜졌는지 모릅니다. 효과를 추가해도 톤 패스는 안 바뀝니다.</td></tr>
-<tr><td>색 효과(GreyScale)는 톤 셰이더 안에 (uber)</td><td>패스도 텍스처도 늘지 않습니다. 비네트·그레인·대비 같은 효과도 같은 자리에 이어 붙입니다.</td></tr>
+<tr><td>색 효과(GreyScale)는 톤 셰이더(uber) 안에</td><td>패스도 텍스처도 늘지 않습니다. 비네트·그레인·대비 같은 효과도 같은 자리에 이어 붙입니다.</td></tr>
 <tr><td>설정은 씬 단위, <code>SceneEnvironment</code> 안에</td><td>노출·톤매핑이 이미 거기 있고, 환경 직렬화를 타면 씬 JSON 저장·로드와 되돌리기 이력(<code>EditorHistory</code>)이 따로 작업 없이 같이 됩니다. 구조체는 독립이라 나중에 카메라 컴포넌트로 옮길 수 있습니다.</td></tr>
 <tr><td>후처리 패스는 레이아웃 하나(<code>Layout_Post</code>)를 공유</td><td>셰이더가 안 쓰는 슬롯에도 항상 유효한 뷰가 꽂혀 있어 D3D12 디스크립터 테이블이 안전합니다. 효과마다 레이아웃을 따로 만들 필요가 없습니다.</td></tr>
 <tr><td>카메라 미리보기에도 같은 체인 적용</td><td>스크래치를 타깃별(<code>m_postMain</code>, <code>m_postPreview</code>)로 둡니다. 블러 반경은 720p 기준 픽셀이라 작은 미리보기에서도 모양이 같습니다.</td></tr>
@@ -114,7 +114,7 @@ struct PostProcessSettings
 <h3>Scene.h — 환경에 한 줄 추가</h3>
 <pre><code>PostProcessSettings post;  // 2026/10/23: 후처리 (블러·블룸·GreyScale). 환경에 두어 저장·되돌리기가 환경과 함께 됨</code></pre>
 <h3>씬 JSON 저장·로드 (SceneSerializer.cpp)</h3>
-<p><code>EnvironmentToJson</code> 에 항목이 들어가면 <code>SaveToString</code>, <code>SaveEditState</code>(되돌리기 이력이 쓰는 직렬화)가 모두 받습니다. 로드는 <code>value(키, 기본값)</code> 라서 이전 씬 파일(키 없음)은 효과가 꺼진 기본값으로 열립니다.</p>
+<p><code>EnvironmentToJson</code> 에 항목을 넣으면 <code>SaveToString</code> 과 <code>SaveEditState</code>(되돌리기 이력이 쓰는 직렬화)에 모두 반영됩니다. 로드는 <code>value(키, 기본값)</code> 를 쓰므로 키가 없는 이전 씬 파일은 효과가 꺼진 기본값으로 열립니다.</p>
 <pre><code>{ &quot;postProcess&quot;, {
     { &quot;blurEnabled&quot;, env.post.blurEnabled }, { &quot;blurRadius&quot;, env.post.blurRadius },
     { &quot;bloomEnabled&quot;, env.post.bloomEnabled }, { &quot;bloomThreshold&quot;, env.post.bloomThreshold },
@@ -218,7 +218,7 @@ m_postLayout = m_device-&gt;CreateBindingLayout(postLayout);</code></pre>
 
 <section id="pass">
 <h2>5. 공통 후처리 패스 함수 (Renderer.cpp)</h2>
-<p>톤매핑·블러·블룸이 모두 이 함수 하나를 거칩니다. 출력의 상태 전이(<code>before → RenderTarget → after</code>), 패스 시작·끝, <code>Draw(3)</code> (정점 버퍼 없는 풀스크린 삼각형), 통계 카운터까지 합니다. 호출하는 쪽이 <code>UploadPostParams</code> 로 b4 를 먼저 올립니다.</p>
+<p>톤매핑·블러·블룸이 모두 <code>RenderPostPass</code> 하나를 거칩니다. 이 함수가 출력 상태 전이(<code>before → RenderTarget → after</code>), 패스 시작·끝, 정점 버퍼 없는 풀스크린 삼각형 <code>Draw(3)</code>, 통계 카운터 갱신까지 처리합니다. 호출하는 쪽이 <code>UploadPostParams</code> 로 b4 를 먼저 올립니다.</p>
 <pre><code>ResourceSetHandle Renderer::CreatePostSet(TextureHandle input, const char* debugName)
 {
     // 슬롯 순서는 Initialize 의 postLayout.Add(...) 순서: b0 PerFrame, b4 PostParams, t13 입력, s6 선형 Clamp.
@@ -352,7 +352,7 @@ float4 PS_Tonemap(float4 position : SV_POSITION) : SV_TARGET
         return float4(sum / weightSum, 1.0f);
     }</code></pre>
 <h3>CPU (RendererPost.cpp, ApplyHdrEffects 의 블러 구간)</h3>
-<p>반경은 "720p 기준 픽셀"입니다. 출력 높이에 비례해 늘고 줄어서 씬 뷰 크기를 바꾸거나 작은 미리보기에서도 모양이 같습니다. 시그마 = 유효 반경 / 2.5 (±2.5σ 에서 자름).</p>
+<p>반경은 "720p 기준 픽셀"입니다. 출력 높이에 비례해 늘고 줄어서 씬 뷰 크기를 바꾸어도, 작은 미리보기에서도 모양이 같습니다. 시그마는 유효 반경 / 2.5 (±2.5σ 에서 자름)입니다.</p>
 <pre><code>// ---- 가우시안 블러: 가로 (hdr → temp) 후 세로 (temp → hdr). 반경은 720p 기준이라 출력 높이에 비례해 스케일함 ----
 if (blur)
 {
@@ -399,7 +399,7 @@ if (blur)
 <section id="bloom">
 <h2>8. 블룸</h2>
 <h3>셰이더 (PostPixelShader.hlsl, 모드 2·3·4)</h3>
-<p><b>밝기 추출</b>은 채널 최댓값이 임계값을 넘는 만큼만 남기고, knee 구간에서는 2차 곡선으로 부드럽게 이어 줍니다. <b>축소</b>는 입력 텍셀 모서리 네 곳을 선형 샘플러로 읽어 4x4 박스가 되게 합니다. <b>확대</b>는 3x3 텐트 필터이며, 출력 PSO 가 가산 블렌드라 기존 값에 더해집니다 (알파 0 으로 내보내 알파는 유지).</p>
+<ul><li><b>밝기 추출</b> — 채널 최댓값이 임계값을 넘는 만큼만 남기고, knee 구간에서는 2차 곡선으로 부드럽게 이어 줍니다.</li><li><b>축소</b> — 입력 텍셀 모서리 네 곳을 선형 샘플러로 읽어 4x4 박스가 되게 합니다.</li><li><b>확대</b> — 3x3 텐트 필터이며, 출력 PSO 가 가산 블렌드라 기존 값에 더해집니다. 알파는 0 으로 내보내므로 기존 값이 유지됩니다.</li></ul>
 <pre><code>// 밝기(채널 최댓값)가 임계값을 넘는 만큼만 남김. knee 구간에서는 2차 곡선으로 부드럽게 올라감 (경계에서 튀지 않게).
 float3 BrightPass(float3 c)
 {
@@ -444,7 +444,7 @@ float3 BrightPass(float3 c)
         return float4(sum * (postBloom.z / 16.0f), 0.0f);   // 알파 0: 가산 블렌드가 알파는 기존 값을 유지함
     }</code></pre>
 <h3>CPU (RendererPost.cpp, ApplyHdrEffects 의 블룸 구간)</h3>
-<p>마지막 합성은 hdr 를 렌더 타깃으로(<code>LoadOp::Load</code>, 가산 블렌드) 쓰고 입력은 레벨 0 이라, 같은 텍스처를 읽고 쓰는 일이 없습니다.</p>
+<p>마지막 합성은 hdr 를 렌더 타깃(<code>LoadOp::Load</code>, 가산 블렌드)으로 쓰고 입력은 레벨 0 으로 두어, 같은 텍스처를 읽고 쓰는 일이 없습니다.</p>
 <pre><code>    // ---- 블룸: 밝기 추출 + 축소 (hdr → 레벨 0) → 축소 체인 → 확대하며 가산 (레벨 n-1 → … → 0) → hdr 에 intensity 만큼 가산 ----
     // 마지막 가산이 hdr 를 렌더 타깃으로 쓰고(Load) 입력은 레벨 0 이라, 같은 텍스처를 읽고 쓰는 일이 없음.
     if (bloom &amp;&amp; scratch.bloomCount &gt; 0)
@@ -508,7 +508,7 @@ hdr ◄─ BloomComposite (L0 의 확대 결과 × intensity, 가산) </code></p
 <section id="pso">
 <h2>9. PSO와 셰이더 등록</h2>
 <h3>PSO Desc (Renderer::Initialize)</h3>
-<p>톤 패스와 모양이 같으므로(풀스크린 삼각형, 깊이 없음, <code>Layout_Post</code>) <code>m_tonemapDesc</code> 를 베이스로 <code>ps</code> 만 바꿉니다. 깊이 없는 패스에 <code>PipelineStateDesc</code> 기본값(D24 DSV)이 남으면 거부되므로 베이스의 <code>dsvFormat = Unknown</code> 을 그대로 물려받는 것이 중요합니다. 가산 버전은 출력 = 셰이더 출력 + 기존 값이고 알파는 기존 값을 유지합니다.</p>
+<p>톤 패스와 모양(풀스크린 삼각형, 깊이 없음, <code>Layout_Post</code>)이 같으므로 <code>m_tonemapDesc</code> 를 베이스로 <code>ps</code> 만 바꿉니다. 깊이 없는 패스에 <code>PipelineStateDesc</code> 기본값(D24 DSV)이 남으면 거부되므로, 베이스의 <code>dsvFormat = Unknown</code> 을 그대로 물려받는 것이 중요합니다.</p><p>가산 버전은 출력 = 셰이더 출력 + 기존 값이고 알파는 기존 값을 유지합니다.</p>
 <pre><code>// 2026/10/23: 블러·블룸. 톤 패스와 모양이 같으므로(풀스크린 삼각형, 깊이 없음, Layout_Post) 그 Desc 를 베이스로 ps 만 바꿈.
 // 가산 버전은 블룸 합성용: 출력 = 셰이더 출력 + 기존 값 (알파는 기존 값 유지).
 m_postDesc = m_tonemapDesc;
@@ -529,14 +529,14 @@ m_postAddDesc.blend.rt[0] = RenderTargetBlendDesc{
     return m_device-&gt;CreatePipeline(desc);
 }</code></pre>
 <h3>셰이더 로드·대조·핫리로드 (LoadShaders)</h3>
-<p>새 셰이더 <code>PostPixelShader.hlsl</code> 는 vcxproj 의 <code>FxCompile</code> 에 등록(<code>PS_Post</code>, SM 5.0)하고, 기존 셰이더와 같은 자리에 아래가 더해졌습니다: 컴파일/로드, 상수버퍼 크기 대조, 바인딩 대조, 핫리로드 감시 목록, 실패 시 정리, <code>ReloadShaders</code> 의 Desc 갱신, <code>Shutdown</code> 정리.</p>
+<p>새 셰이더 <code>PostPixelShader.hlsl</code> 는 vcxproj 의 <code>FxCompile</code>(<code>PS_Post</code>, SM 5.0)에 등록했습니다. 기존 셰이더와 같은 자리에 다음 항목을 더했습니다.</p><ul><li>컴파일/로드</li><li>상수버퍼 크기 대조</li><li>바인딩 대조</li><li>핫리로드 감시 목록</li><li>실패 시 정리</li><li><code>ReloadShaders</code> 의 Desc 갱신</li><li><code>Shutdown</code> 정리</li></ul>
 <pre><code>constexpr const wchar_t* kPostPixelShaderFile = L&quot;PostPixelShader.hlsl&quot;;   // 2026/10/23: 블러·블룸 (PS_Post)</code></pre><pre><code>if (!ShaderCompiler::LoadOrCompile(kPostPixelShaderFile, &quot;PS_Post&quot;, ShaderStage::Pixel, postPsCode, &amp;postPsSource)) return false;</code></pre><pre><code>layoutOk &amp;= ShaderCompiler::ValidateConstantBufferSize(postPsCode, &quot;PostParams&quot;, sizeof(PostParamsConstants));</code></pre><pre><code>check(postPsCode, ShaderStageMask_Pixel, &quot;PostPS&quot;);             // 2026/10/23</code></pre>
 </section>
 
 <section id="scratch">
 <h2>10. 스크래치 텍스처와 호출 지점</h2>
 <h3>PostScratch (Renderer.h)</h3>
-<p>타깃(메인, 카메라 미리보기)마다 하나입니다. 효과가 처음 켜질 때만 필요한 텍스처를 만들고, hdr 크기가 바뀌면 전부 버리고 다시 만듭니다. 상태(<code>ResourceState</code>)는 텍스처마다 직접 추적합니다 (D3D12 배리어의 before 가 틀리면 안 되므로).</p>
+<p><code>PostScratch</code> 는 타깃(메인, 카메라 미리보기)마다 하나씩 둡니다. 효과가 처음 켜질 때만 필요한 텍스처를 만들고, hdr 크기가 바뀌면 전부 버리고 다시 만듭니다. D3D12 배리어의 before 상태가 틀리면 안 되므로 상태(<code>ResourceState</code>)는 텍스처마다 직접 추적합니다.</p>
 <pre><code>struct PostScratch
 {
     static constexpr uint32_t kBloomLevels = 5;
@@ -633,7 +633,7 @@ m_postAddDesc.blend.rt[0] = RenderTargetBlendDesc{
     scratch = PostScratch{};
 }</code></pre>
 <h3>ApplyHdrEffects 의 머리</h3>
-<p>스크래치를 못 만들면 그 효과만 건너뛰고 씬은 그대로 나갑니다. 켜진 효과가 없으면 스크래치를 만들지 않고, 패스도 기록하지 않습니다(비용 0).</p>
+<p>스크래치를 못 만들면 블러·블룸을 모두 건너뛰고 씬은 그대로 나갑니다. 켜진 효과가 없으면 스크래치를 만들지 않고, 패스도 기록하지 않습니다(비용 0).</p>
 <pre><code>void Renderer::ApplyHdrEffects(RHI::CommandList&amp; cmd, PostScratch&amp; scratch, TextureHandle hdr, ResourceState&amp; hdrState, ResourceSetHandle hdrSet,
     uint32_t width, uint32_t height, bool capture)
 {
@@ -647,7 +647,7 @@ m_postAddDesc.blend.rt[0] = RenderTargetBlendDesc{
     if (capture) CapturePostStage(cmd, 0, &quot;Scene&quot;, hdrSet, width, height, true);</code></pre>
 <h3>Render() 의 호출 지점</h3>
 <pre><code>// 2026/10/23: HDR 구간 후처리 (블러 → 블룸). 결과는 m_hdrColor 에 제자리로 남아 톤 패스가 그대로 읽음.</code></pre><pre><code>ApplyHdrEffects(cmd, m_postMain, m_hdrColor, m_hdrColorState, m_hdrPostSet, m_hdrWidth, m_hdrHeight, m_postCapture);</code></pre>
-<p>카메라 미리보기는 같은 함수를 자기 스크래치와 HDR 로 부릅니다 (썸네일 캡처는 메인 카메라만).</p>
+<p>카메라 미리보기는 같은 함수를 자기 스크래치와 HDR 텍스처로 부릅니다. 썸네일 캡처는 메인 카메라만 합니다.</p>
 <pre><code>ApplyHdrEffects(cmd, m_postPreview, m_previewHdr, m_previewHdrState, m_previewHdrPostSet, m_previewWidth, m_previewHeight, false);</code></pre>
 <p>HDR 크기가 바뀌면(<code>EnsureHdrTargets</code> → <code>DestroyHdrTargets</code>) 메인 스크래치도 함께 버려지고, 효과가 켜져 있으면 다음 프레임에 다시 만들어집니다. <code>SetPreviewTarget</code> 도 미리보기 스크래치를 같은 규칙으로 정리합니다.</p>
 </section>
@@ -671,7 +671,7 @@ const PostStageThumb&amp; GetPostStage(uint32_t index) const { return m_stageThu
 uint32_t GetPostStageWidth() const { return m_thumbWidth; }
 uint32_t GetPostStageHeight() const { return m_thumbHeight; }</code></pre>
 <h3>캡처 구현 (RendererPost.cpp)</h3>
-<p>CommandList 에 텍스처 복사가 없어서(<code>CopyBuffer</code> 만 있음) 썸네일은 draw 입니다. 톤 패스를 그대로 재사용하고, 셰이더가 입력/출력 크기 비로 읽는 최근접 축소를 합니다.</p>
+<p>CommandList 에 텍스처 복사가 없어서(<code>CopyBuffer</code> 만 있음) 썸네일은 드로우로 만듭니다. 톤 패스를 그대로 재사용하고, 셰이더가 입력/출력 크기 비로 읽는 최근접 축소를 합니다.</p>
 <pre><code>void Renderer::RequestPostCapture()
 {
     m_postCaptureRequested = true;
@@ -801,14 +801,14 @@ void DebugUI::DrawPostStagesWindow(Renderer&amp; renderer, RHI::Device&amp; devi
     m_editor.SetSelectedObject(found);
     Log::Info(&quot;자동 검증: select &#x27;%s&#x27; → %d&quot;, m_auto.selectName.c_str(), found);
 }</code></pre>
-<div class="box warn"><b>이 구현에서 실제로 났던 크래시.</b> 처음에는 썸네일 텍스처를 <code>Render()</code> 안에서 (재)생성했습니다. 그런데 에디터는 UI 를 먼저 만들고(그때 <code>GetImGuiTextureId</code> 로 텍스처 ID 를 쥠) 그 뒤에 <code>Render()</code> → UI 패스 순으로 진행합니다. D3D11 의 ImGui 텍스처 ID 는 SRV 포인터라서, 창 크기가 바뀐 프레임에 <code>Render()</code> 가 썸네일을 파괴하면 UI 패스가 해제된 SRV 를 그리게 되어 크래시했습니다 (효과를 끈 상태에서 6/6 재현). 해결: 생성·재생성을 UI 를 만드는 중(<code>RequestPostCapture</code>)으로 옮겼습니다. 씬 뷰 텍스처(<code>SetSceneTarget</code>)를 UI 단계에서 바꾸는 것과 같은 규칙입니다. 이 뒤로 같은 조건을 9번 반복해 모두 정상이었습니다. <code>Render()</code> 안의 <code>EnsureStageThumbs</code> 호출은 크기가 같으면 곧바로 반환하는 보호용입니다 (오프스크린에서는 <code>m_hdrWidth</code> 가 <code>m_sceneWidth</code> 와 같고, UI 단계에서 이미 같은 크기로 만들어져 있음).</div>
+<div class="box warn"><p><b>이 구현에서 실제로 났던 크래시.</b> 처음에는 썸네일 텍스처를 <code>Render()</code> 안에서 생성·재생성했습니다. 그런데 에디터는 UI 를 먼저 만들면서 <code>GetImGuiTextureId</code> 로 텍스처 ID 를 쥐고, 그 뒤에 <code>Render()</code> → UI 패스 순으로 진행합니다. D3D11 의 ImGui 텍스처 ID 는 SRV 포인터라서, 창 크기가 바뀐 프레임에 <code>Render()</code> 가 썸네일을 파괴하면 UI 패스가 해제된 SRV 를 그리게 되어 크래시했습니다(효과를 끈 상태에서 6/6 재현).</p><p><b>해결:</b> 생성·재생성을 UI 를 만드는 중(<code>RequestPostCapture</code>)으로 옮겼습니다. 씬 뷰 텍스처(<code>SetSceneTarget</code>)를 UI 단계에서 바꾸는 것과 같은 규칙입니다. 이 뒤로 같은 조건을 9번 반복해 모두 정상이었습니다.</p><p><code>Render()</code> 안의 <code>EnsureStageThumbs</code> 호출은 크기가 같으면 곧바로 반환하는 보호용입니다. 오프스크린에서는 <code>m_hdrWidth</code> 가 <code>m_sceneWidth</code> 와 같고, UI 단계에서 이미 같은 크기로 만들어져 있습니다.</p></div>
 </section>
 
 <section id="notes">
 <h2>12. 설계 결정과 알아 둘 함정</h2>
 <table>
 <tr><th>항목</th><th>내용</th></tr>
-<tr><td><code>UpdateBuffer</code> 를 한 프레임에 여러 번</td><td>D3D12 는 <code>UpdateBuffer</code> 가 호출마다 업로드 링에서 새 조각을 할당하고, 바인딩은 draw 시점(<code>ApplyBindings</code>)에 최신 조각을 가리킵니다. 그래서 패스마다 b4 를 올려도 앞 패스가 덮이지 않습니다 (b0 가 미리보기에서 이미 이렇게 쓰임). 패스마다 CB 를 따로 둘 필요가 없었습니다.</td></tr>
+<tr><td><code>UpdateBuffer</code> 를 한 프레임에 여러 번</td><td>D3D12 에서는 <code>UpdateBuffer</code> 가 호출마다 업로드 링에서 새 조각을 할당하고, 바인딩은 드로우 시점(<code>ApplyBindings</code>)에 최신 조각을 가리킵니다. 그래서 패스마다 b4 를 올려도 앞 패스가 덮이지 않습니다(b0 가 미리보기에서 이미 이렇게 쓰임). 패스마다 CB 를 따로 둘 필요가 없었습니다.</td></tr>
 <tr><td>같은 텍스처를 읽고 쓰지 않음</td><td>블러는 hdr → temp → hdr 로 핑퐁하고, 블룸 합성은 L0 을 읽어 hdr 에 가산합니다. D3D11 은 <code>BeginRenderPass</code> 가 렌더 타깃과 같은 텍스처의 SRV 슬롯을 자동으로 푸는데, 이에 기대지 않고 입력과 출력이 항상 다르게 했습니다.</td></tr>
 <tr><td><code>std::min/max</code> 와 Windows 매크로</td><td><code>pch.h</code> 가 <code>windows.h</code> 를 끌어와서 <code>std::min(a, b)</code> 가 컴파일 오류(C2589)가 납니다. 이 프로젝트 관례대로 <code>(std::min)(a, b)</code> 로 감쌌습니다.</td></tr>
 <tr><td>에디터·게임 exe 와 DLL</td><td><code>SherlockEditor</code>/<code>SherlockGame</code> 프로젝트를 단독으로 <code>msbuild x.vcxproj</code> 하면 <code>App/EntryPoints.h</code> 를 못 찾아 실패합니다. 솔루션(<code>SherlockEngine.sln</code>)으로 빌드해야 합니다.</td></tr>
@@ -822,7 +822,7 @@ void DebugUI::DrawPostStagesWindow(Renderer&amp; renderer, RHI::Device&amp; devi
 <h2>13. 검증</h2>
 <div class="box ok">효과를 모두 끈 상태의 씬 뷰는 변경 전 기준 스크린샷과 <b>픽셀 단위로 같습니다</b>(차이 0). 켜면 화면이 눈에 띄게 바뀝니다.</div>
 <h3>방법</h3>
-<p>에디터를 자동 검증 모드로 실행해 스크린샷을 찍었습니다. 검증용 임시 프로젝트 <code>Projects/PostProcessTest/</code>(CubemapTest 씬의 복사본, 검증 뒤 삭제)의 씬 JSON 에 후처리 값을 써서 효과를 켰습니다. 에디터 화면에서 씬 뷰 영역(233,72)-(963,515)은 실행마다 픽셀이 같아서 이 영역을 기준과 비교했습니다. 단계마다 "끈 상태 = 기준과 같음" 과 "켠 상태 = 다름" 을 확인하고 다음 단계로 넘어갔습니다.</p>
+<p>에디터를 자동 검증 모드로 실행해 스크린샷을 찍었습니다. 검증용 임시 프로젝트 <code>Projects/PostProcessTest/</code>(CubemapTest 씬의 복사본, 검증 뒤 삭제)의 씬 JSON 에 후처리 값을 써서 효과를 켰습니다.</p><p>에디터 화면에서 씬 뷰 영역(233,72)-(963,515)은 실행마다 픽셀이 같아서 이 영역을 기준과 비교했습니다. 단계마다 "끈 상태 = 기준과 같음" 과 "켠 상태 = 다름" 을 확인하고 다음 단계로 넘어갔습니다.</p>
 <pre><code>SherlockEditor.exe --project=...\PostProcessTest.sherlock --exit-after=40 --screenshot=out.png
                    [--backend=d3d12] [--post-stages=1] [--select="Main Camera"]
 SherlockGame.exe   --project=... --exit-after=40 --screenshot=out.png [--backend=d3d12]</code></pre>
@@ -835,13 +835,13 @@ SherlockGame.exe   --project=... --exit-after=40 --screenshot=out.png [--backend
 <tr><td>효과 끔 (각 단계마다)</td><td>기준 스크린샷과 차이 0</td></tr>
 <tr><td>Post Stages 창</td><td>Scene/Blur/Bloom/Final 4칸이 나옴. 효과를 모두 끈 경우 Blur/Bloom 칸은 "off"</td></tr>
 <tr><td>카메라 미리보기 (<code>--select</code>)</td><td>켠 효과가 미리보기에도 적용됨 (미리보기 크기용 스크래치 생성 로그 확인)</td></tr>
-<tr><td>D3D12 에디터 / 게임 모드 (백버퍼 경로)</td><td>정상 종료, D3D11 과 최대 채널 차이 1 이하 (종료 시 <code>Live ID3D12Device</code> 경고가 나옴. 이전 스모크 테스트에서도 나왔지만 이번 변경 전과 같은지는 확인하지 않음)</td></tr>
+<tr><td>D3D12 에디터 / 게임 모드 (백버퍼 경로)</td><td>정상 종료, D3D11 과 최대 채널 차이 1 이하.<br>종료 시 <code>Live ID3D12Device</code> 경고가 나옵니다. 이전 스모크 테스트에서도 나왔지만 이번 변경 전과 같은지는 확인하지 않았습니다.</td></tr>
 <tr><td>CubemapTest (스크립트 DLL 로드 경로)</td><td>솔루션 전체 재빌드 뒤에도 기준과 차이 0</td></tr>
 <tr><td>썸네일 크래시 수정 후 반복</td><td>효과 끔/GreyScale/전부 켬을 3번씩 총 9회 정상 종료</td></tr>
 <tr><td>로그</td><td><code>PostPS</code> t13·b4·s6, <code>ToneMapPS</code> t13·b0·b4 바인딩 대조 OK, <code>PostParams</code> 80바이트 일치</td></tr>
 </table>
 <h3>스크린샷</h3>
-<p>사용자 확인용으로 <code>C:\Users\User\Pictures\Screenshots\PP검증\</code> 에 복사해 두었습니다: <code>0_기준_효과끔</code>, <code>1_GreyScale</code>, <code>2_블러</code>, <code>3_블룸</code>, <code>4_단계썸네일_전부켬</code>, <code>5_카메라미리보기</code>, <code>6_D3D12_전부켬</code>, <code>7_게임모드_D3D12</code>, <code>비교시트_효과별</code> (.png).</p>
+<p>사용자 확인용으로 <code>C:\Users\User\Pictures\Screenshots\PP검증\</code> 에 아래 파일(.png)을 복사해 두었습니다.</p><ul><li><code>0_기준_효과끔</code></li><li><code>1_GreyScale</code></li><li><code>2_블러</code></li><li><code>3_블룸</code></li><li><code>4_단계썸네일_전부켬</code></li><li><code>5_카메라미리보기</code></li><li><code>6_D3D12_전부켬</code></li><li><code>7_게임모드_D3D12</code></li><li><code>비교시트_효과별</code></li></ul>
 <h3>확인하지 못한 것</h3>
 <ul>
 <li><b>에디터 UI 를 직접 조작한 경우</b>: 슬라이더·체크박스를 움직이는 실시간 토글. 모든 검증은 씬 파일에 넣은 값으로 했습니다.</li>
@@ -855,8 +855,8 @@ SherlockGame.exe   --project=... --exit-after=40 --screenshot=out.png [--backend
 <h2>14. 효과를 추가하는 법</h2>
 <table>
 <tr><th>종류</th><th>할 일</th></tr>
-<tr><td>색만 바꾸는 효과 (비네트, 그레인, 대비, 채도 …)</td><td>① <code>PostProcessSettings</code> 에 필드 ② 직렬화 두 곳 ③ UI 한 줄 ④ <code>PostParamsConstants</code> 의 빈 칸(<code>grade.zw</code>, <code>pass.w</code> 등)이나 새 float4 에 값을 실음 (크기를 바꾸면 HLSL cbuffer 와 <code>static_assert</code> 도 같이) ⑤ <code>TonemapPixelShader.hlsl</code> 의 색 효과 구간에 이어 붙임. 패스·텍스처는 늘지 않습니다.</td></tr>
-<tr><td>HDR 구간 효과 (DoF, SSAO, 안개 …)</td><td>① 설정·직렬화·UI ② <code>PostPixelShader.hlsl</code> 에 모드 추가 ③ <code>ApplyHdrEffects</code> 에 블록 하나 추가: <code>EnsurePostScratch</code> 에 필요한 텍스처를 더하고, 마지막 패스가 hdr 에 되돌려 쓰게 하면 톤 패스는 안 바뀝니다. 썸네일 단계가 필요하면 <code>kPostStageCount</code> 와 이름 배열을 늘립니다.</td></tr>
+<tr><td>색만 바꾸는 효과 (비네트, 그레인, 대비, 채도 …)</td><td>① <code>PostProcessSettings</code> 에 필드를 추가합니다.<br>② 직렬화 두 곳에 항목을 추가합니다.<br>③ UI 에 한 줄 추가합니다.<br>④ <code>PostParamsConstants</code> 의 빈 칸(<code>grade.zw</code>, <code>pass.w</code> 등)이나 새 float4 에 값을 싣습니다. 크기를 바꾸면 HLSL cbuffer 와 <code>static_assert</code> 도 같이 바꿉니다.<br>⑤ <code>TonemapPixelShader.hlsl</code> 의 색 효과 구간에 이어 붙입니다.<br>패스·텍스처는 늘지 않습니다.</td></tr>
+<tr><td>HDR 구간 효과 (DoF, SSAO, 안개 …)</td><td>① 설정·직렬화·UI 를 추가합니다.<br>② <code>PostPixelShader.hlsl</code> 에 모드를 추가합니다.<br>③ <code>ApplyHdrEffects</code> 에 블록 하나를 추가합니다. <code>EnsurePostScratch</code> 에 필요한 텍스처를 더하고, 마지막 패스가 hdr 에 되돌려 쓰게 하면 톤 패스는 안 바뀝니다.<br>썸네일 단계가 필요하면 <code>kPostStageCount</code> 와 이름 배열을 늘립니다.</td></tr>
 <tr><td>톤매핑 뒤 효과 (FXAA 등)</td><td>톤 패스 출력이 지금은 최종 출력(씬 뷰 텍스처·백버퍼의 sRGB 뷰)에 바로 쓰입니다. LDR 입력이 필요하므로 톤 패스 출력을 LDR 중간 텍스처로 돌리는 구조 변경이 먼저 필요합니다. 아직 만들지 않았습니다.</td></tr>
 </table>
 </section>
@@ -871,7 +871,7 @@ SherlockGame.exe   --project=... --exit-after=40 --screenshot=out.png [--backend
 <tr><td><code>Shaders/Common.hlsli</code></td><td><code>cbuffer PostParams</code> (b4)</td></tr>
 <tr><td><code>Shaders/TonemapPixelShader.hlsl</code></td><td>입력/출력 비 읽기, GreyScale</td></tr>
 <tr><td><code>Shaders/PostPixelShader.hlsl</code></td><td>새로 만듦. 블러·블룸 (<code>PS_Post</code>)</td></tr>
-<tr><td><code>Graphics/Renderer.h</code>, <code>Graphics/Renderer.cpp</code></td><td>Layout_Post 확장, <code>CreatePostSet</code>/<code>UploadPostParams</code>/<code>RenderPostPass</code>, <code>RenderTonemapPass</code> 일반화, 셰이더 로드·대조, PSO Desc, 호출 지점, 썸네일 캡처 준비</td></tr>
+<tr><td><code>Graphics/Renderer.h</code>, <code>Graphics/Renderer.cpp</code></td><td>Layout_Post 확장<br><code>CreatePostSet</code>/<code>UploadPostParams</code>/<code>RenderPostPass</code>, <code>RenderTonemapPass</code> 일반화<br>셰이더 로드·대조, PSO Desc<br>호출 지점, 썸네일 캡처 준비</td></tr>
 <tr><td><code>Graphics/RendererPost.cpp</code></td><td>새로 만듦. 스크래치, 블러·블룸 체인, 썸네일 캡처</td></tr>
 <tr><td><code>App/DebugUI.h/.cpp</code>, <code>App/Editor.cpp</code></td><td>후처리 UI, Post Stages 창</td></tr>
 <tr><td><code>App/EditorApp.h/.cpp</code></td><td>자동 검증 플래그 <code>--post-stages=1</code>, <code>--select=이름</code></td></tr>

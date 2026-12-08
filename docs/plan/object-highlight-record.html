@@ -30,8 +30,9 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <main>
 <header>
   <h1>오브젝트별 강조·디졸브 구현 기록</h1>
-  <p>2026-11-26 · 피격 때 붉게 번쩍이는 효과처럼 재질은 공유한 채로 오브젝트 하나만 색을 바꾸는 기능을 넣은 작업의 기록입니다. 강조 효과는 세 가지(색 섞기, 발광 번쩍임, 가장자리 빛)입니다. 값은 새 <code>Highlight</code> 컴포넌트에 두고, 드로우마다 올리는 b1 <code>PerObject</code> 상수 버퍼에 실어 픽셀 셰이더가 읽습니다(1~5장). 이어서 넣은 디졸브는 진행도를 b1 에, 노이즈를 재질 셋(t20)에 두고, 그림자 패스에 알파 테스트 변형을 더해 그림자까지 같이 사라지게 했습니다. 이 변형은 컷아웃 재질의 그림자에도 쓰여서 잎 모양 그림자가 생겼습니다(<a href="#dissolve">7장</a>).</p>
-  <p class="foot">기준: 작업 트리(아직 커밋하지 않음), 바로 앞 커밋 <code>1fc0e12</code>. 경로는 <code>SherlockEngine/</code> 기준이고, 테스트 씬과 스크립트는 <code>Projects/SherlockTestScenes/</code> 기준입니다. D3D11·D3D12, 디퍼드·포워드에서 확인했습니다. 1~5장은 강조만 들어갔을 때의 기록이라 b1 크기를 240 B 로 적었습니다. 디졸브까지 들어간 지금도 256 B 입니다. 디졸브는 <code>float4</code> 하나와 번쩍임의 남는 칸(<code>highlightFlash.a</code>)을 씁니다(7.1).</p>
+  <p>2026-11-26 · 피격 때 붉게 번쩍이는 효과처럼 재질은 공유한 채로 오브젝트 하나만 색을 바꾸는 기능을 넣은 작업의 기록입니다. 강조 효과는 세 가지(색 섞기, 발광 번쩍임, 가장자리 빛)입니다. 값은 새 <code>Highlight</code> 컴포넌트에 두고, 드로우마다 올리는 b1 <code>PerObject</code> 상수 버퍼에 실어 픽셀 셰이더가 읽습니다(1~5장).</p>
+  <p>이어서 넣은 디졸브는 진행도를 b1 에, 노이즈를 재질 셋(t20)에 두고, 그림자 패스에 알파 테스트 변형을 더해 그림자까지 같이 사라지게 했습니다. 이 변형은 컷아웃 재질의 그림자에도 쓰여서 잎 모양 그림자가 생겼습니다(<a href="#dissolve">7장</a>).</p>
+  <p class="foot">기준: 작업 트리(아직 커밋하지 않음), 바로 앞 커밋 <code>1fc0e12</code>. 경로는 <code>SherlockEngine/</code> 기준이고, 테스트 씬과 스크립트는 <code>Projects/SherlockTestScenes/</code> 기준입니다. D3D11·D3D12, 디퍼드·포워드에서 확인했습니다.<br>1~5장은 강조만 들어갔을 때의 기록이라 b1 크기를 240 B 로 적었습니다. 디졸브까지 들어간 지금은 256 B 입니다. 디졸브는 <code>float4</code> 하나와 번쩍임의 남는 칸(<code>highlightFlash.a</code>)을 씁니다(7.1).</p>
 </header>
 
 <nav>
@@ -92,12 +93,12 @@ PS: MaterialSurface.hlsli 의 EvaluateMaterialSurface
 <tr><td><code>Scene/Highlight.h/.cpp</code> (새 파일)</td><td>컴포넌트. <code>SHERLOCK_BEHAVIOUR(Highlight)</code>, <code>Reflect</code> 키 7개. vcxproj·filters 에 추가</td></tr>
 <tr><td><code>Graphics/ShaderConstants.h</code></td><td><code>PerObjectConstants</code> 192 → 240 B (<code>highlightTint</code> 192, <code>highlightFlash</code> 208, <code>highlightRim</code> 224). <code>static_assert</code> 크기·오프셋, 머리 주석 "VS만" → "VS와 PS"</td></tr>
 <tr><td><code>Shaders/Mesh.hlsli</code></td><td><code>cbuffer PerObject</code> 에 같은 세 칸</td></tr>
-<tr><td><code>Graphics/Renderer.cpp</code></td><td><code>CreateLayouts</code>: b1 을 <code>ShaderStageMask_Vertex | ShaderStageMask_Pixel</code> 로(D3D11 은 <code>D3D11CommandList.cpp</code> 가 마스크의 Pixel 비트를 보고 <code>PSSetConstantBuffers</code> 도 부르고, D3D12 는 <code>D3D12Device.cpp</code> 의 <code>VisibilityOf</code> 가 <code>D3D12_SHADER_VISIBILITY_VERTEX</code> 대신 <code>ALL</code> 을 줌). <code>ResolveHighlight</code>(디졸브 때 템플릿 <code>ResolveInherited&lt;T&gt;</code> 로 바뀜), <code>BuildDrawList</code> 의 상속, <code>UploadObjectConstants</code> 복사</td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code></td><td><code>CreateLayouts</code>: b1 을 <code>ShaderStageMask_Vertex | ShaderStageMask_Pixel</code> 로(D3D11 은 <code>D3D11CommandList.cpp</code> 가 마스크의 Pixel 비트를 보고 <code>PSSetConstantBuffers</code> 도 부르고, D3D12 는 <code>D3D12Device.cpp</code> 의 <code>VisibilityOf</code> 가 <code>D3D12_SHADER_VISIBILITY_VERTEX</code> 대신 <code>ALL</code> 을 줌).<br><code>ResolveHighlight</code>(디졸브 때 템플릿 <code>ResolveInherited&lt;T&gt;</code> 로 바뀜), <code>BuildDrawList</code> 의 상속, <code>UploadObjectConstants</code> 복사</td></tr>
 <tr><td><code>Graphics/Renderer.h</code></td><td><code>ObjectData</code> 에 강조 셋(<code>= {}</code> 로 0 초기화), <code>HierarchyFrame::highlight</code></td></tr>
 <tr><td><code>Shaders/MaterialSurface.hlsli</code></td><td><code>HighlightAlbedo</code>, <code>HighlightEmission</code>, <code>EvaluateMaterialSurface</code> 에서 호출</td></tr>
 <tr><td><code>Shaders/BasicPixelShader.hlsl</code></td><td>unlit 분기도 강조를 받음</td></tr>
 </table>
-<p>바다 PS(<code>OceanPixelShader.hlsl</code>, <code>OceanGBufferPixelShader.hlsl</code>)는 위 두 PS 를 include 하고 노멀만 바꿔 넣으므로 따로 고칠 것이 없습니다. <code>Ocean.hlsli</code> 의 <code>OceanPixelInput</code> 이 <code>normal</code> 을 픽셀에서 다시 구한 파도 노멀로 바꿔 넣으므로, 바다의 가장자리 빛은 그 노멀을 따릅니다. 바다에 Highlight 를 붙여 화면으로 확인하지는 않았습니다.</p>
+<p>바다 PS(<code>OceanPixelShader.hlsl</code>, <code>OceanGBufferPixelShader.hlsl</code>)는 각각 <code>BasicPixelShader.hlsl</code> 과 <code>GBufferPixelShader.hlsl</code> 을 include 하고 노멀만 바꿔 쓰므로 따로 고칠 것이 없습니다. <code>Ocean.hlsli</code> 의 <code>OceanPixelInput</code> 이 <code>normal</code> 을 픽셀에서 다시 구한 파도 노멀로 바꿔 넣으므로, 바다의 가장자리 빛은 그 노멀을 따릅니다. 바다에 Highlight 를 붙여 화면으로 확인하지는 않았습니다.</p>
 </section>
 
 <section id="shader">
@@ -116,10 +117,10 @@ float3 HighlightEmission(float3 geometricNormal, float3 worldPosition)
 <table>
 <tr><th>결정</th><th>이유</th></tr>
 <tr><td>색 섞기는 F0 를 만들기 <b>전에</b></td><td>금속은 확산이 없고 F0 = 기본색입니다. 나중에 알베도만 바꾸면 금속 부품은 색이 안 바뀝니다. 테스트 씬의 <code>D_Metal</code> 상자가 갈색에서 검붉은색으로 바뀌는 것으로 확인했습니다.</td></tr>
-<tr><td>가장자리 빛은 <b>기하 노멀</b>(노말맵 전)로</td><td>실루엣을 따라야 하는 효과라서입니다. 노말맵 노멀을 쓰면 표면의 잔무늬가 테두리처럼 반짝입니다.</td></tr>
+<tr><td>가장자리 빛은 <b>기하 노멀</b>(노멀 맵 전)로</td><td>실루엣을 따라야 하는 효과라서입니다. 노멀 맵 노멀을 쓰면 표면의 잔무늬가 테두리처럼 반짝입니다.</td></tr>
 <tr><td>디퍼드는 G-buffer 패스에서 계산</td><td>라이팅 패스는 화면 픽셀만 보고 어느 오브젝트인지 모릅니다. 그래서 가장자리 빛과 번쩍임을 GBufferPS 에서 발광 칸에 미리 넣습니다. 포워드와 같은 함수(<code>EvaluateMaterialSurface</code>)라 두 경로가 따로 놀지 않습니다.</td></tr>
-<tr><td>지수 0.1 하한을 C++ 와 셰이더 양쪽에</td><td><code>pow(0, 0)</code> 은 NaN 이고 <code>NaN × 0</code> 도 NaN 이라, 강조가 없는 오브젝트에서 블룸·TAA 로 번질 수 있습니다. 셰이더에서도 <code>max</code> 로 자르는 것은 상수 버퍼가 어떤 이유로든 0 일 때를 대비한 것입니다.</td></tr>
-<tr><td>그림자 패스에도 강조 셋을 채워 올림</td><td>그림자 VS 에는 PS 가 없어 읽지 않지만, <code>PerObjectConstants perObject;</code> 는 초기화되지 않은 지역 변수라 칸을 비워 두면 쓰레기 값이 올라갑니다. 모든 경로에서 세 칸을 대입합니다.</td></tr>
+<tr><td>지수 0.1 하한을 C++ 와 셰이더 양쪽에</td><td><code>pow(0, 0)</code> 은 NaN 이고 <code>NaN × 0</code> 도 NaN 이라, 강조가 없는 오브젝트에서 이 NaN 이 블룸·TAA 로 번질 수 있습니다. 셰이더에서도 <code>max</code> 로 자르는 것은 상수 버퍼가 어떤 이유로든 0 일 때를 대비한 것입니다.</td></tr>
+<tr><td>그림자 패스에도 강조 셋을 채워 올림</td><td>그림자 패스에는 PS 가 없어 이 칸을 읽지 않지만, <code>PerObjectConstants perObject;</code> 는 초기화되지 않은 지역 변수라 칸을 비워 두면 쓰레기 값이 올라갑니다. 모든 경로에서 세 칸을 대입합니다.</td></tr>
 <tr><td>디버그 뷰에서는 번쩍임·가장자리 빛이 안 보임</td><td>G-buffer 경로는 디버그 뷰가 켜지면 발광을 0 으로 쓰고, <code>Shading.hlsli</code> 의 <code>SurfaceDebugColor</code> 는 발광을 쓰는 뷰가 없습니다. 그래서 번쩍임과 가장자리 빛은 조명 화면(뷰 0)에서만 보입니다. 색 섞기는 알베도를 바꾸므로 알베도 뷰(1)에도 나타납니다.</td></tr>
 </table>
 </section>
@@ -131,14 +132,14 @@ float3 HighlightEmission(float3 geometricNormal, float3 worldPosition)
 <table>
 <tr><th>씬</th><th>내용</th></tr>
 <tr><td><code>HighlightZero.json</code></td><td><code>DeferredMaterials.json</code> 의 모든 메시 오브젝트에 값이 0 인 Highlight</td></tr>
-<tr><td><code>Highlight.json</code></td><td><code>DeferredMaterials.json</code> 의 재질마다 효과 하나씩. 디퍼드 재질(D_Dielectric 색, D_Metal 색, D_Clearcoat 번쩍임, D_Cutout 가장자리)과 포워드로 빠지는 재질(F_ClearcoatNormal 색+가장자리, F_Transmission 번쩍임, F_Unlit 색+가장자리, F_Blend 번쩍임). D_BehindBlend·Floor 는 그대로(대조군)</td></tr>
+<tr><td><code>Highlight.json</code></td><td><code>DeferredMaterials.json</code> 의 재질마다 효과를 하나 또는 둘씩.<br>디퍼드 재질: D_Dielectric 색, D_Metal 색, D_Clearcoat 번쩍임, D_Cutout 가장자리<br>포워드로 빠지는 재질: F_ClearcoatNormal 색+가장자리, F_Transmission 번쩍임, F_Unlit 색+가장자리, F_Blend 번쩍임<br>D_BehindBlend·Floor 는 그대로(대조군)</td></tr>
 <tr><td><code>HighlightHierarchy.json</code></td><td><code>MasterChiefWalk.json</code> 의 마스터치프 루트(메시 없음)에 빨강 + 가장자리. 첫 자식 <code>01.Arms</code> 에는 값이 0 인 Highlight</td></tr>
 <tr><td><code>HighlightHitFlash.json</code></td><td><code>Highlight.json</code> + D_Dielectric 에 <code>HitFlash</code> 스크립트(1 초마다 번쩍임)</td></tr>
 </table>
 <h3>결과</h3>
 <table>
 <tr><th>비교</th><th>다른 픽셀</th><th>판정</th></tr>
-<tr><td>강조 없는 씬: 기준 vs 수정 후 (DamagedHelmet, MasterChiefWalk, Ocean, DeferredMaterials × D3D11 디퍼드·D3D12 디퍼드·D3D11 포워드, 12 쌍)</td><td>12 쌍 모두 0</td><td>회귀 없음</td></tr>
+<tr><td>강조 없는 씬: 기준 vs 수정 후<br>(DamagedHelmet, MasterChiefWalk, Ocean, DeferredMaterials × D3D11 디퍼드·D3D12 디퍼드·D3D11 포워드, 12 쌍)</td><td>12 쌍 모두 0</td><td>회귀 없음</td></tr>
 <tr><td>같은 바이너리 두 번 (잡음 기준)</td><td>4 씬 모두 0</td><td>—</td></tr>
 <tr><td>HighlightZero vs DeferredMaterials (기준) × 3 경로</td><td>0, 0, 0</td><td>값이 0 이면 컴포넌트가 없는 것과 같음</td></tr>
 <tr><td>Highlight vs DeferredMaterials</td><td>32,286 (8 초과 30,917, 최대 236)</td><td>효과가 보임</td></tr>
@@ -159,7 +160,7 @@ float3 HighlightEmission(float3 geometricNormal, float3 worldPosition)
 <section id="todo">
 <h2>6. 남은 일</h2>
 <ul>
-  <li><b>디졸브</b> — 구현했습니다(<a href="#dissolve">7장</a>). 남은 것: 메시 UV 를 노이즈 좌표로 쓰므로 UV 섬 경계에서 무늬가 끊기고, UV 가 없거나 겹친 모델은 무늬가 이상합니다. 그런 모델용으로 오브젝트 공간 좌표(트라이플래너) 방식을 고를 수 있게 하는 것은 하지 않았습니다. 움직이는 경계를 TAA 를 켠 상태에서 따로 보지는 않았고, 컷아웃 재질이 많은 씬에서 그림자 패스가 PS 를 돌리게 된 비용(Sponza 는 26 개 중 3 개)도 시간으로 재지 않았습니다. 파티클·UI 에는 디졸브가 없습니다.</li>
+  <li><b>디졸브</b> — 구현했습니다(<a href="#dissolve">7장</a>).<br>남은 것: 메시 UV 를 노이즈 좌표로 쓰므로 UV 섬 경계에서 무늬가 끊기고, UV 가 없거나 겹친 모델은 무늬가 이상합니다. 그런 모델용으로 오브젝트 공간 좌표(트라이플래너) 방식을 고를 수 있게 하는 것은 하지 않았습니다.<br>움직이는 경계를 TAA 를 켠 상태에서 따로 보지는 않았고, 컷아웃 재질이 많은 씬에서 그림자 패스가 PS 를 돌리게 된 비용(Sponza 는 26 개 중 3 개)도 시간으로 재지 않았습니다.<br>파티클·UI 에는 디졸브가 없습니다.</li>
   <li><b>짧은 번쩍임과 TAA</b> — 한두 프레임짜리 번쩍임은 TAA 히스토리와 섞여 흐려질 수 있습니다. TAA 를 켠 씬에서 <code>HitFlash</code> 를 확인하지는 않았습니다. <code>duration</code> 기본 0.15초는 60fps 기준 약 9 프레임이라 크게 문제 되지 않을 것으로 보지만, 더 짧게 할 때는 TAA 를 켜고 화면으로 확인해야 합니다.</li>
   <li><b>다른 문서의 낡은 숫자</b> — 디졸브 작업 때 현재형 문서를 고쳤습니다: <code>overview/rendering-analysis.html</code>(b1 크기·단계, 재질 셋 t20, 그림자 패스의 PS), <code>study/binding-study.html</code> 슬롯 표, <code>study/velocity-buffer-study.html</code> 의 b1 크기. 계획 문서(<code>velocity-motionblur-taa-plan</code>, <code>ocean-gerstner-plan</code>)는 그 시점의 기록이라 그대로 둡니다.</li>
 </ul>
@@ -176,12 +177,13 @@ float3 HighlightEmission(float3 geometricNormal, float3 worldPosition)
 <tr><td>노이즈 텍스처</td><td><code>Material::dissolveNoiseTexture</code> → 재질 셋 <b>t20</b></td><td>텍스처는 상수 버퍼에 못 넣습니다. 재질 셋은 재질마다 하나씩 이미 만들어 두므로 칸 하나만 늘리면 됩니다. 상용 엔진도 "노이즈는 재질 파라미터(기본값 있음), 진행도는 인스턴스 값"으로 나눕니다.</td></tr>
 <tr><td>노이즈 UV 배율</td><td><code>Material::dissolveNoiseScale</code> → b3 의 예전 <code>padding1</code> 자리 (오프셋 100)</td><td>무늬 크기는 노이즈와 짝이라 재질에 둡니다. <code>MaterialConstants</code> 크기(112 B)는 그대로입니다.</td></tr>
 </table>
-<div class="box warn"><b>b1 을 256 B 로 맞춘 이유.</b> 처음에는 <code>float4</code> 두 칸(진행도·폭, 경계 색)을 더해 272 B 로 만들었습니다. 그런데 D3D12 는 상수 버퍼 크기를 256 단위로 올리고(<code>D3D12Device.cpp</code> 의 <code>CreateBuffer</code>, 루트 CBV 정렬), 업로드 링에서 <code>UpdateBuffer</code> 한 번마다 그 크기만큼 떼어 갑니다. 272 B 는 512 B 조각이 되어 드로우 하나가 링을 두 배로 씁니다. 8 MB 링으로 그릴 수 있는 일반 드로우가 프레임당 약 32,000 번에서 약 16,000 번으로 줄고(그림자 뷰마다의 드로우 포함), 넘치면 그 갱신은 버려집니다. 다섯 값을 <code>float4</code> 하나와 쓰지 않던 <code>highlightFlash.a</code> 에 넣어 256 B 를 지켰습니다. <code>static_assert(sizeof(PerObjectConstants) == 256)</code> 에 이유를 적어 두었습니다. 셰이더는 <code>DissolveAmount()</code>·<code>DissolveWidth()</code> 로만 읽으므로 칸 배치는 한 곳에 모여 있습니다. 다시 접은 뒤에도 디졸브 화면은 접기 전과 픽셀이 같았습니다(7.6).</div>
-<p><b>재질 칸이 비면 엔진 기본 노이즈 <code>builtin:noise</code></b> 를 씁니다(다른 텍스처 칸처럼 흰색이 아님). 흰색(1)이면 진행도가 1 이 될 때까지 아무것도 안 사라지다가 한 번에 사라집니다. 기본 노이즈 덕분에 재질이 여러 개인 모델(마스터치프는 재질 4 개)도 칸을 하나도 채우지 않고 사라집니다.</p>
+<div class="box warn"><b>b1 을 256 B 로 맞춘 이유.</b> 처음에는 <code>float4</code> 두 칸(진행도·폭, 경계 색)을 더해 272 B 로 만들었습니다. 그런데 D3D12 는 상수 버퍼 크기를 256 단위로 올리고(<code>D3D12Device.cpp</code> 의 <code>CreateBuffer</code>, 루트 CBV 정렬), 업로드 링에서 <code>UpdateBuffer</code> 한 번마다 그 크기만큼 떼어 갑니다. 272 B 는 512 B 조각이 되어 드로우 하나가 링을 두 배로 씁니다. 8 MB 링으로 그릴 수 있는 일반 드로우가 프레임당 약 32,000 번에서 약 16,000 번으로 줄고(그림자 뷰마다의 드로우 포함), 넘치면 그 갱신은 버려집니다.<br>다섯 값을 <code>float4</code> 하나와 쓰지 않던 <code>highlightFlash.a</code> 에 넣어 256 B 를 지켰습니다. <code>static_assert(sizeof(PerObjectConstants) == 256)</code> 에 이유를 적어 두었습니다. 셰이더는 <code>DissolveAmount()</code>·<code>DissolveWidth()</code> 로만 읽으므로 칸 배치는 한 곳에 모여 있습니다.<br>다시 접은 뒤에도 디졸브 화면은 접기 전과 픽셀이 같았습니다(7.6).</div>
+<p><b>재질 칸이 비면 엔진 기본 노이즈 <code>builtin:noise</code></b> 를 씁니다(다른 텍스처 칸처럼 흰색이 아님). 흰색(1)이면 진행도가 1 이 될 때까지 아무것도 안 사라지다가 한 번에 사라집니다. 기본 노이즈 덕분에 재질이 여러 개인 모델(마스터치프는 재질 4 개)도 노이즈 칸을 하나도 채우지 않아도 사라집니다.</p>
 <p>t20 은 후처리 셋의 <code>kSRVSlotBlurWeights</code>(BlurCS 의 가중치 버퍼)와 번호가 같습니다. 두 셋은 같은 패스에서 같이 묶이지 않고, 엔진 시작 때 <code>바인딩 대조</code> 가 패스마다 레이아웃과 셰이더를 맞춰 보므로(BlurCompute t20, ShadowAlpha t20 모두 OK) 겹쳐도 됩니다.</p>
 
 <h3 id="dissolve-use">7.2 쓰는 법</h3>
-<p><b>Add Component → Dissolve</b>. 계층 규칙은 Highlight 와 같습니다(루트에 붙이면 자손이 물려받고, 가까운 쪽이 이기고, 꺼진 것은 없는 것). <b>미리 붙여 둘 필요는 없습니다</b>: 재생 중에 스크립트가 <code>AddBehaviour</code> 로 붙여도 다음 순회에서 <code>Start</code> 가 불리고 그 프레임부터 그려집니다(<code>Scene::Update</code> 가 인덱스로 순회함). 미리 붙여 둔 <code>amount = 0</code> 도 비용이 거의 없습니다(아래 7.4).</p>
+<p><b>Add Component → Dissolve</b>. 계층 규칙은 Highlight 와 같습니다(루트에 붙이면 자손이 물려받고, 가까운 쪽이 이기고, 꺼진 것은 없는 것).</p>
+<p><b>미리 붙여 둘 필요는 없습니다</b>: 재생 중에 스크립트가 <code>AddBehaviour</code> 로 붙여도 다음 순회에서 <code>Start</code> 가 불리고 그 프레임부터 그려집니다(<code>Scene::Update</code> 가 인덱스로 순회함). 미리 붙여 둔 <code>amount = 0</code> 도 비용이 거의 없습니다(아래 7.4).</p>
 <table>
 <tr><th>필드</th><th>뜻</th><th>기본</th></tr>
 <tr><td><code>amount</code></td><td>진행도 [0, 1]. 0 은 끔, 1 은 완전히 사라짐. 기본 노이즈에서는 사라진 면적의 비율과 거의 같습니다.</td><td>0</td></tr>
@@ -223,7 +225,7 @@ float3 DissolveEdgeEmission(float noise)  // 문턱 위 폭 w 의 띠: 문턱에
 <table>
 <tr><th>결정</th><th>이유</th></tr>
 <tr><td>노이즈 좌표는 메시 UV</td><td>사용자가 고른 방식입니다. 계산이 싸고 재질의 UV 배율을 그대로 따릅니다. 대신 UV 섬 경계에서 무늬가 끊기고, UV 가 없는 메시나 UV 가 겹친 모델은 무늬가 이상할 수 있습니다(<a href="#todo">6장</a>).</td></tr>
-<tr><td>기본 노이즈는 엔진이 만듦 (<code>TextureLoader::CreateTileableNoise</code>)</td><td>256², 격자 8 → 64 의 4 옥타브 값 노이즈(fBm). 가장자리가 이어지도록 격자를 감고, 같은 시드면 항상 같은 결과입니다. 값을 <b>순위로 다시 매겨</b> [0, 1] 에 고르게 퍼뜨렸습니다. fBm 은 가운데 값이 몰려 있어서 그대로 쓰면 진행도 0.5 근처에서 한꺼번에 많이 사라집니다. 순위로 펴면 <code>amount</code> 가 사라진 면적 비율과 거의 같아집니다(밉으로 흐려지는 먼 곳은 예외).</td></tr>
+<tr><td>기본 노이즈는 엔진이 만듦 (<code>TextureLoader::CreateTileableNoise</code>)</td><td>256², 격자 8 → 64 의 4 옥타브 값 노이즈(fBm). 가장자리가 이어지도록 격자를 감고, 같은 시드면 항상 같은 결과입니다.<br>값을 <b>순위로 다시 매겨</b> [0, 1] 에 고르게 퍼뜨렸습니다. fBm 은 가운데 값이 몰려 있어서 그대로 쓰면 진행도 0.5 근처에서 한꺼번에 많이 사라집니다. 순위로 펴면 <code>amount</code> 가 사라진 면적 비율과 거의 같아집니다(밉으로 흐려지는 먼 곳은 예외).</td></tr>
 <tr><td>문턱 식 <code>a(1 + w) − w</code></td><td>경계 띠 폭만큼 문턱을 아래로 밀어서, 시작할 때(a 가 0 에 가까울 때) 아직 아무것도 안 버린 표면에 띠만 먼저 나타나고, a = 1 에서 띠까지 모두 사라지게 했습니다. <code>clip</code> 의 0.0001 여유는 노이즈 값 1(255)인 픽셀이 a = 1 에서 남지 않게 합니다.</td></tr>
 <tr><td><code>a = 0</code> 이면 아무것도 안 함</td><td><code>DissolveClip</code>·<code>DissolveEdgeEmission</code> 이 모두 <code>DissolveAmount() &gt; 0</code> 을 봅니다. 컴포넌트가 없는 오브젝트는 b1 칸이 0 이라 같은 길을 탑니다. 강조와 마찬가지로 셰이더 변형이 없습니다.</td></tr>
 <tr><td>메인 패스의 early-Z</td><td>메인 PS 와 G-buffer PS 에는 원래 알파 컷아웃 <code>clip</code> 이 있었습니다. 그래서 <code>clip</code> 이 하나 더 들어가도 셰이더의 성질(깊이를 PS 뒤에 쓰는지)은 바뀌지 않습니다. 그림자 패스는 아래처럼 필요한 드로우만 PS 있는 변형으로 보냅니다.</td></tr>
@@ -241,7 +243,7 @@ RenderShadowPass: shadowAlpha 인 드로우만, 재질이 바뀔 때 cmd.SetReso
   <li>PS 는 메인 패스와 같은 식으로 알파(정점 색 × <code>baseColor</code> × 알베도 텍스처 a)를 구해 컷아웃을 하고, 같은 노이즈·문턱으로 <code>DissolveClip</code> 을 합니다. 그래서 그림자에도 몸과 같은 무늬로 구멍이 납니다.</li>
   <li><b>컷아웃 재질도 이 변형으로 갑니다</b>. 예전에는 나뭇잎 같은 컷아웃 재질의 그림자가 구멍 없이 꽉 찬 다각형이었는데, 이제 잎 모양대로 납니다. 화면이 바뀌는 쪽의 변경이라 따로 측정했습니다(7.6).</li>
   <li>디졸브가 없는 불투명 재질은 예전과 같은 PS 없는 빠른 경로입니다. 디졸브도 <code>amount = 0</code> 이면 빠른 경로이고, 0 보다 커지는 프레임부터 변형으로 바뀝니다.</li>
-  <li>D3D12 는 루트 시그니처가 바뀌면 테이블이 다시 묶여야 하므로, 변형 PSO 를 고른 뒤 재질 셋을 꽂습니다. PS 없는 변형의 루트 레이아웃에는 재질 셋이 없어 꽂혀 있어도 <code>ApplyBindings</code> 가 무시합니다.</li>
+  <li>D3D12 는 루트 시그니처가 바뀌면 테이블이 다시 묶여야 하므로, 변형 PSO 를 고른 뒤 재질 셋을 꽂습니다. PS 없는 변형은 루트 레이아웃에 재질 셋이 없으므로, 재질 셋이 꽂혀 있어도 <code>ApplyBindings</code> 가 무시합니다.</li>
 </ul>
 
 <h3 id="dissolve-files">7.5 바뀐 파일</h3>
@@ -249,11 +251,11 @@ RenderShadowPass: shadowAlpha 인 드로우만, 재질이 바뀔 때 cmd.SetReso
 <tr><th>파일</th><th>내용</th></tr>
 <tr><td><code>Scene/Dissolve.h/.cpp</code> (새 파일)</td><td>컴포넌트. <code>Reflect</code> 키 4 개, <code>SHERLOCK_BEHAVIOUR(Dissolve)</code>. vcxproj·filters 에 추가</td></tr>
 <tr><td><code>Graphics/ShaderConstants.h</code></td><td><code>PerObjectConstants</code> 240 → 256 B (<code>dissolveEdge</code> 240, 경계 폭은 <code>highlightFlash</code> 의 a), <code>MaterialConstants::padding1</code> → <code>dissolveNoiseScale</code>(100), <code>kSRVSlotDissolveNoise = 20</code></td></tr>
-<tr><td><code>Shaders/Mesh.hlsli</code>, <code>Shaders/Material.hlsli</code></td><td>b1 에 두 칸, b3 의 <code>dissolveNoiseScale</code>, <code>Texture2D dissolveNoiseTexture : register(t20)</code></td></tr>
-<tr><td><code>Shaders/Dissolve.hlsli</code> (새 파일)</td><td>위 7.3 의 네 함수</td></tr>
+<tr><td><code>Shaders/Mesh.hlsli</code>, <code>Shaders/Material.hlsli</code></td><td>b1 의 두 칸(<code>dissolveEdge</code>, 경계 폭 <code>highlightFlash.a</code>), b3 의 <code>dissolveNoiseScale</code>, <code>Texture2D dissolveNoiseTexture : register(t20)</code></td></tr>
+<tr><td><code>Shaders/Dissolve.hlsli</code> (새 파일)</td><td>위 7.3 의 여섯 함수</td></tr>
 <tr><td><code>Shaders/ShadowAlpha.hlsli</code>, <code>ShadowAlphaVertexShader.hlsl</code>, <code>ShadowAlphaSkinVertexShader.hlsl</code>, <code>ShadowAlphaPixelShader.hlsl</code> (새 파일)</td><td>알파 테스트 그림자. VS 는 기존 그림자 VS 에 정점 색·UV(× <code>uvScale</code>)를 더 넘김. vcxproj 의 FxCompile 항목 추가</td></tr>
 <tr><td><code>Shaders/BasicPixelShader.hlsl</code>, <code>GBufferPixelShader.hlsl</code>, <code>MaterialSurface.hlsli</code></td><td><code>DissolveClip</code> 과 경계 빛</td></tr>
-<tr><td><code>Graphics/Renderer.h/.cpp</code></td><td><code>ResolveHighlight</code> → 템플릿 <code>ResolveInherited&lt;T&gt;</code>(Highlight·Dissolve 공용), <code>HierarchyFrame::dissolve</code>, <code>ObjectData</code> 의 두 칸과 범위 자르기, 재질 레이아웃에 t20, <code>GetOrCreateGpuMaterial</code> 의 노이즈 로드·바인딩·<code>dissolveNoiseName</code> 비교, 셰이더 3 개·패스 2 개, <code>GetShadowPipelineFor</code> 의 <code>alphaTest</code>, <code>DrawItem::shadowAlpha</code></td></tr>
+<tr><td><code>Graphics/Renderer.h/.cpp</code></td><td><code>ResolveHighlight</code> → 템플릿 <code>ResolveInherited&lt;T&gt;</code>(Highlight·Dissolve 공용), <code>HierarchyFrame::dissolve</code>, <code>ObjectData</code> 의 두 칸과 범위 자르기<br>재질 레이아웃에 t20, <code>GetOrCreateGpuMaterial</code> 의 노이즈 로드·바인딩·<code>dissolveNoiseName</code> 비교<br>셰이더 3 개·패스 2 개, <code>GetShadowPipelineFor</code> 의 <code>alphaTest</code>, <code>DrawItem::shadowAlpha</code></td></tr>
 <tr><td><code>Graphics/RendererShadow.cpp</code></td><td>그림자 반복문에서 <code>shadowAlpha</code> 드로우의 재질 셋 바인딩</td></tr>
 <tr><td><code>Graphics/TextureLoader.h/.cpp</code>, <code>TextureCache.cpp</code></td><td><code>CreateTileableNoise</code>, <code>builtin:noise</code></td></tr>
 <tr><td><code>Scene/Material.h</code>, <code>Scene/SceneSerializer.cpp</code></td><td>재질 필드 두 개와 저장·읽기(기본값이면 키를 쓰지 않음)</td></tr>
@@ -275,9 +277,9 @@ RenderShadowPass: shadowAlpha 인 드로우만, 재질이 바뀔 때 cmd.SetReso
 </table>
 <table>
 <tr><th>비교</th><th>다른 픽셀</th><th>판정</th></tr>
-<tr><td>컷아웃 그림자가 달라지지 않는 씬: 기준 vs 수정 후 (DamagedHelmet, MasterChiefWalk, DeferredMaterials, Highlight, HighlightHierarchy, Ocean × D3D11 디퍼드·D3D12 디퍼드·D3D11 포워드, 18 쌍. DeferredMaterials·Highlight 의 <code>D_Cutout</code> 은 아래 행)</td><td>18 쌍 모두 0</td><td>회귀 없음</td></tr>
+<tr><td>컷아웃 그림자가 달라지지 않는 씬: 기준 vs 수정 후<br>(DamagedHelmet, MasterChiefWalk, DeferredMaterials, Highlight, HighlightHierarchy, Ocean × D3D11 디퍼드·D3D12 디퍼드·D3D11 포워드, 18 쌍.<br>DeferredMaterials·Highlight 의 <code>D_Cutout</code> 은 아래 D_Cutout 행)</td><td>18 쌍 모두 0</td><td>회귀 없음</td></tr>
 <tr><td>컷아웃 그림자: <code>Sponza.json</code> (컷아웃 재질 26 개 중 3 개)</td><td>2,480 (8 초과 211, 최대 45). D3D12 같은 수, 포워드 2,461 (209, 45). 잡음 기준(같은 바이너리 두 번)은 1</td><td>화분 식물·사슬 주변 바닥과 기둥의 그림자가 잎·고리 모양으로 뚫림. 의도한 변화</td></tr>
-<tr><td>컷아웃 그림자: <code>SponzaCascades.json</code></td><td>1,622 (8 초과 284, 최대 34). D3D12 같은 수, 포워드 1,636 (280, 34). 잡음 기준 0</td><td>같음</td></tr>
+<tr><td>컷아웃 그림자: <code>SponzaCascades.json</code></td><td>1,622 (8 초과 284, 최대 34). D3D12 같은 수, 포워드 1,636 (280, 34). 잡음 기준 0</td><td>위와 같음(의도한 변화)</td></tr>
 <tr><td>컷아웃 그림자: <code>DeferredMaterials.json</code> 의 <code>D_Cutout</code></td><td>0</td><td>알베도 텍스처가 없어 알파가 어디나 1 이라 버릴 픽셀이 없음(PSO 만 변형으로 바뀜)</td></tr>
 <tr><td>DissolveZero vs DamagedHelmet (기준) × 3 경로</td><td>0, 0, 0</td><td><code>amount = 0</code> 은 없는 것과 같음</td></tr>
 <tr><td>DissolveGone vs DissolveNoHelmet × 3 경로, 그리고 그림자 디버그 뷰(<code>--debug-view=4</code>)</td><td>모두 0</td><td>몸과 그림자가 모두 사라짐</td></tr>
@@ -293,7 +295,7 @@ RenderShadowPass: shadowAlpha 인 드로우만, 재질이 바뀔 때 cmd.SetReso
   <li><b>D3D12 GPU 기반 검증</b> — <code>Dissolve</code>·<code>DissolveHierarchy</code>·<code>Sponza</code> 를 <code>--backend=d3d12 --gpu-validation=1</code> 로 40 프레임 돌렸습니다. <code>D3D12:</code> 줄은 GBV 시작 안내와 종료 시 Live Device 뿐이고 오류는 없었습니다. b1 을 256 B 로 다시 접은 뒤에 다시 돌린 결과입니다.</li>
   <li><b>다시 접은 뒤</b> — b1 을 272 → 256 B 로 바꾼 뒤 위 표의 씬을 모두 다시 찍었습니다. 디졸브 씬 4 개(Dissolve·DissolveChecker·DissolveHierarchy·DissolveGone) × 3 경로는 접기 전과 픽셀이 같았고(차이 0), Sponza·SponzaCascades 는 잡음 수준(±1 픽셀)만 달랐습니다.</li>
   <li><b>인스펙터</b> — <code>--select</code> 화면에서 Components 에 Dissolve 와 네 칸(amount·edgeWidth·edgeColor·edgeIntensity)이 나오는 것을 확인했습니다. 재질 쪽 <b>Dissolve noise</b>·<b>Dissolve noise scale</b> 칸은 화면으로 보지 않았습니다(같은 값을 씬 파일로 읽는 경로는 DissolveChecker·DissolveFile 로 확인).</li>
-  <li><b>패키지 빌드</b> — <code>DissolveFile.json</code> 을 시작 씬으로 <code>--build-game --build-minimal=1</code> 로 빌드했습니다. 노이즈 파일이 <code>TextureCache</code> 에 선형 DDS 로 변환돼 실렸고(<code>텍스처 변환본: NormalBumpTest.png (1024x1024, 밉 11, linear)</code>), 패키지 실행 화면이 에디터와 같은 무늬로 사라졌습니다. 빈 칸(<code>builtin:noise</code>)은 실을 파일이 없습니다. 확인한 뒤 빌드 폴더는 지웠습니다.</li>
+  <li><b>패키지 빌드</b> — <code>DissolveFile.json</code> 을 시작 씬으로 <code>--build-game --build-minimal=1</code> 로 빌드했습니다. 노이즈 파일이 <code>TextureCache</code> 에 선형 DDS 로 변환돼 실렸고(<code>텍스처 변환본: NormalBumpTest.png (1024x1024, 밉 11, linear)</code>), 패키지 실행 화면에서도 에디터와 같은 무늬로 사라졌습니다. 빈 칸(<code>builtin:noise</code>)은 실을 파일이 없습니다. 확인한 뒤 빌드 폴더는 지웠습니다.</li>
 </ul>
 </section>
 

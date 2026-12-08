@@ -98,15 +98,15 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <section id="overview">
 <div class="box warn"><p><b>구현하면서 바뀐 점 (2026-11-23, 1~3단계 구현 완료, 커밋 <code>3d19842</code>).</b> 아래 본문은 계획 당시 그대로 두고, 구현이 다르게 간 곳만 여기 모읍니다. 자세한 내용과 숫자는 <a href="ocean-gerstner-record.html">구현 기록</a>에 있습니다.</p>
 <ul>
-<li><b>3단계까지 했습니다.</b> 2단계 화면에서 먼 바다(약 80~300 m)에 점과 프레임 간 깜빡임이 보여 3단계에 들어갔습니다. 원인을 가르는 실험에서 점은 격자가 아니라 <b>픽셀보다 짧은 파도</b> 때문이었고(격자만 촘촘하게 하면 그대로, <code>wavelengthMin</code> 을 12 로 올리면 765 → 108), 픽셀 단위 노멀만으로는 오히려 늘었습니다(1251). 그래서 3단계 PS 에 <b>파도별 대역 제한</b>을 넣었습니다 — 파도 방향으로 픽셀 하나가 덮는 주기 수 0.1 → 0.25 에서 그 파도의 기울기를 1 → 0 으로(<code>Ocean.hlsli</code> 의 <code>OceanBandLimit</code>). TAA 를 끈 먼 바다 깜빡임 126 → 25 픽셀, 외딴 점 765 → 412.</li>
+<li><b>3단계까지 했습니다.</b> 2단계 화면에서 먼 바다(약 80~300 m)에 점과 프레임 간 깜빡임이 보여 3단계에 들어갔습니다.<br>원인을 가르는 실험에서 점은 격자가 아니라 <b>픽셀보다 짧은 파도</b> 때문이었고(격자만 촘촘하게 하면 그대로, <code>wavelengthMin</code> 을 12 로 올리면 765 → 108), 픽셀 단위 노멀만으로는 점이 오히려 늘었습니다(1251).<br>그래서 3단계 PS 에 <b>파도별 대역 제한</b>을 넣었습니다 — 파도 방향으로 픽셀 하나가 덮는 주기 수 0.1 → 0.25 에서 그 파도의 기울기를 1 → 0 으로(<code>Ocean.hlsli</code> 의 <code>OceanBandLimit</code>). TAA 를 끈 먼 바다 깜빡임 126 → 25 픽셀, 외딴 점 765 → 412.</li>
 <li><b>3단계 PS 구조.</b> <code>OceanPixelShader.hlsl</code>·<code>OceanGBufferPixelShader.hlsl</code> 이 <code>BasicPixelShader.hlsl</code>·<code>GBufferPixelShader.hlsl</code> 을 통째로 include 하고, 노멀·탄젠트만 바꾼 <code>VSOutput</code>(<code>OceanPixelInput</code>)으로 <code>PS_Main</code>·<code>PS_GBuffer</code> 를 부릅니다. 바다 VS 출력은 공용 <code>VSOutput</code> 뒤에 <code>TEXCOORD4</code>(변위 전 xz, 메시 탄젠트 xz)를 붙인 <code>OceanVSOutput</code> 이고, 다른 PS 의 입력 시그니처는 그대로입니다. b9 는 VS|PS.</li>
 <li><b>간격 곡선.</b> <code>|t|³</code> 이 아니라 <code>(1 − g)|t| + g|t|⁷</code>, g = 0.93 입니다. 지수 3·5 로는 512 정점으로 "80 m 안 1.5 m 이하"를 맞출 수 없었습니다. 결과: 원점 1.37 m, 80 m 안 1.39 m, 300 m 6 m, 가장자리 127 m.</li>
 <li><b>카메라 far.</b> 씬 카메라(에디터 카메라)의 far 를 씬 파일에 둘 곳이 없어 <code>SceneSerializer</code> 가 <code>camera.farZ</code> 를 저장·복원합니다. 기본값 1000 m 이면 쓰지 않아 기존 씬 파일은 저장만으로 바뀌지 않고, 키가 없으면 1000 으로 되돌립니다.</li>
-<li><b>탄젠트.</b> <code>∂P/∂x</code> + 손잡이 +1 대신, 월드로 옮긴 메시 탄젠트의 xz 를 변위된 표면 위로 옮기고(<code>∂P/∂x · t.x + ∂P/∂z · t.z</code>) 손잡이는 <code>TangentHandedness</code> 를 씁니다. 바다를 요로 돌려도 노멀 맵 방향이 UV 와 맞습니다.</li>
+<li><b>탄젠트.</b> <code>∂P/∂x</code> + 손잡이 +1 대신, 월드로 옮긴 메시 탄젠트의 xz 를 변위된 표면을 따르는 방향으로 바꾸고(<code>∂P/∂x · t.x + ∂P/∂z · t.z</code>) 손잡이는 <code>TangentHandedness</code> 를 씁니다. 바다를 요로 돌려도 노멀 맵 방향이 UV 와 맞습니다.</li>
 <li><b>렌더러 코드 위치.</b> <code>CollectOcean</code>·<code>UploadOceanConstants</code> 는 <code>Graphics/RendererOcean.cpp</code> 입니다(<code>RendererDeferred</code>·<code>RendererShadow</code> 와 같은 관례).</li>
 <li><b>테스트 씬.</b> 기존 씬을 손으로 복사하지 않고 생성기 <code>Scripts/Tests/make_ocean_test_scenes.py</code> 가 DamagedHelmet 의 하늘·IBL 을 가져다 <code>Ocean.json</code>·<code>OceanHorizon.json</code> 을 만듭니다. 수식 검사는 <code>check_gerstner_normals.py</code>(각도 차 0.00001° 미만). <code>Ocean.json</code> 도 컴포넌트 기본 감쇠(80/300 m)를 씁니다.</li>
 <li><b>커밋.</b> 1~3단계가 같은 파일에 얽혀 5장의 단계별 커밋 대신 커밋 하나(<code>3d19842</code>)로 들어갔습니다.</li>
-<li><b>7장 결과.</b> (1) 메인 패스 루트 시그니처 26 → 28/64 DWORD, <code>ValidateBindings</code> OK. (2) <code>params</code> 4 칸이 이미 저장됨 — 키 추가 없음. (3) 메시 출처 편집 UI 없음 — <code>g</code> 는 씬 JSON 으로만. (4) 거리 안개 없음. (5) <code>RenderSettings</code> 는 <code>Graphics/Renderer.h</code>, 오버라이드는 <code>AppBase::ApplyRenderPathOptions</code>. (6) 미리보기 뷰 문제없음. (7) SSAO 는 상자 주변은 괜찮지만 수평선 쪽 먼 바다가 어두워짐 — 바다를 뺀 평평한 평면에서도 같아 기존 SSAO 한계입니다.</li>
+<li><b>7장 결과.</b><br>(1) 메인 패스 루트 시그니처 26 → 28/64 DWORD, <code>ValidateBindings</code> OK.<br>(2) <code>params</code> 4 칸이 이미 저장됨 — 키 추가 없음.<br>(3) 메시 출처 편집 UI 없음 — <code>g</code> 는 씬 JSON 으로만.<br>(4) 거리 안개 없음.<br>(5) <code>RenderSettings</code> 는 <code>Graphics/Renderer.h</code>, 오버라이드는 <code>AppBase::ApplyRenderPathOptions</code>.<br>(6) 미리보기 뷰 문제없음.<br>(7) SSAO 는 상자 주변은 괜찮지만 수평선 쪽 먼 바다가 어두워짐 — 바다를 뺀 평평한 평면에서도 같아 기존 SSAO 한계입니다.</li>
 <li><b>검증하지 못한 것.</b> 1080p 의 G-buffer 시간(씬 뷰 732×445 에서 바다 몫 0.11~0.15 ms), 재생 시작·정지 직후, 게임 런타임, 시간이 흐를 때 뷰 16 의 방향·크기, 에디터 직접 조작.</li>
 </ul></div>
 <h2>0. 한눈에 보기</h2>
@@ -115,7 +115,7 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <thead><tr><th>구분</th><th>내용</th></tr></thead>
 <tbody>
 <tr><td>목표</td><td>배 주변에서 수평선까지 이어지는 잔잔한 바다. 파도가 한쪽(바람 방향)으로 천천히 굴러가고, 하늘이 비치며 해 하이라이트가 반짝입니다. 배의 그림자를 받습니다. TAA·모션 블러와 함께 켜도 번지거나 고스팅이 생기지 않습니다.</td></tr>
-<tr><td>범위 밖</td><td>거품, 물보라, 굴절·투명, 부력(배 흔들림), FFT 바다, 테셀레이션, 디테일 노멀 맵, 수중 화면, 해안선. 디테일 노멀 맵이 없어서 가까이서 보면 표면이 너무 매끈해 보일 수 있습니다. 이것은 후속 작업이고 이번 범위가 아닙니다.</td></tr>
+<tr><td>범위 밖</td><td>거품, 물보라, 굴절·투명, 부력(배 흔들림), FFT 바다, 테셀레이션, 디테일 노멀 맵, 수중 화면, 해안선. 디테일 노멀 맵이 없어서 가까이서 보면 표면이 너무 매끈해 보일 수 있습니다. 디테일 노멀 맵은 후속 작업이고 이번 범위가 아닙니다.</td></tr>
 <tr><td>실패로 보는 것</td><td>바다가 없는 씬의 화면이나 성능이 달라지는 것. 파도 위에서 TAA 가 번지는 것. 수평선에서 바다 끝과 하늘 사이에 틈이 보이는 것. 파도 마루가 고리처럼 꼬여 뒤집히는 것(steepness 합이 1 을 넘을 때).</td></tr>
 </tbody>
 </table>
@@ -123,7 +123,7 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <table>
 <thead><tr><th>단계</th><th>무엇을</th><th>끝났다는 증거</th></tr></thead>
 <tbody>
-<tr><td>1</td><td><code>Ocean</code> 컴포넌트, b9 <code>OceanConstants</code>, <code>Ocean.hlsli</code>(Gerstner 함수), <code>OceanVertexShader.hlsl</code>, 메인·G-buffer PSO 분기, 그림자 패스 제외, 컬링 패딩, 이전 위치, <code>--ocean-time</code> 검증 플래그, 테스트 씬 <code>Ocean.json</code>(200 m 균일 평면).</td><td>디퍼드·포워드, D3D11·D3D12 에서 파도가 같게 보임. <code>--ocean-time</code> 고정 시 뷰 17 에서 바다가 검정. 시간이 흐를 때 뷰 16 의 바다 속도가 부드럽게 이어짐. 바다 없는 씬은 스크린샷이 그대로.</td></tr>
+<tr><td>1</td><td><code>Ocean</code> 컴포넌트, b9 <code>OceanConstants</code>,<br><code>Ocean.hlsli</code>(Gerstner 함수), <code>OceanVertexShader.hlsl</code>,<br>메인·G-buffer PSO 분기, 그림자 패스 제외, 컬링 패딩, 이전 위치,<br><code>--ocean-time</code> 검증 플래그, 테스트 씬 <code>Ocean.json</code>(200 m 균일 평면).</td><td>디퍼드·포워드, D3D11·D3D12 에서 파도가 같게 보임. <code>--ocean-time</code> 고정 시 뷰 17 에서 바다가 검정. 시간이 흐를 때 뷰 16 의 바다 속도가 부드럽게 이어짐. 바다 없는 씬은 스크린샷이 그대로.</td></tr>
 <tr><td>2</td><td>평면 메시에 "간격 증가" 파라미터를 추가(가운데 촘촘, 가장자리 성김), 거리 감쇠(<code>fadeStart</code>·<code>fadeEnd</code>), 테스트 씬을 수평선 크기로 키움, 수평선 이음매와 성능 확인.</td><td>갑판 높이 카메라에서 수평선 틈이 1~2 픽셀 이하. 멀리서 파도가 계단이나 물결무늬로 깨지지 않음. G-buffer 패스 GPU 시간 기록.</td></tr>
 <tr><td>3 <span class="tag">선택</span></td><td>파도 노멀을 픽셀 셰이더에서 다시 계산(<code>OceanPS</code>·<code>OceanGBufferPS</code>).</td><td>2단계에서 보이던 먼 바다의 반짝임이 줄어듦. 착수 여부는 2단계 화면을 보고 정함.</td></tr>
 </tbody>
@@ -140,11 +140,11 @@ G-buffer 패스 ─ <b>OceanVS</b> + GBufferPS  → 디퍼드 조명이 IBL 반�
 <h2>1. 지금 엔진 (코드 확인 결과)</h2>
 <ul>
 <li><b>물 관련 코드는 없습니다.</b> 셰이더와 C++ 어디에도 water·ocean·Gerstner·테셀레이션이 없습니다.</li>
-<li><b>컴포넌트.</b> 컴포넌트는 <code>Behaviour</code> 하위 클래스이고 <code>Reflect(PropertyVisitor&amp;)</code> 로 필드를 나열한 뒤 <code>SHERLOCK_BEHAVIOUR(Class)</code> 로 등록합니다(<code>Scene/Behaviour.h</code>). 필드 종류는 Float, Int, Bool, Float3, String 뿐이고 배열은 없습니다. 씬 JSON 저장(<code>SceneSerializer.cpp</code> 의 <code>ComponentsToJson</code>·<code>ComponentsFromJson</code>), 에디터 속성 패널(<code>Editor.cpp</code> 의 <code>ImGuiPropertyVisitor</code>), "Add Component", <code>--add-component</code> 가 모두 <code>Reflect</code> 하나로 따라옵니다. 되돌리기는 씬 전체 스냅숏이라 따로 할 일이 없습니다(<code>EditorHistory.h</code>). 본보기는 <code>Scene/ParticleEmitter.h/.cpp</code> 입니다.</li>
+<li><b>컴포넌트.</b> 컴포넌트는 <code>Behaviour</code> 하위 클래스이고 <code>Reflect(PropertyVisitor&amp;)</code> 로 필드를 나열한 뒤 <code>SHERLOCK_BEHAVIOUR(Class)</code> 로 등록합니다(<code>Scene/Behaviour.h</code>). 필드 종류는 Float, Int, Bool, Float3, String 뿐이고 배열은 없습니다.<br>씬 JSON 저장(<code>SceneSerializer.cpp</code> 의 <code>ComponentsToJson</code>·<code>ComponentsFromJson</code>), 에디터 속성 패널(<code>Editor.cpp</code> 의 <code>ImGuiPropertyVisitor</code>), "Add Component", <code>--add-component</code> 가 모두 <code>Reflect</code> 하나로 따라옵니다.<br>되돌리기는 씬 전체 스냅숏이라 따로 할 일이 없습니다(<code>EditorHistory.h</code>). 본보기는 <code>Scene/ParticleEmitter.h/.cpp</code> 입니다.</li>
 <li><b>렌더러가 컴포넌트를 찾는 법.</b> <code>Renderer::BuildDrawList</code> 가 오브젝트마다 <code>CollectEmitter(object, world)</code>(<code>RendererParticles.cpp</code>)를 부르고, 그 안에서 <code>GetBehaviours()</code> 를 돌며 <code>dynamic_cast&lt;const ParticleEmitter*&gt;</code> 로 찾습니다. <code>GameObject::GetBehaviour&lt;T&gt;()</code> 도 있습니다.</li>
 <li><b>메시.</b> 메시 렌더러는 컴포넌트가 아니라 <code>GameObject</code> 의 <code>Mesh*</code>·<code>Material*</code> 입니다. 절차 평면 <code>Mesh::CreatePlane(width, depth, m, n, color)</code> 이 있고, 씬에는 <code>MeshSource{Type::Plane, params[0..1] = 가로·세로, a = m, b = n}</code> 로 저장됩니다(<code>Scene/Scene.h</code>, <code>Scene.cpp</code> 의 <code>MeshSource</code> → <code>Mesh</code> 변환). <code>params[2..3]</code> 은 평면에서 쓰지 않습니다. 평면은 균일 간격이고 노멀 +Y, 탄젠트 +X 입니다.</li>
-<li><b>PSO 선택.</b> 재질 종류나 셰이더 enum 은 없습니다. <code>Renderer::GetPipelineFor</code>, <code>GetShadowPipelineFor</code>, <code>GetGBufferPipelineFor</code>(<code>RendererDeferred.cpp</code>)가 정점 포맷(스킨 여부)만으로 패스를 고르고, 키 비트 0~7 정점 포맷, 8 미러, 9 와이어프레임, 10 뒷면 컬링, 11 블렌딩(메인만)으로 캐시합니다. 셰이더 표는 <code>kShaders</code>/<code>ShaderId</code>, 패스 표는 <code>kPasses</code>/<code>PassId</code>, cbuffer 크기 표는 <code>kConstantBuffers</code> 입니다(<code>Renderer.cpp</code>, <code>Renderer.h</code>).</li>
-<li><b>상수 버퍼.</b> b0 <code>PerFrame</code>(576 B)에 <code>time</code> 이 있고 <code>Engine::Render</code> 가 넘긴 <code>m_time.GetTotalTime()</code>(일시정지 제외 경과 시간)입니다. b1 <code>PerObject</code>(192 B) = world, worldInvTranspose, prevWorld. 셰이더는 SM 5.0(<code>SherlockEngine.vcxproj</code> 의 <code>ShaderModel</code>)이라 단계마다 상수 버퍼 슬롯이 b0~b13 의 14개뿐이고, 번호는 모두 주인이 있습니다. 대신 번호를 셰이더 단계별로 나눠 씁니다. b13 은 VS 의 <code>kCBSlotPrevSkin</code> 과 CS 의 <code>kCBSlotClusterBin</code> 이 같이 씁니다(<code>ShaderConstants.h</code>). b9 <code>kCBSlotParticleCollision</code> 은 CS 전용이라 VS·PS 쪽 b9 는 비어 있습니다. <code>Layout_Object</code> 는 b1, b7(스킨), b13(이전 스킨)을 VS 용으로 묶고, 스킨이 아닌 VS 는 b7·b13 을 "선언만 해 두고 안 씀"입니다. 같은 방식으로 b9 를 붙일 수 있습니다.</li>
+<li><b>PSO 선택.</b> 재질 종류나 셰이더 enum 은 없습니다. <code>Renderer::GetPipelineFor</code>, <code>GetShadowPipelineFor</code>, <code>RendererDeferred.cpp</code> 의 <code>GetGBufferPipelineFor</code> 가 정점 포맷(스킨 여부)만으로 패스를 고릅니다.<br>캐시 키 비트는 0~7 정점 포맷, 8 미러, 9 와이어프레임, 10 뒷면 컬링, 11 블렌딩(메인만)입니다.<br>셰이더 표는 <code>kShaders</code>/<code>ShaderId</code>, 패스 표는 <code>kPasses</code>/<code>PassId</code>, cbuffer 크기 표는 <code>kConstantBuffers</code> 입니다(<code>Renderer.cpp</code>, <code>Renderer.h</code>).</li>
+<li><b>상수 버퍼.</b> b0 <code>PerFrame</code>(576 B)에 <code>time</code> 이 있고, 그 값은 <code>Engine::Render</code> 가 넘긴 <code>m_time.GetTotalTime()</code>(일시정지 제외 경과 시간)입니다. b1 <code>PerObject</code>(192 B) = world, worldInvTranspose, prevWorld.<br>셰이더는 SM 5.0(<code>SherlockEngine.vcxproj</code> 의 <code>ShaderModel</code>)이라 단계마다 상수 버퍼 슬롯이 b0~b13 의 14개뿐이고, 번호는 모두 주인이 있습니다. 대신 번호를 셰이더 단계별로 나눠 씁니다. b13 은 VS 의 <code>kCBSlotPrevSkin</code> 과 CS 의 <code>kCBSlotClusterBin</code> 이 같이 씁니다(<code>ShaderConstants.h</code>). b9 <code>kCBSlotParticleCollision</code> 은 CS 전용이라 VS·PS 쪽 b9 는 비어 있습니다.<br><code>Layout_Object</code> 는 b1, b7(스킨), b13(이전 스킨)을 VS 용으로 묶고, 스킨이 아닌 VS 는 b7·b13 을 선언만 해 두고 쓰지 않습니다. 같은 방식으로 b9 를 붙일 수 있습니다.</li>
 <li><b>패스.</b> 디퍼드면 G-buffer 패스(MRT 5장 + 속도) → SSAO → DeferredLight → 포워드 나머지, 포워드면 패스 하나입니다(<code>RenderScenePass</code>). 깊이 프리패스는 없습니다. <code>CanUseDeferred</code> 는 블렌딩·unlit 재질을 포워드로 보냅니다. 블렌딩 재질은 깊이와 속도를 쓰지 않습니다.</li>
 <li><b>속도 버퍼.</b> <code>BasicVertexShader.hlsl</code> 가 <code>currClip = mul(worldPosition, unjitteredViewProj)</code>, <code>prevClip = mul(mul(local, prevWorld), prevUnjitteredViewProj)</code> 를 넘기고 PS 가 <code>VelocityUV</code> 를 씁니다. <code>prevWorld</code> 는 오브젝트 id 별 <code>MotionHistory</code> 에서 옵니다. <code>Renderer::ResetTemporalHistory</code> 가 씬 불러오기·재생 시작/정지·되돌리기 때 지난 상태를 버립니다.</li>
 <li><b>디버그 뷰 17.</b> <code>VelocityDebugPixelShader.hlsl</code> 가 "속도 버퍼 − 깊이 재투영으로 구한 카메라 속도"를 보여 줍니다. 움직이는 물체는 밝게 나오는 것이 정상입니다. 그래서 파도가 움직이는 동안의 바다는 뷰 17 로 검사할 수 없고, 파도를 멈춘 상태에서만 검정이어야 합니다.</li>
@@ -157,7 +157,7 @@ G-buffer 패스 ─ <b>OceanVS</b> + GBufferPS  → 디퍼드 조명이 IBL 반�
 
 <section id="concept">
 <h2>2. 개념: Gerstner 파도</h2>
-<p>수면의 점을 위아래로만 움직이는 사인파와 달리, Gerstner 파도는 점을 원을 그리며 움직입니다. <span class="sub">(2026-11-26 기준: 이 엔진은 아래 식처럼 경사 <code>sᵢ</code> 와 진폭 <code>Aᵢ</code> 를 따로 두므로 궤적은 수평 반지름 <code>sᵢ/kᵢ</code>, 수직 반지름 <code>Aᵢ</code> 의 타원이고, <code>sᵢ = kᵢAᵢ</code> 일 때만 원입니다. 기본값(파도 6 개, <code>sᵢ</code> = 0.4/6 ≈ 0.067, <code>kᵢAᵢ</code> ≈ 0.049)이면 수평 반지름이 수직의 약 1.36 배입니다 — <code>Scene/Ocean.cpp</code> 의 <code>Ocean::BuildWaves</code>, <code>Shaders/Ocean.hlsli</code>.)</span> 마루 쪽으로 점이 모여 마루가 뾰족해지고 골은 넓어집니다. 실제 물결과 비슷한 모양이 수식 몇 줄로 나오고, 노멀도 해석적으로 구해집니다. 파도 여러 개를 더해 씁니다.</p>
+<p>수면의 점을 위아래로만 움직이는 사인파와 달리, Gerstner 파도에서는 수면의 점이 원을 그리며 움직입니다. <span class="sub">(2026-11-26 기준: 이 엔진은 아래 식처럼 경사 <code>sᵢ</code> 와 진폭 <code>Aᵢ</code> 를 따로 두므로 궤적은 수평 반지름 <code>sᵢ/kᵢ</code>, 수직 반지름 <code>Aᵢ</code> 의 타원이고, <code>sᵢ = kᵢAᵢ</code> 일 때만 원입니다. 기본값(파도 6 개, <code>sᵢ</code> = 0.4/6 ≈ 0.067, <code>kᵢAᵢ</code> ≈ 0.049)이면 수평 반지름이 수직의 약 1.36 배입니다 — <code>Scene/Ocean.cpp</code> 의 <code>Ocean::BuildWaves</code>, <code>Shaders/Ocean.hlsli</code>.)</span> 마루 쪽으로 점이 모여 마루가 뾰족해지고 골은 넓어집니다. 실제 물결과 비슷한 모양이 수식 몇 줄로 나오고, 노멀도 해석적으로 구해집니다. 파도 여러 개를 더해 씁니다.</p>
 <p>평면 위 원래 위치를 <code>x₀ = (x, z)</code>, 파도 i 의 방향(단위 2D 벡터)을 <code>Dᵢ</code>, 파장을 <code>Lᵢ</code>, 진폭을 <code>Aᵢ</code>, 경사를 <code>sᵢ</code>(0 이상, 차원 없음)라고 하면 (Y 가 위):</p>
 <pre><code>kᵢ = 2π / Lᵢ                        <span class="c">// 파수</span>
 ωᵢ = sqrt(g · kᵢ) · speed           <span class="c">// 깊은 물의 분산 관계 (g = 9.81). 긴 파도가 더 빠름</span>
@@ -166,7 +166,7 @@ G-buffer 패스 ─ <b>OceanVS</b> + GBufferPS  → 디퍼드 조명이 IBL 반�
 P.xz = x₀ + Σ (sᵢ / kᵢ) Dᵢ cos θᵢ     <span class="c">// 수평 변위: 마루 쪽으로 점이 모임</span>
 P.y  =      Σ  Aᵢ          sin θᵢ     <span class="c">// 높이</span>
 
-<span class="c">// 편미분 (구현 첫날 유한 차분으로 부호를 확인 — 4장)</span>
+<span class="c">// 편미분 (구현 첫날 유한 차분으로 부호를 확인 — 1단계 작업 순서)</span>
 ∂P/∂x = ( 1 − Σ sᵢ Dᵢx² sin θᵢ,   Σ kᵢAᵢ Dᵢx cos θᵢ,   − Σ sᵢ Dᵢx Dᵢz sin θᵢ )
 ∂P/∂z = ( − Σ sᵢ Dᵢx Dᵢz sin θᵢ,  Σ kᵢAᵢ Dᵢz cos θᵢ,   1 − Σ sᵢ Dᵢz² sin θᵢ )
 N = normalize( cross(∂P/∂z, ∂P/∂x) )   <span class="c">// 평평할 때 (0, 1, 0) 이 나오는 순서. 엔진의 왼손 좌표계에서 확인</span>
@@ -182,9 +182,9 @@ T = normalize( ∂P/∂x )                <span class="c">// 탄젠트 (노멀 �
 <h2>3. 설계 결정</h2>
 <h3 id="d-rules">3.1 모든 단계에 걸리는 규칙</h3>
 <ul>
-<li><b>바다가 없는 씬은 지금과 같아야 합니다.</b> 화면(스크린샷)과 드로우 수가 그대로여야 합니다. b9 는 바다가 없어도 프레임마다 한 번 씨앗 값(파도 0개)을 올려 D3D12 디스크립터가 비지 않게 합니다(b7·b13 과 같은 규칙).</li>
+<li><b>바다가 없는 씬은 지금과 같아야 합니다.</b> 화면(스크린샷)과 드로우 수가 그대로여야 합니다. b9 는 바다가 없어도 프레임마다 한 번 값(파도 0개)을 올려 D3D12 디스크립터가 비지 않게 합니다(b7·b13 과 같은 규칙).</li>
 <li>D3D11 과 D3D12 의 결과가 같아야 합니다. 시작 로그의 바인딩 대조가 OK 이고 D3D12 Debug Layer 경고가 없어야 합니다.</li>
-<li>새 cbuffer 는 <code>ShaderConstants.h</code> 구조체 + <code>static_assert</code>(크기·오프셋), HLSL 미러(<code>Ocean.hlsli</code>), <code>kConstantBuffers</code>, <code>kCBSlot*</code> 를 같이 고칩니다.</li>
+<li>새 cbuffer 를 만들 때는 <code>ShaderConstants.h</code> 구조체 + <code>static_assert</code>(크기·오프셋), HLSL 미러(<code>Ocean.hlsli</code>), <code>kConstantBuffers</code>, <code>kCBSlot*</code> 를 같이 고칩니다.</li>
 <li>새 셰이더는 <code>ShaderId</code>/<code>kShaders</code>, <code>PassId</code>/<code>kPasses</code>, <code>SherlockEngine.vcxproj</code> 의 <code>FxCompile</code>, <code>.filters</code> 의 <code>Shaders</code> 필터에 모두 넣습니다. 새 <code>.hlsli</code> 는 <code>None</code> 항목입니다.</li>
 <li>테스트 씬은 <code>Projects/SherlockTestScenes</code> 의 기존 씬을 복사해서 만들고 기존 씬은 고치지 않습니다.</li>
 <li>코드는 <code>tools/format_code.py</code> 로 포맷하고, 주석은 기존처럼 한국어로 씁니다. 문서는 UTF-8(BOM 없음), CRLF 입니다.</li>
@@ -195,12 +195,12 @@ T = normalize( ∂P/∂x )                <span class="c">// 탄젠트 (노멀 �
 <table>
 <thead><tr><th>항목</th><th>선택 <span class="tag p">제안</span></th><th>이유</th><th>검토한 다른 안</th></tr></thead>
 <tbody>
-<tr><td>바다를 표시하는 법</td><td>평면 메시를 가진 오브젝트에 <code>Ocean</code> 컴포넌트를 붙입니다. 렌더러가 컴포넌트를 보고 그 드로우만 바다 PSO 로 바꿉니다.</td><td>메시·재질·선택·저장·되돌리기·속도 기록을 기존 오브젝트 경로가 그대로 처리합니다. 색·거칠기는 재질 편집기로 고칩니다.</td><td>렌더러가 바다 메시를 직접 소유(파티클처럼): 선택·재질·G-buffer 경로를 새로 만들어야 함. 재질 플래그 <code>ocean</code>: 파도 파라미터를 재질에 넣어야 하고 재질 공유 시 꼬임</td></tr>
+<tr><td>바다를 표시하는 법</td><td>평면 메시를 가진 오브젝트에 <code>Ocean</code> 컴포넌트를 붙입니다. 렌더러가 컴포넌트를 보고 그 드로우만 바다 PSO 로 바꿉니다.</td><td>메시·재질·선택·저장·되돌리기·속도 기록을 기존 오브젝트 경로가 그대로 처리합니다. 색·거칠기는 재질 편집기로 고칩니다.</td><td>렌더러가 바다 메시를 직접 소유(파티클처럼): 선택·재질·G-buffer 경로를 새로 만들어야 함.<br>재질 플래그 <code>ocean</code>: 파도 파라미터를 재질에 넣어야 하고 재질 공유 시 꼬임</td></tr>
 <tr><td>바다 개수</td><td>씬에 하나. 첫 번째 <code>Ocean</code> 만 파도를 받고, 둘째부터는 일반 평면으로 그리며 로그에 경고를 한 번 남깁니다.</td><td>배경 바다는 하나면 되고, b9 를 프레임에 한 번만 올리면 됩니다.</td><td>드로우마다 b9 를 올려 여러 개 지원(필요해지면 확장)</td></tr>
 <tr><td>파도 파라미터 입력</td><td>파도마다 값을 넣지 않고, 바람 방향·퍼짐·파장 범위·진폭·경사·시드로 CPU 가 파도 최대 8개를 만듭니다(<a href="#d-component">3.3</a>).</td><td><code>Reflect</code> 에 배열이 없습니다. 잔잔한 바다는 값 몇 개로 충분히 조절됩니다.</td><td><code>PropertyVisitor</code> 에 배열 추가(에디터·직렬화 확장이 큼)</td></tr>
-<tr><td>파도 계산 공간</td><td>월드 xz. 정점을 먼저 오브젝트 world 로 옮긴 뒤 Gerstner 를 더하고, 노멀·탄젠트는 월드 공간에서 바로 구합니다.</td><td>바다 오브젝트를 옮기거나 돌려도(요) 파도 방향이 월드 기준으로 유지됩니다. <code>worldInvTranspose</code> 를 쓸 필요가 없습니다.</td><td>로컬 공간에서 계산 후 변환(오브젝트를 기울이면 파도도 기울어짐). 바다 오브젝트의 피치·롤은 지원하지 않는 것으로 문서에 적습니다.</td></tr>
+<tr><td>파도 계산 공간</td><td>월드 xz. 정점을 먼저 오브젝트 world 로 옮긴 뒤 Gerstner 를 더하고, 노멀·탄젠트는 월드 공간에서 바로 구합니다.</td><td>바다 오브젝트를 옮기거나 돌려도(요) 파도 방향이 월드 기준으로 유지됩니다. <code>worldInvTranspose</code> 를 쓸 필요가 없습니다.</td><td>로컬 공간에서 계산 후 변환(오브젝트를 기울이면 파도도 기울어짐).<br>월드 xz 방식에서는 바다 오브젝트의 피치·롤을 지원하지 않는 것으로 문서에 적습니다.</td></tr>
 <tr><td>렌더 경로</td><td>불투명. 디퍼드면 G-buffer(<code>OceanVS</code> + <code>GBufferPS</code>), 포워드면 <code>OceanVS</code> + <code>BasicPS</code>.</td><td>배경이라 비침이 필요 없습니다. 불투명이어야 깊이·속도를 써서 TAA·모션 블러가 맞게 동작합니다. 픽셀 셰이더는 1·2단계에서 새로 만들지 않습니다.</td><td>반투명(속도를 쓰지 않아 TAA 고스팅, 정렬 비용)</td></tr>
-<tr><td>반사·색</td><td>기존 PBR + IBL. 재질: 알베도 짙은 청록(선형 약 0.01, 0.04, 0.05), 금속성 0, 거칠기 0.06 안팎, <code>ior</code> 1.33(F0 ≈ 0.02). <code>specularFactor</code> 는 1 그대로 둡니다. 이 엔진에서 그 값은 F90(스치는 각도 반사율)도 정하므로, 낮추면 수평선 쪽 하늘 반사가 약해집니다(<code>Material.h</code> 의 반사 확장 주석, <code>Shading.hlsli</code> 의 <code>FresnelSchlick</code>).</td><td>스치는 각도에서 프레넬이 하늘을 비추므로 수평선 근처는 하늘색에 가까워집니다(수평선 이음매도 덜 보임). 해 하이라이트는 방향광 스펙큘러로 나옵니다.</td><td>전용 물 셰이딩(심도 색, SSS 근사): 배경 용도에 비해 과함. 3단계 이후 후속 작업</td></tr>
+<tr><td>반사·색</td><td>기존 PBR + IBL.<br>재질: 알베도 짙은 청록(선형 약 0.01, 0.04, 0.05), 금속성 0, 거칠기 0.06 안팎, <code>ior</code> 1.33(F0 ≈ 0.02).<br><code>specularFactor</code> 는 1 그대로 둡니다. 이 엔진에서 그 값은 F90(스치는 각도 반사율)도 정하므로, 낮추면 수평선 쪽 하늘 반사가 약해집니다(<code>Material.h</code> 의 반사 확장 주석, <code>Shading.hlsli</code> 의 <code>FresnelSchlick</code>).</td><td>스치는 각도에서 프레넬이 하늘을 비추므로 수평선 근처는 하늘색에 가까워집니다(수평선 이음매도 덜 보임). 해 하이라이트는 방향광 스펙큘러로 나옵니다.</td><td>전용 물 셰이딩(심도 색, SSS 근사): 배경 용도에 비해 과함. 3단계 이후 후속 작업</td></tr>
 <tr><td>그림자</td><td>받기만 합니다. <code>shadowPipeline</code> 을 비워 그림자 패스에서 빠집니다.</td><td>넓고 거의 평평한 바다가 그림자 맵에 들어가면 비용만 들고 자기 그림자 여드름이 생깁니다. 받는 쪽은 변위된 월드 위치(포워드)·깊이 복원 위치(디퍼드)로 그대로 됩니다.</td><td>그림자 VS 에도 Gerstner(필요 없음)</td></tr>
 <tr><td>PSO 키</td><td><code>GetPipelineFor</code>·<code>GetGBufferPipelineFor</code> 에 인자 <code>bool ocean</code> 과 키 비트 12 를 추가하고, 켜지면 <code>Pass_Ocean</code>·<code>Pass_GBufferOcean</code> 의 desc 에서 시작합니다. 스킨 정점 포맷이면 바다를 무시합니다.</td><td>비트 8~11 은 이미 씁니다. 나머지 상태(미러·와이어프레임·컬링)는 기존 코드를 그대로 탑니다.</td><td>별도 Get*OceanPipeline 함수(중복 코드)</td></tr>
 <tr><td>컬링</td><td>경계 구 반지름에 <code>Σ Aᵢ + Σ sᵢ/kᵢ</code>(감쇠 전 최대 변위)를 더합니다.</td><td>화면 가장자리에서 파도 마루가 잘리지 않습니다. 2단계 평면은 어차피 거의 늘 보입니다.</td><td>스킨처럼 1e9 로 컬링 끔(그림자 뷰 계산에도 영향)</td></tr>
@@ -237,7 +237,7 @@ T = normalize( ∂P/∂x )                <span class="c">// 탄젠트 (노멀 �
 };
 static_assert(sizeof(OceanConstants) == 288);</code></pre>
 <ul>
-<li><code>kCBSlotOcean = 9</code>. b14 이상은 SM 5.0 에서 컴파일되지 않습니다. 파티클 충돌 셋(CS)과 오브젝트 셋(VS)은 한 패스에 같이 묶이지 않으므로 b13 과 같은 규칙으로 번호를 같이 씁니다. 주석에 이 사실을 적고, <code>ValidateBindings</code> 가 단계별로 대조하는지 확인합니다. <code>Layout_Object</code> 에 <code>objectLayout.Add(ConstantBuffer, Vertex, kCBSlotOcean)</code> 을 b13 다음에 붙이고, 오브젝트 셋의 바인딩 목록(b1, b7, b13 순서)에 <code>m_oceanCB</code> 를 추가합니다.</li>
+<li><code>kCBSlotOcean = 9</code>. b14 이상은 SM 5.0 에서 컴파일되지 않습니다. 파티클 충돌 셋(CS)과 오브젝트 셋(VS)은 한 패스에 같이 묶이지 않으므로 b13 과 같은 규칙으로 번호를 같이 씁니다.<br>주석에 이 사실을 적고, <code>ValidateBindings</code> 가 단계별로 대조하는지 확인합니다.<br><code>Layout_Object</code> 에 <code>objectLayout.Add(ConstantBuffer, Vertex, kCBSlotOcean)</code> 을 b13 다음에 붙이고, 오브젝트 셋의 바인딩 목록(b1, b7, b13 순서)에 <code>m_oceanCB</code> 를 추가합니다.</li>
 <li>올리는 곳: <code>Render</code> 의 Prepare 구간, <code>BuildDrawList</code> 다음(<code>UpdateParticleEmitters</code> 와 같은 자리). 메인 뷰와 미리보기 뷰가 같은 값을 씁니다.</li>
 </ul>
 
@@ -251,7 +251,7 @@ out.position  = mul(float4(now.position, 1), viewProj);
 out.currClip  = mul(float4(now.position, 1), unjitteredViewProj);
 out.prevClip  = mul(float4(prevPos, 1), prevUnjitteredViewProj);</code></pre>
 <ul>
-<li><b>지난 위상.</b> <code>time − dt</code> 로 만들지 않습니다. 렌더러가 지난 프레임에 실제로 쓴 시간(<code>m_oceanPrevTime</code>)을 기억해 그 시간의 위상을 넣습니다. 처음 프레임, <code>ResetTemporalHistory</code> 뒤, <code>--ocean-time</code> 고정이면 지난 위상 = 이번 위상(속도 0)입니다. 일시정지에서는 <code>totalTime</code> 이 멈추므로 저절로 0 이 됩니다.</li>
+<li><b>지난 위상.</b> <code>time − dt</code> 로 만들지 않습니다. 렌더러가 지난 프레임에 실제로 쓴 시간(<code>m_oceanPrevTime</code>)을 기억해 그 시간의 위상을 넣습니다. 처음 프레임, <code>ResetTemporalHistory</code> 뒤, <code>--ocean-time</code> 고정이면 지난 위상 = 이번 위상(속도 0)입니다. 일시정지에서는 <code>totalTime</code> 이 멈추므로 속도가 저절로 0 이 됩니다.</li>
 <li><b>감쇠도 같은 식.</b> 거리 감쇠는 바다 원점 기준이고 카메라와 무관하므로, 이번·지난 위치에 같은 감쇠를 곱해도 속도가 틀어지지 않습니다. 카메라 거리로 감쇠하지 않는 이유가 이것입니다.</li>
 <li><b>검증용 시간 고정.</b> <code>--ocean-time=T</code>(초) <span class="tag p">제안</span>: 바다 시간을 T 로 고정합니다. 스크린샷 비교가 실행마다 같아지고, 이때 바다의 속도는 카메라 속도만 남으므로 뷰 17 이 검정이어야 합니다. <code>RenderSettings</code> 에 <code>oceanTimeOverride</code>(음수 = 끔)로 두고 <code>AppBase.cpp</code> 의 다른 오버라이드와 같은 방식으로 읽습니다.</li>
 </ul>
@@ -259,10 +259,10 @@ out.prevClip  = mul(float4(prevPos, 1), prevUnjitteredViewProj);</code></pre>
 <h3 id="d-grid">3.6 격자와 수평선 (2단계)</h3>
 <ul>
 <li><b>문제.</b> 파장 4 m 파도를 그리려면 정점 간격이 1 m 안팎이어야 합니다(파장당 4개 이상). 그런데 바다는 수평선까지 가야 하므로, 균일 평면으로 2 km 를 1 m 간격으로 덮으면 정점이 400만 개가 됩니다.</li>
-<li><b>선택.</b> <code>MeshSource</code> 평면의 쓰지 않는 <code>params[2]</code> 를 "간격 증가" <code>g</code>(0 = 지금과 같은 균일, 기본값)로 씁니다. 축마다 <code>t ∈ [−1, 1]</code> 을 <code>x = half · sign(t) · ((1 − g)|t| + g|t|³)</code> 로 바꿔, 가운데는 촘촘하고 가장자리는 성기게 만듭니다. <code>g</code> 가 0 이면 씬 파일과 결과가 지금과 똑같습니다. UV 는 지금처럼 <code>t</code> 기준 균일로 둡니다. 정확한 곡선은 구현할 때 정해도 됩니다. 목표: 원점에서 80 m 안은 간격 1.5 m 이하, 512×512(26만 정점) 이하, 가장자리까지 끊김 없음.</li>
+<li><b>선택.</b> <code>MeshSource</code> 평면의 쓰지 않는 <code>params[2]</code> 를 "간격 증가" <code>g</code>(0 = 지금과 같은 균일, 기본값)로 씁니다.<br>축마다 <code>t ∈ [−1, 1]</code> 을 <code>x = half · sign(t) · ((1 − g)|t| + g|t|³)</code> 로 바꿔, 가운데는 촘촘하고 가장자리는 성기게 만듭니다. <code>g</code> 가 0 이면 씬 파일과 결과가 지금과 똑같습니다. UV 는 지금처럼 <code>t</code> 기준 균일로 둡니다.<br>정확한 곡선은 구현할 때 정해도 됩니다. 목표: 원점에서 80 m 안은 간격 1.5 m 이하, 512×512(26만 정점) 이하, 가장자리까지 끊김 없음.</li>
 <li><b>거리 감쇠.</b> 가장자리 쪽 성긴 격자는 짧은 파도를 담을 수 없으므로, <code>fadeStart</code>~<code>fadeEnd</code> 사이에서 진폭과 경사를 함께 0 으로 줄입니다. 먼 바다는 평평한 거울처럼 하늘을 비추는데, 잔잔한 바다를 멀리서 볼 때의 모습과 가깝습니다.</li>
 <li><b>수평선.</b> 갑판 높이 8 m 에서 실제 수평선은 약 10 km 앞입니다. 바다가 짧으면 바다 끝과 하늘 사이에 틈이 보입니다. 테스트 씬은 카메라 far 를 5000 m, 바다 한 변을 10 km 로 잡습니다(끝이 약 0.09° 아래 → 1080p·세로 FOV 60° 에서 2 픽셀 안팎). 스치는 각도의 프레넬 반사가 하늘색을 띠므로 틈의 대비도 작습니다. 그래도 보이면 7장 대안(far 를 늘림 또는 수평선 쪽 색 섞기)을 씁니다.</li>
-<li><b>대안으로 본 것.</b> 가까운 촘촘한 평면과 먼 성긴 평면 두 장(평평한 구간이 겹쳐 z-파이팅), 정점 셰이더에서 격자를 늘이기(에디터 선택·경계 구가 실제 모양과 달라짐), 카메라를 따라오는 투영 격자(배와 카메라가 고정이라 이득이 없음).</li>
+<li><b>대안으로 본 것.</b><br>가까운 촘촘한 평면과 먼 성긴 평면 두 장(평평한 구간이 겹쳐 z-파이팅),<br>정점 셰이더에서 격자를 늘이기(에디터 선택·경계 구가 실제 모양과 달라짐),<br>카메라를 따라오는 투영 격자(배와 카메라가 고정이라 이득이 없음)를 검토했습니다.</li>
 </ul>
 </section>
 
@@ -284,8 +284,8 @@ out.prevClip  = mul(float4(prevPos, 1), prevUnjitteredViewProj);</code></pre>
 <h3 id="s1-verify">1단계 검증</h3>
 <ul>
 <li>솔루션 전체 빌드(Debug·Release). 시작 로그 바인딩 대조 OK, D3D12 Debug Layer 경고 0.</li>
-<li><code>Ocean.json</code> 을 D3D11·D3D12 × 디퍼드·포워드 네 조합으로 <code>--ocean-time=10</code> 스크린샷. 네 장이 눈으로 같고, 백엔드끼리는 픽셀 차가 기존 씬 수준.</li>
-<li>뷰 2(노멀): 마루·골에서 노멀이 기울고 평평한 곳은 위를 봄. 와이어프레임으로 마루가 뾰족하고 꼬이지 않음(<code>steepness = 1</code> 로 올려 최악의 경우도 확인).</li>
+<li><code>Ocean.json</code> 을 D3D11·D3D12 × 디퍼드·포워드 네 조합으로 <code>--ocean-time=10</code> 스크린샷을 찍습니다. 네 장이 눈으로 같고, 백엔드끼리는 픽셀 차가 기존 씬 수준.</li>
+<li>뷰 2(노멀): 마루·골에서 노멀이 기울고 평평한 곳은 위를 봄. 와이어프레임으로 보면 마루가 뾰족하고 꼬이지 않음(<code>steepness = 1</code> 로 올려 최악의 경우도 확인).</li>
 <li><code>--ocean-time</code> 고정 + <code>--cam-orbit</code>: 뷰 17 에서 바다가 검정(카메라 속도와 일치). 고정을 풀면 뷰 16 에서 바다 속도가 바람 방향으로 부드럽게 이어지고 프레임마다 튀지 않음.</li>
 <li>TAA·모션 블러 켜고 재생: 파도 위 번짐·고스팅 없음. 재생 시작/정지 직후 한 프레임 튐 없음(리셋 경로).</li>
 <li>배 자리 상자의 그림자가 바다 위에 떨어짐. 바다는 그림자를 만들지 않음(뷰 4).</li>
@@ -320,7 +320,7 @@ out.prevClip  = mul(float4(prevPos, 1), prevUnjitteredViewProj);</code></pre>
 
 <section id="s3">
 <h2>3단계 — 픽셀 단위 노멀 <span class="tag">선택</span></h2>
-<p>2단계 화면에서 먼 바다나 해 하이라이트가 프레임마다 반짝이면 합니다. 정점 노멀은 격자 간격보다 촘촘한 굴곡을 담지 못하고, 성긴 격자에서는 삼각형 단위로 꺾입니다. 픽셀 셰이더가 원래 xz(VS 출력에 추가)로 <code>GerstnerSample</code> 을 다시 불러 노멀을 구하면 격자 밀도와 무관한 매끈한 노멀이 나옵니다. 파도 8개라 비용은 작습니다.</p>
+<p>2단계 화면에서 먼 바다나 해 하이라이트가 프레임마다 반짝이면 이 단계를 합니다. 정점 노멀은 격자 간격보다 촘촘한 굴곡을 담지 못하고, 성긴 격자에서는 삼각형 단위로 꺾입니다. 픽셀 셰이더가 원래 xz(VS 출력에 추가)로 <code>GerstnerSample</code> 을 다시 불러 노멀을 구하면 격자 밀도와 무관한 매끈한 노멀이 나옵니다. 파도 8개라 비용은 작습니다.</p>
 <ul>
 <li><code>OceanPixelShader.hlsl</code>(BasicPS 와 같은 셰이딩, 노멀만 교체), <code>OceanGBufferPixelShader.hlsl</code>(GBufferPS 와 같음, 노멀만 교체). 중복을 줄이려면 두 PS 의 노멀 입력을 함수로 빼는 정도만 합니다.</li>
 <li>PS 가 b9 를 읽어야 하므로 b9 의 셰이더 단계를 VS|PS 로 넓힙니다(PS 쪽 b9 도 비어 있음).</li>

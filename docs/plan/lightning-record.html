@@ -101,7 +101,8 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 
 <section id="summary">
 <h2>1. 요약</h2>
-<p>새 컴포넌트 <code>Lightning</code> 을 붙인 오브젝트의 위치가 낙하 지점입니다(<code>targetSpread</code> 를 주면 낙뢰마다 그 둘레에서 고름, <a href="#spread">12장</a>). 하늘의 한 점에서 그 지점까지 CPU 가 중점 변위로 꺾은 본줄기와 가지를 만들고, 카메라를 향하는 HDR 가산 띠로 그립니다. 같은 밝기 곡선(선도 → 뇌격 → 재뇌격 → 잔광)에 따라 낙하 지점 근처의 임시 점광원(기본 두 개)과 IBL·앰비언트·하늘의 전역 번쩍임이 함께 변합니다. 번개는 편집 모드에서도 돌고, 재생 시작·정지·씬 불러오기 때 번개 상태 기록을 비웁니다.</p>
+<p>새 컴포넌트 <code>Lightning</code> 을 붙인 오브젝트의 위치가 낙하 지점이며, <code>targetSpread</code> 를 주면 낙뢰마다 그 둘레에서 고릅니다(<a href="#spread">12장</a>). 하늘의 한 점에서 그 지점까지 CPU 가 중점 변위로 꺾은 본줄기와 가지를 만들고, 카메라를 향하는 HDR 가산 띠로 그립니다.</p>
+<p>같은 밝기 곡선(선도 → 뇌격 → 재뇌격 → 잔광)에 따라 낙하 지점 근처의 임시 점광원(기본 두 개)과 IBL·앰비언트·하늘의 전역 번쩍임이 함께 변합니다. 번개는 편집 모드에서도 돌고, 재생 시작·정지·씬 불러오기 때 번개 상태 기록을 비웁니다.</p>
 <figure><img src="../images/2026-12-07-lightning-sequence.png" alt="Lightning.json 프레임 25, 34, 36, 38, 42, 50"><figcaption>그림 1. <code>Lightning.json</code>, D3D11, <code>--particle-step=0.0166667</code>. 왼쪽 위부터 프레임 25(낙뢰 전), 34, 36(첫 뇌격 — 바닥·기둥이 번쩍임), 38, 42(재뇌격 사이), 50(잔광 — 번쩍임은 거의 끝나고 띠만 남음).</figcaption></figure>
 <table>
 <tr><th>항목</th><th>결과</th></tr>
@@ -120,11 +121,12 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <table>
 <tr><th>항목</th><th>계획</th><th>구현</th><th>이유</th></tr>
 <tr><td>기본값</td><td><code>intensity</code> 40, <code>lightIntensity</code> 300, <code>flashAmbient</code> 4, <code>flashSky</code> 3</td><td>12, 60, 1.5, 1.5</td><td>테스트 씬에서 계획 값은 띠 번짐이 화면 절반을 덮고 바닥이 하얗게 포화됨. 눈으로 다시 맞춤</td></tr>
+<tr><td>줄어드는 시간(<code>strokeDecay</code>) 기본값</td><td>0.05 초</td><td>0.025 초</td><td>띠 세기가 HDR 이라 줄어드는 시간이 길면 흰 선이 오래 남음</td></tr>
 <tr><td>점광원 세기·위치</td><td>세기 = <code>lightIntensity</code> × 곡선.<br>위치 예: 낙하 지점 위 3 m, 25 m</td><td>세기 = <code>lightIntensity</code> × 곡선 ÷ 점광원 수.<br>위치는 본줄기 경로의 아래쪽 2 % ~ 17 % 지점(점광원이 하나면 2 %)에서 1.5 m 위</td><td>점광원 수를 바꿔도 전체 밝기가 같게 함.<br>높이를 번개 길이에 비례시켜 키 큰 번개에서도 띠 근처에 놓이게 함.<br>바닥에 붙은 광원은 감쇠가 튀어 조금 띄움</td></tr>
 <tr><td>점 버퍼 올리기</td><td>바뀐 모양일 때만</td><td>번개를 그리는 프레임마다</td><td>Dynamic 버퍼는 D3D12 에서 프레임마다 다른 영역이라, 올리지 않은 프레임에는 내용이 없음(궤적과 같음)</td></tr>
-<tr><td>측정용 플래그</td><td>없음</td><td><code>--lightning-pre-taa=1</code>: 띠를 TAA 앞(후처리 맨 앞)에 그림</td><td>계획 5장의 "TAA 켬·끔 비교"를 실제로 TAA 앞·뒤로 재려고. 기본은 꺼짐</td></tr>
-<tr><td>통계</td><td><code>lightning</code>·<code>lightningPoints</code></td><td>+ <code>lightningLights</code>(이번 프레임 점광원 수), <code>lightningFlash</code>(전역 번쩍임 값 f)</td><td>번쩍임이 언제 켜지고 꺼지는지 로그로 보려고</td></tr>
-<tr><td>테스트 씬</td><td><code>Lightning.json</code>(+ 선택으로 비)</td><td><code>Lightning.json</code>, <code>LightningRain.json</code>, <code>LightningSky.json</code></td><td>테스트 프로젝트에 밤 하늘 큐브가 없음.<br>기존 HDR 큐브는 노출을 0.25 로 낮춰도 밝아, 기본 씬은 하늘 큐브 없이(어두운 배경색) 만들고 하늘 배율 확인용으로 노출 0.1 을 쓴 씬을 따로 둠</td></tr>
+<tr><td>측정용 플래그</td><td>없음</td><td><code>--lightning-pre-taa=1</code>: 띠를 TAA 앞(후처리 맨 앞)에 그림</td><td>계획 5장의 "TAA 켬·끔 비교"를 실제로 TAA 앞·뒤로 재기 위함. 기본은 꺼짐</td></tr>
+<tr><td>통계</td><td><code>lightning</code>·<code>lightningPoints</code></td><td>+ <code>lightningLights</code>(이번 프레임 점광원 수), <code>lightningFlash</code>(전역 번쩍임 값 f)</td><td>번쩍임이 언제 켜지고 꺼지는지 로그로 보기 위함</td></tr>
+<tr><td>테스트 씬</td><td><code>Lightning.json</code>(+ 선택으로 비)</td><td><code>Lightning.json</code>, <code>LightningRain.json</code>, <code>LightningSky.json</code></td><td>테스트 프로젝트에 밤 하늘 큐브가 없음.<br>기존 HDR 큐브는 노출을 0.25 로 낮춰도 밝아, 기본 씬은 하늘 큐브 없이 어두운 배경색으로 만듦.<br>하늘 배율 확인용으로 노출 0.1 을 쓴 씬을 따로 둠</td></tr>
 </table>
 <p>계획 8장의 미확인 사항은 이렇게 정리됐습니다.</p>
 <ul>
@@ -132,14 +134,14 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <li><b>dt 옮기기.</b> 효과 dt 계산을 <code>Renderer::ComputeEffectDt</code> 로 꺼내 <code>Render</code> 맨 앞(<code>Prepare</code> 구간)에서 부릅니다. 파티클·궤적은 같은 <code>m_effectDt</code> 를 씁니다. ParticleAll·SwordTrail(편집·재생) 회귀 비교 결과도 같은 빌드의 잡음 수준이거나 0 px 입니다.</li>
 <li><b>밤하늘 곱하기.</b> <code>LightningSky.json</code> 에서 하늘이 번쩍임에 맞춰 밝아집니다(그림 4). 아주 어두운 큐브는 시험하지 못했습니다.</li>
 <li><b>전역 번쩍임과 TAA.</b> 첫 뇌격 프레임에 TAA 를 켜면 화면 밝기 합이 TAA 를 끈 것의 96 %, 네 프레임 뒤에는 100 % 입니다(<a href="#v-flash">6.5</a>).</li>
-<li><b>계획 4.5 의 TAA 손 계산(약 0.4 % 만 남음).</b> 먼 번개의 첫 뇌격을 TAA 앞에 그리면 밝기 합의 2.6 % 만 남아, 손 계산처럼 거의 지워집니다. 다만 측정은 톤매핑·블룸을 거친 8 비트 화면값이고 가까운 번개는 포화되므로 HDR 손 계산과 직접 비교할 수는 없습니다. 측정값은 <a href="#v-taa">6.4</a> 에 있습니다.</li>
+<li><b>계획 4.5 의 TAA 손 계산(약 0.4 % 만 남음).</b> 먼 번개의 첫 뇌격을 TAA 앞에 그리면 밝기 합의 2.6 % 만 남아, 손 계산처럼 거의 지워집니다. 다만 <a href="#v-taa">6.4</a> 의 측정값은 톤매핑·블룸을 거친 8 비트 화면값이고 가까운 번개는 포화되므로, HDR 손 계산과 직접 비교할 수는 없습니다.</li>
 <li><b>비용 0.05 ms 예상.</b> 실제는 그보다 작습니다(<a href="#perf">7장</a>).</li>
 </ul>
 </section>
 
 <section id="flow">
 <h2>3. 프레임 흐름과 코드 위치</h2>
-<p>조명과 b0 은 <code>BuildDrawList</code> 보다 먼저 올라가므로, 번개 시간은 프레임 앞쪽에서 지난 프레임에 복사해 둔 번개 값으로 진행하고, 그리기 목록을 만든 뒤 이번 프레임 값으로 맞춥니다(계획 <a href="lightning-plan.html#d-order">4.3</a>).</p>
+<p>조명과 b0 은 <code>BuildDrawList</code> 보다 먼저 올라가므로, 번개 시간은 프레임 앞쪽에서 지난 프레임에 복사해 둔 번개 값으로 진행합니다. 그리고 그리기 목록을 만든 뒤 이번 프레임 값으로 맞춥니다(계획 <a href="lightning-plan.html#d-order">4.3</a>).</p>
 <pre><code>Renderer::Render
   Prepare 구간
     ComputeEffectDt(totalTime)        <span class="c">// RendererParticles.cpp. 파티클·궤적·번개가 같은 m_effectDt</span>
@@ -170,8 +172,8 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <p><code>AdvanceLightning</code> 이 낙뢰를 시작할 때 번개 모양을 한 번 만들고, 낙뢰가 끝날 때까지 월드 좌표로 굳혀 둡니다.</p>
 <ul>
 <li>난수는 <code>Hash3(seed, 낙뢰 번호, 용도)</code> 로 시드를 나눕니다. 용도 1 = 뇌격 수·시각·밝기 정점, 2 = 모양, 3 = 다음 낙뢰까지 간격입니다. 같은 seed 와 낙뢰 번호면 같은 번개가 나옵니다.</li>
-<li>본줄기: 시작점(낙하 지점 위 <code>height</code>, 옆으로 <code>startSpread</code> 안)에서 낙하 지점(오브젝트 위치, <code>targetSpread</code> 가 있으면 <a href="#spread">12장</a>에서 고른 점)까지 중점 변위를 <code>generations</code> 번 반복해 선분 2ⁿ 개를 만듭니다. 매 단계마다 가운데 점을 선분에 수직인 임의 방향으로 선분 길이 × <code>jaggedness</code> 까지 밉니다.</li>
-<li>가지: 중점 변위의 처음 세 세대(1~3세대)에서 생긴 가운데 점들이 후보이고, 후보마다 <code>branchChance</code> 확률로 가지를 칩니다. 길이는 분기점에서 낙하 지점까지 직선 거리 × <code>branchLength</code> 이고, 밝기는 <code>branchBrightness</code> 에서 끝으로 갈수록 0 이 됩니다.</li>
+<li>본줄기: 낙하 지점은 오브젝트 위치(<code>targetSpread</code> 가 있으면 <a href="#spread">12장</a>에서 고른 점)이고, 시작점은 그 위 <code>height</code> 높이에서 옆으로 <code>startSpread</code> 안입니다. 시작점에서 낙하 지점까지 중점 변위를 <code>generations</code>(n) 번 반복해 선분 2ⁿ 개를 만듭니다. 매 단계마다 가운데 점을 선분에 수직인 임의 방향으로 선분 길이 × <code>jaggedness</code> 까지 밉니다.</li>
+<li>가지: 중점 변위의 1~3세대에서 생긴 가운데 점들이 후보이고, 후보마다 <code>branchChance</code> 확률로 가지를 칩니다. 길이는 분기점에서 낙하 지점까지 직선 거리 × <code>branchLength</code> 이고, 밝기는 <code>branchBrightness</code> 에서 끝으로 갈수록 0 이 됩니다.</li>
 <li>점마다 진행도(본줄기를 따라 위에서 잰 누적 길이 ÷ 전체)를 적어 선도(5장)가 위에서부터 드러나게 합니다.</li>
 </ul>
 <h3 id="band-gpu">4.2 점 배열과 상수</h3>
@@ -184,34 +186,41 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <h3 id="band-shader">4.3 셰이더</h3>
 <p><code>VS_Lightning</code>(<code>Shaders/LightningVertexShader.hlsl</code>)은 정점 버퍼 없이 <code>Draw((점 수 − 1) × 6)</code> 으로 선분마다 사각형 하나를 만듭니다.</p>
 <ul>
-<li>선분의 끝점이 가지의 첫 점이거나(줄과 줄 사이), 두 점의 진행도 중 큰 쪽이 선도 진행도보다 크면 그 사각형을 그리지 않게 접습니다.</li>
+<li>선분의 끝점이 가지의 첫 점(줄과 줄 사이)이거나, 두 점의 진행도 중 큰 쪽이 선도 진행도보다 크면 그 사각형을 그리지 않게 접습니다.</li>
 <li>옆 방향 = normalize(cross(T, 카메라 − P)). T 는 같은 줄의 앞뒤 이웃 점에서 구해, 이웃한 사각형이 꺾인 곳에서 같은 가장자리를 씁니다.</li>
-<li>최소 화면 폭: 점의 깊이에서 픽셀 하나의 월드 크기를 구해 폭이 <code>minPixelWidth</code> 픽셀보다 좁으면 넓히고, 넓힌 비율만큼 밝기를 나눕니다(에너지 보존). 가지 폭은 0.6 배입니다.</li>
+<li>폭과 최소 화면 폭: 가지 폭은 기본 폭의 0.6 배입니다. 점의 깊이에서 픽셀 하나의 월드 크기를 구해 폭이 <code>minPixelWidth</code> 픽셀보다 좁으면 넓히고, 넓힌 비율만큼 밝기를 나눕니다(에너지 보존).</li>
 <li>위치는 <code>unjitteredViewProj</code> 로 투영합니다(TAA 뒤에 그리므로 지터 없음).</li>
 </ul>
-<p><code>PS_Lightning</code>(<code>Shaders/LightningPixelShader.hlsl</code>)은 띠 가로 좌표로 흰 심(가우스)과 바깥 번짐을 더해 만든 값에 밝기 × 곡선(5장)을 곱합니다. t23 의 장면 깊이와 띠의 뷰 z 를 비교해 가려진 곳은 버리고, <code>softness</code> 거리 안에서는 흐리게 합니다. 출력 알파는 0 으로 두어 가산으로 합성합니다.</p>
+<p><code>PS_Lightning</code>(<code>Shaders/LightningPixelShader.hlsl</code>)은 띠 가로 좌표로 흰 심(가우스)과 바깥 번짐을 더한 뒤, 밝기 × 곡선(5장)을 곱합니다. t23 의 장면 깊이와 띠의 뷰 z 를 비교해 가려진 곳은 버리고, <code>softness</code> 거리 안에서는 흐리게 합니다. 출력 알파는 0 으로 두어 가산으로 합성합니다.</p>
 </section>
 
 <section id="flash">
 <h2>5. 밝기 곡선과 조명 번쩍임</h2>
 <ul>
-<li><b>곡선.</b><br>선도(<code>leaderTime</code>, 밝기 <code>leaderBrightness</code>, 위에서부터 드러남) → 뇌격 k 개(1 ~ <code>strokes</code>, 첫 뇌격 1, 재뇌격 0.6 ~ 0.9) 순서로 진행합니다.<br>뇌격마다 <code>strokeHold</code> 동안 밝기 정점을 유지한 뒤 <code>strokeDecay</code> 로 지수 감소합니다.<br>마지막 뇌격 뒤에는 <code>afterglow</code> 동안 마지막 뇌격 정점의 0.12 배에서 0 으로 줄어듭니다.<br>가지는 첫 뇌격 뒤 빨리 어두워집니다(재뇌격은 본줄기만 다시 밝힘).</li>
-<li><b>점광원.</b> 점광원과 전역 번쩍임은 선도가 끝난 뒤(뇌격부터)만 켭니다. 개수는 <code>lightCount</code>(기본 2, 최대 4)개이고, 위치와 세기는 <a href="#diff">2장</a>의 표대로 정합니다. 범위는 <code>lightRange</code>, 색은 번개 색이며 그림자는 드리우지 않습니다. <code>m_lightSceneIndex</code> 에는 넣지 않습니다.</li>
-<li><b>전역 번쩍임.</b> 번개마다 f = 곡선 × [1 − smoothstep(카메라에서 이번 낙뢰의 낙하 지점까지 거리 ÷ <code>flashRange</code>)] 를 구하고, 여러 번개의 f 를 더한 합은 1.5 로 자릅니다. IBL 세기와 앰비언트 색에 (1 + <code>flashAmbient</code> × f), 하늘에 (1 + <code>flashSky</code> × f) 를 곱합니다.</li>
-<li><b>씬은 건드리지 않음.</b> 배율은 올리는 순간에만 곱하고 <code>SceneEnvironment</code>·렌더 설정은 그대로라 그리기 목록 캐시의 설정 확인에 걸리지 않습니다(<a href="#v-cache">6.6</a>).</li>
+<li><b>곡선.</b>
+  <ul>
+    <li>선도(<code>leaderTime</code>, 밝기 <code>leaderBrightness</code>, 위에서부터 드러남) → 뇌격 k 개(1 ~ <code>strokes</code>, 첫 뇌격 1, 재뇌격 0.6 ~ 0.9) 순서로 진행합니다.</li>
+    <li>뇌격마다 <code>strokeHold</code> 동안 밝기 정점을 유지한 뒤 <code>strokeDecay</code> 로 지수 감소합니다.</li>
+    <li>마지막 뇌격 뒤에는 <code>afterglow</code> 동안 마지막 뇌격 정점의 0.12 배에서 0 으로 줄어듭니다.</li>
+    <li>가지는 첫 뇌격 뒤 빨리 어두워집니다(재뇌격은 본줄기만 다시 밝힘).</li>
+  </ul>
+</li>
+<li><b>점광원.</b> 점광원과 전역 번쩍임은 선도가 끝난 뒤(뇌격부터)만 켭니다. 개수는 <code>lightCount</code>(기본 2, 최대 4)이고, 위치와 세기는 <a href="#diff">2장</a>의 표대로 정합니다. 범위는 <code>lightRange</code>, 색은 번개 색이며 그림자는 드리우지 않습니다. <code>m_lightSceneIndex</code> 에는 넣지 않습니다.</li>
+<li><b>전역 번쩍임.</b> 번개마다 f = 곡선 × [1 − smoothstep(거리 ÷ <code>flashRange</code>)] 를 구합니다(거리는 카메라에서 이번 낙뢰의 낙하 지점까지). 여러 번개의 f 를 더한 합은 1.5 로 자릅니다. IBL 세기와 앰비언트 색에 (1 + <code>flashAmbient</code> × f), 하늘에 (1 + <code>flashSky</code> × f) 를 곱합니다.</li>
+<li><b>씬은 건드리지 않음.</b> 배율은 조명과 b0 을 올리는 순간에만 곱하고 <code>SceneEnvironment</code>·렌더 설정은 그대로라 그리기 목록 캐시의 설정 확인에 걸리지 않습니다(<a href="#v-cache">6.6</a>).</li>
 </ul>
 </section>
 
 <section id="verify">
 <h2>6. 검증</h2>
-<p>모든 실행은 <code>--particle-step=0.0166667</code>(효과 dt 고정) 입니다. <code>Lightning.json</code>(씬 구성은 10장)에서 가까운 번개는 프레임 35 쯤 선도, 프레임 36 에 첫 뇌격이고, 먼 번개는 프레임 95 쯤 선도, 프레임 96 부터 뇌격입니다. 실행 명령은 <code>docs/report/data/2026-12-07-lightning/verify.sh</code> 에 모았습니다.</p>
+<p>모든 실행에 <code>--particle-step=0.0166667</code>(효과 dt 고정)을 썼습니다. <code>Lightning.json</code>(씬 구성은 10장)에서 가까운 번개는 프레임 35 쯤 선도, 프레임 36 에 첫 뇌격이고, 먼 번개는 프레임 95 쯤 선도, 프레임 96 부터 뇌격입니다. 실행 명령은 <code>docs/report/data/2026-12-07-lightning/verify.sh</code> 에 모았습니다.</p>
 
 <h3 id="v-reg">6.1 회귀 (기존 씬)</h3>
-<p>구현 전 빌드로 같은 날 찍은 스크린샷과 비교했습니다. 편집 모드 프레임 40 이 기본이고, <code>SwordTrail</code> 재생 행만 재생 모드 프레임 60 입니다. 이전 빌드는 새 빌드로 덮여 다시 찍을 수 없습니다.</p>
+<p>구현 전 빌드(이전 빌드)로 같은 날 찍은 스크린샷과 비교했습니다. 편집 모드 프레임 40 이 기본이고, <code>SwordTrail</code> 재생 행만 재생 모드 프레임 60 입니다. 이전 빌드는 새 빌드로 덮여 다시 찍을 수 없습니다.</p>
 <table>
 <tr><th>씬</th><th>이전 vs 새</th><th>새 vs 새 (같은 빌드의 잡음)</th><th>판정</th></tr>
 <tr><td>DamagedHelmet, MultiShadow, SwordTrail</td><td class="n">0 px</td><td>—</td><td><span class="tag v">같음</span></td></tr>
-<tr><td>SwordTrail 재생 (<code>--play=1 --frame-dt</code>, 프레임 60)</td><td class="n">0 px</td><td>0 px (이전 vs 이전 기준)</td><td><span class="tag v">같음</span> — dt 를 옮긴 뒤에도 궤적 그대로</td></tr>
+<tr><td>SwordTrail 재생 (<code>--play=1 --frame-dt</code>, 프레임 60)</td><td class="n">0 px</td><td>0 px (이전 빌드 두 번 비교)</td><td><span class="tag v">같음</span> — dt 를 옮긴 뒤에도 궤적 그대로</td></tr>
 <tr><td>ParticleAll</td><td class="n">344 px, 최대 1</td><td>377 px, 최대 1</td><td>잡음 수준</td></tr>
 <tr><td>TaaEdges</td><td class="n">6 ~ 77 px, 최대 22 (새 빌드 4 번과 비교)</td><td>10 ~ 81 px, 최대 22</td><td>잡음 수준 (TAA 실행마다 다름)</td></tr>
 <tr><td>Rain</td><td class="n">56,716 px</td><td>15,789 px</td><td><span class="tag p">비교 불가</span> — 두 쪽 다 <code>--rain-time</code> 없이 찍어 비 시간이 실제 시계를 따름</td></tr>
@@ -222,11 +231,11 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <li>같은 설정으로 두 번(프레임 36): D3D11 0 px, D3D12 0 px.</li>
 <li>D3D11 vs D3D12(프레임 36): 91 px, 최대 2.</li>
 <li>두 백엔드의 통계: <code>lightning=1 lightningPoints=162 lightningLights=2 lightningFlash=0.989</code> 로 같음.</li>
-<li>자동 낙뢰 반복: Release 로 25 프레임 간격으로 훑어 두 번째 낙뢰를 프레임 1855 와 2180 에서 봤습니다(어느 번개의 낙뢰인지는 구별하지 않았습니다). 둘 다 씬 설정(10장)의 간격 30 ~ 40 초 범위 안입니다. 두 낙뢰의 점 수는 195 개로 첫 낙뢰(가까운 번개 162, 먼 번개 228)와 달라, 낙뢰마다 새 모양이 나오는 것으로 봅니다.</li>
+<li>자동 낙뢰 반복: Release 로 25 프레임 간격으로 훑어 두 번째 낙뢰를 프레임 1855 와 2180 에서 봤습니다(어느 번개의 낙뢰인지는 구별하지 않았습니다). 둘 다 씬 설정(10장)의 간격 30 ~ 40 초 범위 안입니다. 두 낙뢰의 점 수는 각각 195 개로 첫 낙뢰(가까운 번개 162, 먼 번개 228)와 달라, 낙뢰마다 새 모양이 나오는 것으로 봅니다.</li>
 </ul>
 
 <h3 id="v-shape">6.3 띠 모양</h3>
-<figure><img src="../images/2026-12-07-lightning-shape.png" alt="옆, 아래, 멀리(TAA 켬·끔)에서 본 번개"><figcaption>그림 2. 번쩍임 끔(<code>--lightning-flash=0</code>), 프레임 36, <code>--cam-look</code> 으로 카메라를 옮김. 왼쪽 위: 옆에서 봄(약 24 m). 오른쪽 위: 낙하 지점 근처에서 올려다봄(기둥이 띠를 가리고 가장자리가 부드럽게 흐려짐). 아래: 약 460 m 밖(왼쪽 TAA 켬, 오른쪽 TAA 끔).</figcaption></figure>
+<figure><img src="../images/2026-12-07-lightning-shape.png" alt="옆, 아래, 멀리(TAA 켬·끔)에서 본 번개"><figcaption>그림 2. 번쩍임 끔(<code>--lightning-flash=0</code>), 프레임 36, <code>--cam-look</code> 으로 카메라를 옮김.<br>왼쪽 위: 옆에서 봄(약 24 m). 오른쪽 위: 낙하 지점 근처에서 올려다봄(기둥이 띠를 가리고 가장자리가 부드럽게 흐려짐). 아래: 약 460 m 밖(왼쪽 TAA 켬, 오른쪽 TAA 끔).</figcaption></figure>
 <ul>
 <li>옆·아래에서 본 띠는 두께가 일정하고, 확대해도 꺾인 곳에 틈이나 밝은 점이 없습니다.</li>
 <li>약 460 m 밖의 번개는 1 ~ 2 픽셀 선으로 끊기지 않고 이어집니다(최소 화면 폭 1.5 픽셀). 가지도 보입니다.</li>
@@ -246,7 +255,7 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <h3 id="v-flash">6.5 번쩍임과 낙뢰 뒤</h3>
 <ul>
 <li>첫 뇌격(프레임 36)에 바닥·기둥이 밝아지고(그림 1), 비 씬에서는 빗줄기·웅덩이도, 하늘 씬에서는 하늘도 같이 밝아집니다(그림 4).</li>
-<li>번쩍임 + 띠가 TAA 를 지나며 줄어드는 정도(화면 밝기 합, TAA 켬 대 끔):<br>프레임 36: 16,720,962 대 17,346,289 (96 %)<br>프레임 40: 11,683,309 대 11,634,847 (100 %)</li>
+<li>TAA 를 켰을 때 화면 전체 밝기 합이 줄어드는 정도(번쩍임과 띠 포함, TAA 켬 대 끔):<br>프레임 36: 16,720,962 대 17,346,289 (96 %)<br>프레임 40: 11,683,309 대 11,634,847 (100 %)</li>
 <li>통계 <code>lightningFlash</code>: 프레임 36에 0.989, 프레임 40에 0.450, 프레임 50에 0.069, 프레임 60에 0(낙뢰 끝).</li>
 </ul>
 <p>낙뢰가 끝난 뒤 화면이 원래대로 돌아오는지(<code>--lightning=0</code> 과 비교):</p>
@@ -255,10 +264,10 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <tr><td><code>--lightning=0</code> 두 번 (잡음, 프레임 80·140, 세 번씩)</td><td class="n">0 ~ 1 px</td></tr>
 <tr><td>띠만 켬 (<code>--lightning-flash=0</code>) vs 끔, 프레임 80·140</td><td class="n">0 px</td></tr>
 <tr><td>번쩍임 포함 vs 끔, TAA 끔, 프레임 80</td><td class="n">0 px</td></tr>
-<tr><td>번쩍임 포함 vs 끔, TAA 켬</td><td class="n">프레임 80: 3,462 px, 프레임 88: 2,438 px, 프레임 140: 2,920 px, 프레임 200: 940 px (최대 15 ~ 16)</td></tr>
+<tr><td>번쩍임 포함 vs 끔, TAA 켬</td><td class="n">프레임 80: 3,462 px<br>프레임 88: 2,438 px<br>프레임 140: 2,920 px<br>프레임 200: 940 px<br>(최대 15 ~ 16)</td></tr>
 </table>
 <p>띠는 TAA 기록에 들어가지 않고, 번쩍임 상태(조명·배율)도 끝나면 원래 값으로 돌아갑니다(TAA 끔 0 px). TAA 를 켜면 번쩍임이 지나간 뒤에도 물체 가장자리에만 작은 차이가 남습니다. 대부분 1 단계(프레임 88 에서 약 91 %)이고, 프레임 200 까지 줄어들지만 0 이 되지는 않았습니다. 큰 밝기 변화를 겪은 TAA 기록이 가장자리에서 다른 값으로 자리 잡는 것으로 보이지만 원인은 확인하지 않았습니다. <span class="tag p">원인 미확정</span></p>
-<figure><img src="../images/2026-12-07-lightning-preview-rain-sky.png" alt="미리보기, 비, 하늘"><figcaption>그림 4. 프레임 36. 위: 카메라 미리보기(<code>--select="Main Camera"</code>), <code>LightningRain.json</code>(<code>--rain-time=5</code>), 같은 씬 <code>--lightning=0</code>. 아래: <code>LightningSky.json</code> 번쩍임 켬, 번쩍임 끔(띠만), <code>--lightning=0</code>.</figcaption></figure>
+<figure><img src="../images/2026-12-07-lightning-preview-rain-sky.png" alt="미리보기, 비, 하늘"><figcaption>그림 4. 프레임 36.<br>위: 카메라 미리보기(<code>--select="Main Camera"</code>), <code>LightningRain.json</code>(<code>--rain-time=5</code>), <code>LightningRain.json</code> <code>--lightning=0</code>.<br>아래: <code>LightningSky.json</code> 번쩍임 켬, 번쩍임 끔(띠만), <code>--lightning=0</code>.</figcaption></figure>
 
 <h3 id="v-cache">6.6 그리기 목록 캐시</h3>
 <ul>
@@ -269,7 +278,7 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <h3 id="v-path">6.7 경로·재생·미리보기·비·하늘</h3>
 <ul>
 <li><b>포워드</b>(<code>--deferred=0</code>, 프레임 36): <code>path=forward</code> 로 실행되며 번개·점광원 둘 다 나옵니다. 디퍼드와 43,814 px 차이(최대 3)로, 경로 차이 수준입니다.</li>
-<li><b>재생</b>(<code>--play=1 --frame-dt=0.0166667</code>): 프레임 9 에 재생이 시작되며 번개 상태 기록을 비우고, 0.5 초 뒤 프레임 40 에 선도, 프레임 46 에 번쩍임 0.877 이 나옵니다. 같은 설정 두 번 비교는 0 px 입니다.</li>
+<li><b>재생</b>(<code>--play=1 --frame-dt=0.0166667</code>): 프레임 9 에 재생이 시작되며 번개 상태 기록을 비우고, 0.5 초 뒤 프레임 40 에 선도, 프레임 46 에 <code>lightningFlash</code> 0.877 이 나옵니다. 같은 설정 두 번 비교는 0 px 입니다.</li>
 <li><b>미리보기</b>(<code>--select="Main Camera"</code>): 미리보기 뷰에도 같은 번개와 번쩍임이 그려집니다(그림 4).</li>
 <li><b>비·하늘</b>: 그림 4.</li>
 </ul>
@@ -287,13 +296,13 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <li>스크립트가 <code>strikeSerial</code> 을 올려 치게 하는 경로: 테스트 스크립트를 만들지 않았습니다.</li>
 <li>직교 카메라: 최소 화면 폭 계산의 직교 분기를 실행해 보지 않았습니다.</li>
 <li>아주 어두운 하늘 큐브에서 하늘 배율이 충분한지는 확인하지 못했습니다.</li>
-<li>번쩍임 후 TAA 가장자리 차이의 원인(<a href="#v-flash">6.5</a>).</li>
+<li>번쩍임 후 TAA 가장자리 차이의 원인은 확인하지 못했습니다(<a href="#v-flash">6.5</a>).</li>
 </ul>
 </section>
 
 <section id="perf">
 <h2>7. 비용</h2>
-<p><code>Lightning.json</code> 을 D3D11, 에디터 씬 뷰 732×445 에서 측정했습니다. 낙뢰 중 28 프레임(프레임 32 ~ 60) 평균(<code>--avg-frames=28</code>)의 3 라운드 중앙값이며, 원자료는 <code>timings.csv</code> 입니다. 번개 둘 중 이 구간에 그려지는 것은 가까운 번개 하나(점 162 개)입니다.</p>
+<p><code>Lightning.json</code> 을 D3D11, 에디터 씬 뷰 732×445 에서 측정했습니다. 낙뢰 중 28 프레임(프레임 32 ~ 60, <code>--avg-frames=28</code>) 평균을 3 라운드 재어 중앙값을 취했고, 원자료는 <code>timings.csv</code> 입니다. 번개 둘 중 이 구간에 그려지는 것은 가까운 번개 하나(점 162 개)입니다.</p>
 <table>
 <tr><th>ms</th><th>AdvanceLightning</th><th>UpdateLightning</th><th>gpu:Lightning</th><th>gpu:DeferredLight</th><th>gpu:Frame</th></tr>
 <tr><td>Debug 켬</td><td class="n">0.006</td><td class="n">0.008</td><td class="n">0.001</td><td class="n">0.063</td><td class="n">0.350</td></tr>
@@ -332,7 +341,14 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <section id="tools">
 <h2>10. 테스트 씬과 도구</h2>
 <ul>
-<li>생성기 <code>Projects/SherlockTestScenes/Scripts/Tests/make_lightning_test_scene.py</code> 로 다음 네 씬을 만듭니다.<br><code>Lightning.json</code>: 밤, 하늘 큐브 없음, 기둥 여섯, <code>BoltNear</code>(firstDelay 0.5 초, 높이 120 m), <code>BoltFar</code>(1.5 초, 약 330 m 밖, 높이 220 m), 자동 간격 30 ~ 40 초, TAA·블룸 켬.<br><code>LightningRain.json</code>: 위 씬에 비 추가.<br><code>LightningSky.json</code>: 위 씬에 HDR 하늘 큐브(노출 0.1) 추가.<br><code>LightningSpread.json</code>: 위 씬에서 <code>BoltFar</code> 를 빼고 <code>BoltNear</code> 를 <code>targetSpread</code> 15 m, 자동 간격 1.2 ~ 1.5 초로(<a href="#spread">12장</a>).</li>
+<li>생성기 <code>Projects/SherlockTestScenes/Scripts/Tests/make_lightning_test_scene.py</code> 로 다음 네 씬을 만듭니다.
+  <ul>
+    <li><code>Lightning.json</code>: 밤, 하늘 큐브 없음, 기둥 여섯, <code>BoltNear</code>(firstDelay 0.5 초, 높이 120 m), <code>BoltFar</code>(1.5 초, 약 330 m 밖, 높이 220 m), 자동 간격 30 ~ 40 초, TAA·블룸 켬.</li>
+    <li><code>LightningRain.json</code>: <code>Lightning.json</code> 에 비 추가.</li>
+    <li><code>LightningSky.json</code>: <code>Lightning.json</code> 에 HDR 하늘 큐브(노출 0.1) 추가.</li>
+    <li><code>LightningSpread.json</code>: <code>Lightning.json</code> 에서 <code>BoltFar</code> 를 빼고 <code>BoltNear</code> 를 <code>targetSpread</code> 15 m, 자동 간격 1.2 ~ 1.5 초로 바꿈(<a href="#spread">12장</a>).</li>
+  </ul>
+</li>
 <li>플래그(에디터·게임): <code>--lightning=0|1</code>, <code>--lightning-flash=0|1</code>, 측정용 <code>--lightning-pre-taa=1</code>.</li>
 <li>에디터: Render Settings 의 <code>Lightning</code>·<code>Lightning flash</code> 체크박스, Stats 줄 <code>lightning: … points … flash lights … flash …</code>.</li>
 <li>자동 검증 로그: <code>lightning= lightningPoints= lightningLights= lightningFlash=</code>, 프로파일 구간 <code>cpu:AdvanceLightning</code>·<code>cpu:UpdateLightning</code>·<code>gpu:Lightning</code>.</li>
@@ -355,7 +371,7 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <tr><td><code>Shaders/SkyboxPixelShader.hlsl</code>, <code>Shaders/Common.hlsli</code></td><td>하늘 배율, <code>outputParams.w</code> 주석</td></tr>
 <tr><td><code>App/AppBase.cpp</code>, <code>Editor/DebugUI.cpp</code>, <code>Editor/Editor.cpp</code>, <code>Editor/EditorAutomation.cpp</code></td><td>플래그, 체크박스, 통계 줄, 자동 검증 로그</td></tr>
 <tr><td><code>SherlockEngine.vcxproj</code>, <code>.filters</code></td><td>새 파일 등록</td></tr>
-<tr><td><code>Projects/SherlockTestScenes/…/make_lightning_test_scene.py</code>, <code>Lightning.json</code>, <code>LightningRain.json</code>, <code>LightningSky.json</code>, <code>LightningSpread.json</code> <span class="tag v">새</span></td><td>테스트 씬</td></tr>
+<tr><td><code>Projects/SherlockTestScenes/…/make_lightning_test_scene.py</code>,<br><code>Lightning.json</code>, <code>LightningRain.json</code>, <code>LightningSky.json</code>, <code>LightningSpread.json</code> <span class="tag v">새</span></td><td>테스트 씬</td></tr>
 <tr><td><code>docs/report/data/2026-12-07-lightning/</code> <span class="tag v">새</span></td><td>실행 스크립트, 비교 도구, 비용 원자료</td></tr>
 </table>
 </section>
@@ -365,14 +381,14 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <p>계획과 1·2단계 구현에서는 낙하 지점이 늘 오브젝트 위치였습니다. 같은 날 낙뢰마다 낙하 지점을 바꾸는 값을 컴포넌트에 더했습니다.</p>
 <ul>
 <li><b>값.</b> <code>LightningParams::targetSpread</code>(씬 키 <code>targetSpread</code>, m, 기본 0). 0 이면 예전처럼 늘 오브젝트 위치에 떨어집니다.</li>
-<li><b>고르는 방법.</b> 낙뢰가 시작될 때 오브젝트 위치를 중심으로 반경 <code>targetSpread</code> 인 수평 원 안에서 한 점을 고르게 고릅니다(반경에 √난수). 높이는 오브젝트 높이 그대로입니다. 고른 점은 <code>LightningState::strikeTarget</code> 에 두고, 시작점(<code>height</code>·<code>startSpread</code>)도 이 점을 기준으로 정합니다.</li>
+<li><b>고르는 방법.</b> 낙뢰가 시작될 때 오브젝트 위치를 중심으로 반경 <code>targetSpread</code> 인 수평 원 안에서 한 점을 균일하게 고릅니다(반경에 √난수). 높이는 오브젝트 높이 그대로입니다. 고른 점은 <code>LightningState::strikeTarget</code> 에 두고, 시작점(<code>height</code>·<code>startSpread</code>)도 이 점을 기준으로 정합니다.</li>
 <li><b>난수.</b> <code>Hash3(seed, 낙뢰 번호, 4)</code>, 용도 4 를 따로 씁니다. 모양(용도 2)·간격(용도 3) 난수의 순서는 그대로라 <code>targetSpread</code> 가 0 이면 예전과 같은 번개가 나옵니다.</li>
 <li><b>번쩍임.</b> 점광원은 번개 경로의 점에서 나오므로 따라 옮겨지고, 전역 번쩍임의 카메라 거리도 오브젝트 위치가 아니라 이번 낙뢰의 낙하 지점(<code>strikeTarget</code>)까지 잽니다.</li>
 </ul>
-<figure><img src="../images/2026-12-07-lightning-target-spread.png" alt="LightningSpread.json 네 번의 낙뢰"><figcaption>그림 5. <code>LightningSpread.json</code>(<code>BoltNear</code> 만, <code>targetSpread</code> 15 m, 자동 간격 1.2 ~ 1.5 초). 왼쪽부터 네 낙뢰의 첫 뇌격(프레임 37, 109, 185, 261). 위: 위에서 내려다봄(번쩍임 끔), 아래: 기본 카메라.</figcaption></figure>
+<figure><img src="../images/2026-12-07-lightning-target-spread.png" alt="LightningSpread.json 네 번의 낙뢰"><figcaption>그림 5. <code>LightningSpread.json</code>(<code>BoltNear</code> 만, <code>targetSpread</code> 15 m, 자동 간격 1.2 ~ 1.5 초). 왼쪽부터 네 낙뢰의 첫 뇌격(프레임 37, 109, 185, 261).<br>위쪽: 위에서 내려다봄(번쩍임 끔), 아래쪽: 기본 카메라.</figcaption></figure>
 <p>검증(Debug, <code>--particle-step=0.0166667</code>):</p>
 <ul>
-<li><code>Lightning.json</code>(<code>targetSpread</code> 0)을 추가 전 빌드와 비교: 프레임 36·97, D3D11 0 px, D3D12 0 px. D3D12 는 빌드 직후 첫 실행 하나만 137 px(최대 1)였고, 다시 찍은 두 번은 추가 전과 0 px 입니다.</li>
+<li><code>Lightning.json</code>(<code>targetSpread</code> 0)을 추가 전 빌드와 비교: 프레임 36·97, D3D11 0 px, D3D12 0 px. D3D12 는 빌드 직후 첫 실행 하나만 137 px(최대 1)이었고, 다시 찍은 두 번은 추가 전과 0 px 입니다.</li>
 <li><code>LightningSpread.json</code>: 네 낙뢰의 낙하 지점이 서로 다르고(그림 5), 같은 프레임을 두 번 찍으면 0 px 입니다.</li>
 <li>낙하 지점은 수평으로만 옮기므로 경사지나 계단에서는 땅 위에 뜨거나 땅에 묻힐 수 있습니다. 땅 높이를 찾는 일(레이캐스트 등)은 하지 않습니다.</li>
 </ul>

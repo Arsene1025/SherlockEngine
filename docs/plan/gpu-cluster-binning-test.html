@@ -47,11 +47,11 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <h2>1. 요약</h2>
 <div class="box ok">
 <ul>
-<li><b>CPU 비닝 시간은 거의 0이 됩니다.</b> CPU 비닝은 조명 4개 씬 0.13~0.17 ms, 256개 1.2 ms, 촛불 1만 개 씬은 시점에 따라 2.9~17.5 ms였습니다. GPU 경로에서 CPU에 남는 일은 입력(경계 구, 상수) 업로드뿐이고, 0.002~0.02 ms입니다.</li>
+<li><b>CPU 비닝 시간은 거의 0이 됩니다.</b> CPU 비닝은 조명 4개 씬 0.13~0.17 ms, 256개 1.2 ms, 촛불 1만 개 씬은 시점에 따라 2.9~17.5 ms였습니다. GPU 경로에서 CPU에 남는 일은 입력(경계 구, 상수) 업로드뿐이고, 이 업로드는 0.002~0.02 ms 걸립니다.</li>
 <li><b>GPU에는 비닝 시간이 더해집니다.</b> 2단계 기준으로 조명이 적은 씬 0.03 ms, 256개 0.1 ms, 촛불 씬 1.0~1.9 ms입니다.</li>
-<li><b>2단계는 조명이 많을수록 이득이 큽니다.</b> 조명이 4개면 둘 다 0.03~0.05 ms이고, 차이는 실행마다 흔들리는 범위 안입니다 (DeferredMaterials 는 2단계가 0.005 ms 느리고, LightOrder 는 0.014 ms 빠름). 256개에서는 0.10 대 0.13 ms, 촛불 씬에서는 1.0~1.9 대 3.6~4.9 ms로 2~4배 빠릅니다.</li>
+<li><b>2단계는 조명이 많을수록 이득이 큽니다.</b> 조명이 4개면 GPU 1단계와 2단계 모두 0.03~0.05 ms이고, 차이는 실행마다 흔들리는 범위 안입니다 (DeferredMaterials 는 2단계가 0.005 ms 느리고, LightOrder 는 0.014 ms 빠름). 256개에서는 0.10 대 0.13 ms, 촛불 씬에서는 1.0~1.9 대 3.6~4.9 ms로 2~4배 빠릅니다.</li>
 <li><b>2단계는 목록이 짧아 라이팅도 조금 빨라집니다.</b> 촛불 씬에서 2단계의 (상자, 조명) 쌍은 CPU보다 6~13% 적습니다. 그만큼 DeferredLight 가 8~14% 줄었습니다 (예: 2층 회랑 2.03 → 1.75 ms).</li>
-<li><b>프레임 전체가 빨라지는지는 병목에 달렸습니다.</b> 촛불 씬은 GPU(그림자 패스 15~17 ms)가 병목입니다. CPU 비닝은 그동안 GPU 작업과 겹쳐 돌았기 때문에, GPU로 옮겨도 프레임은 흔들림 범위 안에서 비슷하거나(3개 시점) 약 3 ms 늘었습니다(입구). GPU 1단계는 2단계보다 3~10 ms 느립니다. 조명이 적은 씬에서는 CPU 시간(<code>Engine::Render</code>)이 줄고 GPU Frame 은 0.02~0.1 ms 늘었습니다.</li>
+<li><b>프레임 전체가 빨라지는지는 병목에 달렸습니다.</b> 촛불 씬은 GPU(그림자 패스 15~17 ms)가 병목입니다. CPU 비닝은 같은 프레임에서 GPU 작업과 겹쳐 돌았기 때문에, GPU로 옮겨도 프레임은 3개 시점에서는 흔들림 범위 안에서 비슷했고, 입구에서는 약 3 ms 늘었습니다. GPU 1단계는 CPU 경로보다 3~10 ms 늘었습니다.<br>조명이 적은 씬에서는 CPU 시간(<code>Engine::Render</code>)이 줄고 GPU Frame 은 0.02~0.1 ms 늘었습니다.</li>
 </ul>
 </div>
 </section>
@@ -60,12 +60,12 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <h2>2. 측정 방법</h2>
 <table>
 <tr><th>항목</th><th>값</th></tr>
-<tr><td>빌드·GPU</td><td>Release x64, NVIDIA GeForce RTX 3070 Ti, D3D11 (8장만 D3D12도). VSync 끔</td></tr>
-<tr><td>실행</td><td>에디터 자동 검증: <code>SherlockEditor.exe --project=… --scene=… --exit-after=160 --avg-frames=100 --light-icons=selected</code> + 경로 인자. 촛불 씬은 로드가 무거워 <code>--exit-after=120 --avg-frames=60</code> 와 <code>--cam-look=눈;목표</code></td></tr>
+<tr><td>빌드·GPU</td><td>Release x64, NVIDIA GeForce RTX 3070 Ti, D3D11 (8장은 D3D12에서도 잼). VSync 끔</td></tr>
+<tr><td>실행</td><td>에디터 자동 검증: <code>SherlockEditor.exe --project=… --scene=… --exit-after=160 --avg-frames=100 --light-icons=selected</code> + 경로 인자.<br>촛불 씬은 로드가 무거워 <code>--exit-after=120 --avg-frames=60</code> 와 <code>--cam-look=눈;목표</code> 를 썼습니다.</td></tr>
 <tr><td>화면 크기</td><td>1280×720 에디터 창의 씬 뷰 <b>767×222</b>. 픽셀 수에 비례하는 비용(라이팅, 그림자)은 전체 화면보다 훨씬 작습니다. 비닝 비용은 화면 크기와 거의 무관합니다 (상자 수가 고정)</td></tr>
-<tr><td>값</td><td><code>--avg-frames</code> 가 남기는 "구간 평균 ms" (Profiler 구간의 N 프레임 평균). 경로마다 3번 실행한 <b>중앙값</b>이고, 세 값의 폭이 중앙값의 15%보다 크면 아래에 최소–최대를 작게 적었습니다. 쌍 수는 종료 로그의 "렌더 통계"입니다 (실행마다 같았음)</td></tr>
-<tr><td>열 이름</td><td>CPU 비닝 = <code>cpu:BuildClusters</code> (GPU 경로에서는 입력 업로드). GPU 비닝 = <code>gpu:ClusterBin</code>(메인 뷰 디스패치 전체), Tile·Count·Fill = <code>gpu:BinTile</code>·<code>BinCount</code>·<code>BinFill</code>. View·Scan 은 모든 씬에서 0.005~0.03 ms 라 표에서 뺐습니다</td></tr>
-<tr><td>촛불 씬 시점 (<code>--cam-look</code>)</td><td>입구 <code>16,3,0;-10,6,0</code> · 반대쪽 끝 <code>-14,3,0;16,5,0</code> · 중앙에서 위 <code>2,2,0;2,15,0.5</code> · 2층 회랑 <code>2,8,4;-10,3,-3</code></td></tr>
+<tr><td>값</td><td><code>--avg-frames</code> 가 남기는 "구간 평균 ms" (Profiler 구간의 N 프레임 평균).<br>경로마다 3번 실행한 <b>중앙값</b>이고, 세 값의 폭이 중앙값의 15%보다 크면 중앙값 아래에 최소–최대를 작게 적었습니다.<br>쌍 수는 종료 로그의 "렌더 통계"입니다 (실행마다 같았음).</td></tr>
+<tr><td>열 이름</td><td>CPU 비닝 = <code>cpu:BuildClusters</code> (GPU 경로에서는 입력 업로드)<br>GPU 비닝 = <code>gpu:ClusterBin</code> (메인 뷰 디스패치 전체)<br>Tile·Count·Fill = <code>gpu:BinTile</code>·<code>BinCount</code>·<code>BinFill</code><br>View·Scan 은 모든 씬에서 0.005~0.03 ms 라 표에서 뺐습니다.</td></tr>
+<tr><td>촛불 씬 시점 (<code>--cam-look</code>)</td><td>입구 <code>16,3,0;-10,6,0</code><br>반대쪽 끝 <code>-14,3,0;16,5,0</code><br>중앙에서 위 <code>2,2,0;2,15,0.5</code><br>2층 회랑 <code>2,8,4;-10,3,-3</code></td></tr>
 </table>
 </section>
 
@@ -80,7 +80,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <tr><td>GPU 1단계</td><td class="n">5,634</td><td class="n">—</td><td class="n">3</td><td class="n">0.002</td><td class="n">0.047</td><td class="n">—</td><td class="n">0.007</td><td class="n">0.005<span class="rng">0.005–0.026</span></td><td class="n">0.116</td></tr>
 <tr><td>GPU 2단계</td><td class="n">5,634</td><td class="n">432</td><td class="n">3</td><td class="n">0.002</td><td class="n">0.033</td><td class="n">0.005</td><td class="n">0.006</td><td class="n">0.005</td><td class="n">0.115</td></tr>
 </table>
-<p>조명이 몇 개뿐이면 모든 경로가 0.2 ms 아래입니다. GPU 경로는 디스패치 다섯 번과 배리어의 고정 비용(약 0.03 ms)이 대부분이라, 1단계와 2단계의 차이도 거의 없습니다. 쌍 수는 DeferredMaterials 에서 2단계가 7% 적고(타일 평면이 더 거름), LightOrder 는 세 경로가 같습니다.</p>
+<p>조명이 몇 개뿐이면 모든 경로가 0.2 ms 미만입니다. GPU 경로는 디스패치 다섯 번과 배리어의 고정 비용(약 0.03 ms)이 대부분이라, 1단계와 2단계의 차이도 거의 없습니다. 쌍 수는 DeferredMaterials 에서 2단계가 7% 적으며(타일 평면이 더 거름), LightOrder 에서는 세 경로의 쌍 수가 같습니다.</p>
 </section>
 
 <section id="mid">
@@ -94,12 +94,12 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <tr><td>GPU 1단계</td><td class="n">77,258</td><td class="n">—</td><td class="n">85</td><td class="n">0.003</td><td class="n">0.127<span class="rng">0.107–0.137</span></td><td class="n">—</td><td class="n">0.038</td><td class="n">0.058</td><td class="n">0.207</td></tr>
 <tr><td>GPU 2단계</td><td class="n">75,141</td><td class="n">16,487</td><td class="n">83</td><td class="n">0.004</td><td class="n">0.098<span class="rng">0.082–0.110</span></td><td class="n">0.010</td><td class="n">0.027</td><td class="n">0.030</td><td class="n">0.203</td></tr>
 </table>
-<p>조명 256개에서 CPU 비닝은 1.2 ms이고, GPU는 0.1 ms 안팎입니다. 여기서부터 2단계가 1단계보다 빨라집니다 (Count·Fill 이 0.096 → 0.057 ms, 타일 단계 0.010 ms 추가). DeferredLight 열의 큰 차이(CPU 1.0 ms 대 GPU 0.2 ms)는 비닝 결과의 차이가 아닙니다. D3D11에서만 나타나는 현상이고, <a href="#lightgap">8장</a>에서 따로 다룹니다.</p>
+<p>조명 256개에서 CPU 비닝은 1.2 ms이고, GPU는 0.1 ms 안팎입니다. 여기서부터 2단계가 1단계보다 빨라집니다 (Count·Fill 합이 0.096 → 0.057 ms, 타일 단계 0.010 ms 추가).</p><p>DeferredLight 열의 큰 차이(CPU 1.0 ms 대 GPU 0.2 ms)는 비닝 결과의 차이가 아닙니다. D3D11에서만 나타나는 현상이고, <a href="#lightgap">8장</a>에서 따로 다룹니다.</p>
 </section>
 
 <section id="candles">
 <h2>5. 조명 많은 씬 — Intel Sponza 촛불 1만 개</h2>
-<p><code>IntelSponzaCandles.json</code>: 촛불 점광원 약 1만 개(range 2 m)와 방향광. 시점마다 보이는 지역광 수와 겹침 양상이 크게 다릅니다. (2026/11/21: 측정 뒤 이 씬 파일은 저장소에서 지웠습니다. Intel Sponza 모델은 원래 저장소 밖에 있습니다. 아래 수치는 지우기 전 측정값입니다.)</p>
+<p><code>IntelSponzaCandles.json</code>: 촛불 점광원 약 1만 개(range 2 m)와 방향광. 시점마다 보이는 지역광 수와 겹침 양상이 크게 다릅니다.</p><p>2026/11/21: 측정 뒤 이 씬 파일은 저장소에서 지웠습니다. Intel Sponza 모델은 원래 저장소 밖에 있습니다. 아래 수치는 지우기 전 측정값입니다.</p>
 <table>
 <tr><th>씬</th><th>경로</th><th>쌍 수</th><th>타일 쌍</th><th>상자 최대</th><th>CPU 비닝 ms</th><th>GPU 비닝 ms</th><th>Tile</th><th>Count</th><th>Fill</th><th>DeferredLight ms</th></tr>
 <tr><td rowspan="3">입구<br><span class="sub">보이는 9,526</span></td><td>CPU</td><td class="n">175,709</td><td class="n">—</td><td class="n">2,889</td><td class="n">2.936</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">2.136</td></tr>
@@ -117,7 +117,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 </table>
 <ul>
 <li><b>CPU 비닝은 시점에 따라 2.9~17.5 ms</b>입니다. 조명이 화면 가까이 몰려 상자 범위가 넓은 시점(중앙에서 위, 2층 회랑)이 가장 비쌉니다.</li>
-<li><b>GPU 1단계는 시점과 거의 무관하게 3.6~4.9 ms</b>입니다. 상자마다 조명 1만 개를 모두 검사하기 때문입니다 (검사 3,456 × 1만 = 3,456만 번을 Count와 Fill에서 두 번).</li>
+<li><b>GPU 1단계는 시점과 거의 무관하게 3.6~4.9 ms</b>입니다. 상자마다 조명 1만 개를 모두 검사하기 때문입니다 (상자 3,456 개 × 조명 1만 개 = 3,456만 번의 검사를 Count와 Fill에서 한 번씩, 두 번 합니다).</li>
 <li><b>GPU 2단계는 1.0~1.9 ms</b>입니다. 타일 후보가 많은 시점일수록 비쌉니다 (타일당 최대 후보: 입구·반대쪽 끝 4,268 개, 중앙에서 위 1,763 개, 2층 회랑 2,094 개).</li>
 <li>모든 시점에서 넘침은 0입니다 (상한 1,048,576).</li>
 </ul>
@@ -125,14 +125,14 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 
 <section id="steps">
 <h2>6. 단계별 비용 — 타일 단계를 바꾼 전후</h2>
-<p>2단계 비닝을 처음 넣었을 때는 스레드 하나가 타일 하나를 맡아 조명 목록을 만들었습니다. 같은 촛불 씬 2층 회랑 시점에서 잰 단계별 시간입니다. 60 프레임 평균, 한 번 실행한 값이고 위 표와는 다른 실행입니다.</p>
+<p>2단계 비닝을 처음 넣었을 때는 스레드 하나가 타일 하나를 맡아 조명 목록을 만들었습니다. 아래 표는 같은 촛불 씬 2층 회랑 시점에서 세 구현의 단계별 시간을 잰 값입니다. 60 프레임 평균, 한 번 실행한 값이고 5장 표와는 다른 실행입니다.</p>
 <table>
-<tr><th>구현</th><th>BinTile</th><th>BinCount</th><th>BinFill</th><th>ClusterBin 전체</th></tr>
+<tr><th>구현</th><th>BinTile</th><th>BinCount</th><th>BinFill</th><th>ClusterBin 전체 ms</th></tr>
 <tr><td>GPU 1단계</td><td class="n">—</td><td class="n">1.439</td><td class="n">2.127</td><td class="n">3.628</td></tr>
 <tr><td>GPU 2단계, 타일 목록 (스레드 144 개)</td><td class="n">1.633</td><td class="n">0.508</td><td class="n">0.682</td><td class="n">2.853</td></tr>
 <tr><td>GPU 2단계, 타일 비트마스크 (스레드 144 × ⌈N/32⌉)</td><td class="n">0.068</td><td class="n">0.450</td><td class="n">0.551</td><td class="n">1.109</td></tr>
 </table>
-<p>타일 단계를 비트마스크로 바꾸자 이 단계가 24배 빨라졌고, 쌍 수와 타일 쌍 수는 그대로였습니다. 지금 2단계의 비용은 대부분 Count와 Fill입니다. 상자마다 스레드 하나가 자기 타일 후보를 차례로 도는 구조이므로, 타일 후보 수(촛불 씬 타일당 최대 1,763~4,268 개)에 비례합니다. 더 줄이려면 이 두 단계를 병렬로 바꿔야 합니다 (구현 기록 11장).</p>
+<p>타일 단계를 비트마스크로 바꾸자 이 단계가 24배 빨라졌고, 쌍 수와 타일 쌍 수는 그대로였습니다.</p><p>지금 2단계의 비용은 대부분 Count와 Fill입니다. 이 두 단계는 상자마다 스레드 하나가 자기 타일 후보를 차례로 도는 구조이므로, 타일 후보 수(촛불 씬 타일당 최대 1,763~4,268 개)에 비례합니다. 더 줄이려면 이 두 단계를 병렬로 바꿔야 합니다 (구현 기록 11장).</p>
 </section>
 
 <section id="frame">
@@ -153,7 +153,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <tr><td>GPU 1단계</td><td class="n">31.828<span class="rng">23.363–32.840</span></td><td class="n">30.892<span class="rng">22.610–31.636</span></td><td class="n">33.792<span class="rng">24.002–36.931</span></td><td class="n">20.375<span class="rng">14.330–23.257</span></td></tr>
 <tr><td>GPU 2단계</td><td class="n">22.829<span class="rng">20.409–28.324</span></td><td class="n">21.952<span class="rng">19.654–27.286</span></td><td class="n">23.545<span class="rng">21.055–28.886</span></td><td class="n">16.045<span class="rng">14.117–19.563</span></td></tr>
 </table>
-<p>그림자 패스가 15~17 ms이고 GPU Frame 이 23~29 ms라, 이 씬은 GPU가 병목입니다. CPU 경로에서도 CPU는 <code>Present</code> 에서 7~20 ms를 GPU를 기다리며 보냅니다. 그래서 CPU 비닝 3~17 ms는 GPU 작업과 겹쳐 프레임에 거의 드러나지 않았습니다. GPU 비닝은 그 시간을 없애는 대신 GPU에 1~2 ms를 더하고, DeferredLight 를 0.2~0.4 ms 줄입니다. 결과적으로 2단계의 프레임은 CPU 경로와 흔들림 범위 안에서 비슷하거나(반대쪽 끝, 중앙에서 위, 2층 회랑) 약 3 ms 늘었습니다(입구). GPU 1단계는 비닝 비용이 커서 3~10 ms 늘었습니다. 이 씬의 프레임 값은 같은 설정이라도 실행마다 수 ms씩 흔들립니다 (최소–최대 참고).</p>
+<p>그림자 패스가 15~17 ms이고 GPU Frame 이 23~29 ms라, 이 씬은 GPU가 병목입니다. CPU 경로에서도 CPU는 <code>Present</code> 에서 7~20 ms 동안 GPU를 기다립니다. 그래서 CPU 비닝 3~17 ms는 GPU 작업과 겹쳐 프레임에 거의 드러나지 않았습니다.</p><p>GPU 비닝은 CPU 비닝 시간을 없애는 대신 GPU에 1~2 ms를 더하고, DeferredLight 를 0.2~0.4 ms 줄입니다. 결과적으로 2단계의 프레임은 CPU 경로와 흔들림 범위 안에서 비슷하거나(반대쪽 끝, 중앙에서 위, 2층 회랑) 약 3 ms 늘었습니다(입구). GPU 1단계는 비닝 비용이 커서 CPU 경로보다 3~10 ms 늘었습니다. 이 씬의 프레임 값은 같은 설정이라도 실행마다 수 ms씩 흔들립니다 (최소–최대 참고).</p>
 <h3>조명 적은 씬과 중간 씬</h3>
 <table>
 <tr><th>씬</th><th>경로</th><th>CPU Engine::Render ms</th><th>그중 Present 대기</th><th>GPU Frame ms</th><th>그중 ShadowPass</th></tr>
@@ -197,7 +197,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <ul>
 <li>D3D12에서는 <b>세 경로의 DeferredLight 가 같습니다</b> (256개 1.11~1.13 ms, 64개 0.32 ms). 그리고 이 값은 D3D11 CPU 경로와 비슷합니다. 그러니 "D3D11 CPU 경로가 느리다"기보다 <b>"D3D11 GPU 경로만 유난히 빠르게 측정된다"</b>에 가깝습니다.</li>
 <li>D3D12에서는 GPU 비닝이 GPU Frame 을 0.04~0.2 ms 늘리고 CPU <code>Engine::Render</code> 를 0.34~0.40 ms 줄입니다. 조명이 적은 D3D11 씬과 같은 경향입니다.</li>
-<li>원인은 <b>찾지 못했습니다.</b> 경로마다 t30·t31 버퍼의 메모리 종류가 다르기는 합니다 (CPU 경로는 Dynamic, GPU 경로는 Default). 그러나 D3D12 GPU 경로도 Default 버퍼인데 빠르지 않으므로, 이것만으로는 설명되지 않습니다. 화면은 0 px로 같으므로, 라이팅이 덜 계산된 것은 아닙니다. D3D11 타임스탬프의 구간 배정 문제일 가능성도 배제하지 못했습니다. 그래서 이 문서의 결론에는 이 차이를 GPU 비닝의 이득으로 넣지 않았습니다.</li>
+<li>원인은 <b>찾지 못했습니다.</b> 경로마다 t30·t31 버퍼의 메모리 종류가 다르기는 합니다 (CPU 경로는 Dynamic, GPU 경로는 Default). 그러나 D3D12 GPU 경로도 Default 버퍼인데 빠르지 않으므로, 이것만으로는 설명되지 않습니다.<br>두 경로의 화면 차이가 0 px이므로, 라이팅이 덜 계산된 것은 아닙니다. D3D11 타임스탬프의 구간 배정 문제일 가능성도 배제하지 못했습니다.<br>그래서 이 문서의 결론에는 이 차이를 GPU 비닝의 이득으로 넣지 않았습니다.</li>
 </ul>
 </section>
 

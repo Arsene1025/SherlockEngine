@@ -32,7 +32,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <header>
   <h1>구조 검토 수정 기록</h1>
   <p>2026-11-10 · <a href="structure-review-plan.html">structure-review-plan.html</a>(구조 점검과 수정 제안)의 A1~A4, B1~B5, C1~C4 를 구현한 내용을 항목 번호별로 정리한 기록입니다. 항목마다 계획의 진단, 수정 전·후 코드(핵심 부분만 발췌), 달라진 점과 남은 한계를 적었습니다. 계획 문서는 고치지 않았습니다.</p>
-  <p class="foot">기준: 커밋 64c02b9(수정 전, <code>git show HEAD:…</code>) ↔ 작업 트리(수정 후, 2026-11-10, 아직 커밋하지 않음). 경로는 <code>SherlockEngine/</code> 기준이고 위치는 "파일 + 함수 이름"으로 적었습니다. 코드 조각은 실제 파일에서 옮긴 발췌이며, 주석을 줄이거나 여러 줄을 한 줄로 합치고 생략한 곳은 <code>...</code> 로 표시했습니다 (기본값 생략 포함).</p>
+  <p class="foot">기준: 커밋 64c02b9(수정 전, <code>git show HEAD:…</code>) ↔ 작업 트리(수정 후, 2026-11-10, 아직 커밋하지 않음).<br>경로는 <code>SherlockEngine/</code> 기준이고 위치는 "파일 + 함수 이름"으로 적었습니다.<br>코드 조각은 실제 파일에서 옮긴 발췌이며, 주석을 줄이거나 여러 줄을 한 줄로 합친 부분은 따로 표시하지 않았고 생략한 곳만 <code>...</code> 로 표시했습니다(기본값 생략 포함).</p>
 </header>
 <nav><a href="#summary">1. 요약</a><a href="#a12">2. A1·A2 셋 인덱스·레지스터</a><a href="#a3">3. A3 깊이·포맷</a><a href="#a4">4. A4 조명</a><a href="#b123">5. B1~B3 프레임 경로</a><a href="#b45">6. B4·B5 씬</a><a href="#c12">7. C1·C2 Renderer 분할</a><a href="#c34">8. C3·C4</a><a href="#notes">9. 계획과 다르게 한 것</a><a href="#verify">10. 검증</a><a href="#files">11. 파일 목록</a></nav>
 
@@ -54,7 +54,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <tr><td><a href="#c3">C3</a></td><td>스크립트 DLL 이 ABI 표식 <code>SherlockScriptAbiInfo</code> 를 내보내고, 엔진이 올리기 전에 비교</td><td>크기 비교 대상은 Behaviour·Script·GameObject·Transform 넷뿐</td></tr>
 <tr><td><a href="#c4">C4</a></td><td><code>EditorAutomation</code> 구조체와 구현 파일 분리, <code>RunAutomation</code> 을 <code>at(frame, condition, action)</code> 표로</td><td>함수는 여전히 <code>EditorApp</code> 의 멤버</td></tr>
 </table>
-<p>줄 수: <code>Graphics/Renderer.cpp</code> 2,244 → 1,383, <code>RendererPost.cpp</code> 287 → 345, 새 파일 <code>RendererShadow.cpp</code> 523, <code>RendererTargets.cpp</code> 176, <code>TextureCache.cpp/.h</code> 242 + 57, <code>Frustum.h</code> 52. <code>git diff HEAD --numstat -- SherlockEngine</code> 기준 추적 중인 코드 파일만 1,553줄 추가, 2,284줄 삭제입니다(새 파일 제외).</p>
+<p>줄 수: <code>Graphics/Renderer.cpp</code> 2,244 → 1,383, <code>RendererPost.cpp</code> 287 → 345.<br>새 파일: <code>RendererShadow.cpp</code> 523, <code>RendererTargets.cpp</code> 176, <code>TextureCache.cpp/.h</code> 242 + 57, <code>Frustum.h</code> 52.<br>전체 변경량은 <code>git diff HEAD --numstat -- SherlockEngine</code> 기준 추적 중인 코드 파일만 1,553줄 추가, 2,284줄 삭제입니다(새 파일 제외).</p>
 </section>
 
 <section id="a12">
@@ -102,7 +102,7 @@ static constexpr uint32_t kSetFrame = 0;
 static constexpr uint32_t kSetObject = 1;
 static constexpr uint32_t kSetMaterial = 2;
 static constexpr uint32_t kSetPost = 0;</code></pre>
-<p><b>달라진 것.</b> 레이아웃 종류 수는 제한이 없고, 한 PSO 가 쓰는 셋 수만 <code>kMaxBindingSets</code>(4) 이하면 됩니다. 후처리 셋이 인덱스 0 을 쓰므로 씬 패스는 그 뒤에 프레임 셋을 인덱스 0 에 다시 꽂습니다(<code>Renderer::DrawItems</code> 첫 줄). D3D11 은 루트 시그니처가 없어 <code>setIndex</code> 를 쓰지 않고 레지스터 번호로 바로 바인딩합니다(<code>(void)setIndex;</code>).</p>
+<p><b>달라진 것.</b> 레이아웃 종류 수는 제한이 없고, 한 PSO 가 쓰는 셋 수만 <code>kMaxBindingSets</code>(4) 이하면 됩니다. 같은 프레임 안에서 후처리 셋이 인덱스 0 을 쓴 뒤에도 씬 패스가 <code>Renderer::DrawItems</code> 첫 줄에서 프레임 셋을 인덱스 0 에 다시 꽂습니다. D3D11 은 루트 시그니처가 없어 <code>setIndex</code> 를 쓰지 않고 레지스터 번호로 바로 바인딩합니다(<code>(void)setIndex;</code>).</p>
 <p><b>남은 한계.</b> 셋을 PSO 의 몇 번째 자리에 꽂을지는 호출 코드(<code>kSet*</code> 상수)가 맞춰야 합니다. 어긋나면 D3D12 는 드로우 때 오류 로그를 한 번 남기고 그 셋을 건너뛰지만, D3D11 은 검사하지 않습니다.</p>
 
 <h3 id="a2">A2. 레지스터·슬롯 상한과 겹침 검사</h3>
@@ -122,8 +122,8 @@ constexpr uint8_t kMaxSrvRegister = 32;
 constexpr uint8_t kMaxSamplerRegister = 16;</code></pre>
 <p>겹침 검사는 두 곳에서 패스(PSO) 단위로 합니다.</p>
 <ul>
-  <li><code>D3D12Device::GetOrCreateRootLayout</code>: 한 PSO 의 셋끼리 같은 (레지스터 문자, 번호)를 같은 스테이지에 선언하면 <code>"루트 시그니처 : 셋 %u (%s) 와 셋 %u (%s) 가 같은 레지스터 %c%u 를 같은 스테이지에 선언함."</code> 로그와 함께 <code>nullptr</code>. 텍스처와 구조체 버퍼는 같은 <code>t</code> 공간으로 봅니다(<code>RegisterClassOf</code>).</li>
-  <li>같은 함수가 루트 파라미터 비용(루트 디스크립터 2, 테이블 1 DWORD)을 더해 64 를 넘으면 거절하고, 성공하면 <code>"루트 시그니처 생성: 셋 %u개, 루트 파라미터 %u개, %u / 64 DWORD …"</code> 를 남깁니다.</li>
+  <li><code>D3D12Device::GetOrCreateRootLayout</code>: 한 PSO 의 셋끼리 같은 스테이지에 같은 레지스터(문자·번호)를 선언하면 <code>"루트 시그니처 : 셋 %u (%s) 와 셋 %u (%s) 가 같은 레지스터 %c%u 를 같은 스테이지에 선언함."</code> 로그를 남기고 <code>nullptr</code> 을 반환합니다. 텍스처와 구조체 버퍼는 같은 <code>t</code> 공간으로 봅니다(<code>RegisterClassOf</code>).</li>
+  <li><code>D3D12Device::GetOrCreateRootLayout</code> 은 루트 파라미터 비용(루트 디스크립터 2, 테이블 1 DWORD)을 더해 64 를 넘으면 거절하고, 성공하면 <code>"루트 시그니처 생성: 셋 %u개, 루트 파라미터 %u개, %u / 64 DWORD …"</code> 를 남깁니다.</li>
   <li><code>Renderer::ValidateBindings</code>: <code>kPasses</code> 의 패스마다 그 패스 레이아웃끼리 겹치는지 봅니다 (<a href="#c2">C2</a>).</li>
 </ul>
 <p><b>달라진 것.</b> 서로 다른 PSO 는 같은 번호를 다른 용도로 써도 되는 구조가 됐습니다. 예: G-buffer 를 읽는 라이팅 패스의 t0~t3 과 재질의 t0~t4.</p>
@@ -154,7 +154,7 @@ const TextureDesc depth{
     .debugName = depthName.c_str(),
 };
 view.depth = m_device-&gt;CreateTexture(depth);</code></pre>
-<p>게임 모드는 <code>Renderer::EnsureGameTarget</code> 이 출력 크기(<code>SetOutputSize</code>)에 맞춰 색 없는 뷰 타깃(<code>withColor = false</code>, 이름 <code>"Game"</code>)을 만듭니다. <code>Device.h</code> 에서 <code>GetDepthBuffer</code> 가 빠졌고, 두 백엔드의 <code>CreateDepthTexture</code>, <code>m_depthBuffer</code>, <code>Resize</code> 안의 깊이 재생성도 지웠습니다. D3D12 <code>CreateTexture</code> 의 초기 상태 주석은 "깊이 전용(SRV 없음)이면 DEPTH_WRITE, 그 외(그림자 맵·씬 깊이 포함)는 COMMON" 으로 바뀌었고, 씬 패스가 첫 배리어로 <code>DepthWrite</code> 전이를 겁니다(<code>RenderScenePass</code>).</p>
+<p>게임 모드는 <code>Renderer::EnsureGameTarget</code> 이 출력 크기(<code>SetOutputSize</code>)에 맞춰 색 없는 뷰 타깃(<code>withColor = false</code>, 이름 <code>"Game"</code>)을 만듭니다.</p><p><code>Device.h</code> 에서 <code>GetDepthBuffer</code> 가 빠졌고, 두 백엔드의 <code>CreateDepthTexture</code>, <code>m_depthBuffer</code>, <code>Resize</code> 안의 깊이 재생성도 지웠습니다.</p><p>D3D12 <code>CreateTexture</code> 의 초기 상태 주석은 "깊이 전용(SRV 없음)이면 DEPTH_WRITE, 그 외(그림자 맵·씬 깊이 포함)는 COMMON" 으로 바뀌었고, 씬 패스는 <code>RenderScenePass</code> 의 첫 배리어로 <code>DepthWrite</code> 전이를 겁니다.</p>
 <p>포맷 (<code>RHI/PipelineTypes.h</code>, 두 백엔드의 <code>Convert</code> 표에 한 줄씩):</p>
 <pre><code>// 아래는 G-buffer·SSAO·속도 버퍼용. 새 값은 끝에 붙임 (기존 값의 번호가 PSO 캐시 키에 들어감).
 R8_UNORM,              // 1채널 8비트 (AO, 마스크)
@@ -168,7 +168,7 @@ R11G11B10_FLOAT,       // 알파 없는 HDR 색 (FP16 의 절반 크기)</code><
 
 <section id="a4">
 <h2>4. A4 — 조명: 씬의 Light 와 GPU 배치 분리, 구조체 버퍼</h2>
-<p><b>왜.</b> 계획의 진단: <code>Scene::m_lights</code> 가 cbuffer 레이아웃 그대로인 <code>LightData</code> 의 벡터라 <code>shadowIndex</code>·패딩까지 씬 데이터에 들어 있었고, <code>MAX_LIGHTS = 8</code> 이 cbuffer 크기(656B)에 박혀 씬을 읽을 때도 8개에서 잘랐습니다. SRV 바인딩은 텍스처만 받아 조명 리스트를 구조체 버퍼로 넘길 길이 없었습니다.</p>
+<p><b>왜.</b> 계획의 진단: <code>Scene::m_lights</code> 가 cbuffer 레이아웃 그대로인 <code>LightData</code> 의 벡터라 <code>shadowIndex</code>·패딩까지 씬 데이터에 들어 있었습니다. 또 <code>MAX_LIGHTS = 8</code> 이 cbuffer 크기(656B)에 박혀 있어 씬을 읽을 때도 조명을 8개에서 잘랐고, SRV 바인딩은 텍스처만 받아 조명 리스트를 구조체 버퍼로 넘길 길이 없었습니다.</p>
 <h3>씬 쪽 (<code>Scene/Light.h</code>)</h3>
 <pre><code>// 전
 constexpr uint32_t MAX_LIGHTS = 8;
@@ -228,10 +228,10 @@ StructuredBuffer&lt;LightData&gt; lights : register(t15);
 const uint activeLightCount = lightCount;</code></pre>
 <h3>Renderer 의 흐름</h3>
 <ul>
-  <li><code>Renderer::BuildGpuLights</code>: 씬의 <code>Light</code> → <code>m_gpuLights</code>. 방향을 정규화(0벡터면 아래)하고 <code>shadowIndex = -1</code> 로 둡니다. 예전에 <code>Render</code> 안에 있던 복사·정규화 코드입니다.</li>
+  <li><code>Renderer::BuildGpuLights</code>: 씬의 <code>Light</code> 를 <code>m_gpuLights</code> 로 옮기며 방향을 정규화(0벡터면 아래)하고 <code>shadowIndex = -1</code> 로 둡니다. 예전에 <code>Render</code> 안에 있던 복사·정규화 코드입니다.</li>
   <li><code>BuildShadowViews(camera, m_gpuLights)</code> 가 <code>shadowIndex</code> 를 채운 뒤 <code>UploadLights</code> 가 올립니다.</li>
-  <li><code>Renderer::UploadLights</code>: 구조체 버퍼 <code>SB_Lights</code>(Dynamic, <code>BufferBind_ShaderResource</code>, stride 80). 처음 64개(<code>kInitialLightCapacity</code>, 5,120바이트), 모자라면 두 배씩 늘려 다시 만들고 <code>m_boundEnvironment</code> 를 비워 프레임 셋을 다시 만들게 합니다. 조명이 0개여도 한 칸은 올립니다(D3D12 Dynamic 버퍼의 갱신 검사).</li>
-  <li>프레임 레이아웃 끝에 <code>frameLayout.Add(BindingType::BufferResource, ShaderStageMask_Pixel, kSRVSlotLights)</code>.</li>
+  <li><code>Renderer::UploadLights</code>: 구조체 버퍼 <code>SB_Lights</code>(Dynamic, <code>BufferBind_ShaderResource</code>, stride 80)를 씁니다. 초기 용량은 64개(<code>kInitialLightCapacity</code>, 5,120바이트)이고, 모자라면 두 배씩 늘려 다시 만든 뒤 <code>m_boundEnvironment</code> 를 비워 프레임 셋을 재생성하게 합니다. D3D12 Dynamic 버퍼의 갱신 검사 때문에 조명이 0개여도 한 칸은 올립니다.</li>
+  <li>프레임 레이아웃 끝에 <code>frameLayout.Add(BindingType::BufferResource, ShaderStageMask_Pixel, kSRVSlotLights)</code> 를 추가했습니다.</li>
 </ul>
 <h3>RHI: <code>BindingType::BufferResource</code></h3>
 <table>
@@ -247,7 +247,7 @@ const uint activeLightCount = lightCount;</code></pre>
 <ul>
   <li><code>Scene/SceneSerializer.cpp</code>: <code>LoadFromString</code>, <code>RestoreEditState</code> 의 <code>if (scene.GetLights().size() &lt; MAX_LIGHTS)</code> 잘라내기 제거. <code>type</code> 은 정수로 저장하고, 읽을 때 Spot(2)보다 큰 값은 방향광으로 둡니다. <code>castShadows</code> 는 bool 그대로.</li>
   <li><code>Editor/DebugUI.cpp</code>: <code>"Lights (%zu / %u)"</code> → <code>"Lights (%zu)"</code>, "Add point light" 버튼의 <code>if (lights.size() &lt; MAX_LIGHTS)</code> 제거. 같은 줄의 지역광 타일 수는 하드코딩 "12" 대신 <code>Renderer::kShadowLocalTileCount</code>(16)를 찍습니다.</li>
-  <li><code>Editor/Editor.cpp</code>, <code>Editor/EditorApp.cpp</code>: <code>LightData</code> → <code>Light</code>, <code>static_cast&lt;uint32_t&gt;(LightType::…)</code> 비교를 enum 비교로.</li>
+  <li><code>Editor/Editor.cpp</code>, <code>Editor/EditorApp.cpp</code>: <code>LightData</code> 를 <code>Light</code> 로 바꾸고, <code>static_cast&lt;uint32_t&gt;(LightType::…)</code> 비교를 enum 비교로 고쳤습니다.</li>
 </ul>
 <p><b>달라진 것.</b> 씬 데이터에 GPU 배치(패딩, 그림자 뷰 번호)가 없고, 조명 수 상한이 없습니다. 씬의 <code>Light</code> 필드를 바꿔도 HLSL 패킹과 무관합니다. b2 는 656 → 16바이트.</p>
 <p><b>남은 한계.</b> 조명은 계획이 말한 GameObject·컴포넌트가 아니라 여전히 씬의 벡터라 계층·스크립트·안정 ID 가 없고, 에디터의 별도 선택(<code>m_selectedLight</code>)·기즈모·아이콘 코드도 그대로입니다 (<a href="#notes">9장</a>). 셰이더는 여전히 모든 조명을 픽셀마다 돌므로, 조명이 많아지면 라이트 컬링이 필요합니다. 64개를 넘는 씬에서의 버퍼 확장은 실행해 보지 않았습니다.</p>
@@ -257,7 +257,7 @@ const uint activeLightCount = lightCount;</code></pre>
 <h2>5. B1 ~ B3 — 프레임 경로의 반복 계산</h2>
 
 <h3 id="b1">B1. 오브젝트 데이터를 프레임에 한 번, 절두체 컬링</h3>
-<p><b>왜.</b> 계획의 진단: <code>BuildDrawList</code> 에 프러스텀 컬링이 없고, 그림자 패스는 지역광만 구 컬링을 했으며(캐스케이드는 <code>cullSphere.w = 0</code>), <code>UploadObjectConstants</code> 가 드로우마다 <code>GameObject::GetWorldMatrix()</code> 와 역행렬을 다시 구했습니다. 한 드로우 항목이 프레임당 <code>BuildDrawList</code> 1 + 경계 구 1 + 그림자 뷰 수 + 메인 1 + 미리보기 1 번 월드 행렬을 계산했습니다.</p>
+<p><b>왜.</b> 계획의 진단: <code>BuildDrawList</code> 에 절두체 컬링이 없고, 그림자 패스는 지역광만 구 컬링을 했으며(캐스케이드는 <code>cullSphere.w = 0</code>), <code>UploadObjectConstants</code> 가 드로우마다 <code>GameObject::GetWorldMatrix()</code> 와 역행렬을 다시 구했습니다. 한 드로우 항목이 프레임당 <code>BuildDrawList</code> 1 + 경계 구 1 + 그림자 뷰 수 + 메인 1 + 미리보기 1 번 월드 행렬을 계산했습니다.</p>
 <p>수정 전 (<code>Renderer::UploadObjectConstants</code>, 드로우마다 호출):</p>
 <pre><code>void Renderer::UploadObjectConstants(const GameObject&amp; object)
 {
@@ -291,7 +291,7 @@ void Renderer::UploadObjectConstants(uint32_t object)
     perObject.worldInvTranspose = data.worldInvTranspose;
     m_device-&gt;UpdateBuffer(m_perObjectCB, &amp;perObject, sizeof(perObject));
 }</code></pre>
-<p>컬링은 새 파일 <code>Graphics/Frustum.h</code> 의 <code>Frustum::FromViewProj</code>(행벡터 관례에서 열로 평면 여섯 개를 뽑는 Gribb–Hartmann)와 <code>Intersects(sphere)</code> 로 합니다.</p>
+<p>컬링은 새 파일 <code>Graphics/Frustum.h</code> 의 <code>Frustum::FromViewProj</code> 와 <code>Intersects(sphere)</code> 로 합니다(<code>FromViewProj</code> 는 행벡터 관례에서 열로 평면 여섯 개를 뽑는 Gribb–Hartmann 방식).</p>
 <pre><code>// Renderer::DrawItems (메인·미리보기): 그 카메라의 절두체
 const Frustum frustum = Frustum::FromViewProj(camera.GetViewMatrix() * camera.GetProjectionMatrix());
 for (const DrawItem&amp; item : m_drawList)
@@ -304,8 +304,8 @@ const bool perspective = view.params.z == 1.0f;
 const Frustum frustum = Frustum::FromViewProj(XMLoadFloat4x4(&amp;view.viewProj), !perspective);   // 직교 뷰는 near 평면을 뺌
 ...
 if (!frustum.Intersects(sphere)) { ++m_stats.shadowCulled; continue; }</code></pre>
-<p><b>달라진 것.</b> 월드 행렬은 오브젝트당 프레임에 한 번입니다. 메인·미리보기 패스는 카메라 절두체 밖의 드로우를, 그림자 패스는 지역광 범위 구 밖과 뷰 절두체 밖(캐스케이드 포함)의 드로우를 건너뜁니다. 직교 그림자 뷰는 near 평면을 빼서 광원 쪽으로 물러난 캐스터를 남깁니다. 통계에 <code>Stats::culled</code> 가 생겼고 <code>shadowCulled</code> 는 절두체 컬링도 셉니다. 예전 <code>m_itemSpheres</code> 와 <code>DrawItem::mirrored</code>·<code>DrawItem::object</code>(포인터)는 <code>m_objects</code> 인덱스로 바뀌었습니다.</p>
-<p><b>남은 한계.</b> <code>GetWorldMatrix</code> 는 여전히 부모를 재귀로 올라가며 캐시 없이 계산합니다(호출 횟수만 줄였음). 계획의 "뷰별 가시성 리스트"는 만들지 않고 드로우 루프 안에서 검사합니다. 구-평면 검사라 모서리 근처의 밖에 있는 구를 남길 수 있습니다(보수적). 컬링으로 줄어든 드로우 수는 재지 않았습니다.</p>
+<p><b>달라진 것.</b> 월드 행렬은 오브젝트당 프레임에 한 번입니다.<br>메인·미리보기 패스는 카메라 절두체 밖의 드로우를, 그림자 패스는 지역광 범위 구 밖과 뷰 절두체 밖(캐스케이드 포함)의 드로우를 건너뜁니다. 직교 그림자 뷰는 near 평면을 빼서 광원 쪽으로 물러난 캐스터를 남깁니다.<br>통계에 <code>Stats::culled</code> 가 생겼고 <code>shadowCulled</code> 는 절두체 컬링도 셉니다.<br>예전 <code>m_itemSpheres</code> 와 <code>DrawItem::object</code>(포인터)는 <code>m_objects</code> 와 그 인덱스로 바뀌었고, <code>DrawItem::mirrored</code> 는 없어졌습니다. 미러 여부는 <code>BuildDrawList</code> 가 고르는 메인·그림자 PSO(<code>DrawItem::pipeline</code>·<code>shadowPipeline</code>)에 반영됩니다.</p>
+<p><b>남은 한계.</b> <code>GetWorldMatrix</code> 는 여전히 부모를 재귀로 올라가며 캐시 없이 계산합니다(호출 횟수만 줄였음). 계획의 "뷰별 가시성 리스트"는 만들지 않고 드로우 루프 안에서 검사합니다. 구-평면 검사라 모서리 근처에서 절두체 밖에 있는 구를 남길 수 있습니다(보수적). 컬링으로 줄어든 드로우 수는 재지 않았습니다.</p>
 
 <h3 id="b2">B2. 드로우 루프 밖에서 GPU 리소스 생성, 업로드 묶음</h3>
 <p><b>왜.</b> 계획의 진단: <code>DrawItems</code> 안에서 <code>GetOrCreateGpuMesh</code> / <code>GetOrCreateGpuMaterial</code> → <code>GetOrLoadTexture</code> 가 처음 만난 리소스를 그 자리에서 만들었고, D3D12 는 리소스 하나마다 <code>ExecuteUploadSync</code> → <code>WaitForGpu</code> 였습니다.</p>
@@ -349,7 +349,7 @@ bool D3D12Device::RecordUpload(const std::function&lt;void(ID3D12GraphicsCommand
     if (m_uploadBatchDepth == 0) FlushUploads();
     return true;
 }</code></pre>
-<p><code>FlushUploads</code> 는 Close → Execute → <code>WaitForGpu</code> → 업로드 힙 버퍼(<code>m_uploadKeepAlive</code>) 해제입니다. <code>Begin/EndResourceUploads</code> 는 중첩 깊이를 세고 가장 바깥 End 에서 제출합니다. End 를 빠뜨린 채 프레임이 끝나면 <code>EndFrame</code> 이 오류 로그(<code>ErrorOnce</code>)를 남기고 남은 업로드를 제출하고, <code>Resize</code>·<code>ReleaseDevice</code> 도 먼저 <code>FlushUploads</code> 를 부릅니다. D3D11 은 두 함수가 빈 구현입니다(생성 시 드라이버가 복사).</p>
+<p><code>FlushUploads</code> 는 Close → Execute → <code>WaitForGpu</code> → 업로드 힙 버퍼(<code>m_uploadKeepAlive</code>) 해제입니다. <code>Begin/EndResourceUploads</code> 는 중첩 깊이를 세고 가장 바깥 End 에서 제출합니다. End 를 빠뜨린 채 프레임이 끝나면 <code>EndFrame</code> 이 오류 로그(<code>ErrorOnce</code>)를 남기고 남은 업로드를 제출합니다. <code>Resize</code>·<code>ReleaseDevice</code> 도 먼저 <code>FlushUploads</code> 를 부릅니다. D3D11 에서는 <code>Begin/EndResourceUploads</code> 가 빈 구현입니다(생성 시 드라이버가 복사).</p>
 <p><b>달라진 것.</b> 드로우 루프 안에서는 아무것도 만들지 않습니다. D3D12 에서 한 프레임에 새로 만든 메시·텍스처의 초기 복사는 한 커맨드 리스트로 제출되고 GPU 대기도 한 번입니다.</p>
 <p><b>남은 한계.</b> 계획의 "씬 로드 직후 미리 만드는 단계"는 따로 두지 않고 첫 <code>Render</code> 의 묶음이 그 역할을 합니다. 파일 읽기·디코딩·밉 생성은 그 프레임의 CPU 에서 동기로 하므로 첫 프레임의 멈춤 자체는 남습니다. 묶음 밖에서 만드는 리소스(초기화의 내장 텍스처 등)는 예전처럼 하나씩 제출·대기합니다. 대기 횟수 감소를 시간으로 재지는 않았습니다.</p>
 
@@ -363,7 +363,7 @@ const TextureHandle occlusion = GetOrLoadTexture(...);
 const TextureHandle emissive = GetOrLoadTexture(...);
 ...
 if (!gpuMaterial-&gt;set.IsValid() || gpuMaterial-&gt;boundAlbedo != albedo || ...) { /* 셋 재생성 */ }</code></pre>
-<p>수정 후: <code>GpuMaterial</code> 이 셋을 만들 때 본 입력의 사본(텍스처 이름 다섯, <code>albedoSrgb</code>, 샘플러, <code>TextureCache::GetGeneration()</code>)을 갖고, 같으면 위 조회를 통째로 건너뜁니다.</p>
+<p>수정 후: <code>GpuMaterial</code> 이 셋을 만들 당시의 입력 사본(텍스처 이름 다섯, <code>albedoSrgb</code>, 샘플러, <code>TextureCache::GetGeneration()</code>)을 갖고, 현재 입력과 같으면 위 조회를 통째로 건너뜁니다.</p>
 <pre><code>const bool unchanged = gpuMaterial-&gt;set.IsValid()
     &amp;&amp; gpuMaterial-&gt;textureGeneration == m_textures.GetGeneration()
     &amp;&amp; gpuMaterial-&gt;sampler == sampler
@@ -381,7 +381,7 @@ auto found = m_mainPipelines.find(key);
 if (found != m_mainPipelines.end()) return found-&gt;second;
 ... // 처음 한 번만 Desc 를 채워 CreatePipeline
 if (handle.IsValid()) m_mainPipelines.emplace(key, handle);   // 실패는 기억하지 않음</code></pre>
-<p>그림자 PSO 는 (정점 포맷, mirrored, doubleSided) 키의 <code>m_shadowPipelines</code>, 스카이·톤(<code>[srgbOutput]</code>)·후처리(<code>[additive]</code>)는 핸들 하나씩 캐시합니다. 셰이더 핫리로드의 <code>BuildPassDescs</code> 가 전부 비웁니다. 그림자 PSO 는 <code>BuildDrawList</code> 가 <code>DrawItem::shadowPipeline</code> 에 미리 구해 두므로 그림자 패스는 조회하지 않습니다(unlit 재질은 빈 핸들).</p>
+<p>그림자 PSO 는 (정점 포맷, mirrored, doubleSided) 키로 <code>m_shadowPipelines</code> 에 캐시하고, 스카이·톤(<code>[srgbOutput]</code>)·후처리(<code>[additive]</code>)는 핸들 하나씩 캐시합니다. 셰이더 핫리로드의 <code>BuildPassDescs</code> 가 전부 비웁니다. 그림자 PSO 는 <code>BuildDrawList</code> 가 <code>DrawItem::shadowPipeline</code> 에 미리 구해 두므로 그림자 패스는 조회하지 않습니다(unlit 재질은 빈 핸들).</p>
 <p><b>달라진 것.</b> 재질이 그대로인 프레임은 문자열 비교 몇 번으로 끝나고, PSO 는 정수 키 해시 조회 한 번입니다.</p>
 <p><b>남은 한계.</b> 계획이 말한 "값이 그대로여도 상수를 다시 올림"은 남았습니다. 재질 상수(b3)는 예전과 같이 재질마다 프레임에 한 번 올립니다(D3D12 Dynamic 상수버퍼는 프레임마다 갱신돼야 함). 계획의 변경 카운터 대신 입력 사본 비교를 썼으므로 재질 쪽 코드(<code>Material</code>)는 바뀌지 않았습니다. 작은 키 캐시는 Renderer 가 <code>Device::InvalidatePipelines</code> 를 부르는 곳(핫리로드)과 짝이 맞아야 하며, 지금 그 호출은 <code>ReloadShaders</code> 한 곳뿐입니다.</p>
 </section>
@@ -416,9 +416,9 @@ std::unordered_set&lt;GameObject*&gt; doomed;
 for (GameObject* object : doomed) { ...; m_objectsById.erase(object-&gt;GetId()); }
 m_objects.erase(std::remove_if(m_objects.begin(), m_objects.end(),
     [&amp;doomed](const std::unique_ptr&lt;GameObject&gt;&amp; o) { return doomed.count(o.get()) != 0; }), m_objects.end());</code></pre>
-<p>표는 <code>AddObject</code> / <code>SetObjectId</code> / <code>RemoveObject</code> / <code>ClearObjects</code> / <code>Clear</code> 가 함께 고칩니다. <code>SceneSerializer</code> 는 <code>object.SetId(id)</code> 대신 <code>scene.SetObjectId(object, id)</code> 를 부르고, <code>GameObject::SetId</code> 의 주석은 "Scene 만 부름"으로 바뀌었습니다. <code>m_objectsById</code> 는 <code>Scene</code> 클래스 끝에 붙였습니다.</p>
+<p><code>m_objectsById</code> 표는 <code>AddObject</code> / <code>SetObjectId</code> / <code>RemoveObject</code> / <code>ClearObjects</code> / <code>Clear</code> 에서 함께 갱신합니다. <code>SceneSerializer</code> 는 <code>object.SetId(id)</code> 대신 <code>scene.SetObjectId(object, id)</code> 를 부르고, <code>GameObject::SetId</code> 의 주석은 "Scene 만 부름"으로 바뀌었습니다. <code>m_objectsById</code> 는 <code>Scene</code> 클래스 끝에 붙였습니다.</p>
 <p><b>달라진 것.</b> <code>FindById</code> 는 오브젝트 수와 무관하고, 서브트리 삭제의 소속 검사가 항목당 상수 시간입니다.</p>
-<p><b>남은 한계.</b> <code>IndexOf</code> 는 여전히 선형이고 <code>FlushDestroyed</code> 는 루트마다 <code>RemoveObject(IndexOf(object))</code> 를 불러, 루트마다 벡터를 한 번씩 훑고 지웁니다. 계획의 "에디터 선택과 콜백(<code>deleteObject(int)</code> 등)도 ID 기준으로" 부분은 하지 않았습니다(<code>Editor.h</code> 의 <code>deleteObject</code> 는 여전히 인덱스).</p>
+<p><b>남은 한계.</b> <code>IndexOf</code> 는 여전히 선형이고, <code>FlushDestroyed</code> 는 지울 루트마다 <code>RemoveObject(IndexOf(object))</code> 를 불러 매번 벡터를 훑고 지웁니다. 계획의 "에디터 선택과 콜백(<code>deleteObject(int)</code> 등)도 ID 기준으로" 부분은 하지 않았습니다(<code>Editor.h</code> 의 <code>deleteObject</code> 는 여전히 인덱스).</p>
 
 <h3 id="b5">B5. 메시·이미지 바이트를 공유</h3>
 <p><b>왜.</b> 계획의 진단: <code>Scene::AddModel</code> 이 AssetManager 캐시의 메시를 복사했고(<code>Mesh copy = model.meshes[i]</code>), 이미지 바이트도 <code>AddModelImages</code> 로 씬에 다시 넣어 메모리에 두 벌이었습니다.</p>
@@ -431,7 +431,7 @@ shared = AddSharedMesh(model.meshes[i], MeshSource::FromModel(model.sourcePath, 
 
 // Scene::AddModelImages. 전: std::vector&lt;uint8_t&gt; bytes = image.encoded; AddImage(image.name, std::move(bytes));
 AddImage(image.name, image.encoded);   // 바이트는 복사하지 않고 모델(AssetManager 캐시)과 함께 소유함</code></pre>
-<p>씬은 <code>std::vector&lt;std::shared_ptr&lt;const Mesh&gt;&gt; m_meshes</code> 와 <code>unordered_map&lt;string, shared_ptr&lt;const vector&lt;uint8_t&gt;&gt;&gt; m_images</code> 를 갖습니다. 비const <code>GetMeshes()</code> 는 지웠습니다. 씬이 직접 만드는 메시(<code>AddMesh(Mesh&amp;&amp;)</code>)는 <code>make_shared</code> 로 넣고 non-const 포인터를 돌려줍니다. <code>ModelLoader::LoadGltf</code> 는 다 읽은 메시·이미지를 <code>make_shared&lt;const …&gt;</code> 로 넣고, <code>SceneSerializer</code> 의 메시 복원과 <code>AssetManager::EstimateBytes</code> 도 포인터를 따라가게 바뀌었습니다. 재질은 씬에서 편집하는 값이라 계속 복사합니다.</p>
+<p>씬은 <code>std::vector&lt;std::shared_ptr&lt;const Mesh&gt;&gt; m_meshes</code> 와 <code>unordered_map&lt;string, shared_ptr&lt;const vector&lt;uint8_t&gt;&gt;&gt; m_images</code> 를 갖습니다. 비const <code>GetMeshes()</code> 는 지웠습니다. 씬이 <code>AddMesh(Mesh&amp;&amp;)</code> 로 직접 만드는 메시는 <code>make_shared</code> 로 넣고 비const 포인터를 돌려줍니다.</p><p><code>ModelLoader::LoadGltf</code> 는 다 읽은 메시·이미지를 <code>make_shared&lt;const …&gt;</code> 로 넣고, <code>SceneSerializer</code> 의 메시 복원과 <code>AssetManager::EstimateBytes</code> 도 포인터를 따라가게 바뀌었습니다. 재질은 씬에서 편집하는 값이라 계속 복사합니다.</p>
 <p><b>달라진 것.</b> 모델에서 온 정점·인덱스 배열과 이미지 바이트가 AssetManager 캐시와 씬 사이에 한 벌입니다.</p>
 <p><b>남은 한계.</b> 씬의 <code>m_meshes</code> 가 참조를 계속 들고 있으므로, 계획이 기대한 "모델 배치를 되돌리면 메시가 참조가 없어질 때 정리됨"은 일어나지 않습니다(되돌려도 메시는 <code>Scene::Clear</code> 까지 남음). Renderer 의 포인터 키 캐시(<code>m_gpuMeshes</code>)와 <code>InvalidateScene</code> 호출 순서 계약도 그대로입니다. 줄어든 메모리 양은 재지 않았습니다.</p>
 </section>
@@ -440,16 +440,16 @@ AddImage(image.name, image.encoded);   // 바이트는 복사하지 않고 모�
 <h2>7. C1 · C2 — Renderer 분할과 셰이더 표</h2>
 
 <h3 id="c1">C1. 파일 분할, ViewTarget, 상태 추적을 RHI 로</h3>
-<p><b>왜.</b> 계획의 진단: <code>Renderer.cpp</code> 2,244줄 + <code>RendererPost.cpp</code> 287줄에 패스·GPU 캐시·텍스처 IO·셰이더 로드·그림자 계산이 모두 있었고, 메인과 미리보기가 같은 멤버 묶음(color / depth / hdr / 상태 / post set / scratch)을 두 벌 가졌으며, 리소스 상태를 Renderer(<code>m_*State</code>)와 백엔드가 이중으로 추적했습니다.</p>
+<p><b>왜.</b> 계획의 진단: <code>Renderer.cpp</code> 2,244줄 + <code>RendererPost.cpp</code> 287줄에 패스·GPU 캐시·텍스처 IO·셰이더 로드·그림자 계산이 모두 모여 있었습니다. 또한 메인과 미리보기가 같은 멤버 묶음(color / depth / hdr / 상태 / post set / scratch)을 두 벌 가졌고, 리소스 상태를 Renderer(<code>m_*State</code>)와 백엔드가 이중으로 추적했습니다.</p>
 <table>
 <tr><th>파일</th><th>맡은 것</th></tr>
-<tr><td><code>Graphics/Renderer.cpp</code></td><td>초기화, 셰이더·패스·cbuffer 표, <code>CreateLayouts</code>, <code>BuildPassDescs</code>, <code>LoadShaders</code>, <code>ValidateBindings</code>, <code>Render</code>, 조명, <code>BuildDrawList</code>, <code>DrawItems</code>, GPU 캐시, PSO</td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code></td><td>초기화, 셰이더·패스·cbuffer 표, <code>CreateLayouts</code>, <code>BuildPassDescs</code>, <code>LoadShaders</code>, <code>ValidateBindings</code><br><code>Render</code>, 조명, <code>BuildDrawList</code>, <code>DrawItems</code>, GPU 캐시, PSO</td></tr>
 <tr><td><code>Graphics/RendererShadow.cpp</code> (새)</td><td>아틀라스 리소스, 방향광·CSM·스팟·포인트 뷰 계산, b6 업로드, 아틀라스 패스와 뷰별 절두체 컬링</td></tr>
 <tr><td><code>Graphics/RendererTargets.cpp</code> (새)</td><td><code>CreateViewTarget</code>/<code>DestroyViewTarget</code>, <code>SetSceneTarget</code>, <code>SetPreviewTarget</code>, <code>SetOutputSize</code>, <code>EnsureGameTarget</code>, UI 패스</td></tr>
 <tr><td><code>Graphics/RendererPost.cpp</code></td><td>후처리 셋·패스·톤 패스(이쪽으로 옮김), <code>GetPostPipeline</code> 캐시, <code>ApplyHdrEffects(cmd, view, capture)</code>, 단계별 썸네일</td></tr>
 <tr><td><code>Graphics/TextureCache.h/.cpp</code> (새)</td><td>이름 → 텍스처(<code>Load2D</code>, <code>LoadCube</code>), 내장 텍스처, <code>ReleaseLoaded</code> 와 세대 번호</td></tr>
 </table>
-<p>타깃 묶음 (<code>Graphics/Renderer.h</code>). 전에는 <code>m_sceneColor</code>, <code>m_sceneDepth</code>, <code>m_sceneColorState</code>, <code>m_hdrColor</code>, <code>m_hdrColorState</code>, <code>m_hdrPostSet</code>, <code>m_postMain</code> 과 <code>m_previewColor</code>, <code>m_previewDepth</code>, <code>m_previewColorState</code>, <code>m_previewHdr</code>, <code>m_previewHdrState</code>, <code>m_previewHdrPostSet</code>, <code>m_postPreview</code> 가 따로 있었습니다.</p>
+<p>타깃 묶음 (<code>Graphics/Renderer.h</code>). 전에는 아래 두 묶음이 따로 있었습니다.<br>메인: <code>m_sceneColor</code>, <code>m_sceneDepth</code>, <code>m_sceneColorState</code>, <code>m_hdrColor</code>, <code>m_hdrColorState</code>, <code>m_hdrPostSet</code>, <code>m_postMain</code><br>미리보기: <code>m_previewColor</code>, <code>m_previewDepth</code>, <code>m_previewColorState</code>, <code>m_previewHdr</code>, <code>m_previewHdrState</code>, <code>m_previewHdrPostSet</code>, <code>m_postPreview</code></p>
 <pre><code>struct ViewTarget
 {
     TextureHandle color;       // 최종 출력 RGBA8. 게임 모드의 메인 뷰는 비어 있음 — 백버퍼에 씀
@@ -479,12 +479,12 @@ if (before == after) return;   // 전이 없음 (통계에도 세지 않음)
 ++m_stats.barriers;
 ... ResourceBarrier(TransitionBarrier(resource, before, after)) ...
 texture-&gt;state = after;</code></pre>
-<p>Renderer 의 상태 멤버(<code>m_shadowMapState</code>, <code>m_csmMapState</code>, <code>m_sceneColorState</code>, <code>m_hdrColorState</code>, <code>m_previewColorState</code>, <code>m_previewHdrState</code>, <code>m_stageThumbStates</code>, 스크래치의 <code>tempState</code>·<code>level.state</code>)와 <code>PostPassDesc::outputBefore</code>, <code>RenderTonemapPass</code> 의 <code>outputBefore</code> 인자가 없어졌습니다. D3D11 의 Debug "before 가 추적 상태와 다름" 경고와 D3D12 의 같은 경고도 지웠습니다. <code>BeginUIPass</code> 는 이제 모드와 무관하게 <code>Barrier(backBuffer, RenderTarget)</code> 을 부르고(게임 모드에서는 톤 패스가 이미 그 상태라 아무 일도 없음), 그림자 패스가 없는 프레임에는 <code>Render</code> 가 그림자 맵 둘을 <code>ShaderResource</code> 로 맞춥니다.</p>
+<p>Renderer 의 상태 멤버(<code>m_shadowMapState</code>, <code>m_csmMapState</code>, <code>m_sceneColorState</code>, <code>m_hdrColorState</code>, <code>m_previewColorState</code>, <code>m_previewHdrState</code>, <code>m_stageThumbStates</code>, 스크래치의 <code>tempState</code>·<code>level.state</code>)와 <code>PostPassDesc::outputBefore</code>, <code>RenderTonemapPass</code> 의 <code>outputBefore</code> 인자가 없어졌습니다. D3D11 의 Debug "before 가 추적 상태와 다름" 경고와 D3D12 의 같은 경고도 지웠습니다.</p><p><code>BeginUIPass</code> 는 이제 모드와 무관하게 <code>Barrier(backBuffer, RenderTarget)</code> 을 부릅니다(게임 모드에서는 톤 패스가 이미 그 상태라 아무 일도 없음). 그림자 패스가 없는 프레임에는 <code>Render</code> 가 그림자 맵 둘을 <code>ShaderResource</code> 로 맞춥니다.</p>
 <p><b>달라진 것.</b> 타깃을 하나 더하면(G-buffer 등) <code>ViewTarget</code> 과 <code>CreateViewTarget</code> 에만 넣으면 두 뷰가 함께 받습니다. 상태의 원본은 백엔드의 텍스처 하나입니다.</p>
-<p><b>남은 한계.</b> Renderer 는 여전히 한 클래스이고 파일만 나눴습니다(<code>Renderer.h</code> 540줄). 같은 텍스처를 한 프레임 안에서 순서 없이 여러 곳이 쓰는 경우의 잘못된 전이는 이제 경고 없이 실제 상태를 따라갑니다. <code>Renderer.h</code> 의 <code>m_gpuMeshes</code> 위 주석("Scene이 메시·재질을 unique_ptr로 소유")은 B5 이후의 shared_ptr 소유와 맞지 않는 채 남아 있습니다.</p>
+<p><b>남은 한계.</b> Renderer 는 여전히 한 클래스이고 파일만 나눴습니다(<code>Renderer.h</code> 540줄). 같은 텍스처를 한 프레임 안에서 여러 곳이 잘못된 순서로 쓰더라도 백엔드가 경고 없이 현재 실제 상태에서 전이하므로, 그런 순서 잘못을 잡아내지 못합니다. <code>Renderer.h</code> 의 <code>m_gpuMeshes</code> 위 주석("Scene이 메시·재질을 unique_ptr로 소유")은 B5 이후의 shared_ptr 소유와 맞지 않는 채 남아 있습니다.</p>
 
 <h3 id="c2">C2. 셰이더·패스·cbuffer 를 표로</h3>
-<p><b>왜.</b> 계획의 진단: 셰이더 8개가 멤버, <code>LoadShaders</code> 의 두 분기, cbuffer 검증, 생성, 실패 시 파괴, 교체, <code>Shutdown</code>, <code>ReloadShaders</code>, 감시 목록에 각각 손으로 나열돼 있었고, <code>ValidateBindings</code> 는 벡터 8개를 받아 모든 레이아웃의 합집합과 대조했습니다(스카이박스 셰이더가 재질 슬롯을 써도 통과).</p>
+<p><b>왜.</b> 계획의 진단: 셰이더 8개가 멤버, <code>LoadShaders</code> 의 두 분기, cbuffer 검증, 생성, 실패 시 파괴, 교체, <code>Shutdown</code>, <code>ReloadShaders</code>, 감시 목록에 각각 손으로 나열돼 있었습니다. <code>ValidateBindings</code> 도 벡터 8개를 받아 모든 레이아웃의 합집합과 대조했습니다(스카이박스 셰이더가 재질 슬롯을 써도 통과).</p>
 <pre><code>// 전 (Renderer::LoadShaders 일부)
 std::vector&lt;uint8_t&gt; vsCode, psCode, shadowCode, skyVsCode, skyPsCode, screenVsCode, toneMapPsCode, postPsCode;
 ...
@@ -518,10 +518,10 @@ constexpr ConstantBufferInfo kConstantBuffers[] =
     { "Shadows", sizeof(ShadowConstants) },
 };</code></pre>
 <ul>
-  <li>셰이더 핸들은 <code>ShaderHandle m_shaders[Shader_Count]</code> 하나. 로드·생성·실패 시 파괴·교체·감시 목록·<code>Shutdown</code> 이 표를 도는 루프입니다.</li>
-  <li>cbuffer 대조(Debug): 새 <code>ShaderCompiler::ReflectConstantBuffers</code> 가 셰이더의 cbuffer 를 전부 읽고(<code>D3D_CT_CBUFFER</code> 만, 구조체 버퍼의 원소 구조체는 뺌), 표에 없거나 크기가 다르면 로드 실패입니다. 셰이더마다 무엇을 검사할지 적지 않습니다.</li>
+  <li>셰이더 핸들은 <code>ShaderHandle m_shaders[Shader_Count]</code> 하나로 묶었고, 로드·생성·실패 시 파괴·교체·감시 목록·<code>Shutdown</code> 이 표를 도는 루프입니다.</li>
+  <li>cbuffer 대조(Debug): 새 <code>ShaderCompiler::ReflectConstantBuffers</code> 가 셰이더의 cbuffer 를 전부 읽습니다(<code>D3D_CT_CBUFFER</code> 만 읽고 구조체 버퍼의 원소 구조체는 뺌). 읽은 cbuffer 가 표에 없거나 크기가 다르면 로드 실패이며, 셰이더마다 무엇을 검사할지 적지 않습니다.</li>
   <li><code>ValidateBindings(const std::vector&lt;uint8_t&gt;* code)</code>: 패스마다 (1) 그 패스 레이아웃끼리의 레지스터 겹침, (2) VS/PS 가 쓰는 슬롯이 그 패스 레이아웃에 그 스테이지로 선언됐는지를 봅니다. 로그는 <code>"바인딩 대조: [Main] BasicPS t15 ('lights') OK"</code> 형식입니다.</li>
-  <li>PSO Desc 의 고정 부분은 <code>m_passDesc[Pass_Count]</code>(전: <code>m_baseDesc</code>, <code>m_shadowDesc</code>, <code>m_skyDesc</code>, <code>m_tonemapDesc</code>, <code>m_postDesc</code>)이고 <code>BuildPassDescs</code> 가 표에서 셰이더·레이아웃을 채운 뒤 패스별 래스터라이저·깊이 설정을 덮어씁니다. 초기화와 핫리로드가 같은 함수를 부릅니다.</li>
+  <li>PSO Desc 의 고정 부분은 <code>m_passDesc[Pass_Count]</code> 에 둡니다(전: <code>m_baseDesc</code>, <code>m_shadowDesc</code>, <code>m_skyDesc</code>, <code>m_tonemapDesc</code>, <code>m_postDesc</code>). <code>BuildPassDescs</code> 가 표에서 셰이더·레이아웃을 채운 뒤 패스별 래스터라이저·깊이 설정을 덮어쓰며, 초기화와 핫리로드가 같은 함수를 부릅니다.</li>
   <li>레이아웃은 <code>CreateLayouts</code> 가 <code>m_layouts[Layout_Count]</code> 와 선언 사본 <code>m_layoutDescs</code> 로 만듭니다.</li>
 </ul>
 <p><b>달라진 것.</b> 셰이더 추가는 <code>ShaderId</code> 한 줄 + <code>kShaders</code> 한 줄이고, 새 패스면 <code>PassId</code>·<code>kPasses</code> 한 줄과 <code>BuildPassDescs</code> 의 설정이 더해집니다. 스카이박스 셰이더가 재질 슬롯을 쓰면 이제 Sky 패스 대조에서 걸립니다.</p>
@@ -532,7 +532,7 @@ constexpr ConstantBufferInfo kConstantBuffers[] =
 <h2>8. C3 · C4 — 스크립트 ABI 검사, 자동 검증 분리</h2>
 
 <h3 id="c3">C3. 스크립트 DLL 의 ABI 표식</h3>
-<p><b>왜.</b> 계획의 진단: <code>Scene</code>·<code>GameObject</code>·<code>Transform</code> 이 STL 멤버와 인라인 접근자를 가진 채 export 되고 "멤버는 끝에만 덧붙임" 규율에 의존하며, <code>ScriptModule::Load</code> 에 버전 확인이 없어 엔진 헤더가 바뀐 뒤 오래된 DLL 이 올라오면 조용히 메모리가 깨집니다.</p>
+<p><b>왜.</b> 계획의 진단: <code>Scene</code>·<code>GameObject</code>·<code>Transform</code> 이 STL 멤버와 인라인 접근자를 가진 채 export 되고 "멤버는 끝에만 덧붙임" 규율에 의존합니다. 그런데 <code>ScriptModule::Load</code> 에 버전 확인이 없어 엔진 헤더가 바뀐 뒤 오래된 DLL 이 올라오면 조용히 메모리가 깨집니다.</p>
 <pre><code>// Core/EngineApi.h
 #define SHERLOCK_SCRIPT_API_VERSION 1
 
@@ -578,8 +578,8 @@ if (!CheckAbi(copy.wstring(), m_lastError))
     if (copyBeforeLoad) fs::remove(copy, ec);
     return false;
 }</code></pre>
-<p><b>달라진 것.</b> 스크립트 헤더(<code>Scene/Script.h</code>)를 include 한 스크립트 DLL 은 빌드될 때 본 값을 데이터 심볼로 내보내고, 엔진은 그 DLL 의 코드(DllMain·정적 초기화)를 실행하지 않고 비교합니다. 맞지 않으면 <code>LoadLibraryW</code> 까지 가지 않으므로 그 DLL 의 컴포넌트 타입은 등록되지 않습니다. 메시지는 영어로 <code>m_lastError</code> 에 남습니다.</p>
-<p><b>남은 한계.</b> 자동으로 잡는 것은 <code>_ITERATOR_DEBUG_LEVEL</code> 과 네 클래스의 크기뿐입니다. <code>Scene</code>·<code>Camera</code>·<code>Input</code> 의 크기, 크기가 같은 배치·가상 함수 순서 변경은 <code>SHERLOCK_SCRIPT_API_VERSION</code> 을 사람이 올려야 잡힙니다. 이번에 <code>Scene</code> 끝에 <code>m_objectsById</code> 를 붙였지만 버전은 처음 도입한 1 이고, 이전 DLL 은 표식이 없어서 어차피 거부됩니다.</p>
+<p><b>달라진 것.</b> 스크립트 헤더(<code>Scene/Script.h</code>)를 include 한 스크립트 DLL 은 빌드 시점의 ABI 값을 데이터 심볼로 내보내고, 엔진은 그 DLL 의 코드(DllMain·정적 초기화)를 실행하지 않고 비교합니다. 맞지 않으면 <code>LoadLibraryW</code> 까지 가지 않으므로 그 DLL 의 컴포넌트 타입은 등록되지 않습니다. 메시지는 영어로 <code>m_lastError</code> 에 남습니다.</p>
+<p><b>남은 한계.</b> 자동으로 잡는 것은 <code>_ITERATOR_DEBUG_LEVEL</code> 과 네 클래스의 크기뿐입니다. <code>Scene</code>·<code>Camera</code>·<code>Input</code> 의 크기 변화, 크기가 같은 멤버 배치 변경, 가상 함수 순서 변경은 <code>SHERLOCK_SCRIPT_API_VERSION</code> 을 사람이 올려야 잡힙니다. 이번에 <code>Scene</code> 끝에 <code>m_objectsById</code> 를 붙였지만 버전은 처음 도입한 1 이고, 이전 DLL 은 표식이 없어서 어차피 거부됩니다.</p>
 
 <h3 id="c4">C4. 자동 검증을 파일과 표로</h3>
 <p><b>왜.</b> 계획의 진단: <code>ParseAutomation</code> / <code>RunAutomation</code> 이 <code>EditorApp.cpp</code> 약 952~1240행에서 프레임 번호를 하드코딩한 인자 30여 개를 처리했고, <code>Automation</code> 구조체가 <code>EditorApp.h</code> 의 절반을 차지했습니다.</p>
@@ -607,8 +607,8 @@ at(12, !a.savePath.empty(), [&amp;] { SaveSceneFile(a.savePath); });
 // ---- 프레임이 인자로 정해지는 것: 정지, 스크린샷, 종료. 같은 프레임의 위 동작들이 끝난 뒤에 실행됨 ----
 at(a.stopAt, a.stopAt != 0, [&amp;] { StopPlay(); });
 at(a.exitAfter - 1, a.exitAfter &gt; 1 &amp;&amp; !a.screenshotPath.empty(), [&amp;] { engine.RequestScreenshot(a.screenshotPath); });</code></pre>
-<p>인자 구조체는 <code>Editor/EditorAutomation.h</code> 의 <code>struct EditorAutomation</code>(인자 설명 주석 포함)이고, <code>EditorApp.h</code> 에는 <code>EditorAutomation m_auto;</code> 한 줄이 남습니다. <code>ParseAutomation</code> 과 <code>RunAutomation</code> 의 본문은 <code>EditorAutomation.cpp</code> 로 옮겼습니다. 줄은 프레임 순서(2 → 3 → … → 20 → 인자로 정해지는 프레임)로 정렬돼 있고, 새 인자는 필드·읽기·<code>at</code> 한 줄을 더하면 됩니다.</p>
-<p><b>남은 한계.</b> 계획의 "별도 클래스"까지는 가지 않았습니다. 두 함수는 여전히 <code>EditorApp</code> 의 멤버(<code>EditorApp::ParseAutomation</code>)이고 <code>EditorApp</code> 의 private 함수(<code>RunCommand</code>, <code>PlaceModel</code> …)를 직접 부릅니다. 프레임 번호 충돌을 기계가 검사하지는 않습니다. 실행 순서 변화는 <a href="#notes">9장</a>.</p>
+<p>인자 구조체는 <code>Editor/EditorAutomation.h</code> 의 <code>struct EditorAutomation</code>(인자 설명 주석 포함)이고, <code>EditorApp.h</code> 에는 <code>EditorAutomation m_auto;</code> 한 줄이 남습니다. <code>ParseAutomation</code> 과 <code>RunAutomation</code> 의 본문은 <code>EditorAutomation.cpp</code> 로 옮겼습니다. <code>RunAutomation</code> 안의 <code>at(...)</code> 호출 줄은 프레임 순서(2 → 3 → … → 20 → 인자로 정해지는 프레임)로 정렬돼 있고, 새 인자를 추가할 때는 필드·읽기·<code>at</code> 한 줄을 더하면 됩니다.</p>
+<p><b>남은 한계.</b> 계획의 "별도 클래스"까지는 가지 않았습니다. 두 함수는 여전히 <code>EditorApp</code> 의 멤버(<code>EditorApp::ParseAutomation</code>)이고 <code>EditorApp</code> 의 private 함수(<code>RunCommand</code>, <code>PlaceModel</code> …)를 직접 부릅니다. 프레임 번호 충돌을 기계가 검사하지는 않습니다. 실행 순서 변화는 <a href="#notes">9장</a>에 적었습니다.</p>
 </section>
 
 <section id="notes">
@@ -616,10 +616,10 @@ at(a.exitAfter - 1, a.exitAfter &gt; 1 &amp;&amp; !a.screenshotPath.empty(), [&a
 <table>
 <tr><th>주제</th><th>내용</th></tr>
 <tr><td>A4 조명 표현</td><td>계획은 씬 쪽을 <code>LightComponent</code>(또는 최소한 씬용 Light 구조체)로 나누자고 했고, 이번에는 뒤쪽을 택했습니다. 씬의 <code>Light</code> 구조체를 벡터로 유지하고 GPU 배치(<code>GpuLight</code>)만 분리했습니다. 조명을 GameObject 로 만드는 일(계층·스크립트·안정 ID, 에디터의 별도 선택·기즈모 코드 통합)은 남았습니다.</td></tr>
-<tr><td>C4 <code>--stop-at</code> 순서</td><td><code>--stop-at=N</code> 은 이제 같은 프레임의 고정 프레임 단계가 모두 끝난 뒤에 실행됩니다. 예전 코드에서는 <code>StopPlay</code> 줄이 프레임 7 의 <code>--set-parent</code>, 8 의 <code>--set-position</code>·<code>--set-rotation</code>, 12 의 <code>--save</code>, 16 의 <code>--load</code>, 20 의 <code>--dump-objects</code> 보다 앞에 있었습니다(나머지 2~6, 7 의 <code>--drop-texture</code>, 9~11, 14, 15, 18 은 예전에도 앞). 그래서 N 이 7·8·12·16·20 일 때만 결과가 달라질 수 있습니다. 문서들의 예시 <code>--stop-at=15</code> 는 영향이 없습니다.</td></tr>
+<tr><td>C4 <code>--stop-at</code> 순서</td><td><code>--stop-at=N</code> 은 이제 같은 프레임의 고정 프레임 단계가 모두 끝난 뒤에 실행됩니다.<br>예전 코드에서는 <code>StopPlay</code> 줄이 프레임 7 의 <code>--set-parent</code>, 8 의 <code>--set-position</code>·<code>--set-rotation</code>, 12 의 <code>--save</code>, 16 의 <code>--load</code>, 20 의 <code>--dump-objects</code> 보다 앞에 있었습니다. 나머지 2~6, 7 의 <code>--drop-texture</code>, 9~11, 14, 15, 18 단계는 예전에도 <code>StopPlay</code> 보다 앞에 있었습니다.<br>그래서 N 이 7·8·12·16·20 일 때만 결과가 달라질 수 있습니다. 문서들의 예시 <code>--stop-at=15</code> 는 영향이 없습니다.</td></tr>
 <tr><td>배리어 통계</td><td>두 백엔드 모두 <code>Stats::barriers</code> 가 실제 상태 전이만 셉니다. 예전에는 <code>Barrier</code> 호출 수(전이 없음 포함)였으므로 패널의 숫자가 전보다 작게 나옵니다. 예전 수치와 비교할 때 주의.</td></tr>
 <tr><td>스크립트 DLL 다시 빌드</td><td>스크립트 DLL 에는 ABI 표식이 있어야 하므로, 이 엔진으로 바꾼 뒤에는 프로젝트의 스크립트 DLL 을 다시 빌드해야 합니다. 표식이 없는 옛 DLL 은 <code>"스크립트 DLL 을 올리지 않음: the script DLL has no ABI stamp …"</code> 로그와 함께 거부됩니다.</td></tr>
-<tr><td><s>테스트 솔루션의 에디터 빌드</s> 해결(11-20)</td><td>2026-11-20 에 고쳤습니다. 에디터·게임 vcxproj 의 경로를 <code>$(ProjectDir)..\</code> 기준으로 바꾸고 출력 폴더도 고정했습니다(<a href="defect-fix-record.html#d2">결함 수정 기록 2장</a>). 처음 기록: <code>Projects/SherlockTestScenes/SherlockTestScenes.sln</code>, <code>Projects/QuaternionLookTest/QuaternionLookTest.sln</code> 안의 SherlockEditor 프로젝트는 <code>EditorMain.cpp(2,10): error C1083 'App/EntryPoints.h'</code> 로 빌드에 실패합니다(<code>$(SolutionDir)</code> 기준 include 경로 문제). 이번 수정 이전부터 있던 문제이고, 같은 솔루션의 스크립트 DLL 프로젝트는 빌드됩니다.</td></tr>
+<tr><td><s>테스트 솔루션의 에디터 빌드</s> 해결(11-20)</td><td>2026-11-20 에 고쳤습니다. 에디터·게임 vcxproj 의 경로를 <code>$(ProjectDir)..\</code> 기준으로 바꾸고 출력 폴더도 고정했습니다(<a href="defect-fix-record.html#d2">결함 수정 기록 2장</a>).<br>처음 기록: <code>Projects/SherlockTestScenes/SherlockTestScenes.sln</code>, <code>Projects/QuaternionLookTest/QuaternionLookTest.sln</code> 안의 SherlockEditor 프로젝트는 <code>EditorMain.cpp(2,10): error C1083 'App/EntryPoints.h'</code> 로 빌드에 실패합니다(<code>$(SolutionDir)</code> 기준 include 경로 문제). 이번 수정 이전부터 있던 문제이고, 같은 솔루션의 스크립트 DLL 프로젝트는 빌드됩니다.</td></tr>
 <tr><td>B3 방법</td><td>계획의 "재질 변경 카운터" 대신 GPU 재질이 입력 사본을 들고 비교합니다. <code>Material</code> 구조체를 고치지 않아도 되지만, 비교가 문자열 다섯 개입니다.</td></tr>
 <tr><td>B2 시점</td><td>계획의 "씬 로드 직후 미리 만드는 단계"를 따로 두지 않고, 매 <code>Render</code> 의 그리기 전 구간을 업로드 묶음으로 감쌌습니다. 새로 만들 것이 없는 프레임에는 묶음이 비어 아무것도 제출하지 않습니다.</td></tr>
 <tr><td>그림자 없는 프레임</td><td>그림자 패스를 건너뛰는 프레임에도 <code>Render</code> 가 <code>m_shadowMap</code>·<code>m_csmMap</code> 을 <code>ShaderResource</code> 로 맞춥니다(이미 그 상태면 아무 일도 없음). 예전에는 이 분기가 없었습니다.</td></tr>
@@ -633,7 +633,7 @@ at(a.exitAfter - 1, a.exitAfter &gt; 1 &amp;&amp; !a.screenshotPath.empty(), [&a
 <p>수정 전 코드로 찍은 기준 이미지와 픽셀 단위로 비교했습니다. 프로젝트는 <code>Projects/SherlockTestScenes</code> 입니다.</p>
 <table>
 <tr><th>백엔드</th><th>대상</th><th>결과</th></tr>
-<tr><td>D3D11</td><td>에디터 8씬(Main, MultiShadow(<code>--post-stages=1</code>), SponzaCascades, DamagedHelmet, NormalBumpShadowMapping, Cubemap, Spawn, CascadeBigScene) + 에디터 Play + 게임 런타임</td><td>9장 완전 일치. CascadeBigScene 만 4픽셀 차이(최대 차 15). 수정 전 코드를 두 번 찍어도 이 씬은 3픽셀(최대 15) 달랐으므로 잡음 범위로 봄</td></tr>
+<tr><td>D3D11</td><td>에디터 8씬 + 에디터 Play + 게임 런타임<br>(Main, MultiShadow <code>--post-stages=1</code>, SponzaCascades, DamagedHelmet, NormalBumpShadowMapping, Cubemap, Spawn, CascadeBigScene)</td><td>9장 완전 일치. CascadeBigScene 만 4픽셀 차이(최대 차 15).<br>수정 전 코드를 두 번 찍어도 이 씬은 3픽셀(최대 15) 달랐으므로 잡음 범위로 봄</td></tr>
 <tr><td>D3D12</td><td>에디터 4씬(Main, MultiShadow, SponzaCascades, DamagedHelmet) + Play + 게임 런타임</td><td>6장 모두 완전 일치</td></tr>
 </table>
 <p>중간 단계(Renderer 분할만 한 시점)에도 D3D11 전부와 D3D12 3씬을 비교해 같았습니다. 그때 D3D12 나머지 3회는 촬영 도중 셰이더를 고쳐 핫리로드가 끼어들어 무효였고, 최종 상태에서 다시 찍어 확인했습니다.</p>
@@ -650,7 +650,7 @@ at(a.exitAfter - 1, a.exitAfter &gt; 1 &amp;&amp; !a.screenshotPath.empty(), [&a
   <li>다시 빌드한 뒤 <code>스크립트 DLL 로드 … (3개: Lifetime, Rotator, Spawner)</code> 를 확인했습니다.</li>
   <li><code>dumpbin</code> 으로 DLL 에 <code>SherlockScriptAbiInfo</code> export 가 있는 것을 확인했습니다.</li>
 </ul>
-<div class="box warn"><b>미해결 1건:</b> 게임 런타임 D3D12 실행 7회 중 1회에서 GPU 기반 검증 오류가 40프레임 내내 남았습니다: <code>GPU-BASED VALIDATION: Draw, Incompatible texture barrier layout: Resource 'builtin:flatnormal' … Layout: D3D12_BARRIER_LAYOUT_LEGACY_COPY_DEST</code>. 그 실행도 스크린샷은 기준과 일치했고, 나머지 6회와 에디터 실행에서는 나오지 않았습니다. 원인은 찾지 못했습니다. 이 텍스처는 <code>TextureCache::Initialize</code> 가 초기화 때(업로드 묶음 밖) 만들어 바로 제출·대기하는 경로이고, 이 순서는 수정 전과 같습니다. 추적을 돕기 위해 <code>D3D12Device::RecordUpload</code> 가 업로드 커맨드 리스트 Reset 실패를 오류 로그로 남기게 했습니다(전에는 <code>ExecuteUploadSync</code> 가 조용히 <code>false</code> 를 돌려줌). 그 뒤 5회 실행에서는 오류도 그 로그도 나오지 않았습니다.</div>
+<div class="box warn"><p><b>미해결 1건:</b> 게임 런타임 D3D12 실행 7회 중 1회에서 GPU 기반 검증 오류가 40프레임 내내 남았습니다: <code>GPU-BASED VALIDATION: Draw, Incompatible texture barrier layout: Resource 'builtin:flatnormal' … Layout: D3D12_BARRIER_LAYOUT_LEGACY_COPY_DEST</code>. 그 실행도 스크린샷은 기준과 일치했고, 나머지 6회와 에디터 실행에서는 나오지 않았습니다. 원인은 찾지 못했습니다.</p><p>이 텍스처는 <code>TextureCache::Initialize</code> 가 초기화 때(업로드 묶음 밖) 만들어 바로 제출·대기하는 경로이고, 이 순서는 수정 전과 같습니다.</p><p>추적을 돕기 위해 <code>D3D12Device::RecordUpload</code> 가 업로드 커맨드 리스트 Reset 실패를 오류 로그로 남기게 했습니다(전에는 <code>ExecuteUploadSync</code> 가 조용히 <code>false</code> 를 돌려줌). 그 뒤 5회 실행에서는 오류도 그 로그도 나오지 않았습니다.</p></div>
 <div class="box warn"><b>하지 않은 것:</b> Release 구성 빌드·실행, 자동화 테스트(프로젝트에 없음), 조명 수가 64개를 넘는 씬에서의 버퍼 확장 동작 실측, 성능 측정(컬링·업로드 묶음·캐시의 효과는 재지 않음).</div>
 </section>
 
@@ -681,7 +681,7 @@ at(a.exitAfter - 1, a.exitAfter &gt; 1 &amp;&amp; !a.screenshotPath.empty(), [&a
 <tr><td><code>Editor/DebugUI.cpp</code>, <code>Editor/Editor.cpp</code></td><td>A4</td><td>조명 8개 제한 제거, <code>Light</code> 타입</td></tr>
 <tr><td><code>SherlockEngine.vcxproj</code>, <code>.filters</code></td><td>—</td><td>새 파일 7개 등록</td></tr>
 </table>
-<p class="foot">이 문서는 <code>structure-review-plan.html</code> 과 다른 문서를 고치지 않았습니다. 계획 문서의 행 번호·"남은 레지스터" 표 등은 수정 전 코드 기준이라 지금 코드와 다릅니다.</p>
+<p class="foot">이 기록을 쓰면서 <code>structure-review-plan.html</code> 과 다른 문서는 고치지 않았습니다. 계획 문서의 행 번호·"남은 레지스터" 표 등은 수정 전 코드 기준이라 지금 코드와 다릅니다.</p>
 </section>
 </main>
 <script src="../memo.js"></script>

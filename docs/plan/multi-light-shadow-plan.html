@@ -39,15 +39,15 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <div class="box warn"><p><b>경로 표기</b> — 이 문서에 적힌 <code>App/…</code> 경로는 작성 당시 값입니다. 지금은 에디터 코드가 <code>SherlockEngine/Editor/</code> 에, <code>Rigidbody</code> · <code>FollowTarget</code> 이 <code>SherlockEngine/Scene/</code> 에 있습니다. 이 문서는 기록이라 본문은 고치지 않았습니다.</p></div>
 
   <p>섀도 아틀라스 · 스팟 · 포인트 · CSM</p>
-  <p>2026-10-29 · 지금은 "방향광 0번 하나"만 그림자를 만듭니다. 이 계획은 그것을 <b>방향광 1개(나중에 CSM) + 스팟·포인트 여러 개</b>가 그림자를 만드는 구조로 바꾸는 구현 순서입니다. 단계마다 손댈 코드 위치, 정해 둔 이름과 시그니처, 확인 방법, 커밋 예시, 그 단계에서 공부할 개념과 참고 자료를 적었습니다. <b>이 문서를 쓴 시점에는 코드를 한 줄도 고치지 않았습니다.</b></p>
+  <p>2026-10-29 · 지금은 광원 0번이 방향광일 때 그 하나만 그림자를 만듭니다. 이 계획은 그것을 <b>방향광 1개(나중에 CSM) + 스팟·포인트 여러 개</b>가 그림자를 만드는 구조로 바꾸기 위한 구현 순서를 담고 있습니다. 단계마다 손댈 코드 위치, 정해 둔 이름과 시그니처, 확인 방법, 커밋 예시, 그 단계에서 공부할 개념과 참고 자료를 적었습니다. <b>이 문서를 쓴 시점에는 코드를 한 줄도 고치지 않았습니다.</b></p>
   <p class="foot">기준: 커밋 1be6099 + 작업 트리(2026-10-29). 코드 위치는 "파일 + 함수 이름"이 기준이고, 괄호 안 행 번호는 이 시점의 참고용입니다. 앞 단계를 구현하면 뒤 단계의 행 번호는 밀립니다. 기존 분석 문서(<code>rendering-analysis.html</code>)는 고치지 않았습니다.</p>
-  <div class="box"><b>이 문서를 읽는 법.</b> 1~3장은 "왜 이렇게 하는가", 4장은 단계별 작업, 5~8장은 함정·검증·파일 목록, 9~10장은 공부할 개념과 참고 문서입니다. 4장의 각 단계는 <b>목표 → 파일 → 인터페이스 → 작업 체크리스트 → 확인 → 커밋 → 공부할 개념 → 참고</b> 순서로 같은 모양입니다. 체크박스는 표시용이며 저장되지 않습니다.</div>
+  <div class="box"><b>이 문서를 읽는 법.</b> 1~3장은 "왜 이렇게 하는가", 4장은 단계별 작업, 5~8장은 함정·검증·파일 목록, 9~10장은 공부할 개념과 참고 문서입니다. 4장의 각 단계는 <b>목표 → 파일 → 만드는 것 → 작업 체크리스트 → 확인 → 커밋 → 공부할 개념 → 참고</b> 순서로 같은 모양입니다. 체크박스는 표시용이며 저장되지 않습니다.</div>
   <div class="box ok"><b>구현 후 달라진 점 (2026-11-03).</b> 이 문서는 구현 전 계획이라 본문은 고치지 않았고, 계획과 달라진 곳만 여기와 해당 위치의 짧은 주석에 적었습니다. 자세한 구조는 <code>csm-study-guide.html</code>(2-6, 3-2, 4장)에 있습니다.
   <ul>
   <li><b>CSM은 전용 아틀라스를 씁니다.</b> 캐스케이드 2~4개는 이 문서 2.2의 "방향광 영역을 2×2로 나눔"이 아니라, 별도 텍스처 <code>m_csmMap</code>(2048², D32 약 16MB, 셰이더 t14)에 1024² 칸 네 개로 그립니다. 방향광은 단일 뷰(CSM 끔)도 이 아틀라스 전체(2048²)에 그립니다. 뷰의 <code>params.w</code>(0 = 메인, 1 = CSM)가 어느 텍스처를 읽을지 정하고, 그림자 패스는 아틀라스별로 두 번 돕니다.</li>
   <li><b>메인 아틀라스는 2048²이고 지역광 전용입니다.</b> 4096² 대신 2048²에 512² 타일 16개(4×4)를 둡니다. 이 문서 2.2의 "방향광 영역"과 "1024² 타일 12개"는 계획 시점의 배치이고, 지금은 방향광 영역이 없습니다. 총 섀도 메모리는 64MB(계획)에서 메인 16MB + CSM 16MB = 32MB가 되었습니다.</li>
   <li><b>칸 크기는 균등 1024²입니다.</b> 2048/1024/512/512와 1024/512/512/256을 시도했지만, practical split이 칸 해상도가 같다는 전제의 식이라 먼 쪽 칸을 줄이면 오히려 거칠어져서 되돌렸습니다(<code>kCsmCascadeSize</code>).</li>
-  <li><b>경계 블렌딩을 구현했습니다.</b> 8-C의 "남기는 일"이었던 것으로, <code>cascadeBlend</code>(기본 0.15, 0 = 끔)가 각 캐스케이드 끝 구간에서 다음 캐스케이드와 섞고 마지막 캐스케이드는 서서히 사라지게 합니다.</li>
+  <li><b>경계 블렌딩을 구현했습니다.</b> 8-C의 "남기는 일"이었던 것으로, <code>cascadeBlend</code>(기본 0.15, 0 = 끔)가 각 캐스케이드 끝 구간에서 그림자를 다음 캐스케이드와 섞고 마지막 캐스케이드는 서서히 사라지게 합니다.</li>
   <li><b><code>cascadeDistance</code> 기본값이 60에서 200이 되었습니다.</b> 단계 7의 표는 계획 시점의 값입니다.</li>
   <li><b>b6가 2000B가 되었습니다.</b> 끝에 <code>csmAtlasParams</code>(1/CSM 아틀라스 크기)가 붙고 뷰가 16개에서 20개(<code>MAX_SHADOW_VIEWS</code>, 방향광 4 + 지역광 16)가 되어, 이 문서의 1600B·16개는 계획 시점의 값입니다.</li>
   </ul></div>
@@ -65,7 +65,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <tr><td>행렬 전달</td><td>b0 <code>PerFrame.lightViewProj</code> (오프셋 192, b0 전체 352B)</td><td><code>Graphics/ShaderConstants.h</code> (약 62행, 136~144행 static_assert), <code>Shaders/Common.hlsli</code> (약 47행), <code>Renderer::UploadPerFrameConstants</code> (약 1389행)</td></tr>
 <tr><td>그림자 좌표</td><td>VS가 <code>shadowPosition</code>(TEXCOORD2)을 계산해 PS로 넘김</td><td><code>Shaders/BasicVertexShader.hlsl</code> (약 20행), <code>Common.hlsli</code> <code>VSOutput</code> (약 137행)</td></tr>
 <tr><td>그림자 패스 VS</td><td><code>mul(worldPosition, lightViewProj)</code></td><td><code>Shaders/ShadowVertexShader.hlsl</code> (약 14행)</td></tr>
-<tr><td>PCF</td><td><code>ComputeShadowFactor</code>: 5×5 <code>SampleCmpLevelZero</code> + 노말맵 UV 오프셋(<code>shadowExtra.x</code>)</td><td><code>Shaders/BasicPixelShader.hlsl</code> (약 20~52행)</td></tr>
+<tr><td>PCF</td><td><code>ComputeShadowFactor</code>: 5×5 <code>SampleCmpLevelZero</code> + 노멀 맵 UV 오프셋(<code>shadowExtra.x</code>)</td><td><code>Shaders/BasicPixelShader.hlsl</code> (약 20~52행)</td></tr>
 <tr><td>적용</td><td>조명 루프 <b>전에</b> 한 번 계산하고, 루프 안에서는 <code>i == 0</code>인 방향광에만 곱함</td><td><code>BasicPixelShader.hlsl</code> (약 168행, 195행)</td></tr>
 <tr><td>그림자 패스</td><td>렌더 패스 하나. 뷰포트 = attachment 크기. 모든 DrawItem(unlit 제외)을 그림</td><td><code>Renderer::RenderShadowPass</code> (약 1146행)</td></tr>
 <tr><td>그림자 PSO</td><td>레이아웃 {frame, object}, VS만, <code>depthBias 2000 / slope 2.0 / clamp 0.01</code></td><td><code>Renderer::Initialize</code> <code>m_shadowDesc</code> (약 190행)</td></tr>
@@ -80,10 +80,10 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <table>
 <tr><th>사실</th><th>이번 작업에 주는 영향</th><th>위치</th></tr>
 <tr><td>뷰포트는 <code>RenderPassDesc.viewport</code>에만 있고 <code>CommandList::SetViewport</code>는 없음</td><td>패스 하나 안에서 타일마다 뷰포트를 바꾸려면 추가해야 함 (단계 1)</td><td><code>RHI/CommandList.h</code>, <code>RHI/RenderPassTypes.h</code> (약 46~63행)</td></tr>
-<tr><td>D3D11 <code>BeginRenderPass</code>는 (5)에서 <code>RSSetViewports</code>. D3D12는 뷰포트와 같은 크기의 시저도 설정</td><td><code>SetViewport</code>도 D3D12에서는 시저를 같이 바꿔야 함</td><td><code>RHI/D3D11/D3D11CommandList.cpp</code> (약 87~95행), <code>RHI/D3D12/D3D12CommandList.cpp</code> (약 93~108행)</td></tr>
-<tr><td>2D 텍스처 배열 없음(<code>GetArraySize</code>는 큐브 6, 그 밖 1). 큐브는 SRV 전용</td><td>RHI로는 텍스처 배열이나 큐브 DSV를 만들 수 없으므로(API는 지원함) 아틀라스(큰 2D 1장)로 감</td><td><code>RHI/ResourceDesc.h</code> (약 72행), <code>RHI/Device.h</code> (약 81행)</td></tr>
-<tr><td><b><code>kMaxBindingSets = 4</code>. D3D12 <code>SetResourceSet</code>은 레이아웃별 슬롯을 <code>m_setCount</code>까지만 추가하고, 넘치면 아무 말 없이 무시함. <code>BeginFrame</code>은 <code>m_setCount</code>를 비우지 않음</b></td><td>frame·object·material·post 레이아웃이 이미 4칸을 채움. <b>새 BindingLayout을 만들면 D3D12에서만 조용히 깨짐</b> → 새 상수버퍼는 기존 프레임 레이아웃에 넣음 (결정 D3)</td><td><code>RHI/PipelineTypes.h</code> (약 166행), <code>D3D12CommandList::SetResourceSet</code> (약 144~166행), <code>BeginFrame</code> (약 23~32행)</td></tr>
-<tr><td>D3D12 <code>ApplyBindings</code>는 PSO 루트 시그니처에 있는 Dynamic CB가 <b>이번 프레임에 갱신되지 않았으면</b> 경고함. 루트 CBV는 드로우마다 그 버퍼의 최신 주소로 다시 바인딩함</td><td>새 CB(b5, b6)는 그림자가 꺼져 있어도 <b>매 프레임 한 번은</b> 올려야 함. 대신 드로우 사이에 b5를 다시 올리면 다음 드로우가 새 값을 씀 → 타일마다 행렬 교체 가능</td><td><code>D3D12CommandList::ApplyBindings</code> (약 203~256행)</td></tr>
+<tr><td>D3D11 <code>BeginRenderPass</code>는 (5)번 주석 단계에서 <code>RSSetViewports</code>. D3D12는 뷰포트와 같은 크기의 시저도 설정</td><td><code>SetViewport</code>도 D3D12에서는 시저를 같이 바꿔야 함</td><td><code>RHI/D3D11/D3D11CommandList.cpp</code> (약 87~95행), <code>RHI/D3D12/D3D12CommandList.cpp</code> (약 93~108행)</td></tr>
+<tr><td>2D 텍스처 배열 없음(<code>GetArraySize</code>는 큐브 6, 그 밖은 1). 큐브는 SRV 전용</td><td>API는 지원하지만 RHI로는 텍스처 배열이나 큐브 DSV를 만들 수 없으므로, 큰 2D 1장을 쓰는 아틀라스로 감</td><td><code>RHI/ResourceDesc.h</code> (약 72행), <code>RHI/Device.h</code> (약 81행)</td></tr>
+<tr><td><b><code>kMaxBindingSets = 4</code>. D3D12 <code>SetResourceSet</code>은 레이아웃별 슬롯을 <code>kMaxBindingSets</code>개까지만 추가하고(추가한 수를 <code>m_setCount</code>로 셈), 그보다 많으면 아무 말 없이 무시함. <code>BeginFrame</code>은 <code>m_setCount</code>를 비우지 않음</b></td><td>frame·object·material·post 레이아웃이 이미 4칸을 채움. <b>새 BindingLayout을 만들면 D3D12에서만 조용히 깨짐</b> → 새 상수버퍼는 기존 프레임 레이아웃에 넣음 (결정 D3)</td><td><code>RHI/PipelineTypes.h</code> (약 166행), <code>D3D12CommandList::SetResourceSet</code> (약 144~166행), <code>BeginFrame</code> (약 23~32행)</td></tr>
+<tr><td>D3D12 <code>ApplyBindings</code>는 PSO 루트 시그니처에 있는 Dynamic CB가 <b>이번 프레임에 갱신되지 않았으면</b> 경고함. 루트 CBV는 드로우마다 그 버퍼의 최신 주소로 다시 바인딩됨</td><td>새 CB(b5, b6)는 그림자가 꺼져 있어도 <b>매 프레임 한 번은</b> 올려야 함. 대신 드로우 사이에 b5를 다시 올리면 다음 드로우가 새 값을 씀 → 타일마다 행렬 교체 가능</td><td><code>D3D12CommandList::ApplyBindings</code> (약 203~256행)</td></tr>
 <tr><td>CBV 레지스터 상한 8 (b0~b7). 지금 b0~b4 사용</td><td>b5, b6을 새로 쓸 수 있음</td><td><code>RHI/BindingTypes.h</code> (약 36행)</td></tr>
 <tr><td>D3D12 업로드 링: 프레임 슬롯마다 8MB, 256B 정렬</td><td>프레임당 CB 업로드 약 32,768회까지. 그림자 뷰 16개 × 드로우 수 + 메인 패스가 이 안에 들어와야 함 (단계 6에서 컬링)</td><td><code>RHI/D3D12/D3D12Device.h</code> (약 29행), <code>D3D12Device::AllocateUpload</code> (약 387행)</td></tr>
 <tr><td>D3D11 <code>BeginRenderPass</code>는 attachment로 쓸 텍스처가 SRV 슬롯에 남아 있으면 먼저 풂. <code>DrawItems</code>는 패스마다 프레임 셋을 다시 바인딩함</td><td>아틀라스도 지금 섀도 맵처럼 "DSV로 쓰고 SRV로 읽기"가 그대로 동작함. 이 재바인딩을 지우면 안 됨</td><td><code>D3D11CommandList::BeginRenderPass</code> (약 38~40행), <code>Renderer::DrawItems</code> (약 1316~1318행)</td></tr>
@@ -139,13 +139,13 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <p>아래는 이 계획이 미리 정해 둔 것들입니다. 구현하다가 바꾸고 싶어지면 이 표의 "이유"를 먼저 보고 결정하면 됩니다.</p>
 <table>
 <tr><th>#</th><th>결정</th><th>이유</th><th>고르지 않은 대안</th></tr>
-<tr><td>D1</td><td><b>섀도 아틀라스</b> (큰 2D 깊이 텍스처 1장을 타일로 나눔)</td><td>D3D11·D3D12 API는 깊이 텍스처 배열(장 단위 DSV, <code>Texture2DArray</code> SRV, <code>TextureCubeArray</code>)을 모두 지원하지만 <b>우리 RHI</b>에는 아직 2D 배열·큐브 DSV가 없음. 또 여러 종류의 조명을 섞는 상용 엔진(Unity URP, Godot, UE4)도 그림자마다 해상도를 다르게 줄 수 있는 아틀라스를 많이 씀(배열은 CSM만 따로 구현할 때 흔함). 아틀라스는 뷰포트만 바꾸면 되고, PS도 텍스처 하나(t8)·샘플러 하나(s4)를 그대로 씀. MS의 CSM 문서도 D3D10 시절 PCF 제약 때문에 같은 방식("one large buffer + viewport per cascade")을 씀</td><td><code>Texture2DArray</code> + 슬라이스별 DSV, 큐브 섀도 맵: ResourceDesc·뷰 생성·디스크립터를 양쪽 백엔드에서 손봐야 해서 이번 범위를 넘음</td></tr>
-<tr><td>D2</td><td><b><code>CommandList::SetViewport</code> 추가</b> (사용자 선택)</td><td>그림자 패스를 1개로 유지. D3D12의 <code>RSSetViewports</code>/<code>RSSetScissorRects</code>와 1:1로 대응해 RHI 목표에 맞음</td><td>타일마다 렌더 패스: RHI는 그대로지만 패스·통계가 늘고 Load/Clear 관리가 번거로움</td></tr>
-<tr><td>D3</td><td><b>b5·b6을 기존 프레임 레이아웃에 추가</b>. 그림자 PSO는 지금처럼 {frame, object}</td><td>D3D12 커맨드 리스트가 기억하는 셋이 이미 4개로 가득 차 있음(1장 표). 새 레이아웃은 D3D12에서만 조용히 빠짐</td><td>새 <code>Layout_ShadowPass</code>: 위 이유로 탈락. 커맨드 리스트의 셋 용량을 PSO 상한과 분리하는 RHI 개선은 따로 할 일로 남김</td></tr>
+<tr><td>D1</td><td><b>섀도 아틀라스</b> (큰 2D 깊이 텍스처 1장을 타일로 나눔)</td><td>D3D11·D3D12 API는 깊이 텍스처 배열(장 단위 DSV, <code>Texture2DArray</code> SRV, <code>TextureCubeArray</code>)을 모두 지원하지만 <b>우리 RHI</b>에는 아직 2D 배열·큐브 DSV가 없음.<br>또 여러 종류의 조명을 섞는 상용 엔진(Unity URP, Godot, UE4)도 그림자마다 해상도를 다르게 줄 수 있는 아틀라스를 많이 씀(배열은 CSM만 따로 구현할 때 흔함).<br>아틀라스는 뷰포트만 바꾸면 되고, PS도 텍스처 하나(t8)·샘플러 하나(s4)를 그대로 씀.<br>MS의 CSM 문서도 D3D10 시절 PCF 제약 때문에 같은 방식("one large buffer + viewport per cascade")을 씀</td><td><code>Texture2DArray</code> + 슬라이스별 DSV, 큐브 섀도 맵: ResourceDesc·뷰 생성·디스크립터를 양쪽 백엔드에서 손봐야 해서 이번 범위를 넘음</td></tr>
+<tr><td>D2</td><td><b><code>CommandList::SetViewport</code> 추가</b> (사용자가 고른 안)</td><td>그림자 패스를 1개로 유지. D3D12의 <code>RSSetViewports</code>/<code>RSSetScissorRects</code>와 1:1로 대응해 RHI 목표에 맞음</td><td>타일마다 렌더 패스: RHI는 그대로지만 패스·통계가 늘고 Load/Clear 관리가 번거로움</td></tr>
+<tr><td>D3</td><td><b>b5·b6을 기존 프레임 레이아웃에 추가</b>. 그림자 PSO는 지금처럼 {frame, object}</td><td>D3D12 커맨드 리스트가 기억하는 셋이 이미 4개로 가득 차 있음(1장 표). 새 레이아웃은 D3D12에서만 조용히 빠짐</td><td>새 <code>Layout_ShadowPass</code>: 왼쪽 '이유' 칸에 적은 까닭으로 탈락. 커맨드 리스트의 셋 용량을 PSO 상한과 분리하는 RHI 개선은 따로 할 일로 남김</td></tr>
 <tr><td>D4</td><td><b>그림자 좌표를 PS에서 계산</b>. <code>VSOutput.shadowPosition</code>과 b0 <code>lightViewProj</code> 삭제</td><td>조명마다 쓰는 뷰가 다르고(포인트는 면, CSM은 캐스케이드까지 PS에서 고름) VS 출력 하나로는 표현할 수 없음</td><td>VS에서 뷰 N개 좌표를 전부 출력: 보간기 슬롯이 모자라고 대부분 버려짐</td></tr>
 <tr><td>D5</td><td><b><code>LightData</code>의 padding 자리에 <code>castShadows</code>, <code>shadowIndex</code></b>. 80B 유지</td><td>상수버퍼 레이아웃과 <code>static_assert</code>가 그대로임. GPU 사본에 Renderer가 값을 써 넣는 것은 지금 방향 정규화(<code>Render</code> 약 1027~1039행)와 같은 방식</td><td>별도 배열 <code>int shadowIndex[8]</code>: cbuffer 배열은 원소마다 16B라 128B를 씀</td></tr>
 <tr><td>D6</td><td><b>타일 크기 고정</b>: 지역광 1024, 방향광 영역 2048 (2026-11-03: 지금은 지역광 512² × 16, 방향광은 CSM 전용 아틀라스)</td><td>할당이 "다음 빈 타일 번호"로 끝남. 디버그·검증이 쉬움</td><td>크기가 다른 타일과 거리별 해상도: 나중 개선 거리</td></tr>
-<tr><td>D7</td><td><b>바이어스</b>: 직교 뷰(방향광·캐스케이드)는 지금의 NDC 깊이 바이어스. 원근 뷰(스팟·포인트)는 NDC 바이어스 0 + <b>노멀 방향 월드 오프셋</b>(텍셀 크기 × 배율)</td><td>원근 투영의 깊이는 비선형이라 고정 NDC 바이어스가 거리마다 다른 월드 거리가 됨. 노멀 오프셋은 텍셀의 월드 크기에 비례해 거리와 무관하게 일정함</td><td>원근 뷰 전용 PSO(래스터 바이어스 별도): 단계 5에서 여드름이 남으면 추가 (함정 5)</td></tr>
+<tr><td>D7</td><td><b>바이어스</b>: 직교 뷰(방향광·캐스케이드)는 지금의 NDC 깊이 바이어스. 원근 뷰(스팟·포인트)는 NDC 바이어스 0 + <b>노멀 방향 월드 오프셋</b>(텍셀 크기 × 배율)</td><td>원근 투영의 깊이는 비선형이라 고정 NDC 바이어스가 거리마다 다른 월드 거리가 됨. 노멀 오프셋은 텍셀의 월드 크기에 비례해 거리와 무관하게 일정함</td><td>원근 뷰 전용 PSO(래스터라이저 바이어스 별도): 단계 5에서 shadow acne가 남으면 추가 (함정 5)</td></tr>
 <tr><td>D8</td><td><b>포인트 = 6타일</b>, 시야각은 90°보다 조금 넓게(PCF 여백만큼)</td><td>큐브 DSV가 없음. 면 경계에서 PCF 커널이 타일 밖을 읽지 않으면서도 인접 면과 빈틈이 없게 함</td><td>Dual-paraboloid: 2타일이지만 정점이 성기면 왜곡이 큼</td></tr>
 <tr><td>D9</td><td><b>CSM</b>: 캐스케이드 2~4개, practical split(λ), 경계 구(sphere)로 맞춘 직교 투영, 텍셀 스냅. 메인 카메라 기준으로 한 번 계산하고 미리보기 패스도 같은 것을 씀</td><td>회전해도 투영 크기가 변하지 않고(구), 이동해도 텍셀 단위로만 움직여(스냅) 가장자리가 반짝이지 않음</td><td>절두체 AABB에 꼭 맞춤(fit to cascade): 해상도는 아끼지만 카메라가 돌 때 흔들림</td></tr>
 <tr><td>D10</td><td><b>할당 규칙</b>: 조명 번호 순서. 방향광은 <code>castShadows</code>인 첫 번째 하나만. 스팟·포인트는 남은 타일이 있을 때만. 넘치면 그 조명은 그림자 없음 + UI에 "skipped N"</td><td>결과가 예측 가능하고 매 프레임 다시 계산하므로 편집(타입 변경·삭제)에 상태가 남지 않음</td><td>중요도(거리·밝기) 순 할당: 나중 개선 거리</td></tr>
@@ -168,7 +168,7 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 <tr><td><a href="#s7">7</a></td><td>CSM (방향광 영역 2×2, 캐스케이드 선택, 디버그 뷰 8)</td><td><b>가까운 그림자가 선명해짐</b></td><td>큼</td></tr>
 <tr><td><a href="#s8">8</a></td><td>마무리: 전체 회귀, 게임 모드, 문서</td><td>-</td><td>작음</td></tr>
 </table>
-<div class="box"><b>"테스트"에 대해.</b> 이 저장소에는 C++ 단위 테스트 틀이 없습니다. 그래서 각 단계의 "실패하는 테스트 → 통과" 자리는 다음 세 가지 확인으로 대신합니다. ① Debug 빌드 로그의 <code>바인딩 대조 … OK</code> 줄과 cbuffer 크기 검사(<code>Renderer::LoadShaders</code>의 <code>ValidateConstantBufferSize</code>) ② 자동 검증 인자(<code>--scene= --backend= --exit-after= --screenshot= --debug-view=</code>)로 찍은 스크린샷 비교(7장 스크립트) ③ 로그에 D3D12 경고(<code>Dynamic 상수버퍼가 이번 프레임에 갱신되지 않음</code>, <code>업로드 링이 가득 참</code>, 배리어 불일치)가 없는지. 새 cbuffer를 추가할 때는 <b>먼저 HLSL만 바꾸고 C++ 크기를 틀리게 둔 채 실행해 크기 검사가 실패하는 것</b>을 한 번 보고, 그다음 C++를 맞추면 "실패 → 통과"를 직접 확인할 수 있습니다.</div>
+<div class="box"><b>"테스트"에 대해.</b> 이 저장소에는 C++ 단위 테스트 틀이 없습니다. 그래서 각 단계의 "실패하는 테스트 → 통과" 자리는 다음 세 가지 확인으로 대신합니다.<br>① Debug 빌드 로그의 <code>바인딩 대조 … OK</code> 줄과 cbuffer 크기 검사(<code>Renderer::LoadShaders</code>의 <code>ValidateConstantBufferSize</code>)<br>② 자동 검증 인자(<code>--scene= --backend= --exit-after= --screenshot= --debug-view=</code>)로 찍은 스크린샷 비교(7장 스크립트)<br>③ 로그에 D3D12 경고(<code>Dynamic 상수버퍼가 이번 프레임에 갱신되지 않음</code>, <code>업로드 링이 가득 참</code>, 배리어 불일치)가 없는지 확인<br>새 cbuffer를 추가할 때는 <b>먼저 HLSL만 바꾸고 C++ 크기를 틀리게 둔 채 실행해 크기 검사가 실패하는 것</b>을 한 번 보고, 그다음 C++를 맞추면 "실패 → 통과"를 직접 확인할 수 있습니다.</div>
 </section>
 
 <section id="s0">
@@ -189,12 +189,12 @@ nav { margin-bottom:18px; font-size:14px; line-height:2; } nav a { margin-right:
 </table>
 디버그 뷰 4는 "그림자만" 보여 주므로 회귀를 가장 민감하게 잡습니다.</li>
 <li><input type="checkbox"> 같은 명령을 한 번 더 실행해 <b>같은 설정끼리의 차이가 0</b>인지 확인합니다(7장 스크립트). 0이 아니면 그 씬은 프레임마다 달라지는 요소(애니메이션 스크립트 등)가 있다는 뜻이니 비교 대상에서 빼거나 <code>--exit-after</code>를 고정합니다.</li>
-<li><input type="checkbox"> 테스트 씬 <code>MultiShadow.json</code> (<b>2026-10-29에 이미 만들어 둠</b>: <code>NormalBumpShadowMapping.json</code> 사본에 아래 조명 4개와, 그림자를 만들 상자 3개 <code>Box Center</code>·<code>Pillar</code>·<code>Box Low</code>를 추가. 세기는 방향광 1.3, 스팟 2.0×2, 점광 1.2로 바닥이 하얗게 날아가지 않게 맞춤). 직접 만들 때는 에디터에서 <code>NormalBumpShadowMapping.json</code>을 열고 <b>Save As</b> 한 뒤 Lights 패널에서 조명을 추가합니다.
+<li><input type="checkbox"> 테스트 씬 <code>MultiShadow.json</code>을 준비합니다. <b>2026-10-29에 이미 만들어 두었으며</b>, <code>NormalBumpShadowMapping.json</code> 사본에 아래 조명 4개와 그림자를 만들 상자 3개(<code>Box Center</code>·<code>Pillar</code>·<code>Box Low</code>)를 추가했습니다. 세기는 방향광 1.3, 스팟 2.0×2, 점광 1.2로 바닥이 하얗게 날아가지 않게 맞췄습니다.<br>직접 만들 때는 에디터에서 <code>NormalBumpShadowMapping.json</code>을 열고 <b>Save As</b> 한 뒤 Lights 패널에서 조명을 추가합니다.
 <ul>
 <li>광원 0: 기존 방향광 그대로</li>
-<li>광원 1: <b>스팟</b>. "Add point light" 후 Type을 Spot으로. 물체 위 4~6m, 방향은 아래쪽 비스듬히, Outer cone 30~40°, Range 20 (만들어 둔 값: 위치 (3.5, 4.5, 3.5), 바깥 원뿔 35°)</li>
-<li>광원 2: <b>스팟</b> 하나 더. 다른 방향에서 같은 물체를 비춤(그림자 두 개가 겹치는지 보기 위함) (위치 (−3.5, 4.5, 3.5))</li>
-<li>광원 3: <b>포인트</b>. 물체들 사이, 높이 1.5~2m, Range 10~15 (위치 (−1, 2, −2.5), Range 12)</li>
+<li>광원 1: <b>스팟</b>. "Add point light" 후 Type을 Spot으로. 물체 위 4~6m, 방향은 아래쪽 비스듬히, Outer cone 30~40°, Range 20 — 만들어 둔 값: 위치 (3.5, 4.5, 3.5), 바깥 원뿔 35°</li>
+<li>광원 2: <b>스팟</b> 하나 더. 다른 방향에서 같은 물체를 비춤(그림자 두 개가 겹치는지 보기 위함) — 위치 (−3.5, 4.5, 3.5)</li>
+<li>광원 3: <b>포인트</b>. 물체들 사이, 높이 1.5~2m, Range 10~15 — 위치 (−1, 2, −2.5), Range 12</li>
 </ul>
 지금은 이 조명들이 빛만 더하고 그림자는 만들지 않습니다. 이 상태로 <code>base-multi-d3d11.png</code>를 찍어 둡니다.</li>
 </ul>
@@ -207,12 +207,12 @@ git commit -m "chore(test): 다중 광원 그림자 검증 씬 MultiShadow.json 
 
 <section id="s1">
 <h2><span class="step">1</span>RHI: <code>CommandList::SetViewport</code></h2>
-<div class="meta"><b>목표</b><span>렌더 패스 안에서 뷰포트(와 D3D12 시저)를 바꿀 수 있게 한다. 덤으로 D3D12의 "셋 슬롯 초과를 조용히 무시"를 경고로 바꾼다.</span>
+<div class="meta"><b>목표</b><span>렌더 패스 안에서 뷰포트(D3D12에서는 시저 포함)를 바꿀 수 있게 한다. 덤으로 D3D12의 "셋 슬롯 초과를 조용히 무시"를 경고로 바꾼다.</span>
 <b>파일</b><span>수정: <code>RHI/CommandList.h</code>, <code>RHI/D3D11/D3D11CommandList.h/.cpp</code>, <code>RHI/D3D12/D3D12CommandList.h/.cpp</code>. 확인용 임시 수정: <code>Graphics/Renderer.cpp</code> <code>RenderShadowPass</code></span>
 <b>만드는 것</b><span><code>virtual void RHI::CommandList::SetViewport(const Viewport&amp; viewport) = 0;</code> (뒤 단계의 <code>RenderShadowPass</code>가 씀)</span></div>
 <ul class="todo">
-<li><input type="checkbox"> <code>RHI/CommandList.h</code>의 "렌더 패스" 묶음, <code>IsInRenderPass</code> 아래에 선언을 추가합니다. 주석에 규칙 세 가지를 적습니다. ① 패스 안에서만 유효(밖이면 에러 로그 1회 후 무시) ② <code>width/height</code>가 0이면 이 패스의 첫 attachment 크기 ③ D3D12는 시저도 같은 사각형으로 바뀜. <code>Viewport</code>는 <code>RenderPassTypes.h</code>의 것을 그대로 씁니다.</li>
-<li><input type="checkbox"> D3D11: <code>D3D11CommandList</code>에 멤버 <code>uint32_t m_passWidth = 0, m_passHeight = 0;</code>와 private <code>void ApplyViewport(const Viewport&amp; viewport);</code>를 추가합니다. <code>BeginRenderPass</code>의 (2)에서 구한 <code>width/height</code>를 멤버에 저장하고, (5)의 뷰포트 코드(약 87~95행)를 <code>ApplyViewport(desc.viewport)</code>로 옮깁니다. <code>SetViewport</code>는 <code>m_inPass</code> 검사 → <code>ApplyViewport</code>.</li>
+<li><input type="checkbox"> <code>RHI/CommandList.h</code>의 "렌더 패스" 묶음, <code>IsInRenderPass</code> 아래에 선언을 추가합니다. 주석에 규칙 세 가지를 적습니다.<br>① 패스 안에서만 유효(밖이면 에러 로그 1회 후 무시)<br>② <code>width/height</code>가 0이면 이 패스의 첫 attachment 크기<br>③ D3D12는 시저도 같은 사각형으로 바뀜<br><code>Viewport</code>는 <code>RenderPassTypes.h</code>의 것을 그대로 씁니다.</li>
+<li><input type="checkbox"> D3D11: <code>D3D11CommandList</code>에 멤버 <code>uint32_t m_passWidth = 0, m_passHeight = 0;</code>와 private <code>void ApplyViewport(const Viewport&amp; viewport);</code>를 추가합니다. <code>BeginRenderPass</code>의 (2)번 주석 단계에서 구한 <code>width/height</code>를 멤버에 저장하고, (5)번 주석 단계의 뷰포트 코드(약 87~95행)를 <code>ApplyViewport(desc.viewport)</code>로 옮깁니다. <code>SetViewport</code>는 <code>m_inPass</code> 검사 → <code>ApplyViewport</code>.</li>
 <li><input type="checkbox"> D3D12: 같은 모양으로 <code>m_passWidth/m_passHeight</code> + <code>ApplyViewport</code>. (5)의 뷰포트·시저 코드(약 93~108행)를 그대로 옮깁니다. 시저는 반드시 뷰포트와 같은 사각형으로 같이 설정합니다.</li>
 <li><input type="checkbox"> D3D12 <code>SetResourceSet</code>(약 162~165행)의 <code>if (m_setCount &lt; kMaxBindingSets)</code>에 <code>else</code>를 달아 <code>ErrorOnce(warnedFull, "SetResourceSet : 커맨드 리스트의 셋 슬롯(kMaxBindingSets)이 가득 참. 이 셋은 바인딩되지 않음.")</code>을 남깁니다. 지금은 절대 불리지 않아야 정상이고, 나중에 누가 다섯 번째 레이아웃을 만들면 바로 드러납니다.</li>
 <li><input type="checkbox"> 확인용: <code>Renderer::RenderShadowPass</code>의 <code>cmd.BeginRenderPass(pass);</code> 바로 뒤에 <code>cmd.SetViewport(Viewport{});</code>를 넣습니다(전체 크기 = 지금과 같음). 단계 3에서 진짜 호출로 바뀌므로 지워도 되고 그대로 둬도 됩니다.</li>
@@ -252,12 +252,12 @@ git commit -m "chore(test): 다중 광원 그림자 검증 씬 MultiShadow.json 
 <tr><td>76</td><td><code>float padding = 0.0f;</code></td><td><code>float padding;</code></td></tr>
 </table>
 <ul class="todo">
-<li><input type="checkbox"> <code>Scene/Light.h</code>: 위 표대로 필드를 바꾸고, 기존 <code>static_assert(sizeof(LightData) == 80)</code> 옆에 <code>offsetof</code> 단언 두 개(<code>castShadows == 68</code>, <code>shadowIndex == 72</code>)를 추가합니다. <code>castShadows</code>의 기본값이 1인 이유: <code>LightData</code>의 기본 타입이 방향광이고, 데모 씬처럼 코드로 만드는 방향광이 지금처럼 그림자를 만들어야 하기 때문입니다. 같은 파일에 <code>constexpr uint32_t MAX_SHADOW_VIEWS = 16;</code>을 추가합니다(단계 3부터 씀. <code>Renderer.h</code>와 <code>ShaderConstants.h</code>가 둘 다 이 헤더를 include함).</li>
+<li><input type="checkbox"> <code>Scene/Light.h</code>: 위 표대로 필드를 바꾸고, 기존 <code>static_assert(sizeof(LightData) == 80)</code> 옆에 <code>offsetof</code> 단언 두 개(<code>castShadows == 68</code>, <code>shadowIndex == 72</code>)를 추가합니다. <br><code>castShadows</code>의 기본값이 1인 이유: <code>LightData</code>의 기본 타입이 방향광이고, 데모 씬처럼 코드로 만드는 방향광이 지금처럼 그림자를 만들어야 하기 때문입니다.<br>같은 파일에 <code>constexpr uint32_t MAX_SHADOW_VIEWS = 16;</code>을 추가합니다(단계 3부터 씀. <code>Renderer.h</code>와 <code>ShaderConstants.h</code>가 둘 다 이 헤더를 include함).</li>
 <li><input type="checkbox"> <code>Shaders/Common.hlsli</code> <code>LightData</code>: 표의 HLSL 열대로 바꾸고 <code>static const uint MAX_SHADOW_VIEWS = 16;</code>도 추가합니다.</li>
 <li><input type="checkbox"> <code>SceneSerializer.cpp</code> <code>LightToJson</code>: <code>j["castShadows"] = l.castShadows != 0;</code>(bool로 저장). <code>shadowIndex</code>는 <b>저장하지 않습니다</b>(매 프레임 Renderer가 정함).</li>
 <li><input type="checkbox"> <code>LightFromJson</code>: 키가 없는 옛 파일은 "방향광이면 1, 아니면 0"으로 채웁니다. 반드시 <code>type</code>을 읽은 <b>뒤에</b> 계산합니다.
 <pre><code>l.castShadows = j.value("castShadows", l.type == static_cast&lt;uint32_t&gt;(LightType::Directional)) ? 1u : 0u;</code></pre></li>
-<li><input type="checkbox"> <code>DebugUI.cpp</code> <code>DrawLightPanel</code>: Intensity 슬라이더 아래에 체크박스를 추가합니다(ImGui는 bool을 받으므로 임시 변수). "Add point light" 버튼(약 377~385행)이 만드는 조명은 <code>light.castShadows = 0;</code>으로 둡니다(새 점광이 갑자기 타일을 차지하지 않게). 머리 줄(약 372행)의 "light 0 casts the shadow when directional"은 "first directional with Cast shadows"로 고칩니다.
+<li><input type="checkbox"> <code>DebugUI.cpp</code> <code>DrawLightPanel</code>: Intensity 슬라이더 밑에 아래 코드처럼 체크박스를 추가합니다(ImGui는 bool을 받으므로 임시 변수).<br>"Add point light" 버튼(약 377~385행)이 만드는 조명은 <code>light.castShadows = 0;</code>으로 둡니다(새 점광이 갑자기 타일을 차지하지 않게).<br>머리 줄(약 372행)의 "light 0 casts the shadow when directional"은 "first directional with Cast shadows"로 고칩니다.
 <pre><code>bool cast = light.castShadows != 0;
 if (ImGui::Checkbox("Cast shadows", &amp;cast)) light.castShadows = cast ? 1u : 0u;</code></pre></li>
 <li><input type="checkbox"> <code>Renderer::Render</code>(약 1010행)의 그림자 조건에 <code>&amp;&amp; sceneLights[0].castShadows != 0</code>을 덧붙입니다. 이 단계에서는 이것만 바꿔 체크박스가 실제로 효과를 내게 합니다.</li>
@@ -266,7 +266,7 @@ if (ImGui::Checkbox("Cast shadows", &amp;cast)) light.castShadows = cast ? 1u : 
 <ul>
 <li>Debug 실행 로그에 cbuffer 크기 오류가 없어야 합니다(<code>Lights</code> 656B 그대로).</li>
 <li>기준 스크린샷과 차이 0 (NormalBump·Sponza, D3D11·D3D12).</li>
-<li>에디터: 광원 0의 Cast shadows를 끄면 그림자가 사라지고, <b>Ctrl+Z</b>로 되돌아옵니다(되돌리기가 씬 JSON 스냅숏이라 따로 할 일 없음). 저장한 <code>MultiShadow.json</code>의 각 조명에 <code>"castShadows"</code> 키가 생깁니다. 키가 없는 옛 씬(<code>Cubemap.json</code> 등)을 열어도 방향광 그림자가 그대로입니다.</li>
+<li>에디터:<br>광원 0의 Cast shadows를 끄면 그림자가 사라지고, <b>Ctrl+Z</b>로 되돌아옵니다(되돌리기가 씬 JSON 스냅숏이라 따로 할 일 없음).<br>저장한 <code>MultiShadow.json</code>의 각 조명에 <code>"castShadows"</code> 키가 생깁니다.<br>키가 없는 옛 씬(<code>Cubemap.json</code> 등)을 열어도 방향광 그림자가 그대로입니다.</li>
 </ul>
 <h4>커밋</h4>
 <pre><code>git commit -am "feat(scene): 조명별 그림자 여부(castShadows) 추가, 씬 JSON 저장·Lights 패널 체크박스, LightData 에 shadowIndex 자리 [2026/10/29]"</code></pre>
@@ -477,9 +477,9 @@ frameLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Pixel, kCBSlotShado
 <ol>
 <li><code>m_shadowViewCount = 0; m_skippedShadowLights = 0;</code>, 모든 <code>lights.lights[i].shadowIndex = -1</code>.</li>
 <li><code>m_settings.shadows</code>가 꺼져 있으면 여기서 끝.</li>
-<li>조명을 번호 순으로 돌며 <code>castShadows == 0</code>이면 건너뜀. 방향광이면 <b>첫 번째만</b>: <code>AddShadowView(ComputeLightViewProj(light), 0, 0, kShadowAtlasSize, { m_shadowSettings.bias, m_shadowSettings.orthoSize / kShadowAtlasSize, 0, 0 }, i)</code>의 결과를 <code>shadowIndex</code>에 넣음. 두 번째 방향광부터는 <code>++m_skippedShadowLights</code>. 스팟·포인트는 이 단계에서는 아무것도 하지 않음(단계 5·6).</li>
+<li>조명을 번호 순으로 돌며 <code>castShadows == 0</code>이면 건너뜀.<br>방향광이면 <b>첫 번째만</b> <code>AddShadowView(ComputeLightViewProj(light), 0, 0, kShadowAtlasSize, { m_shadowSettings.bias, m_shadowSettings.orthoSize / kShadowAtlasSize, 0, 0 }, i)</code>의 결과를 <code>shadowIndex</code>에 넣고, 두 번째 방향광부터는 <code>++m_skippedShadowLights</code>.<br>스팟·포인트는 이 단계에서는 아무것도 하지 않음(단계 5·6).</li>
 </ol></li>
-<li><input type="checkbox"> <code>UploadShadowConstants</code>: <code>ShadowConstants</code>를 0으로 시작해 뷰마다 <code>viewProj</code>(<b>전치</b>), <code>atlasRect = (x/A, y/A, size/A, size/A)</code>(A = <code>kShadowAtlasSize</code>), <code>params</code>를 채우고 <code>atlasParams = (1/A, kShadowPcfBorder, m_shadowSettings.localNormalBias(단계 5 전까지 0), 0)</code>. <code>m_shadowsCB</code>에 올린 뒤, <b><code>m_shadowPassCB</code>에 단위 행렬을 한 번 올립니다</b>. 그림자가 꺼진 프레임에도 b5·b6이 "이번 프레임에 갱신됨" 상태여야 D3D12 경고가 나지 않습니다.</li>
+<li><input type="checkbox"> <code>UploadShadowConstants</code>: <code>ShadowConstants</code>를 0으로 시작해 뷰마다 <code>viewProj</code>(<b>전치</b>), <code>atlasRect = (x/A, y/A, size/A, size/A)</code>(A = <code>kShadowAtlasSize</code>), <code>params</code>를 채우고, <code>atlasParams = (1/A, kShadowPcfBorder, m_shadowSettings.localNormalBias(단계 5 전까지 0), 0)</code>을 넣습니다.<br><code>m_shadowsCB</code>에 올린 뒤, <b><code>m_shadowPassCB</code>에 단위 행렬을 한 번 올립니다</b>. 그림자가 꺼진 프레임에도 b5·b6이 "이번 프레임에 갱신됨" 상태여야 D3D12 경고가 나지 않습니다.</li>
 <li><input type="checkbox"> <code>Render</code> 순서를 2.1의 그림처럼 바꿉니다. 핵심은 <code>BuildShadowViews</code>가 <code>UploadPerFrameConstants</code>보다 <b>먼저</b>여야 한다는 점입니다(<code>shadowParams.w</code>가 그 결과를 씀).
 <pre><code>m_shadowSettings = scene.environment.shadow;
 LightConstants lights = {};   // 지금의 복사·정규화 루프 그대로 (약 1022~1040행)
@@ -491,16 +491,16 @@ ResolveEnvironment(scene.environment);
 UploadPerFrameConstants(camera, totalTime);
 m_device-&gt;UpdateBuffer(m_lightCB, &amp;lights, sizeof(lights));</code></pre>
 지금 1007~1013행(<code>lightViewProj</code> 계산과 <code>m_lightViewProj</code> 저장)은 지웁니다.</li>
-<li><input type="checkbox"> <code>RenderShadowPass</code>: 드로우 루프를 뷰 루프로 감쌉니다. 뷰마다 ① <code>cmd.SetViewport(Viewport{ .x = (float)view.x, .y = (float)view.y, .width = (float)view.size, .height = (float)view.size })</code> ② b5에 그 뷰의 행렬(전치)을 <code>UpdateBuffer</code> ③ 지금의 드로우 루프. <code>m_stats.shadowViews = m_shadowViewCount;</code>. 단계 1에서 넣은 임시 <code>SetViewport(Viewport{})</code>는 지웁니다.</li>
+<li><input type="checkbox"> <code>RenderShadowPass</code>: 드로우 루프를 뷰 루프로 감쌉니다. 뷰마다 다음 순서로 실행합니다.<br>① <code>cmd.SetViewport(Viewport{ .x = (float)view.x, .y = (float)view.y, .width = (float)view.size, .height = (float)view.size })</code><br>② b5에 그 뷰의 행렬(전치)을 <code>UpdateBuffer</code><br>③ 지금의 드로우 루프<br><code>m_stats.shadowViews = m_shadowViewCount;</code>도 넣습니다. 단계 1에서 넣은 임시 <code>SetViewport(Viewport{})</code>는 지웁니다.</li>
 <li><input type="checkbox"> UI: <code>DebugUI::DrawShadowPanel</code>의 체크박스 라벨을 <code>"Shadows (F8)"</code>로, 통계 두 곳(<code>Editor.cpp</code> 약 1559행, <code>DebugUI.cpp</code> 약 194행)을 <code>"draws %u (+%u shadow, %u views)"</code>로 바꿉니다.</li>
 </ul>
 <h4>확인</h4>
 <ul>
 <li>Debug 로그: <code>바인딩 대조: ShadowVS b5 ('ShadowPass') OK</code>, <code>바인딩 대조: PS b6 ('Shadows') OK</code>가 있고, 바인딩·크기 오류가 없어야 합니다.</li>
-<li>기준과 비교(7장 스크립트): NormalBump·Sponza × D3D11·D3D12 × 디버그 뷰 0·4. <b>합격 기준</b>: <code>-Diff</code> 이미지에서 다른 픽셀이 <b>그림자 경계와 섀도 맵 가장자리 띠에만</b> 있으면 합격입니다(이것이 주 기준). 최대 채널 차이는 참고용으로, 경계 안쪽은 대략 8/255 이하가 보통이지만 맵 가장자리에서는 clamp가 Border 샘플러를 대신하므로 더 클 수 있습니다(이 수치는 실측값이 아니라 예상치). 그림자 좌표를 VS 보간에서 PS 계산으로 옮겼고(부동소수점 순서가 달라짐) Border 샘플러 대신 명시적 clamp를 쓰기 때문에 <b>완전히 같지는 않습니다</b>. 그림자 전체가 밀리거나 사라지면 실패이고, 가장 흔한 원인은 b5·b6의 전치 누락입니다.</li>
+<li>기준과 비교(7장 스크립트): NormalBump·Sponza × D3D11·D3D12 × 디버그 뷰 0·4.<br><b>합격 기준</b>: <code>-Diff</code> 이미지에서 다른 픽셀이 <b>그림자 경계와 섀도 맵 가장자리 띠에만</b> 있으면 합격입니다(이것이 주 기준). 최대 채널 차이는 참고용으로, 경계 안쪽은 대략 8/255 이하가 보통이지만 맵 가장자리에서는 clamp가 Border 샘플러를 대신하므로 더 클 수 있습니다(이 수치는 실측값이 아니라 예상치).<br>그림자 좌표를 VS 보간에서 PS 계산으로 옮겼고(부동소수점 순서가 달라짐) Border 샘플러 대신 명시적 clamp를 쓰기 때문에 <b>완전히 같지는 않습니다</b>.<br>그림자 전체가 밀리거나 사라지면 실패이고, 가장 흔한 원인은 b5·b6의 전치 누락입니다.</li>
 <li>에디터에서 F8을 껐다 켜며 D3D12로 실행 → 로그에 <code>Dynamic 상수버퍼가 이번 프레임에 갱신되지 않음</code>이 <b>없어야</b> 합니다.</li>
-<li><code>BasicPixelShader.hlsl</code>를 저장해 핫리로드가 성공하는지(<code>셰이더 핫리로드 완료</code>).</li>
-<li>통계 줄이 <code>(+N shadow, 1 views)</code>.</li>
+<li><code>BasicPixelShader.hlsl</code>를 저장해 핫리로드가 성공하는지 확인합니다(<code>셰이더 핫리로드 완료</code>).</li>
+<li>통계 줄에 <code>(+N shadow, 1 views)</code>가 표시됩니다.</li>
 </ul>
 <h4>커밋</h4>
 <pre><code>git commit -am "refactor(render): 그림자 행렬을 b0 에서 b5(그림자 패스)·b6(그림자 뷰 배열)로 옮기고 그림자 좌표를 PS 에서 계산, 조명별 shadowIndex [2026/10/29]"</code></pre>
@@ -508,7 +508,7 @@ m_device-&gt;UpdateBuffer(m_lightCB, &amp;lights, sizeof(lights));</code></pre>
 <ul>
 <li><b>섀도 매핑 알고리즘 전체</b>: 광원 시점 깊이 패스 → 카메라 패스에서 "내 깊이 &gt; 맵 깊이면 그림자". 지금 코드를 한 줄씩 이 설명에 대응시켜 보세요.</li>
 <li><b>투영 텍스처 좌표</b>: 월드 → 광원 클립 → <code>/w</code> → NDC → <code>(x·0.5+0.5, −y·0.5+0.5)</code>. y를 뒤집는 이유(D3D 텍스처 v축이 아래로 증가).</li>
-<li><b>비교 샘플러와 PCF</b>: <code>SampleCmpLevelZero</code>가 "비교 후 보간"을 하드웨어에서 하는 것. 왜 루프 안에서는 <code>SampleCmp</code>가 아니라 <code>LevelZero</code>여야 하는지(동적 분기 안의 미분).</li>
+<li><b>비교 샘플러와 PCF</b>: <code>SampleCmpLevelZero</code>가 "비교 후 보간"을 하드웨어에서 처리하는 원리와, 루프 안에서 <code>SampleCmp</code>가 아니라 <code>LevelZero</code>를 써야 하는 이유(동적 분기 안의 미분).</li>
 <li><b>cbuffer의 구조체 배열</b>: <code>ShadowViewData</code> 96B가 16의 배수라 배열 원소 사이에 빈칸이 없음.</li>
 <li><b>D3D12 루트 CBV와 Dynamic 버퍼</b>: 드로우 사이에 같은 CB를 다시 올리면 왜 다음 드로우가 새 값을 보는가(업로드 링의 새 조각 + 드로우 직전 <code>SetGraphicsRootConstantBufferView</code>).</li>
 </ul>
@@ -523,7 +523,7 @@ m_device-&gt;UpdateBuffer(m_lightCB, &amp;lights, sizeof(lights));</code></pre>
 
 <section id="s4">
 <h2><span class="step">4</span>4096 섀도 아틀라스와 영역 배치</h2>
-<div class="meta"><b>목표</b><span>섀도 맵을 4096² 아틀라스로 키우고 방향광을 왼쪽 위 2048 영역에 그린다. 지역광 타일 12개의 자리를 정한다. 화면은 단계 3과 같아야 한다. <span class="sub">(2026-11-26 기준: 지금 상수는 <code>kShadowAtlasSize = 2048</code>, <code>kShadowTileSize = 512</code>, <code>kShadowLocalTileCount = 16</code> 이고 <code>kShadowDirectionalRegion</code> 은 없습니다. 방향광은 CSM 아틀라스(<code>kCsmAtlasWidth</code>·<code>kCsmAtlasHeight</code> 2048, 칸 <code>kCsmCascadeSize</code> 네 개 모두 1024)에 그립니다 — <code>Graphics/Renderer.h</code>. 지역광 타일 16 개라 그림자를 받는 지역광은 스팟만이면 16 개, 포인트만이면 2 개(6 타일씩)까지입니다.)</span></span>
+<div class="meta"><b>목표</b><span>섀도 맵을 4096² 아틀라스로 키우고 방향광을 왼쪽 위 2048 영역에 그린다. 지역광 타일 12개의 자리를 정한다. 화면은 단계 3과 같아야 한다.<br><span class="sub">2026-11-26 기준: 지금 상수는 <code>kShadowAtlasSize = 2048</code>, <code>kShadowTileSize = 512</code>, <code>kShadowLocalTileCount = 16</code> 이고 <code>kShadowDirectionalRegion</code> 은 없습니다.<br>방향광은 CSM 아틀라스(<code>kCsmAtlasWidth</code>·<code>kCsmAtlasHeight</code> 2048, 칸 <code>kCsmCascadeSize</code> 네 개 모두 1024)에 그립니다 — <code>Graphics/Renderer.h</code>.<br>지역광 타일 16 개라 그림자를 받는 지역광은 스팟만이면 16 개, 포인트만이면 2 개(6 타일씩)까지입니다.</span></span>
 <b>파일</b><span>수정: <code>Graphics/Renderer.h</code>, <code>Graphics/Renderer.cpp</code> (<code>CreateShadowResources</code>, <code>BuildShadowViews</code>, 익명 namespace 도우미), <code>App/DebugUI.cpp</code> (<code>DrawShadowPanel</code>)</span>
 <b>만드는 것</b><span>상수 <code>kShadowDirectionalRegion = 2048</code>, <code>kShadowTileSize = 1024</code>, <code>kShadowLocalTileCount = 12</code>. 도우미 <code>DirectionalRect</code>, <code>LocalTileRect</code>. 멤버 <code>m_usedLocalTiles</code>와 <code>GetUsedLocalTiles()</code></span></div>
 <ul class="todo">
@@ -550,7 +550,7 @@ AtlasRect LocalTileRect(uint32_t tile)
 상수가 private이면 도우미가 접근할 수 없으니 <code>public</code>에 둡니다(<code>kShadowMapSize</code>도 지금 public).</li>
 <li><input type="checkbox"> <code>BuildShadowViews</code>: <code>m_usedLocalTiles = 0;</code>으로 시작. 방향광 뷰의 사각형을 <code>DirectionalRect(0, 1)</code>로, <code>params.y</code>를 <code>orthoSize / kShadowDirectionalRegion</code>으로 바꿉니다(아틀라스 전체가 아니라 그 뷰의 해상도 기준).</li>
 <li><input type="checkbox"> <code>CreateShadowResources</code>: 크기가 상수를 따르므로 로그만 <code>"섀도 아틀라스: %ux%u D32_FLOAT (방향광 %u, 타일 %u × %u)"</code>로 고칩니다. 아틀라스는 64 MB입니다.</li>
-<li><input type="checkbox"> <code>DebugUI::DrawShadowPanel</code>: 트리 노드 라벨을 <code>"Shadow atlas (4096x4096 D32, shown as R)"</code>로, 이미지 크기를 512로 바꾸고, 이미지 위에 뷰 사각형을 그립니다. 아래에 사용량 한 줄을 추가합니다.
+<li><input type="checkbox"> <code>DebugUI::DrawShadowPanel</code>: 트리 노드 라벨을 <code>"Shadow atlas (4096x4096 D32, shown as R)"</code>로, 이미지 크기를 512로 바꾸고, 이미지 위에 뷰 사각형을 그립니다. 이미지 아래에 사용량 한 줄을 추가합니다.
 <pre><code>ImGui::Image(id, ImVec2(512.0f, 512.0f));
 const ImVec2 origin = ImGui::GetItemRectMin();
 const float scale = 512.0f / Renderer::kShadowAtlasSize;
@@ -580,7 +580,7 @@ ImGui::Text("views %u / %u   local tiles %u / %u   skipped lights %u", …);</co
 <ul>
 <li><b>섀도 아틀라스</b>: 여러 섀도 맵을 한 텍스처에 모으는 이유(바인딩 하나, PCF 비교 샘플러 그대로)와 대가(타일 경계 처리, 해상도 고정).</li>
 <li><b>텍셀 밀도</b>: "월드 1m당 섀도 텍셀 수"가 그림자 품질을 정한다는 감각. 방향광 2048에 <code>orthoSize</code> 60이면 텍셀 하나가 약 3cm.</li>
-<li><b>PCF 여백</b>: 5×5 커널 + 쌍선형 보간이 중심에서 몇 텍셀까지 읽는가(이 계획은 3텍셀).</li>
+<li><b>PCF 여백</b>: 5×5 커널 + 이중선형 보간이 중심에서 몇 텍셀까지 읽는가(이 계획은 3텍셀).</li>
 </ul>
 <h4>참고</h4>
 <ul>
@@ -595,7 +595,7 @@ ImGui::Text("views %u / %u   local tiles %u / %u   skipped lights %u", …);</co
 <b>파일</b><span>수정: <code>Scene/ShadowSettings.h</code>, <code>Scene/SceneSerializer.cpp</code>, <code>App/DebugUI.cpp</code>, <code>Graphics/Renderer.h/.cpp</code>, <code>Shaders/BasicPixelShader.hlsl</code></span>
 <b>만드는 것</b><span><code>ShadowSettings::localNormalBias</code>, <code>DirectX::XMMATRIX Renderer::ComputeSpotViewProj(const LightData&amp; light, float&amp; outTanHalfFov) const</code></span></div>
 <ul class="todo">
-<li><input type="checkbox"> <code>ShadowSettings.h</code>: <code>float localNormalBias = 1.0f;   // 원근 뷰(스팟·포인트)의 노멀 오프셋. 단위는 그 위치의 섀도 텍셀 크기</code>. <code>SceneSerializer.cpp</code>의 저장(약 431행 묶음)과 읽기(약 459행 묶음)에 키 <code>"localNormalBias"</code>를 추가하고, <code>DrawShadowPanel</code>에 <code>SliderFloatR("Local normal bias (texels)", &amp;shadow.localNormalBias, kShadowDefaults.localNormalBias, 0.0f, 4.0f)</code>을 추가합니다. <code>UploadShadowConstants</code>의 <code>atlasParams.z</code>에 이 값을 넣습니다.</li>
+<li><input type="checkbox"> <code>ShadowSettings.h</code>: <code>float localNormalBias = 1.0f;   // 원근 뷰(스팟·포인트)의 노멀 오프셋. 단위는 그 위치의 섀도 텍셀 크기</code>.<br><code>SceneSerializer.cpp</code>의 저장(약 431행 묶음)과 읽기(약 459행 묶음)에 키 <code>"localNormalBias"</code>를 추가합니다.<br><code>DrawShadowPanel</code>에 <code>SliderFloatR("Local normal bias (texels)", &amp;shadow.localNormalBias, kShadowDefaults.localNormalBias, 0.0f, 4.0f)</code>을 추가합니다.<br><code>UploadShadowConstants</code>의 <code>atlasParams.z</code>에 이 값을 넣습니다.</li>
 <li><input type="checkbox"> <code>ComputeSpotViewProj</code>:
 <ul>
 <li>눈 = <code>light.position</code>, 방향 = 정규화한 <code>light.direction</code>(0벡터면 (0, −1, 0)). up은 <code>ComputeLightViewProj</code>와 같은 규칙(<code>|dir.y| &gt; 0.99</code>면 +Z, 아니면 +Y). 뷰는 <code>XMMatrixLookToLH(eye, dir, up)</code>.</li>
@@ -610,7 +610,12 @@ ImGui::Text("views %u / %u   local tiles %u / %u   skipped lights %u", …);</co
 <ul>
 <li><code>MultiShadow.json</code> D3D11·D3D12: 두 스팟이 각자 물체의 그림자를 만들고, 두 그림자가 겹친 곳이 더 어둡습니다. 디버그 뷰 4에서 그림자 모양이 분명하게 보입니다. 아틀라스 뷰어에 <code>L1</code>, <code>L2</code> 타일이 생깁니다.</li>
 <li>바이어스 실험(공부용): Local normal bias를 0으로 내려 바닥에 줄무늬(shadow acne)가 생기는 것을 보고, 4로 올려 그림자가 물체에서 떨어지는 것(peter panning)을 봅니다. 기본값 1에서 둘 다 거슬리지 않아야 합니다.</li>
-<li>편집 중 변화: 스팟을 기즈모로 옮기거나 돌리면 그림자가 따라옵니다. 스팟의 Type을 Directional로 바꾸면 그 타일이 비고(아틀라스 뷰어), 두 번째 방향광이므로 <code>skipped lights 1</code>이 됩니다. 조명을 지워도 남는 타일이 없습니다(매 프레임 다시 계산하므로).</li>
+<li>편집 중 변화:
+<ul>
+<li>스팟을 기즈모로 옮기거나 돌리면 그림자가 따라옵니다.</li>
+<li>스팟의 Type을 Directional로 바꾸면 그 타일이 비고(아틀라스 뷰어), 두 번째 방향광이므로 <code>skipped lights 1</code>이 됩니다.</li>
+<li>조명을 지워도 남는 타일이 없습니다(매 프레임 다시 계산하므로).</li>
+</ul></li>
 <li>Outer cone 80°: 중심 60° 안쪽만 그림자가 생기는 것을 확인하고, 이 동작을 받아들일지 정합니다.</li>
 <li>기준 씬(NormalBump·Sponza)은 단계 4와 같아야 합니다(스팟이 없음).</li>
 </ul>
@@ -676,7 +681,11 @@ else if (light.type == LIGHT_POINT)
 <h3>6-B. 지역광 컬링</h3>
 <p>점광 하나가 뷰 6개라 그림자 드로우가 "뷰 수 × 물체 수"로 늘어납니다. D3D12 업로드 링(프레임당 8 MB ÷ 256 B ≈ 32,768회)에는 Sponza 규모에서도 여유가 있지만, 범위 밖 물체를 그리는 것은 낭비이므로 구(sphere) 대 구 검사로 건너뜁니다.</p>
 <ul class="todo">
-<li><input type="checkbox"> <code>RenderShadowPass</code> 맨 앞에서 <code>m_drawList</code>의 항목마다 월드 경계 구를 한 번 계산해 <code>m_itemSpheres</code>(멤버, 프레임마다 재사용)에 넣습니다. 중심 = <code>item.mesh-&gt;GetBounds().Center()</code>를 <code>item.object-&gt;GetWorldMatrix()</code>로 변환(<code>XMVector3TransformCoord</code>). 반지름 = <code>Bounds::Radius()</code> × 월드 행렬 세 축 길이 중 최댓값.</li>
+<li><input type="checkbox"> <code>RenderShadowPass</code> 맨 앞에서 <code>m_drawList</code>의 항목마다 월드 경계 구를 한 번 계산해 <code>m_itemSpheres</code>(멤버, 프레임마다 재사용)에 넣습니다.
+<ul>
+<li>중심 = <code>item.mesh-&gt;GetBounds().Center()</code>를 <code>item.object-&gt;GetWorldMatrix()</code>로 변환(<code>XMVector3TransformCoord</code>).</li>
+<li>반지름 = <code>Bounds::Radius()</code> × 월드 행렬 세 축 길이 중 최댓값.</li>
+</ul></li>
 <li><input type="checkbox"> 뷰 루프 안의 드로우 루프에서 <code>view.cullSphere.w &gt; 0</code>이고 <code>|중심 − 광원| &gt; 반지름 + 범위</code>면 건너뛰고 <code>++m_stats.shadowCulled</code>. 방향광·캐스케이드(<code>w = 0</code>)는 컬링하지 않습니다.</li>
 <li><input type="checkbox"> 통계 줄에 <code>culled %u</code>를 추가합니다.</li>
 </ul>
@@ -712,7 +721,7 @@ else if (light.type == LIGHT_POINT)
 <h3>7-A. 설정</h3>
 <table>
 <tr><th>필드</th><th>기본값</th><th>뜻</th><th>UI</th></tr>
-<tr><td><code>int cascadeCount</code></td><td>1</td><td>1 = 지금처럼 직교 뷰 하나(<code>orthoSize</code>/<code>distance</code>). 2~4 = CSM <span class="tag chk">2026-11-03</span> 지금은 <code>bool cascadeEnabled</code>(기본 켬)가 켜고 끄고, <code>cascadeCount</code>는 2~4(기본 4)입니다. 옛 씬 파일의 <code>cascadeCount</code> 1은 읽을 때 <code>cascadeEnabled = false</code>로 옮깁니다</td><td><code>SliderInt("Cascades", 1, 4)</code> → 체크박스 CSM + <code>SliderInt("Cascades", 2, 4)</code></td></tr>
+<tr><td><code>int cascadeCount</code></td><td>1</td><td>1 = 지금처럼 직교 뷰 하나(<code>orthoSize</code>/<code>distance</code>), 2~4 = CSM.<br><span class="tag chk">2026-11-03</span> 지금은 <code>bool cascadeEnabled</code>(기본 켬)가 켜고 끄고, <code>cascadeCount</code>는 2~4(기본 4)입니다.<br>옛 씬 파일의 <code>cascadeCount</code> 1은 읽을 때 <code>cascadeEnabled = false</code>로 옮깁니다.</td><td><code>SliderInt("Cascades", 1, 4)</code><br>→ 체크박스 CSM + <code>SliderInt("Cascades", 2, 4)</code></td></tr>
 <tr><td><code>float cascadeDistance</code></td><td>60 (2026-11-03부터 기본 200)</td><td>그림자를 그리는 최대 카메라 거리(카메라 far와 작은 쪽)</td><td>5 ~ 300 (CSM일 때만 표시)</td></tr>
 <tr><td><code>float cascadeLambda</code></td><td>0.7</td><td>분할식의 로그(1)·균등(0) 섞는 비율</td><td>0 ~ 1 (CSM일 때만)</td></tr>
 <tr><td><code>float cascadeBlend</code></td><td>0.15 (2026-11-03 추가)</td><td>캐스케이드 경계 블렌딩 구간(그 캐스케이드 깊이 길이의 비율, 0 = 끔)</td><td>0 ~ 0.5 (CSM일 때만)</td></tr>
@@ -720,7 +729,7 @@ else if (light.type == LIGHT_POINT)
 <p>저장 키는 필드 이름 그대로입니다(<code>SceneSerializer.cpp</code> 그림자 묶음). 기본값 1이라 옛 씬은 지금과 똑같이 보입니다. CSM일 때 <code>distance</code>("Light distance")는 "카메라 밖 뒤쪽 캐스터까지 잡는 거리"로 계속 쓰이고, <code>orthoSize</code>는 바이어스 환산 기준으로만 쓰입니다. UI에서 Ortho size 옆에 그렇게 적어 둡니다.</p>
 
 <h3>7-B. <code>AddCascadeViews</code> 알고리즘</h3>
-<p><code>BuildShadowViews</code>의 방향광 분기에서 <code>cascadeCount &gt;= 2 &amp;&amp; camera.IsUsePerspectiveProjection()</code>(2026-11-03 이후: <code>cascadeEnabled &amp;&amp; …</code>)이면 이 함수를, 아니면 지금의 단일 뷰를 씁니다(직교 카메라에서는 절두체 조각 계산이 맞지 않으므로 단일 뷰로 대체).</p>
+<p><code>BuildShadowViews</code>의 방향광 분기에서 <code>cascadeCount &gt;= 2 &amp;&amp; camera.IsUsePerspectiveProjection()</code>이면 <code>AddCascadeViews</code>를, 아니면 지금의 단일 뷰를 씁니다. 2026-11-03 이후에는 조건이 <code>cascadeEnabled &amp;&amp; …</code>로 바뀌었습니다. 직교 카메라에서는 절두체 조각 계산이 맞지 않으므로 단일 뷰로 대체합니다.</p>
 <pre><code>N = cascadeCount,  n = camera.GetNearZ(),  f = min(camera.GetFarZ(), cascadeDistance)
 분할 (practical split):  s[i] = λ · n · (f/n)^(i/N) + (1 − λ) · (n + (f − n) · i/N),   i = 0..N   (s[0] = n, s[N] = f)
 
@@ -780,7 +789,7 @@ else
 <li>먼저 에디터에서 <code>Sponza.json</code>을 열어 Shadows 패널의 Cascades를 4로 바꾸고 <b>Save As</b>로 <code>SponzaCascades.json</code>을 만듭니다(원본 Sponza는 Cascades 1로 두어 회귀 비교용으로 씀).</li>
 <li><code>SponzaCascades.json</code>, Cascades 4, 거리 60: <code>--debug-view=8</code> 스크린샷에서 카메라에서 멀어질수록 빨강 → 초록 → 파랑 → 노랑 띠가 보이고, 그 너머는 회색입니다.</li>
 <li>Cascades 1과 4의 같은 시점 스크린샷 비교: 4에서 카메라 가까운 그림자 경계가 눈에 띄게 선명합니다. Cascades 1은 단계 4와 같아야 합니다(회귀).</li>
-<li><b>흔들림</b>(에디터에서 직접): 카메라를 천천히 옮기고 돌리면서 그림자 가장자리가 반짝이지 않는지 봅니다. 반짝이면 4)의 스냅 부호나 <code>tile</code> 값을, 회전할 때 그림자 크기가 출렁이면 2)의 반지름 계단화를 의심합니다.</li>
+<li><b>흔들림</b>(에디터에서 직접): 카메라를 천천히 옮기고 돌리면서 그림자 가장자리가 반짝이지 않는지 봅니다. 반짝이면 7-B의 4) 스냅 부호나 <code>tile</code> 값을, 회전할 때 그림자 크기가 출렁이면 7-B의 2) 반지름 계단화를 의심합니다.</li>
 <li>캐스케이드 경계에서 그림자가 끊기는 선은 PCF 여백 clamp 때문에 약하게 보일 수 있습니다. 경계 블렌딩은 이 계획에서는 범위 밖이었고, 2026-11-03에 따로 구현했습니다(<code>Cascade blend</code>, <code>csm-study-guide.html</code> 3-2).</li>
 <li>카메라 오브젝트가 있는 씬에서 <code>--select=&lt;카메라 이름&gt;</code>으로 미리보기를 띄워, 미리보기에서도 메인 카메라 범위 안의 그림자가 맞게 보이는지 확인합니다.</li>
 <li>에디터 카메라를 직교로 바꾸면(카메라 설정) CSM 대신 단일 뷰로 그려지고 오류가 없어야 합니다.</li>
@@ -822,7 +831,7 @@ else
 <ul class="todo">
 <li><input type="checkbox"> 위 표를 7장 명령으로 찍고 7장 스크립트로 비교합니다. D3D11과 D3D12 결과끼리도 비교해 봅니다(같은 씬이면 차이가 아주 작아야 함).</li>
 <li><input type="checkbox"> 실행마다 로그에서 <code>[실패]</code>·<code>[경고]</code> 줄과 <code>바인딩 대조 … OK</code>를 확인합니다(7장 명령). 작업 전부터 있던 <code>Live ID3D11Device</code> 경고 외에 새 줄이 없어야 합니다.</li>
-<li><input type="checkbox"> <b>게임 모드</b>: 7장의 <code>GameShot</code>으로 MultiShadow를 D3D11·D3D12로 찍습니다. 게임 실행 파일은 <code>--scene=</code>을 무시하고 프로젝트 파일의 <code>startScene</code>을 열기 때문에, 이 함수가 <code>startScene</code>을 잠깐 바꿨다가 되돌립니다. 로그의 <code>씬 로드: …MultiShadow.json</code> 줄로 맞는 씬이 열렸는지 확인합니다. 게임은 에디터 카메라가 아니라 씬의 Main Camera로 그리므로, CSM 기준 카메라(<code>m_cascadeOrigin</code>)가 그 카메라인지 봅니다. 게임 실행 흐름은 <code>rendering-analysis.html</code> 17.10~17.11에 정리되어 있습니다.</li>
+<li><input type="checkbox"> <b>게임 모드</b>: 7장의 <code>GameShot</code>으로 MultiShadow를 D3D11·D3D12로 찍습니다.<br>게임 실행 파일은 <code>--scene=</code>을 무시하고 프로젝트 파일의 <code>startScene</code>을 열기 때문에, <code>GameShot</code>이 <code>startScene</code>을 잠깐 바꿨다가 되돌립니다.<br>로그의 <code>씬 로드: …MultiShadow.json</code> 줄로 맞는 씬이 열렸는지 확인하고, 게임은 에디터 카메라가 아니라 씬의 Main Camera로 그리므로 CSM 기준 카메라(<code>m_cascadeOrigin</code>)가 그 카메라인지 봅니다.<br>게임 실행 흐름은 <code>rendering-analysis.html</code> 17.10~17.11에 정리되어 있습니다.</li>
 <li><input type="checkbox"> <b>Release x64</b>로도 솔루션을 빌드해 한 번 실행합니다(Debug 전용 검사 코드에 묶인 변수가 있으면 여기서 경고·오류가 납니다).</li>
 <li><input type="checkbox"> 흔적 정리. 저장소 루트에서 검색해 남은 것이 없게 합니다.
 <pre><code>git grep -n -e kShadowMapSize -e ComputeShadowFactor -e lightViewProj -e shadowPosition -e m_lightViewProj -- SherlockEngine
@@ -846,7 +855,7 @@ git grep -n -e "light 0" -e "광원 0" -e "조명 0" -- SherlockEngine</code></p
 <li><b>캐스케이드 경계 블렌딩</b>: 경계 근처에서 두 캐스케이드를 섞어 끊김을 숨김(MS Learn CSM 문서의 "Blending between cascades"). <b>2026-11-03에 구현함</b>(<code>cascadeBlend</code>).</li>
 <li><b>타일 우선순위</b>: 지금은 조명 배열 순서대로 선착순. 카메라와의 거리·화면 크기로 정렬하면 타일이 모자랄 때 더 중요한 조명이 그림자를 받음.</li>
 <li><b>정적 그림자 캐시</b>: 움직이지 않는 지역광의 타일은 매 프레임 다시 그릴 필요가 없음.</li>
-<li><b>원근용 섀도 PSO</b>: 래스터 바이어스(<code>depthBias 2000, slope 2.0</code>)는 직교 맵 기준으로 맞춘 값. 지역광에서 acne·떠 보임이 심하면 바이어스가 다른 PSO를 하나 더 둠(5장 함정 표).</li>
+<li><b>원근용 섀도 PSO</b>: 래스터라이저 바이어스(<code>depthBias 2000, slope 2.0</code>)는 직교 맵 기준으로 맞춘 값. 지역광에서 acne·떠 보임이 심하면 바이어스가 다른 PSO를 하나 더 둠(5장 함정 표).</li>
 <li><b>텍스처 배열·큐브 섀도 맵</b>: RHI에 2D 배열·큐브 DSV가 생기면 아틀라스 대신 쓸 수 있음(<code>ResourceDesc.h</code>는 지금 2D 배열을 만들 수 없음).</li>
 <li><b>디퍼드 렌더링</b>: 로드맵 그대로. 이 작업으로 만든 "조명별 그림자 뷰"는 디퍼드에서도 그대로 쓰임.</li>
 </ul>
@@ -860,11 +869,11 @@ git grep -n -e "light 0" -e "광원 0" -e "조명 0" -- SherlockEngine</code></p
 <tr><th>증상</th><th>원인</th><th>대처</th><th>단계</th></tr>
 <tr><td>D3D12에서만 그림자가 없거나 셰이더가 쓰레기 값을 읽음. D3D11은 정상</td><td>새 b5·b6을 <b>새 바인딩 레이아웃</b>으로 만듦. <code>kMaxBindingSets = 4</code>가 이미 꽉 차 있어 다섯 번째 셋은 조용히 버려짐</td><td>b5·b6은 <b>frame 레이아웃에 추가</b>(결정 D3). 단계 1의 경고가 로그에 찍히는지 확인</td><td>1, 3</td></tr>
 <tr><td>D3D12 로그에 <code>Dynamic 상수버퍼가 이번 프레임에 갱신되지 않음</code></td><td>F8로 그림자를 껐거나 그림자 뷰가 0개라 b5·b6을 올리지 않은 프레임</td><td><code>UploadShadowConstants</code>는 그림자가 꺼져 있어도 <b>매 프레임</b> b6(뷰 0개)과 b5(단위 행렬)를 올림</td><td>3</td></tr>
-<tr><td>그림자 전체가 엉뚱한 곳에 있거나 사라짐</td><td>b5·b6 행렬의 전치 누락. 기존 b0는 <code>XMMatrixTranspose</code> 후 저장하는 규칙</td><td><code>ShadowView</code>에는 행우선 그대로 두고, <code>UploadShadowConstants</code>(b6)와 <code>RenderShadowPass</code>(b5)에서 <b>올릴 때만</b> 전치(단계 3의 규칙). 두 번 전치해도 같은 증상</td><td>3</td></tr>
+<tr><td>그림자 전체가 엉뚱한 곳에 있거나 사라짐</td><td>b5·b6 행렬의 전치 누락. 기존 b0는 <code>XMMatrixTranspose</code> 후 저장하는 규칙</td><td><code>ShadowView</code>에는 행우선 그대로 두고, b6(<code>UploadShadowConstants</code>)와 b5(<code>RenderShadowPass</code>)를 <b>올릴 때만</b> 전치함(단계 3의 규칙).<br>두 번 전치해도 같은 증상이 생김</td><td>3</td></tr>
 <tr><td>cbuffer 크기 검사 실패, 또는 뒤쪽 필드(<code>cascadeSplits</code> 등)만 이상한 값</td><td>HLSL 패킹 규칙: 필드가 16바이트 경계를 넘지 못함. C++ 쪽 오프셋과 다름</td><td>단계 3에 적은 오프셋대로 <code>static_assert(offsetof(...))</code>. 구조체 배열 원소는 16의 배수 크기로</td><td>2, 3</td></tr>
 <tr><td>타일 경계에 옆 조명의 그림자가 비침</td><td>PCF 5×5가 타일 밖 텍셀을 읽음</td><td>UV를 <code>[rect + border, rect + size − border]</code>로 clamp, <code>kShadowPcfBorder = 3</code></td><td>3, 4</td></tr>
 <tr><td>점광 그림자에 45° 방향 선·빈틈</td><td>시야각을 정확히 90°로 잡아 clamp된 여백만큼 덮지 못함, 또는 면 번호 순서가 C++과 HLSL에서 다름</td><td><code>tanHalf = tile / (tile − 2·border)</code>, 표의 면 순서를 양쪽에 똑같이</td><td>6</td></tr>
-<tr><td>스팟·점광 그림자에 줄무늬(acne) 또는 그림자가 물체에서 떠 있음(peter panning)</td><td>원근 깊이는 비선형이라 직교용 상수 바이어스가 거리마다 다르게 작동. 래스터 바이어스도 직교 기준 값</td><td>노멀 오프셋(<code>localNormalBias</code>)을 먼저 조절. 그래도 안 되면 지역광용 섀도 PSO를 따로 둠</td><td>5</td></tr>
+<tr><td>스팟·점광 그림자에 줄무늬(acne) 또는 그림자가 물체에서 떠 있음(peter panning)</td><td>원근 깊이는 비선형이라 직교용 상수 바이어스가 거리마다 다르게 작동. 래스터라이저 바이어스도 직교 기준 값</td><td>노멀 오프셋(<code>localNormalBias</code>)을 먼저 조절. 그래도 안 되면 지역광용 섀도 PSO를 따로 둠</td><td>5</td></tr>
 <tr><td>D3D11 경고 "SRV와 DSV 동시 바인딩", 그림자가 한 프레임 늦게 보임</td><td>그림자 패스가 아틀라스를 DSV로 쓰는 동안 t8에 SRV로 묶여 있음</td><td><code>DrawItems</code>의 frame 셋 재바인딩(그림자 패스 뒤) 순서를 바꾸지 않음</td><td>3</td></tr>
 <tr><td>셰이더 컴파일 경고 X3570 또는 루프 안 샘플링이 깨짐</td><td>동적 분기·루프 안에서 <code>SampleCmp</code>(미분 필요) 사용</td><td>항상 <code>SampleCmpLevelZero</code></td><td>3</td></tr>
 <tr><td>그림자가 없는 조명이 뷰 0번의 그림자를 받음</td><td><code>shadowIndex</code>를 <code>uint</code>로 선언해 −1이 4294967295가 되고, 검사를 <code>&lt; 0</code>으로 함</td><td>C++ <code>int32_t</code>, HLSL <code>int</code>. 검사는 <code>shadowIndex &lt; 0</code>, 인덱싱할 때만 <code>(uint)</code></td><td>2, 3</td></tr>
@@ -883,8 +892,8 @@ git grep -n -e "light 0" -e "광원 0" -e "조명 0" -- SherlockEngine</code></p
 <tr><td>F8로 그림자를 끈 채 D3D12 실행</td><td>모든 조명 그림자 계수 1, 로그에 <code>Dynamic 상수버퍼…</code> 경고 없음</td><td><code>--backend=d3d12</code>로 F8 끈 씬을 저장해 실행 후 로그 검색</td><td>3</td></tr>
 <tr><td>편집 중 조명 Type 변경(방향↔스팟↔점), 삭제, 되돌리기</td><td>다음 프레임에 타일이 다시 배치되고 엉뚱한 그림자가 남지 않음. 되돌리기 후 원래 그림자 복귀</td><td>에디터에서 직접. <code>shadowIndex</code>는 매 프레임 <code>BuildShadowViews</code>가 새로 쓰므로 저장 파일에 들어가면 안 됨</td><td>2, 5, 6</td></tr>
 <tr><td>바깥 원뿔이 시야각 clamp(120°)보다 넓은 스팟</td><td>clamp된 범위까지만 그림자, 크래시·NaN 없음</td><td>Outer cone을 최대로. 디버그 뷰 4에서 검은 얼룩·번쩍임 없음</td><td>5</td></tr>
-<tr><td>CSM 켠 상태의 카메라 미리보기, 직교 메인 카메라</td><td>미리보기는 메인 카메라 범위만 그림자. 직교 카메라는 단일 뷰로 대체</td><td><code>--select=&lt;카메라 이름&gt;</code> 스크린샷(7장의 <code>-Extra</code> 인자), 카메라를 직교로 바꿔 실행</td><td>7</td></tr>
-<tr><td>Range가 아주 작거나(0.01) 큰(1000) 지역광, near보다 가까운 물체</td><td>투영 행렬이 퇴화하지 않음(far &gt; near 보장), 그림자는 없어도 오류 없음</td><td>Lights 패널에서 Range를 양 끝으로. 로그와 디버그 뷰 4</td><td>5, 6</td></tr>
+<tr><td>CSM 켠 상태의 카메라 미리보기<br>직교 메인 카메라</td><td>미리보기는 메인 카메라 범위만 그림자<br>직교 카메라는 단일 뷰로 대체</td><td><code>--select=&lt;카메라 이름&gt;</code> 스크린샷(7장의 <code>-Extra</code> 인자)<br>카메라를 직교로 바꿔 실행</td><td>7</td></tr>
+<tr><td>Range가 아주 작거나(0.01) 큰(1000) 지역광<br>near보다 가까운 물체</td><td>투영 행렬이 퇴화하지 않음(far &gt; near 보장)<br>그림자는 없어도 오류 없음</td><td>Lights 패널에서 Range를 양 끝으로. 로그와 디버그 뷰 4</td><td>5, 6</td></tr>
 </table>
 </section>
 
@@ -927,7 +936,7 @@ function GameShot {
     try     { Shot $Name $Scene $Backend 0 -Exe SherlockGame.exe }
     finally { [IO.File]::WriteAllText($proj, $orig) }
 }</code></pre>
-<p>지금 코드(1be6099 + 작업 트리)에서 실제로 돌려 본 결과: NormalBumpShadowMapping, D3D11, 디버그 뷰 4를 두 번 찍어 비교하면 <code>다른 픽셀 0 / 323390</code>이고, 출력은 <code>바인딩 대조 OK: 29 줄</code>과 경고 한 줄(<code>D3D11: Live ID3D11Device … Refcount: 3</code>, 아래 7-C 참고)입니다. b5·b6을 추가하면 OK 줄 수가 늘어야 합니다.</p>
+<p>지금 코드(1be6099 + 작업 트리)에서 실제로 돌려 본 결과입니다.<br>NormalBumpShadowMapping, D3D11, 디버그 뷰 4를 두 번 찍어 비교하면 <code>다른 픽셀 0 / 323390</code>이 나오고, 출력은 <code>바인딩 대조 OK: 29 줄</code>과 경고 한 줄(<code>D3D11: Live ID3D11Device … Refcount: 3</code>, 아래 7-C 참고)입니다.<br>b5·b6을 추가하면 OK 줄 수가 늘어야 합니다.</p>
 <p>사용 예:</p>
 <pre><code>Shot base-nbsm-d3d11        NormalBumpShadowMapping.json
 Shot base-nbsm-d3d12        NormalBumpShadowMapping.json d3d12
@@ -1015,7 +1024,7 @@ Compare-Shot s8-game-multi-d3d11 s8-game-multi-d3d12 -Full</code></pre>
 <tr><td><code>Dynamic 상수버퍼가 이번 프레임에 갱신되지 않음</code></td><td>없어야</td><td>b5·b6을 올리지 않은 프레임(D3D12)</td></tr>
 <tr><td><code>업로드 링이 가득 참</code></td><td>없어야</td><td>그림자 드로우가 너무 많음(단계 6 컬링 확인)</td></tr>
 <tr><td><code>자동 검증: … screenshot '…'</code></td><td>있어야</td><td>인자가 제대로 들어갔는지</td></tr>
-<tr><td><code>[경고] D3D11: Live ID3D11Device … Refcount: 3</code>, <code>[경고] D3D12: Live ID3D12Device … Refcount: 3</code></td><td>지금도 있음</td><td>종료 시 디바이스 참조가 남았다는 보고. <b>작업 전 코드에서도 두 백엔드 모두 찍힘</b>(2026-10-29, 에디터·게임 둘 다 확인). 이 작업과 무관하니 기준으로 삼고, Refcount 숫자가 늘거나 <code>Live ID3D11Texture2D</code>처럼 새 객체가 보이면 그때 의심합니다(아틀라스·새 상수 버퍼를 <code>Shutdown</code>에서 해제하지 않은 경우).</td></tr>
+<tr><td><code>[경고] D3D11: Live ID3D11Device … Refcount: 3</code><br><code>[경고] D3D12: Live ID3D12Device … Refcount: 3</code></td><td>지금도 있음</td><td>종료 시 디바이스 참조가 남았다는 보고. <b>작업 전 코드에서도 두 백엔드 모두 찍힘</b>(2026-10-29, 에디터·게임 둘 다 확인).<br>이 작업과 무관하니 기준으로 삼고, Refcount 숫자가 늘거나 <code>Live ID3D11Texture2D</code>처럼 새 객체가 보이면 그때 의심합니다(아틀라스·새 상수 버퍼를 <code>Shutdown</code>에서 해제하지 않은 경우).</td></tr>
 </table>
 </section>
 
@@ -1067,7 +1076,7 @@ Compare-Shot s8-game-multi-d3d11 s8-game-multi-d3d12 -Full</code></pre>
 
 <section id="refs">
 <h2>10. 참고 문서</h2>
-<div class="box"><b>쪽 번호를 적지 않은 이유.</b> 쪽 번호는 판·인쇄본·전자책마다 다르고, 합법적으로 볼 수 있는 자료(출판사 목차 등)에서는 쪽까지 확인하지 못했습니다. 틀린 쪽을 적느니 <b>장·절 번호</b>만 적었습니다. 장·절 번호는 같은 판이면 바뀌지 않으므로 책의 목차에서 찾은 뒤 마지막 <b>쪽</b> 칸을 직접 채워 쓰세요. 상태 열: <span class="tag ok">확인됨</span> = 공개 목차 자료로 장·절 번호를 확인함, <span class="tag chk">목차로 확인</span> = 기억에 기댄 번호라 한두 절 어긋날 수 있음. 제목은 원서(영문판) 기준입니다.</div>
+<div class="box"><b>쪽 번호를 적지 않은 이유.</b> 쪽 번호는 판·인쇄본·전자책마다 다르고, 합법적으로 볼 수 있는 자료(출판사 목차 등)에서는 쪽 번호까지 확인하지 못했습니다. 틀린 쪽 번호를 적느니 <b>장·절 번호</b>만 적었습니다. 장·절 번호는 같은 판이면 바뀌지 않으므로 책의 목차에서 찾은 뒤 마지막 <b>쪽</b> 열을 직접 채워 쓰세요.<br>상태 열: <span class="tag ok">확인됨</span> = 공개 목차 자료로 장·절 번호를 확인했습니다. <span class="tag chk">목차로 확인</span> = 기억에 기댄 번호라 한두 절 어긋날 수 있습니다.<br>제목은 원서(영문판) 기준입니다.</div>
 
 <h3>10-A. Frank Luna, <i>Introduction to 3D Game Programming with DirectX 11</i></h3>
 <table>
@@ -1076,7 +1085,7 @@ Compare-Shot s8-game-multi-d3d11 s8-game-multi-d3d12 -Full</code></pre>
 <tr><td>L11-2</td><td>21.1, 21.2</td><td>Rendering Scene Depth / Orthographic Projections</td><td>광원 시점 깊이 패스, 방향광용 직교 투영</td><td>3</td><td><span class="tag chk">목차로 확인</span></td><td class="blank"></td></tr>
 <tr><td>L11-3</td><td>21.3</td><td>Projective Texture Coordinates</td><td>월드 → 텍스처 좌표 변환, y 뒤집기</td><td>3, 4</td><td><span class="tag chk">목차로 확인</span></td><td class="blank"></td></tr>
 <tr><td>L11-4</td><td>21.4 (21.4.1~21.4.7)</td><td>Shadow Mapping</td><td>알고리즘, 21.4.2 바이어스와 앨리어싱, PCF, 셰이더 코드</td><td>3, 5</td><td><span class="tag ok">확인됨</span></td><td class="blank"></td></tr>
-<tr><td>L11-5</td><td>21.5 (21.5.1~21.5.3)</td><td>Large PCF Kernels</td><td>큰 커널의 문제와 대책. 지금 5×5 PCF와 타일 여백의 근거</td><td>3, 4</td><td><span class="tag ok">확인됨</span></td><td class="blank"></td></tr>
+<tr><td>L11-5</td><td>21.5 (21.5.1~21.5.3)</td><td>Large PCF Kernels</td><td>큰 커널의 문제와 대책. 타일 여백과 지금 쓰는 5×5 PCF의 근거</td><td>3, 4</td><td><span class="tag ok">확인됨</span></td><td class="blank"></td></tr>
 <tr><td>L11-6</td><td>7장</td><td>Lighting</td><td>점광·스팟광, 감쇠와 범위, 스팟 원뿔</td><td>5, 6</td><td><span class="tag chk">목차로 확인</span></td><td class="blank"></td></tr>
 <tr><td>L11-7</td><td>5장 (5.6 안의 투영 절)</td><td>The Rendering Pipeline</td><td>원근 투영 행렬, 정규화 깊이(NDC z)가 비선형인 이유</td><td>5</td><td><span class="tag chk">목차로 확인</span></td><td class="blank"></td></tr>
 <tr><td>L11-8</td><td>17장 (동적 큐브맵 절)</td><td>Cube Mapping</td><td>큐브맵 면 순서, 90° 카메라 6대로 장면 그리기</td><td>6</td><td><span class="tag chk">목차로 확인</span></td><td class="blank"></td></tr>
@@ -1090,7 +1099,7 @@ Compare-Shot s8-game-multi-d3d11 s8-game-multi-d3d12 -Full</code></pre>
 <tr><td>L12-1</td><td>4.3.9, 4.3.10</td><td>Set the Viewport / Set the Scissor Rectangles</td><td><code>RSSetViewports</code>, <code>RSSetScissorRects</code>, 커맨드 리스트가 리셋되면 다시 설정해야 함</td><td>1</td><td><span class="tag chk">목차로 확인</span></td><td class="blank"></td></tr>
 <tr><td>L12-2</td><td>20.1, 20.2</td><td>Rendering Scene Depth / Orthographic Projections</td><td>L11-2와 같음 (D3D12 판)</td><td>3</td><td><span class="tag chk">목차로 확인</span></td><td class="blank"></td></tr>
 <tr><td>L12-3</td><td>20.3</td><td>Projective Texture Coordinates</td><td>L11-3과 같음</td><td>3, 4</td><td><span class="tag ok">확인됨</span></td><td class="blank"></td></tr>
-<tr><td>L12-4</td><td>20.4</td><td>Shadow Mapping</td><td>알고리즘, 20.4.2 바이어스와 앨리어싱, PCF, D3D12의 섀도 맵 자원 상태 전이</td><td>3, 5</td><td><span class="tag chk">목차로 확인</span></td><td class="blank"></td></tr>
+<tr><td>L12-4</td><td>20.4</td><td>Shadow Mapping</td><td>알고리즘, 20.4.2 바이어스와 앨리어싱, PCF, D3D12의 섀도 맵 리소스 상태 전이</td><td>3, 5</td><td><span class="tag chk">목차로 확인</span></td><td class="blank"></td></tr>
 <tr><td>L12-5</td><td>20.5</td><td>Large PCF Kernels</td><td>L11-5와 같음</td><td>3, 4</td><td><span class="tag chk">목차로 확인</span></td><td class="blank"></td></tr>
 <tr><td>L12-6</td><td>8장</td><td>Lighting</td><td>L11-6과 같음</td><td>5, 6</td><td><span class="tag chk">목차로 확인</span></td><td class="blank"></td></tr>
 <tr><td>L12-7</td><td>5장 (5.6.3 근처)</td><td>The Rendering Pipeline</td><td>L11-7과 같음</td><td>5</td><td><span class="tag chk">목차로 확인</span></td><td class="blank"></td></tr>
@@ -1108,7 +1117,7 @@ Compare-Shot s8-game-multi-d3d11 s8-game-multi-d3d12 -Full</code></pre>
 <tr><td>W2</td><td>MS Learn <a href="https://learn.microsoft.com/en-us/windows/win32/dxtecharts/common-techniques-to-improve-shadow-depth-maps">Common Techniques to Improve Shadow Depth Maps</a></td><td>shadow acne, peter panning, slope-scale bias, near/far 설정, 텍셀 스냅</td><td>3, 5</td></tr>
 <tr><td>W3</td><td>MS Learn <a href="https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-packing-rules">Packing rules for constant variables</a></td><td>16바이트 경계, 배열 원소 정렬</td><td>2, 3</td></tr>
 <tr><td>W4</td><td>MS Learn <a href="https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12graphicscommandlist-rssetscissorrects">ID3D12GraphicsCommandList::RSSetScissorRects</a></td><td>시저 사각형 규칙</td><td>1</td></tr>
-<tr><td>W5</td><td>LearnOpenGL <a href="https://learnopengl.com/Advanced-Lighting/Shadows/Shadow-Mapping">Shadow Mapping</a></td><td>그림이 많은 입문. "Improving shadow maps", PCF, 직교 vs 원근</td><td>3, 5</td></tr>
+<tr><td>W5</td><td>LearnOpenGL <a href="https://learnopengl.com/Advanced-Lighting/Shadows/Shadow-Mapping">Shadow Mapping</a></td><td>그림이 많은 입문 자료.<br>"Improving shadow maps", PCF, 직교 vs 원근</td><td>3, 5</td></tr>
 <tr><td>W6</td><td>LearnOpenGL <a href="https://learnopengl.com/Advanced-Lighting/Shadows/Point-Shadows">Point Shadows</a></td><td>점광 6면, 큐브 섀도 맵과 거리 비교</td><td>6</td></tr>
 <tr><td>W7</td><td>LearnOpenGL <a href="https://learnopengl.com/Guest-Articles/2021/CSM">CSM</a></td><td>절두체 꼭짓점 → 광원 행렬, 캐스케이드 선택 코드</td><td>7</td></tr>
 <tr><td>W8</td><td>GPU Gems 3, 10장 <a href="https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch10.html">Parallel-Split Shadow Maps on Programmable GPUs</a></td><td>practical split 식(로그·균등 혼합)의 유도</td><td>7</td></tr>
@@ -1117,8 +1126,8 @@ Compare-Shot s8-game-multi-d3d11 s8-game-multi-d3d12 -Full</code></pre>
 
 <h3>10-D. 그 밖의 책과 엔진 문서</h3>
 <ul>
-<li>Akenine-Möller 외, <i>Real-Time Rendering</i> 4판, 7장 "Shadows": 7.4 섀도 맵과 그 안의 캐스케이드 부분(소절 번호는 목차로 확인). 개념을 넓게 정리할 때.</li>
-<li>이 저장소의 <code>docs/rendering-analysis.html</code>: 11.8 그림자 매핑(지금 구조), 7.11·8.9(D3D12 바인딩과 업로드), 14장(Renderer 내부), 17.10~17.11(게임 실행 흐름).</li>
+<li>Akenine-Möller 외, <i>Real-Time Rendering</i> 4판, 7장 "Shadows": 7.4 섀도 맵과 그 안의 캐스케이드 부분(소절 번호는 목차로 확인). 개념을 넓게 정리할 때 참고함.</li>
+<li>이 저장소의 <code>docs/rendering-analysis.html</code>: 11.8 그림자 매핑(지금 구조), 7.11·8.9 D3D12 바인딩과 업로드, 14장 Renderer 내부, 17.10~17.11 게임 실행 흐름.</li>
 <li>이 저장소의 <code>docs/hdr-tonemapping-plan.html</code>: 같은 형식으로 쓴 이전 구현 계획. 단계별 검증을 어떻게 했는지 비교해 볼 수 있음.</li>
 </ul>
 </section>

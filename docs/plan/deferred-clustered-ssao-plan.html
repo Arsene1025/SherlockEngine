@@ -139,15 +139,15 @@ svg .arh { fill: var(--ink2); }
 <header class="top">
   <h1>디퍼드 · 클러스터드 라이팅 · SSAO 구현 계획</h1>
   <p><a href="rendering-roadmap-plan.html">렌더링 구현 순서 계획</a>의 남은 세 단계(2단계 디퍼드 기본, 3단계 조명 컬링·클러스터드 라이팅, 5단계 SSAO)를 이 엔진 코드에 어떻게 넣을지 정리한 문서입니다. 개념 설명, 지금 코드의 어느 자리에 무엇이 들어가는지, 셰이더·C++ 의 구체적인 모양, 단계별 작업 순서와 검증 방법을 담았습니다.</p>
-  <div class="box"><p><b>최종 목표와의 연결.</b> 이 엔진의 목표는 RHI 와 PSO 추상화입니다. 세 단계는 각각 MRT 첫 실사용(2단계), 프레임마다 바뀌는 구조체 버퍼를 조명 외의 용도로 쓰기(3단계), 깊이·G-buffer 를 입력으로 하는 풀스크린 패스 체인(5단계)을 RHI 위에서 두 백엔드로 검증하는 수단입니다.</p></div>
-  <p>2026-11-18 작성. 기준: 커밋 <code>3af4066</code> + 작업 트리. <span class="tag p">제안</span> 표시는 코드에 아직 없는 설계 권고이고, <span class="tag v">완료</span> 는 로드맵에 적혀 있었지만 이미 코드에 있는 것입니다. <b>이 문서를 쓰는 동안 코드는 고치지 않았고, 빌드나 실행으로 확인한 것도 없습니다.</b> 코드 근거는 해당 파일을 읽은 것입니다.</p>
+  <div class="box"><p><b>최종 목표와의 연결.</b> 이 엔진의 목표는 RHI 와 PSO 추상화입니다. 세 단계는 RHI 위에서 두 백엔드로 다음을 검증하는 수단입니다.<br>2단계는 MRT 첫 실사용, 3단계는 프레임마다 바뀌는 구조체 버퍼를 조명 외의 용도로 쓰기, 5단계는 깊이·G-buffer 를 입력으로 하는 풀스크린 패스 체인입니다.</p></div>
+  <p>2026-11-18 작성. 기준: 커밋 <code>3af4066</code> + 작업 트리. <span class="tag p">제안</span> 표시는 코드에 아직 없는 설계 권고이고, <span class="tag v">완료</span> 는 로드맵에 적혀 있었지만 이미 코드에 있는 것입니다. <b>이 문서를 쓰는 동안 코드는 고치지 않았고, 빌드나 실행으로 확인한 것도 없습니다.</b> 코드 근거는 해당 파일을 읽은 결과입니다.</p>
   <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다. 체크박스는 표시용이며 저장되지 않습니다. 단계 번호(2, 3, 5)는 로드맵의 번호를 그대로 쓰고, 장 번호(0~9)는 이 문서 안의 번호입니다.</p>
 </header>
 
 <section id="overview">
 <h2>0. 한눈에 보기</h2>
 
-<p>세 단계가 끝나면 한 뷰(메인 씬 뷰, 카메라 미리보기)의 프레임은 아래 그림의 아래 줄처럼 바뀝니다. 파란 상자가 새로 생기는 패스입니다.</p>
+<p>세 단계가 끝나면 한 뷰(메인 씬 뷰, 카메라 미리보기)의 프레임은 그림 0-1의 아래 줄처럼 바뀝니다. 파란 상자가 새로 생기는 패스입니다.</p>
 
 <figure>
 <svg viewBox="0 0 900 270" role="img" aria-label="지금과 세 단계 뒤의 프레임 패스 비교">
@@ -183,7 +183,7 @@ svg .arh { fill: var(--ink2); }
 <tbody>
 <tr><td>2 디퍼드 기본</td><td>불투명 물체를 G-buffer(MRT 5장)에 그리고 풀스크린 라이팅 패스가 조명을 계산. 조명 루프는 지금의 "모든 조명 순회"를 그대로 씀</td><td>없음 (포맷·MRT·읽기 전용 깊이가 이미 있음)</td><td>없음</td><td>같은 씬의 포워드/디퍼드 픽셀 차이가 몇 레벨 이내, 두 백엔드 일치, D3D12 Debug Layer 메시지 0건</td></tr>
 <tr><td>3a 조명 컬링·섀도 우선순위</td><td>화면에 영향 없는 조명은 섀도 뷰를 만들지 않고, 남은 조명에 점수 순으로 타일 배정</td><td>없음</td><td>없음 (포워드만으로 검증 가능)</td><td>조명 많은 씬에서 보이는 조명이 그림자를 받음. 조명이 타일 수 이하인 씬은 화면이 전과 같음</td></tr>
-<tr><td>3b 클러스터드 라이팅</td><td>CPU 가 뷰마다 16×9×24 클러스터별 조명 목록을 만들어 올리고, 라이팅이 그 목록만 순회 <span class="sub">(2026-11-26 기준: 지금은 컴퓨트 비닝(<code>Graphics/RendererClusterBin.cpp</code> 의 <code>DispatchClusterBinning</code>)이 기본이고, CPU 비닝은 <code>--cluster-gpu=0</code> 이나 에디터의 "GPU clustering" 체크를 끌 때 결과 비교용으로 씁니다.)</span></td><td>없음 (구조체 버퍼 2개 추가)</td><td>2단계의 "모든 조명 순회" 라이팅이 정답 화면</td><td>전체 순회와 클러스터드의 픽셀 차이 1~2 레벨 이내, 조명 많은 씬에서 라이팅 GPU 시간 감소</td></tr>
+<tr><td>3b 클러스터드 라이팅</td><td>CPU 가 뷰마다 16×9×24 클러스터별 조명 목록을 만들어 올리고, 라이팅이 그 목록만 순회<br><span class="sub">(2026-11-26 기준: 지금은 컴퓨트 비닝(<code>Graphics/RendererClusterBin.cpp</code> 의 <code>DispatchClusterBinning</code>)이 기본이고, CPU 비닝은 <code>--cluster-gpu=0</code> 이나 에디터의 "GPU clustering" 체크를 끌 때 결과 비교용으로 씁니다.)</span></td><td>없음 (구조체 버퍼 2개 추가)</td><td>2단계의 "모든 조명 순회" 라이팅이 정답 화면</td><td>전체 순회와 클러스터드의 픽셀 차이 1~2 레벨 이내, 조명 많은 씬에서 라이팅 GPU 시간 감소</td></tr>
 <tr><td>5 SSAO</td><td>깊이·노멀로 화면 공간 AO 를 계산하고 블러한 뒤 환경광(IBL) 항에만 곱함</td><td>없음</td><td>2단계의 G-buffer 와 위치 복원 함수</td><td>AO 디버그 뷰가 구석·접촉부만 어둡고, 끄면 3단계 화면과 같음</td></tr>
 </tbody>
 </table>
@@ -214,7 +214,7 @@ svg .arh { fill: var(--ink2); }
 <section id="now">
 <h2>1. 지금 렌더러 (코드 확인 결과)</h2>
 
-<p>계획이 기대는 지금 코드의 사실을 모았습니다. 뒤의 설계는 전부 이 표들을 전제로 합니다.</p>
+<p>계획이 기대는 지금 코드의 사실을 모았습니다. 뒤의 설계는 전부 이 장의 내용을 전제로 합니다.</p>
 
 <h3 id="now-frame">1.1 프레임 흐름 (<code>Renderer::Render</code>)</h3>
 <pre><code>Render(scene, camera, totalTime, debugDraw)
@@ -268,7 +268,8 @@ Barrier(hdr, ShaderResource)</code></pre>
 <tr><td><code>unlit</code>, <code>blended</code></td><td>재질 상수 b3</td><td>언릿은 조명 없이 알베도 반환. 블렌딩은 프리멀티플라이드 알파 출력</td></tr>
 </tbody>
 </table>
-<p>디버그 뷰(<code>debugParams.x</code>) 0~10 도 이 셰이더 안에 있습니다: 1 알베도, 2 노멀, 3 깊이(카메라 거리), 4 그림자 계수, 5 UV, 6 금속성/거칠기, 7 AO, 8 캐스케이드, 9 F0, 10 클리어코트. 톤 패스(<code>TonemapPixelShader.hlsl</code> 의 <code>PS_Tonemap</code>)는 디버그 뷰일 때 노출·톤매핑을 건너뛰고 <code>saturate</code> 만 합니다.</p>
+<p>디버그 뷰(<code>debugParams.x</code>) 0~10 도 이 셰이더 안에 있습니다.<br>1 알베도, 2 노멀, 3 깊이(카메라 거리), 4 그림자 계수, 5 UV, 6 금속성/거칠기, 7 AO, 8 캐스케이드, 9 F0, 10 클리어코트</p>
+<p>톤 패스(<code>TonemapPixelShader.hlsl</code> 의 <code>PS_Tonemap</code>)는 디버그 뷰일 때 노출·톤매핑을 건너뛰고 <code>saturate</code> 만 합니다.</p>
 
 <h3 id="now-light">1.3 조명과 그림자</h3>
 <ul>
@@ -293,7 +294,7 @@ Barrier(hdr, ShaderResource)</code></pre>
 <tr><td>바인딩 셋</td><td><code>kMaxBindingSets = 4</code>, 레이아웃당 슬롯 <code>kMaxBindingSlots = 24</code>. 셋은 갱신 API 가 없어 다시 만들어야 함(D3D12 는 지연 해제)</td><td>메인 패스가 이미 3개(프레임·오브젝트·재질). 클러스터 버퍼를 새 셋으로 두면 4개로 꽉 참 → 프레임 셋에 넣음</td></tr>
 <tr><td>레지스터</td><td>b0~b13, t0~t31, s0~s15, u0~u7. 한 PSO 의 레이아웃끼리만 겹치지 않으면 됨</td><td>지금 비어 있는 것: <b>t7, t25~t31, b12, b13</b>, s1~s3, s7~</td></tr>
 <tr><td><code>BufferResource</code></td><td>D3D12 에서 루트 SRV (2 DWORD, 범위 검사 없음). 상수버퍼는 루트 CBV</td><td>프레임 셋에 구조체 버퍼 2개를 더하면 루트 시그니처가 4 DWORD 늘어남 (<a href="#unknown">미확인 8.4</a>)</td></tr>
-<tr><td>Dynamic 버퍼</td><td>D3D11 은 <code>Map(WRITE_DISCARD)</code>. D3D12 는 프레임당 8 MB 업로드 링에서 <b><code>desc.size</code> 전체</b>(256 B 정렬)를 매번 새로 잘라 씀. 프레임에 갱신하지 않은 Dynamic 버퍼를 바인딩하면 오류 로그</td><td>클러스터 버퍼는 Dynamic. 뷰 2개 × 용량이 링을 먹으므로 용량 상한을 정함 (<a href="#s3b-buffers">3b 버퍼</a>)</td></tr>
+<tr><td>Dynamic 버퍼</td><td>D3D11 은 <code>Map(WRITE_DISCARD)</code>.<br>D3D12 는 프레임당 8 MB 업로드 링에서 <b><code>desc.size</code> 전체</b>(256 B 정렬)를 매번 새로 잘라 씀.<br>프레임에 갱신하지 않은 Dynamic 버퍼를 바인딩하면 오류 로그</td><td>클러스터 버퍼는 Dynamic. 뷰 2개 × 용량이 링을 먹으므로 용량 상한을 정함 (<a href="#s3b-buffers">3b 버퍼</a>)</td></tr>
 <tr><td>샘플러</td><td>프리셋: LinearWrap, LinearClamp, AnisotropicWrap, PointWrap, PointNoMip. PointClamp 없음</td><td>새 패스는 전부 <code>Load</code> 로 읽어 샘플러가 필요 없게 함</td></tr>
 <tr><td>풀스크린 패스</td><td><code>VS_Screen</code>(정점 입력 없음, <code>Draw(3)</code>). <code>RenderPostPass</code> 는 색 1장·셋 1개·깊이 없음</td><td>라이팅 패스(셋 2개)와 G-buffer 패스(MRT)는 전용 함수가 필요</td></tr>
 </tbody>
@@ -310,7 +311,16 @@ Barrier(hdr, ShaderResource)</code></pre>
 <tr><td>파티클 (여러 개)</td><td>파티클 그리기·컴퓨트</td><td>b8~b11, t21~t24, u0~u5</td><td><code>Particle*.hlsli</code></td></tr>
 </tbody>
 </table>
-<p>이 계획이 새로 쓰는 레지스터 <span class="tag p">제안</span>: <b>t25~t28</b> G-buffer, <b>t23</b> 씬 깊이(파티클과 같은 번호를 그대로 재사용 — 같은 뜻), <b>t29</b> SSAO 결과, <b>t30</b> 클러스터 격자, <b>t31</b> 클러스터 조명 인덱스, <b>b12</b> SSAO 파라미터. t25~t31 을 전부 쓰므로 이후 새 텍스처는 t7 이나 다른 셋의 번호를 재사용해야 합니다.</p>
+<p>이 계획이 새로 쓰는 레지스터 <span class="tag p">제안</span>:</p>
+<ul>
+<li><b>t25~t28</b> G-buffer</li>
+<li><b>t23</b> 씬 깊이(파티클과 같은 번호를 그대로 재사용 — 같은 뜻)</li>
+<li><b>t29</b> SSAO 결과</li>
+<li><b>t30</b> 클러스터 격자</li>
+<li><b>t31</b> 클러스터 조명 인덱스</li>
+<li><b>b12</b> SSAO 파라미터</li>
+</ul>
+<p>t25~t31 을 전부 쓰므로 이후 새 텍스처는 t7 이나 다른 셋의 번호를 재사용해야 합니다.</p>
 </section>
 
 <section id="c-deferred">
@@ -362,20 +372,20 @@ Barrier(hdr, ShaderResource)</code></pre>
 <tr><td>다른 효과에 재사용</td><td>깊이만 있음</td><td>노멀·거칠기가 화면 공간에 남아 SSAO, SSR, 데칼 등이 바로 읽음</td></tr>
 </tbody>
 </table>
-<p>이 엔진에서 디퍼드의 실익은 "오버드로가 큰 씬의 조명 비용"보다 <b>공부와 다음 단계의 토대</b>입니다. MRT 를 처음 실사용해 두 백엔드를 검증하고, 5단계 SSAO 가 G-buffer 노멀을 그대로 읽습니다. 조명 수를 늘리는 일 자체는 3단계 클러스터드가 맡고, 클러스터드는 포워드에도 똑같이 붙습니다(클러스터드 포워드 = Forward+ 의 한 형태).</p>
+<p>이 엔진에서 디퍼드의 실익은 "오버드로가 큰 씬의 조명 비용 절감"보다 <b>공부와 다음 단계의 토대</b>에 있습니다. MRT 를 처음 실사용해 두 백엔드를 검증하고, 5단계 SSAO 가 G-buffer 노멀을 그대로 읽습니다. 조명 수를 늘리는 일 자체는 3단계 클러스터드가 맡고, 클러스터드는 포워드에도 똑같이 붙습니다(클러스터드 포워드 = Forward+ 의 한 형태).</p>
 
 <h3 id="c-deferred-mrt">2.2 MRT (Multiple Render Targets)</h3>
 <p>픽셀 셰이더가 <code>SV_Target0</code>, <code>SV_Target1</code>, … 처럼 여러 출력을 내면, 렌더 패스에 묶인 색 타깃 여러 장에 한 번에 씁니다. 조건은 셋입니다.</p>
 <ol>
 <li>PSO 의 <code>rtvCount</code>·<code>rtvFormats[i]</code> 가 패스의 색 타깃 개수·포맷과 정확히 같아야 함 (D3D12 는 다르면 거부, D3D11 은 결과가 정의되지 않음).</li>
 <li>모든 타깃의 크기가 같아야 함.</li>
-<li>한 텍스처가 같은 패스에서 RTV 이면서 SRV 일 수 없음. D3D11 은 RTV 로 붙일 때 같은 텍스처의 SRV 바인딩을 런타임이 풀고, D3D12 는 리소스 상태가 둘 중 하나여야 함. 그래서 G-buffer 는 "지오메트리 패스에서 RenderTarget → 배리어 → 라이팅 패스에서 ShaderResource"로 전이합니다.</li>
+<li>한 텍스처가 같은 패스에서 RTV 이면서 SRV 일 수 없음.<br>D3D11 은 RTV 로 붙일 때 같은 텍스처의 SRV 바인딩을 런타임이 풀고, D3D12 는 리소스 상태가 둘 중 하나여야 함.<br>그래서 G-buffer 는 "지오메트리 패스에서 RenderTarget → 배리어 → 라이팅 패스에서 ShaderResource"로 전이합니다.</li>
 </ol>
 
 <h3 id="c-deferred-gbuffer">2.3 G-buffer 에 무엇을, 어떤 정밀도로</h3>
 <p>원칙은 "라이팅 패스가 포워드 셰이더와 같은 식을 계산하는 데 필요한 값만, 화면에서 구별되지 않을 정밀도로"입니다.</p>
 <ul>
-<li><b>색 계열(알베도, F0)</b>: 8 비트면 충분하지만 선형으로 저장하면 어두운 값의 계단이 큽니다. <code>_SRGB</code> 포맷은 쓸 때 선형 → sRGB 로 인코딩하고 읽을 때 되돌리므로, 어두운 쪽에 비트가 몰려 정밀도가 좋아집니다. 예: 유전체 F0 0.04 근처에서 선형 8 비트의 한 단계는 1/255 ≈ 0.0039(값의 약 10%)이고, sRGB 8 비트는 0.04 를 약 0.221 → 56/255 로 담아 한 단계가 약 0.0014(약 3.4%)입니다. 복원값도 선형은 10/255 = 0.0392(오차 2%), sRGB 는 약 0.0396(오차 1%)입니다. <b>알파 채널은 sRGB 변환을 받지 않으므로</b> 거칠기·AO 같은 선형 값을 넣어도 됩니다.</li>
+<li><b>색 계열(알베도, F0)</b>: 8 비트면 충분하지만 선형으로 저장하면 어두운 값의 계단이 큽니다. <code>_SRGB</code> 포맷은 쓸 때 선형 → sRGB 로 인코딩하고 읽을 때 되돌리므로, 어두운 쪽에 비트가 몰려 정밀도가 좋아집니다.<br>예: 유전체 F0 0.04 근처에서 선형 8 비트의 한 단계는 1/255 ≈ 0.0039(값의 약 10%)이고, sRGB 8 비트는 0.04 를 약 0.221 → 56/255 로 담아 한 단계가 약 0.0014(약 3.4%)입니다. 복원값도 선형은 10/255 = 0.0392(오차 2%), sRGB 는 약 0.0396(오차 1%)입니다.<br><b>알파 채널은 sRGB 변환을 받지 않으므로</b> 거칠기·AO 같은 선형 값을 넣어도 됩니다.</li>
 <li><b>노멀</b>: 단위 벡터 3 성분을 그대로 담으면 낭비라 2 성분으로 줄입니다(<a href="#c-deferred-oct">2.5</a>). 8 비트 2 성분이면 하이라이트에 띠가 보일 수 있어 16 비트 부동소수점을 씁니다.</li>
 <li><b>위치</b>: 저장하지 않고 깊이 버퍼에서 복원합니다(<a href="#c-deferred-pos">2.4</a>). 깊이는 어차피 있고, <code>R32G32B32A32</code> 위치 타깃은 16 B/픽셀이라 비쌉니다.</li>
 <li><b>발광</b>: 조명과 무관하므로 G-buffer 에 따로 두지 않고, 지오메트리 패스가 HDR 타깃 자체에 바로 씁니다. 라이팅 패스는 그 위에 가산 블렌딩으로 조명을 더합니다.</li>
@@ -406,7 +416,9 @@ float3 ReconstructWorldPosition(float2 svPosition, float depth)
     const float4 h = mul(ndc, invViewProj);     <span class="c">// 행벡터 관례 mul(v, M). C++ 가 전치해서 올림</span>
     return h.xyz / h.w;
 }</code></pre>
-<p><b>정밀도</b>. 원근 투영의 깊이는 d = a + b / z 꼴이라(a = f/(f−n), b = −nf/(f−n)), 깊이 한 단계가 덮는 거리는 Δz ≈ z²·Δd / n 입니다. D24 의 Δd = 2<sup>−24</sup> ≈ 6×10<sup>−8</sup> 이므로 near = 0.1 이면 z = 10 m 에서 약 0.06 mm, z = 100 m 에서 약 6 mm 입니다. 포워드는 보간된 <code>worldPosition</code> 을 쓰므로, <b>먼 곳의 그림자 경계와 날카로운 하이라이트에서 포워드와 디퍼드의 차이가 가장 먼저 보일 것</b>으로 예상합니다. 차이가 허용 범위를 넘으면 깊이를 <code>D32_FLOAT</code> 로 바꾸는 선택지가 있습니다(스텐실을 쓰지 않으므로 잃는 것이 없음, <a href="#s2-risk">위험</a> 참고). 뷰 공간 z 만 필요할 때는 파티클이 쓰는 <code>LinearViewDepth(d, proj._m22, proj._m32, proj._m23)</code>(<code>Particle.hlsli</code>)를 재사용합니다.</p>
+<p><b>정밀도</b>. 원근 투영의 깊이는 d = a + b / z 꼴이라(a = f/(f−n), b = −nf/(f−n)), 깊이 한 단계가 덮는 거리는 Δz ≈ z²·Δd / n 입니다. D24 의 Δd = 2<sup>−24</sup> ≈ 6×10<sup>−8</sup> 이므로 near = 0.1 이면 z = 10 m 에서 약 0.06 mm, z = 100 m 에서 약 6 mm 입니다.</p>
+<p>포워드는 보간된 <code>worldPosition</code> 을 쓰므로, <b>먼 곳의 그림자 경계와 날카로운 하이라이트에서 포워드와 디퍼드의 차이가 가장 먼저 보일 것</b>으로 예상합니다. 차이가 허용 범위를 넘으면 깊이를 <code>D32_FLOAT</code> 로 바꾸는 선택지가 있습니다(스텐실을 쓰지 않으므로 잃는 것이 없음, <a href="#s2-risk">위험</a> 참고).</p>
+<p>뷰 공간 z 만 필요할 때는 파티클이 쓰는 <code>LinearViewDepth(d, proj._m22, proj._m32, proj._m23)</code>(<code>Particle.hlsli</code>)를 재사용합니다.</p>
 
 <h3 id="c-deferred-oct">2.5 옥타헤드럴(팔면체) 노멀 인코딩</h3>
 <p>단위 벡터를 2 성분으로 담는 방법입니다. 단위 구를 팔면체 |x|+|y|+|z| = 1 로 투영하고, 아래 반구(z &lt; 0)의 네 삼각형을 정사각형 바깥 모서리로 접어 펴면 구 전체가 [−1, 1]² 정사각형 하나에 들어갑니다. 구면 좌표(각도 둘)보다 분포가 고르고 삼각함수가 없습니다.</p>
@@ -529,12 +541,14 @@ bias  = −S · log2(n) / log2(f / n)</code></pre>
 </svg>
 <figcaption>그림 3-2. 클러스터의 실제 모양은 절두체 조각이지만, 판정은 그 조각을 감싸는 뷰 공간 AABB 로 합니다(보수적).</figcaption>
 </figure>
-<p>칸 (i, j, k) 의 AABB: 타일의 NDC 범위 x ∈ [−1 + 2i/16, −1 + 2(i+1)/16], y ∈ [1 − 2(j+1)/9, 1 − 2j/9] (타일 행 0 이 화면 위) 의 네 모서리를 깊이 z_k 와 z_(k+1) 두 평면 위로 옮긴 8 점의 최소·최대입니다. 원근이면 NDC (x, y) 와 깊이 z 의 뷰 공간 점은 (x·z / P₁₁, y·z / P₂₂, z) 입니다(P = 투영 행렬, 비대칭 투영이면 P₃₁·P₃₂ 항이 더해짐 — 일반식은 역투영 행렬로 계산). 직교면 (x / P₁₁, y / P₂₂, z). <b>이 AABB 들은 카메라 위치·방향과 무관</b>하고 투영(시야각·종횡비·near·far)과 격자에만 달리므로, 뷰마다 한 번 만들어 두고 투영이 바뀔 때만 다시 계산합니다.</p>
+<p>칸 (i, j, k) 의 AABB는 타일의 NDC 범위 x ∈ [−1 + 2i/16, −1 + 2(i+1)/16], y ∈ [1 − 2(j+1)/9, 1 − 2j/9](타일 행 0 이 화면 위)의 네 모서리를 깊이 z_k 와 z_(k+1) 두 평면 위로 옮긴 8 점의 최소·최대입니다.</p>
+<p>원근이면 NDC (x, y) 와 깊이 z 의 뷰 공간 점은 (x·z / P₁₁, y·z / P₂₂, z) 입니다(P = 투영 행렬, 비대칭 투영이면 P₃₁·P₃₂ 항이 더해짐 — 일반식은 역투영 행렬로 계산).<br>직교면 (x / P₁₁, y / P₂₂, z) 입니다.</p>
+<p><b>이 AABB 들은 카메라 위치·방향과 무관</b>하고 투영(시야각·종횡비·near·far)과 격자에만 달려 있으므로, 뷰마다 한 번 만들어 두고 투영이 바뀔 때만 다시 계산합니다.</p>
 
 <h3 id="c-cluster-test">3.4 조명과 클러스터의 겹침 판정</h3>
 <p>판정은 <b>보수적</b>이어야 합니다. 겹치지 않는 조명을 목록에 넣으면 조금 느려질 뿐이지만, 겹치는 조명을 빼면 화면에 조명이 격자 모양으로 끊깁니다.</p>
 <ul>
-<li><b>포인트</b>: 영향 범위는 구(중심 = 광원, 반지름 = <code>range</code>). 셰이더의 감쇠 <code>CalculateDistanceAttenuation</code> 은 <code>saturate(1 − d / range)²</code> 를 곱하므로 <code>range</code> 에서 정확히 0 이고, 이 구 밖에는 기여가 없습니다(코드 확인). <code>range ≤ 0</code> 이면 <code>max(range, EPSILON)</code> 때문에 모든 곳에서 0 이라 비닝에서 빼도 됩니다. 스팟의 원뿔 항 <code>saturate((cos − outerConeCos) / (inner − outer))</code> 도 바깥 원뿔 밖에서 정확히 0 입니다. 구–AABB 판정은 "AABB 위에서 구 중심에 가장 가까운 점까지의 거리² ≤ r²" 입니다.</li>
+<li><b>포인트</b>: 영향 범위는 구(중심 = 광원, 반지름 = <code>range</code>). 셰이더의 감쇠 <code>CalculateDistanceAttenuation</code> 은 <code>saturate(1 − d / range)²</code> 를 곱하므로 <code>range</code> 에서 정확히 0 이고, 이 구 밖에는 기여가 없습니다(코드 확인). <code>range ≤ 0</code> 이면 <code>max(range, EPSILON)</code> 때문에 모든 곳에서 0 이라 비닝에서 빼도 됩니다. 스팟의 원뿔 항 <code>saturate((cos − outerConeCos) / (inner − outer))</code> 도 바깥 원뿔 밖에서 정확히 0 입니다.<br>구–AABB 판정은 "AABB 위에서 구 중심에 가장 가까운 점까지의 거리² ≤ r²" 입니다.</li>
 <li><b>스팟</b>: 원뿔을 감싸는 구로 판정합니다(원뿔–AABB 정밀 판정은 나중의 개선). 원뿔 반각 θ(= acos(<code>outerConeCos</code>)), 길이 h(= <code>range</code>)일 때 가장 작은 경계 구는 아래 그림의 두 경우입니다.</li>
 <li><b>방향광</b>: 범위가 없으므로 비닝하지 않고 모든 픽셀이 따로 순회합니다. 이를 위해 조명 배열을 "방향광 먼저, 지역광 뒤"로 정렬하고 방향광 개수를 b2 에 둡니다.</li>
 </ul>
@@ -566,7 +580,8 @@ bias  = −S · log2(n) / log2(f / n)</code></pre>
 </svg>
 <figcaption>그림 3-3. 왼쪽: 구–AABB 판정. 가운데·오른쪽: 스팟 원뿔(구면 뚜껑 포함)을 감싸는 가장 작은 구.</figcaption>
 </figure>
-<p>스팟 경계 구의 유도(θ ≤ 45°): 중심을 축 위 거리 t 에 두면 꼭짓점까지 거리 t 와 뚜껑 가장자리(A + h(cos θ·d + sin θ·u))까지 거리가 같아야 하므로 (h cos θ − t)² + h² sin² θ = t² → t = h / (2 cos θ). 뚜껑 꼭대기(A + h·d)까지 거리 h − t ≤ t 도 성립합니다. θ &gt; 45° 이면 이 구가 h·d 방향으로 너무 커지므로 뚜껑 가장자리 원을 대원으로 하는 구(중심 h cos θ, 반지름 h sin θ)가 더 작고, 꼭짓점(거리 h cos θ ≤ h sin θ)도 안에 들어갑니다. 같은 경계 구를 3a 의 화면 밖 판정과 그림자 점수에도 씁니다.</p>
+<p>스팟 경계 구의 유도:<br>θ ≤ 45° 일 때 중심을 축 위 거리 t 에 두면 꼭짓점까지 거리 t 와 뚜껑 가장자리(A + h(cos θ·d + sin θ·u))까지 거리가 같아야 하므로 (h cos θ − t)² + h² sin² θ = t² → t = h / (2 cos θ). 뚜껑 꼭대기(A + h·d)까지 거리 h − t ≤ t 도 성립합니다.<br>θ &gt; 45° 이면 이 구가 h·d 방향으로 너무 커지므로 뚜껑 가장자리 원을 대원으로 하는 구(중심 h cos θ, 반지름 h sin θ)가 더 작고, 꼭짓점(거리 h cos θ ≤ h sin θ)도 안에 들어갑니다.</p>
+<p>같은 경계 구를 3a 의 화면 밖 판정과 그림자 점수에도 씁니다.</p>
 
 <h3 id="c-cluster-data">3.5 GPU 로 보내는 자료구조</h3>
 <figure>
@@ -640,16 +655,16 @@ bias  = −S · log2(n) / log2(f / n)</code></pre>
 <table>
 <thead><tr><th>요소</th><th>하는 일</th><th>이 계획의 선택 <span class="tag p">제안</span></th></tr></thead>
 <tbody>
-<tr><td>샘플 커널</td><td>탄젠트 공간 반구 안의 점 N 개. 가까운 쪽에 더 몰리게 길이를 scale = lerp(0.1, 1, (i/N)²) 로 줄임</td><td>N = 16 (설정으로 8~32). CPU 가 고정 시드로 한 번 만들어 b12 에 올림 (결정적 스크린샷) <span class="sub">(2026-11-26 기준: 지금은 <code>SsaoSettings::sampleCount</code> 가 1..32 정수이고, 길이는 lerp(0.2, 1, (i + u)/N) 의 층화 배치입니다. 원래 식은 평균 길이가 반경의 약 16% 라 반경 끝까지 닿지 않았습니다 — <code>Graphics/RendererSsao.cpp</code> 의 <code>UploadSsaoConstants</code>.)</span></td></tr>
+<tr><td>샘플 커널</td><td>탄젠트 공간 반구 안의 점 N 개. 가까운 쪽에 더 몰리게 길이를 scale = lerp(0.1, 1, (i/N)²) 로 줄임</td><td>N = 16 (설정으로 8~32). CPU 가 고정 시드로 한 번 만들어 b12 에 올림 (결정적 스크린샷)<br><span class="sub">(2026-11-26 기준: 지금은 <code>SsaoSettings::sampleCount</code> 가 1..32 정수이고, 길이는 lerp(0.2, 1, (i + u)/N) 의 층화 배치입니다. 원래 식은 평균 길이가 반경의 약 16% 라 반경 끝까지 닿지 않았습니다 — <code>Graphics/RendererSsao.cpp</code> 의 <code>UploadSsaoConstants</code>.)</span></td></tr>
 <tr><td>회전 노이즈</td><td>모든 픽셀이 같은 커널을 쓰면 띠가 생김. 픽셀마다 커널을 노멀 축으로 돌림</td><td>텍스처 없이 픽셀 좌표의 4×4 패턴으로 16 가지 각도 (Bayer 순서). 4×4 블러가 패턴을 정확히 지움</td></tr>
 <tr><td>범위 검사</td><td>멀리 떨어진 앞 물체가 가림으로 세지는 것(후광)을 막음</td><td>smoothstep(0, 1, radius / |P.z − 장면 z|)</td></tr>
 <tr><td>바이어스</td><td>깊이 정밀도 때문에 평면이 자기를 가리는 것(얼룩) 방지</td><td>뷰 공간 거리 bias (기본 0.025 m)</td></tr>
-<tr><td>블러</td><td>16 샘플의 노이즈를 지움</td><td>4×4 상자 블러, 깊이 차이가 큰 이웃은 가중치를 낮춤(경계 번짐 방지) <span class="sub">(2026-11-26 기준: 지금은 가중치가 0 또는 1 입니다. 중심과의 뷰 z 차가 "중심 z × 5% + bias" 이하인 이웃만 평균합니다 — <code>Shaders/SsaoBlurPixelShader.hlsl</code> 의 <code>PS_SsaoBlur</code>.)</span></td></tr>
+<tr><td>블러</td><td>16 샘플의 노이즈를 지움</td><td>4×4 상자 블러, 깊이 차이가 큰 이웃은 가중치를 낮춤(경계 번짐 방지)<br><span class="sub">(2026-11-26 기준: 지금은 가중치가 0 또는 1 입니다. 중심과의 뷰 z 차가 "중심 z × 5% + bias" 이하인 이웃만 평균합니다 — <code>Shaders/SsaoBlurPixelShader.hlsl</code> 의 <code>PS_SsaoBlur</code>.)</span></td></tr>
 <tr><td>어디에 곱하나</td><td>AO 는 간접광(환경광)의 가림</td><td><b>환경광(IBL 확산 + 반사) 항에만</b>. 직접광에는 곱하지 않음 (지금 재질 AO 와 같은 자리)</td></tr>
 <tr><td>재질 AO 와 합치기</td><td>둘 다 가림이라 곱하면 같은 홈이 두 번 어두워질 수 있음</td><td>기본 <b>최솟값</b> min(재질 AO, SSAO), 비교용으로 곱하기 선택지</td></tr>
 </tbody>
 </table>
-<p><span class="sub">(2026-11-26 기준: 지금은 뷰 공간에서 계산합니다. <code>ViewPositionFromDevice</code> 로 뷰 공간 위치를 복원하고, G-buffer 의 월드 노멀을 <code>view</code> 로 돌린 뒤 샘플을 <code>proj</code> 로 투영합니다 — <code>Shaders/SsaoPixelShader.hlsl</code> 의 <code>PS_Ssao</code>. <a href="#s5-pass">5단계-1</a> 의 <code>PS_Ssao</code>·<code>PS_SsaoBlur</code> 코드 조각도 계획 당시의 월드 공간 판입니다.)</span> 공간은 <b>월드 공간</b>으로 계산합니다. G-buffer 노멀이 월드 공간이고, b0 에 <code>viewProj</code>(샘플 투영), <code>view</code>(뷰 z), 새 <code>invViewProj</code>(복원)가 다 있어서 행렬을 더 늘리지 않습니다. 비교는 뷰 공간 z 로 합니다(장면 깊이는 <code>LinearViewDepth</code>, 샘플 점은 <code>mul(S, view).z</code>).</p>
+<p><span class="sub">(2026-11-26 기준: 지금은 뷰 공간에서 계산합니다. <code>ViewPositionFromDevice</code> 로 뷰 공간 위치를 복원하고, G-buffer 의 월드 노멀을 <code>view</code> 로 돌린 뒤 샘플을 <code>proj</code> 로 투영합니다 — <code>Shaders/SsaoPixelShader.hlsl</code> 의 <code>PS_Ssao</code>. <a href="#s5-pass">5단계-1</a> 의 <code>PS_Ssao</code>·<code>PS_SsaoBlur</code> 코드 조각도 계획 당시의 월드 공간 판입니다.)</span> 계산은 <b>월드 공간</b>에서 합니다. G-buffer 노멀이 월드 공간이고, b0 에 <code>viewProj</code>(샘플 투영), <code>view</code>(뷰 z), 새 <code>invViewProj</code>(복원)가 다 있어서 행렬을 더 늘리지 않습니다. 비교는 뷰 공간 z 로 합니다(장면 깊이는 <code>LinearViewDepth</code>, 샘플 점은 <code>mul(S, view).z</code>).</p>
 
 <h3 id="c-ssao-limits">4.3 한계 (처음부터 알고 가는 것)</h3>
 <ul>
@@ -723,7 +738,7 @@ static bool CanUseDeferred(const Material&amp; m)
 <tr><td>AO 를 알베도 알파에</td><td>sRGB 포맷의 알파는 변환되지 않음. 8 비트면 충분</td><td>GB3 에 둠 (GB3 가 이미 꽉 참)</td></tr>
 </tbody>
 </table>
-<p><b>메모리</b> (G-buffer 4장만): 1920×1080 = 2,073,600 픽셀 × 20 B ≈ <b>39.6 MiB</b>. 에디터 씬 뷰 730×443 ≈ 6.2 MiB, 카메라 미리보기는 그 크기에 따라 따로. 텍스처는 디퍼드가 처음 켜지는 프레임에 뷰마다 만들고(<code>EnsureGBuffer</code>), 꺼져 있으면 만들지 않습니다.</p>
+<p><b>메모리</b> (G-buffer 4장만): 1920×1080 = 2,073,600 픽셀 × 20 B ≈ <b>39.6 MiB</b>. 에디터 씬 뷰 730×443 ≈ 6.2 MiB, 카메라 미리보기는 미리보기 타깃 크기에 따라 따로 듭니다. 텍스처는 디퍼드가 처음 켜지는 프레임에 뷰마다 만들고(<code>EnsureGBuffer</code>), 꺼져 있으면 만들지 않습니다.</p>
 
 <h3 id="s2-shader">2단계-3 셰이더 구조</h3>
 <p>"리팩터링 먼저, 화면이 안 변하는지 확인"이 로드맵의 첫 항목입니다. <code>PS_Main</code> 을 세 덩어리로 나눠 포워드·G-buffer·라이팅 셰이더가 같은 함수를 부르게 합니다.</p>
@@ -819,7 +834,7 @@ GBufferOutput PS_GBuffer(VSOutput input, bool isFrontFace : SV_IsFrontFace)
     if (dv != 0) return DebugViewColor(dv, s, svPos.xy);      <span class="c">// G-buffer 패스가 발광을 0 으로 써 둠</span>
     return float4(ShadeEnvironment(s) + ShadeAllLights(s), 0.0f);   <span class="c">// 알파 0: 블렌드가 HDR 알파를 유지</span>
 }</code></pre>
-<p>라이팅 PSO 는 가산 블렌드(색 One/One, 알파 Zero/One — <code>m_postAddDesc</code> 와 같은 모양)이고 깊이 없음입니다. 포워드의 <code>finalColor = environment + emission + Σ조명</code> 이 디퍼드에서는 HDR 에 <code>emission</code> 을 먼저 쓰고 <code>environment + Σ조명</code> 을 더하는 순서가 됩니다. FP16 덧셈 순서 차이로 생기는 오차는 최하위 비트 수준입니다.</p>
+<p>라이팅 PSO 는 가산 블렌드(색 One/One, 알파 Zero/One — <code>m_postAddDesc</code> 와 같은 모양)를 쓰고 깊이는 끕니다. 포워드의 <code>finalColor = environment + emission + Σ조명</code> 이 디퍼드에서는 HDR 에 <code>emission</code> 을 먼저 쓰고 <code>environment + Σ조명</code> 을 더하는 순서가 됩니다. FP16 덧셈 순서 차이로 생기는 오차는 최하위 비트 수준입니다.</p>
 
 <h4>디버그 뷰</h4>
 <table>
@@ -860,9 +875,9 @@ GBufferOutput PS_GBuffer(VSOutput input, bool isFrontFace : SV_IsFrontFace)
   Barrier(hdr, ShaderResource)</code></pre>
 <ul>
 <li><b>하늘과 클리어 색</b>: 라이팅이 깊이 1 픽셀을 버리므로 그 픽셀의 HDR 은 G-buffer 패스가 지운 <code>scene.clearColor</code> 그대로이고, 하늘이 있으면 ④에서 그 위에 그려집니다. 지금과 같은 결과입니다.</li>
-<li><b>③에 깊이를 붙이지 않는 이유</b>: 붙일 거면 읽기 전용이어야 하는데(같은 깊이를 t23 으로 읽음), 깊이 테스트로 얻을 것이 없습니다(스텐실 연산이 없어 조명 볼륨 마킹을 못 함). 나중에 깊이 테스트로 하늘 픽셀을 거르는 최적화(삼각형을 z = 1 근처에 그리고 Greater 테스트)를 할 수 있습니다.</li>
-<li><b>패스 수</b>: 뷰마다 +2 (GBuffer, DeferredLighting; "MainPass" 가 "Forward" 가 됨) + SSAO 2. <code>Stats::renderPasses</code> 로 확인합니다.</li>
-<li><b>D3D11 바인딩 해제</b>: ①을 열 때 gb0~gb3 이 지난 프레임의 라이팅 셋(SRV)에 꽂혀 있어도 <code>BeginRenderPass</code> 가 RTV 로 붙이며 SRV 를 풉니다. ③ 뒤 ④에서 depth 를 DepthWrite 로 되돌리면, t23 SRV 가 꽂힌 셋(라이팅 셋)이 바인딩된 상태로 쓰기 DSV 가 붙으므로 같은 해제가 일어납니다. 둘 다 기존 동작(<code>RendererPost.cpp</code> 의 블러 주석)과 같은 경로라 문제는 없을 것으로 보지만, D3D11 런타임 경고를 로그로 확인합니다.</li>
+<li><b>③에 깊이를 붙이지 않는 이유</b>: 같은 깊이를 t23 으로 읽으므로 붙이려면 읽기 전용이어야 하는데, 스텐실 연산이 없어 조명 볼륨 마킹을 못 하므로 깊이 테스트로 얻을 것이 없습니다. 나중에 삼각형을 z = 1 근처에 그리고 Greater 테스트로 하늘 픽셀을 거르는 최적화는 할 수 있습니다.</li>
+<li><b>패스 수</b>: 뷰마다 +2(GBuffer, DeferredLighting; "MainPass" 는 "Forward" 가 됨)에 SSAO 2 개가 더해집니다. <code>Stats::renderPasses</code> 로 확인합니다.</li>
+<li><b>D3D11 바인딩 해제</b>: ①을 열 때 gb0~gb3 이 지난 프레임의 G-buffer 셋(SRV)에 꽂혀 있어도 <code>BeginRenderPass</code> 가 RTV 로 붙이며 SRV 를 풉니다. ③ 뒤 ④에서 depth 를 DepthWrite 로 되돌리면, t23 SRV 가 꽂힌 셋(G-buffer 셋)이 바인딩된 상태로 쓰기 DSV 가 붙으므로 같은 해제가 일어납니다. 둘 다 기존 동작(<code>RendererPost.cpp</code> 의 블러 주석)과 같은 경로라 문제는 없을 것으로 보지만, D3D11 런타임 경고를 로그로 확인합니다.</li>
 <li><b>D3D12 상태</b>: <code>DepthRead</code> 는 PS SRV 와 읽기 전용 DSV 를 같이 허용하는 상태이므로 ②③에서 깊이를 SRV 로 읽는 데 추가 전이가 없습니다.</li>
 </ul>
 
@@ -909,7 +924,7 @@ PipelineHandle GetDeferredLightPipeline();
 <ul>
 <li><code>DrawItem</code> 에 <code>bool deferred</code> 와 <code>PipelineHandle gbufferPipeline</code> 추가. <code>deferred = m_settings.deferred &amp;&amp; debugView != 5 &amp;&amp; CanUseDeferred(material)</code>.</li>
 <li>정렬 키 맨 앞을 "디퍼드 → 포워드 불투명 → 블렌딩" 세 묶음으로. 묶음 안은 지금처럼 PSO → 재질 → 메시.</li>
-<li><code>DrawItems</code> 를 둘로 나눔: <code>DrawGBufferItems</code>(디퍼드 항목, <code>gbufferPipeline</code>) 와 <code>DrawForwardItems</code>(포워드 불투명 → 하늘 → 블렌딩). 절두체 컬링은 뷰마다 한 번만 해서 <code>m_stats.culled</code> 가 두 번 세지지 않게 함 (뷰마다 보이는 항목 목록을 한 번 만들어 두 함수가 나눠 씀).</li>
+<li><code>DrawItems</code> 를 둘로 나눔: <code>DrawGBufferItems</code>(디퍼드 항목, <code>gbufferPipeline</code>) 와 <code>DrawForwardItems</code>(포워드 불투명 → 하늘 → 블렌딩).<br>절두체 컬링은 뷰마다 한 번만 해서 <code>m_stats.culled</code> 가 두 번 세지지 않게 함 (뷰마다 보이는 항목 목록을 한 번 만들어 두 함수가 나눠 씀).</li>
 <li>통계 추가 <span class="tag p">제안</span>: <code>deferredDraws</code>, <code>forwardDraws</code> (Stats 패널 한 줄).</li>
 </ul>
 
@@ -928,7 +943,7 @@ PipelineHandle GetDeferredLightPipeline();
 <h4>설정과 실행 인자</h4>
 <ul>
 <li><code>RenderSettings::deferred</code> (<code>bool</code>, 씬에 저장하지 않음). 처음에는 기본 <code>false</code> 로 넣고, 검증이 끝난 커밋에서 기본 <code>true</code> 로 바꿉니다 <span class="tag p">제안</span>.</li>
-<li>실행 인자 <code>--deferred=1|0</code>: <code>--compute-blur</code> 와 같은 방식으로 <code>EditorAutomation.cpp</code> 와 <code>GameApp.cpp</code> 두 곳에서 읽고, <code>EditorAutomation.h</code> 머리 주석 목록에 한 줄.</li>
+<li>실행 인자 <code>--deferred=1|0</code>: <code>--compute-blur</code> 와 같은 방식으로 <code>EditorAutomation.cpp</code> 와 <code>GameApp.cpp</code> 두 곳에서 읽고, <code>EditorAutomation.h</code> 머리 주석 목록에 한 줄 추가.</li>
 <li>에디터 Render Settings 에 "Deferred" 체크박스(<code>DebugUI::DrawRenderSettingsPanel</code>).</li>
 <li>로그: 경로가 바뀔 때만 한 줄 (<code>렌더 경로: 디퍼드</code>) — 블러 경로 로그(<code>PostScratch::blurPath</code>)와 같은 방식으로 자동 검증에서 실제 경로를 확인.</li>
 </ul>
@@ -948,7 +963,7 @@ PipelineHandle GetDeferredLightPipeline();
 <thead><tr><th>확인</th><th>씬 · 방법</th><th>합격선</th></tr></thead>
 <tbody>
 <tr><td>포워드 회귀</td><td><code>--deferred=0</code> 로 <code>ComputeBlur.json</code>, <code>Sponza.json</code>, <code>MultiShadow.json</code> 을 기준 스크린샷과 비교</td><td>차이 0 (리팩터링이 최대 1 이면 그 값을 기록)</td></tr>
-<tr><td>포워드 ↔ 디퍼드</td><td>같은 씬을 <code>--deferred=0/1</code> 로. <code>DamagedHelmet.json</code>(PBR·발광), <code>Sponza.json</code>(컷아웃·그림자·CSM), <code>MultiShadow.json</code>(스팟·포인트), <code>NormalBumpShadowMapping.json</code>(노말 섀도)</td><td>대부분 픽셀 ≤ 2 레벨. 그림자 경계·먼 하이라이트에 고립된 큰 차이가 있으면 위치·개수를 기록하고 원인(깊이 정밀도?)을 디버그 뷰 11 로 확인</td></tr>
+<tr><td>포워드 ↔ 디퍼드</td><td>같은 씬을 <code>--deferred=0/1</code> 로 비교:<br><code>DamagedHelmet.json</code>(PBR·발광)<br><code>Sponza.json</code>(컷아웃·그림자·CSM)<br><code>MultiShadow.json</code>(스팟·포인트)<br><code>NormalBumpShadowMapping.json</code>(노말 섀도)</td><td>대부분 픽셀 ≤ 2 레벨. 그림자 경계·먼 하이라이트에 고립된 큰 차이가 있으면 위치·개수를 기록하고 원인(깊이 정밀도?)을 디버그 뷰 11 로 확인</td></tr>
 <tr><td>재질 확장</td><td>알파 로메오(클리어코트 1.0, 투과), Hornet(ior 1000, specularColor) 을 놓은 새 검증 씬 <span class="tag p">제안</span></td><td>클리어코트·색 F0 가 포워드와 같음. 투과·블렌딩은 포워드 경로라 차이 0</td></tr>
 <tr><td>스킨</td><td><code>MasterChiefWalk.json</code> 편집 모드 (레스트 포즈, 결정적)</td><td>위와 같음</td></tr>
 <tr><td>디버그 뷰</td><td>뷰 1~4, 6~12 를 <code>--debug-view=N</code> 으로 두 경로 비교</td><td>1·2·6·7·9·10 은 G-buffer 양자화 차이만, 11 은 줄무늬 위치가 같음</td></tr>
@@ -961,17 +976,17 @@ PipelineHandle GetDeferredLightPipeline();
 
 <h3 id="s2-rhi">2단계-8 RHI/PSO 목표와의 연결</h3>
 <ul>
-<li>MRT 첫 실사용: <code>rtvFormats[0..4]</code>, <code>colors[0..4]</code> 의 개수·순서·클리어가 두 백엔드에서 같은지. D3D12 의 RTV 압축(핸들이 비면 클리어 색이 밀리는 문제)을 RHI 검사로 막을지 결정 — 렌더 패스의 <code>colors[i].texture</code> 가 비었으면 오류 로그를 남기게 하는 작은 수정을 제안합니다 <span class="tag p">제안</span>.</li>
+<li>MRT 첫 실사용: <code>rtvFormats[0..4]</code>, <code>colors[0..4]</code> 의 개수·순서·클리어가 두 백엔드에서 같은지 확인합니다.<br>D3D12 의 RTV 압축(핸들이 비면 클리어 색이 밀리는 문제)을 RHI 검사로 막을지도 결정합니다. 렌더 패스의 <code>colors[i].texture</code> 가 비었으면 오류 로그를 남기게 하는 작은 수정을 제안합니다 <span class="tag p">제안</span>.</li>
 <li>PSO 변형: 재질 × 정점 포맷 × 미러 × 와이어 × {메인, G-buffer} 로 캐시 항목이 늘어남. Stats 의 <code>PSO cache</code> 숫자를 전후로 기록.</li>
 <li>바인딩: 라이팅 패스는 셋 2개 { 프레임, G-buffer }. 패스 표 기반 바인딩 대조가 새 레이아웃을 그대로 검사하는지 확인.</li>
 </ul>
 
 <h3 id="s2-risk">2단계-9 위험</h3>
 <ul>
-<li><b>위치 복원 정밀도</b>(<a href="#c-deferred-pos">2.4</a>). 그림자 바이어스(<code>shadowSettings.bias</code>, 노말 오프셋)는 포워드의 보간 위치에 맞춰 조정된 값이라 먼 곳에서 여드름(acne)이 생길 수 있습니다. 먼저 디버그 뷰 4 로 비교하고, 안 되면 깊이를 <code>D32_FLOAT</code> 로 바꾸는 것을 실험합니다 — 그림자 맵이 이미 D32 를 SRV 로 읽으므로 RHI 경로는 있습니다. 바꾸면 파티클 PSO 와 디버그 선 PSO 의 <code>dsvFormat</code> 도 같이 바꿔야 합니다(<code>Pass_Particle</code>, <code>GetDebugLinePipeline</code>, <code>GetPipelineFor</code> 의 <code>D24_UNORM_S8_UINT</code>).</li>
+<li><b>위치 복원 정밀도</b>(<a href="#c-deferred-pos">2.4</a>): 그림자 바이어스(<code>shadowSettings.bias</code>, 노말 오프셋)는 포워드의 보간 위치에 맞춰 조정된 값이라 먼 곳에서 그림자 여드름(shadow acne)이 생길 수 있습니다.<br>먼저 디버그 뷰 4 로 비교하고, 안 되면 깊이를 <code>D32_FLOAT</code> 로 바꾸는 것을 실험합니다(그림자 맵이 이미 D32 를 SRV 로 읽으므로 RHI 경로는 있습니다).<br>바꾸면 파티클 PSO 와 디버그 선 PSO 의 <code>dsvFormat</code> 도 같이 바꿔야 합니다(<code>Pass_Particle</code>, <code>GetDebugLinePipeline</code>, <code>GetPipelineFor</code> 의 <code>D24_UNORM_S8_UINT</code>).</li>
 <li><b>바인딩 대조</b>: G-buffer PS 가 <code>GBuffer.hlsli</code> 를 include 해 t25~t29 를 선언만 하는 경우, fxc 가 안 쓰는 리소스를 리플렉션에서 빼는 것을 전제로 합니다. 혹시 남으면 인코딩 함수를 별도 헤더(<code>GBufferEncode.hlsli</code>)로 뺍니다.</li>
 <li><b>sRGB G-buffer 의 RTV/SRV</b>: TYPELESS 로 만들지 않는 포맷이라 RTV·SRV 가 모두 <code>_SRGB</code> 로 만들어질 것으로 봅니다. <code>ColorAttachment::srgbView</code> 가 TYPELESS 가 아닌 텍스처에서 무엇을 하는지 구현 때 확인합니다 (<a href="#unknown">8.2</a>).</li>
-<li><b>디버그 뷰의 톤 패스</b>: 디버그 뷰면 톤 패스가 <code>saturate</code> 만 하므로 G-buffer 패스가 발광을 0 으로 써야 디버그 색이 섞이지 않습니다(위 <code>PS_GBuffer</code>).</li>
+<li><b>디버그 뷰의 톤 패스</b>: 디버그 뷰에서는 톤 패스가 <code>saturate</code> 만 합니다. 그래서 디버그 색에 발광이 섞이지 않도록 G-buffer 패스가 발광을 0 으로 써 두어야 합니다(위 <code>PS_GBuffer</code>).</li>
 <li><b>에디터·게임 두 경로</b>: 씬 뷰(에디터), 카메라 미리보기, 게임 모드(백버퍼 출력, <code>EnsureGameTarget</code>) 세 곳 모두에서 확인합니다. 에디터에서만 보고 끝내지 않습니다.</li>
 </ul>
 </section>
@@ -1030,7 +1045,7 @@ float ShadowScore(const LightBounds&amp; b, const GpuLight&amp; l, XMVECTOR came
 <li><b>절두체</b>: <code>Frustum::FromViewProj(camera.viewProj)</code> 의 <code>Intersects(sphere)</code>. 그림자 패스의 컬링 함수와 같은 것을 씁니다. near 평면을 빼는 옵션(<code>skipNear</code>)은 쓰지 않습니다 — 카메라 뒤 조명도 빛이 앞으로 오면 영향 구가 절두체와 겹치므로 자연히 남습니다.</li>
 <li><b>절두체 밖이어도 조명 배열(t15)에서는 빼지 않습니다</b>. 미리보기 카메라는 다른 곳을 볼 수 있고, 화면 밖 제외는 뷰마다 3b 의 비닝이 합니다. 3a 의 절두체 결과는 <b>그림자 배정</b>과 통계에만 씁니다.</li>
 <li><b>그림자를 못 받은 조명</b>은 지금처럼 <code>shadowIndex = −1</code> 로 그림자 없이 비춥니다. 로드맵의 "먼 조명은 그림자 끔"이 이 동작입니다.</li>
-<li><b>통계</b> <span class="tag p">제안</span>: <code>Stats::lightsVisible</code>(메인 절두체 안), <code>shadowLightsAssigned</code>, 기존 <code>m_skippedShadowLights</code> 는 "후보인데 자리가 없음"으로 뜻을 좁힘. Stats 패널과 로그(바뀔 때만)에 표시.</li>
+<li><b>통계</b> <span class="tag p">제안</span>: <code>Stats::lightsVisible</code>(메인 절두체 안)와 <code>shadowLightsAssigned</code> 를 추가하고, 기존 <code>m_skippedShadowLights</code> 는 "후보인데 자리가 없음"으로 뜻을 좁힘. Stats 패널과 로그(바뀔 때만)에 표시.</li>
 </ul>
 
 <h3 id="s3b">3b. 클러스터드 라이팅</h3>
@@ -1059,7 +1074,7 @@ float ShadowScore(const LightBounds&amp; b, const GpuLight&amp; l, XMVECTOR came
 <h4>칸 범위를 줄이는 방법</h4>
 <p>3,456 칸 × 조명 수를 모두 구–AABB 로 검사하면 조명 256 개에서 88 만 번입니다. 대신 조명마다 겹칠 수 있는 칸의 범위를 먼저 좁힙니다.</p>
 <ol>
-<li><b>깊이</b>: 뷰 공간 구 중심 z 에서 [z − r, z + r] 를 near·far 로 자르고, 그 양 끝의 슬라이스 번호를 같은 식(<code>log2</code>)으로 구함. 구 전체가 near 앞이거나 far 뒤면 이 뷰에서 제외(= 뷰별 절두체 컬링).</li>
+<li><b>깊이</b>: 뷰 공간 구 중심 z 에서 [z − r, z + r] 를 near·far 로 자르고, 그 양 끝의 슬라이스 번호를 3.3 의 슬라이스 식(<code>log2</code>)으로 구함. 구 전체가 near 앞이거나 far 뒤면 이 뷰에서 제외(= 뷰별 절두체 컬링).</li>
 <li><b>화면</b>: 구의 화면 투영을 감싸는 사각형. 정확한 식(구의 투영 경계, Mara &amp; McGuire 2013)이 있지만 처음에는 단순하게 구를 감싸는 뷰 공간 AABB 의 8 꼭짓점을 투영해 min/max 를 냄(카메라가 구 안에 있거나 꼭짓점이 near 뒤면 화면 전체로 둠) <span class="tag p">제안</span>.</li>
 <li>좁힌 범위 (x0..x1, y0..y1, k0..k1) 안의 칸만 구–AABB 판정.</li>
 </ol>
@@ -1083,14 +1098,14 @@ void BinLights(const ClusterGrid&amp;, const XMMATRIX&amp; view, std::span&lt;co
 <thead><tr><th>버퍼</th><th>원소</th><th>크기</th><th>위치</th></tr></thead>
 <tbody>
 <tr><td><code>m_clusterGridBuffer</code></td><td><code>uint2</code> (offset, count)</td><td>3,456 × 8 B = 27,648 B (고정)</td><td>프레임 셋 <b>t30</b></td></tr>
-<tr><td><code>m_clusterIndexBuffer</code></td><td><code>uint</code> 조명 번호</td><td>용량 × 4 B. 처음 16,384 (64 KiB), 모자라면 두 배, 상한 262,144 (1 MiB). 구현 뒤 1,048,576 (4 MiB) 으로 올림 (구현 기록 참고)</td><td>프레임 셋 <b>t31</b></td></tr>
+<tr><td><code>m_clusterIndexBuffer</code></td><td><code>uint</code> 조명 번호</td><td>용량 × 4 B<br>처음 16,384 (64 KiB), 모자라면 두 배, 상한 262,144 (1 MiB)<br>구현 뒤 1,048,576 (4 MiB) 으로 올림 (구현 기록 참고)</td><td>프레임 셋 <b>t31</b></td></tr>
 </tbody>
 </table>
 <ul>
 <li>둘 다 <code>BufferUsage::Dynamic</code>, <code>BufferBind_ShaderResource</code>, 구조체 버퍼(<code>stride</code> 8 / 4). <code>m_lightBuffer</code> 와 같은 방식이고, 다시 만들면 <code>m_boundEnvironment</code> 를 비워 프레임 셋을 다시 만듭니다.</li>
-<li><b>뷰마다 다시 올림</b>: 메인 뷰 비닝 → 업로드 → 메인 패스들, 미리보기 비닝 → 업로드 → 미리보기 패스들. <code>b0</code> 을 미리보기 앞에서 다시 올리는 것과 같은 구조입니다. D3D11 은 <code>Map(WRITE_DISCARD)</code> 로 새 메모리를 받고, D3D12 는 업로드 링에서 새 조각을 받습니다. <b>D3D12 에서 이미 꽂힌 프레임 셋의 루트 SRV 가 두 번째 업로드의 새 주소를 가리키는지</b>가 이 설계의 전제인데, 코드로 확인했습니다: <code>D3D12CommandList::SetResourceSet</code> 은 셋을 기억만 하고, 드로우 직전 <code>ApplyBindings</code> 가 루트 CBV·SRV 를 <b>매 드로우</b> 그 순간의 <code>buffer-&gt;gpuAddress</code> 로 다시 설정합니다. <code>UpdateBuffer</code> 가 새 링 조각으로 주소를 바꾸면 다음 드로우부터 새 내용을 읽습니다 (<a href="#unknown">8.1</a>).</li>
+<li><b>뷰마다 다시 올림</b>: 메인 뷰 비닝 → 업로드 → 메인 패스들, 미리보기 비닝 → 업로드 → 미리보기 패스들 순으로 진행합니다(<code>b0</code> 을 미리보기 앞에서 다시 올리는 것과 같은 구조).<br>D3D11 은 <code>Map(WRITE_DISCARD)</code> 로 새 메모리를 받고, D3D12 는 업로드 링에서 새 조각을 받습니다.<br><b>D3D12 에서 이미 꽂힌 프레임 셋의 루트 SRV 가 두 번째 업로드의 새 주소를 가리키는지</b>가 이 설계의 전제인데, 코드로 확인했습니다. <code>D3D12CommandList::SetResourceSet</code> 은 셋을 기억만 하고, 드로우 직전 <code>ApplyBindings</code> 가 루트 CBV·SRV 를 <b>매 드로우</b> 그 순간의 <code>buffer-&gt;gpuAddress</code> 로 다시 설정합니다. <code>UpdateBuffer</code> 가 새 링 조각으로 주소를 바꾸면 다음 드로우부터 새 내용을 읽습니다 (<a href="#unknown">8.1</a>).</li>
 <li><b>업로드 링 예산</b>: D3D12 의 Dynamic 갱신은 <code>desc.size</code> 전체를 자르므로, 인덱스 버퍼 용량이 1 MiB 까지 커지면 뷰 2개 × (1 MiB + 27 KiB) ≈ 2 MiB 가 8 MB 링에서 나갑니다. 상한을 넘는 칸 목록은 잘라내고 <code>Stats::clusterOverflow</code> 를 올립니다(화면에 조명이 빠짐 → 히트맵에서 보임).</li>
-<li><b>업로드 시점</b>: <code>BeginResourceUploads</code> ~ <code>EndResourceUploads</code> 는 초기 데이터 복사(텍스처 로드 등)를 한 커맨드 리스트로 묶는 구간입니다(<code>D3D12Device</code> 의 주석). Dynamic 버퍼 갱신은 이 구간과 무관해서, 지금도 미리보기 앞의 <code>UploadPerFrameConstants</code> 가 구간 밖에서 b0 을 갱신합니다. 그래서 클러스터 버퍼도 미리보기 앞에서 다시 올릴 수 있습니다. 혹시 한 프레임 안의 두 번째 업로드에 다른 문제가 생기면(예: 링 용량), 대안은 <b>두 뷰의 목록을 한 버퍼에 이어 붙이고</b> 뷰의 시작 오프셋을 b0 에 넣는 방식입니다 (<a href="#unknown">8.1</a>).</li>
+<li><b>업로드 시점</b>: <code>BeginResourceUploads</code> ~ <code>EndResourceUploads</code> 는 초기 데이터 복사(텍스처 로드 등)를 한 커맨드 리스트로 묶는 구간입니다(<code>D3D12Device</code> 의 주석). Dynamic 버퍼 갱신은 이 구간과 무관해서, 지금도 미리보기 앞의 <code>UploadPerFrameConstants</code> 가 구간 밖에서 b0 을 갱신합니다. 그래서 클러스터 버퍼도 미리보기 앞에서 다시 올릴 수 있습니다.<br>혹시 한 프레임 안의 두 번째 업로드에 다른 문제가 생기면(예: 링 용량), 대안은 <b>두 뷰의 목록을 한 버퍼에 이어 붙이고</b> 뷰의 시작 오프셋을 b0 에 넣는 방식입니다 (<a href="#unknown">8.1</a>).</li>
 <li><b>레지스터</b>: t30, t31 은 메인·G-buffer·라이팅·하늘·그림자·파티클 어느 셋과도 겹치지 않습니다. 프레임 셋을 쓰는 모든 PSO 의 루트 시그니처에 루트 SRV 2개(4 DWORD)가 더해집니다.</li>
 </ul>
 
@@ -1130,7 +1145,7 @@ float3 ShadeClusteredLights(Surface s, float2 svPosition)
 <ul>
 <li>라이팅 패스와 포워드 <code>PS_Main</code> 둘 다 <code>clusterParams.w &gt; 0.5</code> 이면 <code>ShadeClusteredLights</code>, 아니면 <code>ShadeAllLights</code> 를 부릅니다. 분기는 상수버퍼 값이라 모든 픽셀이 같은 쪽으로 갑니다(분기 발산 없음).</li>
 <li><b>합산 순서</b>: <code>ShadeAllLights</code> 는 조명 번호 순, 클러스터 목록도 조명 번호 순이라, 칸이 빠뜨린 조명이 없으면 두 결과는 "목록에 없는 조명의 기여(정확히 0)"만 다릅니다. 이론상 같은 값이지만 FP 덧셈에 0 이 아닌 매우 작은 기여가 끼면 1 레벨 차이가 날 수 있습니다.</li>
-<li><b>디버그 뷰 14 "Cluster lights"</b>: 칸의 조명 수를 색으로 (0 검정 → 1 파랑 → 4 초록 → 8 노랑 → 16+ 빨강). <b>15 "Cluster slice"</b>: 슬라이스 번호를 반복 색띠로. 두 뷰는 디퍼드·포워드 둘 다에서 동작.</li>
+<li><b>디버그 뷰 14 "Cluster lights"</b>: 칸의 조명 수를 색으로 표시 (0 검정 → 1 파랑 → 4 초록 → 8 노랑 → 16+ 빨강).<br><b>15 "Cluster slice"</b>: 슬라이스 번호를 반복 색띠로 표시.<br>두 뷰는 디퍼드·포워드 둘 다에서 동작.</li>
 </ul>
 <figure>
 <svg viewBox="0 0 900 140" role="img" aria-label="클러스터 히트맵 색 눈금">
@@ -1149,9 +1164,9 @@ float3 ShadeClusteredLights(Surface s, float2 svPosition)
 <h4>C++ 연결</h4>
 <ul>
 <li><code>BuildGpuLights</code>: 방향광을 앞으로 정렬(안정 정렬 — 같은 종류 안의 순서는 씬 순서). 정렬로 조명 번호가 바뀌므로 <b>3a 의 이력 열쇠는 정렬 전 씬 번호</b>로 둡니다. <code>m_directionalLightCount</code> 기록.</li>
-<li><code>UploadLights</code>: b2 의 <code>directionalCount</code>. <code>LightConstants</code> 16 → 32 B 와 <code>kConstantBuffers</code> 의 크기 표.</li>
-<li><code>Renderer::Render</code>: 메인 뷰 <code>UploadClusters(m_mainView, camera)</code>, 미리보기 앞 <code>UploadClusters(m_previewView, previewCamera)</code>. <code>ViewTarget</code> 에 <code>ClusterGrid clusters</code>(AABB 캐시).</li>
-<li><code>RenderSettings::clustered</code>, <code>--clustered=1|0</code> (<code>EditorAutomation</code>·<code>GameApp</code>), UI 체크박스. 꺼져 있으면 비닝을 하지 않고 버퍼도 갱신하지 않지만, D3D12 Dynamic 규칙 때문에 <b>꺼져 있어도 최소 크기로 한 번은 갱신</b>합니다(<code>UploadLights</code> 가 0 개여도 한 칸 올리는 것과 같은 이유).</li>
+<li><code>UploadLights</code>: b2 에 <code>directionalCount</code> 를 채움. <code>LightConstants</code> 를 16 → 32 B 로 늘리고 <code>kConstantBuffers</code> 의 크기 표도 갱신.</li>
+<li><code>Renderer::Render</code>: 메인 뷰에서 <code>UploadClusters(m_mainView, camera)</code>, 미리보기 앞에서 <code>UploadClusters(m_previewView, previewCamera)</code> 를 호출. <code>ViewTarget</code> 에 <code>ClusterGrid clusters</code>(AABB 캐시) 를 둠.</li>
+<li><code>RenderSettings::clustered</code>, <code>--clustered=1|0</code> (<code>EditorAutomation</code>·<code>GameApp</code>), UI 체크박스. 꺼져 있으면 비닝을 하지 않으나, D3D12 Dynamic 규칙 때문에 <b>꺼져 있어도 최소 크기로 한 번은 갱신</b>합니다(<code>UploadLights</code> 가 0 개여도 한 칸 올리는 것과 같은 이유).</li>
 <li>통계: <code>clusterLightRefs</code>(인덱스 목록 길이), <code>clusterMaxLights</code>(칸 최대), <code>clusterOverflow</code>, 비닝 CPU 시간(Profiler 의 CPU 구간 <code>ClusterBinning</code>).</li>
 </ul>
 
@@ -1167,7 +1182,7 @@ float3 ShadeClusteredLights(Surface s, float2 svPosition)
 <h3 id="s3-tasks">3단계 작업 순서</h3>
 <ul class="todo">
 <li><input type="checkbox"> <b>3a-1</b> <code>ComputeLightBounds</code>, 절두체 검사, 점수·정렬·탐욕 배정, 이력, 통계. 검증: 조명이 타일 수 이하인 씬(<code>MultiShadow.json</code>)의 화면이 전과 같음. <code>ManyLights.json</code> 에서 카메라를 돌리면 화면 안 조명이 그림자를 받고, 경계에서 깜빡이지 않음.</li>
-<li><input type="checkbox"> <b>3b-1</b> 방향광 앞 정렬, b2 32 B. 검증: 화면 차이 0 (합산 순서가 방향광 먼저로 바뀌어 1 레벨 이내).</li>
+<li><input type="checkbox"> <b>3b-1</b> 방향광 앞 정렬, b2 32 B. 검증: 원칙은 화면 차이 0 (합산 순서가 방향광 먼저로 바뀌어 생기는 차이만 1 레벨 이내 허용).</li>
 <li><input type="checkbox"> <b>3b-2</b> <code>RendererClusters.cpp</code>: AABB, 비닝, 버퍼 2개, 프레임 셋 t30·t31, 뷰마다 업로드. 셰이더는 아직 안 씀. 검증: 통계 숫자, Debug Layer 0건, 루트 시그니처 크기 로그.</li>
 <li><input type="checkbox"> <b>3b-3</b> 디버그 뷰 14·15, <code>ShadeClusteredLights</code>, 토글. 검증: 아래 표.</li>
 <li><input type="checkbox"> <b>3b-4</b> 슬라이스 보정(첫 슬라이스 고정 거리)이 필요한지 히트맵을 보고 결정.</li>
@@ -1184,7 +1199,7 @@ float3 ShadeClusteredLights(Surface s, float2 svPosition)
 <tr><td>두 백엔드 · Debug Layer</td><td>D3D11 ↔ D3D12</td><td>최대 1 레벨, 메시지 0건</td></tr>
 </tbody>
 </table>
-<h3 id="s3-risk">위험</h3>
+<h3 id="s3-risk">3단계 위험</h3>
 <ul>
 <li><b>판정이 보수적이지 않은 경우</b>: 스팟 경계 구 식의 실수, 비대칭 투영, AABB 의 y 방향 부호(타일 행 0 이 화면 위). 증상은 칸 경계에서 조명이 잘리는 사각형 모양이라 히트맵과 전체 순회 비교로 바로 보입니다.</li>
 <li><b>셰이더와 CPU 의 슬라이스 식 불일치</b>: <code>log2</code> 와 C++ <code>std::log2</code> 의 미세한 차이로 경계 픽셀이 옆 슬라이스를 고를 수 있음. CPU 의 AABB 는 슬라이스 경계를 정확히 쓰므로, 경계 픽셀이 옆 칸을 고르면 그 칸에도 조명이 들어 있어야 함 — 판정 반지름에 작은 여유(예: +1%)를 둡니다.</li>
@@ -1245,7 +1260,8 @@ for (uint32_t i = 0; i &lt; n; ++i)
     XMStoreFloat4(&amp;kernel[i], v);
 }
 }</code></pre>
-<p><span class="sub">(2026-11-26 기준: 지금 코드의 길이는 <code>0.2 + 0.8 × (i + u) / n</code> 입니다. 균등 난수 × lerp(0.1, 1, (i/n)²) 는 두 번 몰려 실효 반경이 너무 작았습니다 — <code>UploadSsaoConstants</code>.)</span> 길이 배율을 <code>i / n</code> 으로 두어야 샘플 수와 상관없이 마지막 샘플이 반경 끝까지 닿습니다. 설정 UI 는 8/16/32 중에서 고르고, 바뀌면 <code>BuildSsaoKernel</code> 을 다시 불러 b12 에 올립니다 <span class="tag p">제안</span>.</p>
+<p><span class="sub">(2026-11-26 기준: 지금 코드의 길이는 <code>0.2 + 0.8 × (i + u) / n</code> 입니다. 균등 난수 × lerp(0.1, 1, (i/n)²) 는 두 번 몰려 실효 반경이 너무 작았습니다 — <code>UploadSsaoConstants</code>.)</span> 길이 배율을 <code>i / n</code> 으로 두어야 샘플 수와 상관없이 마지막 샘플이 반경 끝까지 닿습니다.</p>
+<p>설정 UI 는 8/16/32 중에서 고르고, 바뀌면 <code>BuildSsaoKernel</code> 을 다시 불러 b12 에 올립니다 <span class="tag p">제안</span>.</p>
 
 <h4><code>PS_Ssao</code></h4>
 <pre><code>float PS_Ssao(float4 svPos : SV_POSITION) : SV_TARGET
@@ -1313,7 +1329,8 @@ if (aoParams.x &gt; 0.5f)
     s.ao = aoParams.y &gt; 0.5f ? s.ao * ssao : min(s.ao, ssao);
 }
 <span class="c">// s.ao 는 ShadeEnvironment 안에서만 쓰임 — 직접광(ShadeLight)에는 들어가지 않음 (지금 PS_Main 과 같은 자리)</span></code></pre>
-<p>SSAO 가 꺼져 있거나 포워드 경로이면 t29 에 흰 1×1 텍스처(<code>TextureCache::GetWhite</code>)를 꽂아, 셋 레이아웃은 같게 두고 값만 1 이 되게 합니다. 디버그 뷰 13 "SSAO" 는 블러 뒤 값을 회색으로, 7 "Occlusion" 은 합친 뒤 값을 보여 줍니다.</p>
+<p>SSAO 가 꺼져 있거나 포워드 경로이면 t29 에 흰 1×1 텍스처(<code>TextureCache::GetWhite</code>)를 꽂아, 셋 레이아웃은 같게 두고 값만 1 이 되게 합니다.</p>
+<p>디버그 뷰 13 "SSAO" 는 블러 뒤 값을 회색으로, 7 "Occlusion" 은 합친 뒤 값을 보여 줍니다.</p>
 
 <h3 id="s5-cpp">5단계-3 C++ 변경</h3>
 <table>
@@ -1323,8 +1340,8 @@ if (aoParams.x &gt; 0.5f)
 <tr><td><code>Scene/SceneSerializer.cpp</code></td><td><code>environment.ssao</code> 객체 읽기·쓰기 (<code>postProcess</code> 와 같은 방식, 없으면 기본값)</td></tr>
 <tr><td>에디터 Environment 패널</td><td>SSAO 묶음: 체크박스·슬라이더. 되돌리기(undo)는 <code>postProcess</code> 편집과 같은 경로</td></tr>
 <tr><td><code>ShaderConstants.h</code></td><td><code>SsaoConstants</code> (544 B) + <code>static_assert</code>, <code>kConstantBuffers</code> 에 <code>SsaoParams</code></td></tr>
-<tr><td><code>Renderer.h</code> 열거형·표</td><td><code>Shader_SsaoPS</code>, <code>Shader_SsaoBlurPS</code>, <code>Layout_Ssao</code> { b0, b12, t23, t26, t13 }, <code>Pass_Ssao</code>, <code>Pass_SsaoBlur</code> (레이아웃 하나를 같이 씀; AO 패스는 t13 에 흰 텍스처, 블러 패스는 t13 에 ssaoRaw) <span class="sub">(2026-11-26 기준: 지금은 입력 AO 가 t13 이 아니라 t29 입니다 — <code>Layout_Ssao</code> { b0, b12, t23, t26, t29 }, <code>Shaders/Ssao.hlsli</code>)</span></td></tr>
-<tr><td><code>RendererTargets.cpp</code></td><td><code>EnsureGBuffer</code> 안에서 SSAO 텍스처 2장(R8_UNORM, RT | SRV)과 셋 2개를 같이 만듦 <span class="sub">(2026-11-26 기준: 지금은 <code>Graphics/RendererDeferred.cpp</code> 의 <code>CreateGBuffer</code> 가 <code>Graphics/RendererSsao.cpp</code> 의 <code>CreateSsaoTargets</code> 를 부르고, 디퍼드 패스 안의 자리는 <code>RenderDeferredScene</code> 입니다)</span>. SSAO 를 켜야 만들게 할지는 메모리(1080p 2 MiB × 2)가 작아 같이 만듦</td></tr>
+<tr><td><code>Renderer.h</code> 열거형·표</td><td><code>Shader_SsaoPS</code>, <code>Shader_SsaoBlurPS</code>, <code>Layout_Ssao</code> { b0, b12, t23, t26, t13 }, <code>Pass_Ssao</code>, <code>Pass_SsaoBlur</code><br>(레이아웃 하나를 같이 씀; AO 패스는 t13 에 흰 텍스처, 블러 패스는 t13 에 ssaoRaw)<br><span class="sub">(2026-11-26 기준: 지금은 입력 AO 가 t13 이 아니라 t29 입니다 — <code>Layout_Ssao</code> { b0, b12, t23, t26, t29 }, <code>Shaders/Ssao.hlsli</code>)</span></td></tr>
+<tr><td><code>RendererTargets.cpp</code></td><td><code>EnsureGBuffer</code> 안에서 SSAO 텍스처 2장(R8_UNORM, RT | SRV)과 셋 2개를 같이 만듦 <span class="sub">(2026-11-26 기준: 지금은 <code>Graphics/RendererDeferred.cpp</code> 의 <code>CreateGBuffer</code> 가 <code>Graphics/RendererSsao.cpp</code> 의 <code>CreateSsaoTargets</code> 를 부르고, 디퍼드 패스 안의 자리는 <code>RenderDeferredScene</code> 입니다)</span>. SSAO 를 켤 때만 만들게 할 수도 있지만, 메모리(1080p 2 MiB × 2)가 작아 같이 만듦</td></tr>
 <tr><td><code>RendererSsao.cpp</code> (새)</td><td><code>UploadSsaoConstants</code>(설정이 바뀔 때만이 아니라 매 프레임 — Dynamic 규칙), <code>RenderSsao(cmd, view)</code></td></tr>
 <tr><td><code>Renderer::RenderScenePass</code></td><td>디퍼드 경로의 ② 자리에서 <code>RenderSsao</code>. 배리어: ssaoRaw·ssao RenderTarget → ShaderResource</td></tr>
 <tr><td>실행 인자</td><td><code>--ssao=1|0</code> 은 씬 설정을 덮어씀 (검증용; 씬 파일에는 저장하지 않음)</td></tr>
@@ -1385,7 +1402,7 @@ if (aoParams.x &gt; 0.5f)
 
 <section id="verify">
 <h2>6. 공통 검증 절차</h2>
-<p>모든 커밋에 같은 절차를 씁니다(<a href="../plan/rendering-roadmap-plan.html">로드맵</a>과 그동안의 후처리·파티클 검증과 같은 방식).</p>
+<p>모든 커밋에 같은 절차를 씁니다(<a href="../plan/rendering-roadmap-plan.html">로드맵</a> 및 그동안의 후처리·파티클 검증과 같은 방식).</p>
 <ol>
 <li><b>솔루션 전체 빌드</b> (Debug x64). 셰이더 <code>.cso</code> 가 새로 만들어졌는지 — 새 셰이더는 vcxproj 등록을 빠뜨리기 쉬움.</li>
 <li><b>시작 로그</b>: <code>cbuffer 크기 일치</code>, 바인딩 대조 통과, 새 PSO 생성 실패 없음.</li>
@@ -1396,7 +1413,7 @@ if (aoParams.x &gt; 0.5f)
 <li><b>크기 변경</b>: 씬 뷰 창 크기를 바꾼 뒤 G-buffer 가 다시 만들어지고 깨짐이 없는지.</li>
 <li><b>비용 기록</b>: Profiler 의 CPU·GPU 구간 숫자를 기록 문서에 표로.</li>
 </ol>
-<div class="box warn"><p>실험용 씬은 Sample 프로젝트가 아니라 SherlockTestScenes 에 만듭니다. 기준 씬을 고치지 말고 복사본을 만듭니다(예: <code>ComputeBlur.json</code> 을 기준 스크린샷용으로 쓴 것처럼).</p></div>
+<div class="box warn"><p>실험용 씬은 Sample 프로젝트가 아니라 SherlockTestScenes 에 만듭니다. 기준 씬을 고치지 말고 복사본을 만듭니다(예: 기준 스크린샷용으로 <code>ComputeBlur.json</code> 을 따로 만들어 쓴 것처럼).</p></div>
 </section>
 
 <section id="files">
@@ -1408,14 +1425,14 @@ if (aoParams.x &gt; 0.5f)
 <tr><td><code>Shaders/MaterialSurface.hlsli</code> <span class="tag p">새</span></td><td>2</td><td><code>SampleMaterial</code>: 재질 텍스처 → 알베도·F0·F90·노멀 둘·코팅·발광</td></tr>
 <tr><td><code>Shaders/GBuffer.hlsli</code> <span class="tag p">새</span></td><td>2, 5</td><td>t23, t25~t29 선언, <code>EncodeOct</code>·<code>DecodeOct</code>, <code>ReconstructWorldPosition</code></td></tr>
 <tr><td><code>Shaders/Ssao.hlsli</code> <span class="tag p">새</span></td><td>5</td><td>b12, t13 입력</td></tr>
-<tr><td><code>Shaders/BasicPixelShader.hlsl</code></td><td>2, 3b</td><td>위 헤더를 쓰도록 축소. 디버그 뷰 11·12, 클러스터 분기</td></tr>
+<tr><td><code>Shaders/BasicPixelShader.hlsl</code></td><td>2, 3b</td><td><code>Shading.hlsli</code>·<code>MaterialSurface.hlsli</code> 를 쓰도록 축소. 디버그 뷰 11·12, 클러스터 분기</td></tr>
 <tr><td><code>Shaders/GBufferPixelShader.hlsl</code>, <code>DeferredLightingPixelShader.hlsl</code> <span class="tag p">새</span></td><td>2</td><td><code>PS_GBuffer</code>, <code>PS_DeferredLighting</code></td></tr>
 <tr><td><code>Shaders/SsaoPixelShader.hlsl</code>, <code>SsaoBlurPixelShader.hlsl</code> <span class="tag p">새</span></td><td>5</td><td><code>PS_Ssao</code>, <code>PS_SsaoBlur</code></td></tr>
 <tr><td><code>Shaders/Common.hlsli</code></td><td>2</td><td>b0 에 <code>invViewProj</code>, <code>screenParams</code>, <code>clusterParams</code>, <code>clusterDepth</code>, <code>aoParams</code>. <code>debugParams</code> 주석</td></tr>
 <tr><td><code>Shaders/Lighting.hlsli</code></td><td>3b</td><td>b2 <code>directionalCount</code>, t30·t31, <code>ClusterIndex</code></td></tr>
 <tr><td><code>Graphics/ShaderConstants.h</code></td><td>2, 3b, 5</td><td><code>PerFrameConstants</code> 432 B, <code>LightConstants</code> 32 B, <code>SsaoConstants</code> 544 B, 새 슬롯 상수, <code>static_assert</code></td></tr>
-<tr><td><code>Graphics/Renderer.h</code></td><td>전부</td><td>열거형(셰이더·레이아웃·패스), <code>ViewTarget</code> 필드, <code>RenderSettings::deferred</code>·<code>clustered</code>, <code>Stats</code> 필드, 새 함수 선언, 클러스터 버퍼 멤버</td></tr>
-<tr><td><code>Graphics/Renderer.cpp</code></td><td>전부</td><td><code>kShaders</code>·<code>kPasses</code>·<code>kConstantBuffers</code>, <code>CreateLayouts</code>, <code>BuildDrawList</code>(경로 판정), <code>RenderScenePass</code>(디퍼드 분기), <code>DrawGBufferItems</code>·<code>DrawForwardItems</code>, <code>GetGBufferPipelineFor</code>, <code>UploadPerFrameConstants</code>, <code>BuildGpuLights</code>(방향광 정렬), <code>UploadLights</code></td></tr>
+<tr><td><code>Graphics/Renderer.h</code></td><td>전부</td><td>열거형(셰이더·레이아웃·패스), <code>ViewTarget</code> 필드, <code>RenderSettings::deferred</code>·<code>clustered</code>,<br><code>Stats</code> 필드, 새 함수 선언, 클러스터 버퍼 멤버</td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code></td><td>전부</td><td><code>kShaders</code>·<code>kPasses</code>·<code>kConstantBuffers</code>, <code>CreateLayouts</code>,<br><code>BuildDrawList</code>(경로 판정), <code>RenderScenePass</code>(디퍼드 분기),<br><code>DrawGBufferItems</code>·<code>DrawForwardItems</code>, <code>GetGBufferPipelineFor</code>,<br><code>UploadPerFrameConstants</code>, <code>BuildGpuLights</code>(방향광 정렬), <code>UploadLights</code></td></tr>
 <tr><td><code>Graphics/RendererTargets.cpp</code></td><td>2, 5</td><td><code>EnsureGBuffer</code>, <code>DestroyGBuffer</code>, SSAO 텍스처·셋</td></tr>
 <tr><td><code>Graphics/RendererDeferred.cpp</code> <span class="tag p">새</span></td><td>2</td><td><code>RenderGBufferPass</code>, <code>RenderDeferredLighting</code>, <code>GetDeferredLightPipeline</code></td></tr>
 <tr><td><code>Graphics/RendererShadow.cpp</code></td><td>3a</td><td><code>ComputeLightBounds</code>, 점수·정렬·배정, 이력</td></tr>
@@ -1454,7 +1471,7 @@ if (aoParams.x &gt; 0.5f)
 <li>노멀 인코딩: Cigolle, Donow, Evangelakos, Mara, McGuire, Meyer, "A Survey of Efficient Representations for Independent Unit Vectors", JCGT 3(2), 2014.</li>
 <li>클러스터드: Olsson, Billeter, Assarsson, "Clustered Deferred and Forward Shading", HPG 2012. Persson, "Practical Clustered Shading", SIGGRAPH 2015 Course (Avalanche, 지수 슬라이스). Harada, McKee, Yang, "Forward+", Eurographics 2012.</li>
 <li>구의 화면 투영 경계: Mara &amp; McGuire, "2D Polyhedral Bounds of a Clipped, Perspective-Projected 3D Sphere", JCGT 2(2), 2013.</li>
-<li>SSAO: Mittring, "Finding Next Gen — CryEngine 2", SIGGRAPH 2007 Course. 법선 방향 반구 방식은 Chapman 의 2011 튜토리얼과 LearnOpenGL 의 SSAO 장이 널리 쓰이는 설명. 후속: Jimenez 외, "Practical Real-Time Strategies for Accurate Indirect Occlusion" (GTAO), SIGGRAPH 2016 Course.</li>
+<li>SSAO: Mittring, "Finding Next Gen — CryEngine 2", SIGGRAPH 2007 Course. 법선 방향 반구 방식에 대해서는 Chapman 의 2011 튜토리얼과 LearnOpenGL 의 SSAO 장이 널리 쓰이는 설명. 후속: Jimenez 외, "Practical Real-Time Strategies for Accurate Indirect Occlusion" (GTAO), SIGGRAPH 2016 Course.</li>
 </ul>
 <p class="foot">참고 자료는 기억에 기댄 목록이며 이 문서를 쓰면서 원문을 다시 열어 보지는 않았습니다.</p>
 </section>
