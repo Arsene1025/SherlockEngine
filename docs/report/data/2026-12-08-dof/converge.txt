@@ -1,0 +1,15 @@
+frame=2 dofFocus=0.000
+frame=3 dofFocus=0.000
+frame=4 dofFocus=59.503
+frame=5 dofFocus=59.503
+frame=6 dofFocus=52.322
+frame=7 dofFocus=46.037
+frame=8 dofFocus=40.537
+frame=9 dofFocus=35.723
+frame=10 dofFocus=31.511
+frame=12 dofFocus=24.597
+frame=15 dofFocus=17.139
+frame=20 dofFocus=9.761
+frame=30 dofFocus=4.027
+frame=40 dofFocus=2.516
+frame=60 dofFocus=2.013

@@ -123,6 +123,12 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	// 머리카락 디퍼드 (stage5-plan 3.7): 라이팅의 머리카락 변형 (일반·SSS)
 	{ L"DeferredLightingHairPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightHairPS" },
 	{ L"DeferredLightingSssHairPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightSssHairPS" },
+	// 피사계 심도 (docs/plan/dof-plan.html, Shaders/Dof.hlsli): TAA 뒤 컴퓨트 다섯 패스
+	{ L"DofFocusComputeShader.hlsl", "CS_DofFocus", ShaderStage::Compute, "DofFocusCS" },               // 초점 거리 → 초점 버퍼 (u2)
+	{ L"DofPrepareComputeShader.hlsl", "CS_DofPrepare", ShaderStage::Compute, "DofPrepareCS" },         // hdr·깊이 → 반해상도 색 + CoC
+	{ L"DofTileComputeShader.hlsl", "CS_DofTile", ShaderStage::Compute, "DofTileCS" },                  // 16 px 타일 최대 CoC (줄이기·넓히기)
+	{ L"DofGatherComputeShader.hlsl", "CS_DofGather", ShaderStage::Compute, "DofGatherCS" },            // 앞·뒤 필드 모으기
+	{ L"DofCompositeComputeShader.hlsl", "CS_DofComposite", ShaderStage::Compute, "DofCompositeCS" },   // 합성 → post.temp
 };
 
 struct Renderer::PassInfo
@@ -210,6 +216,11 @@ const Renderer::ComputePassInfo Renderer::kComputePasses[Renderer::ComputePass_C
 	{ "ClusterFill", Shader_ClusterFillCS, { Layout_ClusterBin }, 1 },
 	{ "InstanceCullReset", Shader_InstanceCullResetCS, { Layout_InstanceCull }, 1 },   // 두 패스가 같은 셋 하나
 	{ "InstanceCull", Shader_InstanceCullCS, { Layout_InstanceCull }, 1 },
+	{ "DofFocus", Shader_DofFocusCS, { Layout_DofFocus }, 1 },   // 피사계 심도: 패스마다 레이아웃 하나
+	{ "DofPrepare", Shader_DofPrepareCS, { Layout_DofPrepare }, 1 },
+	{ "DofTile", Shader_DofTileCS, { Layout_DofTile }, 1 },      // 줄이기·넓히기가 같은 레이아웃 (셋 둘)
+	{ "DofGather", Shader_DofGatherCS, { Layout_DofGather }, 1 },
+	{ "DofComposite", Shader_DofCompositeCS, { Layout_DofComposite }, 1 },
 };
 
 namespace
@@ -260,6 +271,7 @@ namespace
 		{ "InstanceCull", sizeof(InstanceCullConstants) },
 		{ "Trail", sizeof(TrailConstants) },
 		{ "Lightning", sizeof(LightningConstants) },
+		{ "DofConstants", sizeof(DofConstants) },
 	};
 
 	// 레지스터 문자. 텍스처와 구조체 버퍼는 같은 t# 공간을 씀.
@@ -330,6 +342,7 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_shadowsCB = makeCB(sizeof(ShadowConstants), "CB_Shadows");             // b6
 	m_ssaoCB = makeCB(sizeof(SsaoConstants), "CB_Ssao");                     // b12 (SSAO 셋)
 	m_sssCB = makeCB(sizeof(SssConstants), "CB_Sss");                        // b4 (피부 SSS 셋, 패스마다)
+	m_dofCB = makeCB(sizeof(DofConstants), "CB_Dof");                        // b4 (피사계 심도 셋, 패스마다)
 	m_uiCB = makeCB(sizeof(UIConstants), "CB_UI");                           // b4 (게임 UI 셋. 캔버스 행렬, 프레임에 한 번)
 	// 클러스터 (3b): 상자마다 (시작, 개수) 와 조명 번호 목록. 둘 다 프레임 셋(t30, t31)에 꽂히고 뷰마다 다시 올림 (Dynamic).
 	// 번호 목록은 모자라면 EnsureClusterCapacity 가 두 배로 다시 만듦.
@@ -337,7 +350,7 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_clusterIndexCapacity = kInitialClusterLightRefs;
 	m_clusterIndexBuffer = m_device->CreateBuffer(BufferDesc{ .size = m_clusterIndexCapacity * static_cast<uint32_t>(sizeof(uint32_t)), .usage = BufferUsage::Dynamic, .bindFlags = BufferBind_ShaderResource, .stride = sizeof(uint32_t), .debugName = "SB_ClusterLights" });
 	if (!m_perFrameCB.IsValid() || !m_perObjectCB.IsValid() || !m_skinCB.IsValid() || !m_prevSkinCB.IsValid() || !m_oceanCB.IsValid() || !m_debugLineVB.IsValid() || !m_lightCB.IsValid() || !m_lightBuffer.IsValid() || !m_postParamsCB.IsValid() ||
-		!m_shadowPassCB.IsValid() || !m_shadowsCB.IsValid() || !m_blurWeights.IsValid() || !m_ssaoCB.IsValid() || !m_sssCB.IsValid() || !m_clusterGridBuffer.IsValid() || !m_clusterIndexBuffer.IsValid() || !m_uiCB.IsValid() || !m_rainCB.IsValid() || !m_outlineCB.IsValid() || !m_instanceBuffer.IsValid() || !m_instanceStream.IsValid())
+		!m_shadowPassCB.IsValid() || !m_shadowsCB.IsValid() || !m_blurWeights.IsValid() || !m_ssaoCB.IsValid() || !m_sssCB.IsValid() || !m_dofCB.IsValid() || !m_clusterGridBuffer.IsValid() || !m_clusterIndexBuffer.IsValid() || !m_uiCB.IsValid() || !m_rainCB.IsValid() || !m_outlineCB.IsValid() || !m_instanceBuffer.IsValid() || !m_instanceStream.IsValid())
 	{
 		Log::Error("Renderer::Initialize : 상수버퍼 생성 실패.");
 		return false;
@@ -675,6 +688,48 @@ bool Renderer::CreateLayouts()
 	trailLayout.debugName = "Layout_Trail";
 	trailLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kCBSlotTrail);   // b8
 	trailLayout.Add(BindingType::BufferResource, ShaderStageMask_Vertex, kSRVSlotTrailSections);                   // t21
+
+	// 피사계 심도 (docs/plan/dof-plan.html, RendererDof.cpp): 컴퓨트 다섯 패스, 패스마다 쓰는 슬롯만. 한 레이아웃에 안 쓰는 UAV 칸을 두면 그 칸에도
+	// UnorderedAccess 상태이면서 같은 셋의 SRV 와 겹치지 않는 텍스처를 꽂아야 함 (Layout_ParticleStep 주석 — 두 백엔드가 바인딩 자체를 검사).
+	// 전부 Load 로 읽어 샘플러가 없음. 슬롯 순서가 RendererDof.cpp 의 bindings 순서임.
+	const auto dofLayout = [&](LayoutId id, const char* name) -> BindingLayoutDesc&
+	{
+		BindingLayoutDesc& layout = m_layoutDescs[id];
+		layout = BindingLayoutDesc{};
+		layout.debugName = name;
+		return layout;
+	};
+	BindingLayoutDesc& dofFocusLayout = dofLayout(Layout_DofFocus, "Layout_DofFocus");   // 초점: b0, b4, t23 깊이, u2 초점 버퍼
+	dofFocusLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotPerFrame);
+	dofFocusLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotDof);
+	dofFocusLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneDepth);
+	dofFocusLayout.Add(BindingType::BufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotDofFocus);
+	BindingLayoutDesc& dofPrepareLayout = dofLayout(Layout_DofPrepare, "Layout_DofPrepare");   // 준비: b0, b4, t13 hdr, t23 깊이, t42 초점, u0 반해상도
+	dofPrepareLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotPerFrame);
+	dofPrepareLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotDof);
+	dofPrepareLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneHdr);
+	dofPrepareLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneDepth);
+	dofPrepareLayout.Add(BindingType::BufferResource, ShaderStageMask_Compute, kSRVSlotDofFocus);
+	dofPrepareLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotDofOutput);
+	BindingLayoutDesc& dofTileLayout = dofLayout(Layout_DofTile, "Layout_DofTile");   // 타일: b4, t38 입력 (반해상도 또는 줄인 타일), u0 출력
+	dofTileLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotDof);
+	dofTileLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotDofHalf);
+	dofTileLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotDofOutput);
+	BindingLayoutDesc& dofGatherLayout = dofLayout(Layout_DofGather, "Layout_DofGather");   // 모으기: b4, t38 반해상도, t39 넓힌 타일, u0 앞, u1 뒤
+	dofGatherLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotDof);
+	dofGatherLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotDofHalf);
+	dofGatherLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotDofTile);
+	dofGatherLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotDofOutput);
+	dofGatherLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotDofOutput2);
+	BindingLayoutDesc& dofCompositeLayout = dofLayout(Layout_DofComposite, "Layout_DofComposite");   // 합성: b0, b4, t13 hdr, t23 깊이, t40 앞, t41 뒤, t42 초점, u0 temp
+	dofCompositeLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotPerFrame);
+	dofCompositeLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotDof);
+	dofCompositeLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneHdr);
+	dofCompositeLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneDepth);
+	dofCompositeLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotDofNear);
+	dofCompositeLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotDofFar);
+	dofCompositeLayout.Add(BindingType::BufferResource, ShaderStageMask_Compute, kSRVSlotDofFocus);
+	dofCompositeLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotDofOutput);
 
 	for (uint32_t i = 0; i < Layout_Count; ++i)
 	{
@@ -1057,6 +1112,16 @@ void Renderer::ResolveEnvironment(const SceneEnvironment& environment)
 	{
 		m_postSettings.taaEnabled = m_settings.taaOverride != 0;   // --taa= 실행 인자
 	}
+	// 피사계 심도 (--dof*= 실행 인자). 오브젝트 이름 (--dof-focus-object=) 은 씬이 필요해 PrepareDof 가 풂
+	if (m_settings.dofOverride >= 0) m_postSettings.dofEnabled = m_settings.dofOverride != 0;
+	if (m_settings.dofFStopOverride > 0.0f) m_postSettings.dofFStop = m_settings.dofFStopOverride;
+	if (m_settings.dofFocusOverride > 0.0f) m_postSettings.dofFocusDistance = m_settings.dofFocusOverride;
+	if (m_settings.dofFocusModeOverride >= 0) m_postSettings.dofFocusMode = m_settings.dofFocusModeOverride;
+	if (m_settings.dofFocusPointOverrideX >= 0.0f) m_postSettings.dofFocusPointX = m_settings.dofFocusPointOverrideX;
+	if (m_settings.dofFocusPointOverrideY >= 0.0f) m_postSettings.dofFocusPointY = m_settings.dofFocusPointOverrideY;
+	if (m_settings.dofFitOverride >= 0) m_postSettings.dofFitObject = m_settings.dofFitOverride != 0;
+	if (m_settings.dofRingsOverride >= 0) m_postSettings.dofRings = m_settings.dofRingsOverride;
+	if (m_settings.dofSpeedOverride >= 0.0f) m_postSettings.dofFocusSpeed = m_settings.dofSpeedOverride;
 }
 
 bool Renderer::UpdateFrameSet()
@@ -1463,7 +1528,7 @@ void Renderer::Shutdown()
 		layout = BindingLayoutHandle{};
 	}
 	for (BufferHandle* buffer : { &m_perFrameCB, &m_perObjectCB, &m_skinCB, &m_prevSkinCB, &m_oceanCB, &m_rainCB, &m_outlineCB, &m_instanceBuffer, &m_instanceStream, &m_debugLineVB, &m_lightCB, &m_lightBuffer, &m_postParamsCB, &m_shadowPassCB, &m_shadowsCB, &m_blurWeights,
-								  &m_ssaoCB, &m_sssCB, &m_clusterGridBuffer, &m_clusterIndexBuffer })
+								  &m_ssaoCB, &m_sssCB, &m_dofCB, &m_clusterGridBuffer, &m_clusterIndexBuffer, &m_dofReadback[0], &m_dofReadback[1], &m_dofReadback[2], &m_dofReadback[3] })
 	{
 		m_device->DestroyBuffer(*buffer);
 		*buffer = BufferHandle{};
@@ -1515,6 +1580,7 @@ void Renderer::ResetTemporalHistory()
 	{
 		view->temporal.hasPrev = false;
 		view->temporal.historyValid = false;
+		view->dof.reset = true;   // 피사계 심도: 다음 프레임 초점은 바로 목표로 (지난 씬의 초점 거리에서 다가오지 않게)
 	}
 	// 오브젝트: 지난 World·팔레트를 버림 (id 가 같아도 씬이 바뀌었으면 다른 물체일 수 있음).
 	m_motionTable.Clear();
@@ -1776,7 +1842,8 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	// 모든 후처리 셋이 t20 에 가중치 버퍼를 꽂음. 버퍼 상태는 프레임마다 Common 으로 돌아가므로 첫 후처리 패스 전에
 	// ShaderResource 로 둠 (블러가 꺼진 프레임에도 — 톤 패스가 같은 셋 레이아웃을 바인딩함).
 	cmd.Barrier(m_blurWeights, ResourceState::ShaderResource);
-	// HDR 구간 후처리 (TAA → 모션 블러 → 블러 → 블룸). 결과는 hdr 에 제자리로 남아 톤 패스가 그대로 읽음.
+	// HDR 구간 후처리 (TAA → 피사계 심도 → 모션 블러 → 블러 → 블룸). 결과는 hdr 에 제자리로 남아 톤 패스가 그대로 읽음.
+	PrepareDof(scene, camera, m_mainView, true);   // 피사계 심도: 렌즈·목표 초점 (b4 는 RenderDof 가 패스마다 올림)
 	ApplyHdrEffects(cmd, m_mainView, m_postCapture);
 	{
 		// HDR: HDR 씬 → 노출·ACES·sRGB → 최종 출력. 에디터는 씬 뷰 텍스처, 게임은 백버퍼.
@@ -1822,6 +1889,7 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 			UploadClusters(1);
 		}
 		RenderScenePass(cmd, scene, m_previewView, *m_previewCamera, "PreviewPass", 1);
+		PrepareDof(scene, *m_previewCamera, m_previewView, false);
 		ApplyHdrEffects(cmd, m_previewView, false);
 		RenderTonemapPass(cmd, m_previewView.hdrSet, m_previewView.color, ResourceState::ShaderResource, "PreviewTonemapPass", m_previewView.width, m_previewView.height, m_previewView.width, m_previewView.height);
 		RenderCanvasPass(cmd, 1, m_previewView.color, m_previewView.depth, ResourceState::ShaderResource, m_previewView.width, m_previewView.height);

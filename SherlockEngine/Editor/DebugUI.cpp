@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "Editor/DebugUI.h"
 #include "Scene/Scene.h"
+#include "Scene/GameObject.h"
 #include "Scene/Camera.h"
 #include "Graphics/Renderer.h"
 #include "RHI/Device.h"
@@ -420,7 +421,7 @@ void DebugUI::DrawPostStagesWindow(Renderer& renderer, RHI::Device& device)
 	if (ImGui::Begin("Post Stages", &g_showPostStages))
 	{
 		ImGui::SetWindowFontScale(1.5f);   // 글씨 기본 1.5배
-		ImGui::TextDisabled("HDR 결과를 톤매핑해 본 모습. Scene/TAA/Motion/Blur/Bloom 은 색 효과(Greyscale) 전, Final 은 후처리 + 색 효과 후.");
+		ImGui::TextDisabled("HDR 결과를 톤매핑해 본 모습. Scene/TAA/DOF/Motion/Blur/Bloom 은 색 효과(Greyscale) 전, Final 은 후처리 + 색 효과 후.");
 		const uint32_t sourceW = renderer.GetPostStageWidth();
 		const uint32_t sourceH = renderer.GetPostStageHeight();
 		if (sourceW == 0)
@@ -429,7 +430,7 @@ void DebugUI::DrawPostStagesWindow(Renderer& renderer, RHI::Device& device)
 		}
 		else
 		{
-			// 창 폭에 맞춰 kPostStageCount 칸(6)을 같은 크기로 나눔 (칸 사이 여백 제외). 창을 키우면 이미지도 같이 커짐
+			// 창 폭에 맞춰 kPostStageCount 칸(7)을 같은 크기로 나눔 (칸 사이 여백 제외). 창을 키우면 이미지도 같이 커짐
 			const float spacing = ImGui::GetStyle().ItemSpacing.x;
 			const float cell = (std::max)(16.0f, (ImGui::GetContentRegionAvail().x - spacing * (Renderer::kPostStageCount - 1)) / Renderer::kPostStageCount);
 			const ImVec2 size(cell, cell * static_cast<float>(sourceH) / static_cast<float>(sourceW));
@@ -462,7 +463,7 @@ void DebugUI::DrawPostStagesWindow(Renderer& renderer, RHI::Device& device)
 	ImGui::End();
 }
 
-void DebugUI::DrawEnvironmentPanel(Scene& scene)
+void DebugUI::DrawEnvironmentPanel(Scene& scene, const Renderer& renderer, int selectedObject)
 {
 	// 이름만 바꾸면 됨 — Renderer 가 다음 프레임에 이름으로 큐브·LUT 를 읽어(캐시) 프레임 셋 t9~t12 에 꽂음.
 	// Scene 은 GPU 를 모름.
@@ -498,7 +499,7 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene)
 	SameLineIfFits(CheckboxWidth("ACES tone mapping"));
 	ImGui::Checkbox("ACES tone mapping", &env.toneMapping);
 
-	// 후처리. 순서는 Renderer 가 고정함 (HDR 구간: TAA → 모션 블러 → 블러 → 블룸, 톤 패스: 노출 → ACES → 색 효과).
+	// 후처리. 순서는 Renderer 가 고정함 (HDR 구간: TAA → 피사계 심도 → 모션 블러 → 블러 → 블룸, 톤 패스: 노출 → ACES → 색 효과).
 	// 환경의 일부라 씬 JSON 과 되돌리기 이력에 함께 들어감.
 	if (ImGui::TreeNodeEx("Post process", ImGuiTreeNodeFlags_DefaultOpen))
 	{
@@ -507,6 +508,55 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene)
 		if (post.taaEnabled)
 		{
 			SliderFloatR("TAA feedback (current weight)", &post.taaFeedback, kEnvironmentDefaults.post.taaFeedback, 0.02f, 1.0f, "%.2f");
+		}
+		// 피사계 심도 (docs/plan/dof-plan.html). 렌즈 초점 거리 f 는 카메라 fovY 와 센서 높이로 정해짐. 아래 줄의 값은 지난 프레임 메인 뷰 것
+		ImGui::Checkbox("Depth of field", &post.dofEnabled);
+		if (post.dofEnabled)
+		{
+			SliderFloatR("f-stop (N)", &post.dofFStop, kEnvironmentDefaults.post.dofFStop, 0.7f, 32.0f, "%.1f", ImGuiSliderFlags_Logarithmic);
+			SliderFloatR("Sensor height (mm)", &post.dofSensorHeight, kEnvironmentDefaults.post.dofSensorHeight, 4.0f, 60.0f, "%.1f");
+			const char* focusModes[] = { "Manual distance", "Screen point", "Object" };
+			ImGui::Combo("Focus mode", &post.dofFocusMode, focusModes, IM_ARRAYSIZE(focusModes));
+			if (post.dofFocusMode == 1)
+			{
+				SliderFloatR("Focus point U", &post.dofFocusPointX, kEnvironmentDefaults.post.dofFocusPointX, 0.0f, 1.0f, "%.3f");
+				SliderFloatR("Focus point V", &post.dofFocusPointY, kEnvironmentDefaults.post.dofFocusPointY, 0.0f, 1.0f, "%.3f");
+			}
+			if (post.dofFocusMode == 2)
+			{
+				const GameObject* target = post.dofFocusObject != 0 ? scene.FindById(post.dofFocusObject) : nullptr;
+				ImGui::Text("Focus object: %s", target != nullptr ? target->GetName().c_str() : "(none - manual distance)");
+				const GameObject* selected = selectedObject >= 0 ? scene.GetObject(static_cast<size_t>(selectedObject)) : nullptr;
+				ImGui::BeginDisabled(selected == nullptr);
+				if (ImGui::Button("Use selected object") && selected != nullptr)
+				{
+					post.dofFocusObject = selected->GetId();
+				}
+				ImGui::EndDisabled();
+				ImGui::Checkbox("Fit f-stop to object depth", &post.dofFitObject);
+			}
+			// 수동 거리. 화면 점이 하늘뿐이거나 오브젝트가 없을 때도 이 값을 씀
+			SliderFloatR("Focus distance (m)", &post.dofFocusDistance, kEnvironmentDefaults.post.dofFocusDistance, 0.1f, 500.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
+			SliderFloatR("Focus speed (1/s, 0 = instant)", &post.dofFocusSpeed, kEnvironmentDefaults.post.dofFocusSpeed, 0.0f, 30.0f, "%.1f");
+			SliderFloatR("Max CoC radius (px @720p)", &post.dofMaxRadius, kEnvironmentDefaults.post.dofMaxRadius, 1.0f, 40.0f, "%.1f");
+			ImGui::SliderInt("Rings (25/49/81 samples)", &post.dofRings, 2, 4);
+			const Renderer::Stats& stats = renderer.GetStats();
+			if (stats.dof)
+			{
+				ImGui::TextDisabled("lens f = %.1f mm, N = %.2f, hyperfocal %.2f m", stats.dofFocalLength * 1000.0f, stats.dofFStop, stats.dofHyperfocal);
+				if (stats.dofFarLimit >= FLT_MAX * 0.5f)
+				{
+					ImGui::TextDisabled("in focus %.2f m .. infinity, focus %.2f m (GPU), max radius %.1f px", stats.dofNearLimit, stats.dofFocusGpu, stats.dofMaxRadius);
+				}
+				else
+				{
+					ImGui::TextDisabled("in focus %.2f .. %.2f m, focus %.2f m (GPU), max radius %.1f px", stats.dofNearLimit, stats.dofFarLimit, stats.dofFocusGpu, stats.dofMaxRadius);
+				}
+			}
+			else
+			{
+				ImGui::TextDisabled("not running (orthographic camera or debug view other than 0/23)");
+			}
 		}
 		ImGui::Checkbox("Motion blur", &post.motionBlurEnabled);
 		if (post.motionBlurEnabled)

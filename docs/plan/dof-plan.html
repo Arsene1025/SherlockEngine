@@ -114,6 +114,18 @@ svg .warn { stroke: var(--warn); stroke-width: 2; fill: none; }
 
 <section id="overview">
 <h2>0. 한눈에 보기</h2>
+<div class="box ok"><p><b>구현됨 (2026-12-08, 1~3단계).</b> 4단계 선택 과제는 하지 않았습니다. 이 문서의 본문은 계획 당시 그대로이고, 구현하면서 바뀐 점은 아래에 모았습니다. 검증·측정 결과는 <a href="dof-record.html">피사계 심도 구현 기록</a>에 있습니다.</p>
+<p>구현하면서 바뀐 점:</p>
+<ul>
+<li>레이아웃은 <code>Layout_Dof</code> 하나가 아니라 패스마다 하나씩 다섯 개입니다(24 → 29개). 쓰지 않는 UAV 칸을 두지 않으려고 나눴습니다.</li>
+<li>개수: 셰이더 66 → 71개, 컴퓨트 패스 15 → 20개, 그래픽 패스 42개 그대로, 단계 썸네일 6 → 7칸.</li>
+<li>화면 지점 UV 는 <code>dofFocusPointX</code>·<code>dofFocusPointY</code> 두 float 로 저장합니다.</li>
+<li>크기에 맞춘 심도(3.4)는 경계 구 반지름 대신 경계 상자 앞뒤 끝 Dn·Df 를 쓰고, S = 2·Dn·Df / (Dn + Df) 로 둔 다음 같은 식으로 N 을 구합니다.</li>
+<li>스키닝 메시는 조인트마다 바인드 경계 상자의 꼭짓점을 옮겨 합칩니다. 조인트 경계 구(<code>SkinnedBoundingSphere</code>)로는 Celeste 의 깊이 범위가 ±1.8 m 로 잡혔습니다.</li>
+<li>셰이더 파일 이름은 <code>Dof*ComputeShader.hlsl</code> 입니다. 플래그 <code>--dof-speed=</code>·<code>--dof-fit=1</code>·<code>--dof-rings=</code> 를 더했고, 모든 플래그는 <code>=값</code> 이 있어야 읽힙니다.</li>
+<li>다른 후처리가 꺼져 있으면 DOF 가 원래 해상도 후처리 temp 를 새로 만듭니다(1922×1085 에서 16.7 MB). 4.4 의 메모리 추정에는 없던 것입니다.</li>
+</ul>
+</div>
 <table>
 <thead><tr><th>부분</th><th>하는 일</th><th>어디서</th></tr></thead>
 <tbody>

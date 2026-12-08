@@ -137,6 +137,19 @@ struct RenderSettings
 	// TAA 켜짐 덮어쓰기 (−1 = 씬 값, --taa=) 와 지터 (끄면 TAA 가 같은 위치를 계속 섞음 — 배관 검증용, --taa-jitter=0).
 	int taaOverride = -1;
 	bool taaJitter = true;
+	// 피사계 심도 덮어쓰기 (docs/plan/dof-plan.html, 저장하지 않음). 음수 = 씬 값 (environment.post.dof*).
+	//   --dof=0|1, --dof-fstop=N, --dof-focus=m (수동 거리), --dof-focus-mode=manual|point|object, --dof-focus-point=u,v,
+	//   --dof-focus-object=이름 (씬에서 이 이름의 첫 오브젝트, 오브젝트 방식으로), --dof-fit=0|1, --dof-rings=2..4, --dof-speed=1/초
+	int dofOverride = -1;
+	float dofFStopOverride = -1.0f;
+	float dofFocusOverride = -1.0f;
+	int dofFocusModeOverride = -1;
+	float dofFocusPointOverrideX = -1.0f;
+	float dofFocusPointOverrideY = -1.0f;
+	std::string dofFocusObjectName;
+	int dofFitOverride = -1;
+	int dofRingsOverride = -1;
+	float dofSpeedOverride = -1.0f;
 	// 바다 파도 시간 고정 (초, 음수 = 실제 시간). 스크린샷이 실행마다 같아지고 바다 속도가 카메라 속도만 남음 (뷰 17 검정) — --ocean-time=.
 	float oceanTimeOverride = -1.0f;
 	// 비 시간 고정 (초, 음수 = 실제 시간). 빗줄기·튐·물결이 실행마다 같고 젖음은 바로 목표값 — --rain-time= (docs/plan/rain-plan.html).
@@ -144,7 +157,8 @@ struct RenderSettings
 
 	// 디버그 뷰 (0 조명, 1 알베도, 2 월드 노멀, 3 깊이, 4 그림자 계수, 5 UV, 6 금속성/거칠기, 7 AO, 8 캐스케이드, 9 F0,
 	// 10 클리어코트, 11 월드 위치, 12 기하 노멀, 13 SSAO, 14 클러스터 조명 수, 15 클러스터 슬라이스, 16 속도, 17 속도 오차,
-	// 18 비: R = 비를 맞음, G = 젖음, B = 웅덩이) 와 깊이 뷰의 범위(월드 단위)
+	// 18 비: R = 비를 맞음, G = 젖음, B = 웅덩이, 19~22 캐릭터 재질, 23 피사계 심도 CoC: R = 앞 반경 / 64, B = 뒤 반경 / 64,
+	// G = 허용 착란원 안이면 0.5 아니면 원래 밝기 × 0.2 — DOF 가 켜진 뷰만) 와 깊이 뷰의 범위(월드 단위)
 	int debugView = 0;
 	float debugDepthRange = 60.0f;
 
@@ -248,6 +262,16 @@ public:
 		bool ssao = false;                   // 이번 프레임 메인 뷰에 SSAO 를 그렸는가
 		bool sss = false;                    // 이번 프레임 메인 뷰에 피부 SSS 를 그렸는가
 		uint32_t sssRectPixels = 0;          // 메인 뷰 SSS 블러가 돈 사각형 넓이 (픽셀, stage5-plan 3.6). 화면 전체면 뷰 크기
+		// ---- 피사계 심도 (메인 뷰, docs/plan/dof-plan.html) ----
+		bool dof = false;                    // 이번 프레임 메인 뷰에 DOF 를 돌렸는가
+		float dofFocusTarget = 0.0f;         // CPU 가 정한 목표 초점 거리 (m. 화면 점 방식은 GPU 가 정하므로 0)
+		float dofFocusGpu = 0.0f;            // 리드백: GPU 초점 버퍼의 지금 초점 거리 S (몇 프레임 전 값)
+		float dofFStop = 0.0f;               // 쓴 조리개 값
+		float dofFocalLength = 0.0f;         // 렌즈 초점 거리 f (m)
+		float dofNearLimit = 0.0f;           // 피사계 심도 앞·뒤 끝 (m, 목표 초점 거리 기준)
+		float dofFarLimit = 0.0f;
+		float dofHyperfocal = 0.0f;          // 과초점 거리 (m)
+		float dofMaxRadius = 0.0f;           // 반경 상한 (전체 해상도 픽셀)
 		// ---- 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html) ----
 		bool drawListReused = false;            // 이번 프레임에 목록을 다시 만들지 않고 자세만 고쳤는가
 		uint32_t drawListTouched = 0;           // 그때 다시 계산한 오브젝트 수 (움직인 것 + 컴포넌트가 붙은 것)
@@ -389,9 +413,9 @@ public:
 
 	// 후처리 단계별 썸네일 (에디터의 "Post Stages" 창). 창이 열려 있는 동안 매 프레임 RequestPostCapture 를 부르면
 	// 다음 Render 가 단계마다 HDR 결과를 톤매핑한 작은 텍스처에 그림. 요청이 없으면 비용이 없음. 메인 카메라,
-	// 에디터(오프스크린) 전용. 단계: 0 Scene (후처리 전), 1 TAA, 2 Motion, 3 Blur, 4 Bloom (꺼진 효과는
-	// active = false), 5 Final (후처리 + 색 효과). 단계 0~4 는 색 효과를 뺀 그림임.
-	static constexpr uint32_t kPostStageCount = 6;   // Scene, TAA, Motion, Blur, Bloom, Final
+	// 에디터(오프스크린) 전용. 단계: 0 Scene (후처리 전), 1 TAA, 2 DOF, 3 Motion, 4 Blur, 5 Bloom (꺼진 효과는
+	// active = false), 6 Final (후처리 + 색 효과). 단계 0~5 는 색 효과를 뺀 그림임.
+	static constexpr uint32_t kPostStageCount = 7;   // Scene, TAA, DOF, Motion, Blur, Bloom, Final
 	struct PostStageThumb
 	{
 		TextureHandle texture;
@@ -501,6 +525,26 @@ private:
 		bool hasPrev = false;
 		bool historyValid = false;   // TAA 히스토리에 쓸 만한 지난 결과가 있음
 		uint32_t current = 0;        // TAA: 이번 프레임이 쓸 히스토리 (0/1)
+	};
+	// 뷰 하나의 피사계 심도 값 (ViewTarget::dof). PrepareDof 가 프레임마다 그 뷰의 카메라로 채우고 RenderDof 가 b4 로 올림.
+	// 배열 네 칸 = DofConstants 의 lens·focus·mode·size (ShaderConstants.h — 이 헤더는 그 파일을 include 하지 않음).
+	struct DofViewState
+	{
+		bool active = false;     // 이번 프레임 이 뷰에 DOF 를 돌림 (설정 켬 + 원근 카메라 + 디버그 뷰 0·23 + PSO·타깃)
+		bool ranLast = false;    // 지난 프레임에 돌았음. 아니면 이번 프레임은 초점을 바로 목표로 (리셋)
+		bool reset = true;       // 초점 버퍼 값을 믿을 수 없음 (처음·ResetTemporalHistory·타깃을 다시 만듦)
+		const Camera* lastCamera = nullptr;   // 지난 프레임의 카메라. 바뀌면 (미리보기 대상·재생 전환) 리셋
+		bool mainView = false;   // 메인 뷰 (초점 버퍼를 리드백함)
+		float lens[4] = {};
+		float focus[4] = {};
+		float mode[4] = {};
+		float size[4] = {};
+		// 패널·통계용 (CPU 값, 수동·오브젝트 방식이면 목표 초점 거리 기준)
+		float fStop = 0.0f;          // 쓴 조리개 값 (오브젝트에 맞추기면 맞춘 값)
+		float focalLength = 0.0f;    // f (m)
+		float hyperfocal = 0.0f;     // H (m)
+		float nearLimit = 0.0f;      // 피사계 심도 앞 끝 (m)
+		float farLimit = 0.0f;       // 뒤 끝 (m, 무한이면 FLT_MAX)
 	};
 
 	struct DrawItem
@@ -618,6 +662,12 @@ private:
 		// 머리카락 디퍼드 (docs/plan/character-materials-stage5-plan.html 3.7): 라이팅에 SHERLOCK_HAIR_DEFERRED — 일반·SSS 두 변형
 		Shader_DeferredLightHairPS,
 		Shader_DeferredLightSssHairPS,
+		// 피사계 심도 (docs/plan/dof-plan.html, RendererDof.cpp, Shaders/Dof.hlsli): 컴퓨트 다섯
+		Shader_DofFocusCS,       // 초점 거리 (화면 점 중앙값) + 지수 감쇠 → 초점 버퍼
+		Shader_DofPrepareCS,     // 반해상도 색 + CoC
+		Shader_DofTileCS,        // 16 px 타일 최대 CoC (모드 0 줄이기, 1 넓히기)
+		Shader_DofGatherCS,      // 앞·뒤 필드 모으기 (scatter-as-gather)
+		Shader_DofCompositeCS,   // 전체 해상도 합성 (디버그 뷰 23 = CoC 색)
 		Shader_Count
 	};
 	enum LayoutId : uint32_t
@@ -646,6 +696,12 @@ private:
 		Layout_InstanceCull,   // GPU 컬링 컴퓨트 { b0, t0, t1, u0, u1 } (4단계)
 		Layout_Trail,          // 검 궤적 { b8 궤적 상수, t21 단면 배열 } (궤적 패스의 셋 1)
 		Layout_Sss,            // 피부 SSS 블러 { b0, b4, t13, t23, t25, t32 } (docs/plan/character-materials-plan.html 4.7)
+		// 피사계 심도 (docs/plan/dof-plan.html): 패스마다 쓰는 슬롯만 (안 쓰는 UAV 칸을 채우면 두 백엔드가 상태를 검사함)
+		Layout_DofFocus,       // { b0, b4, t23, u2 }
+		Layout_DofPrepare,     // { b0, b4, t13, t23, t42, u0 }
+		Layout_DofTile,        // { b4, t38, u0 } — 줄이기·넓히기 두 셋
+		Layout_DofGather,      // { b4, t38, t39, u0, u1 }
+		Layout_DofComposite,   // { b0, b4, t13, t23, t40, t41, t42, u0 }
 		Layout_Count
 	};
 	// 패스 = (VS, PS, 레이아웃 목록). PSO Desc 의 셰이더·bindingLayouts 가 이 표에서 나오고, 바인딩 대조도 패스
@@ -734,6 +790,11 @@ private:
 		ComputePass_ClusterFill,
 		ComputePass_InstanceCullReset,
 		ComputePass_InstanceCull,
+		ComputePass_DofFocus,       // 피사계 심도 (RendererDof.cpp)
+		ComputePass_DofPrepare,
+		ComputePass_DofTile,
+		ComputePass_DofGather,
+		ComputePass_DofComposite,
 		ComputePass_Count
 	};
 	static constexpr uint32_t kSetBlurCompute = 0;
@@ -743,6 +804,7 @@ private:
 	static constexpr uint32_t kSetParticleSortStep = 1;   // 정렬 패스 { 정렬, 단계 }
 	static constexpr uint32_t kSetClusterBin = 0;         // GPU 클러스터 비닝 { 비닝 } (뷰마다 한 벌)
 	static constexpr uint32_t kSetInstanceCull = 0;       // GPU 컬링 { 컬링 } (리셋·컬링 두 패스)
+	static constexpr uint32_t kSetDof = 0;                // 피사계 심도 다섯 패스 { 그 패스의 셋 }
 	static constexpr uint32_t kMaxParticleViews = 2;      // 알파 이미터의 정렬 결과를 따로 두는 뷰: 0 메인, 1 카메라 미리보기
 	struct ShaderInfo;                                    // 파일·진입점·스테이지·이름
 	struct PassInfo;                                      // 이름·VS·PS·레이아웃 목록
@@ -949,6 +1011,18 @@ private:
 	void CollectLightning(const GameObject& object, const DirectX::XMMATRIX& world);
 	void UpdateLightning();
 	void DrawLightning(RHI::CommandList& cmd, const ViewTarget& view);
+
+	// ---- 피사계 심도 (docs/plan/dof-plan.html, RendererDof.cpp) ----
+	// CPU: 이 뷰의 카메라로 렌즈 값·목표 초점 거리를 계산해 view.dof 에 둠 (오브젝트 방식은 scene 에서 경계를 찾음). ApplyHdrEffects 전에 부름.
+	void PrepareDof(const Scene& scene, const Camera& camera, ViewTarget& view, bool mainView);
+	// GPU: 초점 → 준비 → 타깃 줄이기·넓히기 → 모으기 → 합성 (hdr → post.temp → hdr 복사). TAA 뒤·모션 블러 앞 (ApplyHdrEffects).
+	// 디버그 뷰 23 이면 초점 → 합성 (CoC 색) 만. 들어올 때·나갈 때 hdr 는 ShaderResource, 깊이는 DepthRead.
+	void RenderDof(RHI::CommandList& cmd, ViewTarget& view);
+	bool EnsureDofTargets(ViewTarget& view);
+	void DestroyDofTargets(ViewTarget& view);
+	bool CreateDofCompositeSet(ViewTarget& view);
+	void UploadDofConstants(const DofViewState& state, float passMode);
+	void ReadDofFocus();   // 리드백 링에서 다 된 복사를 읽음 (Render 처음)
 	PipelineHandle GetLightningPipeline();
 	void ClearLightningHistory();   // 진행 중 낙뢰를 끊고 첫 낙뢰 대기를 다시 시작 (ResetTemporalHistory)
 	void DestroyLightning();
@@ -1068,6 +1142,27 @@ private:
 		ResourceSetHandle taaSet[2];
 		ResourceSetHandle historyPostSet[2];
 		TemporalState temporal;
+		// 피사계 심도 (docs/plan/dof-plan.html, RendererDof.cpp). DOF 가 처음 켜질 때 만듦 (EnsureDofTargets, 1080p 약 12 MB).
+		//   dofHalf         반해상도 RGBA16F: rgb = 4 픽셀 평균 (밝기 역가중), a = 부호 있는 CoC 반경 (전체 해상도 픽셀, 앞 음수)
+		//   dofTile[0·1]    (w/16)×(h/16) RG16F: x = 앞 최대 반경, y = 뒤 최대 반경. [0] 줄인 것, [1] 이웃까지 넓힌 것
+		//   dofNear·dofFar  반해상도 RGBA16F: 앞 필드 rgb + 덮임 알파, 뒤 필드 rgb + 가중치 합
+		//   dofFocus        StructuredBuffer<float4> 원소 하나: x = 지금 초점 거리 S (지수 감쇠), y = 목표
+		// 셋은 패스마다 (Layout_Dof*). 합성 셋은 post.temp 를 가리키므로 그 핸들이 바뀌면 다시 만듦 (dofCompositeTemp).
+		TextureHandle dofHalf;
+		TextureHandle dofTile[2];
+		TextureHandle dofNear;
+		TextureHandle dofFar;
+		BufferHandle dofFocus;
+		ResourceSetHandle dofFocusSet;
+		ResourceSetHandle dofPrepareSet;
+		ResourceSetHandle dofTileSets[2];
+		ResourceSetHandle dofGatherSet;
+		ResourceSetHandle dofCompositeSet;
+		TextureHandle dofCompositeTemp;
+		std::string dofName;
+		bool dofFailed = false;
+		DofViewState dof;
+		bool HasDof() const { return dofGatherSet.IsValid(); }
 		uint32_t width = 0;
 		uint32_t height = 0;
 		bool IsValid() const { return depth.IsValid() && hdr.IsValid() && hdrSet.IsValid(); }
@@ -1097,6 +1192,7 @@ private:
 	{
 		PostStage_Scene,
 		PostStage_Taa,
+		PostStage_Dof,
 		PostStage_Motion,
 		PostStage_Blur,
 		PostStage_Bloom,
@@ -1213,7 +1309,7 @@ private:
 	//   Layout_Post      b0, b4, t13, s6, t20 가중치 (모두 PS)
 	//   Layout_BlurCompute b4, t13 입력, u0 출력, t20 가중치 (모두 CS)
 	//   Layout_BlurWeights b4, u0 가중치 버퍼 (모두 CS)
-	//   나머지 (파티클·G-buffer·SSAO·시간·클러스터 비닝·UI) 는 CreateLayouts 에 적음. 모두 Layout_Count = 23 개 (Layout_Outline 은 2단계 외곽선, Layout_InstanceCull 은 4단계 GPU 컬링).
+	//   나머지 (파티클·G-buffer·SSAO·시간·클러스터 비닝·UI) 는 CreateLayouts 에 적음. 모두 Layout_Count = 29 개 (Layout_Outline 은 2단계 외곽선, Layout_InstanceCull 은 4단계 GPU 컬링, Layout_Dof* 다섯은 피사계 심도).
 	BindingLayoutHandle m_layouts[Layout_Count];
 	BindingLayoutDesc m_layoutDescs[Layout_Count];
 	ResourceSetHandle m_frameSet;
@@ -1287,6 +1383,15 @@ private:
 
 	// ---- 피부 SSS ----
 	BufferHandle m_sssCB;                          // b4 Dynamic (SssConstants). 가로·세로 패스마다 올림
+	BufferHandle m_dofCB;                          // b4 Dynamic (DofConstants). 피사계 심도 패스마다 올림 (RendererDof.cpp)
+	// 메인 뷰 초점 버퍼 리드백 (통계·자동 검증 로그 dofFocus=). 링 슬롯마다 Staging 하나 — 클러스터 통계와 같은 방식
+	static constexpr uint32_t kDofReadbackSlots = 4;
+	BufferHandle m_dofReadback[kDofReadbackSlots];
+	bool m_dofReadbackPending[kDofReadbackSlots] = {};
+	uint64_t m_dofReadbackFrame[kDofReadbackSlots] = {};
+	uint32_t m_dofReadbackCursor = 0;
+	uint64_t m_dofFrame = 0;
+	float m_dofFocusGpu = 0.0f;
 	std::vector<DirectX::XMFLOAT4> m_sssKernel;    // 피부 프로필 커널 (sssSamples 개). 표본 수가 바뀔 때만 다시 만듦
 	bool m_drawListHasSkin = false;                // 그리기 목록에 디퍼드로 그리는 피부 재질이 있는가 (RebuildDrawList 가 셈, 캐시 프레임은 그대로)
 	bool m_drawListHasHair = false;                // 그리기 목록에 디퍼드로 그리는 머리카락 재질이 있는가 — 라이팅 머리카락 변형을 쓸지 (stage5-plan 3.7)

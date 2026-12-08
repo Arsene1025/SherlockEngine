@@ -270,7 +270,7 @@ void Editor::Draw(Engine& engine, const char* sceneName, const ModelStats& model
 	DrawContentBrowser(engine, callbacks);   // Stats 다음에 그림 — Stats 창의 도킹 노드에 따라 붙음
 
 	DebugUI::BeginPanel("Lights");
-	DebugUI::DrawEnvironmentPanel(engine.GetScene());   // 스카이박스·IBL — 주변광과 같은 "환경" 값이라 조명 창에 둠
+	DebugUI::DrawEnvironmentPanel(engine.GetScene(), engine.GetRenderer(), m_selected);   // 스카이박스·IBL — 주변광과 같은 "환경" 값이라 조명 창에 둠
 	DebugUI::DrawLightPanel(engine.GetScene(), &m_selectedLight, &m_openSelectedLight);
 	DebugUI::EndPanel();
 	DebugUI::DrawPostStagesWindow(engine.GetRenderer(), engine.GetDevice());   // 후처리 단계별 썸네일 (체크로 켬)
@@ -3517,7 +3517,7 @@ void Editor::DrawRenderSettings(Engine& engine)
 	// 5 (UV) 는 G-buffer 에 UV 가 없어 그 프레임을 포워드로 그림.
 	const char* views[] = { "Lit", "Albedo", "World normal", "Depth", "Shadow factor", "UV", "Metal(B)/Rough(G)", "Occlusion", "Shadow cascade", "Specular F0", "Clearcoat",
 							"World position (frac)", "Geometric normal", "SSAO", "Cluster light count", "Cluster depth slice",
-							"Velocity", "Velocity error", "Rain exposure/wet/puddle", "Shading model (R skin, G SSS, B hair)", "SSS diffuse (before blur)", "Skin transmission", "Hair strand direction" };
+							"Velocity", "Velocity error", "Rain exposure/wet/puddle", "Shading model (R skin, G SSS, B hair)", "SSS diffuse (before blur)", "Skin transmission", "Hair strand direction", "DOF CoC (R near, B far, G in focus)" };
 	ImGui::Combo("Debug view", &settings.debugView, views, IM_ARRAYSIZE(views));
 	if (settings.debugView == 3)
 	{
@@ -3581,6 +3581,21 @@ void Editor::DrawStats(Engine& engine, const char* sceneName, const ModelStats& 
 	if (stats.lightning > 0 || stats.lightningLights > 0)
 	{
 		ImGui::TextWrapped("lightning: %u   points %u   flash lights %u   flash %.2f", stats.lightning, stats.lightningPoints, stats.lightningLights, stats.lightningFlash);
+		if (stats.dof)
+		{
+			// 피사계 심도 (docs/plan/dof-plan.html): GPU 초점 거리는 리드백이라 몇 프레임 전 값
+			char farText[32];
+			if (stats.dofFarLimit >= 1.0e30f)
+			{
+				snprintf(farText, sizeof(farText), "inf");
+			}
+			else
+			{
+				snprintf(farText, sizeof(farText), "%.2f", stats.dofFarLimit);
+			}
+			ImGui::TextWrapped("dof: focus %.2f m (GPU)   N %.2f   f %.1f mm   in focus %.2f .. %s m   max radius %.1f px", stats.dofFocusGpu, stats.dofFStop, stats.dofFocalLength * 1000.0f,
+							   stats.dofNearLimit, farText, stats.dofMaxRadius);
+		}
 	}
 	if (stats.rainActive)
 	{

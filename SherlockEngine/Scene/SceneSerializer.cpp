@@ -767,6 +767,18 @@ namespace
 								 { "motionBlurTargetFps", env.post.motionBlurTargetFps },
 								 { "taaEnabled", env.post.taaEnabled },
 								 { "taaFeedback", env.post.taaFeedback },
+								 { "dofEnabled", env.post.dofEnabled },
+								 { "dofFStop", env.post.dofFStop },
+								 { "dofSensorHeight", env.post.dofSensorHeight },
+								 { "dofFocusMode", env.post.dofFocusMode },
+								 { "dofFocusDistance", env.post.dofFocusDistance },
+								 { "dofFocusPointX", env.post.dofFocusPointX },
+								 { "dofFocusPointY", env.post.dofFocusPointY },
+								 { "dofFocusObject", env.post.dofFocusObject },
+								 { "dofFitObject", env.post.dofFitObject },
+								 { "dofFocusSpeed", env.post.dofFocusSpeed },
+								 { "dofMaxRadius", env.post.dofMaxRadius },
+								 { "dofRings", env.post.dofRings },
 							 } },
 			{ "shadow", {
 							{ "bias", env.shadow.bias },
@@ -821,6 +833,19 @@ namespace
 		e.post.motionBlurTargetFps = post.value("motionBlurTargetFps", defaults.motionBlurTargetFps);
 		e.post.taaEnabled = post.value("taaEnabled", defaults.taaEnabled);
 		e.post.taaFeedback = post.value("taaFeedback", defaults.taaFeedback);
+		// 피사계 심도 (docs/plan/dof-plan.html). 키가 없으면(이전 씬 파일) 꺼진 기본값
+		e.post.dofEnabled = post.value("dofEnabled", defaults.dofEnabled);
+		e.post.dofFStop = post.value("dofFStop", defaults.dofFStop);
+		e.post.dofSensorHeight = post.value("dofSensorHeight", defaults.dofSensorHeight);
+		e.post.dofFocusMode = post.value("dofFocusMode", defaults.dofFocusMode);
+		e.post.dofFocusDistance = post.value("dofFocusDistance", defaults.dofFocusDistance);
+		e.post.dofFocusPointX = post.value("dofFocusPointX", defaults.dofFocusPointX);
+		e.post.dofFocusPointY = post.value("dofFocusPointY", defaults.dofFocusPointY);
+		e.post.dofFocusObject = post.value("dofFocusObject", defaults.dofFocusObject);
+		e.post.dofFitObject = post.value("dofFitObject", defaults.dofFitObject);
+		e.post.dofFocusSpeed = post.value("dofFocusSpeed", defaults.dofFocusSpeed);
+		e.post.dofMaxRadius = post.value("dofMaxRadius", defaults.dofMaxRadius);
+		e.post.dofRings = post.value("dofRings", defaults.dofRings);
 		// SSAO (5단계). 키가 없으면(이전 씬 파일) 꺼진 기본값
 		const SsaoSettings ssaoDefaults;
 		const json ssao = env.value("ssao", json::object());

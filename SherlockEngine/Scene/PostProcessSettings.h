@@ -1,12 +1,14 @@
 #pragma once
 
+#include <cstdint>
+
 // 후처리 설정. 씬의 환경(SceneEnvironment::post)에 들어가 씬 JSON 으로 저장·복원·되돌리기됨.
 // Renderer 는 이 값을 읽어 HDR 구간(블러·블룸)과 톤 패스(GreyScale 등 색 효과)를 정함.
 // 효과를 추가할 때: 여기에 필드 → SceneSerializer 의 환경 JSON → DebugUI 의 후처리 섹션 → Renderer 의 후처리
 // 체인 순으로 늘림.
 //
 // 순서는 Renderer 가 고정함 (사용자가 바꿀 수 없음):
-//   HDR 구간: TAA → 모션 블러 → 블러 → 블룸   (선형 HDR 값에서 해야 1 을 넘는 밝기가 살아 있음. 모션 블러가 블룸 앞이라
+//   HDR 구간: TAA → 피사계 심도 → 모션 블러 → 블러 → 블룸   (선형 HDR 값에서 해야 1 을 넘는 밝기가 살아 있음. 모션 블러가 블룸 앞이라
 //             밝은 줄무늬가 번진 뒤에 퍼짐)
 //   톤 패스 : 노출 → ACES → 색 효과(GreyScale …)
 struct PostProcessSettings
@@ -42,5 +44,31 @@ struct PostProcessSettings
 	bool taaEnabled = false;
 	float taaFeedback = 0.1f;
 
-	bool AnyHdrEffect() const { return blurEnabled || bloomEnabled || motionBlurEnabled || taaEnabled; }
+	// 피사계 심도 (docs/plan/dof-plan.html, Graphics/RendererDof.cpp). 얇은 렌즈 모형: 카메라 fovY 와 센서 높이로 초점 거리 f 를
+	// 구하고 (f = 0.5 · 센서 높이 / tan(fovY / 2)), 조리개 지름 A = f / N. 초점 거리 S 에서 벗어난 깊이일수록 착란원(CoC)이 커져 흐려짐.
+	// TAA 뒤·모션 블러 앞에서 돎. 원근 카메라만 (직교 카메라는 건너뜀).
+	//   fStop          조리개 값 N (작을수록 많이 흐려짐). 0.7~32
+	//   sensorHeight   센서 높이 (mm). 24 = 풀프레임. fovY 가 같으면 센서가 클수록 f 가 길어져 더 흐려짐
+	//   focusMode      0 = 수동 (focusDistance), 1 = 화면 점 (focusPoint 둘레 깊이의 중앙값, GPU), 2 = 오브젝트 (focusObject 의 경계 중심)
+	//   focusDistance  수동 초점 거리 (m, 뷰 공간 z)
+	//   focusPoint     화면 점 (UV, 0..1, v 아래로)
+	//   focusObject    오브젝트 ID (GameObject::GetId). 0 이거나 없으면 수동 거리로
+	//   fitObject      오브젝트 모드에서 그 오브젝트 앞뒤 끝이 허용 착란원 안에 들도록 조리개 값을 맞춤 (fStop 대신)
+	//   focusSpeed     초점이 목표로 다가가는 빠르기 (1/초, 지수 감쇠). 0 = 바로
+	//   maxRadius      CoC 반경 상한 (720p 기준 픽셀, 출력 높이에 비례)
+	//   rings          모으기 표본 고리 수 2~4 (고리 k 에 8k 개: 25·49·81 개)
+	bool dofEnabled = false;
+	float dofFStop = 2.8f;
+	float dofSensorHeight = 24.0f;
+	int dofFocusMode = 0;
+	float dofFocusDistance = 4.0f;
+	float dofFocusPointX = 0.5f;
+	float dofFocusPointY = 0.5f;
+	uint64_t dofFocusObject = 0;
+	bool dofFitObject = false;
+	float dofFocusSpeed = 8.0f;
+	float dofMaxRadius = 16.0f;
+	int dofRings = 3;
+
+	bool AnyHdrEffect() const { return blurEnabled || bloomEnabled || motionBlurEnabled || taaEnabled || dofEnabled; }
 };

@@ -97,6 +97,7 @@ void EditorApp::ParseAutomation()
 	{
 		m_auto.camLook = swscanf_s(camLook.c_str(), L"%f,%f,%f;%f,%f,%f", &m_auto.camEye.x, &m_auto.camEye.y, &m_auto.camEye.z, &m_auto.camTarget.x, &m_auto.camTarget.y, &m_auto.camTarget.z) == 6;
 	}
+	m_auto.camFovDegrees = static_cast<float>(_wtof(GetCommandLineOption(L"cam-fov").c_str()));
 	m_auto.newScene = !GetCommandLineOption(L"new-scene").empty();
 	m_auto.addPrimitive = GetCommandLineOption(L"add").empty() ? -1 : _wtoi(GetCommandLineOption(L"add").c_str());
 	m_auto.browseDir = GetCommandLineOption(L"browse");
@@ -482,6 +483,12 @@ void EditorApp::RunAutomation()
 	at(eventAt(freezeAt != 0 ? freezeAt + 1 : 3), a.camLook, [&]
 	{
 		engine.GetCamera().SetLookAt(a.camEye, a.camTarget);
+	});
+	at(eventAt(freezeAt != 0 ? freezeAt + 1 : 3), a.camFovDegrees > 0.0f, [&]
+	{
+		Camera& camera = engine.GetCamera();
+		camera.SetLens(DirectX::XMConvertToRadians(a.camFovDegrees), camera.GetAspect(), camera.GetNearZ(), camera.GetFarZ());
+		Log::Info("자동 검증: 에디터 카메라 fovY %.1f 도", static_cast<double>(a.camFovDegrees));
 	});
 
 	// ---- 2: 설정·창 ----
@@ -995,7 +1002,7 @@ void EditorApp::RunAutomation()
 	{
 		// 렌더 경로 통계 (디퍼드·클러스터드·SSAO 검증용 — docs/plan/deferred-clustered-ssao-record.html 의 검증 절).
 		const Renderer::Stats& s = engine.GetRenderer().GetStats();
-		Log::Info("자동 검증: 렌더 통계 path=%s ssao=%d sss=%d passes=%u markers=%u draws=%u outline=%u instancedBatches=%u instancedItems=%u instancedDepthBatches=%u instancedDepthItems=%u gpuCullBatches=%u gpuCullCandidates=%u gpuCullDraws=%u gpuCullVisible=%u gpuCullExpected=%u culled=%u lodFar=%u lodFade=%u trails=%u trailSections=%u lightning=%u lightningPoints=%u lightningLights=%u lightningFlash=%.3f drawListReused=%d drawListTouched=%u drawListRebuilds=%llu drawListVerify=%llu/%llu triangles=%u gbuffer=%u forwardOpaque=%u lightsVisible=%u lightsCulled=%u clusterRefs=%u clusterMax=%u overflow=%u clusterGpu=%d tileRefs=%u tileMax=%u shadowViews=%u offscreenShadowViews=%u skippedShadowLights=%u sssRectPixels=%u", s.deferredPath ? "deferred" : "forward", s.ssao ? 1 : 0, s.sss ? 1 : 0, s.renderPasses, s.events, s.draws, s.outlineDraws, s.instancedBatches, s.instancedItems, s.instancedDepthBatches, s.instancedDepthItems, s.gpuCullBatches, s.gpuCullCandidates, s.gpuCullDraws, s.gpuCullVisible, s.gpuCullExpected, s.culled, s.lodFarItems, s.lodFadeItems, s.trails, s.trailSections, s.lightning, s.lightningPoints, s.lightningLights, static_cast<double>(s.lightningFlash), s.drawListReused ? 1 : 0, s.drawListTouched, static_cast<unsigned long long>(engine.GetRenderer().GetDrawListRebuilds()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyMismatchFrames()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyFrames()), s.triangles, s.gbufferDraws, s.forwardOpaqueDraws, s.lightsVisible, s.lightsCulled, s.clusterLightRefs, s.clusterMaxLights, s.clusterOverflow, s.clusterGpu ? 1 : 0, s.clusterTileRefs, s.clusterTileMaxLights, s.shadowViews, s.shadowViewsOffscreen, engine.GetRenderer().GetSkippedShadowLights(), s.sssRectPixels);
+		Log::Info("자동 검증: 렌더 통계 path=%s ssao=%d sss=%d passes=%u markers=%u draws=%u outline=%u instancedBatches=%u instancedItems=%u instancedDepthBatches=%u instancedDepthItems=%u gpuCullBatches=%u gpuCullCandidates=%u gpuCullDraws=%u gpuCullVisible=%u gpuCullExpected=%u culled=%u lodFar=%u lodFade=%u trails=%u trailSections=%u lightning=%u lightningPoints=%u lightningLights=%u lightningFlash=%.3f drawListReused=%d drawListTouched=%u drawListRebuilds=%llu drawListVerify=%llu/%llu triangles=%u gbuffer=%u forwardOpaque=%u lightsVisible=%u lightsCulled=%u clusterRefs=%u clusterMax=%u overflow=%u clusterGpu=%d tileRefs=%u tileMax=%u shadowViews=%u offscreenShadowViews=%u skippedShadowLights=%u sssRectPixels=%u dof=%d dofFocus=%.3f dofTarget=%.3f dofFStop=%.3f dofNear=%.3f dofFar=%.3f", s.deferredPath ? "deferred" : "forward", s.ssao ? 1 : 0, s.sss ? 1 : 0, s.renderPasses, s.events, s.draws, s.outlineDraws, s.instancedBatches, s.instancedItems, s.instancedDepthBatches, s.instancedDepthItems, s.gpuCullBatches, s.gpuCullCandidates, s.gpuCullDraws, s.gpuCullVisible, s.gpuCullExpected, s.culled, s.lodFarItems, s.lodFadeItems, s.trails, s.trailSections, s.lightning, s.lightningPoints, s.lightningLights, static_cast<double>(s.lightningFlash), s.drawListReused ? 1 : 0, s.drawListTouched, static_cast<unsigned long long>(engine.GetRenderer().GetDrawListRebuilds()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyMismatchFrames()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyFrames()), s.triangles, s.gbufferDraws, s.forwardOpaqueDraws, s.lightsVisible, s.lightsCulled, s.clusterLightRefs, s.clusterMaxLights, s.clusterOverflow, s.clusterGpu ? 1 : 0, s.clusterTileRefs, s.clusterTileMaxLights, s.shadowViews, s.shadowViewsOffscreen, engine.GetRenderer().GetSkippedShadowLights(), s.sssRectPixels, s.dof ? 1 : 0, static_cast<double>(s.dofFocusGpu), static_cast<double>(s.dofFocusTarget), static_cast<double>(s.dofFStop), static_cast<double>(s.dofNearLimit), static_cast<double>(s.dofFarLimit));
 		Log::Info("자동 검증: 그리기 목록 캐시 %s", engine.GetRenderer().GetDrawListCacheSummary().c_str());
 		std::string timings;
 		for (const Profiler::CpuSample& sample : Profiler::GetCpuSamples())

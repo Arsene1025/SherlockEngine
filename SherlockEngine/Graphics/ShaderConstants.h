@@ -104,6 +104,17 @@ constexpr uint32_t kCBSlotSsao = 12;             // b12 SSAO 파라미터 + 커�
 // 피부 SSS 셋 (Layout_Sss, 뷰마다 가로·세로 두 벌, docs/plan/character-materials-plan.html 4.7): b0, b4 SssConstants, t13 입력, t23 깊이,
 // t25 GB0 (알베도), t32 GB4. b4·t13 은 후처리 셋과 같은 번호지만 두 셋이 한 패스에 같이 묶이지 않음.
 constexpr uint32_t kCBSlotSss = 4;               // b4 SssConstants (패스마다 올림 — 가로·세로)
+// 피사계 심도 (docs/plan/dof-plan.html, Graphics/RendererDof.cpp, Shaders/Dof.hlsli). 컴퓨트 다섯 패스, 패스마다 쓰는 슬롯만 선언한 레이아웃
+// (Layout_DofFocus·Prepare·Tile·Gather·Composite). b0 PerFrame, b4 DofConstants, t13 hdr, t23 깊이는 다른 셋과 같은 번호.
+constexpr uint32_t kCBSlotDof = 4;              // b4 DofConstants (패스마다 올림)
+constexpr uint32_t kSRVSlotDofHalf = 38;        // t38 반해상도 색 + 부호 있는 CoC 반경 (타일 패스는 입력 = 반해상도 또는 타일)
+constexpr uint32_t kSRVSlotDofTile = 39;        // t39 넓힌 타일 (x = 앞 최대 반경, y = 뒤 최대 반경)
+constexpr uint32_t kSRVSlotDofNear = 40;        // t40 앞 필드 (rgb + 덮임 알파)
+constexpr uint32_t kSRVSlotDofFar = 41;         // t41 뒤 필드 (rgb + 가중치 합)
+constexpr uint32_t kSRVSlotDofFocus = 42;       // t42 초점 버퍼 StructuredBuffer<float4> (x = 지금 초점 거리 S, y = 목표)
+constexpr uint32_t kUAVSlotDofOutput = 0;       // u0 그 패스의 출력 텍스처
+constexpr uint32_t kUAVSlotDofOutput2 = 1;      // u1 모으기 패스의 두 번째 출력 (뒤 필드)
+constexpr uint32_t kUAVSlotDofFocus = 2;        // u2 초점 버퍼 (초점 패스만 씀)
 // GPU 클러스터 비닝 (컴퓨트, docs/plan/gpu-cluster-binning-record.html). 셋 하나 (Layout_ClusterBin, 뷰마다 한 벌).
 constexpr uint32_t kCBSlotClusterBin = 13;          // b13 ClusterBinConstants (뷰마다 Dynamic 한 벌, 프레임에 한 번)
 constexpr uint32_t kSRVSlotLightBounds = 7;         // t7 조명 경계 구 (월드, float4 — t15 와 같은 번호. w ≤ 0 은 방향광·빛 없음). 비닝 셋 전용
@@ -487,6 +498,16 @@ struct alignas(16) SsaoConstants
 	DirectX::XMFLOAT4 kernel[kMaxSsaoSamples];   // xyz = 샘플 오프셋, w = 미사용
 };
 
+// b4 (피사계 심도 셋 다섯): RendererDof.cpp PrepareDof 가 뷰마다 계산하고 RenderDof 가 패스마다 올림 (mode.w 만 패스마다 다름).
+// 길이는 m, 반경은 전체 해상도 픽셀. CoC 반경 r = 0.5 · A · f · (d − S) / (d · (S − f)) · lens.z (d = 뷰 공간 z, 앞 음수·뒤 양수, ±lens.w 로 자름).
+struct alignas(16) DofConstants
+{
+	DirectX::XMFLOAT4 lens;    // x = 조리개 지름 A (m), y = 초점 거리 f (m), z = 화면 높이 / 센서 높이 (픽셀/m), w = 반경 상한 (픽셀)
+	DirectX::XMFLOAT4 focus;   // x = 목표 초점 거리 (수동·오브젝트, m), y = 다가가는 비율 k (1 = 바로), zw = 화면 점 UV
+	DirectX::XMFLOAT4 mode;    // x = 초점 방식 (0 수동, 1 화면 점, 2 오브젝트), y = 고리 수, z = 허용 CoC 반경 (픽셀, 디버그 뷰), w = 패스 모드 (타일: 0 줄이기, 1 넓히기)
+	DirectX::XMFLOAT4 size;    // xy = 전체 해상도, zw = 반해상도
+};
+
 // b4 (SSS 셋): 피부 SSS 블러 (SssBlurPixelShader.hlsl). 커널은 RendererSss.cpp UploadSssConstants 가 만듦.
 struct alignas(16) SssConstants
 {
@@ -691,6 +712,7 @@ static_assert(offsetof(PerFrameConstants, clusterDepth) == 400, "PerFrameConstan
 static_assert(offsetof(PerFrameConstants, aoParams) == 416, "PerFrameConstants.aoParams");
 static_assert(sizeof(SsaoConstants) == 544, "SsaoConstants: 16 * 2 + 16 * 32");
 static_assert(offsetof(SsaoConstants, kernel) == 32, "SsaoConstants.kernel");
+static_assert(sizeof(DofConstants) == 64, "DofConstants: float4 네 칸");
 static_assert(sizeof(SssConstants) == 16 * (kMaxSssSamples + 2), "SssConstants: 커널 25 + 파라미터 2");
 static_assert(offsetof(SssConstants, params) == 16 * kMaxSssSamples, "SssConstants.params");
 static_assert(offsetof(PerFrameConstants, cameraPosition) == 192, "PerFrameConstants.cameraPosition");

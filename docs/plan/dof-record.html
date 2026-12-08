@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기록 · 피사계 심도(DOF) 구현 기록 — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+.foot { color: var(--ink3); font-size: 13px; }
+figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); } figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#summary">1. 요약</a>
+  <a href="#diff">2. 계획과 달라진 점</a>
+  <b>구조</b>
+  <a href="#flow">3. 프레임 흐름과 코드 위치</a>
+  <a href="#passes">4. 패스별 구현</a>
+  <a class="sub" href="#p-lens">4.1 렌즈와 CoC</a>
+  <a class="sub" href="#p-focus">4.2 초점</a>
+  <a class="sub" href="#p-prepare">4.3 준비와 타일</a>
+  <a class="sub" href="#p-gather">4.4 모으기</a>
+  <a class="sub" href="#p-composite">4.5 합성</a>
+  <b>검증</b>
+  <a href="#verify">5. 검증</a>
+  <a class="sub" href="#v-reg">5.1 회귀 (기존 씬)</a>
+  <a class="sub" href="#v-coc">5.2 CoC 숫자</a>
+  <a class="sub" href="#v-plane">5.3 초점면과 평탄한 면</a>
+  <a class="sub" href="#v-edge">5.4 경계와 보케</a>
+  <a class="sub" href="#v-focus">5.5 초점 방식과 초점 이동</a>
+  <a class="sub" href="#v-det">5.6 결정성·백엔드·디버그 레이어</a>
+  <a class="sub" href="#v-taa">5.7 TAA</a>
+  <a class="sub" href="#v-path">5.8 경로·미리보기·다른 후처리·저장</a>
+  <a class="sub" href="#v-none">5.9 확인하지 못한 것</a>
+  <a href="#perf">6. 비용</a>
+  <a href="#stuck">7. 구현 중에 막힌 것</a>
+  <b>마무리</b>
+  <a href="#limits">8. 한계와 남은 일</a>
+  <a href="#tools">9. 테스트 씬과 도구</a>
+  <a href="#files">10. 파일 목록</a>
+</nav>
+<main>
+<header class="top">
+  <h1>피사계 심도(DOF) 구현 기록 — 얇은 렌즈 CoC + 반해상도 scatter-as-gather + 초점 맞추기</h1>
+  <p><a href="dof-plan.html">피사계 심도 계획</a>의 1~3단계를 구현하고 검증·측정한 기록입니다. 4단계(선택 과제: 채우기 패스, 조리개 날 모양, 밝은 점 스프라이트 등)는 하지 않았습니다.</p>
+  <p>2026-12-08 작성. 기준: 커밋 <code>e58697d</code> + 작업 트리(커밋 전). 측정 PC: i9-13900KF, RTX 3060. 측정 원자료와 실행 스크립트: <code>docs/report/data/2026-12-08-dof/</code>.</p>
+  <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준이며, 테스트 프로젝트 파일은 저장소 루트 기준(Projects/…)입니다. 픽셀 비교는 모두 에디터 씬 뷰(732×445)를 <code>cmp.py</code>(<a href="#tools">9장</a>)와 같은 730×443 영역으로 잘라서 했습니다.</p>
+</header>
+
+<section id="summary">
+<h2>1. 요약</h2>
+<p>환경의 후처리 설정에서 피사계 심도를 켜면, TAA 뒤·모션 블러 앞에서 컴퓨트 패스 다섯 개가 돕니다. 순서는 초점(①) → 반해상도 준비(②) → 16 px 타일 최대 CoC 줄이기·넓히기(③) → 앞 필드·뒤 필드 모으기(④) → 원래 해상도 합성(⑤)입니다.</p>
+<p>렌즈 초점거리 f 는 카메라 fovY 와 센서 높이로 정하고, CoC 반경은 얇은 렌즈 식으로 픽셀마다 계산합니다. 초점은 수동 거리, 화면 지점(깊이 64 개의 중앙값, GPU), 오브젝트(경계 상자의 뷰 공간 z) 세 방식이며, 목표가 바뀌면 지수 감쇠로 따라갑니다. 오브젝트 방식에서는 그 오브젝트의 앞뒤 끝이 선명한 범위의 끝이 되도록 f-number 를 맞출 수 있습니다.</p>
+<figure><img src="../images/2026-12-08-dof-onoff.png" alt="DepthOfField.json DOF 끔과 켬"><figcaption>그림 1. <code>DepthOfField.json</code>, D3D12, 화각 20°, f/1.4, 수동 초점 4 m. 왼쪽: DOF 끔, 오른쪽: DOF 켬. 4 m 의 Celeste 와 흰 기둥은 선명하고, 1·2 m 기둥(왼쪽 빨강·노랑)은 실루엣 밖으로 번지며, 8 m 보다 먼 기둥·벽·발광 구는 흐려집니다.</figcaption></figure>
+<table>
+<tr><th>항목</th><th>결과</th></tr>
+<tr><td>추가된 것</td><td>셰이더 5개(66 → 71), 컴퓨트 패스 5개(15 → 20), 레이아웃 5개(24 → 29)<br>그래픽 패스 42개 그대로(합성 결과를 hdr 로 옮기는 복사는 기존 후처리 PSO 를 씀)<br>단계 썸네일 6 → 7칸, 스크립트 ABI 3 → 4</td></tr>
+<tr><td>끄면 그대로</td><td>기존 씬 19장의 회귀 결과가 같은 바이너리를 두 번 찍었을 때의 차이와 같은 수준(<a href="#v-reg">5.1</a>)</td></tr>
+<tr><td>CoC 숫자</td><td>눈금 기둥 6개 모두 식과 ±0.1 px 안(8비트 양자화 수준). D3D11·D3D12·포워드 경로가 같은 값(<a href="#v-coc">5.2</a>)</td></tr>
+<tr><td>초점</td><td>화면 지점·오브젝트(이름·ID)·크기 맞추기가 모두 목표 깊이에 맞음. 초점 이동은 연속 차이의 비가 0.8752 로 exp(−8/60) 과 같음(<a href="#v-focus">5.5</a>)</td></tr>
+<tr><td>결정성·백엔드</td><td>같은 설정 두 번 0 px. D3D11 vs D3D12 986 px(8비트 채널 차이 최대 2). 디버그 레이어·D3D12 GBV 오류 0(<a href="#v-det">5.6</a>)</td></tr>
+<tr><td>TAA</td><td>연속 두 프레임에서 바뀐 픽셀이 DOF 켬 53,749 · 끔 45,036(약 1.19 배)(<a href="#v-taa">5.7</a>)</td></tr>
+<tr><td>비용 (Release, D3D12, <code>DofPass</code>)</td><td>씬 뷰 732×445 에서 0.10 ms, 1922×1085 에서 0.46 ~ 0.48 ms, 4576×1146 에서 1.13 ~ 1.15 ms. 그중 절반이 모으기(<a href="#perf">6장</a>)</td></tr>
+<tr><td>메모리</td><td>1922×1085 에서 반해상도 RGBA16F 석 장 12.5 MB. 다른 후처리가 꺼져 있으면 원래 해상도 후처리 temp 16.7 MB 를 새로 만듦</td></tr>
+</table>
+</section>
+
+<section id="diff">
+<h2>2. 계획과 달라진 점</h2>
+<table>
+<tr><th>항목</th><th>계획</th><th>구현</th><th>이유</th></tr>
+<tr><td>레이아웃</td><td><code>Layout_Dof</code> 하나를 다섯 패스가 나눠 씀(24 → 25개)</td><td>패스마다 하나: <code>Layout_DofFocus</code>·<code>DofPrepare</code>·<code>DofTile</code>·<code>DofGather</code>·<code>DofComposite</code>(24 → 29개)</td><td>한 레이아웃에 쓰지 않는 UAV 칸이 있으면, 그 칸에도 UnorderedAccess 상태이면서 같은 셋의 SRV 와 겹치지 않는 텍스처를 꽂아야 합니다. 두 백엔드가 바인딩 자체를 검사하기 때문입니다(<code>Layout_ParticleStep</code> 주석).<br>계획 8장의 "셋의 빈 칸" 미확인 사항을 피하는 쪽을 골랐고, 그래서 한 레이아웃 방식은 시험하지 않았습니다</td></tr>
+<tr><td>화면 지점 저장</td><td>UV 값 하나</td><td><code>dofFocusPointX</code>·<code>dofFocusPointY</code> 두 float</td><td>JSON·패널·플래그에서 다른 float 설정과 같은 방식으로 다루려고</td></tr>
+<tr><td>크기에 맞춘 심도(<code>dofFitObject</code>)</td><td>경계 구 반지름 r 로 D_near = S − r(S 는 중심)</td><td>경계 상자 꼭짓점 8 개의 뷰 공간 z 최소·최대 Dn·Df 를 구해 계산합니다(기호는 <a href="#p-lens">4.1</a>).<br>초점 거리 S = 2·Dn·Df / (Dn + Df)<br>과초점 거리 H = (S·Dn + f·(S − 2·Dn)) / (S − Dn)<br>f-number N = f² / (c·(H − f))</td><td>앞 끝과 뒤 끝이 함께 선명한 범위의 끝이 되게 하려고. 1/Dn + 1/Df = 2/S 는 f ≪ S 근사입니다. 중심을 S 로 두면 앞뒤가 같은 거리가 아니어서 한쪽이 남거나 모자랍니다</td></tr>
+<tr><td>스키닝 메시 경계</td><td>바인드 포즈 경계. 어긋나면 조인트 경계 구(<code>SkinnedBoundingSphere</code>)</td><td>조인트마다 바인드 경계 상자의 꼭짓점을 조인트 팔레트 행렬과 월드 행렬로 옮겨 모두 합친 상자(<code>RendererDof.cpp</code> 의 <code>AccumulateObjectBounds</code>)</td><td>경계 구 방식으로 먼저 구현했더니 Celeste 의 깊이 범위가 2.18 ~ 5.81 m 로 잡혀 크기 맞추기가 f/20.4 를 냈습니다.<br>상자 방식은 3.83 ~ 4.16 m, f/1.45 입니다(<a href="#v-focus">5.5</a>). <code>SkinnedBoundingSphere</code> 는 옮기지 않고 그대로 둡니다</td></tr>
+<tr><td>셰이더 파일 이름</td><td><code>DofFocusCS.hlsl</code> 등</td><td><code>DofFocusComputeShader.hlsl</code> 등 다섯 개 + <code>Dof.hlsli</code></td><td>기존 컴퓨트 셰이더 이름(<code>BlurComputeShader.hlsl</code> 등)과 맞춤</td></tr>
+<tr><td>플래그</td><td><code>--dof</code>·<code>--dof-fstop</code>·<code>--dof-focus</code>·<code>--dof-focus-mode</code>·<code>--dof-focus-point</code>·<code>--dof-focus-object</code>·<code>--cam-fov</code></td><td>+ <code>--dof-speed=</code>(초점 빠르기), <code>--dof-fit=1</code>, <code>--dof-rings=</code>.<br><code>--dof-focus-object=이름</code> 은 방식도 오브젝트로 바꾸고, 매 프레임 이름으로 첫 오브젝트를 찾음(ID 로 바꿔 저장하지 않음)</td><td>측정용. 플래그는 모두 <code>--이름=값</code> 꼴이어야 읽힙니다(<code>AppBase::GetCommandLineOption</code> 이 <code>--이름=</code> 만 찾음). <code>--dof-fit</code> 처럼 값 없이 주면 무시됩니다(<a href="#stuck">7장</a>)</td></tr>
+<tr><td>통계·로그</td><td><code>dof=</code>, <code>dofFocus=</code></td><td>+ <code>dofTarget=</code>, <code>dofFStop=</code>, <code>dofNear=</code>, <code>dofFar=</code>. 에디터 Stats 창에 dof 줄</td><td>크기 맞추기가 정한 N 과 선명한 범위를 로그로 보려고</td></tr>
+<tr><td>메모리</td><td>반해상도 석 장(1080p 약 12.4 MB)</td><td>+ 원래 해상도 후처리 temp(<code>EnsurePostScratch</code>). 블러·모션 블러가 꺼져 있으면 DOF 가 새로 만듦(1922×1085 에서 16.7 MB)</td><td>합성 결과를 temp 에 쓰고 hdr 로 복사하기 때문(<a href="#p-composite">4.5</a>)</td></tr>
+</table>
+<p>계획 8장의 미확인 사항은 이렇게 정리됐습니다.</p>
+<ul>
+<li><b>컴퓨트 레이아웃의 샘플러.</b> 확인하지 않고 계획대로 합성의 쌍선형 보간을 Load 네 번으로 직접 합니다.</li>
+<li><b>셋의 빈 칸.</b> 패스마다 레이아웃을 나눠 빈 칸을 없앴습니다(위 표).</li>
+<li><b>에디터 카메라 화각.</b> <code>--cam-fov=도</code> 가 <code>--cam-look</code> 과 같은 프레임에 <code>Camera::SetLens</code> 로 fovY 만 바꿉니다. 저장하지 않습니다.</li>
+<li><b>스키닝 메시 경계.</b> 편집 모드의 Celeste 는 팔레트가 모델의 기본 자세로 채워져 있습니다. 조인트마다 옮긴 상자를 합치는 방식으로 정했습니다(위 표). 애니메이션 중인 캐릭터는 시험하지 않았습니다(<a href="#v-none">5.9</a>).</li>
+<li><b>스크립트 ABI.</b> <code>SHERLOCK_SCRIPT_API_VERSION</code> 을 4 로 올리고 테스트 프로젝트의 스크립트 DLL(SherlockTestScenes·QuaternionLookTest, Debug·Release)을 다시 빌드했습니다. 이전에 <code>PostProcessSettings</code> 필드를 더할 때 ABI 를 올렸는지는 여전히 확인하지 않았습니다.</li>
+<li><b>TAA 깜빡임</b>은 <a href="#v-taa">5.7</a>, <b>밝기 역가중 평균의 보케 어두워짐</b>과 <b>가는 가장자리</b>는 <a href="#v-edge">5.4</a>, <b>비용</b>은 <a href="#perf">6장</a>에 있습니다.</li>
+<li><b>씬 뷰 높이.</b> 실제 씬 뷰 타깃 높이는 445 px 입니다(계획 3.3 표는 443 px 가정). 반경 상한은 16 × 445 / 720 = 9.89 px 입니다.</li>
+</ul>
+</section>
+
+<section id="flow">
+<h2>3. 프레임 흐름과 코드 위치</h2>
+<pre>Renderer::Render
+  PrepareDof(scene, camera, m_mainView, true)      // CPU: 렌즈·목표 초점·k·반경 상한 → view.dof (메인 뷰는 리드백도 읽음)
+  ApplyHdrEffects (메인 뷰)
+    TAA
+    RenderDof                                       // GPU 구간 "DofPass"
+      ① DofFocus       1 그룹 (64 스레드)       초점 버퍼 float4(S, 목표, 0, 0)
+         (메인 뷰) 초점 버퍼 → 리드백 고리
+      ② DofPrepare     반해상도                  hdr·깊이 → dofHalf (색, 부호 있는 반경)
+      ③ DofTileReduce  16 px 타일                타일마다 앞·뒤 최대 반경
+         DofTileDilate                           이웃 타일로 넓히기
+      ④ DofGather      반해상도                  앞 필드·뒤 필드
+      ⑤ DofComposite   원래 해상도 → post.temp
+         DofCopy       temp → hdr (PS_Post 모드 0)
+    (단계 썸네일 "DOF")
+    모션 블러 → 블러 → 낙뢰 → 블룸
+  PrepareDof(scene, *m_previewCamera, m_previewView, false) → 미리보기 ApplyHdrEffects (같은 순서)</pre>
+<p>디버그 뷰 23(CoC 색)에서는 ②~④ 를 건너뛰고 ⑤ 가 CoC 색을 그린 다음 바로 끝납니다. 다른 디버그 뷰(0 이 아닌 값)에서는 DOF 전체를 건너뜁니다. 직교 카메라도 건너뜁니다.</p>
+<table>
+<tr><th>위치</th><th>내용</th></tr>
+<tr><td><code>Scene/PostProcessSettings.h</code></td><td>필드 12 개: <code>dofEnabled</code>, <code>dofFStop</code>(2.8), <code>dofSensorHeight</code>(24), <code>dofFocusMode</code>, <code>dofFocusDistance</code>(4), <code>dofFocusPointX</code>·<code>Y</code>, <code>dofFocusObject</code>(ID), <code>dofFitObject</code>, <code>dofFocusSpeed</code>(8), <code>dofMaxRadius</code>(16), <code>dofRings</code>(3)<br><code>AnyHdrEffect</code> 에 <code>dofEnabled</code></td></tr>
+<tr><td><code>Scene/SceneSerializer.cpp</code></td><td><code>EnvironmentToJson</code>·<code>ApplyEnvironment</code> 의 <code>postProcess</code> 키 12 개(없으면 기본값)</td></tr>
+<tr><td><code>Graphics/ShaderConstants.h</code></td><td><code>DofConstants</code>(64 B, b4), 슬롯 t38~t42, u0~u2</td></tr>
+<tr><td><code>Graphics/Renderer.h</code></td><td><code>Shader_Dof*CS</code>, <code>Layout_Dof*</code>, <code>ComputePass_Dof*</code>, <code>PostStage_Dof</code>(<code>kPostStageCount</code> 7)<br><code>DofViewState</code>, <code>ViewTarget</code> 의 DOF 칸, <code>Stats</code> 의 <code>dof*</code>, <code>RenderSettings</code> 의 <code>dof*Override</code></td></tr>
+<tr><td><code>Graphics/RendererDof.cpp</code>(새 파일)</td><td><code>Renderer::PrepareDof</code>, <code>EnsureDofTargets</code>, <code>CreateDofCompositeSet</code>, <code>DestroyDofTargets</code>, <code>UploadDofConstants</code>, <code>RenderDof</code>, <code>ReadDofFocus</code><br>익명 이름공간의 <code>AccumulateObjectBounds</code>·<code>ObjectViewDepth</code></td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code></td><td><code>kShaders</code>·<code>kComputePasses</code>·<code>kConstantBuffers</code> 에 다섯 줄·한 줄<br><code>CreateLayouts</code>(레이아웃 다섯), <code>ResolveEnvironment</code>(플래그 덮어쓰기)<br><code>ResetTemporalHistory</code>(초점 재설정), <code>Render</code>(<code>PrepareDof</code> 호출)</td></tr>
+<tr><td><code>Graphics/RendererPost.cpp</code></td><td><code>ApplyHdrEffects</code>: 디버그 뷰 23 경로, TAA 뒤 <code>RenderDof</code>, 썸네일 "DOF"</td></tr>
+<tr><td><code>Graphics/RendererTargets.cpp</code></td><td><code>CreateViewTarget</code>(DOF 칸 초기화)·<code>DestroyViewTarget</code>(<code>DestroyDofTargets</code>)</td></tr>
+<tr><td><code>Shaders/Dof.hlsli</code></td><td><code>cbuffer DofConstants</code>, <code>DofViewDepth</code>, <code>DofCocRadius</code>, <code>DofLuma</code>, <code>DofTileCount</code></td></tr>
+<tr><td><code>Shaders/Dof*ComputeShader.hlsl</code></td><td><code>CS_DofFocus</code>, <code>CS_DofPrepare</code>, <code>CS_DofTile</code>, <code>CS_DofGather</code>, <code>CS_DofComposite</code></td></tr>
+<tr><td><code>Editor/DebugUI.cpp</code></td><td><code>DebugUI::DrawEnvironmentPanel</code> 의 DOF 칸(방식 선택, 화면 지점 UV, "Use selected object", 렌즈 값·선명한 범위 표시), <code>DrawPostStagesWindow</code> 7칸</td></tr>
+<tr><td><code>Editor/Editor.cpp</code>, <code>Editor/EditorAutomation.cpp</code></td><td>디버그 뷰 목록의 23 "DOF CoC", Stats 창 dof 줄. <code>--cam-fov</code>, 자동 검증 로그의 <code>dof*=</code></td></tr>
+<tr><td><code>App/AppBase.cpp</code>, <code>Core/EngineApi.h</code></td><td><code>AppBase::ApplyRenderPathOptions</code> 의 <code>--dof*</code> 플래그. ABI 4</td></tr>
+</table>
+</section>
+
+<section id="passes">
+<h2>4. 패스별 구현</h2>
+<h3 id="p-lens">4.1 렌즈와 CoC</h3>
+<p><code>PrepareDof</code> 가 뷰마다 렌즈 값을 정합니다.</p>
+<ul>
+<li>렌즈 초점거리 f = 0.5 · 센서 높이 / tan(fovY / 2)로 20° 에서 68.1 mm 입니다. 조리개 지름은 A = f / N 이며, f-number N 은 0.7 ~ 32 로 자릅니다.</li>
+<li>허용 착란원 지름 c = 센서 높이 / 720, 즉 화면 높이의 1/720 입니다. 디버그 뷰가 쓰는 허용 반경은 0.5 · h / 720 px(h 는 씬 뷰 높이, px)입니다.</li>
+<li>반경 상한 = <code>dofMaxRadius</code> × h / 720 이며 1 ~ 64 px 로 자릅니다. 상한이 64 px 인 것은 타일 넓히기가 ±4 타일까지만 보기 때문입니다.</li>
+<li>과초점 거리 H = f² / (N · c) + f 입니다. 초점 거리 S 에 대해 근점은 S·(H − f) / (H + S − 2f), 원점은 S·(H − f) / (H − S)이며 H ≤ S 면 무한입니다.</li>
+</ul>
+<p>CoC 반경은 셰이더(<code>Dof.hlsli</code> 의 <code>DofCocRadius</code>)가 계산합니다. 식은 r = [0.5 · A · f · (d − S) / (d · (S − f))] × (h / 센서 높이)이고, ±상한으로 자릅니다. 초점보다 가까우면 음수(앞 필드), 멀면 양수(뒤 필드)입니다. d 는 깊이 버퍼 값을 프레임 상수 버퍼 b0 의 near·far 로 되돌린 뷰 공간 z 이며, 하늘(깊이 1)은 far 거리가 됩니다.</p>
+<h3 id="p-focus">4.2 초점</h3>
+<ul>
+<li><b>수동.</b> 목표 = <code>dofFocusDistance</code>.</li>
+<li><b>화면 지점.</b> <code>CS_DofFocus</code> 의 64 스레드가 지점 둘레 8×8 격자(간격은 화면 높이의 1 %)에서 깊이를 읽습니다. 하늘은 1e30 으로 바꾸고, groupshared 바이토닉 정렬 뒤 하늘이 아닌 표본의 중앙값을 목표로 씁니다. 모두 하늘이면 지난 목표를 그대로 둡니다(재설정 직후면 수동 거리).</li>
+<li><b>오브젝트.</b> <code>--dof-focus-object=이름</code> 이 있으면 그 이름의 첫 오브젝트를, 없으면 <code>dofFocusObject</code> ID 로 <code>Scene::FindById</code> 를 호출해 오브젝트를 찾습니다.<br>오브젝트와 자식들의 메시 경계를 월드 상자로 모으고(스키닝 메시는 조인트마다 옮긴 상자, 2장 표), 상자 중심의 뷰 공간 z 를 목표로 씁니다. 오브젝트가 없거나 메시가 없거나 카메라 뒤에 있으면 수동 거리를 씁니다.<br>크기 맞추기는 2장 표의 식으로 N 을 정합니다.</li>
+<li><b>초점 이동.</b> S = lerp(S, 목표, k), k = 1 − exp(−dt · <code>dofFocusSpeed</code>)로 따라갑니다. 빠르기가 0 이거나 재설정이면 k = 1 입니다.<br>처음 돌 때, <code>ResetTemporalHistory</code>(씬 불러오기·재생 시작/정지)가 호출될 때, 지난 프레임에 DOF 가 돌지 않았을 때, 뷰의 카메라 포인터가 바뀌었을 때 재설정합니다.<br>재설정이면 셰이더가 지난 S 를 읽지 않습니다(처음 만든 버퍼의 값이 정해져 있지 않음). S 는 f + 1 cm 이상으로 자릅니다.</li>
+<li><b>리드백.</b> 메인 뷰만 초점 버퍼를 16 B Staging 버퍼 네 개의 고리로 복사하고, <code>kFrameCount</code>(= 2) 프레임이 지난 복사만 읽습니다. 로그의 <code>dofFocus=</code> 와 패널의 GPU 초점은 몇 프레임 전 값입니다.</li>
+</ul>
+<h3 id="p-prepare">4.3 준비와 타일</h3>
+<ul>
+<li><b>준비(<code>CS_DofPrepare</code>).</b> 원래 해상도 2×2 를 밝기 역가중 평균(1 / (1 + 밝기))으로 줄이고, 넷 중 가장 가까운 깊이로 부호 있는 반경을 구해 <code>dofHalf</code>(RGBA16F, a = 반경)에 씁니다.</li>
+<li><b>타일 줄이기(<code>CS_DofTile</code> 모드 0).</b> 반해상도 8×8(원래 16 px)마다 앞 최대 |r|·뒤 최대 r 을 RG16F 타일에 씁니다.</li>
+<li><b>타일 넓히기(모드 1).</b> ±ceil(상한 / 16) 타일(1 ~ 4) 이웃의 최댓값입니다. 앞 물체의 흐림이 이웃 타일까지 닿게 합니다.</li>
+</ul>
+<h3 id="p-gather">4.4 모으기</h3>
+<p><code>CS_DofGather</code> 는 반해상도 픽셀마다 앞 필드와 뒤 필드를 따로 모읍니다.</p>
+<ul>
+<li>찾는 반경 R = max(넓힌 타일의 앞·뒤 최대, 이 픽셀의 |r|). R 이 1 px 보다 작으면 흐릴 것이 없으므로 앞 = 0, 뒤 = 이 픽셀 색으로 바로 끝냅니다.</li>
+<li>표본은 가운데 1 개와 고리마다 8 × 고리 번호 개입니다(고리 번호 1 ~ 고리 수). 각 고리의 반지름은 (고리 번호 / 고리 수) × R 입니다. 고리 수는 <code>dofRings</code>(2 ~ 4, 전체 25·49·81 개)입니다. 간격 step = R / 고리 수일 때 표본 하나가 맡는 넓이는 π · step² / 4 로 모두 같습니다.</li>
+<li>표본의 반경 r 이 표본에서 이 픽셀까지의 거리에 닿는 정도를 덮임 = saturate((r − 거리) / step + 0.5)로 둡니다. 가중치는 덮임 × (step² / 4) / max(r², step² / 4)로 씁니다. 표본이 자기 색을 π r² 에 퍼뜨린다고 보고 이 픽셀에 떨어지는 몫입니다. 그래서 반경이 고른 넓은 면 안에서는 가중치 합이 약 1 입니다.</li>
+<li><b>앞 필드</b>(r &lt; −0.5): 이 픽셀 깊이와 상관없이 받습니다(앞 물체는 뒤의 모든 것을 덮으며 번짐). 출력은 (평균 색 × α, α), α = saturate(가중치 합)입니다. α 를 곱해 두어 합성의 쌍선형 보간이 경계에서 어두워지지 않습니다.</li>
+<li><b>뒤 필드</b>: 이 픽셀보다 뒤에 있는 표본은 반경이 2 × max(이 픽셀 반경, 0)보다 크면 그 값으로 줄이고, 작으면 그대로 둡니다(Gustafsson 2018). 초점이 맞은 앞 물체 위로 배경이 번져 들어오지 않게 합니다. 출력은 (평균 색, 가중치 합)입니다.</li>
+</ul>
+<h3 id="p-composite">4.5 합성</h3>
+<ul>
+<li><code>CS_DofComposite</code> 는 원래 해상도 픽셀마다 자기 깊이로 반경 r 을 다시 계산합니다. 반해상도 값을 쓰면 초점이 맞은 가는 물체의 경계가 반해상도 계단이 되기 때문입니다.</li>
+<li>반해상도 필드는 Load 네 번으로 직접 쌍선형 보간합니다(컴퓨트 레이아웃에 샘플러가 없음).</li>
+<li>색 = lerp(선명, 뒤 필드, saturate(r − 0.5)) 로 반경 0.5 px 까지는 원래 색을 쓰고, 0.5 ~ 1.5 px 사이는 섞으며, 1.5 px 이상이면 뒤 필드 색만 씁니다. 그다음 색 × (1 − α) + 앞 필드 rgb 로 앞 필드를 덮습니다.</li>
+<li>디버그 뷰 23: R = 앞 반경 / 64, B = 뒤 반경 / 64, G = 허용 반경 안이면 0.5, 아니면 원래 밝기 × 0.2. 톤 패스가 디버그 뷰에서 saturate 만 하므로 스크린샷의 sRGB 값을 선형으로 되돌려 × 64 하면 반경(px)입니다.</li>
+<li>결과는 <code>post.temp</code> 에 쓰고, 모션 블러처럼 <code>PS_Post</code> 모드 0 으로 hdr 에 복사합니다(<code>DofCopy</code>). hdr 는 UAV 이지만, 같은 hdr 를 읽으면서 쓰려면 RWTexture2D 로 읽어야 합니다. RGBA16F 의 typed UAV 읽기는 FL11_0 필수 기능이 아니어서 계획대로 후처리 temp 를 거칩니다.</li>
+</ul>
+</section>
+
+<section id="verify">
+<h2>5. 검증</h2>
+<p>모두 Debug 빌드, <code>--frame-dt=0.0166667 --exit-after=40</code>, 테스트 맵(<a href="#tools">9장</a>)은 <code>--cam-look=0,1.4,0;0,1.4,10 --cam-fov=20</code> 입니다. 스크립트·결과 파일도 <a href="#tools">9장</a>에 있습니다.</p>
+
+<h3 id="v-reg">5.1 회귀 (기존 씬)</h3>
+<p>작업 전 HEAD(<code>e58697d</code>)를 다시 빌드해 찍은 19장(before)과 작업 후(after)를 비교했습니다. 0 이 아닌 것만 적습니다.</p>
+<table>
+<tr><th>장면</th><th>before vs after</th><th>after vs after2(같은 바이너리)</th><th>before vs after3(마지막 바이너리)</th></tr>
+<tr><td>d12_InstancingFoliage</td><td>3 px, 최대 161</td><td>5 px, 최대 161</td><td>3 px, 최대 102</td></tr>
+<tr><td>d12_ManyLights64</td><td>1 px, 최대 15</td><td>1 px, 최대 15</td><td>0</td></tr>
+<tr><td>d12_TaaEdges</td><td>0</td><td>67 px, 최대 7</td><td>67 px, 최대 7</td></tr>
+<tr><td>d12_TaaSkin</td><td>26 px, 최대 8</td><td>38 px, 최대 97</td><td>75 px, 최대 97</td></tr>
+<tr><td>fwd_Sponza</td><td>1 px, 최대 32</td><td>1 px, 최대 32</td><td>1 px, 최대 32</td></tr>
+<tr><td>d12_Rain</td><td>0</td><td>0</td><td>1 px, 최대 47</td></tr>
+<tr><td>d12_Sponza</td><td>1 px, 최대 31</td><td>0</td><td>0</td></tr>
+<tr><td>d12_SponzaSsao</td><td>16 px, 최대 27</td><td>0</td><td>0</td></tr>
+</table>
+<p>위 다섯 장면(InstancingFoliage·ManyLights64·TaaEdges·TaaSkin·fwd_Sponza)은 같은 바이너리를 두 번 찍어도(after vs after2) 나는 차이입니다. d12_Rain 은 after vs after2 에서는 0 이고 after3 과 비교할 때만 1 px(최대 47) 다릅니다. 마지막 바이너리로 Rain 을 네 번 더 찍었더니 한 번이 after3 과 같고(같은 1 px) 세 번은 before 와 같아, 이것도 실행마다 오가는 차이입니다.</p>
+<p>Sponza·SponzaSsao 의 차이는 아치 가장자리 한 픽셀과 그 둘레 SSAO 4×4 입니다. 처음에는 before 쪽만 다르다고 보고 HEAD 를 다시 빌드해 찍었더니(head2) after 와 0 px 였습니다. 그런데 마지막 바이너리(after3)는 before 와 0 px 이고 after 와 다릅니다. 즉 after·after2·head2 가 한 상태이고 before·after3 이 다른 상태이며, 같은 코드로 빌드한 바이너리도 실행마다 두 상태를 오가는 것이어서 작업 때문에 생긴 차이는 없습니다.</p>
+<p>D3D11 두 장은 모두 0 px 입니다.</p>
+
+<h3 id="v-coc">5.2 CoC 숫자</h3>
+<p>디버그 뷰 23 스크린샷에서 눈금 기둥 앞면(중심 − 2.5 cm) 5×5 픽셀의 R·B 를 선형으로 되돌려 × 64 하고, 식에 실제 씬 뷰 높이 445 px 를 넣은 기대값과 비교했습니다(<code>coc.py</code>). f/1.4, 초점 4 m, 상한 9.89 px 입니다.</p>
+<table>
+<tr><th>기둥</th><th>1 m</th><th>2 m</th><th>4 m</th><th>8 m</th><th>16 m</th><th>32 m</th></tr>
+<tr><td>기대(px)</td><td>−9.89(상한)</td><td>−8.00</td><td>−0.05</td><td>+3.89</td><td>+5.85</td><td>+6.82</td></tr>
+<tr><td>측정(px)</td><td>−9.98</td><td>−7.99</td><td>−0.06</td><td>+3.92</td><td>+5.81</td><td>+6.85</td></tr>
+</table>
+<ul>
+<li>모든 기둥이 ±0.1 px 안입니다. 이 밝기에서 8비트 한 단계가 약 0.3 px 이므로 양자화 수준입니다. 1 m 기둥은 상한으로 잘렸습니다.</li>
+<li>D3D11, D3D12, 포워드 경로(<code>--deferred=0</code>)가 같은 숫자를 냈습니다.</li>
+<li>로그의 선명한 범위 3.848 ~ 4.165 m 는 계획 3.3 표의 3.85 ~ 4.17 m 와 같습니다.</li>
+</ul>
+
+<h3 id="v-plane">5.3 초점면과 평탄한 면</h3>
+<ul>
+<li><b>초점면.</b> 디버그 뷰 23 에서 초록(허용 반경 안)인 픽셀을 DOF 끔과 비교했습니다. 초점면(초록 영역) 마스크의 경계를 안쪽으로 4 px 깎은 47,936 px 중 8비트 채널 값으로 2 단계를 넘게 바뀐 것은 51 px 입니다. 그중 48 px 는 Celeste 왼손으로, 바로 옆 2 m 기둥(반경 −8 px)의 앞 필드 흐림이 덮은 것입니다. 나머지 3 px 는 흩어져 있고, 8비트 채널 값의 평균 차이는 0.03 입니다.</li>
+<li><b>평탄한 면.</b> 하늘·먼 벽처럼 깊이와 색이 고른 영역은 DOF 켬과 끔의 평균 차이가 8비트 채널 값 기준 0.16 ~ 0.74 입니다. 차이는 물체 가장자리에만 있습니다.</li>
+</ul>
+
+<h3 id="v-edge">5.4 경계와 보케</h3>
+<figure><img src="../images/2026-12-08-dof-edges.png" alt="머리카락, 2 m 기둥, 발광 구 확대 (DOF 끔 / 켬)"><figcaption>그림 2. 3 배 확대, 왼쪽 DOF 끔 / 오른쪽 켬. 위: Celeste 머리(초점면). 가운데: 2 m 기둥 오른쪽 가장자리(앞 필드). 아래: 16 m 발광 구(보케).</figcaption></figure>
+<ul>
+<li><b>앞 필드.</b> 2 m 기둥이 실루엣 밖으로 퍼져 뒤의 배경을 덮습니다.</li>
+<li><b>후광.</b> 선명한 Celeste 둘레에 흐린 배경의 후광은 보이지 않습니다. 머리카락 가장자리에서는 가닥 사이 배경 픽셀만 흐려져 테두리가 조금 밝게 번집니다. 반해상도보다 가는 물체에서 생기는 합성의 한계입니다.</li>
+<li><b>보케.</b> 16 m 발광 구(Glow0)의 가로 반값 폭은 끔 14 px → 켬 25 px 입니다. 기대 지름은 2 × (구 반경 6.59 + CoC 5.82) = 24.8 px 입니다.</li>
+<li><b>보케 밝기.</b> 원판 가운데가 켬·끔 모두 255 로 포화되어, 밝기 역가중 평균 때문에 얼마나 어두워지는지는 8비트 화면값으로 잴 수 없었습니다(<a href="#v-none">5.9</a>).</li>
+</ul>
+
+<h3 id="v-focus">5.5 초점 방식과 초점 이동</h3>
+<figure><img src="../images/2026-12-08-dof-coc.png" alt="디버그 뷰 23 네 가지 초점"><figcaption>그림 3. 디버그 뷰 23(R 앞, B 뒤, 초록 = 선명한 범위). 왼쪽 위: 수동 4 m. 오른쪽 위: 화면 지점 (0.65, 0.5) → 8 m 기둥. 왼쪽 아래: 화면 지점 (0.25, 0.5) → 2 m 기둥. 오른쪽 아래: Celeste 에 크기 맞추기 → Celeste 전체가 초록.</figcaption></figure>
+<table>
+<tr><th>실행</th><th>초점 S(GPU)</th><th>N</th><th>선명한 범위</th></tr>
+<tr><td>수동 4 m</td><td>4.000</td><td>1.4</td><td>3.848 ~ 4.165 m</td></tr>
+<tr><td>화면 지점 (0.65, 0.5), <code>--dof-speed=0</code></td><td>7.975(8 m 기둥 앞면)</td><td>1.4</td><td>7.386 ~ 8.665 m</td></tr>
+<tr><td>화면 지점 (0.25, 0.5), <code>--dof-speed=0</code></td><td>1.975(2 m 기둥 앞면)</td><td>1.4</td><td>1.938 ~ 2.014 m</td></tr>
+<tr><td>오브젝트, 이름(<code>--dof-focus-object=Celeste</code>)</td><td>3.992</td><td>1.4</td><td>3.840 ~ 4.157 m</td></tr>
+<tr><td>오브젝트, ID(<code>--dof-focus-mode=object</code>, 씬의 <code>dofFocusObject</code> = 2)</td><td>3.992</td><td>1.4</td><td>같음</td></tr>
+<tr><td>크기 맞추기(<code>--dof-fit=1</code>)</td><td>3.986</td><td>1.451</td><td>3.829 ~ 4.156 m</td></tr>
+</table>
+<p>오브젝트 방식에서는 Celeste 의 가슴판처럼 몸통보다 앞에 나온 부분이 f/1.4 의 선명한 범위를 벗어납니다. 크기 맞추기를 켜면 N 이 1.451 로 조금 커져 Celeste 전체가 범위에 들어옵니다(그림 3).</p>
+<p><b>초점 이동.</b> 화면 지점 (0.25, 0.5), 빠르기 8 로 <code>--exit-after</code> 만 바꿔 로그의 <code>dofFocus=</code> 를 모았습니다(<code>converge.sh</code>).</p>
+<ul>
+<li>1~2 프레임은 기본 화각이라 지점이 60 m 벽(앞면 59.5 m)에 걸립니다. 첫 값은 재설정 때문에 바로 59.503 입니다.</li>
+<li>3 프레임째 화각이 20° 로 바뀌면 목표가 2 m 기둥 앞면(1.975 m)으로 건너뜁니다. 초점은 프레임마다 목표와의 차이가 0.8752 배로 줄며 다가갑니다(59.503 → 52.322 → 46.037 → 40.537 …). 이 비는 exp(−8 / 60) = 0.8752 와 같습니다.</li>
+<li>40 프레임 로그는 2.516, 60 프레임은 2.013 입니다(리드백 특성상 몇 프레임 늦은 값입니다).</li>
+</ul>
+
+<h3 id="v-det">5.6 결정성·백엔드·디버그 레이어</h3>
+<ul>
+<li>같은 설정을 두 번 찍은 차이: D3D12 0 px.</li>
+<li>D3D11 vs D3D12: DOF 켬 986 px(8비트 채널 차이 최대 2). 디버그 뷰 23 은 0 px. DOF 를 꺼도 1,311 px(최대 18) 차이가 원래 있습니다.</li>
+<li>디버그 레이어: 두 백엔드 모두 새 경고·오류가 없습니다(종료 때의 Live device 경고는 작업 전에도 있음).</li>
+<li>D3D12 GPU 기반 검증(<code>--gpu-validation=1</code>, 20 프레임): 보통·디버그 뷰 23·크기 맞추기 세 실행 모두 오류·경고 0.</li>
+</ul>
+
+<h3 id="v-taa">5.7 TAA</h3>
+<p>TAA 를 켠 채 40 프레임과 41 프레임을 찍어 비교했습니다. DOF 켬은 53,749 px(8비트 채널 차이 최대 115, 8 단계 넘게 바뀐 것 1,515 px), 끔은 45,036 px(최대 108, 1,161 px)입니다. DOF 가 프레임 사이에 바뀌는 픽셀을 약 1.19 배 늘립니다.</p>
+<p>연속 프레임을 눈으로 비교하지는 않았고, 계획 4단계의 "TAA 앞 배치" 비교도 하지 않았습니다.</p>
+
+<h3 id="v-path">5.8 경로·미리보기·다른 후처리·저장</h3>
+<ul>
+<li><b>포워드 경로.</b> <code>--deferred=0</code> 의 CoC 숫자가 디퍼드와 같습니다(<a href="#v-coc">5.2</a>).</li>
+<li><b>카메라 미리보기.</b> <code>InstancingPreview.json</code> 에 <code>--select=Preview Camera --dof=1</code> 로 켜면 미리보기 뷰(234×142)에 타깃이 따로 생기고(반해상도 117×71, 타일 15×9), 디버그 뷰 23 에서 미리보기도 CoC 색입니다.</li>
+<li><b>다른 후처리와 함께.</b> 테스트 맵의 임시 사본에서 DOF + 블룸, DOF + 블룸 + 블러 + 모션 블러를 켰습니다. 두 백엔드 모두 오류가 없습니다. 후처리 스크래치는 뷰마다 한 번만 만들어집니다. D3D11 vs D3D12 는 각각 1,371 px(8비트 채널 차이 최대 3), 1,430 px(최대 1)입니다.</li>
+<li><b>단계 썸네일.</b> <code>--post-stages=1</code> 에서 7칸(Scene·TAA·DOF·Motion·Blur·Bloom·Final)이 나오고, DOF 칸이 흐린 결과를 보입니다.</li>
+<li><b>저장 왕복.</b> 불러온 테스트 맵을 그대로 저장(<code>--save=</code>)하면 DOF 키 12 개가 원본과 같습니다.</li>
+</ul>
+
+<h3 id="v-none">5.9 확인하지 못한 것</h3>
+<ul>
+<li>애니메이션 중인 스키닝 메시의 오브젝트 초점·크기 맞추기. 조인트마다 옮긴 상자를 합치므로 자세가 바인드 자세에서 멀수록 넓게 잡힐 수 있습니다.</li>
+<li>보케가 밝기 역가중 평균 때문에 HDR 에서 얼마나 어두워지는지(8비트에서는 포화).</li>
+<li>직교 카메라에서 DOF 를 건너뛰는 경로, S ≤ f 를 자르는 경로.</li>
+<li>씬 뷰 크기를 바꾼 상태의 CoC 숫자(비용 측정은 세 크기에서 했지만 숫자는 732×445 에서만 비교).</li>
+<li>효과 패스(파티클·비·궤적)가 뒤 표면의 CoC 를 받아 흐려지는 모습(계획 4.6 에서 한계로 받아들임).</li>
+<li>Release 빌드의 회귀 스크린샷(Release 는 비용만 잼).</li>
+</ul>
+</section>
+
+<section id="perf">
+<h2>6. 비용</h2>
+<p>Release, D3D12, <code>--exit-after=300 --avg-frames=200</code> 구간 평균, 3 회의 가운데 값(ms)입니다(<code>timing.sh</code>, <code>timings.txt</code>). 씬 뷰 크기는 <code>engine.ini</code> 의 창 크기를 바꿔 정했습니다.</p>
+<ul>
+<li>"초점" = 씬 그대로(수동 4 m, Celeste·4 m 기둥 둘레만 선명).</li>
+<li>"전체 흐림" = <code>--dof-focus=0.7</code>(거의 전부 반경 상한).</li>
+</ul>
+<table>
+<tr><th>씬 뷰</th><th>설정</th><th>DofPass</th><th>Focus</th><th>Prepare</th><th>TileReduce</th><th>TileDilate</th><th>Gather</th><th>Composite</th><th>참고: TaaPass</th></tr>
+<tr><td rowspan="2">732×445</td><td>초점</td><td>0.099</td><td>0.003</td><td>0.010</td><td>0.005</td><td>0.004</td><td>0.042</td><td>0.020</td><td>0.038</td></tr>
+<tr><td>전체 흐림</td><td>0.098</td><td>0.004</td><td>0.010</td><td>0.005</td><td>0.003</td><td>0.041</td><td>0.020</td><td>0.038</td></tr>
+<tr><td rowspan="2">1922×1085</td><td>초점</td><td>0.465</td><td>0.004</td><td>0.052</td><td>0.017</td><td>0.003</td><td>0.234</td><td>0.098</td><td>0.209</td></tr>
+<tr><td>전체 흐림</td><td>0.482</td><td>0.004</td><td>0.053</td><td>0.016</td><td>0.003</td><td>0.250</td><td>0.099</td><td>0.211</td></tr>
+<tr><td rowspan="2">4576×1146</td><td>초점</td><td>1.125</td><td>0.004</td><td>0.125</td><td>0.034</td><td>0.004</td><td>0.590</td><td>0.241</td><td>0.515</td></tr>
+<tr><td>전체 흐림</td><td>1.147</td><td>0.004</td><td>0.126</td><td>0.033</td><td>0.004</td><td>0.606</td><td>0.242</td><td>0.516</td></tr>
+</table>
+<ul>
+<li>1080p 근처(1922×1085)에서 0.46 ~ 0.48 ms 로 계획의 예상(0.5 ms 안팎)과 맞습니다. 모으기가 절반, 합성이 약 1/5 입니다.</li>
+<li><code>DofPass</code> 에서 여섯 구간의 합을 뺀 약 0.06 ms(1922×1085)가 temp → hdr 복사입니다.</li>
+<li>"초점"과 "전체 흐림"의 차이가 작습니다. 이 맵은 초점을 맞춰도 화면 대부분(벽·하늘·먼 기둥)이 흐린 영역이라, 모으기가 바로 끝나는 타일이 적기 때문입니다. 계획의 "초점 맞은 타일이 많은 시점"은 따로 재지 않았습니다.</li>
+<li>GPU 프레임 전체(<code>gpu:Frame</code>)는 같은 설정에서도 실행마다 크게 달라 비교에 쓰지 않았습니다.</li>
+</ul>
+</section>
+
+<section id="stuck">
+<h2>7. 구현 중에 막힌 것</h2>
+<ul>
+<li><b>변수 이름 <code>hyper</code>.</b> 크기 맞추기의 과초점 거리 변수를 <code>hyper</code> 로 지었더니 "'float' 다음에 '__int64' 이(가) 올 수 없습니다" 오류가 났습니다. Windows 헤더(<code>rpcndr.h</code>)의 <code>#define hyper __int64</code> 매크로와 겹친 것이라 <code>hyperFit</code> 으로 바꿨습니다.</li>
+<li><b>스키닝 경계 구.</b> 처음에는 <code>RendererSss.cpp</code> 의 익명 이름공간의 함수 <code>SkinnedBoundingSphere</code> 를 <code>Renderer</code> 의 정적 멤버로 옮겨 썼습니다(private 이라 한 번 컴파일 오류).<br>그 구로는 Celeste 의 깊이 범위가 ±1.8 m 로 잡혀 크기 맞추기가 f/20.4 를 냈습니다(구 → 상자 → 다시 구로 감싸며 커진 것입니다).<br>DOF 는 조인트마다 상자 꼭짓점을 옮기는 자기 함수를 쓰게 하고, 옮긴 것은 되돌렸습니다.</li>
+<li><b>값 없는 플래그.</b> <code>--dof-fit</code> 을 값 없이 줬더니 무시되어 크기 맞추기가 안 도는 것처럼 보였습니다. <code>--dof-fit=1</code> 로 줘야 합니다.</li>
+<li><b>화면 지점 첫 측정.</b> 8 m 기둥에 둔 지점의 초점이 8.201 m, 2 m 기둥은 2.516 m 로 나왔습니다. 1~2 프레임의 기본 화각에서 잡은 초점(60 m 벽)에서 다가가는 중이었습니다. 화면 지점 측정은 <code>--dof-speed=0</code> 으로 바로 맞추고, 다가가는 모양은 따로 쟀습니다(<a href="#v-focus">5.5</a>).</li>
+<li><b>HEAD 다시 빌드.</b> 회귀의 Sponza 1 px 를 확인하려고 작업 트리를 stash 해 HEAD 를 빌드했습니다. 테스트 프로젝트 스크립트 DLL 이 ABI 4 라 HEAD 엔진(ABI 3)이 올리지 않아 화면 전체가 달라졌고, 스크립트 DLL 도 HEAD 로 다시 빌드해 찍었습니다. 끝난 뒤 stash 를 되돌리고 엔진·스크립트 DLL 을 다시 빌드했습니다.</li>
+</ul>
+</section>
+
+<section id="limits">
+<h2>8. 한계와 남은 일</h2>
+<ul>
+<li><b>4단계 전부</b>: 채우기 패스, 조리개 날 모양, 밝은 점 스프라이트, 아티스트 범위 모드, 카메라별 렌즈, TAA 앞 배치 실험, 효과 패스의 CoC.</li>
+<li><b>효과 패스</b>(파티클·비·궤적·디버그 선)는 깊이를 쓰지 않아 뒤 표면의 CoC 를 받습니다.</li>
+<li><b>가는 가장자리.</b> 머리카락처럼 반해상도보다 가는 물체의 가장자리에서 가닥 사이 배경만 흐려져 테두리가 밝게 번집니다.</li>
+<li><b>복사와 후처리 temp.</b> 합성이 후처리 temp 를 거쳐 hdr 로 복사되어 1922×1085 에서 약 0.06 ms 와 후처리 temp 16.7 MB(다른 효과가 꺼져 있을 때)가 듭니다. RGBA16F typed UAV 읽기를 지원하는 장치에서 제자리 합성을 하면 없앨 수 있습니다.</li>
+<li><b>TAA.</b> 연속 프레임 흔들림이 약 1.19 배입니다(<a href="#v-taa">5.7</a>).</li>
+<li><b>스키닝 경계.</b> 애니메이션 중인 캐릭터에서 상자가 넓게 잡힐 수 있습니다.</li>
+</ul>
+</section>
+
+<section id="tools">
+<h2>9. 테스트 씬과 도구</h2>
+<p><b>테스트 맵.</b> <code>Projects/SherlockTestScenes/Assets/Scenes/DepthOfField.json</code> 하나이며, 생성기는 <code>Projects/SherlockTestScenes/Scripts/Tests/make_dof_test_scene.py</code> 입니다. 카메라 (0, 1.4, 0) 에서 +Z 를 봅니다.</p>
+<ul>
+<li>눈금 기둥: z = 1·2·4·8·16·32 m. 기둥마다 화면 가로 위치가 달라 서로 가리지 않습니다. 폭은 0.04 × 거리입니다.</li>
+<li>0.6 m 의 가는 막대(폭 1 cm), 4 m 의 Celeste(캐릭터 재질 맵의 재질·메시), 16 ~ 32 m 의 발광 구 여덟, 60 m 의 먼 벽과 하늘(<code>builtin:sky</code>).</li>
+<li>후처리: DOF 켬(f/1.4, 센서 24 mm, 수동 4 m, 빠르기 8, 반경 상한 16, 고리 3), TAA 켬. <code>dofFocusObject</code> 에 Celeste 의 ID(2)가 들어 있어 <code>--dof-focus-mode=object</code> 만 주면 Celeste 에 맞습니다.</li>
+</ul>
+<pre>SherlockEditor.exe --project=&lt;SherlockTestScenes.sherlock&gt; --scene=DepthOfField.json "--cam-look=0,1.4,0;0,1.4,10" --cam-fov=20 \
+                   --frame-dt=0.0166667 --exit-after=40 --screenshot=&lt;png&gt;</pre>
+<p><code>--debug-view=23</code> 이면 CoC 색, <code>--dof=0</code> 이면 끔입니다.</p>
+<p><b>원자료</b>(<code>docs/report/data/2026-12-08-dof/</code>):</p>
+<table>
+<tr><th>파일</th><th>내용</th></tr>
+<tr><td><code>shots.sh</code>, <code>cmp.py</code></td><td>기존 씬 회귀 19장, 씬 뷰 영역 비교 → <code>regression.txt</code></td></tr>
+<tr><td><code>dshots.sh</code></td><td>테스트 맵의 설정별 스크린샷(수동·끔·화면 지점·오브젝트·크기 맞추기, D3D11·D3D12) → <code>dshots.txt</code></td></tr>
+<tr><td><code>coc.py</code></td><td>디버그 뷰 23 에서 기둥 반경 읽기 → <code>coc.txt</code></td></tr>
+<tr><td><code>converge.sh</code></td><td>초점 이동 → <code>converge.txt</code></td></tr>
+<tr><td><code>extra.sh</code><br><code>extra2.sh</code></td><td>TAA 연속 프레임·미리보기·GBV<br>ID 경로·포워드·썸네일·다른 후처리·저장 왕복</td></tr>
+<tr><td><code>checks.txt</code></td><td>결정성·백엔드·초점면·평탄한 면·보케·TAA·GBV·크기 맞추기 숫자</td></tr>
+<tr><td><code>timing.sh</code> → <code>timings.txt</code></td><td>6장의 비용</td></tr>
+</table>
+</section>
+
+<section id="files">
+<h2>10. 파일 목록</h2>
+<p><b>새 파일</b></p>
+<ul>
+<li><code>Graphics/RendererDof.cpp</code></li>
+<li><code>Shaders/Dof.hlsli</code>, <code>Shaders/DofFocusComputeShader.hlsl</code>, <code>DofPrepareComputeShader.hlsl</code>, <code>DofTileComputeShader.hlsl</code>, <code>DofGatherComputeShader.hlsl</code>, <code>DofCompositeComputeShader.hlsl</code></li>
+<li><code>Projects/SherlockTestScenes/Scripts/Tests/make_dof_test_scene.py</code>, <code>Projects/SherlockTestScenes/Assets/Scenes/DepthOfField.json</code></li>
+<li><code>docs/report/data/2026-12-08-dof/</code>, 그림 <code>docs/images/2026-12-08-dof-*.png</code> 세 장</li>
+</ul>
+<p><b>고친 파일</b></p>
+<ul>
+<li><code>Scene/PostProcessSettings.h</code>, <code>Scene/SceneSerializer.cpp</code>, <code>Core/EngineApi.h</code></li>
+<li><code>Graphics/ShaderConstants.h</code>, <code>Graphics/Renderer.h</code>, <code>Graphics/Renderer.cpp</code>, <code>Graphics/RendererPost.cpp</code>, <code>Graphics/RendererTargets.cpp</code></li>
+<li><code>Editor/DebugUI.h</code>, <code>Editor/DebugUI.cpp</code>, <code>Editor/Editor.cpp</code>, <code>Editor/EditorAutomation.h</code>, <code>Editor/EditorAutomation.cpp</code>, <code>App/AppBase.cpp</code></li>
+<li><code>SherlockEngine.vcxproj</code>, <code>SherlockEngine.vcxproj.filters</code></li>
+<li>문서:<br><code>docs/plan/dof-plan.html</code>(구현됨 상자), <code>docs/overview/glossary.html</code>(세 행의 쓰이는 자리), <code>docs/index.html</code><br>개수: <code>docs/overview/rendering-analysis.html</code>, <code>docs/study/rhi-pso-study.html</code>·<code>binding-study.html</code>·<code>motion-blur-study.html</code>·<code>taa-study.html</code><br>후처리 순서: <code>frame-structure-study.html</code>·<code>hdr-tonemapping-study.html</code>·<code>post-process-study.html</code>·<code>stencil-outline-study.html</code>·<code>debug-marker-study.html</code></li>
+<li>코드 주석: <code>Graphics/Renderer.cpp</code> 의 후처리 순서</li>
+</ul>
+</section>
+</main>
+</div>
+</body>
+</html>

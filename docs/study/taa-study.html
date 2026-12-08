@@ -279,7 +279,7 @@ result   = (current · wCurrent + history · wHistory) / (wCurrent + wHistory)</
 <tr><td><code>--taa=0|1</code></td><td>−1 (씬 값)</td><td><code>AppBase::ApplyRenderPathOptions</code> → <code>RenderSettings::taaOverride</code>, <code>Renderer::ResolveEnvironment</code> 가 적용</td><td>씬 값을 덮어씀</td></tr>
 <tr><td><code>--taa-jitter=0|1</code></td><td>1</td><td><code>RenderSettings::taaJitter</code></td><td>끄면 같은 위치를 계속 섞음. 배관 검증용</td></tr>
 </table>
-<p>환경 패널의 "Stage thumbnails" 체크로 여는 별도 창 "Post Stages"(<code>DebugUI::DrawPostStagesWindow</code>)에는 후처리 단계 썸네일 6 칸(<code>kPostStageCount</code>: Scene, TAA, Motion, Blur, Bloom, Final)이 있습니다. 그중 "TAA" 칸이 리졸브 직후 hdr 를 톤매핑해 보여 줍니다(<code>CapturePostStage</code> 의 <code>PostStage_Taa</code>).</p>
+<p>환경 패널의 "Stage thumbnails" 체크로 여는 별도 창 "Post Stages"(<code>DebugUI::DrawPostStagesWindow</code>)에는 후처리 단계 썸네일 7 칸(<code>kPostStageCount</code>: Scene, TAA, DOF, Motion, Blur, Bloom, Final)이 있습니다(DOF 칸은 2026-12-08 피사계 심도). 그중 "TAA" 칸이 리졸브 직후 hdr 를 톤매핑해 보여 줍니다(<code>CapturePostStage</code> 의 <code>PostStage_Taa</code>).</p>
 <p>움직임 자동화(<code>--cam-orbit</code>, <code>--cam-move</code>, <code>--spin</code>, <code>--move</code>, <code>--event-frame</code>)는 <code>EditorAutomation.h</code> 와 <a href="../overview/rendering-analysis.html#app-d">rendering-analysis 부록 D</a>에 있습니다.</p>
 
 <h3>7-2. 테스트 씬 (<code>Projects/SherlockTestScenes/Assets/Scenes</code>)</h3>

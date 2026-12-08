@@ -1,0 +1,13 @@
+d3d11_manual_v0 dof=1 dofFocus=4.000 dofTarget=4.000 dofFStop=1.400 dofNear=3.848 dofFar=4.165
+d3d11_manual_v23 dof=1 dofFocus=4.000 dofTarget=4.000 dofFStop=1.400 dofNear=3.848 dofFar=4.165
+d3d11_off_v0 dof=0 dofFocus=0.000 dofTarget=0.000 dofFStop=0.000 dofNear=0.000 dofFar=0.000
+d3d12_fit_v0 dof=1 dofFocus=3.986 dofTarget=3.986 dofFStop=1.451 dofNear=3.829 dofFar=4.156
+d3d12_fit_v23 dof=1 dofFocus=3.986 dofTarget=3.986 dofFStop=1.451 dofNear=3.829 dofFar=4.156
+d3d12_manual_v0 dof=1 dofFocus=4.000 dofTarget=4.000 dofFStop=1.400 dofNear=3.848 dofFar=4.165
+d3d12_manual_v0_again dof=1 dofFocus=4.000 dofTarget=4.000 dofFStop=1.400 dofNear=3.848 dofFar=4.165
+d3d12_manual_v23 dof=1 dofFocus=4.000 dofTarget=4.000 dofFStop=1.400 dofNear=3.848 dofFar=4.165
+d3d12_obj_v23 dof=1 dofFocus=3.992 dofTarget=3.992 dofFStop=1.400 dofNear=3.840 dofFar=4.157
+d3d12_off_v0 dof=0 dofFocus=0.000 dofTarget=0.000 dofFStop=0.000 dofNear=0.000 dofFar=0.000
+d3d12_p2_v23 dof=1 dofFocus=1.975 dofTarget=0.000 dofFStop=1.400 dofNear=1.938 dofFar=2.014
+d3d12_p8_v0 dof=1 dofFocus=7.975 dofTarget=0.000 dofFStop=1.400 dofNear=7.386 dofFar=8.665
+d3d12_p8_v23 dof=1 dofFocus=7.975 dofTarget=0.000 dofFStop=1.400 dofNear=7.386 dofFar=8.665

@@ -1,0 +1,16 @@
+# d3d12_manual_v23
+f=68.1mm A=48.61mm cap=9.89px H=445.0
+1m   expected  -9.889  measured  -9.979 (R 9.979 B 0.000 G 0.105)  diff -0.090
+2m   expected  -7.998  measured  -7.985 (R 7.985 B 0.000 G 0.162)  diff +0.012
+4m   expected  -0.049  measured  -0.058 (R 0.058 B 0.000 G 0.503)  diff -0.009
+8m   expected  +3.888  measured  +3.920 (R 0.000 B 3.920 G 0.159)  diff +0.032
+16m  expected  +5.847  measured  +5.814 (R 0.000 B 5.814 G 0.136)  diff -0.033
+32m  expected  +6.824  measured  +6.849 (R 0.000 B 6.849 G 0.127)  diff +0.025
+# d3d11_manual_v23
+f=68.1mm A=48.61mm cap=9.89px H=445.0
+1m   expected  -9.889  measured  -9.979 (R 9.979 B 0.000 G 0.105)  diff -0.090
+2m   expected  -7.998  measured  -7.985 (R 7.985 B 0.000 G 0.162)  diff +0.012
+4m   expected  -0.049  measured  -0.058 (R 0.058 B 0.000 G 0.503)  diff -0.009
+8m   expected  +3.888  measured  +3.920 (R 0.000 B 3.920 G 0.159)  diff +0.032
+16m  expected  +5.847  measured  +5.814 (R 0.000 B 5.814 G 0.136)  diff -0.033
+32m  expected  +6.824  measured  +6.849 (R 0.000 B 6.849 G 0.127)  diff +0.025

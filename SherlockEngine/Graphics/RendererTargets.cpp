@@ -24,6 +24,9 @@ bool Renderer::CreateViewTarget(ViewTarget& view, uint32_t width, uint32_t heigh
 	const std::string depthName = base + "_Depth";
 	const std::string hdrName = base + "_HDR";
 	const std::string setName = "Set_Post_" + base;
+	view.dofName = base;   // 피사계 심도 타깃은 DOF 가 처음 켜질 때 만듦 (EnsureDofTargets)
+	view.dofFailed = false;
+	view.dof = DofViewState{};
 
 	if (withColor)
 	{
@@ -128,6 +131,7 @@ void Renderer::DestroyViewTarget(ViewTarget& view)
 		// 참조 카운트로 처리됨.
 		DestroyGBuffer(view);      // G-buffer 셋이 깊이를 가리키므로 깊이보다 먼저 (SSAO 타깃도 함께)
 		DestroyTaaTargets(view);   // TAA 셋이 깊이·속도·hdr 를 가리킴
+		DestroyDofTargets(view);   // 피사계 심도 셋이 깊이·hdr·post.temp 를 가리킴
 		if (view.hdrSet.IsValid())
 		{
 			m_device->DestroyResourceSet(view.hdrSet);

@@ -211,7 +211,7 @@ return float4(clip.xy + offsetNdc * clip.w, clip.zw);</code></pre>
 <section id="frame">
 <h2>6. 프레임 안의 자리</h2>
 <pre><code>// Graphics/Renderer.cpp — Renderer::Render (메인 뷰 부분)
-ApplyHdrEffects(...);            // TAA → 모션 블러 → 블러 → 블룸 (hdr)
+ApplyHdrEffects(...);            // TAA → 피사계 심도 → 모션 블러 → 블러 → 블룸 (hdr)
 RenderTonemapPass(...);          // hdr → 최종 출력 (LDR)
 if (!m_outlineIds.empty())
     RenderOutlinePass(cmd, output, w, h);   // ← 2단계

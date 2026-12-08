@@ -203,7 +203,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <table>
 <tr><th>단계</th><th>타깃</th><th>값</th><th>코드</th></tr>
 <tr><td>씬 패스 (포워드·디퍼드 라이팅·스카이·파티클·비·바다)</td><td><code>ViewTarget::hdr</code>, <code>R16G16B16A16_FLOAT</code></td><td>선형, 1을 넘어도 그대로</td><td>PSO <code>rtvFormats[0] = R16G16B16A16_FLOAT</code>:<br><code>GetPipelineFor</code>, <code>GetSkyPipeline</code>, <code>GetDebugLinePipeline</code>,<br>파티클 PSO(빗줄기·튐 PSO도 파티클 PSO 설정을 복사), <code>RendererDeferred.cpp</code></td></tr>
-<tr><td>HDR 후처리</td><td>같은 <code>hdr</code>에 제자리로</td><td>선형</td><td><code>Renderer::ApplyHdrEffects</code>. 순서 TAA → 모션 블러 → 블러 → 블룸 고정</td></tr>
+<tr><td>HDR 후처리</td><td>같은 <code>hdr</code>에 제자리로</td><td>선형</td><td><code>Renderer::ApplyHdrEffects</code>. 순서 TAA → 피사계 심도 → 모션 블러 → 블러 → 블룸 고정</td></tr>
 <tr><td>톤 패스</td><td>에디터 <code>m_mainView.color</code>, 게임 <code>GetBackBuffer()</code></td><td>노출·ACES·GreyScale 뒤 선형 0~1, RTV가 sRGB로</td><td><code>Renderer::RenderTonemapPass</code>, <code>GetTonemapPipeline</code></td></tr>
 <tr><td>UI</td><td>같은 출력의 UNORM 뷰</td><td>인코딩된 값</td><td><code>RenderCanvasPass</code>, <code>BeginUIPass</code> (<a href="color-space-study.html#flow">색공간 3장</a>)</td></tr>
 </table>
@@ -314,7 +314,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>톤 패스 호출</td><td><code>Graphics/RendererPost.cpp</code> 의 <code>Renderer::RenderTonemapPass</code></td><td>b4 올림, <code>srgbView = m_settings.srgbOutput</code>, <code>LoadOp::DontCare</code></td></tr>
 <tr><td>톤 PSO</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::GetTonemapPipeline</code></td><td><code>m_tonemapPipelines[2]</code>, RTV 포맷만 다름</td></tr>
 <tr><td>씬 PSO 포맷</td><td><code>Renderer::GetPipelineFor</code>, <code>GetSkyPipeline</code>, <code>GetDebugLinePipeline</code>,<br><code>Graphics/RendererDeferred.cpp</code>, 파티클·비 PSO</td><td>항상 <code>R16G16B16A16_FLOAT</code></td></tr>
-<tr><td>HDR 후처리</td><td><code>Renderer::ApplyHdrEffects</code></td><td>TAA → 모션 블러 → 블러 → 블룸, 결과는 <code>hdr</code> 제자리</td></tr>
+<tr><td>HDR 후처리</td><td><code>Renderer::ApplyHdrEffects</code></td><td>TAA → 피사계 심도 → 모션 블러 → 블러 → 블룸, 결과는 <code>hdr</code> 제자리</td></tr>
 <tr><td>단계 썸네일</td><td><code>Renderer::EnsureStageThumbs</code>, <code>CapturePostStage</code>, <code>RequestPostCapture</code></td><td>폭 min(384, HDR 폭) UNORM 6장, 톤 패스로 축소해 그림</td></tr>
 <tr><td>설정 값 → b0</td><td><code>Renderer::ResolveEnvironment</code>, <code>UploadPerFrameConstants</code></td><td><code>m_environment.exposure</code>·<code>toneMapping</code> → <code>outputParams</code></td></tr>
 <tr><td>HDR 텍스처 읽기</td><td><code>Graphics/TextureLoader.cpp</code> 의 <code>FinishImage</code></td><td>float·BC6H → <code>R16G16B16A16_FLOAT</code>, sRGB 무시</td></tr>

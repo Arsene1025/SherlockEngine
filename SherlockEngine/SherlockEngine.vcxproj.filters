@@ -257,6 +257,9 @@
     <ClCompile Include="Graphics\RendererSss.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\RendererDof.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="Graphics\RendererTargets.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
@@ -811,6 +814,21 @@
     <FxCompile Include="Shaders\SssBlurPixelShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Shaders\DofFocusComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\DofPrepareComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\DofTileComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\DofGatherComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\DofCompositeComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
     <FxCompile Include="Shaders\DeferredLightingHairPixelShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
@@ -865,6 +883,9 @@
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\Hair.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\Dof.hlsli">
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\LodFade.hlsli">

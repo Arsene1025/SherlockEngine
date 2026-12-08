@@ -8,6 +8,7 @@
 #include <ImGuizmo.h>
 #include <windowsx.h>   // GET_X_LPARAM / GET_Y_LPARAM
 #include <shellapi.h>   // CommandLineToArgvW
+#include <algorithm>
 
 using namespace DirectX;   // 이 파일 안에서만
 
@@ -124,6 +125,48 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 		settings.taaOverride = taa != L"0" ? 1 : 0;
 	}
 	flag(L"taa-jitter", settings.taaJitter);                              // TAA 지터 (검증용으로 끔)
+	// 피사계 심도 (docs/plan/dof-plan.html) — 씬 값 덮어쓰기 (저장하지 않음)
+	const std::wstring dof = GetCommandLineOption(L"dof");
+	if (!dof.empty())
+	{
+		settings.dofOverride = dof != L"0" ? 1 : 0;
+	}
+	const auto number = [](const wchar_t* name, float& value)
+	{
+		const std::wstring option = GetCommandLineOption(name);
+		if (!option.empty())
+		{
+			value = static_cast<float>(_wtof(option.c_str()));
+		}
+	};
+	number(L"dof-fstop", settings.dofFStopOverride);   // 조리개 값 N
+	number(L"dof-focus", settings.dofFocusOverride);   // 수동 초점 거리 (m)
+	number(L"dof-speed", settings.dofSpeedOverride);   // 초점이 다가가는 빠르기 (1/초, 0 = 바로)
+	const std::wstring focusMode = GetCommandLineOption(L"dof-focus-mode");   // manual|point|object (또는 0|1|2)
+	if (!focusMode.empty())
+	{
+		settings.dofFocusModeOverride = focusMode == L"point" ? 1 : (focusMode == L"object" ? 2 : (focusMode == L"manual" ? 0 : std::clamp(_wtoi(focusMode.c_str()), 0, 2)));
+	}
+	const std::wstring focusPoint = GetCommandLineOption(L"dof-focus-point");   // u,v (화면 UV, v 아래로)
+	if (!focusPoint.empty())
+	{
+		swscanf_s(focusPoint.c_str(), L"%f,%f", &settings.dofFocusPointOverrideX, &settings.dofFocusPointOverrideY);
+	}
+	const std::wstring focusObject = GetCommandLineOption(L"dof-focus-object");   // 이름 (씬에서 이 이름의 첫 오브젝트)
+	if (!focusObject.empty())
+	{
+		settings.dofFocusObjectName = Log::ToUtf8(focusObject.c_str());
+	}
+	const std::wstring fit = GetCommandLineOption(L"dof-fit");   // 오브젝트 앞뒤 끝에 조리개 값을 맞춤
+	if (!fit.empty())
+	{
+		settings.dofFitOverride = fit != L"0" ? 1 : 0;
+	}
+	const std::wstring rings = GetCommandLineOption(L"dof-rings");   // 모으기 고리 수 2~4
+	if (!rings.empty())
+	{
+		settings.dofRingsOverride = std::clamp(_wtoi(rings.c_str()), 2, 4);
+	}
 	const std::wstring oceanTime = GetCommandLineOption(L"ocean-time");   // 바다 파도 시간 고정 (검증용, 초)
 	if (!oceanTime.empty())
 	{

@@ -191,7 +191,7 @@ class GpuEventScope { ... };   // RAII: 생성자 BeginEvent, 소멸자 EndEvent
 </table>
 <p>마커 수는 표에 없는 Sponza 씬(SSAO 를 켜지 않은 씬)이 17, Rain 이 21(<code>passes=8 markers=21</code>)입니다. 트리에서 읽을 수 있는 것:</p>
 <ul>
-<li><b>프레임 순서</b>가 그대로 보입니다.<br>비닝(컴퓨트) → 그림자 → (비 차폐) → 메인(G버퍼 → SSAO → 조명 → 포워드 → 효과) → TAA → 모션 블러 → 톤 → UI.<br><a href="frame-structure-study.html">프레임 구조 공부 문서</a>의 순서와 같습니다.</li>
+<li><b>프레임 순서</b>가 그대로 보입니다.<br>비닝(컴퓨트) → 그림자 → (비 차폐) → 메인(G버퍼 → SSAO → 조명 → 포워드 → 효과) → TAA → 피사계 심도 → 모션 블러 → 톤 → UI.<br><a href="frame-structure-study.html">프레임 구조 공부 문서</a>의 순서와 같습니다.</li>
 <li><b>GpuProfileScope 와 렌더 패스가 섞여 있습니다.</b><br><code>GBuffer</code> 는 프로파일 구간, 그 아래 <code>MainPassGBuffer</code> 는 렌더 패스입니다.<br><code>MainPassForward</code>·<code>MainPassEffects</code> 는 프로파일 구간이 없는 렌더 패스라 바로 <code>MainPass</code> 아래에 있습니다.<br><code>TonemapPass</code> 는 구간과 패스 이름이 같아 한 줄입니다(규칙 2).</li>
 <li><b>패스 없는 컴퓨트도 보입니다.</b> <code>BinView</code>~<code>BinFill</code> 은 렌더 패스가 아니라 Dispatch 지만, 비닝 단계마다 <code>Profiler::BeginGpu</code> 를 직접 부르므로 마커가 생깁니다.</li>
 <li><b>Rain</b> 은 <code>MainPassEffects</code> 안에 있습니다. <code>MainPassEffects</code> 는 메인 패스에서 장면을 그리는 렌더 패스들이 끝난 뒤 따로 여는 렌더 패스(디퍼드 트리에서는 <code>MainPassForward</code> 다음)로, 파티클·비·디버그 선을 읽기 전용 깊이로 그립니다.</li>

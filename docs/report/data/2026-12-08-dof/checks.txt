@@ -1,0 +1,26 @@
+# DOF 검증 숫자 (Debug, 씬 뷰 732×445 를 cmp.py 와 같은 영역 730×443 으로 자름). 스크린샷 원본은 스크래치에만 둠.
+## 결정성·백엔드 (dshots.sh)
+d3d12_manual_v0 vs d3d12_manual_v0_again   px=0 max=0
+d3d12_manual_v0 vs d3d11_manual_v0         px=986 max=2
+d3d12_manual_v23 vs d3d11_manual_v23       px=0 max=0
+d3d12_off_v0 vs d3d11_off_v0               px=1311 max=18   (DOF 끔에서도 있는 백엔드 차이)
+## 초점면 (d3d12_manual_v0 vs d3d12_off_v0, 디버그 뷰 23 의 초록 = 허용 착란원 안 픽셀)
+mask(침식 0) pixels=58098 max=159 >2:397 mean=0.296
+mask(침식 2) pixels=52898 max=144 >2:128 mean=0.128
+mask(침식 4) pixels=47936 max=88  >2:51  mean=0.031
+→ 침식 4 에서 >2 인 51 px 중 48 px 는 Celeste 왼손 (2 m 기둥 오른쪽 가장자리 옆, 근경 반경 −8 px 가 덮음). 나머지 3 px 흩어짐
+## 평탄한 면 (같은 두 장, 영역 평균)
+sky       (110,5)-(140,40)   mean diff 0.74 max 7
+wall_left (5,120)-(30,200)   mean diff 0.16 max 2
+wall_mid  (330,250)-(440,300) mean diff 0.57 max 41 (빛 기즈모 선이 걸침)
+## 보케 (Glow0, (−3, 2.4, 16) m, 가로 한 줄의 반값 폭)
+off 14 px, on 25 px. 기대 지름 = 2 × (구 반경 6.59 + CoC 5.82) = 24.8 px. 가운데는 켬·끔 모두 255 로 포화 (8 비트 화면값으로는 어두워짐을 못 잼)
+## TAA (extra.sh, 프레임 40 vs 41, TAA 켬)
+DOF 켬  px=53749 max=115 >8:1515
+DOF 끔  px=45036 max=108 >8:1161
+## 미리보기 (extra.sh, InstancingPreview.json --select=Preview Camera --dof=1)
+CameraPreview 234×142 에 타깃 따로 생성 (반해상도 117×71, 타일 15×9). 디버그 뷰 23 에서 미리보기도 CoC 색
+## GBV (extra.sh, --gpu-validation=1, 20 프레임) 보통·디버그 뷰 23·맞추기: [오류]·[경고] 0 (Live device 제외)
+## 오브젝트 맞추기 (Celeste, dshots.sh d3d12_fit_*)
+스키닝 경계 구 (SkinnedBoundingSphere) 를 쓴 첫 구현: S=3.167 N=20.39 근점 2.177 원점 5.808
+조인트마다 바인드 상자 꼭짓점을 옮긴 상자 (현재): S=3.986 N=1.451 근점 3.829 원점 4.156

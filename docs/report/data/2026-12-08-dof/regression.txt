@@ -1,0 +1,52 @@
+# 회귀 (DOF 꺼짐) — cmp.py 씬 뷰 영역, 바뀐 픽셀 수 / 채널 최대 차이
+## before (작업 전 HEAD e58697d, Debug) vs after (작업 후 Debug)
+d11_DeferredMaterials.png        px=      0 max=0
+d11_Sponza.png                   px=      0 max=0
+d12_DamagedHelmet.png            px=      0 max=0
+d12_DeferredMaterials.png        px=      0 max=0
+d12_Dissolve.png                 px=      0 max=0
+d12_Highlight.png                px=      0 max=0
+d12_InstancingFoliage.png        px=      3 max=161
+d12_ManyLights64.png             px=      1 max=15
+d12_MasterChiefWalk.png          px=      0 max=0
+d12_Ocean.png                    px=      0 max=0
+d12_Preview.png                  px=      0 max=0
+d12_Rain.png                     px=      0 max=0
+d12_Sponza.png                   px=      1 max=31
+d12_SponzaSsao.png               px=     16 max=27
+d12_TaaEdges.png                 px=      0 max=0
+d12_TaaSkin.png                  px=     26 max=8
+fwd_DamagedHelmet.png            px=      0 max=0
+fwd_DeferredMaterials.png        px=      0 max=0
+fwd_Sponza.png                   px=      1 max=32
+## after vs after2 (같은 바이너리 두 번 = 잡음)
+d11_DeferredMaterials.png        px=      0 max=0
+d11_Sponza.png                   px=      0 max=0
+d12_DamagedHelmet.png            px=      0 max=0
+d12_DeferredMaterials.png        px=      0 max=0
+d12_Dissolve.png                 px=      0 max=0
+d12_Highlight.png                px=      0 max=0
+d12_InstancingFoliage.png        px=      5 max=161
+d12_ManyLights64.png             px=      1 max=15
+d12_MasterChiefWalk.png          px=      0 max=0
+d12_Ocean.png                    px=      0 max=0
+d12_Preview.png                  px=      0 max=0
+d12_Rain.png                     px=      0 max=0
+d12_Sponza.png                   px=      0 max=0
+d12_SponzaSsao.png               px=      0 max=0
+d12_TaaEdges.png                 px=     67 max=7
+d12_TaaSkin.png                  px=     38 max=97
+fwd_DamagedHelmet.png            px=      0 max=0
+fwd_DeferredMaterials.png        px=      0 max=0
+fwd_Sponza.png                   px=      1 max=32
+## d12_Sponza·d12_SponzaSsao: HEAD 를 다시 빌드해 찍은 것 (head2) vs before / after
+d12_Sponza       head2 vs before px=1 max=31   head2 vs after px=0 max=0
+d12_SponzaSsao   head2 vs before px=16 max=27  head2 vs after px=0 max=0
+→ 이때는 before 쪽만 다르다고 봤으나, 아래 after3 에서 같은 바이너리도 두 상태를 오감을 확인함.
+## 마지막 Debug 바이너리 (경계 상자 수정·SSS 되돌림 뒤) after3 vs after
+d12_InstancingFoliage px=4 max=161, d12_ManyLights64 px=1 max=15, d12_Rain px=1 max=47, d12_Sponza px=1 max=31, d12_SponzaSsao px=16 max=27, d12_TaaEdges px=67 max=7, d12_TaaSkin px=65 max=97, 나머지 0
+## before vs after3
+d12_InstancingFoliage px=3 max=102, d12_Rain px=1 max=47, d12_TaaEdges px=67 max=7, d12_TaaSkin px=75 max=97, fwd_Sponza px=1 max=32, 나머지 0 (d12_Sponza·d12_SponzaSsao 0)
+→ Sponza 계열 1 px·16 px 는 같은 바이너리에서도 실행마다 두 상태를 오가는 차이 (after·after2·head2 가 한쪽, before·after3 이 다른 쪽). 작업 때문에 생긴 차이는 없음.
+## d12_Rain: 마지막 Debug 바이너리 (문서 정리 뒤 빌드) 로 4 번 더 찍음 (r1~r4)
+r1·r2·r4 = before·after·after2 (0 px), r3 = after3 (before 와 px=1 max=47) → Rain 1 px 도 실행마다 두 상태를 오가는 차이.

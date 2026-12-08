@@ -12,7 +12,7 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// HDR 구간 후처리 (TAA → 모션 블러 → 가우시안 블러 → 블룸. 디버그 뷰 16·17 이면 속도 표시만 그리고 나머지는 건너뜀). Renderer 의 멤버 함수를 파일만 나눠 구현함 — Renderer.cpp 가 너무 길어지지 않게.
+// HDR 구간 후처리 (TAA → 피사계 심도 → 모션 블러 → 가우시안 블러 → 블룸. 디버그 뷰 16·17 이면 속도 표시만, 23 이면 CoC 색만 그리고 나머지는 건너뜀). Renderer 의 멤버 함수를 파일만 나눠 구현함 — Renderer.cpp 가 너무 길어지지 않게.
 //
 // 순서는 고정임 (사용자가 바꿀 수 없음): 선형 HDR 값에서 해야 1 을 넘는 밝기가 살아 있으므로 톤매핑 앞에 둠.
 // 효과 하나를 추가할 때: PostProcessSettings 에 필드 → 여기 ApplyHdrEffects 에 호출 하나 → (새 모드가
@@ -341,7 +341,7 @@ void Renderer::EnsureStageThumbs(uint32_t hdrWidth, uint32_t hdrHeight)
 	if (width == m_thumbWidth && height == m_thumbHeight && m_stageThumbs[0].texture.IsValid()) return;
 
 	DestroyStageThumbs();
-	static const char* const kNames[kPostStageCount] = { "Scene", "TAA", "Motion", "Blur", "Bloom", "Final" };   // PostStage 순서
+	static const char* const kNames[kPostStageCount] = { "Scene", "TAA", "DOF", "Motion", "Blur", "Bloom", "Final" };   // PostStage 순서
 	for (uint32_t i = 0; i < kPostStageCount; ++i)
 	{
 		const TextureDesc desc{
@@ -384,7 +384,7 @@ void Renderer::CapturePostStage(RHI::CommandList& cmd, uint32_t stage, const cha
 	PostStageThumb& thumb = m_stageThumbs[stage];
 	if (!thumb.texture.IsValid() || m_thumbWidth == 0) return;
 	// 지금까지의 HDR 결과를 노출·ACES 로 톤매핑해 작은 텍스처에 그림 (톤 패스의 셰이더가 입력/출력 크기 비로
-	// 읽음 = 최근접 축소). 단계 0~4 (Scene·TAA·Motion·Blur·Bloom) 는 색 효과를 건너뜀 — "이 효과가 한 일"만 보이게. 마지막 Final 만 색
+	// 읽음 = 최근접 축소). 단계 0~5 (Scene·TAA·DOF·Motion·Blur·Bloom) 는 색 효과를 건너뜀 — "이 효과가 한 일"만 보이게. 마지막 Final 만 색
 	// 효과까지 포함.
 	RenderTonemapPass(cmd, hdrSet, thumb.texture, ResourceState::ShaderResource, name, hdrWidth, hdrHeight, m_thumbWidth, m_thumbHeight, skipGrade);
 	thumb.active = true;
@@ -465,6 +465,20 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 		return;
 	}
 
+	// ---- 디버그 뷰 23: 피사계 심도 CoC 색 (RendererDof.cpp). 블러·블룸이 색을 번지게 하면 반경을 읽을 수 없으므로 여기서 끝냄 ----
+	if (m_settings.debugView == 23 && view.dof.active)
+	{
+		{
+			GpuProfileScope gpuScope(cmd, "DofPass");
+			RenderDof(cmd, view);
+		}
+		if (capture)
+		{
+			CapturePostStage(cmd, PostStage_Final, "Final", hdrSet, width, height, false);
+		}
+		return;
+	}
+
 	// 측정용 (--lightning-pre-taa=1): 번개를 TAA 앞에 그려 TAA 가 얼마나 지우는지 비교 (보통은 아래 블룸 앞에서 그림)
 	const bool drawLightning = !m_activeLightningKeys.empty() && m_settings.debugView == 0;
 	if (drawLightning && m_settings.lightningPreTaa)
@@ -513,6 +527,18 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 	else
 	{
 		view.temporal.historyValid = false;
+	}
+
+	// ---- 피사계 심도 (RendererDof.cpp, docs/plan/dof-plan.html): TAA 뒤 — 지터가 정리된 이미지를 흐림. 모션 블러 앞
+	// (dof-plan.html 4.3 의 순서). 디버그 뷰 23 은 위에서 끝남 ----
+	if (view.dof.active)
+	{
+		GpuProfileScope gpuScope(cmd, "DofPass");
+		RenderDof(cmd, view);
+		if (capture)
+		{
+			CapturePostStage(cmd, PostStage_Dof, "DOF", hdrSet, width, height, true);
+		}
 	}
 
 	// ---- 모션 블러: hdr (+ 깊이·속도) → temp, 그 다음 temp → hdr 복사 (PS_Post 모드 0). 길이 상한은 720p 기준이라 높이에 비례 ----
