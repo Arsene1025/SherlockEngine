@@ -93,11 +93,12 @@ namespace
 
 		// 블록 압축(BC1/BC3/BC7) DDS 에 밉이 이미 있으면(또는 밉을 요청하지 않았으면) 압축 그대로 올림 — VRAM 이 줄고 로드가 빠름.
 		// 밉이 1개뿐인데 밉 생성을 요청한 경우는 압축을 풀어 아래에서 밉을 만듦 (BC 에는 밉을 만들 수 없음).
-		// 밉 0 의 가로·세로가 4 의 배수가 아니면 D3D12 가 거부하므로 풀어서 올림. 큐브는 아래 경로(풀어서) 그대로 둠.
+		// 밉 0 의 가로·세로가 4 의 배수가 아니면 D3D12 가 거부하므로 풀어서 올림. 큐브는 큐브 DDS(면 6장 + 큐브 플래그)일 때만 그대로 올림.
 		{
 			const DirectX::TexMetadata& meta = base.GetMetadata();
 			const Format compressed = CompressedGpuFormat(sourceFormat, srgb);
-			if (compressed != Format::Unknown && dimension == TextureDimension::Texture2D && !meta.IsCubemap() && meta.width % 4 == 0 && meta.height % 4 == 0 && (meta.mipLevels > 1 || !generateMips))
+			const bool shapeMatches = (dimension == TextureDimension::Texture2D && !meta.IsCubemap()) || (dimension == TextureDimension::TextureCube && meta.IsCubemap() && meta.arraySize == 6);
+			if (compressed != Format::Unknown && shapeMatches && meta.width % 4 == 0 && meta.height % 4 == 0 && (meta.mipLevels > 1 || !generateMips))
 			{
 				return FromScratchImage(base, compressed, dimension, out);
 			}
