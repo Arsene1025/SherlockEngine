@@ -80,41 +80,6 @@ bool RainExposed(float3 p)
     return p.y >= RainOccluderHeight(p.xz) - rainMapY.z;
 }
 
-// 표면 점이 비를 맞는 정도 0..1. 표면 법선 쪽으로 텍셀 1.5 개만큼 옮겨서 읽음 — 벽 위의 점은 맵에서 벽 꼭대기 아래라 늘 "가려짐" 이
-// 되므로, 벽 바깥 땅의 높이와 비교해야 함 (처마 밑 벽은 처마 높이와 비교되어 마름). 이웃 텍셀 넷의 판정을 쌍선형으로 섞어 지붕 가장자리
-// 아래 바닥의 텍셀 계단을 부드럽게 함.
-float RainExposure(float3 p, float3 n)
-{
-    float exposure = 1.0f;
-    if (RainHasMap())
-    {
-        const float3 q = p + n * (1.5f * rainMapXZ.w);
-        const float2 pixel = RainMapPixel(q.xz) - 0.5f;
-        const int2 base = (int2)floor(pixel);
-        const float2 w = pixel - base;
-        const float tolerance = rainMapY.z;
-        const float e00 = q.y >= RainOccluderHeightAt(base) - tolerance ? 1.0f : 0.0f;
-        const float e10 = q.y >= RainOccluderHeightAt(base + int2(1, 0)) - tolerance ? 1.0f : 0.0f;
-        const float e01 = q.y >= RainOccluderHeightAt(base + int2(0, 1)) - tolerance ? 1.0f : 0.0f;
-        const float e11 = q.y >= RainOccluderHeightAt(base + int2(1, 1)) - tolerance ? 1.0f : 0.0f;
-        exposure = lerp(lerp(e00, e10, w.x), lerp(e01, e11, w.x), w.y);
-    }
-    return exposure;
-}
-
-// 젖음 0..1 = 보간된 젖음 × 비를 맞는 정도 × 방향 (위를 보는 면 1, 벽 0.35 — 물이 흘러내림, 아래를 보는 면 0.35).
-float RainWetAmount(float3 p, float3 geometricNormal)
-{
-    float wet = 0.0f;
-    if (rainParams.y > 0.0f)
-    {
-        const float up = saturate(geometricNormal.y);
-        wet = rainParams.y * RainExposure(p, geometricNormal) * lerp(0.35f, 1.0f, up);
-    }
-    return wet;
-}
-
-// ---- 웅덩이·물결 (3단계) ----
 // 값 노이즈 (격자 꼭짓점 해시 + smoothstep 보간). 0..1.
 float RainValueNoise(float2 x)
 {
@@ -129,6 +94,96 @@ float RainValueNoise(float2 x)
     return lerp(lerp(a, b, f.x), lerp(d, e, f.x), f.y);
 }
 
+// 점 q 가 비를 맞는 정도 0..1: 이웃 텍셀 넷의 판정을 쌍선형으로 섞음 (텍셀 계단을 부드럽게).
+float RainExposedBilinear(float3 q)
+{
+    const float2 pixel = RainMapPixel(q.xz) - 0.5f;
+    const int2 base = (int2)floor(pixel);
+    const float2 w = pixel - base;
+    const float tolerance = rainMapY.z;
+    const float e00 = q.y >= RainOccluderHeightAt(base) - tolerance ? 1.0f : 0.0f;
+    const float e10 = q.y >= RainOccluderHeightAt(base + int2(1, 0)) - tolerance ? 1.0f : 0.0f;
+    const float e01 = q.y >= RainOccluderHeightAt(base + int2(0, 1)) - tolerance ? 1.0f : 0.0f;
+    const float e11 = q.y >= RainOccluderHeightAt(base + int2(1, 1)) - tolerance ? 1.0f : 0.0f;
+    return lerp(lerp(e00, e10, w.x), lerp(e01, e11, w.x), w.y);
+}
+
+// 점 q 가 비를 맞는가 (텍셀 하나, 0 또는 1). 지붕 밑 바닥 경계의 격자 점이 씀.
+float RainExposedPoint(float3 q, float2 xz)
+{
+    return q.y >= RainOccluderHeightAt((int2)floor(RainMapPixel(xz))) - rainMapY.z ? 1.0f : 0.0f;
+}
+
+// 표면 점이 비를 맞는 정도 0..1. 표면 법선 쪽으로 텍셀 1.5 개만큼 옮겨서 읽음 — 벽 위의 점은 맵에서 벽 꼭대기 아래라 늘 "가려짐" 이
+// 되므로, 벽 바깥 땅의 높이와 비교해야 함 (처마 밑 벽은 처마 높이와 비교되어 마름).
+// 위를 보는 면 (바닥) 은 지붕 가장자리를 부드럽게 함 (2026-12-09, Rain::shelterSoftness → rainShelter):
+//   월드에 고정된 간격 s 격자에서 4×4 점의 쌍선형 값을 평균 (= 5×5 격자 점의 가중 합, 무게 축마다 1−w, 1, 1, 1, w). 상자 평균이 텐트로
+//   이어져 계단 없이 매끈함. 평균 f 는 지붕 가장자리에서 0.5, 안쪽으로 2.5 s (= shelterSoftness) 에서 0 → 2f 를 씀 (가장자리·바깥은 1).
+//   값 노이즈로 ±0.3 흔들어 경계를 고르지 않게 함. 네 귀퉁이 격자 점과 가운데가 같으면 나머지 21 점은 건너뜀.
+// 벽·아래를 보는 면, shelterSoftness = 0 이면 점 하나 (쌍선형) 그대로.
+float RainExposure(float3 p, float3 n)
+{
+    float exposure = 1.0f;
+    if (RainHasMap())
+    {
+        const float3 q = p + n * (1.5f * rainMapXZ.w);
+        const float hard = RainExposedBilinear(q);
+        exposure = hard;
+        if (n.y > 0.5f && rainShelter.x > 0.0f)
+        {
+            const float s = rainShelter.x;
+            const float2 u = q.xz * rainShelter.y - 1.5f;   // 첫 점 (−1.5 s) 의 격자 좌표
+            const float2 b = floor(u);
+            const float2 w = u - b;
+            const float c00 = RainExposedPoint(q, (b + float2(0, 0)) * s);
+            const float c40 = RainExposedPoint(q, (b + float2(4, 0)) * s);
+            const float c04 = RainExposedPoint(q, (b + float2(0, 4)) * s);
+            const float c44 = RainExposedPoint(q, (b + float2(4, 4)) * s);
+            const float corners = c00 + c40 + c04 + c44;
+            float soft = hard;
+            if (!((corners == 4.0f && hard == 1.0f) || (corners == 0.0f && hard == 0.0f)))
+            {
+                float sum = 0.0f;
+                [unroll] for (int j = 0; j < 5; ++j)
+                {
+                    const float wz = j == 0 ? 1.0f - w.y : (j == 4 ? w.y : 1.0f);
+                    [unroll] for (int i = 0; i < 5; ++i)
+                    {
+                        const float wx = i == 0 ? 1.0f - w.x : (i == 4 ? w.x : 1.0f);
+                        float e;
+                        if (i == 0 && j == 0) e = c00;
+                        else if (i == 4 && j == 0) e = c40;
+                        else if (i == 0 && j == 4) e = c04;
+                        else if (i == 4 && j == 4) e = c44;
+                        else e = RainExposedPoint(q, (b + float2(i, j)) * s);
+                        sum += wx * wz * e;
+                    }
+                }
+                const float f = sum / 16.0f;
+                const float jitter = 0.6f * (RainValueNoise(q.xz * rainShelter.w + 5.0f) - 0.5f);
+                soft = smoothstep(0.0f, 1.0f, saturate(2.0f * f + jitter * saturate(4.0f * f)));
+            }
+            exposure = lerp(hard, soft, saturate((n.y - 0.5f) / 0.2f));
+        }
+    }
+    return exposure;
+}
+
+// 젖음 0..1 = 보간된 젖음 × 비를 맞는 정도 × 방향 (위를 보는 면 1, 벽 0.35 — 물이 흘러내림, 아래를 보는 면 0.35).
+// 지붕 밑 바닥은 비를 맞는 정도를 rainShelter.z (Rain::shelterDamp) × up 아래로 내리지 않음.
+float RainWetAmount(float3 p, float3 geometricNormal)
+{
+    float wet = 0.0f;
+    if (rainParams.y > 0.0f)
+    {
+        const float up = saturate(geometricNormal.y);
+        const float exposure = max(RainExposure(p, geometricNormal), rainShelter.z * up);
+        wet = rainParams.y * exposure * lerp(0.35f, 1.0f, up);
+    }
+    return wet;
+}
+
+// ---- 웅덩이·물결 (3단계) ----
 // 웅덩이 노이즈 마스크 0..1 (면 방향·젖음을 보지 않는 몫). RainPuddle 과 파동 시뮬레이션 (웅덩이 벽) 이 같이 씀. amount = rainSurface.y.
 float RainPuddleNoise(float2 xz, float amount)
 {

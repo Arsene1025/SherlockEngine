@@ -1,27 +1,143 @@
 {
-  "version": 5,
   "ambientColor": [
-    0.03,
-    0.03,
-    0.03
+    0.029999999329447746,
+    0.029999999329447746,
+    0.029999999329447746
   ],
+  "camera": {
+    "pitch": 0.8857885599136353,
+    "position": [
+      -6.782304286956787,
+      3.79850697517395,
+      5.189966678619385
+    ],
+    "yaw": -1.4374914169311523
+  },
   "clearColor": [
     0.0,
     0.0,
     0.0,
     1.0
   ],
+  "environment": {
+    "brdfLut": "asset:Cubemap\\CubemapSampleBrdf.dds",
+    "exposure": 1.0,
+    "iblIntensity": 0.3499999940395355,
+    "iblTint": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "irradiance": "asset:Cubemap\\CubemapSampleDiffuseHDR.dds",
+    "postProcess": {
+      "bloomEnabled": false,
+      "bloomIntensity": 0.5,
+      "bloomKnee": 0.5,
+      "bloomThreshold": 1.0,
+      "blurEnabled": false,
+      "blurRadius": 4.0,
+      "dofEnabled": false,
+      "dofFStop": 2.799999952316284,
+      "dofFitObject": false,
+      "dofFocusDistance": 4.0,
+      "dofFocusMode": 0,
+      "dofFocusObject": 0,
+      "dofFocusPointX": 0.5,
+      "dofFocusPointY": 0.5,
+      "dofFocusSpeed": 8.0,
+      "dofMaxRadius": 16.0,
+      "dofRings": 3,
+      "dofSensorHeight": 24.0,
+      "greyscale": 0.0,
+      "motionBlurEnabled": false,
+      "motionBlurIntensity": 0.5,
+      "motionBlurMaxRadius": 32.0,
+      "motionBlurSamples": 12,
+      "motionBlurTargetFps": 60.0,
+      "ssrEdgeFade": 0.10000000149011612,
+      "ssrEnabled": true,
+      "ssrIntensity": 1.0,
+      "ssrMaxDistance": 30.0,
+      "ssrMaxRoughness": 0.30000001192092896,
+      "ssrSteps": 48,
+      "ssrThickness": 0.30000001192092896,
+      "taaEnabled": false,
+      "taaFeedback": 0.10000000149011612
+    },
+    "shadow": {
+      "bias": 0.0006000000284984708,
+      "cascadeBlend": 0.15000000596046448,
+      "cascadeCount": 4,
+      "cascadeDistance": 200.0,
+      "cascadeEnabled": true,
+      "cascadeLambda": 0.699999988079071,
+      "distance": 40.0,
+      "localNormalBias": 1.0,
+      "normalOffset": 0.30000001192092896,
+      "orthoSize": 32.7435188293457,
+      "strength": 1.0
+    },
+    "skybox": "asset:Cubemap\\CubemapSampleEnvHDR.dds",
+    "specular": "asset:Cubemap\\CubemapSampleSpecularHDR.dds",
+    "ssao": {
+      "bias": 0.02500000037252903,
+      "enabled": false,
+      "intensity": 1.0,
+      "multiply": false,
+      "power": 1.5,
+      "radius": 0.5,
+      "sampleCount": 16
+    },
+    "toneMapping": true
+  },
+  "lights": [
+    {
+      "attenuation": [
+        1.0,
+        0.699999988079071,
+        1.7999999523162842
+      ],
+      "castShadows": true,
+      "color": [
+        1.0,
+        0.9700000286102295,
+        0.9200000166893005
+      ],
+      "direction": [
+        -0.4000000059604645,
+        -0.699999988079071,
+        0.6000000238418579
+      ],
+      "innerConeCos": 0.9238795042037964,
+      "intensity": 0.6000000238418579,
+      "outerConeCos": 0.8660253882408142,
+      "position": [
+        0.0,
+        10.0,
+        -10.0
+      ],
+      "range": 50.0,
+      "type": 0
+    }
+  ],
   "materials": [
     {
       "albedoSrgb": true,
       "albedoTexture": "",
+      "alphaBlend": false,
       "alphaCutoff": 0.0,
       "baseColor": [
-        0.22,
-        0.22,
-        0.23,
+        0.2199999988079071,
+        0.2199999988079071,
+        0.23000000417232513,
         1.0
       ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
       "doubleSided": false,
       "emissive": [
         0.0,
@@ -29,6 +145,7 @@
         0.0
       ],
       "emissiveTexture": "",
+      "ior": 1.5,
       "metallic": 0.0,
       "metallicRoughnessTexture": "",
       "name": "Puddle/Floor",
@@ -36,8 +153,18 @@
       "normalTexture": "",
       "occlusionStrength": 1.0,
       "occlusionTexture": "",
-      "roughness": 0.8,
+      "roughness": 0.800000011920929,
       "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
       "unlit": false,
       "uvScale": [
         1.0,
@@ -48,20 +175,28 @@
     {
       "albedoSrgb": true,
       "albedoTexture": "",
+      "alphaBlend": false,
       "alphaCutoff": 0.0,
       "baseColor": [
-        0.1,
-        0.1,
-        0.1,
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612,
         1.0
       ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
       "doubleSided": false,
       "emissive": [
         6.0,
-        1.2,
+        1.2000000476837158,
         1.0
       ],
       "emissiveTexture": "",
+      "ior": 1.5,
       "metallic": 0.0,
       "metallicRoughnessTexture": "",
       "name": "Puddle/Marker0",
@@ -69,8 +204,18 @@
       "normalTexture": "",
       "occlusionStrength": 1.0,
       "occlusionTexture": "",
-      "roughness": 0.8,
+      "roughness": 0.800000011920929,
       "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
       "unlit": false,
       "uvScale": [
         1.0,
@@ -81,13 +226,20 @@
     {
       "albedoSrgb": true,
       "albedoTexture": "",
+      "alphaBlend": false,
       "alphaCutoff": 0.0,
       "baseColor": [
-        0.1,
-        0.1,
-        0.1,
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612,
         1.0
       ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
       "doubleSided": false,
       "emissive": [
         1.0,
@@ -95,6 +247,7 @@
         1.5
       ],
       "emissiveTexture": "",
+      "ior": 1.5,
       "metallic": 0.0,
       "metallicRoughnessTexture": "",
       "name": "Puddle/Marker1",
@@ -102,8 +255,18 @@
       "normalTexture": "",
       "occlusionStrength": 1.0,
       "occlusionTexture": "",
-      "roughness": 0.8,
+      "roughness": 0.800000011920929,
       "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
       "unlit": false,
       "uvScale": [
         1.0,
@@ -114,20 +277,28 @@
     {
       "albedoSrgb": true,
       "albedoTexture": "",
+      "alphaBlend": false,
       "alphaCutoff": 0.0,
       "baseColor": [
-        0.1,
-        0.1,
-        0.1,
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612,
         1.0
       ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
       "doubleSided": false,
       "emissive": [
-        1.2,
+        1.2000000476837158,
         2.0,
         6.0
       ],
       "emissiveTexture": "",
+      "ior": 1.5,
       "metallic": 0.0,
       "metallicRoughnessTexture": "",
       "name": "Puddle/Marker2",
@@ -135,8 +306,18 @@
       "normalTexture": "",
       "occlusionStrength": 1.0,
       "occlusionTexture": "",
-      "roughness": 0.8,
+      "roughness": 0.800000011920929,
       "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
       "unlit": false,
       "uvScale": [
         1.0,
@@ -147,20 +328,28 @@
     {
       "albedoSrgb": true,
       "albedoTexture": "",
+      "alphaBlend": false,
       "alphaCutoff": 0.0,
       "baseColor": [
-        0.1,
-        0.1,
-        0.1,
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612,
         1.0
       ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
       "doubleSided": false,
       "emissive": [
         5.0,
         4.5,
-        0.8
+        0.800000011920929
       ],
       "emissiveTexture": "",
+      "ior": 1.5,
       "metallic": 0.0,
       "metallicRoughnessTexture": "",
       "name": "Puddle/Marker3",
@@ -168,8 +357,18 @@
       "normalTexture": "",
       "occlusionStrength": 1.0,
       "occlusionTexture": "",
-      "roughness": 0.8,
+      "roughness": 0.800000011920929,
       "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
       "unlit": false,
       "uvScale": [
         1.0,
@@ -180,13 +379,20 @@
     {
       "albedoSrgb": true,
       "albedoTexture": "",
+      "alphaBlend": false,
       "alphaCutoff": 0.0,
       "baseColor": [
-        0.1,
-        0.1,
-        0.1,
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612,
         1.0
       ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
       "doubleSided": false,
       "emissive": [
         4.0,
@@ -194,6 +400,7 @@
         5.0
       ],
       "emissiveTexture": "",
+      "ior": 1.5,
       "metallic": 0.0,
       "metallicRoughnessTexture": "",
       "name": "Puddle/Marker4",
@@ -201,8 +408,18 @@
       "normalTexture": "",
       "occlusionStrength": 1.0,
       "occlusionTexture": "",
-      "roughness": 0.8,
+      "roughness": 0.800000011920929,
       "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
       "unlit": false,
       "uvScale": [
         1.0,
@@ -213,13 +430,20 @@
     {
       "albedoSrgb": true,
       "albedoTexture": "",
+      "alphaBlend": false,
       "alphaCutoff": 0.0,
       "baseColor": [
-        0.1,
-        0.1,
-        0.1,
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612,
         1.0
       ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
       "doubleSided": false,
       "emissive": [
         1.0,
@@ -227,6 +451,7 @@
         4.5
       ],
       "emissiveTexture": "",
+      "ior": 1.5,
       "metallic": 0.0,
       "metallicRoughnessTexture": "",
       "name": "Puddle/Marker5",
@@ -234,8 +459,18 @@
       "normalTexture": "",
       "occlusionStrength": 1.0,
       "occlusionTexture": "",
-      "roughness": 0.8,
+      "roughness": 0.800000011920929,
       "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
       "unlit": false,
       "uvScale": [
         1.0,
@@ -246,13 +481,20 @@
     {
       "albedoSrgb": true,
       "albedoTexture": "",
+      "alphaBlend": false,
       "alphaCutoff": 0.0,
       "baseColor": [
-        0.3,
-        0.27,
-        0.24,
+        0.30000001192092896,
+        0.27000001072883606,
+        0.23999999463558197,
         1.0
       ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
       "doubleSided": false,
       "emissive": [
         0.0,
@@ -260,6 +502,7 @@
         0.0
       ],
       "emissiveTexture": "",
+      "ior": 1.5,
       "metallic": 0.0,
       "metallicRoughnessTexture": "",
       "name": "Puddle/Wall",
@@ -267,8 +510,18 @@
       "normalTexture": "",
       "occlusionStrength": 1.0,
       "occlusionTexture": "",
-      "roughness": 0.9,
+      "roughness": 0.8999999761581421,
       "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
       "unlit": false,
       "uvScale": [
         1.0,
@@ -279,20 +532,28 @@
     {
       "albedoSrgb": true,
       "albedoTexture": "",
+      "alphaBlend": false,
       "alphaCutoff": 0.0,
       "baseColor": [
-        0.05,
-        0.05,
-        0.05,
+        0.05000000074505806,
+        0.05000000074505806,
+        0.05000000074505806,
         1.0
       ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
       "doubleSided": false,
       "emissive": [
-        0.8,
-        1.2,
+        0.800000011920929,
+        1.2000000476837158,
         2.0
       ],
       "emissiveTexture": "",
+      "ior": 1.5,
       "metallic": 0.0,
       "metallicRoughnessTexture": "",
       "name": "Puddle/Window",
@@ -300,8 +561,18 @@
       "normalTexture": "",
       "occlusionStrength": 1.0,
       "occlusionTexture": "",
-      "roughness": 0.2,
+      "roughness": 0.20000000298023224,
       "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
       "unlit": false,
       "uvScale": [
         1.0,
@@ -312,20 +583,28 @@
     {
       "albedoSrgb": true,
       "albedoTexture": "",
+      "alphaBlend": false,
       "alphaCutoff": 0.0,
       "baseColor": [
-        0.1,
-        0.1,
-        0.1,
+        0.10000000149011612,
+        0.10000000149011612,
+        0.10000000149011612,
         1.0
       ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
       "doubleSided": false,
       "emissive": [
         6.0,
         2.5,
-        0.6
+        0.6000000238418579
       ],
       "emissiveTexture": "",
+      "ior": 1.5,
       "metallic": 0.0,
       "metallicRoughnessTexture": "",
       "name": "Puddle/Sign",
@@ -333,8 +612,18 @@
       "normalTexture": "",
       "occlusionStrength": 1.0,
       "occlusionTexture": "",
-      "roughness": 0.8,
+      "roughness": 0.800000011920929,
       "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
       "unlit": false,
       "uvScale": [
         1.0,
@@ -345,13 +634,20 @@
     {
       "albedoSrgb": true,
       "albedoTexture": "",
+      "alphaBlend": false,
       "alphaCutoff": 0.0,
       "baseColor": [
-        0.95,
-        0.93,
-        0.88,
+        0.949999988079071,
+        0.9300000071525574,
+        0.8799999952316284,
         1.0
       ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
       "doubleSided": false,
       "emissive": [
         0.0,
@@ -359,6 +655,7 @@
         0.0
       ],
       "emissiveTexture": "",
+      "ior": 1.5,
       "metallic": 1.0,
       "metallicRoughnessTexture": "",
       "name": "Puddle/Metal",
@@ -366,8 +663,18 @@
       "normalTexture": "",
       "occlusionStrength": 1.0,
       "occlusionTexture": "",
-      "roughness": 0.05,
+      "roughness": 0.05000000074505806,
       "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
       "unlit": false,
       "uvScale": [
         1.0,
@@ -378,13 +685,20 @@
     {
       "albedoSrgb": true,
       "albedoTexture": "",
+      "alphaBlend": false,
       "alphaCutoff": 0.0,
       "baseColor": [
-        0.45,
-        0.32,
+        0.44999998807907104,
+        0.3199999928474426,
         0.25,
         1.0
       ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
       "doubleSided": false,
       "emissive": [
         0.0,
@@ -392,6 +706,7 @@
         0.0
       ],
       "emissiveTexture": "",
+      "ior": 1.5,
       "metallic": 0.0,
       "metallicRoughnessTexture": "",
       "name": "Puddle/Roof",
@@ -399,8 +714,18 @@
       "normalTexture": "",
       "occlusionStrength": 1.0,
       "occlusionTexture": "",
-      "roughness": 0.8,
+      "roughness": 0.800000011920929,
       "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
       "unlit": false,
       "uvScale": [
         1.0,
@@ -672,6 +997,57 @@
         1.0
       ],
       "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaBlend": false,
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.75,
+        0.75,
+        0.800000011920929,
+        1.0
+      ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "ior": 1.5,
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Default",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.5,
+      "sampler": 0,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
     }
   ],
   "meshes": [
@@ -679,10 +1055,10 @@
       "a": 1,
       "b": 1,
       "color": [
-        1,
-        1,
-        1,
-        1
+        1.0,
+        1.0,
+        1.0,
+        1.0
       ],
       "params": [
         30.0,
@@ -696,13 +1072,13 @@
       "a": 64,
       "b": 32,
       "color": [
-        1,
-        1,
-        1,
-        1
+        1.0,
+        1.0,
+        1.0,
+        1.0
       ],
       "params": [
-        0.7,
+        0.699999988079071,
         0.0,
         0.0,
         0.0
@@ -713,10 +1089,10 @@
       "a": 0,
       "b": 0,
       "color": [
-        1,
-        1,
-        1,
-        1
+        1.0,
+        1.0,
+        1.0,
+        1.0
       ],
       "params": [
         1.0,
@@ -745,6 +1121,23 @@
       "meshIndex": 3,
       "path": "Models\\MasterChiefWalk\\MasterChief_v5.5_walk.gltf",
       "type": "model"
+    },
+    {
+      "a": 32,
+      "b": 16,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "params": [
+        1.5,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "type": "sphere"
     }
   ],
   "objects": [
@@ -785,9 +1178,9 @@
         0.0
       ],
       "scale": [
-        0.2,
+        0.20000000298023224,
         2.0,
-        0.2
+        0.20000000298023224
       ]
     },
     {
@@ -806,9 +1199,9 @@
         0.0
       ],
       "scale": [
-        0.2,
+        0.20000000298023224,
         2.0,
-        0.2
+        0.20000000298023224
       ]
     },
     {
@@ -827,9 +1220,9 @@
         0.0
       ],
       "scale": [
-        0.2,
+        0.20000000298023224,
         2.0,
-        0.2
+        0.20000000298023224
       ]
     },
     {
@@ -848,9 +1241,9 @@
         0.0
       ],
       "scale": [
-        0.2,
+        0.20000000298023224,
         2.0,
-        0.2
+        0.20000000298023224
       ]
     },
     {
@@ -869,9 +1262,9 @@
         0.0
       ],
       "scale": [
-        0.2,
+        0.20000000298023224,
         2.0,
-        0.2
+        0.20000000298023224
       ]
     },
     {
@@ -890,9 +1283,9 @@
         0.0
       ],
       "scale": [
-        0.2,
+        0.20000000298023224,
         2.0,
-        0.2
+        0.20000000298023224
       ]
     },
     {
@@ -923,8 +1316,8 @@
       "name": "Window0",
       "position": [
         -6.0,
-        2.2,
-        13.7
+        2.200000047683716,
+        13.699999809265137
       ],
       "rotation": [
         0.0,
@@ -932,9 +1325,9 @@
         0.0
       ],
       "scale": [
-        1.6,
-        1.4,
-        0.1
+        1.600000023841858,
+        1.399999976158142,
+        0.10000000149011612
       ]
     },
     {
@@ -944,8 +1337,8 @@
       "name": "Window1",
       "position": [
         -2.0,
-        2.2,
-        13.7
+        2.200000047683716,
+        13.699999809265137
       ],
       "rotation": [
         0.0,
@@ -953,9 +1346,9 @@
         0.0
       ],
       "scale": [
-        1.6,
-        1.4,
-        0.1
+        1.600000023841858,
+        1.399999976158142,
+        0.10000000149011612
       ]
     },
     {
@@ -965,8 +1358,8 @@
       "name": "Window2",
       "position": [
         6.0,
-        2.2,
-        13.7
+        2.200000047683716,
+        13.699999809265137
       ],
       "rotation": [
         0.0,
@@ -974,9 +1367,9 @@
         0.0
       ],
       "scale": [
-        1.6,
-        1.4,
-        0.1
+        1.600000023841858,
+        1.399999976158142,
+        0.10000000149011612
       ]
     },
     {
@@ -986,8 +1379,8 @@
       "name": "Sign",
       "position": [
         2.0,
-        4.2,
-        13.7
+        4.199999809265137,
+        13.699999809265137
       ],
       "rotation": [
         0.0,
@@ -996,29 +1389,8 @@
       ],
       "scale": [
         3.0,
-        0.8,
-        0.1
-      ]
-    },
-    {
-      "id": 13,
-      "material": 10,
-      "mesh": 1,
-      "name": "MetalSphere",
-      "position": [
-        -0.8,
-        0.7,
-        5.0
-      ],
-      "rotation": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "scale": [
-        1.0,
-        1.0,
-        1.0
+        0.800000011920929,
+        0.10000000149011612
       ]
     },
     {
@@ -1038,7 +1410,7 @@
       ],
       "scale": [
         6.0,
-        0.2,
+        0.20000000298023224,
         6.0
       ]
     },
@@ -1048,9 +1420,9 @@
       "mesh": 2,
       "name": "RoofPost0",
       "position": [
-        -11.8,
-        1.45,
-        0.20000000000000018
+        -11.800000190734863,
+        1.4500000476837158,
+        0.20000000298023224
       ],
       "rotation": [
         0.0,
@@ -1058,9 +1430,9 @@
         0.0
       ],
       "scale": [
-        0.15,
-        2.9,
-        0.15
+        0.15000000596046448,
+        2.9000000953674316,
+        0.15000000596046448
       ]
     },
     {
@@ -1069,9 +1441,9 @@
       "mesh": 2,
       "name": "RoofPost1",
       "position": [
-        -6.2,
-        1.45,
-        0.20000000000000018
+        -6.199999809265137,
+        1.4500000476837158,
+        0.20000000298023224
       ],
       "rotation": [
         0.0,
@@ -1079,9 +1451,9 @@
         0.0
       ],
       "scale": [
-        0.15,
-        2.9,
-        0.15
+        0.15000000596046448,
+        2.9000000953674316,
+        0.15000000596046448
       ]
     },
     {
@@ -1090,9 +1462,9 @@
       "mesh": 2,
       "name": "RoofPost2",
       "position": [
-        -11.8,
-        1.45,
-        5.8
+        -11.800000190734863,
+        1.4500000476837158,
+        5.800000190734863
       ],
       "rotation": [
         0.0,
@@ -1100,9 +1472,9 @@
         0.0
       ],
       "scale": [
-        0.15,
-        2.9,
-        0.15
+        0.15000000596046448,
+        2.9000000953674316,
+        0.15000000596046448
       ]
     },
     {
@@ -1111,9 +1483,9 @@
       "mesh": 2,
       "name": "RoofPost3",
       "position": [
-        -6.2,
-        1.45,
-        5.8
+        -6.199999809265137,
+        1.4500000476837158,
+        5.800000190734863
       ],
       "rotation": [
         0.0,
@@ -1121,9 +1493,9 @@
         0.0
       ],
       "scale": [
-        0.15,
-        2.9,
-        0.15
+        0.15000000596046448,
+        2.9000000953674316,
+        0.15000000596046448
       ]
     },
     {
@@ -1136,15 +1508,16 @@
           "type": "Animator"
         },
         {
-          "type": "WaterInteractor",
+          "contactHeight": 0.07999999821186066,
           "enabled": true,
-          "radius": 0.12,
-          "strength": 1.0,
-          "useFeet": true,
           "footNames": "toebase",
-          "contactHeight": 0.08
+          "radius": 0.11999999731779099,
+          "strength": 1.0,
+          "type": "WaterInteractor",
+          "useFeet": true
         }
       ],
+      "id": 19,
       "material": -1,
       "mesh": -1,
       "name": "MasterChief_v5.5_walk 1",
@@ -1155,21 +1528,21 @@
       ],
       "rotation": [
         0.0,
-        3.141592653589793,
+        3.1415927410125732,
         0.0
       ],
       "scale": [
         1.0,
         1.0,
         1.0
-      ],
-      "id": 19
+      ]
     },
     {
+      "id": 20,
       "material": 12,
       "mesh": 3,
       "name": "01.Arms",
-      "parent": 18,
+      "parent": 17,
       "position": [
         0.0,
         0.0,
@@ -1203,20 +1576,21 @@
         1.0,
         1.0
       ],
+      "sibling": 0,
       "slotMaterials": [
         13,
         14,
         15,
         16,
         12
-      ],
-      "id": 20
+      ]
     },
     {
+      "id": 21,
       "material": 12,
       "mesh": 4,
       "name": "02.Chest",
-      "parent": 18,
+      "parent": 17,
       "position": [
         0.0,
         0.0,
@@ -1250,20 +1624,21 @@
         1.0,
         1.0
       ],
+      "sibling": 1,
       "slotMaterials": [
         13,
         14,
         15,
         16,
         12
-      ],
-      "id": 21
+      ]
     },
     {
+      "id": 22,
       "material": 12,
       "mesh": 5,
       "name": "03.Helmet",
-      "parent": 18,
+      "parent": 17,
       "position": [
         0.0,
         0.0,
@@ -1297,20 +1672,21 @@
         1.0,
         1.0
       ],
+      "sibling": 2,
       "slotMaterials": [
         13,
         14,
         15,
         16,
         12
-      ],
-      "id": 22
+      ]
     },
     {
+      "id": 23,
       "material": 12,
       "mesh": 6,
       "name": "04.Legs",
-      "parent": 18,
+      "parent": 17,
       "position": [
         0.0,
         0.0,
@@ -1344,35 +1720,16 @@
         1.0,
         1.0
       ],
+      "sibling": 3,
       "slotMaterials": [
         13,
         14,
         15,
         16,
         12
-      ],
-      "id": 23
+      ]
     },
     {
-      "id": 24,
-      "material": -1,
-      "mesh": -1,
-      "name": "Rain",
-      "position": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "rotation": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "scale": [
-        1.0,
-        1.0,
-        1.0
-      ],
       "components": [
         {
           "areaHeight": 12.0,
@@ -1391,7 +1748,11 @@
           "nearFade": 0.5,
           "occlusionResolution": 1024,
           "occlusionSize": 40.0,
-          "puddles": 0.8,
+          "puddles": 0.800000011920929,
+          "rippleRadius": 0.08749999850988388,
+          "rippleSpeed": 0.11375000327825546,
+          "rippleStrength": 1.0,
+          "rippleWidth": 0.09160000085830688,
           "ripples": true,
           "seed": 1,
           "splashBrightness": 2.0,
@@ -1409,6 +1770,12 @@
           "streakLength": 0.4000000059604645,
           "streakWidth": 0.004000000189989805,
           "type": "Rain",
+          "waveHalfLife": 1.0,
+          "waveResolution": 512,
+          "waveSize": 16.0,
+          "waveSpeed": 0.5,
+          "waveStrength": 1.0,
+          "waves": true,
           "wetTime": 20.0,
           "wetness": 1.0,
           "wind": [
@@ -1417,105 +1784,27 @@
             0.0
           ]
         }
+      ],
+      "id": 24,
+      "material": -1,
+      "mesh": -1,
+      "name": "Rain",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
       ]
     }
   ],
-  "environment": {
-    "brdfLut": "asset:Cubemap\\CubemapSampleBrdf.dds",
-    "exposure": 1.0,
-    "iblIntensity": 0.35,
-    "iblTint": [
-      1.0,
-      1.0,
-      1.0
-    ],
-    "irradiance": "asset:Cubemap\\CubemapSampleDiffuseHDR.dds",
-    "postProcess": {
-      "bloomEnabled": false,
-      "bloomIntensity": 0.5,
-      "bloomKnee": 0.5,
-      "bloomThreshold": 1.0,
-      "blurEnabled": false,
-      "blurRadius": 4.0,
-      "greyscale": 0.0,
-      "motionBlurEnabled": false,
-      "motionBlurIntensity": 0.5,
-      "motionBlurMaxRadius": 32.0,
-      "motionBlurSamples": 12,
-      "motionBlurTargetFps": 60.0,
-      "taaEnabled": false,
-      "taaFeedback": 0.10000000149011612,
-      "ssrEnabled": true,
-      "ssrIntensity": 1.0,
-      "ssrMaxRoughness": 0.3,
-      "ssrMaxDistance": 30.0,
-      "ssrSteps": 48,
-      "ssrThickness": 0.3,
-      "ssrEdgeFade": 0.1
-    },
-    "shadow": {
-      "bias": 0.0006000000284984708,
-      "cascadeBlend": 0.15000000596046448,
-      "cascadeCount": 4,
-      "cascadeDistance": 200.0,
-      "cascadeEnabled": true,
-      "cascadeLambda": 0.699999988079071,
-      "distance": 40.0,
-      "localNormalBias": 1.0,
-      "normalOffset": 0.30000001192092896,
-      "orthoSize": 32.7435188293457,
-      "strength": 1.0
-    },
-    "skybox": "asset:Cubemap\\CubemapSampleEnvHDR.dds",
-    "specular": "asset:Cubemap\\CubemapSampleSpecularHDR.dds",
-    "ssao": {
-      "bias": 0.02500000037252903,
-      "enabled": false,
-      "intensity": 1.0,
-      "multiply": false,
-      "power": 1.5,
-      "radius": 0.5,
-      "sampleCount": 16
-    },
-    "toneMapping": true
-  },
-  "lights": [
-    {
-      "attenuation": [
-        1.0,
-        0.7,
-        1.8
-      ],
-      "castShadows": true,
-      "color": [
-        1.0,
-        0.97,
-        0.92
-      ],
-      "direction": [
-        -0.4,
-        -0.7,
-        0.6
-      ],
-      "innerConeCos": 0.9238795,
-      "intensity": 0.6,
-      "outerConeCos": 0.8660254,
-      "position": [
-        0.0,
-        10.0,
-        -10.0
-      ],
-      "range": 50.0,
-      "type": 0
-    }
-  ],
-  "camera": {
-    "pitch": 0.09141120186028087,
-    "position": [
-      0.0,
-      1.7,
-      -4.0
-    ],
-    "yaw": 0.0
-  }
+  "version": 5
 }

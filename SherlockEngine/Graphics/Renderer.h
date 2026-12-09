@@ -1638,6 +1638,7 @@ private:
 		DirectX::XMFLOAT4 rainMapY = {};
 		DirectX::XMFLOAT4 rainSurface = {};
 		DirectX::XMFLOAT4 rainRipple = {};
+		DirectX::XMFLOAT4 rainShelter = {};
 		DirectX::XMFLOAT4X4 mapViewProj = {};   // 차폐 맵 직교 viewProj (행 우선, 올릴 때 전치)
 		DirectX::XMFLOAT3 mapCenter = {};       // 컬링 상자 중심 (맵 가운데, 높이는 범위 가운데)
 		DirectX::XMFLOAT3 mapHalfExtent = {};

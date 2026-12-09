@@ -163,6 +163,12 @@ void Renderer::PrepareRain(const Scene& scene, const Camera& camera, float total
 		rippleNeighbors ? 1.0f : 0.0f);
 	frame.rainRipple = XMFLOAT4(XM_PI * kImpactCell / rippleHalfWidth, rippleRadius / kImpactCell, kImpactCycle / rippleDuration,
 		kRippleSlope * std::clamp(rain->rippleStrength, 0.0f, 4.0f));
+	// 지붕 밑 바닥 (Rain::shelter*): 위를 보는 면은 격자 간격 s = 거리 / 2.5 의 5×5 점으로 상자 평균을 냄 (Rain.hlsli 의 RainExposure).
+	// 평균 f 가 지붕 가장자리에서 0.5, 안쪽으로 2.5 s 에서 0 → 2f 를 쓰므로 그 거리에서 젖음이 0.
+	const float shelterSoftness = std::clamp(rain->shelterSoftness, 0.0f, 4.0f);
+	const float shelterStep = shelterSoftness / 2.5f;
+	frame.rainShelter = XMFLOAT4(shelterStep, shelterStep > 0.0f ? 1.0f / shelterStep : 0.0f, std::clamp(rain->shelterDamp, 0.0f, 1.0f),
+		shelterSoftness > 0.0f ? 1.2f / shelterSoftness : 0.0f);
 
 	// ---- b8: 빗줄기·튐 ----
 	RainConstants& c = frame.constants;

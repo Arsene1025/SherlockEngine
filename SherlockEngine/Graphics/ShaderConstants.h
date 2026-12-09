@@ -308,6 +308,9 @@ struct alignas(16) PerFrameConstants
 	// 웅덩이 파동 (Rain::wave*, RendererRainWaves.cpp): x, y = 파동 격자 최소 모서리의 월드 x, z, z = 1 / 격자 한 변 (1/m),
 	// w = 기울기 배율 (Rain::waveStrength). 파동이 없으면 모두 0 → 재질 PS 가 t43 을 읽지 않음
 	DirectX::XMFLOAT4 rainWave;
+	// 지붕 밑 바닥 (Rain::shelter*): x = 경계 상자 평균의 격자 간격 s (m, 0 = 딱 끊김), y = 1 / s, z = 최소 비 맞음 (shelterDamp),
+	// w = 경계 노이즈 주파수 (1/m)
+	DirectX::XMFLOAT4 rainShelter;
 };
 
 // b8 Rain — 빗줄기·튐 (Shaders/Rain.hlsli 의 cbuffer Rain, Layout_Rain). 프레임에 한 번 올림 (비가 있을 때만 — 비 셋은 비 패스만
@@ -730,11 +733,12 @@ static_assert(IsValidConstantBufferSize(sizeof(ShadowConstants)), "ShadowConstan
 static_assert(sizeof(PostParamsConstants) == 80, "PostParamsConstants: 16 * 5");
 
 // lightViewProj 삭제 후: view/proj/viewProj(64*3) + 16 * 6
-static_assert(sizeof(PerFrameConstants) == 672, "PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 6 (비·파동)");
+static_assert(sizeof(PerFrameConstants) == 688, "PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 7 (비·파동·지붕 밑)");
 static_assert(offsetof(PerFrameConstants, rainParams) == 576, "PerFrameConstants.rainParams");
 static_assert(offsetof(PerFrameConstants, rainSurface) == 624, "PerFrameConstants.rainSurface");
 static_assert(offsetof(PerFrameConstants, rainRipple) == 640, "PerFrameConstants.rainRipple");
 static_assert(offsetof(PerFrameConstants, rainWave) == 656, "PerFrameConstants.rainWave");
+static_assert(offsetof(PerFrameConstants, rainShelter) == 672, "PerFrameConstants.rainShelter");
 static_assert(sizeof(RainConstants) == 144, "RainConstants: 16 * 9");
 static_assert(offsetof(RainConstants, splashDropsMin) == 128, "RainConstants.splashDropsMin");
 static_assert(sizeof(OutlineConstants) == 32, "OutlineConstants: 16 * 2");

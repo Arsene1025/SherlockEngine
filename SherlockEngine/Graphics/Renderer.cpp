@@ -3266,6 +3266,7 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	perFrame.rainMapY = m_frameRain.rainMapY;
 	perFrame.rainSurface = m_frameRain.rainSurface;
 	perFrame.rainRipple = m_frameRain.rainRipple;
+	perFrame.rainShelter = m_frameRain.rainShelter;
 	// 웅덩이 파동: 지금 기울기 텍스처의 격자 (걸음이 없는 프레임도 마지막으로 쓴 텍스처의 위치). 파동이 없으면 0
 	perFrame.rainWave = m_frameWave.active && m_waveGridSize > 0.0f
 		? DirectX::XMFLOAT4(m_waveGridMinX, m_waveGridMinZ, 1.0f / m_waveGridSize, m_frameWave.strength)
