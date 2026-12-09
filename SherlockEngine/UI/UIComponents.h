@@ -32,7 +32,7 @@ public:
 	virtual Kind GetUIKind() const = 0;
 };
 
-// 게임 UI 컴포넌트 (유니티 uGUI 방식). docs/plan/ui-canvas-plan.html
+// 게임 UI 컴포넌트 (유니티 uGUI 방식). docs/features/ui-canvas/ui-canvas-plan.html
 //
 // UI 요소도 GameObject 에 붙는 컴포넌트라 Hierarchy·Inspector·씬 저장·되돌리기·프리팹을 그대로 씀. 레이아웃과 그리기
 // 목록 만들기는 Update 가 아니라 UISystem::Build 가 매 프레임 직접 함 — Scene::Update 는 재생 중에만 돌지만 UI 는 편집

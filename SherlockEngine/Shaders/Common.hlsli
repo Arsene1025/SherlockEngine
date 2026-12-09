@@ -56,7 +56,7 @@ cbuffer PerFrame : register(b0)
     matrix unjitteredViewProj;      // 이번 프레임, 지터 없음
     matrix prevUnjitteredViewProj;  // 지난 프레임, 지터 없음 (이 뷰에 지난 프레임이 없으면 unjitteredViewProj 와 같음)
     float4 temporalParams;          // xy = 이번 지터 (NDC), z = TAA 히스토리 유효, w = 지터 위상 (0~7)
-    // 비 (Rain.hlsli, docs/plan/rain-plan.html). 비가 없으면 모두 0
+    // 비 (Rain.hlsli, docs/features/rain/rain-plan.html). 비가 없으면 모두 0
     float4 rainParams;    // x = 빗줄기 세기, y = 젖음, z = 차폐 맵 있음, w = 비 시간 (초, 감음)
     float4 rainMapXZ;     // xy = 차폐 맵 최소 모서리 월드 xz, z = 1 / 한 변, w = 텍셀 크기 (m)
     float4 rainMapY;      // x = 맵 윗면 y, y = 깊이 범위 (m), z = 높이 비교 여유 (m), w = 해상도

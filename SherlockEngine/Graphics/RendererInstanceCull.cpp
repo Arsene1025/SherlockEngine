@@ -13,7 +13,7 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// GPU 컬링 (docs/plan/rhi-features-plan.html 4단계, 공부 문서 docs/study/gpu-culling-study.html). Renderer 의 멤버 함수를 파일만 나눔.
+// GPU 컬링 (docs/features/rhi-features/rhi-features-plan.html 4단계, 공부 문서 docs/study/gpu-culling-study.html). Renderer 의 멤버 함수를 파일만 나눔.
 // 3단계(인스턴싱)에서 CPU 가 하던 "보이는 인스턴스만 스트림에 모으기"를 컴퓨트 셰이더가 함 (Shaders/InstanceCull.hlsli).
 //
 //   BuildInstanceCull     프레임에 한 번. 정렬된 전체 목록(컬링 전)에서 같은 키가 2 개 이상 이어지는 구간 = 배치. 배치마다 스트림 구간

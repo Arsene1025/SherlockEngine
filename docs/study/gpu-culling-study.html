@@ -39,7 +39,7 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <header>
   <h1>GPU 컬링 공부 문서</h1>
   <p>인스턴싱(3단계)에서는 CPU 가 오브젝트마다 절두체 검사를 하고, 보이는 것만 인스턴스 스트림에 모아 <code>DrawIndexedInstanced</code> 를 불렀습니다. 이 문서는 그 "보이는 것만 모으기"를 컴퓨트 셰이더로 옮긴 4단계를 다룹니다. CPU 는 배치마다 "후보 전부"만 넘기고, 몇 개가 보이는지는 GPU 가 인자 버퍼에 적습니다. CPU 는 그 수를 모른 채 간접 드로우를 부릅니다. GPU-driven 렌더링의 가장 작은 형태입니다.</p>
-  <p>2026-12-01 · <a href="../plan/rhi-features-plan.html#s4">RHI 기능 추가 계획 4단계</a>를 구현한 뒤 쓴 문서입니다. 앞 단계는 <a href="instancing-study.html">인스턴싱 공부 문서</a>에 있습니다.</p>
+  <p>2026-12-01 · <a href="../features/rhi-features/rhi-features-plan.html#s4">RHI 기능 추가 계획 4단계</a>를 구현한 뒤 쓴 문서입니다. 앞 단계는 <a href="instancing-study.html">인스턴싱 공부 문서</a>에 있습니다.</p>
   <p class="foot">기준: 커밋 385a4ad + 작업 트리(2026-12-01, 1~4단계 구현). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b> 1~2장은 개념(왜 GPU 로 옮기나, 간접 드로우)을 다루며, 2장에는 우리 RHI 의 간접 드로우 함수도 들어 있습니다. 3~6장이 우리 구현(버퍼, 컴퓨트 두 개, 배치 표, 한 프레임의 순서), 7장이 결과와 측정, 8장이 한계입니다. 4장의 그림 하나가 핵심(원자적 덧셈으로 보이는 것만 빈틈없이 모으기)입니다.</div>
   <div class="box warn"><b>확인한 범위.</b> D3D11·D3D12, 디퍼드 경로(에디터 기본값)와 포워드 경로(<code>--deferred=0</code>), 카메라 미리보기가 같이 도는 프레임, Debug 빌드에서 확인했습니다.<br>기본값은 꺼짐(<code>--gpu-culling=0</code>)입니다. 이 테스트 씬에서는 빨라지지 않았기 때문입니다(7-4).<br>돌려 보지 <b>않은</b> 것:<ul><li>실행 도중 버퍼가 커지는 경우(모든 실행이 첫 프레임에 후보 4,096 칸으로 한 번에 만들어짐)</li><li>에디터 체크박스를 실행 중에 켜고 끄기</li><li>컬링 고정 그림의 D3D11 판</li><li>포워드 경로의 GBV</li></ul></div>
@@ -194,7 +194,7 @@ for (배치 : m_cullDrawScratch)
 <ul>
 <li><b>배치가 아닌 항목</b>(한 개뿐인 것, 블렌딩·스킨·바다·강조·디졸브)은 3단계 경로 그대로 CPU 가 컬링하고 하나씩 그립니다.</li>
 <li><b>인스턴스 PSO 를 못 만들면</b> 그 배치만 CPU 가 컬링하고 하나씩 그립니다. 디스패치 자체를 못 하면(<code>m_gpuCullThisFrame = false</code>) 그 프레임은 전부 3단계 경로입니다.</li>
-<li><b>그림자·미리보기 뷰</b>는 3단계 경로입니다(<code>m_instanceStream</code>). 그림자 뷰는 평면이 뷰마다 다르고 타일이 많아서, 메인 뷰에서 흐름을 확인한 뒤 넓히기로 했습니다(<a href="../plan/rhi-features-plan.html#s4">계획 4.2</a>).</li>
+<li><b>그림자·미리보기 뷰</b>는 3단계 경로입니다(<code>m_instanceStream</code>). 그림자 뷰는 평면이 뷰마다 다르고 타일이 많아서, 메인 뷰에서 흐름을 확인한 뒤 넓히기로 했습니다(<a href="../features/rhi-features/rhi-features-plan.html#s4">계획 4.2</a>).</li>
 <li><b>통계.</b> GPU 경로 항목은 CPU 가 세지 않으므로 <code>culled</code>·<code>instancedItems</code>·<code>triangles</code> 에 들어가지 않습니다. 대신 <code>gpuCullBatches</code>(배치 수), <code>gpuCullCandidates</code>(후보 수), <code>gpuCullDraws</code>(간접 드로우 호출 수)를 셉니다. 보인 수는 리드백(<code>--verify-gpu-culling</code>)을 켰을 때만 <code>gpuCullVisible</code> 에 몇 프레임 늦게 나옵니다.</li>
 </ul>
 </section>
@@ -292,7 +292,7 @@ for (배치 : m_cullDrawScratch)
 <tr><td>CPU 가 여전히 후보를 만듦</td><td>후보 4,088 개에 0.3 ms (Debug). 줄어든 메인 패스 몫과 비김</td><td>후보 목록은 카메라와 무관한데 매 프레임 다시 만들고 올림. 오브젝트가 바뀔 때만 GPU 에 상주하는 후보 버퍼(Default)를 고치면 이 비용이 사라짐. 행렬과 경계 구도 GPU 에 두는 것이 그다음</td></tr>
 <tr><td>아무것도 안 보여도</td><td>배치마다 간접 드로우가 나감 (7-2 표: 3 → 14)</td><td>CPU 는 개수를 모름. D3D12 는 <code>ExecuteIndirect</code> 의 개수 버퍼로 빈 배치를 건너뛸 수 있지만, D3D11 에 같은 기능이 없어 쓰지 않음</td></tr>
 <tr><td>그림자 뷰</td><td>CPU 컬링 그대로</td><td>뷰(타일·캐스케이드)마다 평면이 달라 배치 표 × 뷰 수만큼 인자가 필요. 메인 뷰에서 흐름을 확인한 뒤 넓힐 차례</td></tr>
-<tr><td>메시 LOD 가 있는 씬 (2026-12-02)</td><td>GPU 컬링으로 그리는 패스(메인 뷰의 G-buffer·포워드)는 늘 가까운 메시만 그림</td><td>배치 표는 거리와 무관하게 프레임에 한 번 만듦. 먼 메시까지 더하면 두 번 그리게 되므로 <code>DrawItems</code> 가 그 패스 전체에서 메시 LOD 를 끔. 거리 판정을 컬링 CS 로 옮기면 함께 쓸 수 있음 (<a href="../plan/foliage-billboard-lod-plan.html">메시 LOD 계획</a>)</td></tr>
+<tr><td>메시 LOD 가 있는 씬 (2026-12-02)</td><td>GPU 컬링으로 그리는 패스(메인 뷰의 G-buffer·포워드)는 늘 가까운 메시만 그림</td><td>배치 표는 거리와 무관하게 프레임에 한 번 만듦. 먼 메시까지 더하면 두 번 그리게 되므로 <code>DrawItems</code> 가 그 패스 전체에서 메시 LOD 를 끔. 거리 판정을 컬링 CS 로 옮기면 함께 쓸 수 있음 (<a href="../features/foliage-billboard-lod/foliage-billboard-lod-plan.html">메시 LOD 계획</a>)</td></tr>
 <tr><td>가려진 물체</td><td>그대로 그림</td><td>절두체 검사뿐. 앞 프레임 깊이로 만든 Hi-Z 피라미드와 비교하는 가림 컬링(occlusion culling)이 GPU 컬링의 다음 단계</td></tr>
 <tr><td>통계를 볼 때</td><td>GPU 경로를 켜면 <code>culled</code> 가 842 → 2 로 줄어 보임</td><td>GPU 경로 항목은 CPU 가 세지 않음. 보인 수는 <code>--verify-gpu-culling</code> 의 <code>gpuCullVisible</code></td></tr>
 <tr><td>같은 깊이로 겹친 같은 메시</td><td>프레임마다 앞뒤가 바뀔 수 있음</td><td>스트림 안의 순서가 <code>InterlockedAdd</code> 실행 순서. 이 씬에는 없음</td></tr>
@@ -324,7 +324,7 @@ for (배치 : m_cullDrawScratch)
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/windows/win32/direct3d12/indirect-drawing">Indirect drawing</a> (D3D12 커맨드 시그니처와 <code>ExecuteIndirect</code>)</li>
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-drawindexedinstancedindirect">ID3D11DeviceContext::DrawIndexedInstancedIndirect</a></li>
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/windows/win32/direct3dhlsl/sm5-object-rwbyteaddressbuffer-interlockedadd">RWByteAddressBuffer::InterlockedAdd</a></li>
-<li>우리 문서: <a href="../plan/rhi-features-plan.html#s4">RHI 기능 추가 계획 4단계</a>, <a href="instancing-study.html">인스턴싱</a>(3단계), <a href="culling-study.html">컬링</a>(CPU 절두체 컬링과 컬링 고정), <a href="binding-study.html">바인딩</a>, <a href="../overview/rendering-analysis.html">렌더링 분석</a></li>
+<li>우리 문서: <a href="../features/rhi-features/rhi-features-plan.html#s4">RHI 기능 추가 계획 4단계</a>, <a href="instancing-study.html">인스턴싱</a>(3단계), <a href="culling-study.html">컬링</a>(CPU 절두체 컬링과 컬링 고정), <a href="binding-study.html">바인딩</a>, <a href="../overview/rendering-analysis.html">렌더링 분석</a></li>
 </ul>
 </section>
 </main>

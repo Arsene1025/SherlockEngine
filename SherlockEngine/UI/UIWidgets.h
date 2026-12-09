@@ -5,7 +5,7 @@
 #include "UI/UIComponents.h"
 #include "UI/UIEvent.h"
 
-// 누를 수 있는 게임 UI 위젯 (docs/plan/ui-canvas-plan.html 3·4·5·6단계, 유니티 uGUI 의 Selectable 계열).
+// 누를 수 있는 게임 UI 위젯 (docs/features/ui-canvas/ui-canvas-plan.html 3·4·5·6단계, 유니티 uGUI 의 Selectable 계열).
 //
 // 컴포넌트에는 저장되는 설정과 값(Slider.value, Toggle.isOn …)만 둠. 올림·눌림·선택·색 페이드·스크롤 위치·관성 같은
 // 실행 중 상태는 UISystem 이 오브젝트 id 별로 갖고, 재생을 시작·멈출 때 비움 — 씬 저장·되돌리기 스냅샷에 섞이지 않음.

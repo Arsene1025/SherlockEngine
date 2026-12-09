@@ -2,7 +2,7 @@
 
 // SSAO (화면 공간 앰비언트 오클루전) 설정. 씬의 환경(SceneEnvironment::ssao)에 들어가 씬 JSON 의 environment.ssao 로
 // 저장·복원·되돌리기됨 — 반경은 씬의 크기(미터)에 맞춰야 하므로 씬 값임. Renderer 는 디퍼드 프레임에서만 씀 (G-buffer 의
-// 노멀·깊이를 읽기 때문). 원리와 패스 구조: docs/plan/deferred-clustered-ssao-record.html.
+// 노멀·깊이를 읽기 때문). 원리와 패스 구조: docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html.
 struct SsaoSettings
 {
 	bool enabled = false;

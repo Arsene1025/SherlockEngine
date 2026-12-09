@@ -1,4 +1,4 @@
-# UiText.json 스크린샷 검사 (docs/plan/ui-canvas-plan.html 2단계). 배치는 make_ui_test_scenes.py 의 text_scene 과 같음.
+# UiText.json 스크린샷 검사 (docs/features/ui-canvas/ui-canvas-plan.html 2단계). 배치는 make_ui_test_scenes.py 의 text_scene 과 같음.
 # 씬은 저장소에 없음 — make_ui_test_scenes.py --verify-dir=<폴더> 로 만들고 verify_ui_stages.py 가 이 검사기를 같이 돌림.
 #
 # 실행: python check_ui_text.py <screenshot.png> [뷰 왼쪽 x] [뷰 위 y] [뷰 폭] [뷰 높이]

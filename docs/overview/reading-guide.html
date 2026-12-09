@@ -203,7 +203,7 @@ svg text.badge{fill:#fff;font-size:10.5px;font-weight:600;font-family:"IBM Plex 
     <tr><td class="n">12-E</td><td>프로젝트 시스템</td><td><a href="rendering-analysis.html#c17-12">17.12</a>~<a href="rendering-analysis.html#c17-14">17.14</a> · <a href="rendering-analysis.html#c1-7">1.7</a></td><td><code>Core/Project</code> · <code>Core/Paths</code> 세 루트 · <code>Editor/ProjectGenerator</code> · <code>Editor/ProjectLauncher</code> · <code>Projects\Sample</code> · 생성된 <code>&lt;이름&gt;.sln</code></td><td class="n">1h</td></tr>
     <tr><td class="n">12-F</td><td>오브젝트 계층과 카메라 자세</td><td><a href="rendering-analysis.html#c13-4">13.4</a> · <a href="rendering-analysis.html#c13-11">13.11</a>~<a href="rendering-analysis.html#c13-13">13.13</a> · <a href="rendering-analysis.html#c16-5">16.5</a>·<a href="rendering-analysis.html#c16-6">16.6</a> · <a href="rendering-analysis.html#d8">D8</a></td><td><code>Scene/GameObject.h</code> 의 parent/children · <code>Scene/Transform.h</code>(로컬) · <code>Scene/Camera.h</code> 의 두 입구<br><code>Scene/CameraComponent.cpp</code> · <code>Scene::ApplyActiveCamera</code> 의 slerp · <code>Editor::DrawHierarchyNode / DrawGizmo</code></td><td class="n">1.5h</td></tr>
     <tr><td class="n">13</td><td>되돌아보기</td><td><a href="rendering-analysis.html#c18">18장</a> · <a href="rendering-analysis.html#c19">19장</a> · <a href="rendering-analysis.html#c20">20장</a> · <a href="rendering-analysis.html#c21">21장</a> · <a href="rendering-analysis.html#c22">22장</a> · <a href="rendering-analysis.html#app-e">부록 E</a></td><td>다시 <code>Graphics/Renderer.cpp</code> 전체를 위에서 아래로</td><td class="n">3h</td></tr>
-    <tr><td class="n">14</td><td>(선택) 디퍼드·클러스터드·SSAO</td><td><a href="rendering-analysis.html#c20-26">20.26</a> · <a href="../plan/deferred-clustered-ssao-record.html#reading">디퍼드 기록 4장</a></td><td><code>Shaders/Shading.hlsli</code> · <code>GBufferPixelShader</code> · <code>DeferredLightingPixelShader</code> · <code>Graphics/RendererDeferred.cpp</code>·<code>RendererClusters.cpp</code>·<code>RendererSsao.cpp</code></td><td class="n">5h</td></tr>
+    <tr><td class="n">14</td><td>(선택) 디퍼드·클러스터드·SSAO</td><td><a href="rendering-analysis.html#c20-26">20.26</a> · <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#reading">디퍼드 기록 4장</a></td><td><code>Shaders/Shading.hlsli</code> · <code>GBufferPixelShader</code> · <code>DeferredLightingPixelShader</code> · <code>Graphics/RendererDeferred.cpp</code>·<code>RendererClusters.cpp</code>·<code>RendererSsao.cpp</code></td><td class="n">5h</td></tr>
   </tbody>
 </table></div>
 
@@ -746,10 +746,10 @@ SherlockEditor.exe --project=..\..\Projects\TestGame --exit-after=40 --play=1 --
     <div class="why">2026-11-18 에 들어간 렌더링 경로입니다. 스텝 4(렌더러)·5(셰이더)·7(패스와 그림자)를 읽은 뒤라면 같은 표면 계산이 포워드·G-buffer·라이팅 세 셰이더에서 어떻게 나뉘어 쓰이는지, 조명 목록이 CPU 에서 어떻게 상자별로 나뉘는지를 따라갈 수 있습니다. 읽는 순서 자체는 디퍼드 기록 문서 4장에 열한 단계로 자세히 적혀 있으므로 여기서는 입구만 적습니다.</div>
     <div class="cols">
       <div><h5>읽을 문서</h5><ul>
-        <li><a href="../plan/deferred-clustered-ssao-record.html#overview">디퍼드 기록 0~2장</a> — 프레임 흐름 그림, G-buffer 배치, 깊이에서 위치 복원, 옥타헤드럴 노멀, 클러스터 격자, SSAO 개념</li>
-        <li><a href="../plan/deferred-clustered-ssao-record.html#reading">디퍼드 기록 4장 코드 읽는 순서</a> — 단계마다 확인 질문이 붙어 있음</li>
+        <li><a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#overview">디퍼드 기록 0~2장</a> — 프레임 흐름 그림, G-buffer 배치, 깊이에서 위치 복원, 옥타헤드럴 노멀, 클러스터 격자, SSAO 개념</li>
+        <li><a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#reading">디퍼드 기록 4장 코드 읽는 순서</a> — 단계마다 확인 질문이 붙어 있음</li>
         <li><a href="rendering-analysis.html#c20-26">20.26</a> — 최종본의 서술(패스, 슬롯, b0·b2)이 바뀐 곳 요약</li>
-        <li><a href="../plan/gpu-cluster-binning-record.html">GPU 클러스터 비닝 기록</a> — 2026-11-21 부터 기본인 컴퓨트 비닝(타일 → 상자 2단계). 10장이 읽는 순서, 측정은 <a href="../plan/gpu-cluster-binning-test.html">별도 문서</a></li>
+        <li><a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html">GPU 클러스터 비닝 기록</a> — 2026-11-21 부터 기본인 컴퓨트 비닝(타일 → 상자 2단계). 10장이 읽는 순서, 측정은 <a href="../features/deferred-clustered-ssao/gpu-cluster-binning-test.html">별도 문서</a></li>
       </ul></div>
       <div><h5>함께 볼 소스</h5><ul>
         <li><code>Graphics/Renderer.h</code>의 <code>RenderSettings</code>(deferred·clustered·shadowPriority) → <code>ShaderConstants.h</code>의 <code>PerFrameConstants</code></li>
@@ -768,8 +768,8 @@ SherlockEditor.exe --project=..\..\Projects\TestGame --exit-after=40 --play=1 --
     <div class="why">2026-11-23 에 들어간 시간 축 효과입니다. S14 를 읽은 뒤라면 G-buffer 에 칸 하나(속도)가 더해지고, 후처리 체인 맨 앞에 지난 프레임을 읽는 패스 두 개가 붙는 모습을 따라갈 수 있습니다.</div>
     <div class="cols">
       <div><h5>읽을 문서</h5><ul>
-        <li><a href="../plan/velocity-motionblur-taa-plan.html#concept">계획 2장 개념</a> — 속도 버퍼, 카메라·오브젝트 움직임, 모션 블러, TAA, 지터</li>
-        <li><a href="../plan/velocity-motionblur-taa-plan.html">계획 맨 위 "구현하면서 바뀐 점"</a> — 계획과 실제 코드가 다른 곳</li>
+        <li><a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#concept">계획 2장 개념</a> — 속도 버퍼, 카메라·오브젝트 움직임, 모션 블러, TAA, 지터</li>
+        <li><a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html">계획 맨 위 "구현하면서 바뀐 점"</a> — 계획과 실제 코드가 다른 곳</li>
         <li><a href="rendering-analysis.html#c20-28">20.28</a> — 최종본의 서술(b0·b1·b13, 레이아웃, 디버그 뷰)이 바뀐 곳 요약</li>
       </ul></div>
       <div><h5>함께 볼 소스</h5><ul>
@@ -789,8 +789,8 @@ SherlockEditor.exe --project=..\..\Projects\TestGame --exit-after=40 --play=1 --
     <div class="why">2026-11-23 에 들어간 배경 바다입니다. 컴포넌트 하나가 드로우 하나의 PSO 를 바꾸고, 정점 셰이더가 메시를 움직이면서 속도 버퍼(S15)까지 맞추는 예입니다. S15 를 먼저 읽으면 "지난 위상"이 왜 필요한지 바로 보입니다.</div>
     <div class="cols">
       <div><h5>읽을 문서</h5><ul>
-        <li><a href="../plan/ocean-gerstner-plan.html#concept">계획 2장 개념</a> — Gerstner 파도 식, 편미분과 노멀, 꼬임 조건</li>
-        <li><a href="../plan/ocean-gerstner-record.html">Gerstner 바다 구현 기록</a> — 계획과 달라진 점, 프레임 흐름, 대역 제한, 검증 숫자. 12장이 읽는 순서</li>
+        <li><a href="../features/ocean-gerstner/ocean-gerstner-plan.html#concept">계획 2장 개념</a> — Gerstner 파도 식, 편미분과 노멀, 꼬임 조건</li>
+        <li><a href="../features/ocean-gerstner/ocean-gerstner-record.html">Gerstner 바다 구현 기록</a> — 계획과 달라진 점, 프레임 흐름, 대역 제한, 검증 숫자. 12장이 읽는 순서</li>
         <li><a href="rendering-analysis.html#c20-29">20.29</a> — 최종본의 서술(b9, 평면, 설정)이 바뀐 곳 요약</li>
       </ul></div>
       <div><h5>함께 볼 소스</h5><ul>
@@ -810,7 +810,7 @@ SherlockEditor.exe --project=..\..\Projects\TestGame --exit-after=40 --play=1 --
     <div class="why">2026-11-24 에 들어간 유니티 uGUI 식 게임 UI 입니다. ImGui 가 아닌 UI 를 엔진에 넣으면 무엇이 생기는지 한 기능 안에서 따라갈 수 있습니다(컴포넌트로 된 UI 트리, 매 프레임 레이아웃, CPU 정점 목록, 톤매핑 뒤 덧그리기, 재생 중 입력과 이벤트). S12-C(재생 모드·스크립트)와 S12-E(프로젝트 시스템)를 먼저 읽으면 이벤트 연결과 핫리로드 부분이 쉽습니다.</div>
     <div class="cols">
       <div><h5>읽을 문서</h5><ul>
-        <li><a href="../plan/ui-canvas-plan.html">게임 UI(캔버스) 구현 계획</a> — 0장 단계 표, 2장 uGUI 구조(앵커·피벗·스케일러), 10장 단계별 결과와 검증 숫자</li>
+        <li><a href="../features/ui-canvas/ui-canvas-plan.html">게임 UI(캔버스) 구현 계획</a> — 0장 단계 표, 2장 uGUI 구조(앵커·피벗·스케일러), 10장 단계별 결과와 검증 숫자</li>
         <li><a href="rendering-analysis.html#c4-10">4.10</a>(그리기 흐름), <a href="rendering-analysis.html#c16-12">16.12</a>(에디터), <a href="rendering-analysis.html#c17-17">17.17</a>(재생 중 이벤트), <a href="rendering-analysis.html#c20-31">20.31</a>(적용 기록)</li>
       </ul></div>
       <div><h5>함께 볼 소스</h5><ul>

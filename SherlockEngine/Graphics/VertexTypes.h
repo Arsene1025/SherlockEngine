@@ -79,7 +79,7 @@ consteval VertexLayoutDesc MakeVertexLayoutPCNTTSkin()
 
 inline constexpr VertexLayoutDesc kVertexLayoutPCNTTSkin = MakeVertexLayoutPCNTTSkin();
 
-// 인스턴싱 (docs/plan/rhi-features-plan.html 3단계): PCNTT 속성 5개 + 슬롯 1 의 인스턴스 단위 오브젝트 번호 (uint, INSTANCE).
+// 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계): PCNTT 속성 5개 + 슬롯 1 의 인스턴스 단위 오브젝트 번호 (uint, INSTANCE).
 // 슬롯 1 버퍼(인스턴스 스트림)의 stride 는 그 버퍼 Desc 의 stride (4) 를 씀 — 레이아웃의 stride 는 슬롯 0 의 것.
 consteval VertexLayoutDesc MakeVertexLayoutPCNTTInstanced()
 {

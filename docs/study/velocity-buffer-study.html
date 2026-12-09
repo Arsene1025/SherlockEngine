@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>속도 버퍼 학습 문서</h1>
   <p>화면 공간 속도(모션 벡터) — 픽셀마다 "지난 프레임에는 어디 있었나"를 어떻게 구하고, 누가 어떻게 읽고, 언제 버리는가</p>
-  <p>2026-11-25 · 렌더러 공부 순서 중 "시간 축 효과" 묶음의 첫 문서입니다. 속도 버퍼 이야기는 지금까지 <a href="../plan/velocity-motionblur-taa-plan.html">속도 버퍼·모션 블러·TAA 구현 계획</a>(맨 위 "구현하면서 바뀐 점" 포함)과 <a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28 적용 기록</a>에 있었습니다. 이 문서는 속도 버퍼만 떼어 원리부터 설명하고, 지금 코드의 이름과 경로에 맞춰 정리합니다. 모션 블러와 TAA 자체는 <a href="../study/motion-blur-study.html">모션 블러 학습</a>, <a href="../study/taa-study.html">TAA 학습</a>이 다룹니다.</p>
+  <p>2026-11-25 · 렌더러 공부 순서 중 "시간 축 효과" 묶음의 첫 문서입니다. 속도 버퍼 이야기는 지금까지 <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html">속도 버퍼·모션 블러·TAA 구현 계획</a>(맨 위 "구현하면서 바뀐 점" 포함)과 <a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28 적용 기록</a>에 있었습니다. 이 문서는 속도 버퍼만 떼어 원리부터 설명하고, 지금 코드의 이름과 경로에 맞춰 정리합니다. 모션 블러와 TAA 자체는 <a href="../study/motion-blur-study.html">모션 블러 학습</a>, <a href="../study/taa-study.html">TAA 학습</a>이 다룹니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)와 주석 정리(1fc0e12)에 맞춰 속도를 쓰지 않는 Effects 패스 목록에 빗줄기·튐을 넣고(4-3, 9장), 속도 디버그 셰이더 주석의 허용치·1° 픽셀 수 서술(2-5 표, 9장 상자)을 고쳤습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b><ul><li>1장: 왜 필요한가</li><li>2장: 식과 단위·부호·정밀도</li><li>3장: 한 프레임에서 속도가 만들어지는 경로</li><li>4장: 무엇이 속도를 만드는가(카메라·Transform·스키닝·바다·하늘)</li><li>5장: 지난 프레임을 기억하는 방법과 리셋</li><li>6장: 속도를 읽는 쪽(디버그 뷰 16·17, 모션 블러, TAA)</li><li>7장: 코드 지도</li><li>8장: 실험</li><li>9장: 함정과 한계</li><li>10장: 공부할 개념과 참고 문서</li></ul></div>
   <div class="box warn"><b>숫자에 대해.</b> 픽셀 수와 FP16 정밀도는 식으로 구한 값입니다 <span class="tag chk">계산값</span>. 직접 돌려 보지 않고 코드에서 짐작한 결과는 <span class="tag chk">예상</span>, 구현 기록에 남은 측정은 <span class="tag ok">확인함 (날짜)</span>과 출처 링크로 표시했습니다. 예시 계산은 세로 시야각 45°(<code>Camera::SetLens</code> 기본값), 16:9, 가로 1280 또는 1920 픽셀을 가정합니다.</div>
@@ -58,7 +58,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>"지난 프레임에는 화면 어디에 있었는가"에 픽셀마다 답해 두는 텍스처가 속도 버퍼(velocity buffer, motion vector buffer)입니다. 값 하나는 2차원 벡터이고, 단위는 화면 UV입니다.</p>
 
 <h3>1-2. 깊이만으로는 카메라 움직임밖에 모른다</h3>
-<p>깊이 버퍼가 있으면 픽셀을 월드 위치로 되돌린 뒤 지난 프레임의 ViewProj로 다시 투영할 수 있습니다(깊이 재투영). 이 방법은 "모든 표면이 월드에 정지해 있다"고 가정하므로 카메라가 움직일 때만 맞고, 돌아가는 헬멧이나 걷는 캐릭터의 속도는 틀립니다. 속도 버퍼는 정점마다 지난 프레임의 World(스킨이면 지난 팔레트)까지 써서 카메라와 물체의 움직임을 합친 값을 냅니다. 카메라와 같이 움직이는 물체는 화면 속도가 0이 되어 번지지 않습니다(<a href="../plan/velocity-motionblur-taa-plan.html#c-camera-object">계획 2.2</a>).</p>
+<p>깊이 버퍼가 있으면 픽셀을 월드 위치로 되돌린 뒤 지난 프레임의 ViewProj로 다시 투영할 수 있습니다(깊이 재투영). 이 방법은 "모든 표면이 월드에 정지해 있다"고 가정하므로 카메라가 움직일 때만 맞고, 돌아가는 헬멧이나 걷는 캐릭터의 속도는 틀립니다. 속도 버퍼는 정점마다 지난 프레임의 World(스킨이면 지난 팔레트)까지 써서 카메라와 물체의 움직임을 합친 값을 냅니다. 카메라와 같이 움직이는 물체는 화면 속도가 0이 되어 번지지 않습니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#c-camera-object">계획 2.2</a>).</p>
 <p>우리 엔진은 두 방법을 모두 씁니다. 실제 후처리(TAA·모션 블러)에 쓰는 주된 값이 속도 버퍼이고, 깊이 재투영(<code>CameraVelocityUV</code>)은 디버그 뷰 17이 속도 버퍼를 검사할 때 기준으로만 씁니다(6-2).</p>
 </section>
 
@@ -112,7 +112,7 @@ velocity = valid ? clamp((currClip.xy / currClip.w − prevClip.xy / prevClip.w)
 <h3>2-2. 단위와 부호</h3>
 <table>
 <tr><th>항목</th><th>규칙</th><th>근거</th></tr>
-<tr><td>단위</td><td>UV (화면 전체 = 1). 픽셀로 바꾸려면 <code>velocity × screenParams.xy</code></td><td><code>Temporal.hlsli</code> 의 <code>LoadVelocityPixels</code>. 계획은 해상도와 무관하다는 이유로 UV를 골랐습니다(<a href="../plan/velocity-motionblur-taa-plan.html#d-table">계획 3.2</a>)</td></tr>
+<tr><td>단위</td><td>UV (화면 전체 = 1). 픽셀로 바꾸려면 <code>velocity × screenParams.xy</code></td><td><code>Temporal.hlsli</code> 의 <code>LoadVelocityPixels</code>. 계획은 해상도와 무관하다는 이유로 UV를 골랐습니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-table">계획 3.2</a>)</td></tr>
 <tr><td>방향</td><td>지난 위치 → 이번 위치. 오른쪽으로 움직이면 x +, 아래로 움직이면 y +</td><td><code>VelocityUV</code> 의 <code>× (0.5, −0.5)</code>: NDC는 y가 위로 +, UV는 아래로 +</td></tr>
 <tr><td>찾아가기</td><td><code>uv(지난) = uv − velocity</code></td><td><code>TaaPixelShader.hlsl</code> 의 <code>prevUv</code></td></tr>
 <tr><td>정지</td><td>(0, 0). 속도 RT는 패스 시작에 0으로 클리어</td><td><code>RenderScenePass</code>·<code>RenderDeferredScene</code> 의 <code>clearColor = {0, 0, 0, 0}</code></td></tr>
@@ -120,7 +120,7 @@ velocity = valid ? clamp((currClip.xy / currClip.w − prevClip.xy / prevClip.w)
 <p>감 잡기용 예: 카메라가 제자리에서 프레임마다 1° 돌면 화면 가운데 픽셀의 속도는 <code>tan(1°) / (tan(22.5°) × 16/9) × 0.5</code> ≈ 0.0119 UV, 가로 1280에서 약 15.2 픽셀, 1920에서 약 22.8 픽셀입니다. <span class="tag chk">계산값</span> 같은 UV 값이 해상도에 따라 다른 픽셀 수가 되므로, 픽셀 길이로 자르는 쪽(모션 블러의 최대 길이)은 출력 높이에 맞춰 상한을 따로 조정합니다.</p>
 
 <h3>2-3. 지터는 속도에 넣지 않는다</h3>
-<p>TAA가 켜지면 <code>Renderer::UploadPerFrameConstants</code>가 Halton(2, 3) 8 위상 지터를 b0의 <code>proj</code>·<code>viewProj</code>·<code>invViewProj</code>에만 곱합니다. 속도는 별도의 <code>unjitteredViewProj</code>·<code>prevUnjitteredViewProj</code>로 만듭니다. 지터를 속도에 넣으면 정지 화면에서도 속도가 프레임마다 흔들려, 모션 블러가 떨리고 TAA가 지터를 되돌려 수렴하지 않습니다(<a href="../plan/velocity-motionblur-taa-plan.html#c-jitter">계획 2.5</a>). 지터 자체는 <a href="../study/taa-study.html">TAA 학습</a>에서 다룹니다.</p>
+<p>TAA가 켜지면 <code>Renderer::UploadPerFrameConstants</code>가 Halton(2, 3) 8 위상 지터를 b0의 <code>proj</code>·<code>viewProj</code>·<code>invViewProj</code>에만 곱합니다. 속도는 별도의 <code>unjitteredViewProj</code>·<code>prevUnjitteredViewProj</code>로 만듭니다. 지터를 속도에 넣으면 정지 화면에서도 속도가 프레임마다 흔들려, 모션 블러가 떨리고 TAA가 지터를 되돌려 수렴하지 않습니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#c-jitter">계획 2.5</a>). 지터 자체는 <a href="../study/taa-study.html">TAA 학습</a>에서 다룹니다.</p>
 
 <h3>2-4. w 가드와 ±2 UV 자르기</h3>
 <p>점이 지난 프레임에 카메라 평면 뒤(<code>w ≤ 0</code>)에 있었으면 <code>xy / w</code>가 뒤집히거나 무한대가 됩니다. 한 프레임에 크게 뒤로 물러난 경우, 뒤에서 들어온 물체, 카메라 컷이 여기에 해당합니다. <code>VelocityUV</code>는 두 클립 좌표의 <code>w</code>가 모두 <code>1e-4</code>보다 커야 값을 내고, 아니면 0을 씁니다.</p><p>결과도 ±2 UV(화면 두 장 너비)로 자릅니다. FP16의 무한대·NaN이 후처리로 번지지 않게 하려는 것이라고 <code>Velocity.hlsli</code> 주석에 적혀 있습니다. 모션 블러의 <code>BlurVector</code>도 길이가 <code>1e6</code>을 넘거나 NaN이면 0으로 한 번 더 막습니다.</p>
@@ -180,10 +180,10 @@ velocity = valid ? clamp((currClip.xy / currClip.w − prevClip.xy / prevClip.w)
 
 <h3>3-1. 디퍼드와 포워드에서 속도 RT의 자리</h3>
 <ul>
-<li><b>디퍼드</b>: G-buffer 패스가 RT 6장을 씁니다. RT0 hdr, RT1~4 GB0~GB3, RT5 속도(<code>RendererDeferred.cpp</code> 의 <code>rtvFormats[5] = kVelocityFormat</code>). G-buffer에는 남는 채널이 없어서 6장째를 붙였습니다(<a href="../plan/velocity-motionblur-taa-plan.html#d-table">계획 3.2</a>).<br>그 뒤 포워드 나머지 패스(G-buffer에 못 담는 재질, 하늘, 반투명)는 hdr와 속도 RT 두 장을 <code>LoadOp::Load</code>로 묶어 이어 그립니다. 그 패스 안에서 반투명은 속도 쓰기 마스크가 0이라 속도를 쓰지 않습니다(4-3).<br>G-buffer 구조는 <a href="../study/deferred-gbuffer-study.html">디퍼드 G-buffer 학습</a>을 봅니다.</li>
+<li><b>디퍼드</b>: G-buffer 패스가 RT 6장을 씁니다. RT0 hdr, RT1~4 GB0~GB3, RT5 속도(<code>RendererDeferred.cpp</code> 의 <code>rtvFormats[5] = kVelocityFormat</code>). G-buffer에는 남는 채널이 없어서 6장째를 붙였습니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-table">계획 3.2</a>).<br>그 뒤 포워드 나머지 패스(G-buffer에 못 담는 재질, 하늘, 반투명)는 hdr와 속도 RT 두 장을 <code>LoadOp::Load</code>로 묶어 이어 그립니다. 그 패스 안에서 반투명은 속도 쓰기 마스크가 0이라 속도를 쓰지 않습니다(4-3).<br>G-buffer 구조는 <a href="../study/deferred-gbuffer-study.html">디퍼드 G-buffer 학습</a>을 봅니다.</li>
 <li><b>포워드</b>: 메인 패스가 RT 2장 {hdr, 속도}를 씁니다. 메인 PSO와 스카이박스 PSO가 <code>rtvFormats[1] = kVelocityFormat</code>, <code>rtvCount = 2</code>입니다.</li>
 </ul>
-<p>속도를 위한 별도 패스는 없습니다. <a href="../plan/velocity-motionblur-taa-plan.html#d-table">계획 결정 표</a>는 별도 속도 패스를 "드로우가 두 배"라는 이유로 뺐습니다. 대신 정점 출력이 두 칸(<code>TEXCOORD2</code>·<code>TEXCOORD3</code>) 늘었습니다.</p>
+<p>속도를 위한 별도 패스는 없습니다. <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-table">계획 결정 표</a>는 별도 속도 패스를 "드로우가 두 배"라는 이유로 뺐습니다. 대신 정점 출력이 두 칸(<code>TEXCOORD2</code>·<code>TEXCOORD3</code>) 늘었습니다.</p>
 </section>
 
 <section id="sources">
@@ -202,7 +202,7 @@ velocity = valid ? clamp((currClip.xy / currClip.w − prevClip.xy / prevClip.w)
 <p>바다는 정점 위치를 셰이더에서 시간으로 움직이므로 <code>prevWorld</code>만으로는 속도가 0입니다. <code>Renderer::UploadOceanConstants</code>가 파도마다 이번 위상과 지난 위상을 double로 <code>fmod(ω·t + φ₀, 2π)</code> 해서 올리고, <code>OceanVertexShader</code>가 지난 위상으로 Gerstner 변위를 한 번 더 계산합니다. 지난 시간은 <code>time − dt</code>로 짐작하지 않고 지난 프레임에 실제로 쓴 값을 기억합니다. 일시정지에서는 <code>totalTime</code>이 멈추므로 속도가 저절로 0이 됩니다. 파도 식은 <a href="../study/ocean-gerstner-study.html">Gerstner 바다 학습</a>을 봅니다.</p>
 <h3>4-3. 속도를 쓰지 않는 것</h3>
 <ul>
-<li><b>반투명</b>: <code>Renderer::GetPipelineFor</code>가 블렌딩 PSO에서 <code>independentBlend = true</code>, <code>rt[1].writeMask = 0</code>으로 둡니다. 픽셀 셰이더는 속도를 내지만 버려지고, 뒤 불투명 표면의 속도가 남습니다. 계획은 반투명을 RT 1장짜리 Effects 패스로 옮기려 했지만, RHI에 RT별 쓰기 마스크가 이미 있어 그리는 순서를 바꾸지 않는 쪽을 택했습니다(<a href="../plan/velocity-motionblur-taa-plan.html">계획</a> 맨 위 "구현하면서 바뀐 점").</li>
+<li><b>반투명</b>: <code>Renderer::GetPipelineFor</code>가 블렌딩 PSO에서 <code>independentBlend = true</code>, <code>rt[1].writeMask = 0</code>으로 둡니다. 픽셀 셰이더는 속도를 내지만 버려지고, 뒤 불투명 표면의 속도가 남습니다. 계획은 반투명을 RT 1장짜리 Effects 패스로 옮기려 했지만, RHI에 RT별 쓰기 마스크가 이미 있어 그리는 순서를 바꾸지 않는 쪽을 택했습니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html">계획</a> 맨 위 "구현하면서 바뀐 점").</li>
 <li><b>파티클·빗줄기·튐·디버그 선</b>: hdr 한 장만 묶는 Effects 패스(<code>Renderer::RenderScenePass</code>, <code>colorCount = 1</code>)에서 <code>DrawParticles</code> → <code>DrawRain</code> → <code>DrawDebugLines</code> 순으로 그리므로 속도 RT에 닿지 않고 뒤 표면 값이 남습니다. PSO도 <code>rtvCount = 1</code>이며, <code>Pass_Rain</code>·<code>Pass_RainSplash</code>는 <code>BuildPassDescs</code>에서 파티클 PSO 설정을 그대로 복사합니다.</li>
 <li><b>게임 UI</b>: 톤 패스 뒤 출력 텍스처에 그리므로(<code>Renderer::RenderCanvasPass</code>) 속도 버퍼와 TAA·모션 블러를 거치지 않습니다. World Space 캔버스도 같습니다.</li>
 <li><b>그림자 패스</b>: 속도를 쓰지 않으므로 <code>prevWorld</code>를 <code>world</code>로 채우고 b13도 올리지 않습니다.</li>
@@ -222,7 +222,7 @@ velocity = valid ? clamp((currClip.xy / currClip.w − prevClip.xy / prevClip.w)
 <li>예전(2026-12-02 전)에는 <code>std::unordered_map</code> 두 벌을 맞바꾸며 이번 벌을 <code>clear()</code> 하고 오브젝트마다 찾기 + 삽입을 했습니다. 결과는 같고(같은 프로세스에서 두 방식을 나란히 돌려 약 380만 건 비트 대조, 불일치 0), 오브젝트가 약 1.1만 개인 씬에서 할당·해제가 없어져 빨라졌습니다(<a href="../report/builddrawlist-cpu-before-after.html">보고서</a>).</li>
 <li><code>BuildDrawList</code>는 프레임에 한 번, 뷰별 컬링보다 먼저 메시가 있는 모든 오브젝트를 돕니다. 그래서 화면 밖에 있던 오브젝트가 들어와도 지난 World가 있습니다. 메인 뷰와 미리보기 뷰가 같은 기록을 씁니다.</li>
 </ul>
-<p>계획은 지난 World를 <code>GameObject</code>에 저장하는 안도 검토했지만, 씬 데이터에 렌더 상태가 섞인다는 이유로 렌더러 쪽 맵을 골랐습니다(<a href="../plan/velocity-motionblur-taa-plan.html#d-table">계획 3.2</a>).</p>
+<p>계획은 지난 World를 <code>GameObject</code>에 저장하는 안도 검토했지만, 씬 데이터에 렌더 상태가 섞인다는 이유로 렌더러 쪽 맵을 골랐습니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-table">계획 3.2</a>).</p>
 
 <h3>5-2. 뷰: <code>TemporalState</code></h3>
 <p>메인 뷰와 미리보기 뷰는 서로 다른 카메라로 같은 b0를 올리므로, 지난 카메라 행렬은 <code>ViewTarget::temporal</code>에 뷰마다 둡니다.</p>
@@ -278,7 +278,7 @@ velocity = valid ? clamp((currClip.xy / currClip.w − prevClip.xy / prevClip.w)
 <tr><td>미리보기를 그리지 않은 프레임</td><td><code>Render</code>가 <code>m_previewView.temporal.lastCamera = nullptr</code></td><td>다음에 그릴 때 미리보기 뷰만</td></tr>
 </table>
 <p>미리보기는 에디터가 늘 같은 <code>Camera</code> 사본(<code>m_previewCamera</code>)을 넘기므로 포인터 비교로는 대상이 바뀐 것을 알 수 없습니다. 그래서 대상 오브젝트의 id를 함께 받습니다(<a href="../overview/rendering-analysis.html#c20-28">20.28</a> 함정 3).</p>
-<p>리셋하지 않는 경우도 있습니다. <code>blendTime</code>이 0보다 큰 카메라 전환은 보간되므로 연속된 움직임으로 봅니다.</p><p>스크립트가 오브젝트나 카메라를 순간 이동시키는 경우는 엔진이 알 수 없습니다. 계획 문서는 이때 게임 코드가 직접 <code>Renderer::ResetTemporalHistory</code>를 부르라고 적었습니다. 부르지 않으면 모션 블러는 최대 길이 상한, TAA는 이웃 클리핑이 받아 냅니다(<a href="../plan/velocity-motionblur-taa-plan.html#d-reset">계획 3.6</a>).</p>
+<p>리셋하지 않는 경우도 있습니다. <code>blendTime</code>이 0보다 큰 카메라 전환은 보간되므로 연속된 움직임으로 봅니다.</p><p>스크립트가 오브젝트나 카메라를 순간 이동시키는 경우는 엔진이 알 수 없습니다. 계획 문서는 이때 게임 코드가 직접 <code>Renderer::ResetTemporalHistory</code>를 부르라고 적었습니다. 부르지 않으면 모션 블러는 최대 길이 상한, TAA는 이웃 클리핑이 받아 냅니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-reset">계획 3.6</a>).</p>
 <p>카메라 컷에서도 <code>ResetTemporalHistory</code>가 오브젝트 기록까지 버리므로, 컷 프레임에는 움직이는 물체의 속도도 0이 됩니다. 카메라 컷에는 뷰만 버리는 경로가 없어서, 컷 직후 한 프레임은 물체 블러도 빠집니다.</p>
 </section>
 
@@ -355,7 +355,7 @@ tolerance = 1e-3 × |cameraVelocity 픽셀| + 0.01              (FP16 반올림 
 <p><code>--debug-view=17</code>에 <code>--cam-orbit=1</code>, 또는 <code>--cam-move=0.05,0,0</code>을 줍니다. 정적 씬이면 하늘(어두운 파랑)을 뺀 화면 전체가 검정이어야 합니다. 구현 때 카메라 회전·이동·직교·포워드/디퍼드에서 검정이었습니다(<a href="../overview/rendering-analysis.html#c20-28">20.28</a> 검증).</p><p>같은 조건에서 <code>--debug-view=16</code>으로 바꾸면, 회전은 화면이 한 방향으로 고르게 칠해지고(빨강 또는 청록 쪽) 이동은 가까운 표면일수록 밝습니다(시차) <span class="tag chk">예상</span>.</p>
 
 <h3>E3. 돌아가는 헬멧만 밝다 <span class="tag chk">예상</span></h3>
-<p><code>MotionBlur.json</code>(DamagedHelmet 복사본)에서 <code>--debug-view=17 --spin=node_damagedHelmet_-6514,2</code>를 줍니다. 카메라가 정지해 있으므로 깊이 재투영 속도는 0이고, 헬멧만 속도 버퍼와 달라 밝게 나옵니다. 계획의 합격선도 "돌아가는 오브젝트만 밝고 배경은 검정"입니다(<a href="../plan/velocity-motionblur-taa-plan.html#s1-verify">1단계 검증</a>).</p><p>뷰 16으로 보면 y축으로 도는 헬멧의 보이는 앞면은 한 방향(빨강 또는 청록 쪽)으로 칠해지고, 가운데가 가장 밝고 좌우 실루엣으로 갈수록 어두워질 것입니다 <span class="tag chk">예상</span>. 실루엣 쪽 표면은 카메라를 향해 오거나 멀어지는 방향으로 움직여 화면 속도가 작기 때문입니다.</p>
+<p><code>MotionBlur.json</code>(DamagedHelmet 복사본)에서 <code>--debug-view=17 --spin=node_damagedHelmet_-6514,2</code>를 줍니다. 카메라가 정지해 있으므로 깊이 재투영 속도는 0이고, 헬멧만 속도 버퍼와 달라 밝게 나옵니다. 계획의 합격선도 "돌아가는 오브젝트만 밝고 배경은 검정"입니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s1-verify">1단계 검증</a>).</p><p>뷰 16으로 보면 y축으로 도는 헬멧의 보이는 앞면은 한 방향(빨강 또는 청록 쪽)으로 칠해지고, 가운데가 가장 밝고 좌우 실루엣으로 갈수록 어두워질 것입니다 <span class="tag chk">예상</span>. 실루엣 쪽 표면은 카메라를 향해 오거나 멀어지는 방향으로 움직여 화면 속도가 작기 때문입니다.</p>
 
 <h3>E4. 카메라를 따라가는 물체 <span class="tag chk">예상</span></h3>
 <p><code>--debug-view=16 --cam-move=0.05,0,0 --move=&lt;이름&gt;,0.05,0,0</code>(부모가 없는 오브젝트). 배경은 시차만큼 색이 나오고, 따라가는 물체는 화면 위치가 그대로라 검정입니다. 깊이 재투영만 쓰는 엔진이라면 이 물체도 배경처럼 번졌을 것입니다(1-2). 뷰 17에서는 깊이 재투영이 이 물체도 정지해 있다고 보므로 물체가 밝게 나올 것입니다.</p>
@@ -364,10 +364,10 @@ tolerance = 1e-3 × |cameraVelocity 픽셀| + 0.01              (FP16 반올림 
 <p><code>CameraSwitch.json</code>(Sponza, 카메라 두 대)에서 미리보기 대상을 A에서 B로 바꾸거나(<code>--select=&lt;카메라&gt;</code> + <code>--event-frame</code>), 편집을 한 번 한 뒤 되돌립니다(<code>--undo=1</code>, 되돌릴 이력이 없으면 아무 일도 하지 않음). 이 사건은 <code>--event-frame</code>으로 종료 직전 프레임에 겁니다. 구현 때 세 경우(미리보기 전환·되돌리기·재생 중 카메라 컷)에서 사건 직후 프레임이 처음부터 새로 그린 화면과 0 px 차이였습니다(<a href="../overview/rendering-analysis.html#c20-28">20.28</a>).</p><p><code>ResetTemporalHistory</code> 호출을 잠깐 빼고 같은 명령을 돌리면, 되돌리기 직후 프레임의 뷰 16에서 옮겨진 물체만 밝게 나올 것입니다 <span class="tag chk">예상</span>. 확인한 뒤 되돌립니다.</p>
 
 <h3>E6. 바다의 지난 위상 <span class="tag ok">확인함 (2026-11-23)</span></h3>
-<p><code>Ocean.json</code>이나 <code>OceanHorizon.json</code>에서 <code>--ocean-time=10 --debug-view=17 --cam-orbit=1</code>을 줍니다. 시간을 고정하면 지난 위상 = 이번 위상이라 바다도 정적 표면이고, 기록상 뷰 17의 바다 영역이 두 씬·두 백엔드에서 0 픽셀이었습니다(<a href="../plan/ocean-gerstner-record.html">Gerstner 바다 구현 기록</a>, <a href="../overview/rendering-analysis.html#c20-29">20.29</a>).</p><p>시간 고정을 빼면 파도가 움직이는 만큼 바다가 밝아집니다 <span class="tag chk">예상</span>.</p>
+<p><code>Ocean.json</code>이나 <code>OceanHorizon.json</code>에서 <code>--ocean-time=10 --debug-view=17 --cam-orbit=1</code>을 줍니다. 시간을 고정하면 지난 위상 = 이번 위상이라 바다도 정적 표면이고, 기록상 뷰 17의 바다 영역이 두 씬·두 백엔드에서 0 픽셀이었습니다(<a href="../features/ocean-gerstner/ocean-gerstner-record.html">Gerstner 바다 구현 기록</a>, <a href="../overview/rendering-analysis.html#c20-29">20.29</a>).</p><p>시간 고정을 빼면 파도가 움직이는 만큼 바다가 밝아집니다 <span class="tag chk">예상</span>.</p>
 
 <h3>E7. 스킨 메시 <span class="tag chk">예상</span></h3>
-<p><code>TaaSkin.json</code>(MasterChiefWalk, 카메라를 용에 맞춤)을 <code>--play=1 --debug-view=16</code>으로 엽니다. 팔레트가 바뀌는 팔다리에 색이 나오고, 프레임마다 끊기지 않고 이어집니다. 재생은 실제 시간으로 움직이므로 픽셀 비교 대신 눈으로 봅니다(<a href="../plan/velocity-motionblur-taa-plan.html#s1-verify">계획 1단계 검증</a>의 스킨 항목과 같은 방법).</p>
+<p><code>TaaSkin.json</code>(MasterChiefWalk, 카메라를 용에 맞춤)을 <code>--play=1 --debug-view=16</code>으로 엽니다. 팔레트가 바뀌는 팔다리에 색이 나오고, 프레임마다 끊기지 않고 이어집니다. 재생은 실제 시간으로 움직이므로 픽셀 비교 대신 눈으로 봅니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s1-verify">계획 1단계 검증</a>의 스킨 항목과 같은 방법).</p>
 </section>
 
 <section id="pitfalls">
@@ -377,7 +377,7 @@ tolerance = 1e-3 × |cameraVelocity 픽셀| + 0.01              (FP16 반올림 
 <tr><td>정지 화면인데 속도가 떨림</td><td>속도에 TAA 지터가 섞임</td><td>속도는 <code>unjitteredViewProj</code>만 씀(2-3). 새 셰이더가 <code>viewProj</code>로 <code>currClip</code>을 만들면 생기는 문제</td></tr>
 <tr><td>씬 교체·되돌리기 직후 한 프레임 크게 번짐</td><td>지난 값이 다른 화면 것</td><td>5-3 표의 리셋. 스크립트의 순간 이동은 직접 <code>ResetTemporalHistory</code>를 불러야 함</td></tr>
 <tr><td>카메라 컷 프레임에 움직이는 물체도 블러가 없음</td><td>리셋이 오브젝트 기록까지 비움</td><td><code>Engine::Render</code>가 컷에서 <code>ResetTemporalHistory</code>를 부름. 그 한 프레임만(5-3)</td></tr>
-<tr><td>반투명 물체·파티클·빗줄기가 번지지 않고, TAA에서 약간 끌림</td><td>속도를 쓰지 않아 뒤 표면 속도를 씀</td><td>반투명 <code>writeMask = 0</code>, 파티클·비 PSO RT 1장(4-3). 계획에 위험으로 적힌 동작(<a href="../plan/velocity-motionblur-taa-plan.html#s3-risk">3단계 위험</a>)</td></tr>
+<tr><td>반투명 물체·파티클·빗줄기가 번지지 않고, TAA에서 약간 끌림</td><td>속도를 쓰지 않아 뒤 표면 속도를 씀</td><td>반투명 <code>writeMask = 0</code>, 파티클·비 PSO RT 1장(4-3). 계획에 위험으로 적힌 동작(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s3-risk">3단계 위험</a>)</td></tr>
 <tr><td>셰이더에서 정점을 움직이는 새 효과가 번지지 않음</td><td><code>prevClip</code>을 만드는 VS가 세 개뿐</td><td>Basic·BasicSkin·Ocean만 지난 위치를 계산함. 모프 타깃·풀 흔들림 같은 정점 애니메이션을 넣으면 그 VS도 지난 시간으로 한 번 더 계산해야 함. 바다(4-2)가 그 예</td></tr>
 <tr><td>고정 스텝으로 움직이는 물체가 고fps에서 가끔만 길게 번짐</td><td><code>Rigidbody</code>는 고정 스텝에만 움직이고 렌더 보간이 없음</td><td>속도는 실제로 그린 두 프레임의 차이라 그대로 반영됨. 남은 과제(<a href="../overview/rendering-analysis.html#c22-4">22.4</a>)</td></tr>
 <tr><td>스킨 모델을 바꾼 첫 프레임에 팔다리 속도 0</td><td>조인트 수가 달라 지난 팔레트를 못 씀</td><td><code>UploadObjectConstants</code>가 이번 팔레트를 b13에 올림. World 속도는 남음</td></tr>
@@ -386,7 +386,7 @@ tolerance = 1e-3 × |cameraVelocity 픽셀| + 0.01              (FP16 반올림 
 <tr><td>창 크기를 바꾼 첫 프레임에 카메라 움직임 블러가 없음(움직이는 물체 블러는 남음)</td><td>뷰 타깃을 새로 만들면 <code>TemporalState</code>가 초기화됨</td><td>오브젝트 기록은 남지만 카메라 쪽 지난 행렬이 없어 이번 값으로 대신함</td></tr>
 <tr><td>게임 UI가 TAA·블러를 받지 않음</td><td>톤 패스 뒤에 그림</td><td>의도된 구조(4-3). <a href="../study/ui-canvas-study.html">게임 UI 학습</a></td></tr>
 </table>
-<div class="box warn"><b>기록과 다른 곳.</b><ul><li><a href="../plan/velocity-motionblur-taa-plan.html#d-reset">계획 3.6</a>은 미리보기 리셋 조건을 "<code>SetPreviewCamera</code>의 포인터가 달라짐"으로 적었지만, 지금 코드는 오브젝트 id(<code>sourceId</code>)를 봅니다(5-3).</li><li><code>VelocityDebugPixelShader.hlsl</code> 머리 주석은 2026-11-26(1fc0e12)에 고쳐져 이제 코드와 같은 허용치 "1e-3 × |카메라 속도| + 0.01 픽셀"을 적고, 7e-4는 그 안의 FP16 몫이라고 설명합니다.</li><li>계획 맨 위 "구현하면서 바뀐 점"의 "뷰 17 표시" 항목은 여전히 "1°/프레임 회전(약 6 픽셀)"이라고 적었는데, 2-2의 식(세로 fov 45°, 16:9)으로는 가로 약 506 픽셀 뷰에서만 6 픽셀이고 1280에서는 약 15.2, 1920에서는 약 22.8 픽셀입니다 <span class="tag chk">계산값</span>. 셰이더 주석은 식 (폭 / 2) / tan(가로 FOV / 2) × π / 180 과 "폭 1280, 가로 FOV 90° 면 약 11 픽셀" 예를 듭니다. 엔진 기본값(세로 45°, 16:9)의 가로 FOV는 약 72.7°라 같은 식으로 1280에서 약 15.2 픽셀입니다 <span class="tag chk">계산값</span>.</li></ul></div>
+<div class="box warn"><b>기록과 다른 곳.</b><ul><li><a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-reset">계획 3.6</a>은 미리보기 리셋 조건을 "<code>SetPreviewCamera</code>의 포인터가 달라짐"으로 적었지만, 지금 코드는 오브젝트 id(<code>sourceId</code>)를 봅니다(5-3).</li><li><code>VelocityDebugPixelShader.hlsl</code> 머리 주석은 2026-11-26(1fc0e12)에 고쳐져 이제 코드와 같은 허용치 "1e-3 × |카메라 속도| + 0.01 픽셀"을 적고, 7e-4는 그 안의 FP16 몫이라고 설명합니다.</li><li>계획 맨 위 "구현하면서 바뀐 점"의 "뷰 17 표시" 항목은 여전히 "1°/프레임 회전(약 6 픽셀)"이라고 적었는데, 2-2의 식(세로 fov 45°, 16:9)으로는 가로 약 506 픽셀 뷰에서만 6 픽셀이고 1280에서는 약 15.2, 1920에서는 약 22.8 픽셀입니다 <span class="tag chk">계산값</span>. 셰이더 주석은 식 (폭 / 2) / tan(가로 FOV / 2) × π / 180 과 "폭 1280, 가로 FOV 90° 면 약 11 픽셀" 예를 듭니다. 엔진 기본값(세로 45°, 16:9)의 가로 FOV는 약 72.7°라 같은 식으로 1280에서 약 15.2 픽셀입니다 <span class="tag chk">계산값</span>.</li></ul></div>
 </section>
 
 <section id="study">
@@ -407,7 +407,7 @@ tolerance = 1e-3 × |cameraVelocity 픽셀| + 0.01              (FP16 반올림 
 <li>McGuire, Hennessy, Bukowski, Osman, "A Reconstruction Filter for Plausible Motion Blur" (I3D 2012) — 속도 버퍼를 읽는 모션 블러. 우리 모션 블러의 가중치 출처</li>
 <li>Karis, "High Quality Temporal Supersampling" (SIGGRAPH 2014 Advances in Real-Time Rendering) — 속도 팽창(가장 가까운 깊이)과 히스토리 재투영</li>
 <li>Real-Time Rendering 4판, 12.5절 Motion Blur — 속도 버퍼와 재구성의 개관</li>
-<li>우리 문서: <a href="../plan/velocity-motionblur-taa-plan.html">속도 버퍼·모션 블러·TAA 구현 계획</a>(<a href="../plan/velocity-motionblur-taa-plan.html#c-velocity">2.1 개념</a>, <a href="../plan/velocity-motionblur-taa-plan.html#d-table">3.2 결정 표</a>, <a href="../plan/velocity-motionblur-taa-plan.html#d-reset">3.6 리셋</a>, <a href="../plan/velocity-motionblur-taa-plan.html#s1-verify">1단계 검증</a>), <a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28</a>, <a href="../overview/rendering-analysis.html#app-d">부록 D 실행 인자</a></li>
+<li>우리 문서: <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html">속도 버퍼·모션 블러·TAA 구현 계획</a>(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#c-velocity">2.1 개념</a>, <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-table">3.2 결정 표</a>, <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-reset">3.6 리셋</a>, <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s1-verify">1단계 검증</a>), <a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28</a>, <a href="../overview/rendering-analysis.html#app-d">부록 D 실행 인자</a></li>
 <li>같은 묶음: <a href="../study/motion-blur-study.html">모션 블러 학습</a>, <a href="../study/taa-study.html">TAA 학습</a></li><li>관련: <a href="../study/skinning-study.html">스키닝 학습</a>, <a href="../study/ocean-gerstner-study.html">Gerstner 바다 학습</a>, <a href="../study/post-process-study.html">후처리 학습</a></li>
 </ul>
 </section>

@@ -11,7 +11,7 @@
 #include <string>
 
 // 디퍼드 셰이딩 (2단계, Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계와 읽는 순서:
-// docs/plan/deferred-clustered-ssao-record.html.
+// docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html.
 //
 // 디퍼드 프레임의 씬 패스 (RenderDeferredScene):
 //   1. GBuffer        view.hdr (발광) + GB0~GB3 + 속도 + 깊이에 deferred 항목을 그림. 조명은 계산하지 않음
@@ -30,7 +30,7 @@ namespace
 {
 	// G-buffer 포맷 (Shaders/GBuffer.hlsli 의 배치 표와 같아야 함). 이 배열의 [0]~[3] 은 MRT [1]~[4] (GB0~GB3), [4] 는 MRT [6]
 	// (GB4) — MRT [0] 은 view.hdr (발광), [5] 는 view.velocity (kVelocityFormat). GB4 를 속도 뒤에 둔 것은 기존 MRT 번호
-	// (SV_Target0~5) 를 그대로 두려고 (캐릭터 재질, docs/plan/character-materials-plan.html).
+	// (SV_Target0~5) 를 그대로 두려고 (캐릭터 재질, docs/features/character-materials/character-materials-plan.html).
 	constexpr uint32_t kGBufferCount = 5;
 	constexpr Format kGBufferFormats[kGBufferCount] = {
 		Format::R8G8B8A8_UNORM_SRGB,   // GB0 albedo + AO
@@ -50,7 +50,7 @@ bool Renderer::CanUseDeferred(const Material& material) const
 	//   투과   — 확산을 줄이고 알파를 바꾸는 값을 저장할 칸이 없음. 지금은 IsBlended 가 투과 재질을 이미 블렌딩으로 분류하므로
 	//            아래 검사는 방어용 (IsBlended 규칙이 바뀌어도 G-buffer 로 오지 않게)
 	//   코팅 노멀 맵 — 세 번째 노멀을 저장할 칸이 없음 (코팅 노멀 = 기하 노멀로 가정하고 GB1 에 노멀 둘만 둠)
-	//   머리카락 — 설정 hairDeferred 를 끄면 포워드의 머리카락 PS 로 (docs/plan/character-materials-plan.html 4.8). 켜면 G-buffer 에
+	//   머리카락 — 설정 hairDeferred 를 끄면 포워드의 머리카락 PS 로 (docs/features/character-materials/character-materials-plan.html 4.8). 켜면 G-buffer 에
 	//            가닥 방향·기울임·투과를 담고 라이팅 머리카락 변형이 셰이딩 (stage5-plan 3.7)
 	if (IsBlended(material) || material.unlit) return false;
 	if (material.shadingModel == ShadingModel::Hair && !m_settings.hairDeferred) return false;
@@ -190,7 +190,7 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 	}
 
 	// ---- 4. 디퍼드 라이팅: 풀스크린 삼각형, 깊이 없음, view.hdr 에 가산 ----
-	// 피부 SSS (docs/plan/character-materials-plan.html 4.5): 그리기 목록에 디퍼드 피부가 있으면 SSS 변형 — 피부 픽셀의 확산 조도를
+	// 피부 SSS (docs/features/character-materials/character-materials-plan.html 4.5): 그리기 목록에 디퍼드 피부가 있으면 SSS 변형 — 피부 픽셀의 확산 조도를
 	// sssDiffuse 에 따로 씀 (하늘 픽셀은 라이팅이 버리므로 0 으로 지우고 시작). 없으면 원래 PSO 그대로.
 	const bool sss = UseSss(view);
 	{

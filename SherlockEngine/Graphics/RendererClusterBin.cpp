@@ -13,7 +13,7 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// GPU 클러스터 비닝 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계·검증·읽는 순서: docs/plan/gpu-cluster-binning-record.html.
+// GPU 클러스터 비닝 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계·검증·읽는 순서: docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html.
 // CPU 비닝(RendererClusters.cpp 의 BuildClusters)과 같은 결과 — t30 (상자마다 시작, 개수), t31 (조명 번호, 상자 안 오름차순) —
 // 를 컴퓨트 셰이더 다섯 개로 만듦 (Shaders/ClusterBin.hlsli).
 //

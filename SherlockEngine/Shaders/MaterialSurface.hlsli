@@ -14,11 +14,11 @@
 #include "Shading.hlsli"
 #include "Dissolve.hlsli"
 
-// 패럴랙스 (offset limiting, Welsh 2004 — docs/plan/character-materials-plan.html 3.7). 높이 맵을 원래 UV 로 읽고, 탄젠트 공간 시선 방향의
+// 패럴랙스 (offset limiting, Welsh 2004 — docs/features/character-materials/character-materials-plan.html 3.7). 높이 맵을 원래 UV 로 읽고, 탄젠트 공간 시선 방향의
 // xy 를 (높이 − 기준면) × 배율만큼 곱해 UV 에 더함. V_ts.z 로 나누지 않아 스치는 각도에서도 오프셋이 배율을 넘지 않음.
 // 탄젠트 프레임은 EvaluateMaterialSurface 와 같은 식 (B 가 +v 방향 — 노멀 맵과 같은 규칙). parallaxScale 이 0 이면 UV 를 그대로 돌려줌
 // (상수 분기라 이전과 비트 단위로 같음). 높이 표본은 분기 밖에서 항상 읽음 (그래디언트는 균일한 흐름에서만 안전).
-// 시차 차폐 매핑 (POM, Tatarchuk 2006 — docs/plan/character-materials-stage5-plan.html 3.4). 시선 광선을 높이 1 에서 0 까지 같은 간격으로
+// 시차 차폐 매핑 (POM, Tatarchuk 2006 — docs/features/character-materials/character-materials-stage5-plan.html 3.4). 시선 광선을 높이 1 에서 0 까지 같은 간격으로
 // 내려가며 처음 높이 맵 아래로 들어간 단계를 찾고, 앞 단계와 사이를 직선으로 보정함. 기하 표면은 높이 parallaxRefPlane 에 있다고 봄 —
 // 높이 h 의 광선 점은 uv0 + (V.xy / V.z) × parallaxScale × (h − 기준면). 오프셋 한 번 (아래 MaterialParallaxUV) 과 같은 기준면·부호.
 // 표본은 SampleGrad (원래 UV 의 기울기): 반복문 안 Sample 은 기울기가 정의되지 않고, 밀린 UV 의 기울기는 홈 경계에서 튐.
@@ -81,7 +81,7 @@ float2 MaterialParallaxUV(VSOutput input, bool isFrontFace)
 }
 
 // 캐릭터 재질 G-buffer 칸 (GB4, GBuffer.hlsli): r = 셰이딩 모델 ÷ 255, g = 피부 SSS 세기 (피부가 아니면 0),
-// b = 피부 투과 세기 ÷ 4 (마스크 R × skinTransmission, docs/plan/character-materials-stage5-plan.html 3.2). 포워드 디버그 뷰 19 도 같은 값을 씀.
+// b = 피부 투과 세기 ÷ 4 (마스크 R × skinTransmission, docs/features/character-materials/character-materials-stage5-plan.html 3.2). 포워드 디버그 뷰 19 도 같은 값을 씀.
 float4 MaterialCharacterData(float2 uv)
 {
     const bool skin = shadingModel == SHADING_MODEL_SKIN;

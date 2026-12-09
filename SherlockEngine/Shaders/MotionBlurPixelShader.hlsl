@@ -1,6 +1,6 @@
 #include "Temporal.hlsli"
 
-// 모션 블러 (2단계, docs/plan/velocity-motionblur-taa-plan.html). 입력 = 시간 셋 (t13 hdr, t23 깊이, t7 속도), 출력 = 스크래치.
+// 모션 블러 (2단계, docs/features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html). 입력 = 시간 셋 (t13 hdr, t23 깊이, t7 속도), 출력 = 스크래치.
 // 이 픽셀의 속도 벡터를 따라 양쪽으로 반씩 샘플 blur.z 개를 늘어놓고 (픽셀마다 지터), McGuire 2012 ("A Reconstruction Filter
 // for Plausible Motion Blur") 의 샘플별 가중치로 섞음: 가운데는 1 / |v|, 샘플은 앞뒤(SoftFront) × 원뿔 (앞에 있는 쪽의 속도
 // 길이로) + 두 속도의 원기둥 곱 × 2. 이웃 타일의 최대 속도는 쓰지 않고 이 픽셀의 속도만 보므로 (계획 2-3) 0.5 픽셀보다

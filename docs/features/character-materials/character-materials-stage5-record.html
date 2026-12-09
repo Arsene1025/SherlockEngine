@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기록 · 캐릭터 재질 5단계 선택 과제 구현 기록 — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+.foot { color: var(--ink3); font-size: 13px; }
+figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); } figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#summary">1. 요약</a>
+  <a href="#diff">2. 계획과 달라진 점</a>
+  <b>구조</b>
+  <a href="#code">3. 코드 위치</a>
+  <a href="#impl">4. 과제별 구현</a>
+  <a class="sub" href="#i-lazy">4.1 SSS 타깃 지연 생성</a>
+  <a class="sub" href="#i-trans">4.2 피부 투과</a>
+  <a class="sub" href="#i-reload">4.3 모델에서 재질 다시 읽기</a>
+  <a class="sub" href="#i-pom">4.4 POM</a>
+  <a class="sub" href="#i-marschner">4.5 머리카락 Marschner</a>
+  <a class="sub" href="#i-rect">4.6 SSS 블러 사각형</a>
+  <a class="sub" href="#i-hairdef">4.7 머리카락 디퍼드</a>
+  <b>검증</b>
+  <a href="#verify">5. 검증</a>
+  <a class="sub" href="#v-reg">5.1 회귀 (기존 씬)</a>
+  <a class="sub" href="#v-gates">5.2 과제별 확인</a>
+  <a class="sub" href="#v-path">5.3 백엔드·캐시·Release·디버그 레이어</a>
+  <a class="sub" href="#v-none">5.4 확인하지 못한 것</a>
+  <a href="#perf">6. 비용</a>
+  <a href="#stuck">7. 구현 중에 막힌 것</a>
+  <b>마무리</b>
+  <a href="#limits">8. 한계와 남은 일</a>
+  <a href="#tools">9. 테스트 맵과 도구</a>
+  <a href="#files">10. 파일 목록</a>
+</nav>
+<main>
+<header class="top">
+  <h1>캐릭터 재질 5단계 선택 과제 구현 기록 — SSS 타깃 지연 생성 · 피부 투과 · 재질 다시 읽기 · POM · Marschner · 블러 사각형 · 머리카락 디퍼드</h1>
+  <p><a href="character-materials-stage5-plan.html">캐릭터 재질 5단계 선택 과제 계획</a>의 과제 3.1~3.7 을 구현하고 검증·측정한 기록입니다. 이 문서에서 쓰는 3.1~3.8 은 모두 계획 문서의 과제 번호입니다. 3.8 포워드 프레임의 SSS 는 하지 않았습니다. 1~4단계는 <a href="character-materials-record.html">캐릭터 재질 구현 기록</a>에 있습니다.</p>
+  <p>2026-12-08 작성. 기준: 커밋 <code>022ffbe</code> + 작업 트리(커밋 전). 측정 PC: i9-13900KF, RTX 3060. 실행 스크립트와 시간 원자료: <code>docs/report/data/2026-12-08-character-materials-stage5/</code>.</p>
+  <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준이며, 테스트 프로젝트 파일은 저장소 루트 기준(Projects/…)입니다. 픽셀 비교는 모두 에디터 씬 뷰의 안쪽 730×443 영역이고, 값은 8 비트 화면값의 채널 최대 차이입니다.</p>
+</header>
+
+<section id="summary">
+<h2>1. 요약</h2>
+<p>계획의 일곱 과제를 모두 넣었습니다. 새 기능은 모두 설정이나 재질 값으로 끌 수 있고, 끄면(또는 기본값이면) 기존 씬의 화면이 바뀌지 않습니다.</p>
+<table>
+<tr><th>과제</th><th>결과</th></tr>
+<tr><td>3.1 SSS 타깃 지연 생성</td><td>SSS 타깃 두 장을 G-buffer 와 함께 만들지 않고, 피부가 처음 그려지는 뷰에서 만듭니다. 피부가 없는 기존 씬 19장에서는 생성 로그가 한 번도 나오지 않았습니다</td></tr>
+<tr><td>3.2 피부 투과</td><td>그림자 맵 깊이로 두께를 재어 얇은 피부가 역광에 붉게 비칩니다. 두께 3 mm 판은 붉게 보이고, 10·30 mm 판은 투과가 거의 0 입니다. 얼굴 윤곽의 가는 밝은 선은 명암 경계 계수로 절반쯤 줄였고, 일부가 남았습니다(<a href="#i-followup">4.8</a>·<a href="#limits">8장</a>)</td></tr>
+<tr><td>3.3 재질 다시 읽기</td><td>인스펙터 버튼과 창, 자동화 플래그 <code>--reload-model-materials</code> 를 넣었습니다. 바꾸지 않은 glTF 는 거짓 차이 없이 생성기가 덮어쓴 20개 필드만, 두 필드를 바꾼 glTF 는 그 두 필드만 보였습니다</td></tr>
+<tr><td>3.4 POM</td><td>재질 값 <code>parallaxSteps</code>(0 = 기존 오프셋). 홈의 벽이 뒤쪽을 가리는 것을 확인했습니다</td></tr>
+<tr><td>3.5 Marschner</td><td>재질 값 <code>hairModel</code>을 씁니다. 식은 Karis 2016 강좌 슬라이드로 확인했습니다. 같은 기본색이면 Kajiya-Kay 보다 밝고 회색이며, 머리카락 밝기의 대부분이 다중 산란 항에서 나옵니다. 이 항의 배율을 재질 값 <code>hairScatter</code>(기본 1)로 두었습니다</td></tr>
+<tr><td>3.6 SSS 블러 사각형</td><td>블러 두 패스의 뷰포트를 피부의 화면 사각형으로 줄입니다. 피부가 작은 시점에서 "Sss" 구간이 0.017 → 0.006 ms 로 줄었으며, 줄어든 시간은 계획의 기준 0.05 ms 보다 작습니다</td></tr>
+<tr><td>3.7 머리카락 디퍼드</td><td>머리카락을 G-buffer 로 그려 SSAO 를 받습니다. 설정 <code>hairDeferred</code>(기본 켬)로 포워드와 오갑니다. SSAO·TAA 를 끄면 포워드와의 차이가 최대 28(4 를 넘는 픽셀 2 개)이고, D3D12 Face 시점 GPU 프레임은 1.095 → 0.958 ms 입니다</td></tr>
+<tr><td>추가된 것</td><td>셰이더 2개(64 → 66), 패스 2개(40 → 42)<br>b3 144 → 160 B, b6 2000 → 2320 B, 디버그 뷰 21·22<br>설정 <code>sssTransmission</code>·<code>sssRect</code>·<code>hairDeferred</code><br>재질 값 <code>skinTransmission</code>·<code>parallaxSteps</code>·<code>hairModel</code>·<code>hairScatter</code></td></tr>
+<tr><td>회귀·경로</td><td>기존 씬 19장(D3D11·D3D12) 잡음 수준, 캐시 대조 불일치 0 / 38, 캐릭터 맵 Release = Debug 최대 1(<a href="#verify">5장</a>).<br>D3D12 에서 다섯 패스(SSS 라이팅 변형과 SSS 블러 두 패스는 4단계부터, 머리카락 라이팅 변형 두 패스는 이번 3.7)가 그릴 때마다 내던 깊이 형식 오류를 고쳤고(<a href="#i-followup">4.8</a>), GPU 기반 검증(GBV)에는 머리카락 디퍼드에서 메시지 하나가 남았습니다(<a href="#v-path">5.3</a>)</td></tr>
+</table>
+</section>
+
+<section id="diff">
+<h2>2. 계획과 달라진 점</h2>
+<p>계획 문서 맨 위 "구현됨" 상자에도 같은 내용을 적었습니다.</p>
+<table>
+<tr><th>과제</th><th>계획</th><th>구현</th><th>이유</th></tr>
+<tr><td>3.2</td><td>T(d) = Σ wᵢ · exp(−d² / vᵢ)</td><td>Σ wᵢ · exp(−d² / (2vᵢ))</td><td>SSS 커널의 가우시안과 같은 꼴로 맞춤</td></tr>
+<tr><td>3.2</td><td>밀어 넣기 5 mm</td><td>1 mm</td><td>5 mm 는 3 mm 판에서 뒷면을 지나쳐 두께가 0 이 됨</td></tr>
+<tr><td>3.2</td><td>saturate(0.3 + dot(−N, L))</td><td>saturate(dot(−N, L))</td><td>그림자 패스의 기울기 바이어스 때문에 빛을 스치는 면의 두께가 0 에 가깝게 측정되어, 얼굴 그림자 쪽 가장자리 전체가 하얗게 밝아짐</td></tr>
+<tr><td>3.2</td><td>그림자 계수를 곱하지 않음</td><td>(1 − 그림자) 를 곱함</td><td>빛을 직접 받는 점을 빼려고. 얼굴 윤곽의 밝은 선이 줄었음.<br>디버그 뷰 21 에서 8 을 넘는 픽셀은 1,248 → 944 이며, 씬 뷰의 빛 아이콘 696 px 를 빼고 투과만 세면 552 → 248</td></tr>
+<tr><td>3.2</td><td>—</td><td>기하 면이 빛을 등진 정도 saturate(−dot(N_geo, L) × 2) 를 곱함</td><td>명암 경계 바로 너머에 남은 윤곽선을 줄이려고(<a href="#i-followup">4.8</a>)</td></tr>
+<tr><td>3.2</td><td>GB4.b = 투과 세기</td><td>GB4.b = 투과 세기 ÷ 4(재질 값 0 ~ 4)</td><td>UNORM 칸에 1 이 넘는 세기를 담으려고</td></tr>
+<tr><td>3.2</td><td>귀를 옆에서 보는 시점</td><td>두께 3·10·30 mm 판 세 장 + 뒤 스폿(시점 Plates)</td><td>머리카락이 귀를 가림</td></tr>
+<tr><td>3.3</td><td>재질 수가 다르면 이름으로만 짝지음</td><td>재질 수가 같으면 번호로만 짝지음. 재질 수가 다르면 그 번호의 이름도 같을 때만 번호로 짝짓고, 나머지는 이름으로 짝지음</td><td>"Make unique" 로 씬의 공유 재질 수가 줄어든 경우도 번호로 짝지으려고</td></tr>
+<tr><td>3.4</td><td>—</td><td><code>MaterialParallaxUV</code> 의 반환을 하나로 모음</td><td>조기 반환 분기가 있으면 D3D11 컴파일러가 경고 X4000 을 냄</td></tr>
+<tr><td>3.5</td><td>α_R = −shift, β 는 거칠기에서</td><td>α_R = −6° 고정, α_TT = −α_R / 2, α_TRT = −3α_R / 2<br>β_R = 거칠기²(최소 0.02), β_TT = β_R / 2, β_TRT = 2β_R<br><code>hairShift</code> 는 쓰지 않음</td><td>α·β 비율이 Karis 슬라이드에 없어 Marschner 2003 의 비율을 씀</td></tr>
+<tr><td>3.5</td><td>—</td><td>π(엔진 관례 BRDF × π)와 cosθi 를 곱하고, 다중 산란의 (C / Luma)^(1 − 그림자) 색조는 뺌</td><td>빛 함수의 다른 BRDF 와 같은 관례. 색조 항은 그림자 값을 넘길 자리가 없어 뺌</td></tr>
+<tr><td>3.5</td><td>—</td><td>다중 산란 항에 재질 값 <code>hairScatter</code>(0 ~ 2, 기본 1)를 곱함</td><td>같은 기본색에서 Kajiya-Kay 보다 밝고 회색으로 보여, 낮출 조절 값을 둠(<a href="#i-followup">4.8</a>)</td></tr>
+<tr><td>3.6</td><td>사각형을 커널 반경만큼 넓힘</td><td>1 px 만 넓힘</td><td>블러 결과는 피부 픽셀에만 쓰이고, 사각형 밖에는 피부가 없음</td></tr>
+<tr><td>3.6</td><td><code>ObjectData::sphere</code></td><td>스키닝 메시는 조인트마다 옮긴 바인드 경계 구를 상자로 합쳐 그 구를 씀</td><td>스키닝 메시의 컬링용 <code>sphere</code> 는 반지름이 1e9(포즈 경계를 모름)라 사각형이 늘 화면 전체가 됨. 조인트 구의 상자는 정점이 쓰지 않는 조인트까지 넣어 실제 피부보다 크게 잡히지만 피부를 놓치지는 않음</td></tr>
+<tr><td>3.7</td><td><code>CanUseDeferred</code> 의 머리카락 조건을 지움</td><td>설정 <code>hairDeferred</code> 로 고름(기본 켬)</td><td>포워드 머리카락과 바로 비교하고, 문제가 생기면 끌 수 있게</td></tr>
+<tr><td>3.7</td><td>GB4.r = 2</td><td>GB4.r = 2(Kajiya-Kay) 또는 3(Marschner), GB4.g = <code>hairScatter</code> × 127/255</td><td>3.5 의 모델 값과 다중 산란 배율을 라이팅 패스에 넘기려고. 127/255 는 기본값 1 이 8 비트에 정확히 담기게 고른 값</td></tr>
+<tr><td>3.7</td><td>—</td><td>라이팅 패스에서 머리카락 픽셀은 F90 = 1, 클리어코트 0</td><td>GB3 의 g·b·a 를 다른 값으로 쓰므로 그 자리의 원래 뜻을 버림</td></tr>
+</table>
+</section>
+
+<section id="code">
+<h2>3. 코드 위치</h2>
+<table>
+<tr><th>과제</th><th>코드</th></tr>
+<tr><td>3.1</td><td><code>Graphics/RendererSss.cpp</code> 의 <code>Renderer::UseSss</code>·<code>EnsureSssTargets</code>·<code>CreateSssTargets</code>. <code>ViewTarget</code> 의 <code>sssName</code>·<code>sssFailed</code>. G-buffer 생성(<code>Graphics/RendererDeferred.cpp</code>)에서 SSS 타깃 생성을 뺌</td></tr>
+<tr><td>3.2</td><td>셰이더: <code>Shaders/Shading.hlsli</code> 의 <code>ShadowViewThickness</code>·<code>SkinTransmittance</code>·<code>LightRadianceNoShadow</code>·<code>AddSkinTransmittance</code>, <code>ShadeLightsSplit</code> 의 투과 인자 / <code>Shaders/MaterialSurface.hlsli</code> 의 <code>MaterialCharacterData</code>(GB4.b)<br>C++: <code>Graphics/ShaderConstants.h</code> 의 <code>ShadowViewData::depthRange</code>, <code>Graphics/RendererShadow.cpp</code> 의 <code>Renderer::AddShadowView</code>(depthRange 인자), b0 <code>aoParams.w</code> = 1000 / <code>sssWidth</code>(<code>Graphics/Renderer.cpp</code>)</td></tr>
+<tr><td>3.3</td><td><code>Editor/ModelMaterialReload.h</code>·<code>.cpp</code>(새 파일: <code>Prepare</code>·<code>Apply</code>, 필드 표 52 개)<br><code>Editor/Editor.cpp</code> 의 인스펙터 버튼과 <code>DrawMaterialReloadWindow</code><br><code>Editor/EditorAutomation.cpp</code> 의 <code>--reload-model-materials</code></td></tr>
+<tr><td>3.4</td><td><code>Shaders/MaterialSurface.hlsli</code> 의 <code>ParallaxOcclusionUV</code>·<code>MaterialParallaxUV</code></td></tr>
+<tr><td>3.5</td><td><code>Shaders/Hair.hlsli</code> 의 <code>HairMarschner</code>·<code>HairMultipleScattering</code>·<code>ShadeHairLight</code>(<code>h.model</code> 로 분기, 다중 산란 × <code>h.scatter</code>). 재질 값 <code>Material::hairScatter</code>(<code>MaterialConstants::hairScatter</code>, 예약 칸 <code>characterReserved</code> 자리)</td></tr>
+<tr><td>3.6</td><td><code>Graphics/RendererSss.cpp</code> 의 <code>Renderer::ComputeSkinScreenRect</code>·<code>RenderSss</code>, 익명 이름공간의 <code>SkinnedBoundingSphere</code>. 통계 <code>Stats::sssRectPixels</code></td></tr>
+<tr><td>3.7</td><td>셰이더: <code>Shaders/GBufferPixelShader.hlsl</code>(머리카락 분기), <code>Shaders/Hair.hlsli</code> 의 <code>HairStrandBasis</code>·<code>EncodeHairStrand</code>·<code>DecodeHairStrand</code><br><code>Shaders/DeferredLightingPixelShader.hlsl</code> 의 <code>IsDeferredHair</code>·<code>LoadDeferredHair</code>(<code>SHERLOCK_HAIR_DEFERRED</code>), 새 래퍼 <code>DeferredLightingHairPixelShader.hlsl</code>·<code>DeferredLightingSssHairPixelShader.hlsl</code><br>C++: <code>Pass_DeferredLightHair</code>·<code>Pass_DeferredLightSssHair</code>, <code>Renderer::GetDeferredLightPipeline(bool hair)</code>, <code>m_sssPipelines[4]</code>, <code>m_drawListHasHair</code>, <code>Renderer::CanUseDeferred</code><br>깊이 없음 설정: <code>Graphics/Renderer.cpp</code> 의 패스 표 초기화(디퍼드 라이팅·SSAO 와 같은 초기화 반복문에 SSS·머리카락 변형 다섯 패스를 더함)</td></tr>
+</table>
+</section>
+
+<section id="impl">
+<h2>4. 과제별 구현</h2>
+
+<h3 id="i-lazy">4.1 SSS 타깃 지연 생성</h3>
+<p>G-buffer 를 만들 때 SSS 타깃 두 장(<code>sssDiffuse</code>·<code>sssTemp</code>)을 함께 만들던 것을 뺐습니다. <code>UseSss</code> 가 이 뷰에서 SSS 를 돌려야 한다고 판단하면 <code>EnsureSssTargets</code> 가 그때 만들고, 로그 "SSS 타깃 생성"을 한 번 남깁니다. 만들기에 실패한 뷰는 <code>sssFailed</code> 를 켜서 다시 시도하지 않습니다.</p>
+
+<h3 id="i-trans">4.2 피부 투과</h3>
+<p>SSS 라이팅 변형이 피부 픽셀에서 빛마다 <code>AddSkinTransmittance</code> 를 부릅니다. 순서는 다음과 같습니다.</p>
+<ol>
+<li>픽셀 위치를 기하 노멀 반대쪽으로 1 mm 밀어 넣습니다.</li>
+<li>빛 종류에 맞는 그림자 뷰(캐스케이드, 스폿, 점광원 면)에서 그림자 맵 깊이를 Load 로 읽고, <code>depthRange</code> 를 써서 빛 방향 거리(m)로 되돌려 두께를 구합니다(<code>ShadowViewThickness</code>).</li>
+<li>두께(mm)를 <code>sssWidth</code> 로 나눈 d 로 투과율 Σ wᵢ · exp(−d² / (2vᵢ)) 를 계산합니다. 가중치·분산은 SSS 커널의 여섯 가우시안 표와 같습니다.</li>
+<li>투과율 × 빛 세기(그림자 없음) × saturate(dot(−N, L)) × saturate(−dot(N_geo, L) × 2) × 투과 세기 × (1 − 그림자) 를 확산 조도 <code>sssDiffuse</code> 에 더합니다. 여기서 N_geo 는 기하 노멀입니다. 블러가 텍셀 계단을 부드럽게 하고, 알베도는 블러 뒤에 곱해집니다.</li>
+</ol>
+<p>투과 세기는 재질의 <code>skinTransmission</code>(0 ~ 4, 기본 0) × SSS 마스크 R 이며 GB4.b 에 ÷ 4 로 담깁니다. glTF 재질 <code>extras.sherlock.subsurface.transmission</code> 으로도 들어옵니다.</p><p>렌더 설정의 "Transmission" 체크박스와 <code>--sss-transmission=0|1</code> 로 켜고 끌 수 있으며, 디버그 뷰 21 로 투과 조도만 볼 수 있습니다.</p>
+<figure><img src="../../images/2026-12-08-stage5-transmission.png" alt="두께 판과 디버그 뷰 21, 얼굴 디버그 뷰 21 그림자 곱 전후"><figcaption>그림 1. 왼쪽 위: 시점 Plates(두께 3·10·30 mm 판, 뒤에 스폿 L4). 왼쪽 아래: 같은 시점의 디버그 뷰 21 — 3 mm 판만 붉게 비치고, 오른쪽 판 옆면에 밝은 선이 있습니다. 오른쪽 두 장: 얼굴의 디버그 뷰 21, (1 − 그림자) 를 곱하기 전과 뒤.</figcaption></figure>
+
+<h3 id="i-reload">4.3 모델에서 재질 다시 읽기</h3>
+<p>인스펙터의 모델 재질 목록 위, 모델 경로마다 "Reload materials from model" 버튼이 있습니다. 누르면 <code>ModelMaterialReload::Prepare</code> 가 glTF 를 <code>ModelLoader::LoadGltf</code> 로 임시로 읽고(에셋 캐시는 건드리지 않음) 씬의 공유 재질과 필드 52 개를 비교합니다. 창은 "재질 · 필드 · 지금 값 → glTF 값 · 체크박스" 표와 All·None·Apply 버튼으로 구성됩니다.</p>
+<p>Apply 는 명령 하나(<code>RunCommand</code>)로 실행되어 되돌리기 한 번으로 원래대로 돌아옵니다. 적용할 때 재질을 <code>FindModelMaterial</code> 로 다시 찾으므로, 창을 연 사이에 재질이 사라졌으면 건너뜁니다. 텍스처 필드를 바꿨으면 <code>AddModelImages</code> 로 새 이름의 이미지를 씬에 더합니다.</p>
+<p>짝짓기 규칙은 번호(<code>modelMaterialIndex</code>)가 먼저입니다. 재질 수가 같으면 번호만으로 짝짓습니다. 재질 수가 다르면 그 번호의 glTF 재질 이름도 같을 때만 번호로 짝짓고, 나머지는 이름이 같은 것끼리 짝짓습니다. glTF 안에서 이름이 겹치면 짝짓지 않고 경고합니다.</p>
+
+<h3 id="i-pom">4.4 POM</h3>
+<p><code>parallaxSteps</code> 가 1 이상이면 <code>ParallaxOcclusionUV</code> 가 높이 1 에서 시선 방향으로 내려가며 높이 맵과 처음 만나는 곳을 찾습니다. 기하 표면은 높이 <code>parallaxRefPlane</code> 에 있다고 봅니다.</p><ul><li>단계 수는 최소 1 인 lerp(steps, steps / 4, |V.z|), 광선 기울기는 V.xy / max(V.z, 0.1) × <code>parallaxScale</code> 입니다.</li><li>루프 안 표본은 원래 UV 의 ddx·ddy 로 <code>SampleGrad</code> 를 쓰고, 마지막 두 단계 사이를 선형 보간합니다.</li><li>높이 읽기는 <code>parallaxScale</code> 이 0 이 아닐 때만 하도록 분기 안으로 옮겼습니다.</li></ul>
+<figure><img src="../../images/2026-12-08-stage5-pom.png" alt="오프셋 판과 POM 판"><figcaption>그림 2. 시점 Pom. 왼쪽 판은 오프셋 한 번(<code>parallaxSteps</code> 0), 오른쪽 판은 POM(32 단계). 높이 맵은 8×8 홈이고 두 판 모두 <code>parallaxScale</code> 0.08 입니다. 오른쪽 판에서는 앞쪽 돌출이 홈의 바닥을 가립니다.</figcaption></figure>
+
+<h3 id="i-marschner">4.5 머리카락 Marschner</h3>
+<p><code>hairModel</code> 이 Marschner 면 <code>ShadeHairLight</code> 가 <code>HairMarschner</code> 와 <code>HairMultipleScattering</code> 을 씁니다. 식(Karis 2016)은 다음과 같습니다.</p>
+<ul>
+<li>세로 분포 M_p = 가우시안(β_p; sinθi + sinθr − α_p).</li>
+<li>R: N_R = ¼ cos(φ/2) · F(η, √(½ + ½ ωi·ωr)), η = 1.55(Schlick).</li>
+<li>TT: h = (1 + a(0.6 − 0.8 cosφ)) cos(φ/2), a = 1/η′, η′ ≈ 1.19/cosθd + 0.36 cosθd, 흡수 T = C^(√(1 − h²a²) / (2 cosθd)), D = e^(−3.65 cosφ − 3.98), 감쇠 (1 − f)². 투과 세기를 곱합니다.</li>
+<li>TRT: h = √3/2, T = C^(0.8 / cosθd), D = e^(17 cosφ − 16.78), 감쇠 (1 − f)² f.</li>
+<li>다중 산란: √C · (n·L + 1) / 4 (π 를 곱한 꼴). n 은 시선을 가닥에 수직으로 투영한 가짜 노멀입니다.</li>
+</ul>
+<p>같은 기본색이면 Kajiya-Kay 보다 밝고 회색으로 보입니다. 항을 하나씩 켜 보니 머리카락 밝기의 대부분이 다중 산란의 √C 항에서 나왔습니다. Face 시점 머리카락 평균 밝기(8 비트 R 채널)는 Kajiya-Kay 62, Marschner 104, 다중 산란을 뺀 Marschner 28(R 26, TT 6, TRT 2)입니다. 그래서 다중 산란 항에 재질 값 <code>hairScatter</code> 를 곱하게 했습니다(<a href="#i-followup">4.8</a>).</p>
+<figure><img src="../../images/2026-12-08-stage5-marschner-lobes.png" alt="Kajiya-Kay, Marschner 전체, 다중 산란 뺌, R, TT, TRT"><figcaption>그림 3. Celeste 머리카락 재질을 임시로 Marschner 로 바꾼 씬. 위는 Face, 아래는 HairBack 시점. 왼쪽부터 Kajiya-Kay, Marschner 전체, 다중 산란 뺌, R 만, TT 만, TRT 만(TAA 끔).</figcaption></figure>
+
+<h3 id="i-rect">4.6 SSS 블러 사각형</h3>
+<p><code>ComputeSkinScreenRect</code> 가 그리기 목록의 디퍼드 피부 항목마다 경계 구를 이 뷰의 카메라로 투영해 합칩니다.</p>
+<ul>
+<li>절두체 밖에 있는 구는 건너뜁니다.</li>
+<li>구가 near 면에 걸치면 화면 전체를 씁니다.</li>
+<li>구를 뷰 공간 상자로 바꿔 꼭짓점 여덟 개를 투영하고, 1 px 넓혀 화면으로 자릅니다.</li>
+<li>스키닝 메시는 팔레트의 조인트마다 바인드 경계 구를 옮겨 상자로 합친 뒤 그 상자의 구를 씁니다(<code>SkinnedBoundingSphere</code>).</li>
+</ul>
+<p><code>RenderSss</code> 는 블러 두 패스의 뷰포트를 이 사각형으로 바꾸고, 넓이가 0 이면 블러를 건너뜁니다. 셰이더는 고치지 않았습니다. 설정은 <code>sssRect</code>(<code>--sss-rect=0|1</code>, UI 없음)이고, 메인 뷰의 사각형 넓이가 자동화 로그 <code>sssRectPixels</code> 에 남습니다.</p>
+
+<h3 id="i-hairdef">4.7 머리카락 디퍼드</h3>
+<p>머리카락 픽셀은 G-buffer 의 일부 칸을 다르게 씁니다.</p>
+<table>
+<tr><th>칸</th><th>보통 픽셀</th><th>머리카락 픽셀</th></tr>
+<tr><td>GB3.g</td><td>F90</td><td>1차 기울임 + 0.5</td></tr>
+<tr><td>GB3.b</td><td>클리어코트</td><td>투과 세기 ÷ 4</td></tr>
+<tr><td>GB3.a</td><td>코팅 거칠기</td><td>2차 기울임 + 0.5</td></tr>
+<tr><td>GB4.r</td><td>셰이딩 모델 0·1</td><td>2(Kajiya-Kay) 또는 3(Marschner)</td></tr>
+<tr><td>GB4.g</td><td>SSS 세기</td><td>다중 산란 배율 × 127/255</td></tr>
+<tr><td>GB4.b·a</td><td>피부 투과 ÷ 4 · 예약</td><td>가닥 각도 16 비트</td></tr>
+</table>
+<p>가닥 방향은 셰이딩 노멀에 수직이므로 노멀로 만든 정규 직교 기저(Duff 2017, <code>HairStrandBasis</code>)에 대한 각도 하나로 담습니다. G-buffer PS 는 이 기저를 라이팅 패스가 읽을 노멀, 곧 GB1 의 FP16 옥타헤드럴을 되살린 노멀로 만듭니다. 두 패스의 기저가 같아야 같은 방향을 가리키기 때문입니다. 컷아웃은 포워드 머리카락 PS 와 같은 디더 문턱값(<code>HairAlphaThreshold</code>)을 씁니다.</p>
+<p>라이팅 셰이더에 <code>SHERLOCK_HAIR_DEFERRED</code> 변형을 일반·SSS 두 가지로 더했습니다. 그리기 목록에 디퍼드 머리카락이 있는 프레임(<code>m_drawListHasHair</code>)만 이 변형을 쓰며, 머리카락 변형 PSO 를 만들지 못하면 머리카락 항목은 포워드로 그립니다.</p><p>포워드 머리카락 PSO(메인 키 비트 15)는 <code>hairDeferred</code> 를 끈 프레임에 씁니다. 디버그 뷰 22 는 가닥 방향(× 0.5 + 0.5)이고, 포워드 머리카락 PS 도 같은 뷰를 냅니다.</p>
+<figure><img src="../../images/2026-12-08-stage5-hair-deferred.png" alt="포워드 머리카락과 디퍼드 머리카락"><figcaption>그림 4. 기본 설정(SSAO·TAA 켬). 왼쪽은 <code>--hair-deferred=0</code>(포워드), 오른쪽은 디퍼드. 위는 Face, 아래는 HairBack 시점. 이 맵은 환경광이 약해 SSAO 차이가 작습니다(HairBack 최대 48).</figcaption></figure>
+
+<h3 id="i-followup">4.8 후속 작업 (남은 일 처리)</h3>
+<p>처음 기록에서 남은 일로 적은 세 가지(투과 윤곽선, Marschner 밝기, 큰 화면의 블러 시간)를 같은 날 이어서 처리했습니다. 그 과정에서 D3D12 깊이 형식 오류 하나를 찾아 고쳤습니다.</p>
+<p><b>투과 윤곽선.</b> 얼굴의 디버그 뷰 21 픽셀 수를 다시 세어 보니, 앞서 적은 "8 을 넘는 픽셀"에는 씬 뷰의 빛 아이콘 696 px 가 섞여 있었습니다. 투과를 끈 화면과 다른 픽셀만 세면 다음과 같습니다.</p>
+<ul>
+<li>(1 − 그림자) 를 곱하기 전 552 px, 곱한 뒤 248 px.</li>
+<li>빛을 하나씩 켠 임시 씬과 계측 셰이더로 보면, 남은 선은 주광(방향광)의 명암 경계 바로 너머에 있고, 그 자리의 두께는 1 mm 아래로 재집니다. 명암 경계에서는 빛 방향으로 지나는 실제 두께도 0 에 가까우므로, 바이어스 탓이라기보다 두께 근사의 특성상 원래 그렇게 나오는 자리입니다.</li>
+<li>그래서 기하 면이 빛을 등진 정도 saturate(−dot(N_geo, L) × k) 를 곱했습니다. 248 px 였던 선은 k = 4 일 때 168 px, 2 일 때 128 px, 1 일 때 85 px 로 줄었습니다. k = 1 은 3 mm 판의 투과 합을 5 % 줄여서 k = 2 로 정했습니다(내적 −0.5 아래, 곧 뒤에서 비추는 빛은 그대로).</li>
+<li>k = 2 에서 최종 화면을 비교하면 두께 판·FaceDefault·SkinSpheres 시점은 바뀌지 않았고, Face 는 367 px(최대 28)가 바뀌었습니다.</li>
+</ul>
+<p><b>Marschner 밝기.</b> 재질 값 <code>hairScatter</code>(0 ~ 2, 기본 1)를 다중 산란 항에 곱합니다. 기본값 1 일 때는 이전과 같은 화면이고(Marschner 시점 0 px), 디퍼드에서는 이 값에 127/255 를 곱해 GB4.g 에 담아 기본값 1 이 정확히 복원됩니다. 이 값은 재질 패널 "Hair scatter" 슬라이더, 씬 키 <code>hairScatter</code>, glTF <code>extras.sherlock.hair.scatter</code> 로 지정합니다. b3 크기는 예약 칸을 써서 160 B 그대로입니다.</p>
+<p>Celeste 머리카락을 임시로 Marschner 로 바꾼 Face 시점의 머리카락 평균 밝기(8 비트 R·G·B)는 다음과 같습니다.</p>
+<table>
+<tr><th>설정</th><th>평균 (R, G, B)</th></tr>
+<tr><td>Kajiya-Kay</td><td>62, 49, 38</td></tr>
+<tr><td>Marschner <code>hairScatter</code> 1</td><td>104, 91, 77</td></tr>
+<tr><td>0.6</td><td>80, 70, 59</td></tr>
+<tr><td>0.45</td><td>69, 60, 51</td></tr>
+<tr><td>0.3</td><td>57, 50, 43</td></tr>
+<tr><td>0</td><td>28, 26, 24</td></tr>
+</table>
+<p>0.3 ~ 0.45 에서 밝기는 Kajiya-Kay 와 비슷해지지만, 파랑이 상대적으로 높아 색은 여전히 조금 회색입니다. 시험 맵에는 0.4 카드를 더했습니다(<a href="#tools">9장</a>).</p>
+<p><b>큰 화면의 블러 사각형 시간.</b> 창을 3840×2160·6400×3600 으로 키워도 에디터 씬 뷰의 높이는 1146 px 에서 멈춰, 진짜 4K(약 830만 픽셀) 대신 씬 뷰 4576×1146(약 524만 픽셀)에서 쟀습니다. 결과는 <a href="#perf">6장</a>에 있습니다.</p>
+<p><b>D3D12 깊이 형식 오류.</b> GBV 로그를 다시 보니 캐릭터 맵에서 D3D12 디버그 레이어가 프레임마다 "depth stencil format does not match" 를 냈습니다(SSS 를 켜면 프레임당 3 개, 끄면 1 개). SSS 라이팅·블러와 머리카락 라이팅 변형 다섯 패스가 디퍼드 라이팅의 "깊이 없음" 설정(깊이 검사 끔, DSV 형식 Unknown)을 받지 못해, PSO 는 D24 깊이를 기대하는데 DSV 없이 그렸기 때문입니다. SSS 패스는 4단계부터 있던 문제이고, D3D11 은 이 상태에서 깊이 검사를 조용히 건너뜁니다.</p><p>다섯 패스를 같은 초기화 반복문에 넣은 뒤 오류는 0 이 되었고, 수정 전후 화면을 비교하면 D3D11 과 D3D12 모두 차이가 0 px 였습니다. 처음 기록의 "D3D12 GBV 메시지 없음"은 이 줄을 놓친 것이었습니다.</p>
+<figure><img src="../../images/2026-12-08-stage5-followup.png" alt="투과 윤곽선 전후, Kajiya-Kay 와 Marschner 다중 산란 배율 비교"><figcaption>그림 5. 위: 얼굴의 디버그 뷰 21(밝기 × 4), 명암 경계 계수를 넣기 전과 후. 오른쪽 위의 흰 점은 빛 아이콘입니다. 아래: Face 시점, 왼쪽부터 Kajiya-Kay, Marschner <code>hairScatter</code> 1, 0.45(Celeste 머리카락 재질을 임시로 바꾼 씬, TAA 끔).</figcaption></figure>
+</section>
+
+<section id="verify">
+<h2>5. 검증</h2>
+<p>모두 에디터 자동 검증(<code>--exit-after=40 --screenshot</code>)입니다. <code>engine.ini</code> 의 기본 백엔드는 D3D11 이고, D3D12 는 <code>--backend=d3d12</code> 로 따로 돌렸습니다.</p>
+
+<h3 id="v-reg">5.1 회귀 (기존 씬)</h3>
+<p>작업 전 빌드(<code>e217635</code>, 코드는 <code>022ffbe</code> 와 같음)의 스크린샷 19장(<code>shots.sh</code>)과 과제마다 비교했습니다. 과제 사이의 결과는 모두 잡음 수준이었습니다.</p>
+<table>
+<tr><th>비교</th><th>결과</th></tr>
+<tr><td>마지막 빌드 D3D11 vs 작업 전</td><td>TaaEdges 58 px(최대 22), TaaSkin 2,540 px(최대 12, 애니메이션), InstancingFoliage 2 px, ManyLights64·Sponza·Ocean 1 px, 나머지 0. DeferredMaterials 는 아래 흔들림</td></tr>
+<tr><td>마지막 빌드 D3D12 vs D3D11</td><td>TaaEdges 576 px(최대 22), TaaSkin 1,267 px(최대 97), SponzaSsao 7 px(최대 1), 나머지 0~3 px</td></tr>
+<tr><td>흔들림</td><td>DeferredMaterials·Highlight 바닥에 약 1,250~1,350 px(최대 51)의 점 무늬가 실행마다 나왔다 사라집니다(같은 실행 파일에서도, TAA·SSAO 를 꺼도 발생).<br><code>--cluster-gpu=0</code>(CPU 클러스터 비닝)이면 8 번 모두 같았으므로 GPU 클러스터 비닝에서 오는 것으로 봅니다.<br>이번 작업은 그 코드를 건드리지 않았고, 작업 전 빌드로 같은 반복을 돌려 보지는 않았습니다</td></tr>
+</table>
+
+<h3 id="v-gates">5.2 과제별 확인</h3>
+<table>
+<tr><th>과제</th><th>확인</th></tr>
+<tr><td>3.1</td><td>캐릭터 맵 0 px, 기존 씬 19장에 생성 로그 없음, D3D12 GBV 깨끗</td></tr>
+<tr><td>3.2</td><td>투과 끔 = 작업 전과 같음<br>두께 판 3 mm 만 붉게 비침(그림 1)<br>(1 − 그림자) 를 곱하기 전과 비교한 얼굴 화면의 차이 1,342 px 중 1,340 px 가 투과 픽셀 근처, 그 밖은 최대 1<br>명암 경계 계수(4.8)는 Face 만 367 px(최대 28) 바꾸고 두께 판·FaceDefault·SkinSpheres 는 0 px</td></tr>
+<tr><td>3.3</td><td><ul><li>바꾸지 않은 glTF → 생성기가 덮어쓴 20개 필드만. 적용 뒤 저장한 씬으로 다시 → 0 개</li><li>glTF 의 Teeth baseColor 와 SUIT <code>extras</code> 의 parallax.scale 을 바꾸면 그 2 필드만</li><li>TAA 를 끄면 적용 화면 = 저장·다시 열기 0 px, 되돌리기 = 원래 0 px</li><li>glTF 에 재질 하나를 더하면 경고를 내고 번호·이름으로 짝지음(이름이 없는 임포터 기본 재질 하나만 짝 없음)</li><li>다시 읽기 뒤 캐시 대조 불일치 0 / 37</li></ul></td></tr>
+<tr><td>3.4</td><td><code>parallaxSteps</code> 0 인 기존 시점 0 px. POM 판에서 홈의 벽이 뒤를 가림(그림 2)</td></tr>
+<tr><td>3.5</td><td><code>hairModel</code> 이 Kajiya-Kay 면 새 카드를 뺀 화면이 0 px<br>항별 분리(그림 3)<br><code>hairScatter</code> 1 = 이전 화면(Marschner 시점 0 px)<br>0.4 카드의 포워드 vs 디퍼드 최대 14(SSAO·TAA 끔, 4 를 넘는 픽셀 11 개)</td></tr>
+<tr><td>3.6</td><td><ul><li>D3D12 사각형 = 화면 전체 블러 0 px, D3D11 잡음</li><li>사각형을 일부러 반으로 줄이면 두 백엔드 모두 피부가 잘림(확인 뒤 되돌림)</li><li>사각형 넓이: Eyes 46,870 px, Plates 245,220, Overview 192,090, 나머지 화면 전체 325,740</li><li>스키닝: Master Chief 재질을 임시로 피부로 바꾼 씬의 먼 시점에서 사각형 46,420 px. 이 씬은 실행마다 조금씩 다르며, 화면 전체 블러와의 차이 11~18 px 는 사각형을 끈 채 두 번 돌린 차이(16 px)와 같은 수준</li></ul></td></tr>
+<tr><td>3.7</td><td>머리카락 없는 기존 씬은 잡음 수준. SSAO·TAA 를 끄면 포워드 vs 디퍼드 최대 28(4 를 넘는 픽셀 2 개). 디버그 뷰 22 포워드 vs 디퍼드 최대 1(가닥 각도 경계에 튀는 값 없음)</td></tr>
+</table>
+
+<h3 id="v-path">5.3 백엔드·캐시·Release·디버그 레이어</h3>
+<ul>
+<li><b>D3D11 vs D3D12(캐릭터 맵, TAA·SSAO 끔).</b> 머리카락 시점 최대 1, 3.7 을 넣기 전(3.1~3.6) 상태에서 맵 전체 시점 최대 10 이하. 후속 작업(4.8) 뒤 11개 시점 최대 2.</li>
+<li><b>그리기 목록 캐시.</b> <code>--verify-draw-list-cache</code> 불일치 0 / 38(<code>hairDeferred</code> 켬·끔 모두, 후속 작업 뒤 11개 시점도 0 / 38 로 같음). <code>hairDeferred</code> 는 캐시의 설정 비교에 들어 있어, 바꾸면 그리기 목록을 다시 만듭니다.</li>
+<li><b>Release = Debug.</b> 캐릭터 맵 10개 시점(TAA 끔) 최대 1. 후속 작업 뒤 11개 시점도 최대 1.</li>
+<li><b>D3D12 디버그 레이어·GBV.</b> 처음에는 "메시지 없음"으로 적었으나, 깊이 형식 오류(4.8)를 놓친 것이었습니다. 고친 뒤 디버그 레이어 오류는 0 입니다. GBV 에는 Face·HairScatter 시점에서 프레임마다 하나, "<code>builtin:flatnormal</code> 이 COPY_DEST 레이아웃인 채 픽셀 셰이더에서 읽힘"이 남습니다. <code>--hair-deferred=0</code> 이면 없고, Plates 시점과 DeferredMaterials·MasterChiefWalk 씬에도 없습니다. 원인은 찾지 못했습니다(<a href="#limits">8장</a>).</li>
+<li><b>셰이더 경고.</b> 새 셰이더 두 개를 <code>SherlockEngine.vcxproj</code> 의 FxCompile 에 등록했습니다(빌드 때 .cso 생성, 66 개). 셰이더를 모두 다시 컴파일한 Debug 빌드의 경고는 기존 <code>RainSplashVertexShader.hlsl</code> 의 X4000 하나뿐입니다.</li>
+</ul>
+
+<h3 id="v-none">5.4 확인하지 못한 것</h3>
+<ul>
+<li>CSM 캐스케이드 경계에서 투과 밝기가 튀는지와 점광원 투과(계획의 "빛 종류마다 한 장")는 따로 보지 않았습니다. 시험 판은 스폿 하나로 비춥니다.</li>
+<li>POM 의 밉이 바뀌는 거리 줄무늬는 보지 않았습니다.</li>
+<li>Marschner 의 두 하이라이트(R 흰색, TRT 머리색) 위치를 측정으로 확인하지 않았습니다(그림 3 의 R·TRT 열을 눈으로만 봄).</li>
+<li>진짜 4K(약 830만 픽셀)의 블러 사각형 시간은 재지 못했습니다. 씬 뷰 높이가 1146 px 에서 멈춰, 4576×1146(약 524만 픽셀)에서 쟀습니다.</li>
+<li>명암 경계 계수와 <code>hairScatter</code> 의 시간은 따로 재지 않았습니다(곱셈 몇 개).</li>
+<li>흔들림(5.1)이 작업 전 빌드에서도 재현되는지는 확인하지 않았습니다.</li>
+</ul>
+</section>
+
+<section id="perf">
+<h2>6. 비용</h2>
+<p>Release 빌드, 에디터 씬 뷰(약 33만 픽셀), <code>--exit-after=300 --avg-frames=200</code> 조건에서 설정마다 3 회 측정한 중앙값입니다. D3D11 은 같은 조건에서도 실행마다 두 값(디퍼드 라이팅 약 0.08 과 0.12 ms) 사이를 오가서, 과제 비용은 D3D12 로 쟀습니다.</p>
+<table>
+<tr><th>항목</th><th>시점</th><th>결과 (ms)</th></tr>
+<tr><td>머리카락 디퍼드 (3.7)</td><td>Face, D3D12</td><td>GPU 프레임 1.095 → 0.958<br>G-buffer 0.110 → 0.168, 메인 패스 0.560 → 0.410, 디퍼드 라이팅 0.104 → 0.121</td></tr>
+<tr><td>Marschner (3.5)</td><td>Face, D3D12, Celeste 머리카락을 임시로 Marschner 로 변경</td><td>프레임 약 +0.01, 디퍼드 라이팅 +0.001</td></tr>
+<tr><td>피부 투과 (3.2)</td><td>D3D12</td><td>디퍼드 라이팅 Face 0.114 → 0.121, Plates 0.086 → 0.102. (1 − 그림자) 때문에 빛마다 그림자 함수를 한 번 더 부름</td></tr>
+<tr><td>블러 사각형 (3.6)</td><td>D3D11·D3D12</td><td>"Sss" 구간:<br>Eyes 0.017 → 0.006(두 백엔드)<br>Overview D3D11 0.027 → 0.018, D3D12 0.033 → 0.029<br>Face 그대로(D3D11 약 0.03, D3D12 약 0.05)</td></tr>
+<tr><td>블러 사각형, 큰 화면 (3.6)</td><td>씬 뷰 4576×1146, D3D12·D3D11</td><td>"Sss" 구간(사각형 끔 → 켬):<br>Eyes D3D12 0.280 → 0.081, D3D11 0.257 → 0.083<br>Overview D3D12 0.283 → 0.111, D3D11 0.256 → 0.202<br>Face 그대로(사각형이 화면 전체, D3D12 약 0.36, D3D11 약 0.27)</td></tr>
+<tr><td>기존 씬</td><td>Sponza, D3D11</td><td>작업 전 Release 대비 GPU 프레임 0.629 → 0.567, G-buffer 0.200 → 0.187. 줄어든 쪽이라 회귀는 보이지 않음(D3D11 시간의 실행 간 변동 폭 안)</td></tr>
+</table>
+<p>33만 픽셀 씬 뷰에서는 블러 사각형으로 줄어든 시간이 계획의 기준(0.05 ms)보다 작고, 프레임 전체 시간이 실행마다 흔들리는 폭보다도 작습니다. 524만 픽셀 씬 뷰에서는 화면에서 피부가 작게 보이는 시점(Eyes·Overview)의 시간이 0.05 ~ 0.2 ms 줄어, 기준을 넘습니다. 캐릭터 맵의 작업 전 대비 프레임 시간은 맵에 물체(두께 판, POM 판, Marschner 카드, 뒤 스폿)가 더해져 조건이 달라졌으므로 비교하지 않았습니다.</p>
+</section>
+
+<section id="stuck">
+<h2>7. 구현 중에 막힌 것</h2>
+<ul>
+<li><b>얼굴 가장자리가 하얗게 됨(3.2).</b> 디버그 뷰 21 에서 얼굴 그림자 쪽 가장자리 전체가 밝았습니다. 그림자 패스의 기울기 바이어스가 빛을 스치는 면의 그림자 맵 깊이를 밀어 두께가 0 에 가깝게 측정되고, 계획의 saturate(0.3 + dot(−N, L)) 에서 둔 0.3 여유가 그 픽셀들을 살렸기 때문입니다. 여유를 빼고 (1 − 그림자) 를 곱해 줄였습니다. 밀어 넣기 5 mm 는 3 mm 판의 두께를 0 으로 만들어 1 mm 로 줄였습니다.</li>
+<li><b>X4000 경고(3.4, 3.5).</b> <code>MaterialParallaxUV</code> 와 <code>ShadeHairLight</code> 의 조기 반환 분기 때문에 D3D11 런타임 컴파일 로그에 X4000 이 났습니다. 반환을 하나로 모았습니다.</li>
+<li><b>Karis 슬라이드 읽기(3.5).</b> 웹 도구가 PDF 를 읽지 못해 로컬에서 쪽을 이미지로 뽑아 식을 확인했습니다. α·β 비율은 슬라이드에 없었습니다.</li>
+<li><b>새 셰이더가 빌드에서 빠짐(3.7).</b> 래퍼 셰이더 두 개를 처음에는 FxCompile 에 등록하지 않아, 실행할 때 소스에서 컴파일됐습니다(로그 ".cso 없음"). 등록한 뒤에는 .cso 로 읽고, 런타임 컴파일 결과와의 차이는 투과 픽셀 밖에서 최대 1 이었습니다. 투과 픽셀 안쪽의 차이는 그 사이에 넣은 (1 − 그림자) 곱 때문입니다.</li>
+<li><b>기준 촬영이 새 셰이더로 찍힘(4.8).</b> 런타임은 소스가 .cso 보다 새로우면 소스에서 컴파일합니다. 소스를 고친 뒤 빌드 전에 찍은 "수정 전" 화면이 이미 새 코드라, 소스를 수정 전으로 되돌려 놓고 다시 찍었습니다.</li>
+<li><b>씬 파일이 바뀌어 있음(4.8).</b> 회귀 비교 중 <code>CharacterMaterials.json</code> 이 에디터 저장 형식(카메라 위치가 바뀌고 기본값 필드가 모두 적힘)으로 다시 쓰여 있어, Overview 시점에서 픽셀 약 300 개가 달랐습니다. 생성기로 다시 만들자 2 개로 돌아왔습니다.</li>
+<li><b>회귀 스크립트의 이름.</b> <code>shots.sh</code> 의 <code>d12_</code> 파일은 이름과 달리 기본 백엔드(D3D11)로 찍힙니다. D3D12 회귀는 <code>--backend=d3d12</code> 를 더해 따로 돌렸습니다.</li>
+</ul>
+</section>
+
+<section id="limits">
+<h2>8. 한계와 남은 일</h2>
+<ul>
+<li><b>투과 윤곽선.</b> 명암 경계 계수(4.8)로 248 → 128 px 로 줄었지만 얼굴 윤곽의 가는 선은 남았습니다. 두께 판 옆면의 선(그림 1)은 그대로입니다. 남은 선은 명암 경계 바로 너머에서 두께가 1 mm 아래로 재지는 자리에 생기며, 두께 근사의 성질 때문입니다. 더 줄이려면 k 를 더 작게 해야(감쇠를 세게 해야) 하는데, 그러면 3 mm 판의 투과도 줄어듭니다.</li>
+<li><b>Marschner 밝기.</b> <code>hairScatter</code> 로 밝기는 맞출 수 있지만(0.3 ~ 0.45), 색은 Kajiya-Kay 보다 조금 회색으로 남습니다. 기본값은 Karis 근사 그대로 1 입니다.</li>
+<li><b>재질 다시 읽기.</b> 에셋 캐시의 모델은 옛 재질을 그대로 들고 있습니다. 이름이 같고 파일 내용만 바뀐 텍스처, 메시 변경은 반영하지 않습니다(계획 3.3 한계 그대로).</li>
+<li><b>블러 사각형.</b> 화면이 바뀌지 않으므로 기본으로 켜 두었습니다. 524만 픽셀에서는 화면에서 피부가 작게 보이는 시점의 시간이 0.05 ~ 0.2 ms 줄지만, 진짜 4K 는 재지 못했습니다. 스텐실 방식은 하지 않았습니다.</li>
+<li><b>GBV 메시지.</b> 머리카락 디퍼드에서 <code>builtin:flatnormal</code> 이 COPY_DEST 레이아웃으로 읽힌다는 GBV 메시지가 프레임마다 하나 남았습니다(5.3). 화면에는 차이가 없고(D3D11 = D3D12), 원인은 찾지 못했습니다.</li>
+<li><b>머리카락 디퍼드.</b> 디더로 뚫린 깊이에서 SSAO 를 계산하므로 AO 잡음은 TAA 에 기댑니다. F90·클리어코트를 머리카락에서 쓸 수 없습니다.</li>
+<li><b>3.8 포워드 프레임의 SSS</b> 는 하지 않았습니다.</li>
+</ul>
+</section>
+
+<section id="tools">
+<h2>9. 테스트 맵과 도구</h2>
+<p>테스트 맵은 <code>CharacterMaterials.json</code> 하나이고, 생성기 <code>Projects/SherlockTestScenes/Scripts/Tests/make_character_material_test_scene.py</code> 로 다시 만듭니다. 이번에 더한 것:</p>
+<ul>
+<li>두께 판 <code>TransmissionPlate0</code>~<code>2</code>(3·10·30 mm, x −5.5)과 뒤 스폿, 시점 Plates. Celeste 의 HEAD·BODY·CARUNCLE 재질 <code>skinTransmission</code> 1.</li>
+<li>POM 판 <code>ParallaxOffsetPlate</code>·<code>ParallaxOcclusionPlate</code>(x −9), 텍스처 <code>Textures/CharacterTest/PomHeight.png</code>·<code>PomAlbedo.png</code>(8×8 홈), 시점 Pom.</li>
+<li>Marschner 머리카락 카드 <code>HairCardMarschner</code>(재질 <code>Hair_Marschner</code>), 시점 Marschner.</li>
+<li>다중 산란 0.4 Marschner 카드 <code>HairCardMarschnerLowScatter</code>(재질 <code>Hair_MarschnerLowScatter</code>, Kajiya-Kay 카드 세 장의 왼쪽, x 6.4), 시점 HairScatter(후속 작업). 오른쪽 배경판 끝(x 9) 바깥은 원근 때문에 카드가 배경판을 넘어 보여 이 자리에 두었습니다.</li>
+<li>귀 시점은 뺐습니다.</li>
+</ul>
+<p>시점은 <code>--cam-look</code> 으로 봅니다(<code>cshots.sh</code> 의 표).</p><p>새 플래그: <code>--sss-transmission</code>, <code>--sss-rect</code>, <code>--hair-deferred</code>, <code>--reload-model-materials=&lt;모델 경로&gt;</code>(10 프레임째에 모두 적용하고 변경을 로그로 남김).</p>
+<p>원자료(<code>docs/report/data/2026-12-08-character-materials-stage5/</code>):</p><ul><li>스크린샷·비교 스크립트: <code>shots.sh</code>·<code>cshots.sh</code>·<code>cshots_scene.sh</code>, <code>cmp.py</code></li><li>시간 스크립트: <code>timing.sh</code>·<code>rect_timing.sh</code></li><li>시간 결과:<br><code>timings.txt</code>(base = 작업 전 Release, s5final = 작업 후)<br><code>rect_timings.txt</code>·<code>rect_timings_big.txt</code>(씬 뷰 4576×1146)<br><code>hair_timings.txt</code>(D3D11)·<code>hair_timings12.txt</code>(D3D12)·<code>trans_timings.txt</code></li></ul>
+</section>
+
+<section id="files">
+<h2>10. 파일 목록</h2>
+<table>
+<tr><th>파일</th><th>변경</th></tr>
+<tr><td><code>Scene/Material.h</code>, <code>Scene/SceneSerializer.cpp</code>, <code>Graphics/Import/GltfImporter.cpp</code></td><td><code>skinTransmission</code>·<code>parallaxSteps</code>·<code>hairModel</code>·<code>hairScatter</code> 필드, 저장·읽기, <code>extras</code> 키</td></tr>
+<tr><td><code>Graphics/ShaderConstants.h</code></td><td><code>MaterialConstants</code> 160 B, <code>ShadowViewData::depthRange</code>(b6 2320 B)</td></tr>
+<tr><td><code>Graphics/Renderer.h</code>, <code>Renderer.cpp</code></td><td>셰이더·패스 표 두 줄, 설정 세 개, 통계 <code>sssRectPixels</code>, <code>m_drawListHasHair</code>, 머리카락 라이팅 PSO, SSS·머리카락 변형 패스의 깊이 없음 설정, <code>hairScatter</code> 상수</td></tr>
+<tr><td><code>Graphics/RendererDeferred.cpp</code>, <code>RendererSss.cpp</code>, <code>RendererShadow.cpp</code>, <code>RendererDrawListCache.cpp</code></td><td>지연 생성, 블러 사각형, 라이팅 변형 선택, <code>CanUseDeferred</code>, <code>depthRange</code>, 캐시 설정 비교</td></tr>
+<tr><td><code>Shaders/Shading.hlsli</code>, <code>Lighting.hlsli</code>, <code>Material.hlsli</code>, <code>MaterialSurface.hlsli</code></td><td>투과, b6·b3 새 칸, POM, GB4.b</td></tr>
+<tr><td><code>Shaders/Hair.hlsli</code>, <code>GBuffer.hlsli</code>, <code>GBufferPixelShader.hlsl</code>, <code>DeferredLightingPixelShader.hlsl</code>, <code>BasicPixelShader.hlsl</code></td><td>Marschner, 가닥 각도 인코딩, 머리카락 G-buffer·라이팅, 디버그 뷰 21·22</td></tr>
+<tr><td><code>Shaders/DeferredLightingHairPixelShader.hlsl</code>, <code>DeferredLightingSssHairPixelShader.hlsl</code></td><td>새 파일: 라이팅 머리카락 변형 래퍼</td></tr>
+<tr><td><code>Editor/ModelMaterialReload.h</code>·<code>.cpp</code></td><td>새 파일: 재질 다시 읽기</td></tr>
+<tr><td><code>Editor/Editor.h</code>·<code>.cpp</code>, <code>EditorApp.cpp</code>, <code>DebugUI.cpp</code>, <code>EditorAutomation.h</code>·<code>.cpp</code></td><td>다시 읽기 버튼·창·명령, 재질 패널(POM steps·Transmission·Hair model·Hair scatter), 렌더 설정 체크박스, 디버그 뷰 목록, 자동화 플래그·로그</td></tr>
+<tr><td><code>App/AppBase.cpp</code></td><td><code>--sss-transmission</code>·<code>--sss-rect</code>·<code>--hair-deferred</code></td></tr>
+<tr><td><code>SherlockEngine.vcxproj</code>(.filters)</td><td>새 파일 등록(셰이더 두 개는 FxCompile)</td></tr>
+<tr><td><code>Projects/SherlockTestScenes/…</code></td><td>생성기, <code>CharacterMaterials.json</code>, <code>Textures/CharacterTest/PomHeight.png</code>·<code>PomAlbedo.png</code></td></tr>
+</table>
+</section>
+</main>
+</div>
+</body>
+</html>

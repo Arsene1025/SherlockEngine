@@ -38,7 +38,7 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <header>
   <h1>그리기 목록 캐시 공부 문서</h1>
   <p>매 프레임 처음부터 다시 만들던 그리기 목록을 프레임 사이에 들고 있다가, 바뀐 오브젝트만 다시 계산하는 방법을 다룹니다. 먼저 무엇이 바뀌었는지 아는 방법(바뀜 번호, 구조 번호, 알림이 없는 값)과 바뀐 것을 어디까지 다시 계산할지 나누는 기준(자세 바뀜과 구조 바뀜)을 살펴봅니다. 이어서 이런 캐시에서 가장 틀리기 쉬운 곳(속도 버퍼의 지난 프레임 값, 스크립트 DLL 과의 약속)과 거기서 생기는 오류를 잡는 검증 방법을 차례로 봅니다.</p>
-  <p>2026-12-02 · <a href="../plan/draw-list-cache-plan.html">그리기 목록 캐시 계획</a> 1단계를 구현한 뒤 쓴 문서입니다. 측정과 검증 결과는 <a href="../report/draw-list-cache-before-after.html">보고서</a>에 있습니다.</p>
+  <p>2026-12-02 · <a href="../features/draw-list-cache/draw-list-cache-plan.html">그리기 목록 캐시 계획</a> 1단계를 구현한 뒤 쓴 문서입니다. 측정과 검증 결과는 <a href="../report/draw-list-cache-before-after.html">보고서</a>에 있습니다.</p>
   <p class="foot">기준: 커밋 ca55476 + 작업 트리(2026-12-02, 1단계 구현, 미커밋). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b> 1장은 이 엔진의 <code>BuildDrawList</code> 를 예로 들어 왜 캐시하는지를 다루고, 2장은 바뀜을 아는 일반적인 세 방법과 이 저장소의 선택을 다룹니다. 3~6장은 우리 구현(무엇을 기준으로 나누나, 바뀜 번호, 두 단계 확인, 속도 버퍼), 7장은 검증, 8장은 결과, 9장은 한계, 10장은 공부할 개념과 참고 문서입니다.</div>
 </header>
@@ -238,7 +238,7 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
 <ul>
 <li>Robert Nystrom, <a href="https://gameprogrammingpatterns.com/dirty-flag.html">Game Programming Patterns — Dirty Flag</a> (씬 그래프의 월드 행렬을 예로 든 더티 플래그 설명)</li>
 <li>Unity, <a href="https://docs.unity3d.com/ScriptReference/Transform-hasChanged.html">Transform.hasChanged</a> (쓰는 쪽이 직접 되돌려야 하는 플래그의 예)</li>
-<li>이 저장소: <a href="../plan/draw-list-cache-plan.html">계획 · 그리기 목록 캐시</a>, <a href="../report/draw-list-cache-before-after.html">보고서 · 그리기 목록 캐시 비포/애프터</a>, <a href="velocity-buffer-study.html">공부 · 속도 버퍼</a>, <a href="instancing-study.html">공부 · 인스턴싱</a>, <a href="../report/builddrawlist-cpu-before-after.html">보고서 · BuildDrawList CPU 비포/애프터</a></li>
+<li>이 저장소: <a href="../features/draw-list-cache/draw-list-cache-plan.html">계획 · 그리기 목록 캐시</a>, <a href="../report/draw-list-cache-before-after.html">보고서 · 그리기 목록 캐시 비포/애프터</a>, <a href="velocity-buffer-study.html">공부 · 속도 버퍼</a>, <a href="instancing-study.html">공부 · 인스턴싱</a>, <a href="../report/builddrawlist-cpu-before-after.html">보고서 · BuildDrawList CPU 비포/애프터</a></li>
 </ul>
 </section>
 

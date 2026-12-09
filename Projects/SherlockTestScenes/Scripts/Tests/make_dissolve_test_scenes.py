@@ -1,4 +1,4 @@
-# 디졸브(Dissolve 컴포넌트 + 재질 노이즈) 테스트 씬 생성 (docs/plan/object-highlight-record.html 7장).
+# 디졸브(Dissolve 컴포넌트 + 재질 노이즈) 테스트 씬 생성 (docs/features/object-highlight/object-highlight-record.html 7장).
 #
 #   DissolveZero.json       DamagedHelmet.json 의 헬멧에 amount 0 인 Dissolve → DamagedHelmet 과 픽셀이 같아야 함
 #   Dissolve.json           헬멧 amount 0.5 (기본 노이즈 builtin:noise, 재질 칸은 비어 있음). 바닥의 그림자도 같은 무늬로 뚫려야 함

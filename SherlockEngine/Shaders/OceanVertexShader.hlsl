@@ -2,7 +2,7 @@
 #include "Material.hlsli"
 #include "Ocean.hlsli"
 
-// Gerstner 바다 정점 셰이더 (docs/plan/ocean-gerstner-plan.html). 메인 패스는 OceanPS, G-buffer 패스는 OceanGBufferPS 와 짝을 이룸.
+// Gerstner 바다 정점 셰이더 (docs/features/ocean-gerstner/ocean-gerstner-plan.html). 메인 패스는 OceanPS, G-buffer 패스는 OceanGBufferPS 와 짝을 이룸.
 // 출력은 VSOutput + 변위 전 xz·메시 탄젠트 (OceanVSOutput) — PS 가 노멀을 픽셀에서 다시 구함 (3단계).
 // 그림자 패스에는 오지 않음 (바다는 그림자를 받기만 함).
 OceanVSOutput VS_Ocean(VSInput vsInput)

@@ -1,4 +1,4 @@
-# UiAnchors.json 스크린샷에서 UI 사각형을 찾아 식(docs/plan/ui-canvas-plan.html 2.1·2.2)과 비교함.
+# UiAnchors.json 스크린샷에서 UI 사각형을 찾아 식(docs/features/ui-canvas/ui-canvas-plan.html 2.1·2.2)과 비교함.
 # 씬은 저장소에 없음 — make_ui_test_scenes.py --verify-dir=<폴더> 로 만들고 verify_ui_stages.py 가 이 검사기를 같이 돌림.
 #
 # 실행: python check_ui_rects.py <screenshot.png> [뷰 왼쪽 x] [뷰 위 y] [뷰 폭] [뷰 높이] [--match=0.5] [--full]

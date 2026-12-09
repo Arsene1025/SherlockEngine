@@ -1,4 +1,4 @@
-# 캐릭터 재질 테스트 맵·텍스처·glTF 생성 (docs/plan/character-materials-plan.html). 기존 씬은 고치지 않음.
+# 캐릭터 재질 테스트 맵·텍스처·glTF 생성 (docs/features/character-materials/character-materials-plan.html). 기존 씬은 고치지 않음.
 #
 # Celeste 모델(Assets/Models/Celeste, Nereides-Engine 테스트 모델에서 복사)에는 기본 색·노멀 정도만 있어서,
 # 모공 노멀·SSS 마스크·머리카락 방향·눈 높이 같은 텍스처는 직접 만듦 (Assets/Textures/CharacterTest/):
@@ -282,7 +282,7 @@ VIEWS = [
     ("View Eyes", (PROPS_X - 2.6, 2.4, 0.3), (PROPS_X - 1.35, 2.0, 1.6)),                 # 눈 판 둘 (패럴랙스 있음·없음) 비스듬히
     ("View Hair Cards", (PROPS_X + 1.25, 2.0, 0.2), (PROPS_X + 1.25, 2.0, 1.5)),          # 머리카락 카드
     ("View Overview", (2.8, 3.0, -8.5), (2.8, 1.0, 1.0)),                                 # 전체
-    # 5단계 (docs/plan/character-materials-stage5-plan.html)
+    # 5단계 (docs/features/character-materials/character-materials-stage5-plan.html)
     ("View Transmission Plates", (PLATES_X, 1.0, -1.1), (PLATES_X, 1.0, 0.0)),            # 두께가 다른 피부 판 셋 + 뒤 스폿 (3.2)
     ("View Hair Marschner", (PROPS_X + 1.95, 2.0, 0.2), (PROPS_X + 1.95, 2.0, 1.5)),      # 왼쪽 Kajiya-Kay 카드, 오른쪽 Marschner 카드 (3.5)
     ("View Parallax Plates", (POM_X, 0.75, -2.6), (POM_X, 0.0, -0.9)),                    # 왼쪽 오프셋 한 번, 오른쪽 POM — 비스듬히 (3.4)

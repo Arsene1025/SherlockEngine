@@ -97,7 +97,7 @@ namespace
 
 	// 시작 씬이 참조하는 에셋을 수집함: 모델 경로의 앞 두 단계(Models\Sponza)와 재질의 텍스처 이름.
 	// 게임 UI 컴포넌트가 쓰는 텍스처 이름 (UIImage 의 "texture"). 하위 오브젝트까지 objects 배열에 평평하게 들어 있음.
-	// UI 는 텍스처를 선형(UNORM)으로 읽음 — docs/plan/ui-canvas-plan.html 3.2 감마 블렌딩.
+	// UI 는 텍스처를 선형(UNORM)으로 읽음 — docs/features/ui-canvas/ui-canvas-plan.html 3.2 감마 블렌딩.
 	template <typename Visit>
 	void ForEachUITexture(const nlohmann::json& root, Visit&& visit)
 	{
@@ -265,7 +265,7 @@ namespace
 		{ "clearcoatNormalTexture", &Material::clearcoatNormalTexture, 0 },
 		{ "transmissionTexture", &Material::transmissionTexture, 0 },
 		{ "dissolveNoiseTexture", &Material::dissolveNoiseTexture, 0 },   // 비면 builtin:noise (패키지에 실을 것 없음)
-		{ "detailNormalTexture", &Material::detailNormalTexture, 0 },     // 캐릭터 재질 (docs/plan/character-materials-plan.html)
+		{ "detailNormalTexture", &Material::detailNormalTexture, 0 },     // 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html)
 		{ "detailMaskTexture", &Material::detailMaskTexture, 0 },
 		{ "heightTexture", &Material::heightTexture, 0 },
 		{ "hairDirectionTexture", &Material::hairDirectionTexture, 0 },

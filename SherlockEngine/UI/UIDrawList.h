@@ -5,7 +5,7 @@
 #include <DirectXMath.h>
 
 // UI 그리기 목록. Scene 쪽(UISystem::Build)이 CPU 로 만들고 Renderer 가 읽기만 함 (GPU 자원은 Renderer 의 것 —
-// docs/plan/ui-canvas-plan.html 3.1, 3.4).
+// docs/features/ui-canvas/ui-canvas-plan.html 3.1, 3.4).
 //
 // 메인 뷰와 미리보기 뷰의 정점·인덱스·캔버스 행렬을 한 배열에 이어 붙임. Dynamic 버퍼는 UpdateBuffer 가 프레임 슬롯을
 // 통째로 바꾸므로 뷰마다 따로 올리면 D3D12 에서 이미 기록한 메인 패스의 정점을 덮어씀 — 그래서 한 목록·한 업로드로

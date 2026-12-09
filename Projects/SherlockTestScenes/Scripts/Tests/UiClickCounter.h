@@ -1,7 +1,7 @@
 #pragma once
 #include "Scene/Script.h"
 
-// 게임 UI 검증용 (docs/plan/ui-canvas-plan.html 3~6단계). Button·Toggle·Slider 의 이벤트에 Inspector 로 연결하는 함수들
+// 게임 UI 검증용 (docs/features/ui-canvas/ui-canvas-plan.html 3~6단계). Button·Toggle·Slider 의 이벤트에 Inspector 로 연결하는 함수들
 // (SHERLOCK_UI_ACTION). 부를 때마다 로그 한 줄 — 자동화 검증이 로그로 횟수·값을 셈 — 과 label 글자를 바꿈.
 class UiClickCounter : public Script
 {

@@ -3,7 +3,7 @@
 #include <cstdint>
 
 // 렌더러가 프레임 사이에 들고 있는 그리기 목록(Renderer::BuildDrawList 의 캐시)이 "무엇이 바뀌었는지" 알기 위한 번호 둘.
-// docs/plan/draw-list-cache-plan.html 4.2·4.3.
+// docs/features/draw-list-cache/draw-list-cache-plan.html 4.2·4.3.
 //
 //   Transform 번호: Transform 의 값을 바꾸는 함수가 부를 때마다 새 번호를 받아 자기에게 적음 (Transform::GetStamp).
 //                   전역에서 받는 이유 — 복사 대입은 설정 함수를 거치지 않지만 원본의 번호를 가져오므로, 렌더러가 들고 있던

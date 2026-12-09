@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <cstring>
 
-// 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html).
+// 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html).
 //
 // 예전에는 BuildDrawList 가 매 프레임 씬의 모든 오브젝트를 처음부터 다시 훑어 m_objects·m_drawList·m_farItems 를 새로 만들었음 —
 // 풀 1만 개 씬에서 약 1.6 ms. 움직이지 않는 풀도 움직이는 것과 같은 값을 냄. 여기서는 목록을 프레임 사이에 들고 있다가:

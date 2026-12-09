@@ -1,4 +1,4 @@
-// 피부 SSS 분리형 블러 (docs/plan/character-materials-plan.html 3.5·4.7, Jimenez 등 2015 "Separable Subsurface Scattering").
+// 피부 SSS 분리형 블러 (docs/features/character-materials/character-materials-plan.html 3.5·4.7, Jimenez 등 2015 "Separable Subsurface Scattering").
 // 풀스크린 (ScreenVS). 가로 패스: sssDiffuse (t13) → sssTemp, 덮어쓰기. 세로 패스: sssTemp (t13) → 블러 × 알베도 (GB0) 를 hdr 에 가산.
 //
 // 커널 (C++ RendererSss.cpp UploadSssConstants): 피부 확산 프로필 (가우시안 여섯 개의 합, d'Eon·Luebke 2007) 을 1D 로 표본 N 개.

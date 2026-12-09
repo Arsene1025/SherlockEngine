@@ -36,7 +36,7 @@ public:
 		std::function<void()> newScene;          // 바닥만 있는 새 씬
 		std::function<void(int)> addPrimitive;   // 0 구, 1 큐브, 2 원기둥, 3 평면 — 원점 위에 기본 재질로 생성. 4 카메라 오브젝트 (11-C, 현재 에디터 시점 그대로)
 		std::function<void(int)> deleteObject;   // 오브젝트 인덱스
-		// 게임 UI (docs/plan/ui-canvas-plan.html). kind: 0 Canvas, 1 Image, 2 Text. parentIndex 가 캔버스 아래 오브젝트면 그 자식으로,
+		// 게임 UI (docs/features/ui-canvas/ui-canvas-plan.html). kind: 0 Canvas, 1 Image, 2 Text. parentIndex 가 캔버스 아래 오브젝트면 그 자식으로,
 		// 아니면 첫 캔버스 아래 (없으면 캔버스부터 만듦). 새 오브젝트가 선택됨.
 		std::function<void(int kind, int parentIndex)> addUI;
 		// 콘텐츠 브라우저. 모델(Assets 상대 경로)을 position 에 놓음 — 모델의 바닥면이 position.y 에 닿도록.

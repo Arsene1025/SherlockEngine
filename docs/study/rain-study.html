@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>비 학습 문서</h1>
   <p>버퍼 없이 정점 셰이더가 위치를 계산하는 빗줄기, 위에서 내려다본 깊이 맵 하나로 정하는 "비를 맞는 자리", 젖은 표면의 재질 변화와 물결·튐, 우리 엔진의 코드 위치</p>
-  <p>2026-11-27 · 비 이야기는 지금까지 <a href="../plan/rain-plan.html">비 구현 계획</a>, <a href="../plan/rain-record.html">비 구현 기록</a>, 그리고 <a href="../overview/rendering-analysis.html">rendering-analysis</a>의 바인딩 표(<a href="../overview/rendering-analysis.html#c7-7">7.7</a>, <a href="../overview/rendering-analysis.html#c10-1">10.1</a>, <a href="../overview/rendering-analysis.html#c10-6">10.6</a>)에 흩어져 있었습니다. rendering-analysis 에는 비만 다루는 절이 없습니다. 이 문서는 방법을 고른 이유와 식부터 다시 설명하고, 지금 코드에 맞춰 정리합니다. 기존 문서는 그대로 두었습니다.</p>
+  <p>2026-11-27 · 비 이야기는 지금까지 <a href="../features/rain/rain-plan.html">비 구현 계획</a>, <a href="../features/rain/rain-record.html">비 구현 기록</a>, 그리고 <a href="../overview/rendering-analysis.html">rendering-analysis</a>의 바인딩 표(<a href="../overview/rendering-analysis.html#c7-7">7.7</a>, <a href="../overview/rendering-analysis.html#c10-1">10.1</a>, <a href="../overview/rendering-analysis.html#c10-6">10.6</a>)에 흩어져 있었습니다. rendering-analysis 에는 비만 다루는 절이 없습니다. 이 문서는 방법을 고른 이유와 식부터 다시 설명하고, 지금 코드에 맞춰 정리합니다. 기존 문서는 그대로 두었습니다.</p>
   <p class="foot">기준: 커밋 0e20f6c(2026-11-26). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b><br>1~2장은 이론(왜 상태 없는 파티클인가, GPU 파티클과의 비교, 월드 고정 격자와 시간 감기, 차폐 맵이 그림자 맵과 같은 이유, 젖은 표면의 물리),<br>3장은 한 프레임에서 비가 지나는 길, 4장은 차폐 맵 만들기, 5장은 상수 버퍼와 레지스터,<br>6장은 빗줄기 셰이더, 7장은 젖은 표면, 8장은 빗방울이 닿는 자리(물결·튐),<br>9장은 렌더러에 끼워 넣은 자리와 비용, 10장은 코드 지도,<br>11장은 실험, 12장은 함정, 13장은 공부할 개념과 참고 문서입니다.</div>
   <div class="box warn"><b>숫자에 대해.</b> 기본값에서 나오는 크기(텍셀, 튐 칸 수, 정밀도, 링 크기 등)는 <code>Renderer::PrepareRain</code> 과 <code>Shaders/Rain.hlsli</code> 의 식을 Python 으로 옮겨 계산한 값입니다 <span class="tag chk">계산값</span>. 화면과 GPU 시간에서 잰 값은 2026-11-26 구현 때 기록 문서에 남은 것이고 <span class="tag ok">확인함</span>으로 표시했습니다. 화면 좌표와 시간은 에디터 씬 뷰(732×445) 기준입니다. 이번 작업에서는 엔진을 실행하지 않았습니다.</div>
@@ -50,23 +50,23 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <section id="why">
 <h2>1. 왜 이 방법인가</h2>
 <h3>1-1. 풀려는 문제</h3>
-<p>사용자와 정한 것은 "GPU 파티클 방식의 빗줄기 + 젖은 표면, 두 효과가 차폐 맵을 같이 씀" 하나입니다(<a href="../plan/rain-plan.html#d-table">계획 3.2</a>). 이 요구에서 나오는 조건은 이렇습니다.</p>
+<p>사용자와 정한 것은 "GPU 파티클 방식의 빗줄기 + 젖은 표면, 두 효과가 차폐 맵을 같이 씀" 하나입니다(<a href="../features/rain/rain-plan.html#d-table">계획 3.2</a>). 이 요구에서 나오는 조건은 이렇습니다.</p>
 <ul>
 <li>빗줄기는 카메라 주변에만 있으면 됩니다. 카메라가 걸어가도 비가 계속 내려야 하고, 빗방울이 카메라를 따라 미끄러져 보이면 안 됩니다.</li>
 <li>지붕·회랑·처마 아래에는 빗줄기가 없어야 하고 바닥도 말라 있어야 합니다. 이 판정이 화면에 보이는지와 상관없이 맞아야 합니다(머리 위 지붕은 화면 밖에 있습니다).</li>
 <li>비를 맞는 표면은 어두워지고 매끈해지며, 평평한 바닥에는 웅덩이와 물결이 생깁니다. 포워드와 디퍼드 두 경로에서 결과가 같아야 합니다.</li>
 </ul>
-<p>그리고 비가 없는 씬은 화면·드로우 수·패스 수가 그대로여야 한다는 규칙이 모든 단계에 걸려 있습니다(<a href="../plan/rain-plan.html#d-rules">계획 3.1</a>).</p>
+<p>그리고 비가 없는 씬은 화면·드로우 수·패스 수가 그대로여야 한다는 규칙이 모든 단계에 걸려 있습니다(<a href="../features/rain/rain-plan.html#d-rules">계획 3.1</a>).</p>
 
 <h3>1-2. 빗줄기를 그리는 방법들</h3>
 <table>
 <tr><th>방법</th><th>빗방울 위치를 어디에 두나</th><th>장점</th><th>이 엔진에서의 문제</th></tr>
-<tr><td>기존 GPU 파티클 확장 (<code>ParticleEmitter</code>)</td><td>파티클 버퍼, 컴퓨트로 적분</td><td>힘·수명·충돌을 마음대로</td><td>생성 영역이 구뿐<br>카메라 따라가기·속도 방향 빗줄기 없음<br>충돌은 메인 카메라 깊이만 봄(화면 밖 지붕을 못 봄)<br>모든 이미터에 회귀 위험(<a href="../plan/rain-plan.html#now">계획 1장</a>)</td></tr>
+<tr><td>기존 GPU 파티클 확장 (<code>ParticleEmitter</code>)</td><td>파티클 버퍼, 컴퓨트로 적분</td><td>힘·수명·충돌을 마음대로</td><td>생성 영역이 구뿐<br>카메라 따라가기·속도 방향 빗줄기 없음<br>충돌은 메인 카메라 깊이만 봄(화면 밖 지붕을 못 봄)<br>모든 이미터에 회귀 위험(<a href="../features/rain/rain-plan.html#now">계획 1장</a>)</td></tr>
 <tr><td>비 전용 컴퓨트 시뮬레이션</td><td>비 전용 버퍼</td><td>파티클 시스템을 건드리지 않음</td><td>빗방울은 등속이라 적분할 것이 없는데 버퍼·디스패치만 듦</td></tr>
 <tr><td>카메라를 감싼 원뿔·판에 스크롤하는 비 텍스처</td><td>텍스처 속 그림</td><td>아주 쌈. 텍스처 몇 장이면 됨</td><td>지붕 아래에서 빗줄기를 개별로 끊을 수 없고, 시차가 없어 카메라 이동 때 "그림"처럼 보임</td></tr>
 <tr><td>상태 없는 절차적 파티클 (이 엔진)</td><td>어디에도 저장하지 않음. 정점 셰이더가 번호·시간으로 매번 계산</td><td>버퍼·컴퓨트·정렬·원자 연산 없음, 실행마다 같은 그림</td><td>운동이 식 하나로 쓰일 때만 됨(등속 낙하는 됨)</td></tr>
 </table>
-<p>빗방울은 지름 수 mm 이고 금방 종단 속도(약 9 m/s)에 이릅니다. 그래서 위치를 "시작점 + 속도 × 시간"으로 바로 쓸 수 있고, 프레임마다 적분해 상태를 들고 다닐 이유가 없습니다(<a href="../plan/rain-plan.html#concept">계획 2장</a>). 화면에 보이는 "줄"은 빗방울이 노출 시간 동안 움직인 자취(9 m/s × 1/30 s ≈ 0.3 m)이고, 엔진 기본 <code>streakLength</code> 는 0.4 m 입니다.</p>
+<p>빗방울은 지름 수 mm 이고 금방 종단 속도(약 9 m/s)에 이릅니다. 그래서 위치를 "시작점 + 속도 × 시간"으로 바로 쓸 수 있고, 프레임마다 적분해 상태를 들고 다닐 이유가 없습니다(<a href="../features/rain/rain-plan.html#concept">계획 2장</a>). 화면에 보이는 "줄"은 빗방울이 노출 시간 동안 움직인 자취(9 m/s × 1/30 s ≈ 0.3 m)이고, 엔진 기본 <code>streakLength</code> 는 0.4 m 입니다.</p>
 
 <h3>1-3. GPU 파티클과 비교</h3>
 <p>같은 "GPU 가 위치를 정하는 입자"지만 들고 있는 것이 전혀 다릅니다. GPU 파티클 쪽 내용은 <a href="gpu-particles-study.html">GPU 파티클 학습</a>을 기준으로 했습니다.</p>
@@ -241,15 +241,15 @@ head   = boxMin + local × rainBoxSize                         // 빗줄기 머�
 </svg>
 <figcaption>그림 1. 위에서 본 xz 평면. 점선 칸이 상자 크기이고, 칸마다 같은 무늬로 빗방울이 놓여 있습니다(실제로는 3차원 격자). 카메라가 A 에서 B 로 움직이면 상자만 옮겨 가고, 두 상자에 다 드는 빗방울은 월드의 같은 자리에 그대로 있습니다. 상자에서 빠져나간 몫만큼 반대편에서 다른 복제가 나타납니다.</figcaption>
 </figure>
-<p>그래서 카메라가 움직여도 빗방울은 땅에 대해 미끄러지지 않습니다. 계획에서 검토한 다른 안은 "카메라 로컬 좌표에서 생성"이었는데, 그러면 옆으로 걸을 때 비 전체가 같이 따라와 화면에 붙은 무늬처럼 보입니다(<a href="../plan/rain-plan.html#d-table">계획 3.2</a> 카메라 따라가기 행). 대신 상자 경계에서 빗방울이 순간 이동합니다. 이것은 두 가지로 가립니다.</p>
+<p>그래서 카메라가 움직여도 빗방울은 땅에 대해 미끄러지지 않습니다. 계획에서 검토한 다른 안은 "카메라 로컬 좌표에서 생성"이었는데, 그러면 옆으로 걸을 때 비 전체가 같이 따라와 화면에 붙은 무늬처럼 보입니다(<a href="../features/rain/rain-plan.html#d-table">계획 3.2</a> 카메라 따라가기 행). 대신 상자 경계에서 빗방울이 순간 이동합니다. 이것은 두 가지로 가립니다.</p>
 <ul>
-<li>머리 한 점만 접고 꼬리는 머리에서 다시 만듭니다(<code>tail = head − direction × streakLength</code>). 꼬리를 따로 접으면 경계에 걸린 줄이 상자를 가로지르는 긴 쿼드가 됩니다(<a href="../plan/rain-plan.html#d-drops">계획 3.5</a>).</li>
+<li>머리 한 점만 접고 꼬리는 머리에서 다시 만듭니다(<code>tail = head − direction × streakLength</code>). 꼬리를 따로 접으면 경계에 걸린 줄이 상자를 가로지르는 긴 쿼드가 됩니다(<a href="../features/rain/rain-plan.html#d-drops">계획 3.5</a>).</li>
 <li>상자 가장자리 10% 에서 밝기를 줄입니다(<code>edge = saturate(min(local, 1 − local) / 0.1)</code>, 세 축의 곱). 위아래 가장자리도 같으므로 빗방울은 상자 위에서 서서히 나타나 아래에서 사라집니다.</li>
 </ul>
 
 <h3>2-3. 시간을 CPU 가 축마다 double 로 감는 이유</h3>
 <p>셰이더는 <code>velocity × t</code> 를 곱하지 않습니다. <code>Renderer::PrepareRain</code> 이 축마다 <code>fallOffset_i = fmod(velocity_i × t, boxSize_i)</code> 를 double 로 구해 넘깁니다. 위치는 상자 크기 주기의 <code>frac</code> 안에서만 쓰이므로, 한 축의 시간 몫을 그 축의 상자 크기만큼 빼도 <code>frac</code> 결과가 같고 움직임이 이어집니다.</p>
-<p>감는 주기는 축마다 그 축의 상자 크기여야 합니다. 시간 하나를 "상자 높이 / 낙하 속력"(12 / 9 ≈ 1.33 s) 주기로 감으면 y 는 이어지지만, 그 순간 x 는 1.5 m/s × 1.33 s = 2 m, z 는 0.67 m 만큼 뒤로 돌아가 모든 빗방울이 옆으로 한꺼번에 뜁니다 <span class="tag chk">계산값</span>. 2 m 는 x 상자 크기(30 m)의 배수가 아니라 <code>frac</code> 이 가려 주지 못합니다(<code>PrepareRain</code> 주석, <a href="../plan/rain-plan.html#d-drops">계획 3.5</a>).</p>
+<p>감는 주기는 축마다 그 축의 상자 크기여야 합니다. 시간 하나를 "상자 높이 / 낙하 속력"(12 / 9 ≈ 1.33 s) 주기로 감으면 y 는 이어지지만, 그 순간 x 는 1.5 m/s × 1.33 s = 2 m, z 는 0.67 m 만큼 뒤로 돌아가 모든 빗방울이 옆으로 한꺼번에 뜁니다 <span class="tag chk">계산값</span>. 2 m 는 x 상자 크기(30 m)의 배수가 아니라 <code>frac</code> 이 가려 주지 못합니다(<code>PrepareRain</code> 주석, <a href="../features/rain/rain-plan.html#d-drops">계획 3.5</a>).</p>
 <table>
 <tr><th>값 (낙하 9 m/s)</th><th>크기</th><th>float 한 칸</th></tr>
 <tr><td>감지 않은 y 몫, 실행 1 시간</td><td>32,400 m</td><td>0.002 m</td></tr>
@@ -263,7 +263,7 @@ head   = boxMin + local × rainBoxSize                         // 빗줄기 머�
 <p>남은 큰 수는 <code>cameraPosition</code> 입니다. <code>boxMin</code> 을 카메라 위치에서 빼서 만들므로, 원점에서 수 km 떨어진 곳에서는 카메라 좌표의 float 칸이 빗방울 위치에 그대로 들어갑니다. 테스트 씬처럼 원점 근처에서는 문제가 되지 않습니다.</p>
 
 <h3>2-4. 차폐 맵은 그림자 맵과 같은 원리</h3>
-<p>그림자 맵은 "빛에서 처음 보이는 깊이"를 담습니다. 비는 위에서 내려오므로 빛 대신 비의 방향(여기서는 바로 아래)으로 같은 것을 만들면, 텍셀 하나가 "이 xz 에서 비가 처음 닿는 높이"가 됩니다(<a href="../plan/rain-plan.html#concept">계획 2장</a>, <a href="shadow-map-study.html">그림자 맵 학습</a>). 방향광 그림자와 똑같이 직교 투영이라 깊이가 선형이고, 깊이에서 높이로 바로 바뀝니다.</p>
+<p>그림자 맵은 "빛에서 처음 보이는 깊이"를 담습니다. 비는 위에서 내려오므로 빛 대신 비의 방향(여기서는 바로 아래)으로 같은 것을 만들면, 텍셀 하나가 "이 xz 에서 비가 처음 닿는 높이"가 됩니다(<a href="../features/rain/rain-plan.html#concept">계획 2장</a>, <a href="shadow-map-study.html">그림자 맵 학습</a>). 방향광 그림자와 똑같이 직교 투영이라 깊이가 선형이고, 깊이에서 높이로 바로 바뀝니다.</p>
 <pre><code>height(texel) = rainMapY.x − depth × rainMapY.y     // 윗면 y − depth × 200 m
 depth = 1 (지운 값) 또는 맵 밖  →  −10³⁰ (열린 하늘)
 RainExposed(p) = p.y ≥ height(p.xz) − rainMapY.z      // 여유 = 텍셀 2 개 + 5 cm</code></pre>
@@ -322,7 +322,7 @@ RainExposed(p) = p.y ≥ height(p.xz) − rainMapY.z      // 여유 = 텍셀 2 �
 <tr><td>알파 테스트 그림자: 잎 무늬대로 빛이 샘</td><td>잎 판 사이로 비가 샘</td><td>그림자의 알파 테스트 변형(<code>Pass_ShadowAlpha</code>)을 그대로 씀</td></tr>
 <tr><td>그림자를 만들지 않는 재질(unlit·블렌딩·<code>castShadows</code> 끔·바다)</td><td>비를 막지 않음</td><td>그림자 PSO 가 있는 항목만 차폐 맵에 들어감</td></tr>
 </table>
-<p>방향을 바로 아래로 고정한 것은 b0 칸 몇 개로 "xz → uv, 깊이 → y" 가 끝나게 하려는 선택입니다. 바람에 기운 비를 맞추려면 4×4 행렬이 필요해 b0 가 64 B 커지는데, 차이는 처마 끝 수십 cm 라 후속 작업으로 남겼습니다(<a href="../plan/rain-plan.html#d-table">계획 3.2</a> 차폐 방향 행).</p>
+<p>방향을 바로 아래로 고정한 것은 b0 칸 몇 개로 "xz → uv, 깊이 → y" 가 끝나게 하려는 선택입니다. 바람에 기운 비를 맞추려면 4×4 행렬이 필요해 b0 가 64 B 커지는데, 차이는 처마 끝 수십 cm 라 후속 작업으로 남겼습니다(<a href="../features/rain/rain-plan.html#d-table">계획 3.2</a> 차폐 방향 행).</p>
 
 <h3>2-5. 젖은 표면의 물리</h3>
 <p>물에 젖은 흙·콘크리트·천이 어두워지는 이유로 그래픽스와 광학 문헌이 드는 설명은 아래와 같습니다(<a href="#refs">참고 문서</a>).</p>
@@ -347,7 +347,7 @@ RainExposed(p) = p.y ≥ height(p.xz) − rainMapY.z      // 여유 = 텍셀 2 �
 <tr><td>7</td><td>G-buffer 패스 또는 포워드 메인 패스</td><td>재질 PS 의 <code>EvaluateMaterialSurface</code> 가 <code>ApplyWetness</code> → <code>ApplyWetNormal</code>(t24, b0 의 비 칸)</td></tr>
 <tr><td>8</td><td><code>RenderScenePass</code> 의 두 번째 패스(깊이 읽기 전용) → <code>Renderer::DrawRain</code></td><td>GPU 구간 <code>Rain</code>. 파티클 다음에 빗줄기(<code>Pass_Rain</code>)와 튐(<code>Pass_RainSplash</code>). 그릴 것이 있으면 이 패스가 열림</td></tr>
 </table>
-<p>젖음은 디퍼드 조명 패스에서 하지 않고 재질 PS 에서 합니다. 포워드 재질도 젖어야 하고, F0 가 젖은 알베도를 따라가야 금속 재질이 맞습니다. 디퍼드 조명 패스에서 G-buffer 값을 고치면 F0 가 이미 구워져 있습니다(<a href="../plan/rain-plan.html#d-table">계획 3.2</a> 젖음 적용 위치 행, <a href="deferred-gbuffer-study.html#shared">디퍼드 G-buffer 학습 3-2</a>). 프레임 전체 순서는 <a href="frame-structure-study.html#passes">프레임 구조 학습</a>에 있습니다.</p>
+<p>젖음은 디퍼드 조명 패스에서 하지 않고 재질 PS 에서 합니다. 포워드 재질도 젖어야 하고, F0 가 젖은 알베도를 따라가야 금속 재질이 맞습니다. 디퍼드 조명 패스에서 G-buffer 값을 고치면 F0 가 이미 구워져 있습니다(<a href="../features/rain/rain-plan.html#d-table">계획 3.2</a> 젖음 적용 위치 행, <a href="deferred-gbuffer-study.html#shared">디퍼드 G-buffer 학습 3-2</a>). 프레임 전체 순서는 <a href="frame-structure-study.html#passes">프레임 구조 학습</a>에 있습니다.</p>
 </section>
 
 <section id="occlusion">
@@ -364,7 +364,7 @@ RainExposed(p) = p.y ≥ height(p.xz) − rainMapY.z      // 여유 = 텍셀 2 �
 <tr><td>텍스처</td><td><code>D32_FLOAT</code>, DSV + SRV, <code>"RainOcclusionMap"</code></td><td>비가 처음 생길 때와 해상도가 바뀔 때만 만듦</td></tr>
 </table>
 <p>윗면 높이를 1 m 단위로 내리는 것도 스냅입니다. 카메라가 위아래로 움직일 때 깊이 0 의 자리가 흔들리지 않게 합니다.</p>
-<p>계획에는 카메라 위 50 m 였고 코드는 100 m 입니다(<a href="../plan/rain-plan.html#d-table">계획 3.2</a>).</p>
+<p>계획에는 카메라 위 50 m 였고 코드는 100 m 입니다(<a href="../features/rain/rain-plan.html#d-table">계획 3.2</a>).</p>
 <p>텍셀 스냅이 왜 떨림을 없애는지는 CSM 과 같습니다. 중심이 텍셀 격자에 앉으면 격자 전체가 월드에 고정되고, 카메라가 움직여도 같은 지붕 가장자리는 같은 텍셀에 떨어집니다. 상자 크기가 고정이라는 전제가 필요한데, 차폐 맵은 크기가 컴포넌트 값 하나라 저절로 지켜집니다(<a href="csm-study.html#theory">CSM 학습 2장</a>).</p>
 
 <h3>4-2. 바이어스 없는 변형 (키 비트 11)</h3>
@@ -382,19 +382,19 @@ RainExposed(p) = p.y ≥ height(p.xz) − rainMapY.z      // 여유 = 텍셀 2 �
 <li>튐: <code>VS_RainSplash</code> 는 튐의 바닥을 <code>RainOccluderHeight(xz) + 0.01</code> 에 둡니다. 맵 높이가 지붕면보다 낮으면 튐이 지붕 속에 묻혀 깊이 테스트에서 가려집니다. 경사 지붕 위의 튐이 사라집니다.</li>
 <li>빗줄기와 젖음: 판정은 <code>p.y ≥ height − 여유</code> 라, 높이가 낮아지면 지붕 바로 밑의 점까지 "비를 맞음"이 됩니다. 얇은 지붕이나 처마 바로 밑으로 비가 새고 그 자리가 젖습니다.</li>
 </ul>
-<p>기록은 증상을 "그림자의 기울기 바이어스(2.0)가 위에서 본 경사 지붕을 수십 cm 아래로 밀어 지붕 위 빗방울까지 잘라냄"이라고 적었습니다(<a href="../plan/rain-record.html#diff">기록 2장</a>). "수십 cm 아래로 민다"는 크기는 위 계산과 맞습니다. 다만 맵이 낮아지면 판정은 빗방울을 덜 자르는 쪽으로 움직이므로, 코드로 보면 눈에 띄는 증상은 지붕 위 튐이 묻히는 것과 처마 밑으로 새는 것입니다. 이 문서는 코드에서 나오는 쪽으로 적었습니다.</p>
+<p>기록은 증상을 "그림자의 기울기 바이어스(2.0)가 위에서 본 경사 지붕을 수십 cm 아래로 밀어 지붕 위 빗방울까지 잘라냄"이라고 적었습니다(<a href="../features/rain/rain-record.html#diff">기록 2장</a>). "수십 cm 아래로 민다"는 크기는 위 계산과 맞습니다. 다만 맵이 낮아지면 판정은 빗방울을 덜 자르는 쪽으로 움직이므로, 코드로 보면 눈에 띄는 증상은 지붕 위 튐이 묻히는 것과 처마 밑으로 새는 것입니다. 이 문서는 코드에서 나오는 쪽으로 적었습니다.</p>
 <p>바이어스를 빼도 여드름 걱정은 없습니다. 차폐 맵은 "받는 면"이 맵을 그린 면과 같은 경우, 즉 지붕 자신의 젖음에만 같은 깊이를 비교합니다. 그 비교 여유는 래스터라이저 대신 셰이더의 <code>rainMapY.z</code>(텍셀 두 개 + 5 cm ≈ 21 cm) <span class="tag chk">계산값</span>와 법선 쪽 오프셋(4-5)으로 줍니다.</p>
 <p><code>DrawItem::occluderPipeline</code> 은 비가 있는 프레임에만 채우므로 비가 없는 씬의 PSO 수는 그대로입니다(PSO 캐시 키는 <a href="rhi-pso-study.html#cache">RHI·PSO 학습</a>).</p>
 
 <h3>4-3. 그림자 패스와 같은 본문 (<code>DrawDepthView</code>)</h3>
 <p><code>Renderer::DrawDepthView</code>(<code>Graphics/RendererShadow.cpp</code>)는 원래 <code>RenderShadowAtlasPass</code> 에서 뷰 하나를 그리는 본문을 함수로 뺀 것입니다. b5 에 viewProj 를 올리고, 절두체(직교 뷰는 near 평면을 뺌)와 범위 구(cullSphere.w &gt; 0 일 때만)로 컬링한 뒤 <code>m_drawList</code> 를 그립니다. 원래 그림자 패스 본문과 다른 점은 PSO 를 <code>occluder</code> 인자로 고르는 것과 통계 카운터를 인자로 받는 것입니다. 같은 렌더 패스 안의 "직전 PSO·메시·재질"은 <code>DepthDrawState</code> 로 이어 씁니다.</p>
 <p><code>RenderRainOcclusionPass</code> 는 맵을 DepthWrite 로 바꾸고 1 로 지운 뒤 뷰포트를 맵 전체로 잡고 <code>DrawDepthView(viewProj, cullSphere = 0, perspective = false, occluder = true)</code> 를 부릅니다. <code>m_drawList</code> 는 메인 카메라로 미리 컬링되지 않은 목록이라 화면 밖 머리 위의 지붕도 맵에 들어갑니다.</p>
-<p>그림자 아틀라스의 칸으로 넣지 않고 전용 텍스처·전용 패스로 둔 이유는, 그림자를 만드는 조명이 없는 씬에서는 그림자 패스 자체가 돌지 않고(<code>m_shadowViewCount</code>), b6 의 그림자 뷰 칸도 차지하기 때문입니다(<a href="../plan/rain-plan.html#d-table">계획 3.2</a>).</p>
-<p>같은 텍스처가 프레임 셋 t24 로 묶인 채로 DSV 로 쓰이는 점은 그림자 맵 t8 과 같은 길로 해결합니다. D3D11 은 <code>BeginRenderPass</code> 가 쓰기 깊이 타깃의 SRV 바인딩을 풀고 다음 씬 패스가 셋을 다시 꽂습니다. D3D12 는 DepthWrite ↔ ShaderResource 배리어로 오갑니다. 맵이 DepthWrite 상태인 동안에도 프레임 셋 테이블은 여전히 t24 로 그 맵을 가리키지만, 이 패스가 쓰는 그림자 VS·알파 PS 는 그 맵을 읽지 않습니다(<a href="../plan/rain-record.html#occ-hazard">기록 4.4</a>, <a href="binding-study.html#sets">바인딩 학습</a>).</p>
+<p>그림자 아틀라스의 칸으로 넣지 않고 전용 텍스처·전용 패스로 둔 이유는, 그림자를 만드는 조명이 없는 씬에서는 그림자 패스 자체가 돌지 않고(<code>m_shadowViewCount</code>), b6 의 그림자 뷰 칸도 차지하기 때문입니다(<a href="../features/rain/rain-plan.html#d-table">계획 3.2</a>).</p>
+<p>같은 텍스처가 프레임 셋 t24 로 묶인 채로 DSV 로 쓰이는 점은 그림자 맵 t8 과 같은 길로 해결합니다. D3D11 은 <code>BeginRenderPass</code> 가 쓰기 깊이 타깃의 SRV 바인딩을 풀고 다음 씬 패스가 셋을 다시 꽂습니다. D3D12 는 DepthWrite ↔ ShaderResource 배리어로 오갑니다. 맵이 DepthWrite 상태인 동안에도 프레임 셋 테이블은 여전히 t24 로 그 맵을 가리키지만, 이 패스가 쓰는 그림자 VS·알파 PS 는 그 맵을 읽지 않습니다(<a href="../features/rain/rain-record.html#occ-hazard">기록 4.4</a>, <a href="binding-study.html#sets">바인딩 학습</a>).</p>
 
 <h3>4-4. 비가 없으면 흰 텍스처</h3>
 <p>D3D12 디스크립터 테이블에는 유효한 뷰가 있어야 하므로 t24 를 비워 둘 수 없습니다. <code>UpdateFrameSet</code> 은 비가 없으면 <code>m_textures.GetWhite()</code> 를 꽂습니다. 흰색 = 깊이 1 = "아무것도 없음 = 열린 하늘"이라 혹시 읽어도 결과가 맞는 값입니다. 실제로는 <code>rainParams.z</code>(맵 있음)가 0 이라 셰이더가 맵을 읽지 않고, <code>rainParams.y</code>(젖음)가 0 이라 젖음의 lerp 도 모두 원래 값을 그대로 남깁니다. 두 값이 모두 0 이므로 비가 없는 씬의 화면은 바뀌지 않습니다.</p>
-<p>기록의 회귀 비교에서 7개 씬 × 두 백엔드의 차이는 같은 바이너리끼리 찍어도 나는 잡음 수준이었습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#v-reg">기록 9.4</a>.</p>
+<p>기록의 회귀 비교에서 7개 씬 × 두 백엔드의 차이는 같은 바이너리끼리 찍어도 나는 잡음 수준이었습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../features/rain/rain-record.html#v-reg">기록 9.4</a>.</p>
 
 <h3>4-5. 셰이더에서 읽기 — 점 판정과 면 판정</h3>
 <p>맵은 <code>Load</code> 로만 읽습니다. 샘플러가 없어 VS 에서도, 분기 안에서도 안전합니다.</p>
@@ -406,7 +406,7 @@ RainExposed(p) = p.y ≥ height(p.xz) − rainMapY.z      // 여유 = 텍셀 2 �
 <tr><td><code>RainExposure(p, n)</code></td><td>법선 쪽으로 텍셀 1.5 개(약 12 cm) 옮긴 점 q 에서 이웃 네 텍셀 판정을 쌍선형으로 섞음, 0..1</td><td>젖음, 디버그 뷰 18 의 R</td></tr>
 </table>
 <p>빗줄기는 공중의 점이라 한 텍셀 판정이면 됩니다. 빗줄기 꼬리가 지붕 밑으로 조금 들어가는 것은 PS 의 소프트 페이드가 가립니다.</p>
-<p>표면은 사정이 다릅니다. 벽 위의 점은 맵에서 늘 벽 꼭대기보다 아래라 그대로 비교하면 모든 벽이 "가려짐"이 됩니다. 법선 쪽으로 옮기면 벽 바깥 땅 위의 높이와 비교되고, 처마 밑 벽은 처마 높이와 비교되어 마릅니다(그림 2). 쌍선형 섞기는 PCF 와 같은 생각으로, 지붕 가장자리 아래 바닥의 7.8 cm 계단을 부드러운 젖음 경계로 바꿉니다. 계획은 한 점 판정에서 시작해 "거슬리면 2×2 비교"를 남겨 두었고, 구현에서 넣었습니다(<a href="../plan/rain-plan.html#d-wet">계획 3.6</a>).</p>
+<p>표면은 사정이 다릅니다. 벽 위의 점은 맵에서 늘 벽 꼭대기보다 아래라 그대로 비교하면 모든 벽이 "가려짐"이 됩니다. 법선 쪽으로 옮기면 벽 바깥 땅 위의 높이와 비교되고, 처마 밑 벽은 처마 높이와 비교되어 마릅니다(그림 2). 쌍선형 섞기는 PCF 와 같은 생각으로, 지붕 가장자리 아래 바닥의 7.8 cm 계단을 부드러운 젖음 경계로 바꿉니다. 계획은 한 점 판정에서 시작해 "거슬리면 2×2 비교"를 남겨 두었고, 구현에서 넣었습니다(<a href="../features/rain/rain-plan.html#d-wet">계획 3.6</a>).</p>
 </section>
 
 <section id="cb">
@@ -420,7 +420,7 @@ RainExposed(p) = p.y ≥ height(p.xz) − rainMapY.z      // 여유 = 텍셀 2 �
 <tr><td>624</td><td><code>rainSurface</code></td><td>물결 켬 1/0</td><td>웅덩이 양</td><td>빗방울이 떨어지는 칸 비율</td><td>물결이 이웃 칸 2×2 를 봄 1/0</td></tr>
 <tr><td>640</td><td><code>rainRipple</code></td><td>링 단면 배율 π / 반폭 (1/칸)</td><td>최대 반지름 (칸)</td><td>주기 / 다 퍼지는 시간</td><td>노멀 기울기 배율 (0.35 × <code>rippleStrength</code>)</td></tr>
 </table>
-<p>젖음·웅덩이·물결은 모든 불투명 재질 PS 가 읽으므로 b8 이 아니라 b0 에 있어야 합니다. b0 는 576 → 640 B 가 되었고, 2026-12-09 물결 링 모양 칸 <code>rainRipple</code> 이 붙어 656 B 입니다. D3D12 는 루트 CBV 를 256 B 단위로 떼므로 업로드 링 사용량은 768 B 로 같습니다(<a href="../plan/rain-record.html#binding">기록 8장</a>). <code>Graphics/ShaderConstants.h</code> 의 <code>static_assert</code> 가 <code>rainParams</code> = 576, <code>rainSurface</code> = 624, <code>rainRipple</code> = 640 을 고정하고, HLSL 쪽은 <code>Shaders/Common.hlsli</code> 의 <code>cbuffer PerFrame</code> 끝에 있습니다(<a href="../overview/rendering-analysis.html#c10-6">rendering-analysis 10.6</a>).</p>
+<p>젖음·웅덩이·물결은 모든 불투명 재질 PS 가 읽으므로 b8 이 아니라 b0 에 있어야 합니다. b0 는 576 → 640 B 가 되었고, 2026-12-09 물결 링 모양 칸 <code>rainRipple</code> 이 붙어 656 B 입니다. D3D12 는 루트 CBV 를 256 B 단위로 떼므로 업로드 링 사용량은 768 B 로 같습니다(<a href="../features/rain/rain-record.html#binding">기록 8장</a>). <code>Graphics/ShaderConstants.h</code> 의 <code>static_assert</code> 가 <code>rainParams</code> = 576, <code>rainSurface</code> = 624, <code>rainRipple</code> = 640 을 고정하고, HLSL 쪽은 <code>Shaders/Common.hlsli</code> 의 <code>cbuffer PerFrame</code> 끝에 있습니다(<a href="../overview/rendering-analysis.html#c10-6">rendering-analysis 10.6</a>).</p>
 
 <h3>5-2. b8 <code>RainConstants</code> (144 B)</h3>
 <table>
@@ -461,7 +461,7 @@ RainExposed(p) = p.y ≥ height(p.xz) − rainMapY.z      // 여유 = 텍셀 2 �
 <li>폭을 최소 1 픽셀로 키우고 키운 만큼 어둡게 함(6-2). 근접 페이드 적용(6-3).</li>
 <li>뷰 공간에서 머리–꼬리를 lerp 하고 옆으로 폭의 절반을 더해 투영. 화면을 향한 축 고정 빌보드임.</li>
 </ol>
-<p>원근 나눗셈한 좌표로 방향을 잡는 이유는 빗줄기가 화면에서 실제로 그려지는 방향에 수직인 폭을 주려는 것입니다. 계획에서는 월드에서 <code>cross(velocity, p − cameraPosition)</code> 로 잡는 안이었는데, 코드는 화면 공간에서 정합니다(<a href="../plan/rain-plan.html#d-drops">계획 3.5</a>).</p>
+<p>원근 나눗셈한 좌표로 방향을 잡는 이유는 빗줄기가 화면에서 실제로 그려지는 방향에 수직인 폭을 주려는 것입니다. 계획에서는 월드에서 <code>cross(velocity, p − cameraPosition)</code> 로 잡는 안이었는데, 코드는 화면 공간에서 정합니다(<a href="../features/rain/rain-plan.html#d-drops">계획 3.5</a>).</p>
 
 <h3>6-2. 1 픽셀 폭과 밝기 보정</h3>
 <pre><code>pixel      = RainPixelWorldSize(viewZ) = viewZ × 2 / (proj[1][1] × 화면 높이)
@@ -475,7 +475,7 @@ widthScale = streakWidth / width      // 키운 만큼 어둡게 — 화면에 �
 <tr><td>5 m</td><td>9.3 mm</td><td>0.43</td></tr>
 <tr><td>15 m (상자 가장자리)</td><td>28 mm</td><td>0.14</td></tr>
 </table>
-<p>표는 <code>Camera::SetLens</code> 기본 시야각 45° 를 가정한 계산값입니다 <span class="tag chk">계산값</span>. 이 보정 때문에 계획의 <code>brightness</code> 0.25 로는 빗줄기가 거의 보이지 않았습니다. 기록에 따르면 폭 비율 약 0.4, PS 단면·기울기 약 0.4, IBL 세기(Sponza 0.5)가 겹쳐 HDR 0.01 수준이었고, 그래서 <code>brightness</code> 기본값을 1.0, <code>streakLength</code> 를 0.4 로 올렸습니다(<a href="../plan/rain-record.html#debug">기록 10장</a>).</p>
+<p>표는 <code>Camera::SetLens</code> 기본 시야각 45° 를 가정한 계산값입니다 <span class="tag chk">계산값</span>. 이 보정 때문에 계획의 <code>brightness</code> 0.25 로는 빗줄기가 거의 보이지 않았습니다. 기록에 따르면 폭 비율 약 0.4, PS 단면·기울기 약 0.4, IBL 세기(Sponza 0.5)가 겹쳐 HDR 0.01 수준이었고, 그래서 <code>brightness</code> 기본값을 1.0, <code>streakLength</code> 를 0.4 로 올렸습니다(<a href="../features/rain/rain-record.html#debug">기록 10장</a>).</p>
 
 <h3>6-3. 페이드 셋과 PS</h3>
 <table>
@@ -489,7 +489,7 @@ widthScale = streakWidth / width      // 키운 만큼 어둡게 — 화면에 �
 
 <h3>6-4. 블렌드: 정렬이 필요 없는 가산</h3>
 <p>빗줄기·튐 PSO 는 파티클 PSO 를 그대로 복사합니다. 블렌드는 <code>src × One + dst × InvSrcAlpha</code> 이고 PS 가 알파 0 을 내보내므로 <code>dst + src</code>, 곧 가산입니다. 더하기는 순서와 무관해서 빗방울 2만 개를 정렬하지 않아도 됩니다.</p>
-<p>깊이는 테스트만 하고 쓰지 않으며, 속도 버퍼에도 쓰지 않습니다(두 번째 패스는 HDR 색 타깃 하나). 그래서 TAA 를 켜면 1 픽셀 줄이 조금 흐려질 뿐 남아 있습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#v-live">기록 9.3</a>.</p>
+<p>깊이는 테스트만 하고 쓰지 않으며, 속도 버퍼에도 쓰지 않습니다(두 번째 패스는 HDR 색 타깃 하나). 그래서 TAA 를 켜면 1 픽셀 줄이 조금 흐려질 뿐 남아 있습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../features/rain/rain-record.html#v-live">기록 9.3</a>.</p>
 <p>조명은 받지 않습니다. 실제 물방울은 굴절로 주변 빛을 모아 보여 주지만 여기서는 환경광 세기를 곱한 색으로 근사합니다.</p>
 </section>
 
@@ -507,7 +507,7 @@ roughness = lerp(roughness, min(roughness, 0.12), wet × 0.85)   // 물막
 albedo   *= lerp(1, 0.6, puddle)
 metallic  = lerp(metallic, 0, puddle)
 roughness = lerp(roughness, 0.03, puddle)</code></pre>
-<p>부르는 자리는 거칠기를 정한 뒤, F0 를 만들기 전입니다. 금속의 F0 는 알베도이므로 F0 가 젖은 값을 따라가야 합니다. 함수가 <code>SurfaceData</code> 를 통째로 받지 않고 칸 셋을 따로 받는 것은 FXC 가 다 채워지지 않은 <code>inout</code> 구조체를 거부하기 때문입니다(X3508, <a href="../plan/rain-record.html#debug">기록 10장</a>).</p>
+<p>부르는 자리는 거칠기를 정한 뒤, F0 를 만들기 전입니다. 금속의 F0 는 알베도이므로 F0 가 젖은 값을 따라가야 합니다. 함수가 <code>SurfaceData</code> 를 통째로 받지 않고 칸 셋을 따로 받는 것은 FXC 가 다 채워지지 않은 <code>inout</code> 구조체를 거부하기 때문입니다(X3508, <a href="../features/rain/rain-record.html#debug">기록 10장</a>).</p>
 <table>
 <tr><th>면 (거칠기 0.95 유전체, 완전히 젖음)</th><th>wet</th><th>알베도 배율</th><th>거칠기</th></tr>
 <tr><td>열린 바닥</td><td>1</td><td>0.45</td><td>0.24</td></tr>
@@ -516,9 +516,9 @@ roughness = lerp(roughness, 0.03, puddle)</code></pre>
 <tr><td>금속 바닥 (metallic 1)</td><td>1</td><td>1 (어두워지지 않음)</td><td>min(r, 0.12) 쪽으로 85%</td></tr>
 <tr><td>지붕 밑 바닥</td><td>0</td><td>1</td><td>0.95</td></tr>
 </table>
-<p>표는 계산값입니다 <span class="tag chk">계산값</span>. 기록에서 안뜰 바닥은 알베도가 선형으로 약 0.45 배, 거칠기가 0.95 에서 0.24~0.43 으로 내려갔습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#v-wet">기록 9.2</a>. 0.43 쪽은 바닥 텍스처 자체의 거칠기 편차와 쌍선형 경계에서 wet 이 1 보다 작은 자리로 보입니다.</p>
-<p>거칠기를 0.12 로 바로 두지 않고 <code>min(r, 0.12)</code> 쪽으로 85% 만 가는 것은, 원래 매끈한 재질은 더 거칠어지지 않게 하고 젖어도 원래 재질의 결이 조금 남게 하려는 것입니다. 위 <code>ApplyWetness</code> 식은 계획의 식(알베도 0.55, porous 에 거칠기 항, 거칠기 lerp 100%)에서 값을 바꾼 것입니다(<a href="../plan/rain-plan.html#d-wet">계획 3.6</a>).</p>
-<p>기록에는 조명 화면에서 마른 바닥과의 밝기 차가 생각보다 작았다고 적혀 있습니다. 스치는 각도에서 거칠기가 낮아진 만큼 밝은 하늘의 IBL 반사가 늘기 때문입니다(<a href="../plan/rain-record.html#v-wet">기록 9.2</a>, <a href="ibl-study.html">IBL 학습</a>). 젖은 바닥이 "젖어 보이는" 데에는 주변 물체가 비치는 반사가 크게 기여하는데, 이 엔진에는 화면 공간 반사가 없어 반사가 흐린 큐브맵뿐입니다(12장).</p>
+<p>표는 계산값입니다 <span class="tag chk">계산값</span>. 기록에서 안뜰 바닥은 알베도가 선형으로 약 0.45 배, 거칠기가 0.95 에서 0.24~0.43 으로 내려갔습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../features/rain/rain-record.html#v-wet">기록 9.2</a>. 0.43 쪽은 바닥 텍스처 자체의 거칠기 편차와 쌍선형 경계에서 wet 이 1 보다 작은 자리로 보입니다.</p>
+<p>거칠기를 0.12 로 바로 두지 않고 <code>min(r, 0.12)</code> 쪽으로 85% 만 가는 것은, 원래 매끈한 재질은 더 거칠어지지 않게 하고 젖어도 원래 재질의 결이 조금 남게 하려는 것입니다. 위 <code>ApplyWetness</code> 식은 계획의 식(알베도 0.55, porous 에 거칠기 항, 거칠기 lerp 100%)에서 값을 바꾼 것입니다(<a href="../features/rain/rain-plan.html#d-wet">계획 3.6</a>).</p>
+<p>기록에는 조명 화면에서 마른 바닥과의 밝기 차가 생각보다 작았다고 적혀 있습니다. 스치는 각도에서 거칠기가 낮아진 만큼 밝은 하늘의 IBL 반사가 늘기 때문입니다(<a href="../features/rain/rain-record.html#v-wet">기록 9.2</a>, <a href="ibl-study.html">IBL 학습</a>). 젖은 바닥이 "젖어 보이는" 데에는 주변 물체가 비치는 반사가 크게 기여하는데, 이 엔진에는 화면 공간 반사가 없어 반사가 흐린 큐브맵뿐입니다(12장).</p>
 
 <h3>7-3. 웅덩이 — <code>RainPuddle</code></h3>
 <pre><code>조건  : 웅덩이 양 > 0, wet > 0.5, n.y > 0.95 (기울기 약 18° 이하)
@@ -526,7 +526,7 @@ noise = 0.65 × ValueNoise(xz × 0.35) + 0.35 × ValueNoise(xz × 1.1 + 17)
 문턱  = lerp(0.85, 0.3, puddles)          // 기본 0.5 → 0.575
 puddle = smoothstep(문턱, 문턱 + 0.08, noise) × saturate((wet − 0.5) / 0.3) × saturate((n.y − 0.95) / 0.04)</code></pre>
 <p>월드 xz 의 저주파 값 노이즈라 웅덩이 자리는 월드에 고정되고 텍스처가 필요 없습니다. 젖음이 0.5 를 넘은 뒤부터 0.8 까지 자라므로 비가 오기 시작하면 바닥이 먼저 어두워지고 웅덩이는 나중에 생깁니다.</p>
-<p>기울기 조건은 처음 0.85(약 32°)였는데 Sponza 경사 지붕에 웅덩이가 생겨 0.95 로 올렸습니다. 컷아웃 재질(잎·철망, <code>alphaCutoff &gt; 0</code>)은 <code>EvaluateMaterialSurface</code> 에서 웅덩이를 0 으로 둡니다. 평평한 잎 판 위 웅덩이가 하늘을 거울처럼 비춰 하얗게 보였기 때문입니다(<a href="../plan/rain-record.html#debug">기록 10장</a>).</p>
+<p>기울기 조건은 처음 0.85(약 32°)였는데 Sponza 경사 지붕에 웅덩이가 생겨 0.95 로 올렸습니다. 컷아웃 재질(잎·철망, <code>alphaCutoff &gt; 0</code>)은 <code>EvaluateMaterialSurface</code> 에서 웅덩이를 0 으로 둡니다. 평평한 잎 판 위 웅덩이가 하늘을 거울처럼 비춰 하얗게 보였기 때문입니다(<a href="../features/rain/rain-record.html#debug">기록 10장</a>).</p>
 <p>웅덩이 안에서는 <code>ApplyWetNormal</code> 이 노멀을 기하 노멀 쪽으로 펴서 노멀 맵의 요철을 물이 덮은 것처럼 만듭니다. 웅덩이가 아닌 젖은 면은 노멀 맵 굴곡을 그대로 둡니다.</p>
 
 <h3>7-4. 젖음 보간 — <code>wetTime</code>·<code>dryTime</code></h3>
@@ -540,7 +540,7 @@ puddle = smoothstep(문턱, 문턱 + 0.08, noise) × saturate((wet − 0.5) / 0.
 <li><code>Renderer::ResetTemporalHistory</code> 뒤(씬 불러오기·재생 시작/정지, <code>m_rainSnapWetness</code>)</li>
 <li><code>Rain</code> 오브젝트가 새로 생기거나 바뀐 프레임(<code>m_rainPrevObject</code>)</li>
 </ul>
-<p>천천히 젖고 마르는 연출은 같은 <code>Rain</code> 의 세기를 바꿀 때만 일어납니다. 게임 스크립트가 <code>GetBehaviour&lt;Rain&gt;()</code> 로 <code>intensity</code> 를 바꾸면 빗줄기는 바로, 젖음은 이 식을 따라 천천히 바뀝니다. 이 과정은 기록에서도 화면으로 확인하지 못한 항목입니다(<a href="../plan/rain-record.html#v-none">기록 9.7</a>).</p>
+<p>천천히 젖고 마르는 연출은 같은 <code>Rain</code> 의 세기를 바꿀 때만 일어납니다. 게임 스크립트가 <code>GetBehaviour&lt;Rain&gt;()</code> 로 <code>intensity</code> 를 바꾸면 빗줄기는 바로, 젖음은 이 식을 따라 천천히 바뀝니다. 이 과정은 기록에서도 화면으로 확인하지 못한 항목입니다(<a href="../features/rain/rain-record.html#v-none">기록 9.7</a>).</p>
 </section>
 
 <section id="impact">
@@ -585,7 +585,7 @@ active = RainHash01(hc ^ …) &lt; rainSurface.z                 // 이번 주�
 </svg>
 <figcaption>그림 3. 칸 하나의 시간표(물결은 기본값). 빗방울이 떨어지는 순간 튐이 0.35 s 동안 그려지고, 같은 자리에서 물결 링이 한 주기(0.77 s) 동안 칸의 1/4(0.0875 m)까지 퍼지며 (1 − phase)² 로 사라집니다. 다음 주기에는 칸 안의 다른 자리에서 다시 시작합니다. <span class="tag chk">계산값</span></figcaption>
 </figure>
-<p>물결(재질 PS)과 튐(<code>VS_RainSplash</code>)은 같은 함수를 부릅니다. 둘이 같은 칸·같은 해시·같은 시간을 보므로 튐이 터진 자리에서 같은 순간 물결 링이 퍼지기 시작합니다. 처음 구현에서는 튐이 자기 해시로 카메라 주변에 따로 흩뿌려져 물결과 자리가 맞지 않았고, 물결은 칸 중심이 고정이라 같은 점에서 1.3 Hz 로 링이 계속 생겼습니다. 0e20f6c 에서 둘을 이 함수로 합쳤고, 물결 세기를 잠시 8 배로 키워 겹쳐 보니 튐마다 발밑에 링이 있었습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#s3-impact">기록 7.1</a>. 튐이 없는 링은 튐(0.35 s)이 끝난 뒤에도 계속 퍼지는 링입니다.</p>
+<p>물결(재질 PS)과 튐(<code>VS_RainSplash</code>)은 같은 함수를 부릅니다. 둘이 같은 칸·같은 해시·같은 시간을 보므로 튐이 터진 자리에서 같은 순간 물결 링이 퍼지기 시작합니다. 처음 구현에서는 튐이 자기 해시로 카메라 주변에 따로 흩뿌려져 물결과 자리가 맞지 않았고, 물결은 칸 중심이 고정이라 같은 점에서 1.3 Hz 로 링이 계속 생겼습니다. 0e20f6c 에서 둘을 이 함수로 합쳤고, 물결 세기를 잠시 8 배로 키워 겹쳐 보니 튐마다 발밑에 링이 있었습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../features/rain/rain-record.html#s3-impact">기록 7.1</a>. 튐이 없는 링은 튐(0.35 s)이 끝난 뒤에도 계속 퍼지는 링입니다.</p>
 <p>짝을 이루는 것은 물결과 튐이고, 공중의 빗줄기는 이 칸과 무관합니다. 빗줄기 하나가 떨어진 자리에 튐이 생기는 것은 아닙니다. 대신 빈도는 비슷하게 맞습니다. 기본값에서 빗방울 2만 개가 30 × 12 × 30 m 상자에 있으면 밀도 1.85 개/m³, 낙하 9 m/s 로 바닥에 닿는 수는 약 16.7 개/m²·s 이고, 칸 격자는 두 겹 × 1.3 Hz / 0.35² ≈ 21.2 개/m²·s 입니다 <span class="tag chk">계산값</span>.</p>
 
 <h3>8-2. 물결 링 노멀 — <code>RainRipple</code></h3>
@@ -597,7 +597,7 @@ slope += (offset / d) × cos(x / 2) × sin(x) × (1 − spread)²   // |x| &lt; 
 slope *= rainRipple.w × rainSurface.x × saturate(1 − 거리 / 25 m)   // rainRipple.w 기본 0.35 (0.35 × rippleStrength)
 // ApplyWetNormal: n = normalize(n + (slope.x, 0, slope.y) × weight)</code></pre>
 <p>코드 주석은 출처로 Lagarde 연재의 2b 를 적었습니다. 이 엔진은 링을 텍스처 없이 계산합니다. 링 단면 높이장을 미분한 기울기 식을 셰이더에서 직접 계산해 노멀의 xz 에 더하므로 텍스처도 렌더 타깃도 없습니다. 기본값의 링 반폭은 π/24 칸 ≈ 4.6 cm 입니다 <span class="tag chk">계산값</span>. 기본값(링 바깥 끝이 칸의 0.4 이하)에서는 두 겹이라 픽셀마다 칸 두 개만 보면 되고, 비용은 해시 몇 번과 삼각함수 두 번입니다.</p>
-<p><b>링 모양 필드 (2026-12-09).</b> <code>rainRipple</code> 의 네 값은 <code>Renderer::PrepareRain</code> 이 <code>Rain</code> 컴포넌트의 <code>rippleWidth</code>·<code>rippleRadius</code>·<code>rippleSpeed</code>·<code>rippleStrength</code> 를 범위로 자른 뒤 셰이더가 바로 쓰는 꼴로 바꾼 것입니다. x·y 는 칸 단위, z 는 주기 / 다 퍼지는 시간, w 는 0.35 × <code>rippleStrength</code> 입니다. 링의 바깥 끝(반지름 + 반폭)이 칸의 0.4 를 넘으면 겹마다 가까운 칸 2×2 를 보므로 해시 계산이 4 배가 됩니다. 바깥 끝은 칸의 3/4 까지로 자릅니다. 범위와 검증은 <a href="../plan/rain-record.html#s3-ripple">기록 7.3</a>에 있습니다.</p>
+<p><b>링 모양 필드 (2026-12-09).</b> <code>rainRipple</code> 의 네 값은 <code>Renderer::PrepareRain</code> 이 <code>Rain</code> 컴포넌트의 <code>rippleWidth</code>·<code>rippleRadius</code>·<code>rippleSpeed</code>·<code>rippleStrength</code> 를 범위로 자른 뒤 셰이더가 바로 쓰는 꼴로 바꾼 것입니다. x·y 는 칸 단위, z 는 주기 / 다 퍼지는 시간, w 는 0.35 × <code>rippleStrength</code> 입니다. 링의 바깥 끝(반지름 + 반폭)이 칸의 0.4 를 넘으면 겹마다 가까운 칸 2×2 를 보므로 해시 계산이 4 배가 됩니다. 바깥 끝은 칸의 3/4 까지로 자릅니다. 범위와 검증은 <a href="../features/rain/rain-record.html#s3-ripple">기록 7.3</a>에 있습니다.</p>
 <p>세기 <code>weight</code> 는 <code>ApplyWetNormal</code> 이 다음 세 가지로 정합니다.</p>
 <ul>
 <li>위를 보는 정도: <code>saturate((n.y − 0.7) / 0.3)</code> — 약 46° 보다 가파르면 0</li>
@@ -607,7 +607,7 @@ slope *= rainRipple.w × rainSurface.x × saturate(1 − 거리 / 25 m)   // rai
 <p>카메라에서 25 m 밖은 0 입니다. 멀리서는 링이 픽셀보다 작아 노멀이 픽셀마다 들쭉날쭉해지고, 해 반사가 점으로 반짝이기만 합니다. <a href="ocean-gerstner-study.html#shaders">바다 학습 6-3</a>의 대역 제한과 같은 문제를 거리로 거칠게 자른 것입니다.</p>
 
 <h3>8-3. 튐 — <code>VS_RainSplash</code>·<code>PS_RainSplash</code></h3>
-<p>튐도 상태가 없습니다. 빗방울이 칸에 닿은 자리에서 작은 물방울 몇 개가 포물선으로 튀었다가 다시 떨어집니다. 2026-12-07 전에는 칸 하나에 쿼드 하나를 세우고 커지는 왕관 고리를 그렸는데, 화면에서 크기만 커지는 원으로 보여서 바꿨습니다(<a href="../plan/rain-record.html#s3-splash">기록 7.2</a>).</p>
+<p>튐도 상태가 없습니다. 빗방울이 칸에 닿은 자리에서 작은 물방울 몇 개가 포물선으로 튀었다가 다시 떨어집니다. 2026-12-07 전에는 칸 하나에 쿼드 하나를 세우고 커지는 왕관 고리를 그렸는데, 화면에서 크기만 커지는 원으로 보여서 바꿨습니다(<a href="../features/rain/rain-record.html#s3-splash">기록 7.2</a>).</p>
 <pre><code>splashRadius     = 0.8 × areaRadius                               // 12 m
 splashGrid       = min(⌈2 × splashRadius / 0.35⌉ + 2, 256)        // 71
 splashNearRadius = min(Rain::splashNearRadius, splashRadius)      // 5 m
@@ -619,13 +619,13 @@ splashCount      = 2 × (splashGrid² × far + splashNearGrid² × (near − far
 //     출발 y = RainOccluderHeight(xz) + 0.01 (지붕 위·잎 판·열린 바닥)
 //     위치 = 출발점 + v₀ t − ½ g t²,  t ≥ 2 v₀ᵧ / g (다시 출발 높이) 이면 버림</code></pre>
 <p><b>멀리 있는 칸은 물방울이 적습니다.</b> 기본값에서 모든 칸이 물방울 2 개를 내고, 카메라 5 m 안의 칸만 4 개를 더 냅니다. 5 m 는 5 mm 물방울이 1 픽셀쯤 되는 거리라 그보다 멀면 물방울을 늘려도 구별되지 않습니다. 더 내는 물방울은 번호마다 보이는 거리가 반경의 100 % 에서 40 % 쪽으로 고르게 낮아져(넷이면 100·85·70·55 %) 카메라에서 멀어질수록 하나씩 사라지고, 경계 15 % 구간에서는 밝기를 낮춰 흐립니다. 더 내는 물방울은 5 m 를 덮는 작은 격자(한 변 31 칸)에서만 그리므로 버리는 정점도 그 격자만큼만 늘어납니다.</p>
-<p><b>설정.</b> 물방울 굵기 <code>splashSize</code>, 가까운·먼 칸의 물방울 수 <code>splashDrops</code>·<code>splashFarDrops</code>(최대 16), 반경 <code>splashNearRadius</code>, 튀는 속도 배율 <code>splashSpeed</code>, 밝기 <code>splashBrightness</code> 는 <code>Rain</code> 컴포넌트 필드라 Inspector 와 씬 파일에서 바꿉니다. 범위 밖 값은 <code>PrepareRain</code> 이 자르고, 물방울 수를 늘리면 그리는 쿼드도 칸 수만큼 곱으로 늘어납니다(<a href="../plan/rain-record.html#s3-splash">기록 7.2</a>).</p>
+<p><b>설정.</b> 물방울 굵기 <code>splashSize</code>, 가까운·먼 칸의 물방울 수 <code>splashDrops</code>·<code>splashFarDrops</code>(최대 16), 반경 <code>splashNearRadius</code>, 튀는 속도 배율 <code>splashSpeed</code>, 밝기 <code>splashBrightness</code> 는 <code>Rain</code> 컴포넌트 필드라 Inspector 와 씬 파일에서 바꿉니다. 범위 밖 값은 <code>PrepareRain</code> 이 자르고, 물방울 수를 늘리면 그리는 쿼드도 칸 수만큼 곱으로 늘어납니다(<a href="../features/rain/rain-record.html#s3-splash">기록 7.2</a>).</p>
 <p><b>물방울 하나의 운동.</b> 초기 속도 v₀ 는 칸·주기·물방울 번호의 해시입니다. 수평 방향은 튐마다 무작위로 돌린 뒤 물방울 번호마다 황금각(137.5°)만큼 벌려서, 물방울이 둘뿐인 먼 칸에서도 한쪽으로 몰리지 않습니다. 위로 0.8~1.6 m/s, 옆으로 0.3~1.0 m/s 에 <code>splashSpeed</code> 를 곱합니다. 배율 1 이면 높이 3~13 cm, 옆으로 최대 약 33 cm 날아가고(높이·거리는 배율의 제곱), 비행 시간은 최대 2 × 1.6 / 9.8 ≈ 0.33 s 입니다. 튐 수명 <code>splashPeriod</code> 는 CPU 가 이보다 0.02 s 길게 잡고, 배율 상한 2.2 는 그 수명(0.74 s)이 칸의 빗방울 주기 0.77 s 안에 들게 한 값입니다 <span class="tag chk">계산값</span>. 마지막 20 % 동안 밝기를 줄입니다.</p>
 <p>기본값에서 그리는 쿼드는 늘 27,852 개이고 대부분은 VS 에서 버려집니다. 한순간 보이는 튐은 원 안 칸 약 7,386 × 비율 × 1.3 × 평균 비행 시간 0.245 s ≈ 2,350 개, 물방울은 약 5,700 개입니다(거리 페이드 무시) <span class="tag chk">계산값</span>. 버리는 정점이 많아도 정점 6 개짜리 쿼드라 VS 비용만 들고 PS 는 돌지 않습니다. 튐을 켠 <code>Rain.json</code> 복사본에서 D3D12 <code>Rain</code> 구간은 튐 끔 0.017 ms, 켬 0.032 ms 였습니다(Debug) <span class="tag ok">확인함 (2026-12-07)</span>. 에디터 통계 줄의 <code>splash drops</code> 는 그린 튐 쿼드 수(플립북 빌보드 포함)입니다.</p>
 <p>튐의 출발 높이는 차폐 맵에서 읽습니다. 차폐 맵은 "위에서 처음 닿는 면"이라 튐은 지붕 윗면이나 열린 바닥에만 생기고 회랑 안에는 생기지 않습니다. 충돌 이벤트가 필요 없습니다.</p>
 <p>물방울 하나는 화면을 향한 쿼드를 속도 방향으로 속도 × 0.012 s 만큼 늘인 것이고, PS 가 쿼드에 내접한 타원(<code>1 − |quad|²</code>)을 그립니다. 굵기는 <code>splashSize</code>(기본 5 mm) × (0.6~1.2)이고, 밝기는 <code>rainColor</code> × <code>splashBrightness</code>(기본 2)이며, 빗줄기처럼 화면에서 최소 1 픽셀로 키운 만큼 어둡게 합니다. 소프트 페이드 거리는 빗줄기의 0.15 배라 면에서 막 떠오르거나 내려앉는 물방울은 흐려집니다.</p>
 <p><b>물방울 무작위 (2026-12-07).</b> 황금각 배치는 고르지만 튐마다 비슷한 별 모양이 됩니다. <code>splashDropsMin</code> 을 최대보다 작게 두면 튐마다 물방울 수를 해시로 [<code>splashDropsMin</code>, 최대] 에서 고르고 번호가 그보다 뒤인 물방울을 버립니다(기본 16 은 <code>splashDrops</code> 로 잘려 무작위 없음). <code>splashScatter</code>(0..1)는 물방울의 수평 방향을 황금각 배치에서 물방울마다 완전히 무작위인 각 쪽으로 그 값의 비율만큼 옮깁니다. 1 이면 한쪽으로 몰린 튐도 생깁니다. 0 이면 셰이더가 분기로 건너뛰어 화면이 예전과 같습니다. 두 값 모두 그리는 쿼드 수는 바꾸지 않습니다.</p>
-<p><b>튐 방식: 플립북과 둘 다 (2026-12-07).</b> 많은 게임은 튐을 시뮬레이션하지 않고, 왕관과 물방울을 미리 그린 프레임 묶음(플립북, 스프라이트 시트)을 튐 하나당 빌보드 한 장으로 재생합니다. <code>Rain::splashMode</code> 를 1 로 두면 이 방식, 2 로 두면 같은 칸·같은 순간에 그림과 물방울을 함께 그립니다(<a href="../plan/rain-record.html#s3-splash">기록 7.2</a>).</p>
+<p><b>튐 방식: 플립북과 둘 다 (2026-12-07).</b> 많은 게임은 튐을 시뮬레이션하지 않고, 왕관과 물방울을 미리 그린 프레임 묶음(플립북, 스프라이트 시트)을 튐 하나당 빌보드 한 장으로 재생합니다. <code>Rain::splashMode</code> 를 1 로 두면 이 방식, 2 로 두면 같은 칸·같은 순간에 그림과 물방울을 함께 그립니다(<a href="../features/rain/rain-record.html#s3-splash">기록 7.2</a>).</p>
 <pre><code>쿼드 번호 = [물방울 구간 (플립북만이면 0 개)][플립북 구간: 모든 칸에 하나씩 = 2 × splashGrid²]
 // 플립북 쿼드: 닿은 자리에 월드 위 축으로 선 빌보드, 카메라 쪽으로 돌림, 한 변 splashFlipbookSize
 //   duration = min(0.25 / splashSpeed, 1 / 1.3 − 0.01)       // 이 시간 동안 16 프레임
@@ -638,24 +638,24 @@ splashCount      = 2 × (splashGrid² × far + splashNearGrid² × (near − far
 <pre><code>dropCount     = round(clamp(maxDrops, 0, 100000) × intensity)       // 빗줄기
 dropRatio     = clamp(maxDrops / 20000, 0, 1)                       // kReferenceDrops
 rainSurface.z = dropRatio × intensity                                // 떨어지는 칸의 비율</code></pre>
-<p>바닥을 때리는 빗방울 수는 공중의 빗방울 수에 비례해야 합니다. 상자 크기와 낙하 속력이 같다면 플럭스(개/m²·s)는 <code>maxDrops × intensity</code> 에 비례하므로, 칸 비율에 같은 두 몫을 곱하면 빗줄기와 물결·튐의 양이 같이 움직입니다. 세기는 링의 높이가 아니라 링의 수로 들어갑니다. 빗방울 하나가 만드는 링의 크기는 비가 약해도 같기 때문입니다. b30fed8 이전에는 모든 칸에 링이 있고 세기만 <code>intensity</code> 배여서 <code>maxDrops</code> 를 줄여도 물결이 그대로였습니다. 바꾼 뒤에는 <code>maxDrops</code> 20000 → 5000 에서 물결로 바뀌는 픽셀이 577 → 69 로 줄었습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#s3-ripple">기록 7.3</a>(튐과 칸을 합치기 전 측정). 칸 비율이 1 에서 잘리므로 20000 개 넘게 늘려도 물결·튐은 더 늘지 않고, 상자 크기·낙하 속력은 비율에 들어가지 않습니다(12장).</p>
+<p>바닥을 때리는 빗방울 수는 공중의 빗방울 수에 비례해야 합니다. 상자 크기와 낙하 속력이 같다면 플럭스(개/m²·s)는 <code>maxDrops × intensity</code> 에 비례하므로, 칸 비율에 같은 두 몫을 곱하면 빗줄기와 물결·튐의 양이 같이 움직입니다. 세기는 링의 높이가 아니라 링의 수로 들어갑니다. 빗방울 하나가 만드는 링의 크기는 비가 약해도 같기 때문입니다. b30fed8 이전에는 모든 칸에 링이 있고 세기만 <code>intensity</code> 배여서 <code>maxDrops</code> 를 줄여도 물결이 그대로였습니다. 바꾼 뒤에는 <code>maxDrops</code> 20000 → 5000 에서 물결로 바뀌는 픽셀이 577 → 69 로 줄었습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../features/rain/rain-record.html#s3-ripple">기록 7.3</a>(튐과 칸을 합치기 전 측정). 칸 비율이 1 에서 잘리므로 20000 개 넘게 늘려도 물결·튐은 더 늘지 않고, 상자 크기·낙하 속력은 비율에 들어가지 않습니다(12장).</p>
 </section>
 
 <section id="pipeline">
 <h2>9. 렌더러에 끼워 넣은 자리</h2>
 <table>
 <tr><th>항목</th><th>이 엔진에서</th><th>더 읽을 곳</th></tr>
-<tr><td>컴포넌트</td><td><code>Rain</code> 은 값만 들고 있음(<code>Update</code> 없음 — 편집 모드에서도 비가 내림)<br>오브젝트 위치는 쓰지 않음<br>씬에 하나, 둘째부터는 경고 한 번(<code>m_rainExtraWarned</code>)</td><td><a href="../plan/rain-plan.html#d-component">계획 3.3</a></td></tr>
+<tr><td>컴포넌트</td><td><code>Rain</code> 은 값만 들고 있음(<code>Update</code> 없음 — 편집 모드에서도 비가 내림)<br>오브젝트 위치는 쓰지 않음<br>씬에 하나, 둘째부터는 경고 한 번(<code>m_rainExtraWarned</code>)</td><td><a href="../features/rain/rain-plan.html#d-component">계획 3.3</a></td></tr>
 <tr><td>패스</td><td>그림자 패스 다음 <code>RainOcclusion</code>, 씬 패스 두 번째 패스 안 <code>Rain</code>. 비가 없으면 둘 다 없음</td><td><a href="frame-structure-study.html#passes">프레임 구조 학습</a></td></tr>
 <tr><td>PSO</td><td>차폐 맵은 그림자 PSO 의 변형(키 비트 11), 빗줄기·튐은 파티클 PSO 복사본 두 개(<code>GetRainPipeline</code>)</td><td><a href="rhi-pso-study.html#cache">RHI·PSO 학습</a></td></tr>
 <tr><td>바다</td><td><code>OceanPixelShader.hlsl</code>·<code>OceanGBufferPixelShader.hlsl</code> 이 include 앞에 <code>RAIN_NO_WETNESS</code> 를 정의. 물은 젖지 않음. 바다는 그림자 PSO 가 없어 비도 막지 않음</td><td><a href="ocean-gerstner-study.html#pipeline">바다 학습 8장</a></td></tr>
-<tr><td>미리보기 뷰</td><td>빗줄기·튐은 미리보기 카메라 주변에 따로 그림(b0 기준), 차폐 맵·젖음은 메인 카메라 것</td><td><a href="../plan/rain-plan.html#d-table">계획 3.2</a></td></tr>
+<tr><td>미리보기 뷰</td><td>빗줄기·튐은 미리보기 카메라 주변에 따로 그림(b0 기준), 차폐 맵·젖음은 메인 카메라 것</td><td><a href="../features/rain/rain-plan.html#d-table">계획 3.2</a></td></tr>
 <tr><td>시간 고정</td><td><code>--rain-time=초</code>(<code>AppBase::ApplyRenderPathOptions</code> → <code>RenderSettings::rainTimeOverride</code>). 빗줄기·튐·물결이 고정되고 젖음은 바로 목표값</td><td></td></tr>
 <tr><td>디버그 뷰 18</td><td>R = 비를 맞는 정도(<code>RainExposure</code>), G = 젖음, B = 웅덩이. 비가 없으면 R = 1, G = B = 0. 계산은 <code>Shading.hlsli</code>, 에디터 디버그 뷰 목록의 이름은 "Rain exposure/wet/puddle"(<code>Editor/Editor.cpp</code>)</td><td></td></tr>
 <tr><td>통계</td><td>에디터 Stats 창 <code>rain: drops … splash drops … wetness … occlusion map draws … (culled …)</code>(<code>Renderer::Stats</code> 의 <code>rain*</code>). <code>splash drops</code> 는 그린 튐 쿼드 수(플립북 빌보드 포함)</td><td></td></tr>
 </table>
 <h3>9-1. 비용</h3>
-<p>계획은 차폐 맵 패스를 가장 큰 변수로 보았습니다. 씬을 위에서 한 번 더 그리는 것이라 그림자 뷰 하나 수준이고, 빗줄기 위치와 젖음 계산은 거의 공짜라는 예상이었습니다(<a href="../plan/rain-plan.html#perf">계획 4장</a>). 기록의 GPU 시간은 이렇습니다(<code>Rain.json</code>, 에디터 씬 뷰 732×445) <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#v-perf">기록 9.6</a>.</p>
+<p>계획은 차폐 맵 패스를 가장 큰 변수로 보았습니다. 씬을 위에서 한 번 더 그리는 것이라 그림자 뷰 하나 수준이고, 빗줄기 위치와 젖음 계산은 거의 공짜라는 예상이었습니다(<a href="../features/rain/rain-plan.html#perf">계획 4장</a>). 기록의 GPU 시간은 이렇습니다(<code>Rain.json</code>, 에디터 씬 뷰 732×445) <span class="tag ok">확인함 (2026-11-26)</span> <a href="../features/rain/rain-record.html#v-perf">기록 9.6</a>.</p>
 <table>
 <tr><th>구간 (ms)</th><th>D3D11 디퍼드</th><th>D3D12 디퍼드</th><th>D3D11 포워드</th><th>D3D12 포워드</th></tr>
 <tr><td><code>RainOcclusion</code></td><td>0.054</td><td>0.055</td><td>0.053</td><td>0.054</td></tr>
@@ -667,7 +667,7 @@ rainSurface.z = dropRatio × intensity                                // 떨어�
 <li>기록은 D3D11 의 <code>Rain</code> 값이 정점 12만 개를 처리하는 것에 비해 너무 작아 믿기 어렵다고 보고 D3D12 값을 기준으로 삼았습니다.</li>
 <li>이 표는 튐을 칸 격자로 바꾸기 전 값입니다. 0e20f6c 의 커밋 메시지에는 바꾼 뒤 D3D12 <code>Rain</code> 구간이 0.020 → 0.023 ms 로 적혀 있습니다. 기록 9.6 표는 고치지 않았습니다.</li>
 <li>비가 없는 같은 카메라의 <code>Sponza.json</code> 은 D3D12 <code>MainPass</code> 0.324 ms 라, 젖음이 메인 패스에 더하는 비용은 측정 잡음 안이었습니다.</li>
-<li>1080p 측정은 하지 않았습니다(<a href="../plan/rain-record.html#v-none">기록 9.7</a>). CPU 쪽에서는 차폐 맵 패스가 드로우 목록 전체를 한 번 더 돌아, 드로우가 많은 씬에서는 GPU 보다 CPU 제출이 먼저 늡니다.</li>
+<li>1080p 측정은 하지 않았습니다(<a href="../features/rain/rain-record.html#v-none">기록 9.7</a>). CPU 쪽에서는 차폐 맵 패스가 드로우 목록 전체를 한 번 더 돌아, 드로우가 많은 씬에서는 GPU 보다 CPU 제출이 먼저 늡니다.</li>
 </ul>
 </section>
 
@@ -692,26 +692,26 @@ rainSurface.z = dropRatio × intensity                                // 떨어�
 <tr><td>테스트 씬·도구</td><td><code>Projects/SherlockTestScenes/Assets/Scenes/Rain.json</code><br><code>Scripts/Tests/make_rain_test_scene.py</code></td><td>Sponza + 안뜰 서쪽 상자 지붕(윗면 2.6 m) + 동쪽 잎 판(1.8 m, 양면 컷아웃) + Rain<br>생성기는 기본값이지만 커밋된 <code>Rain.json</code> 은 에디터에서 다시 저장해 <code>splashes</code> 켬·<code>splashSize</code> 0.015</td></tr>
 <tr><td>튐 플립북</td><td><code>Assets/Textures/RainSplash/RainSplashFlipbook.png</code>, <code>Scripts/Tests/make_rain_splash_flipbook.py</code></td><td>1024² 아틀라스(8 × 8 칸, 변형 4 × 16 프레임)와 생성기. 배치는 셰이더의 <code>kFlip*</code> 와 같아야 함</td></tr>
 </table>
-<p>읽는 순서는 기록이 권하는 대로 <code>Rain.h</code> → <code>PrepareRain</code> → <code>DrawDepthView</code>·<code>RenderRainOcclusionPass</code> → <code>Rain.hlsli</code> → <code>MaterialSurface.hlsli</code> → 빗줄기·튐 셰이더가 좋습니다(<a href="../plan/rain-record.html#read">기록 13장</a>).</p>
+<p>읽는 순서는 기록이 권하는 대로 <code>Rain.h</code> → <code>PrepareRain</code> → <code>DrawDepthView</code>·<code>RenderRainOcclusionPass</code> → <code>Rain.hlsli</code> → <code>MaterialSurface.hlsli</code> → 빗줄기·튐 셰이더가 좋습니다(<a href="../features/rain/rain-record.html#read">기록 13장</a>).</p>
 </section>
 
 <section id="lab">
 <h2>11. 실험</h2>
-<p>에디터 공통 인자는 <code>--project=Projects/SherlockTestScenes/SherlockTestScenes.sherlock --scene=Rain.json --rain-time=10 --exit-after=40 --screenshot=out.png</code> 입니다(<a href="../plan/rain-record.html#tools">기록 12장</a>). E1~E3 은 실행 인자, E4·E5 는 코드 수정(확인한 뒤 되돌림), E6·E7 은 Inspector, E8 은 씬 뷰 카메라 조작으로 합니다.</p>
+<p>에디터 공통 인자는 <code>--project=Projects/SherlockTestScenes/SherlockTestScenes.sherlock --scene=Rain.json --rain-time=10 --exit-after=40 --screenshot=out.png</code> 입니다(<a href="../features/rain/rain-record.html#tools">기록 12장</a>). E1~E3 은 실행 인자, E4·E5 는 코드 수정(확인한 뒤 되돌림), E6·E7 은 Inspector, E8 은 씬 뷰 카메라 조작으로 합니다.</p>
 <h3>E1. 위에서 내려다본 디버그 뷰 18</h3>
-<p><code>--cam-look=0,30,0.1;0,0,0 --debug-view=18</code> 로 안뜰을 위에서 봅니다. 회랑·홀·상자 지붕 아래는 R = 0(검정 쪽), 잎 판 아래 바닥은 잎 무늬대로 0 과 1 이 섞입니다. 네 조합(D3D11·D3D12 × 디퍼드·포워드)의 디버그 뷰 18 은 서로 같았습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#v-matrix">기록 9.1</a>. 열린 바닥은 R·G 가 1 쪽이고 웅덩이 자리에 B 가 섞일 것입니다 <span class="tag chk">예상</span>. 처음 카메라가 동쪽 홀 안이라 화면이 다 검게 나왔던 일도 이 방법으로 풀었습니다(<a href="../plan/rain-record.html#debug">기록 10장</a>).</p>
+<p><code>--cam-look=0,30,0.1;0,0,0 --debug-view=18</code> 로 안뜰을 위에서 봅니다. 회랑·홀·상자 지붕 아래는 R = 0(검정 쪽), 잎 판 아래 바닥은 잎 무늬대로 0 과 1 이 섞입니다. 네 조합(D3D11·D3D12 × 디퍼드·포워드)의 디버그 뷰 18 은 서로 같았습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../features/rain/rain-record.html#v-matrix">기록 9.1</a>. 열린 바닥은 R·G 가 1 쪽이고 웅덩이 자리에 B 가 섞일 것입니다 <span class="tag chk">예상</span>. 처음 카메라가 동쪽 홀 안이라 화면이 다 검게 나왔던 일도 이 방법으로 풀었습니다(<a href="../features/rain/rain-record.html#debug">기록 10장</a>).</p>
 <h3>E2. 백엔드와 경로 비교 <span class="tag ok">확인함 (2026-11-26)</span></h3>
-<p><code>--backend=d3d11|d3d12</code> 와 <code>--deferred=1|0 --taa=0</code> 을 바꿔 조명 화면을 찍습니다. 기록에서 D3D11 디퍼드 기준 최대 차는 3/255(평균 0.25), D3D12 디퍼드와는 1/255 였습니다(<a href="../plan/rain-record.html#v-matrix">기록 9.1</a>). 젖음이 재질 PS 안에 있어 두 경로가 같은 값을 쓴다는 확인입니다.</p>
+<p><code>--backend=d3d11|d3d12</code> 와 <code>--deferred=1|0 --taa=0</code> 을 바꿔 조명 화면을 찍습니다. 기록에서 D3D11 디퍼드 기준 최대 차는 3/255(평균 0.25), D3D12 디퍼드와는 1/255 였습니다(<a href="../features/rain/rain-record.html#v-matrix">기록 9.1</a>). 젖음이 재질 PS 안에 있어 두 경로가 같은 값을 쓴다는 확인입니다.</p>
 <h3>E3. 젖은 바닥의 알베도와 거칠기 <span class="tag ok">확인함 (2026-11-26)</span></h3>
-<p><code>--cam-look=7.5,2.8,0.8;-4,0.5,-0.3</code> 로 <code>Rain.json</code> 과 비가 없는 <code>Sponza.json</code> 의 디버그 뷰 1(알베도)·6(금속성 B·거칠기 G)을 비교합니다. 7-2 표의 "열린 바닥" 줄처럼 알베도 약 0.45 배, 거칠기 0.95 → 0.24 근처가 나와야 합니다(<a href="../plan/rain-record.html#v-wet">기록 9.2</a>).</p>
+<p><code>--cam-look=7.5,2.8,0.8;-4,0.5,-0.3</code> 로 <code>Rain.json</code> 과 비가 없는 <code>Sponza.json</code> 의 디버그 뷰 1(알베도)·6(금속성 B·거칠기 G)을 비교합니다. 7-2 표의 "열린 바닥" 줄처럼 알베도 약 0.45 배, 거칠기 0.95 → 0.24 근처가 나와야 합니다(<a href="../features/rain/rain-record.html#v-wet">기록 9.2</a>).</p>
 <h3>E4. 차폐 맵에 바이어스 되돌리기 <span class="tag chk">예상</span></h3>
 <p><code>GetShadowPipelineFor</code> 의 <code>if (noBias)</code> 블록을 잠깐 막고 Sponza 의 경사 지붕이 보이는 카메라로 찍습니다. 4-2 의 계산대로라면 경사 지붕 위의 튐이 지붕 속에 묻혀 줄고, 디버그 뷰 18 에서 얇은 처마 바로 밑의 R 이 1 쪽으로 번질 것입니다. 평지붕(상자 지붕) 위의 튐은 거의 그대로일 것입니다(상수 항 약 1 cm, 튐은 면 위 1 cm).</p>
 <h3>E5. 시간 하나로 감기 <span class="tag chk">예상</span></h3>
 <p><code>PrepareRain</code> 의 <code>fallOffset</code> 을 <code>velocity × fmod(time, boxSize.y / fallSpeed)</code> 로 바꾸고 <code>--rain-time</code> 없이 몇 초 봅니다. 약 1.33 s 마다 모든 빗방울이 x 로 2 m, z 로 0.67 m 한꺼번에 뛰는 것이 보일 것입니다(2-3).</p>
 <h3>E6. 빗방울 수와 물결·튐 <span class="tag chk">예상</span></h3>
-<p>Inspector 에서 <code>maxDrops</code> 를 20000 → 5000 으로 줄입니다. 통계 줄의 <code>drops</code> 는 5000, <code>splash drops</code> 는 27,852 그대로이고(그리는 물방울 쿼드 수), 화면의 튐과 물결 링은 1/4 로 드물어질 것입니다. 물결만 본 측정은 기록에 577 → 69 픽셀로 남아 있습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#s3-ripple">기록 7.3</a>. <code>maxDrops</code> 를 40000 으로 늘리면 빗줄기만 늘고 물결·튐은 그대로일 것입니다(비율이 1 에서 잘림).</p>
+<p>Inspector 에서 <code>maxDrops</code> 를 20000 → 5000 으로 줄입니다. 통계 줄의 <code>drops</code> 는 5000, <code>splash drops</code> 는 27,852 그대로이고(그리는 물방울 쿼드 수), 화면의 튐과 물결 링은 1/4 로 드물어질 것입니다. 물결만 본 측정은 기록에 577 → 69 픽셀로 남아 있습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../features/rain/rain-record.html#s3-ripple">기록 7.3</a>. <code>maxDrops</code> 를 40000 으로 늘리면 빗줄기만 늘고 물결·튐은 그대로일 것입니다(비율이 1 에서 잘림).</p>
 <h3>E7. 젖고 마르는 과정 <span class="tag chk">예상</span></h3>
-<p><code>--rain-time</code> 없이 에디터를 띄우고 Inspector 에서 <code>intensity</code> 를 1 → 0 으로 바꾼 뒤 통계 줄의 <code>wetness</code> 를 봅니다. 빗줄기는 바로 사라지고, 젖음은 60 s 뒤 약 0.37, 180 s 뒤 약 0.05 로 내려갈 것입니다(7-4 의 식, <code>dryTime</code> 60). 다시 1 로 올리면 20 s 에 약 0.63 까지 젖을 것입니다. 기록에서 확인하지 못한 항목입니다(<a href="../plan/rain-record.html#v-none">기록 9.7</a>).</p>
+<p><code>--rain-time</code> 없이 에디터를 띄우고 Inspector 에서 <code>intensity</code> 를 1 → 0 으로 바꾼 뒤 통계 줄의 <code>wetness</code> 를 봅니다. 빗줄기는 바로 사라지고, 젖음은 60 s 뒤 약 0.37, 180 s 뒤 약 0.05 로 내려갈 것입니다(7-4 의 식, <code>dryTime</code> 60). 다시 1 로 올리면 20 s 에 약 0.63 까지 젖을 것입니다. 기록에서 확인하지 못한 항목입니다(<a href="../features/rain/rain-record.html#v-none">기록 9.7</a>).</p>
 <h3>E8. 카메라를 움직여도 빗방울이 남는가 <span class="tag chk">예상</span></h3>
 <p><code>--rain-time=10</code> 으로 시간을 고정한 채 씬 뷰 카메라를 옆으로 천천히 움직입니다. 빗줄기는 땅에 대해 제자리에 서 있고, 상자 가장자리 쪽에서만 흐려지며 나타나고 사라질 것입니다(2-2). 기록 1장 요약도 "빗방울은 월드에 고정되어 카메라가 움직여도 미끄러지지 않음"이라고 적었습니다.</p>
 </section>
@@ -733,7 +733,7 @@ rainSurface.z = dropRatio × intensity                                // 떨어�
 <tr><td>물결 링 바깥쪽이 칸 경계에서 잘림</td><td>떨어진 자리는 칸 경계에서 0.25 칸 안쪽인데 링 반지름(최대 0.25 칸) + 반폭(0.13 칸)이 그보다 큼. 기본값에서는 픽셀이 자기 칸만 봄</td><td>기본값에서 잘리는 것은 phase 0.48 이후라 세기가 처음의 27% 이하 <span class="tag chk">계산값</span>. 바깥 끝이 칸의 0.4 를 넘는 큰 링은 가까운 칸 2×2 를 보므로 잘리지 않음(2026-12-09, 8-2)</td></tr>
 <tr><td>빗줄기가 떨어진 자리에 튐이 없음</td><td>빗줄기와 튐·물결은 서로 독립(8-1)</td><td>빈도만 비슷하게 맞춤</td></tr>
 <tr><td>상자·낙하 속력을 바꾸면 빗줄기와 튐의 양이 어긋남</td><td>칸 비율이 <code>maxDrops / 20000</code> 과 세기만 봄</td><td>상자 크기·<code>fallSpeed</code> 는 바닥 플럭스를 바꾸지만 비율에 들어가지 않음 <span class="tag chk">계산값</span></td></tr>
-<tr><td>젖은 바닥이 덜 젖어 보임</td><td>반사가 IBL 큐브맵뿐</td><td>화면 공간 반사·평면 반사 없음(<a href="../plan/rain-record.html#limits">기록 11장</a>)</td></tr>
+<tr><td>젖은 바닥이 덜 젖어 보임</td><td>반사가 IBL 큐브맵뿐</td><td>화면 공간 반사·평면 반사 없음(<a href="../features/rain/rain-record.html#limits">기록 11장</a>)</td></tr>
 <tr><td>가로등 아래 빗줄기가 빛나지 않음</td><td>빗줄기는 환경광 세기만 곱함</td><td>지역광·그림자에 따라 밝기가 바뀌지 않음</td></tr>
 <tr><td>큰 지붕 가장자리에서 비가 샘</td><td>차폐 맵 밖(카메라 중심, 한 변 80 m)은 열린 하늘. 맵 윗면(카메라 위 100 m)보다 높은 것도 무시</td><td><code>occlusionSize</code> 를 키우면 텍셀이 굵어짐</td></tr>
 <tr><td>미리보기 카메라 주변이 젖지 않거나 지붕 밑에 비</td><td>차폐 맵은 메인 카메라 것 하나</td><td>메인 카메라에서 x 나 z 로 40 m 넘게 떨어진 곳은 맵 밖이라 열린 하늘</td></tr>
@@ -741,9 +741,9 @@ rainSurface.z = dropRatio × intensity                                // 떨어�
 <tr><td>플립북 튐이 위에서 내려다보면 안 보임</td><td>그림은 15° 위에서 본 옆모습, 세로 빌보드, 가는 선을 가산으로 더함</td><td>밝은 돌바닥에서 거의 사라짐. 소프트 페이드 거리를 키워도 그대로. Both 면 물방울이 메움</td></tr>
 <tr><td>다른 아틀라스를 넣으면 프레임이 어긋남</td><td>배치(8 × 8 칸, 16 프레임, 바닥선 4 %)가 셰이더 상수</td><td>생성기와 <code>kFlip*</code> 를 같이 바꿔야 함</td></tr>
 <tr><td>디버그 뷰 18 의 B 가 잎 판에도 보임</td><td>디버그 뷰는 재질을 모름</td><td>실제 재질 PS 는 컷아웃이면 웅덩이 0</td></tr>
-<tr><td>스킨 메시 위의 비</td><td>코드상 스킨 그림자 PSO 를 그대로 쓰지만 테스트 씬에 스킨이 없음</td><td>확인하지 못함(<a href="../plan/rain-record.html#v-none">기록 9.7</a>)</td></tr>
+<tr><td>스킨 메시 위의 비</td><td>코드상 스킨 그림자 PSO 를 그대로 쓰지만 테스트 씬에 스킨이 없음</td><td>확인하지 못함(<a href="../features/rain/rain-record.html#v-none">기록 9.7</a>)</td></tr>
 </table>
-<p>범위 밖으로 남긴 것: 비 방향으로 기운 차폐 맵, 조명을 받는 빗방울, 화면 공간 반사, 구역별로 다른 비(첫 번째 <code>Rain</code> 만 씀), 차폐 맵 갱신 주기 줄이기(<a href="../plan/rain-record.html#limits">기록 11장</a>, <a href="../plan/rain-plan.html#perf">계획 4장</a>).</p>
+<p>범위 밖으로 남긴 것: 비 방향으로 기운 차폐 맵, 조명을 받는 빗방울, 화면 공간 반사, 구역별로 다른 비(첫 번째 <code>Rain</code> 만 씀), 차폐 맵 갱신 주기 줄이기(<a href="../features/rain/rain-record.html#limits">기록 11장</a>, <a href="../features/rain/rain-plan.html#perf">계획 4장</a>).</p>
 </section>
 
 <section id="study">
@@ -771,7 +771,7 @@ rainSurface.z = dropRatio × intensity                                // 떨어�
 <li>John Lekner, Michael C. Dorf, "Why some things are darker when wet", Applied Optics 27권 7호 (1988), 1278–1280쪽 — 거친 면 위 물막 안의 전반사와 흡수로 젖은 면이 어두워지는 모형(Ångström 의 모형을 보완). 2-5</li>
 <li>Henrik Wann Jensen, Justin Legakis, Julie Dorsey, "Rendering of Wet Materials", Rendering Techniques '99 (Eurographics Workshop on Rendering, 1999), 273–282쪽 — 표면의 물 반사 모형과 표면 아래 산란을 합쳐 젖은 재질을 그림. 2-5</li>
 <li>Mark Jarzynski, Marc Olano, "Hash Functions for GPU Rendering", JCGT (2020) — PCG 해시(<code>RainHash</code>). 2-1</li>
-<li>우리 문서:<br><a href="../plan/rain-plan.html">비 구현 계획</a>(결정 표·부하 예상), <a href="../plan/rain-record.html">비 구현 기록</a>(검증 숫자·한계)<br><a href="gpu-particles-study.html">GPU 파티클 학습</a>, <a href="shadow-map-study.html">그림자 맵 학습</a>, <a href="csm-study.html">CSM 학습</a>, <a href="pcf-study.html">PCF 학습</a>, <a href="pbr-study.html">PBR 학습</a>, <a href="ibl-study.html">IBL 학습</a><br><a href="deferred-gbuffer-study.html">디퍼드 G-buffer 학습</a>, <a href="binding-study.html">바인딩 학습</a>, <a href="rhi-pso-study.html">RHI·PSO 학습</a>, <a href="frame-structure-study.html">프레임 구조 학습</a>, <a href="ocean-gerstner-study.html">Gerstner 바다 학습</a><br><a href="../overview/glossary.html">용어집</a>(비 차폐 맵, 젖은 표면 · 웅덩이, 상태 없는 절차적 파티클)</li>
+<li>우리 문서:<br><a href="../features/rain/rain-plan.html">비 구현 계획</a>(결정 표·부하 예상), <a href="../features/rain/rain-record.html">비 구현 기록</a>(검증 숫자·한계)<br><a href="gpu-particles-study.html">GPU 파티클 학습</a>, <a href="shadow-map-study.html">그림자 맵 학습</a>, <a href="csm-study.html">CSM 학습</a>, <a href="pcf-study.html">PCF 학습</a>, <a href="pbr-study.html">PBR 학습</a>, <a href="ibl-study.html">IBL 학습</a><br><a href="deferred-gbuffer-study.html">디퍼드 G-buffer 학습</a>, <a href="binding-study.html">바인딩 학습</a>, <a href="rhi-pso-study.html">RHI·PSO 학습</a>, <a href="frame-structure-study.html">프레임 구조 학습</a>, <a href="ocean-gerstner-study.html">Gerstner 바다 학습</a><br><a href="../overview/glossary.html">용어집</a>(비 차폐 맵, 젖은 표면 · 웅덩이, 상태 없는 절차적 파티클)</li>
 </ul>
 </section>
 </main>

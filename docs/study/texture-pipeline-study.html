@@ -40,10 +40,10 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>텍스처 파이프라인 학습 문서</h1>
   <p>파일에서 GPU까지 — 디코딩, 밉 체인, BC7 압축, 디스크 변환 캐시, 런타임 캐시, 업로드, 샘플링</p>
-  <p>2026-11-25 · 텍스처가 어떤 단계를 거쳐 셰이더에 닿는지는 지금까지 <a href="../plan/texture-pipeline-record.html">텍스처 파이프라인 구현 기록</a>(BC 직접 업로드, 임포트 변환 캐시, 게임 패키지)과 <a href="../overview/rendering-analysis.html#c12">rendering-analysis 12장</a>에 나뉘어 있었습니다. 이 문서는 밉맵과 블록 압축의 원리부터 설명하고, 지금 코드의 경로를 한 줄로 이어 정리합니다. 색공간은 <a href="color-space-study.html">색공간 학습</a>, glTF의 텍스처 참조는 <a href="gltf-study.html#material">glTF 학습</a>, 환경 큐브와 프리필터는 <a href="ibl-study.html">IBL 학습</a>에서 다루므로 여기서는 연결만 합니다.</p>
+  <p>2026-11-25 · 텍스처가 어떤 단계를 거쳐 셰이더에 닿는지는 지금까지 <a href="../features/texture-pipeline/texture-pipeline-record.html">텍스처 파이프라인 구현 기록</a>(BC 직접 업로드, 임포트 변환 캐시, 게임 패키지)과 <a href="../overview/rendering-analysis.html#c12">rendering-analysis 12장</a>에 나뉘어 있었습니다. 이 문서는 밉맵과 블록 압축의 원리부터 설명하고, 지금 코드의 경로를 한 줄로 이어 정리합니다. 색공간은 <a href="color-space-study.html">색공간 학습</a>, glTF의 텍스처 참조는 <a href="gltf-study.html#material">glTF 학습</a>, 환경 큐브와 프리필터는 <a href="ibl-study.html">IBL 학습</a>에서 다루므로 여기서는 연결만 합니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 게임 패키지의 재질 텍스처 칸 12개(디졸브 노이즈 포함), WIC 포맷 주석, <code>Evict</code>의 세대 번호 조건, 코드 지도의 <code>CreateTileableNoise</code>를 고쳤습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b><br>1~2장은 왜 변환이 필요한가와 밉·블록 압축의 원리, 3장은 한 장의 텍스처가 지나는 전체 흐름,<br>4장은 에디터의 임포트 변환과 디스크 캐시, 5장은 로더가 포맷을 고르는 규칙, 6장은 런타임 캐시와 대체 텍스처,<br>7장은 GPU 업로드, 8장은 샘플러와 노멀 맵 해석, 9장은 메모리 계산,<br>10장은 코드 지도, 11장은 실험, 12장은 함정, 13장은 공부할 개념과 참고 문서입니다.</div>
-  <div class="box warn"><b>숫자에 대해.</b> 텍스처 크기와 메모리는 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. 변환 시간과 DamagedHelmet·패키지 용량은 <a href="../plan/texture-pipeline-record.html">구현 기록</a>에 적힌 측정이며 <span class="tag ok">확인함</span>으로 표시했습니다. 변환 시간은 GPU·CPU에 따라 달라집니다. 메모리 값은 로더가 넘기는 서브리소스 크기의 합이라 드라이버가 보고하는 실제 사용량과는 정렬만큼 차이가 납니다.</div>
+  <div class="box warn"><b>숫자에 대해.</b> 텍스처 크기와 메모리는 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. 변환 시간과 DamagedHelmet·패키지 용량은 <a href="../features/texture-pipeline/texture-pipeline-record.html">구현 기록</a>에 적힌 측정이며 <span class="tag ok">확인함</span>으로 표시했습니다. 변환 시간은 GPU·CPU에 따라 달라집니다. 메모리 값은 로더가 넘기는 서브리소스 크기의 합이라 드라이버가 보고하는 실제 사용량과는 정렬만큼 차이가 납니다.</div>
 </header>
 <nav><a href="#why">1. 왜 변환하나</a><a href="#principle">2. 밉과 블록 압축</a><a href="#flow">3. 전체 흐름</a><a href="#import">4. 임포트 변환·디스크 캐시</a><a href="#loader">5. 로더의 포맷 규칙</a><a href="#cache">6. TextureCache</a><a href="#upload">7. 업로드</a><a href="#sampling">8. 샘플링·노멀 맵</a><a href="#memory">9. 메모리</a><a href="#code">10. 우리 코드</a><a href="#lab">11. 실험</a><a href="#pitfalls">12. 함정</a><a href="#study">13. 공부할 개념·참고</a></nav>
 
@@ -51,9 +51,9 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <h2>1. 왜 파일을 그대로 올리지 않는가</h2>
 <h3>1-1. 파일 크기와 VRAM 크기는 다르다</h3>
 <p>PNG와 JPG는 디스크에서 작게 보관하기 위한 형식입니다. GPU는 이 형식을 샘플할 수 없어서, 읽을 때 CPU가 풀어 텍셀마다 4바이트(<code>R8G8B8A8</code>)인 이미지로 만든 뒤 올려야 합니다. 2048² 텍스처는 JPG 파일이 훨씬 작아도 VRAM에서는 밉 0만 16 MB, 밉 체인까지 21.3 MB입니다 <span class="tag chk">계산값</span>. 재질 하나가 알베도·노멀·금속성/거칠기·AO·발광 다섯 장을 쓰면 100 MB를 넘습니다.</p>
-<p>GPU가 압축된 채로 읽을 수 있는 형식이 블록 압축(BC)입니다. BC7은 텍셀당 1바이트라 같은 텍스처가 5.3 MB가 됩니다 <span class="tag chk">계산값</span>. 구현 기록의 DamagedHelmet 측정은 다섯 장 106.5 MB → 26.6 MB, 약 4분의 1이었습니다 <span class="tag ok">확인함 (2026-11-12)</span> (<a href="../plan/texture-pipeline-record.html">기록</a> 1장). 4×4보다 작은 밉도 16 B 블록 하나를 차지하므로 정확한 비율은 4분의 1보다 조금 큽니다. 2048² 밉 12단계는 BC7 5,592,432 B, RGBA8 22,369,620 B입니다 <span class="tag chk">계산값</span>.</p>
+<p>GPU가 압축된 채로 읽을 수 있는 형식이 블록 압축(BC)입니다. BC7은 텍셀당 1바이트라 같은 텍스처가 5.3 MB가 됩니다 <span class="tag chk">계산값</span>. 구현 기록의 DamagedHelmet 측정은 다섯 장 106.5 MB → 26.6 MB, 약 4분의 1이었습니다 <span class="tag ok">확인함 (2026-11-12)</span> (<a href="../features/texture-pipeline/texture-pipeline-record.html">기록</a> 1장). 4×4보다 작은 밉도 16 B 블록 하나를 차지하므로 정확한 비율은 4분의 1보다 조금 큽니다. 2048² 밉 12단계는 BC7 5,592,432 B, RGBA8 22,369,620 B입니다 <span class="tag chk">계산값</span>.</p>
 <h3>1-2. 변환은 비싸서 미리 한다</h3>
-<p>밉 체인을 만들고 BC7로 압축하는 일은 로드마다 하기에는 느립니다. 기록에 따르면 4096² 한 장의 BC7 압축이 CPU로 약 7초, GPU 인코더를 써도 전체 약 2.8초였고, 2048²는 0.6~1초였습니다 <span class="tag ok">확인함 (2026-11-12)</span> (<a href="../plan/texture-pipeline-record.html">기록</a> 2장). 그래서 이 엔진은 에디터가 처음 읽을 때 한 번 변환해 디스크에 DDS로 두고, 다음부터는 그 DDS를 압축 그대로 GPU에 올립니다. 게임 패키지에는 변환된 DDS만 싣습니다.</p>
+<p>밉 체인을 만들고 BC7로 압축하는 일은 로드마다 하기에는 느립니다. 기록에 따르면 4096² 한 장의 BC7 압축이 CPU로 약 7초, GPU 인코더를 써도 전체 약 2.8초였고, 2048²는 0.6~1초였습니다 <span class="tag ok">확인함 (2026-11-12)</span> (<a href="../features/texture-pipeline/texture-pipeline-record.html">기록</a> 2장). 그래서 이 엔진은 에디터가 처음 읽을 때 한 번 변환해 디스크에 DDS로 두고, 다음부터는 그 DDS를 압축 그대로 GPU에 올립니다. 게임 패키지에는 변환된 DDS만 싣습니다.</p>
 <h3>1-3. 색공간 요약</h3>
 <p>알베도·발광·반사 색은 <code>_SRGB</code> 라벨, 노멀과 마스크는 UNORM으로 읽습니다. 밉 평균(<code>TEX_FILTER_SRGB</code>)과 BC7 인코딩(<code>TEX_COMPRESS_SRGB_IN</code>)도 sRGB 텍스처는 선형으로 풀어서 계산합니다. 자세한 이유와 함정은 <a href="color-space-study.html#textures">색공간 학습 4장</a>에 있습니다.</p>
 </section>
@@ -171,7 +171,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li><code>LoadFromWICMemory</code>로 디코딩합니다. sRGB 텍스처는 <code>WIC_FLAGS_DEFAULT_SRGB</code>, 선형은 <code>WIC_FLAGS_IGNORE_SRGB</code>입니다.</li>
 <li><code>R8G8B8A8_UNORM(_SRGB)</code>가 아니면 <code>Convert</code>로 맞춥니다.</li>
 <li><code>GenerateMipMaps(…, filter, 0, chain)</code>로 1×1까지 전체 체인을 만듭니다. <code>filter</code>는 sRGB면 <code>TEX_FILTER_SRGB</code>, 아니면 <code>TEX_FILTER_DEFAULT</code>입니다. 필터 모드를 지정하지 않으므로 실제 필터는 DirectXTex가 고릅니다. 로더도 같은 플래그로 밉을 만드는데, 그쪽 주석은 "박스 필터"라고 적고 있습니다.</li>
-<li><code>maxSize</code>를 넘는 위쪽 단계를 건너뛰고 <code>mipLevels</code>만큼 자릅니다. 한 단계 아래 밉이 그대로 새 밉 0이 되는 방식입니다. 기록에 따르면 DirectXTex <code>Resize</code>가 필터를 바꿔도 모두 <code>E_FAIL</code>이라 이 방법으로 대신했습니다(<a href="../plan/texture-pipeline-record.html">기록 3장</a>).</li>
+<li><code>maxSize</code>를 넘는 위쪽 단계를 건너뛰고 <code>mipLevels</code>만큼 자릅니다. 한 단계 아래 밉이 그대로 새 밉 0이 되는 방식입니다. 기록에 따르면 DirectXTex <code>Resize</code>가 필터를 바꿔도 모두 <code>E_FAIL</code>이라 이 방법으로 대신했습니다(<a href="../features/texture-pipeline/texture-pipeline-record.html">기록 3장</a>).</li>
 <li>압축이 켜져 있고 남은 밉 0의 가로·세로가 4의 배수면 BC7로 압축합니다. 먼저 <code>GetGpuDevice</code>가 만든 임시 D3D11 장치로 DirectXTex GPU 인코더를 쓰고(D3D12 백엔드에서도 같음), 실패하면 CPU에서 <code>TEX_COMPRESS_BC7_QUICK | TEX_COMPRESS_PARALLEL</code> 플래그로 압축합니다. 4의 배수가 아니면 RGBA8 DDS로 저장합니다.</li>
 <li><code>&lt;해시&gt;.dds.tmp</code>에 쓴 뒤 이름을 바꿉니다. 쓰다가 중단되어도 깨진 캐시가 남지 않습니다. 로그에 "<code>가로x세로 BC7, 밉 N, 걸린 초</code>" 형식의 요약을 남깁니다.</li>
 </ol>
@@ -194,7 +194,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 </table>
 <p>키가 이름이 아니라 내용이라서, 파일 이름을 바꿔도 같은 캐시를 찾고, 같은 이름의 파일을 덮어쓰면 새로 변환합니다. 같은 원본을 색과 데이터로 둘 다 쓰면 sRGB 비트가 달라 캐시 파일이 둘 생깁니다. 대가는 로드마다 원본 바이트를 전부 읽어 해시하는 비용입니다. 게임 패키지가 목록(<code>manifest.json</code>)을 따로 두는 이유가 이것입니다.</p>
 <h3>4-4. 게임 패키지</h3>
-<p><code>Editor/GameBuilder.cpp</code>는 씬·프리팹이 쓰는 (텍스처 이름, sRGB) 쌍마다 <code>TextureImporter::CookForBuild</code>를 부릅니다. 재질 쪽은 <code>kTextureSlots</code>의 텍스처 칸 12개(t20 <code>dissolveNoiseTexture</code>까지, 색공간은 <code>GetOrCreateGpuMaterial</code>과 같음)를 훑고, 빈 이름과 <code>builtin:</code> 이름은 싣지 않습니다. 디졸브 칸이 비면 런타임에 <code>builtin:noise</code>가 꽂히므로 패키지에 실을 것이 없습니다. <code>CookForBuild</code>는 <code>ResolveCached</code>와 같지만, 256 미만의 작은 텍스처도 압축 없이 RGBA8 + 밉 DDS로 만듭니다.</p><p>패키지에는 쓰인 DDS와 <code>{"version":1,"textures":{"이름":{"srgb":"…","linear":"…"}}}</code> 형식의 <code>manifest.json</code> 목록만 싣고 원본 PNG/JPG는 뺍니다. 게임에서는 <code>FindCooked</code>가 이 목록에서 DDS 경로를 바로 찾고, <code>GltfImporter</code>는 <code>HasCooked</code>인 이미지의 바이트를 읽지 않습니다. 이때 요청한 색공간 변환본이 없으면 다른 쪽 색공간 변환본을 경고와 함께 씁니다.</p><p>기록에 따르면 전체 에셋 패키지에서 변환본 270개(DDS 261파일, 465 MB)가 실렸고, 예전 방식이면 캐시 폴더 전체 2.5 GB가 실렸을 것입니다 <span class="tag ok">확인함 (2026-11-22)</span> (<a href="../plan/texture-pipeline-record.html">기록</a> 4장).</p>
+<p><code>Editor/GameBuilder.cpp</code>는 씬·프리팹이 쓰는 (텍스처 이름, sRGB) 쌍마다 <code>TextureImporter::CookForBuild</code>를 부릅니다. 재질 쪽은 <code>kTextureSlots</code>의 텍스처 칸 12개(t20 <code>dissolveNoiseTexture</code>까지, 색공간은 <code>GetOrCreateGpuMaterial</code>과 같음)를 훑고, 빈 이름과 <code>builtin:</code> 이름은 싣지 않습니다. 디졸브 칸이 비면 런타임에 <code>builtin:noise</code>가 꽂히므로 패키지에 실을 것이 없습니다. <code>CookForBuild</code>는 <code>ResolveCached</code>와 같지만, 256 미만의 작은 텍스처도 압축 없이 RGBA8 + 밉 DDS로 만듭니다.</p><p>패키지에는 쓰인 DDS와 <code>{"version":1,"textures":{"이름":{"srgb":"…","linear":"…"}}}</code> 형식의 <code>manifest.json</code> 목록만 싣고 원본 PNG/JPG는 뺍니다. 게임에서는 <code>FindCooked</code>가 이 목록에서 DDS 경로를 바로 찾고, <code>GltfImporter</code>는 <code>HasCooked</code>인 이미지의 바이트를 읽지 않습니다. 이때 요청한 색공간 변환본이 없으면 다른 쪽 색공간 변환본을 경고와 함께 씁니다.</p><p>기록에 따르면 전체 에셋 패키지에서 변환본 270개(DDS 261파일, 465 MB)가 실렸고, 예전 방식이면 캐시 폴더 전체 2.5 GB가 실렸을 것입니다 <span class="tag ok">확인함 (2026-11-22)</span> (<a href="../features/texture-pipeline/texture-pipeline-record.html">기록</a> 4장).</p>
 </section>
 
 <section id="loader">
@@ -289,7 +289,7 @@ s.normal = SafeNormalize(tangentNormal.x * T + tangentNormal.y * B + tangentNorm
 <tr><td>2048²</td><td>12</td><td>16 MB</td><td>21.33 MB</td><td>5.33 MB</td><td>2.67 MB</td></tr>
 <tr><td>4096²</td><td>13</td><td>64 MB</td><td>85.33 MB</td><td>21.33 MB</td><td>10.67 MB</td></tr>
 </table>
-<p>기록의 DamagedHelmet(2048², 밉 12) 측정은 장당 RGBA8 21.3 MB → BC7 5.3 MB, 다섯 장 106.5 MB → 26.6 MB로 반올림 범위에서 위 계산과 같습니다. <code>maxSize 512</code>, 밉 4로 바꾸면 512² BC7 4단계 0.3 MB, 압축 끄고 밉 없음이면 2048² RGBA8 16.0 MB였습니다 <span class="tag ok">확인함 (2026-11-12)</span> (<a href="../plan/texture-pipeline-record.html">기록</a> 3장). <code>maxSize</code>를 한 단계 낮출 때마다 메모리는 1/4이 됩니다. <code>TextureCache::Load2D</code>는 모델 이미지를 읽는 경로에서 로드할 때 "<code>GPU 5.3MB</code>"처럼 서브리소스 합을 로그로 남깁니다.</p>
+<p>기록의 DamagedHelmet(2048², 밉 12) 측정은 장당 RGBA8 21.3 MB → BC7 5.3 MB, 다섯 장 106.5 MB → 26.6 MB로 반올림 범위에서 위 계산과 같습니다. <code>maxSize 512</code>, 밉 4로 바꾸면 512² BC7 4단계 0.3 MB, 압축 끄고 밉 없음이면 2048² RGBA8 16.0 MB였습니다 <span class="tag ok">확인함 (2026-11-12)</span> (<a href="../features/texture-pipeline/texture-pipeline-record.html">기록</a> 3장). <code>maxSize</code>를 한 단계 낮출 때마다 메모리는 1/4이 됩니다. <code>TextureCache::Load2D</code>는 모델 이미지를 읽는 경로에서 로드할 때 "<code>GPU 5.3MB</code>"처럼 서브리소스 합을 로그로 남깁니다.</p>
 </section>
 
 <section id="code">
@@ -318,9 +318,9 @@ s.normal = SafeNormalize(tangentNormal.x * T + tangentNormal.y * B + tangentNorm
 <h2>11. 실험</h2>
 <p>에디터와 로그로 확인할 수 있는 것부터 적었습니다.</p>
 <h3>E1. 변환은 처음 한 번 <span class="tag ok">확인함 (2026-11-12)</span></h3>
-<p><code>Library\TextureCache\</code>를 지우고 DamagedHelmet 씬을 엽니다. 첫 실행 로그에 텍스처마다 "<code>텍스처 변환: … (2048x2048 BC7, 밉 12, …초)</code>"가 찍히고, 두 번째 실행부터는 이 줄 없이 "<code>블록 압축 유지</code>"로 읽힙니다. 기록의 검증 결과와 같은 절차입니다(<a href="../plan/texture-pipeline-record.html">기록 3장</a>).</p>
+<p><code>Library\TextureCache\</code>를 지우고 DamagedHelmet 씬을 엽니다. 첫 실행 로그에 텍스처마다 "<code>텍스처 변환: … (2048x2048 BC7, 밉 12, …초)</code>"가 찍히고, 두 번째 실행부터는 이 줄 없이 "<code>블록 압축 유지</code>"로 읽힙니다. 기록의 검증 결과와 같은 절차입니다(<a href="../features/texture-pipeline/texture-pipeline-record.html">기록 3장</a>).</p>
 <h3>E2. 해상도 줄이기 <span class="tag ok">확인함 (2026-11-12)</span></h3>
-<p><code>--tex-setting=이름;1;4;512</code>(압축 켬, 밉 4, 최대 512)로 실행하면 12프레임째 Inspector Apply와 같은 경로(<code>EditorAutomation</code> → <code>SetSettings</code> → <code>ReloadTexture</code>)가 돕니다. 기록에서는 512² BC7, 밉 4, 0.3 MB가 D3D11·D3D12 모두 런타임에 다시 읽혔습니다(<a href="../plan/texture-pipeline-record.html">기록 3장</a>). 이때 새 캐시 파일이 하나 더 생기고 옛 파일은 남는 것도 폴더에서 볼 수 있습니다.</p>
+<p><code>--tex-setting=이름;1;4;512</code>(압축 켬, 밉 4, 최대 512)로 실행하면 12프레임째 Inspector Apply와 같은 경로(<code>EditorAutomation</code> → <code>SetSettings</code> → <code>ReloadTexture</code>)가 돕니다. 기록에서는 512² BC7, 밉 4, 0.3 MB가 D3D11·D3D12 모두 런타임에 다시 읽혔습니다(<a href="../features/texture-pipeline/texture-pipeline-record.html">기록 3장</a>). 이때 새 캐시 파일이 하나 더 생기고 옛 파일은 남는 것도 폴더에서 볼 수 있습니다.</p>
 <h3>E3. 밉을 끄면 <span class="tag chk">예상</span></h3>
 <p>디버그 설정의 샘플러 덮어쓰기를 <code>PointNoMip</code>(<code>maxLod 0</code>)으로 바꾸고 체커 바닥이나 Sponza 바닥을 비스듬히 봅니다. 멀리 갈수록 텍셀이 건너뛰어져 무늬가 모아레로 깨지고, 카메라를 움직이면 반짝입니다. <code>PointWrap</code>으로 바꾸면 밉 덕분에 먼 곳은 뭉개지지만 반짝임이 사라지고, <code>AnisotropicWrap</code>은 비스듬한 방향의 흐림까지 줄입니다.</p>
 <h3>E4. 압축 품질 비교 <span class="tag chk">예상</span></h3>
@@ -364,7 +364,7 @@ s.normal = SafeNormalize(tangentNormal.x * T + tangentNormal.y * B + tangentNorm
 </table>
 <h3 id="refs">참고 문서</h3>
 <ul>
-<li><a href="../plan/texture-pipeline-record.html">텍스처 파이프라인 구현 기록</a> — BC 직접 업로드, 임포트 변환 캐시, Inspector 설정, 게임 패키지 변환본, 측정값과 남은 일</li>
+<li><a href="../features/texture-pipeline/texture-pipeline-record.html">텍스처 파이프라인 구현 기록</a> — BC 직접 업로드, 임포트 변환 캐시, Inspector 설정, 게임 패키지 변환본, 측정값과 남은 일</li>
 <li><a href="color-space-study.html#textures">색공간 학습 4장</a> — 텍스처별 sRGB·선형, <code>TEX_FILTER_SRGB</code>, BC7 sRGB 변환본</li>
 <li><a href="gltf-study.html#material">glTF 학습</a> — 재질이 텍스처·이미지를 참조하는 방식</li>
 <li><a href="ibl-study.html">IBL 학습</a> — 환경 큐브, 프리필터, BRDF LUT</li>

@@ -60,7 +60,7 @@ namespace RHI
 
 		// ---- 드로우 ----
 		virtual void DrawIndexed(uint32_t indexCount, uint32_t startIndex = 0, int32_t baseVertex = 0) = 0;
-		// 같은 인덱스 범위를 instanceCount 번 그림 (docs/plan/rhi-features-plan.html 3단계). 인스턴스마다 다른 값은 인스턴스
+		// 같은 인덱스 범위를 instanceCount 번 그림 (docs/features/rhi-features/rhi-features-plan.html 3단계). 인스턴스마다 다른 값은 인스턴스
 		// 단위 정점 속성(VertexAttribute::perInstance)으로 받음 — 그 속성에는 startInstance 가 더해짐. SV_InstanceID 는 두 API
 		// 모두 startInstance 를 더하지 않고 0 부터 셈.
 		virtual void DrawIndexedInstanced(uint32_t indexCount, uint32_t instanceCount, uint32_t startIndex, int32_t baseVertex, uint32_t startInstance) = 0;
@@ -72,7 +72,7 @@ namespace RHI
 		// (GPU 파티클)에 씀 — CPU 가 개수를 읽어 오지 않아도 됨. Draw 와 같이 렌더 패스 안에서만. args 는
 		// BufferBind_IndirectArgs 버퍼이고 Barrier(args, IndirectArgument) 뒤여야 함. offsetBytes 는 4 의 배수.
 		virtual void DrawInstancedIndirect(BufferHandle args, uint32_t offsetBytes = 0) = 0;
-		// 인덱스판 (docs/plan/rhi-features-plan.html 4단계). args 의 offsetBytes 위치에 uint 5개 {IndexCountPerInstance,
+		// 인덱스판 (docs/features/rhi-features/rhi-features-plan.html 4단계). args 의 offsetBytes 위치에 uint 5개 {IndexCountPerInstance,
 		// InstanceCount, StartIndexLocation, BaseVertexLocation(int), StartInstanceLocation} (D3D12_DRAW_INDEXED_ARGUMENTS, 20 B).
 		// 버퍼·상태 규칙은 DrawInstancedIndirect 와 같음. 호출 하나에 드로우 하나 (D3D11 에 multi-draw 가 없어 count 버퍼는 안 씀).
 		virtual void DrawIndexedInstancedIndirect(BufferHandle args, uint32_t offsetBytes = 0) = 0;

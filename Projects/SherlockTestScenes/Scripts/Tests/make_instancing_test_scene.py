@@ -1,4 +1,4 @@
-# 인스턴싱 테스트 씬 생성 (docs/plan/rhi-features-plan.html 3단계, docs/study/instancing-study.html).
+# 인스턴싱 테스트 씬 생성 (docs/features/rhi-features/rhi-features-plan.html 3단계, docs/study/instancing-study.html).
 #
 #   Instancing.json   DeferredMaterials.json 의 재질·방향광을 가져와 64 x 64 = 4096 개 격자를 만듦.
 #     열 16 개씩 네 줄무늬 = 재질 넷 → 인스턴스 패스 넷을 모두 지나감

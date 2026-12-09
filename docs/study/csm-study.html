@@ -232,7 +232,7 @@ params.x     = bias * singleRange / (2r + back)            // 캐스케이드의
 <tr><td>그림자 샘플링</td><td><code>Shading.hlsli</code> <code>SampleShadowViewCoverage</code>/<code>SampleShadowView</code>, <code>ShadowForLight</code></td><td>PCF 5×5, 노멀 오프셋, 칸 안 clamp, 뷰의 아틀라스(t8/t14) 선택. 방향광이면 <code>SelectCascade</code>로 뷰 번호를 정하고 3-2의 경계 블렌딩을 적용</td></tr>
 <tr><td><b>신규</b> CSM 아틀라스 뷰어</td><td><code>DebugUI.cpp</code> "CSM atlas" 트리</td><td>Render Settings의 섀도 아틀라스 뷰어 아래에 있음. 캐스케이드마다 색 테두리와 "C0 1024" 같은 라벨을 얹어 그림. 메인 아틀라스 뷰어는 이제 지역광 타일만 표시. 단일 뷰(CSM 끔)는 이 트리에 "C0 2048" 한 칸으로 나옴</td></tr>
 <tr><td>디버그 뷰 8</td><td><code>Shading.hlsli</code> <code>SurfaceDebugColor</code>(<code>debugView == 8</code> 갈래)</td><td>캐스케이드 색(0 빨강·1 초록·2 파랑·3 노랑), 마지막 너머는 어두운 회색, CSM 꺼짐은 흰색. 알베도를 30% 섞음</td></tr>
-<tr><td><b>신규</b> 카메라 고정</td><td><code>Renderer.h</code> <code>SetCullFreeze</code>/<code>IsCullFrozen</code>/<code>IsCascadeFrozen</code>, <code>RendererShadow.cpp</code> <code>Renderer::SetCullFreeze</code></td><td>고정하는 순간 호출자가 넘긴 카메라를 복사해 두고, 이후 캐스케이드를 항상 그 사본 기준으로 계산. 씬 파일에는 저장하지 않음(런타임 디버그 상태).<br>2026-11-24에 오브젝트·조명 컬링까지 고정하는 기능으로 넓혔고 이름이 <code>SetCascadeFreeze</code>에서 바뀜 — <a href="../plan/freeze-culling-camera-plan.html">컬링 카메라 고정 계획</a></td></tr>
+<tr><td><b>신규</b> 카메라 고정</td><td><code>Renderer.h</code> <code>SetCullFreeze</code>/<code>IsCullFrozen</code>/<code>IsCascadeFrozen</code>, <code>RendererShadow.cpp</code> <code>Renderer::SetCullFreeze</code></td><td>고정하는 순간 호출자가 넘긴 카메라를 복사해 두고, 이후 캐스케이드를 항상 그 사본 기준으로 계산. 씬 파일에는 저장하지 않음(런타임 디버그 상태).<br>2026-11-24에 오브젝트·조명 컬링까지 고정하는 기능으로 넓혔고 이름이 <code>SetCascadeFreeze</code>에서 바뀜 — <a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html">컬링 카메라 고정 계획</a></td></tr>
 <tr><td><b>신규</b> 절두체 꼭짓점 getter</td><td><code>Renderer.h</code> <code>GetCascadeFrustumCount</code>/<code>GetCascadeFrustumCorners</code></td><td>캐스케이드별 8개 월드 좌표. 앞면 4개(−x−y, +x−y, −x+y, +x+y) 다음 뒷면 4개</td></tr>
 <tr><td><b>신규</b> 오버레이</td><td><code>Editor.cpp</code> <code>DrawFreezeOverlay</code> (옛 이름 <code>DrawCascadeFrustums</code>)</td><td>ImGui <code>ImDrawList</code>로 12개 변을 캐스케이드 색으로 그림.<br>처음에는 꼭짓점이 에디터 카메라 뒤인 변을 통째로 건너뛰었고, 지금은 <code>ProjectSegmentToView</code>가 카메라 앞쪽 몫만 잘라 그림.<br><b>고정 중일 때만</b> 표시(고정하지 않으면 지금 카메라 자신의 절두체라 변이 화면 가장자리에만 얹힘)</td></tr>
 <tr><td><b>신규</b> 고정 체크박스</td><td><code>Editor.cpp</code> <code>Editor::DrawRenderSettings</code> (Render Settings 패널의 "Freeze culling camera")</td><td>체크하는 순간의 <b>에디터 카메라</b>를 고정하며, 고정할 항목(캐스케이드·오브젝트·조명)은 지난번 고른 값을 이어 씀.<br>처음에는 CSM이 켜져 있거나 이미 고정 중일 때만 보였고, 2026-11-26 기준으로는 조건 없이 보임</td></tr>
@@ -393,7 +393,7 @@ params.x     = bias * singleRange / (2r + back)            // 캐스케이드의
 <h3>9-D. 그 밖의 책과 저장소 문서</h3>
 <ul>
 <li>Akenine-Möller 외, <i>Real-Time Rendering</i> 4판, 7장 "Shadows": 7.4 섀도 맵과 그 안의 캐스케이드 부분(소절 번호는 목차로 확인). 개념을 넓게 정리할 때.</li>
-<li>이 저장소의 <a href="../plan/multi-light-shadow-plan.html"><code>docs/plan/multi-light-shadow-plan.html</code></a>: 단계 7(CSM) 절에 구현 순서와 셰이더 코드가 있음. 이 문서는 그 단계의 "왜"와 도구, 실험을 따로 정리한 것.</li>
+<li>이 저장소의 <a href="../features/multi-light-shadow/multi-light-shadow-plan.html"><code>docs/features/multi-light-shadow/multi-light-shadow-plan.html</code></a>: 단계 7(CSM) 절에 구현 순서와 셰이더 코드가 있음. 이 문서는 그 단계의 "왜"와 도구, 실험을 따로 정리한 것.</li>
 <li>이 저장소의 <a href="../overview/rendering-analysis.html#c11-8"><code>docs/overview/rendering-analysis.html</code></a>: 11.8 그림자 매핑(기존 구조), 7.11·8.9(D3D12 바인딩과 업로드).</li>
 </ul>
 </section>

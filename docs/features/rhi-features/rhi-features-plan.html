@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계획 · RHI 기능 추가 계획 — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+ul.todo { list-style: none; padding-left: 4px; }
+ul.todo > li { margin: 7px 0; padding-left: 26px; position: relative; }
+ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
+.foot { color: var(--ink3); font-size: 13px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#overview">0. 한눈에 보기</a>
+  <a href="#now">1. 지금 엔진 (코드 확인 결과)</a>
+  <a href="#rules">2. 모든 단계에 걸리는 규칙</a>
+  <b>단계</b>
+  <a href="#s1">1단계 · 디버그 마커</a>
+  <a href="#s2">2단계 · 스텐실 외곽선</a>
+  <a class="sub" href="#s2-rhi">2.1 RHI: 스텐실 연산과 참조값</a>
+  <a class="sub" href="#s2-pass">2.2 외곽선 패스</a>
+  <a href="#s3">3단계 · 인스턴싱</a>
+  <a class="sub" href="#s3-rhi">3.1 RHI: 인스턴스 수와 인스턴스 스트림</a>
+  <a class="sub" href="#s3-data">3.2 인스턴스 데이터</a>
+  <a class="sub" href="#s3-batch">3.3 배치 만들기</a>
+  <a href="#s4">4단계 · GPU 컬링</a>
+  <a class="sub" href="#s4-rhi">4.1 RHI: 인덱스 간접 드로우</a>
+  <a class="sub" href="#s4-cs">4.2 컬링 컴퓨트</a>
+  <b>마무리</b>
+  <a href="#skip">5. 이번 계획에 넣지 않은 것</a>
+  <a href="#verify">6. 공통 검증 절차</a>
+  <a href="#commits">7. 커밋 단위와 공부 문서</a>
+  <a href="#files">8. 바뀌는 파일</a>
+  <a href="#unknown">9. 미확인 사항</a>
+  <a href="#refs">10. 참고 자료</a>
+</nav>
+<main>
+<header class="top">
+  <h1>RHI 기능 추가 계획 — 마커·스텐실·인스턴싱·GPU 컬링</h1>
+  <p>RHI 에 아직 없는 호출 가운데 공부 가치가 큰 네 가지를, 그 호출을 실제로 쓰는 기능과 짝지어 하나씩 넣는 계획입니다. 호출만 만들어 두면 두 백엔드가 같은 결과를 내는지 확인할 방법이 없고, 인터페이스 모양을 정할 근거도 없습니다. 그래서 단계마다 테스트 씬 하나와 화면이나 숫자로 확인할 수 있는 결과를 같이 만듭니다.</p>
+  <div class="box"><p><b>진행 방식.</b> 1단계(디버그 마커) → 2단계(스텐실 외곽선) → 3단계(인스턴싱) → 4단계(GPU 컬링) 순서로 갑니다. 3단계와 4단계는 이어집니다. 3단계가 만든 인스턴스 스트림을 4단계의 컴퓨트가 그대로 채웁니다. 단계가 끝날 때마다 <a href="#verify">6장</a>의 검증을 거치고, <code>docs/study/</code> 에 그 단계의 공부 문서를 새로 만듭니다(<a href="#commits">7장</a>).</p></div>
+  <p>2026-12-01 작성. 기준: 커밋 <code>385a4ad</code>. <span class="tag p">제안</span> 표시는 코드에 아직 없는 설계입니다. 지금 코드에 대한 서술은 코드를 읽어 확인한 것이고, 확인하지 못한 것은 <a href="#unknown">9장</a>에 모았습니다. 이 문서를 쓰는 동안 빌드나 실행으로 확인한 것은 없습니다.</p>
+  <p>관련 문서: <a href="../roadmap/rhi-roadmap-plan.html">RHI 확장 계획</a>의 5-3 "메시 공유와 인스턴싱"이 이 문서의 3단계와 겹칩니다. 그 절의 <code>DrawIndexedInstanced</code> 시그니처와 <code>SV_InstanceID</code> 주의를 그대로 따르고, 인스턴스 데이터를 넘기는 방법은 이 문서가 정합니다.</p>
+  <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다. 체크박스는 표시용이며 저장되지 않습니다.</p>
+</header>
+
+<section id="overview">
+<div class="box ok" id="impl-changes"><p><b>구현하면서 바뀐 점.</b> 아래 본문은 계획 당시 그대로 두고, 단계를 구현하면서 달라진 것을 여기에 적습니다. 이 상자가 본문보다 앞섭니다.</p>
+<ul>
+<li><b>1단계 (2026-12-01 구현).</b> 계획대로 <code>BeginEvent</code>/<code>EndEvent</code>, <code>GpuEventScope</code>, 프로파일 구간·렌더 패스 마커를 넣었습니다.<br>
+더한 것:<br>
+(1) 검증용 <code>CommandList::SetEventLog</code> 와 자동 검증 인자 <code>--log-markers=1</code>. 이 컴퓨터에 RenderDoc·PIX 가 없어 캡처 대신 이 로그로 두 백엔드의 트리가 같은 것을 확인했습니다.<br>
+(2) <code>Stats::events</code> 와 에디터 통계 줄 <code>markers</code>, 자동 검증 로그 <code>passes=</code>·<code>markers=</code>.<br>
+렌더 패스 밖 컴퓨트에 따로 <code>GpuEventScope</code> 를 더할 곳은 없었습니다(비닝·파티클·블러가 이미 프로파일 구간 안). 공부 문서: <a href="../../study/debug-marker-study.html">디버그 마커</a>.</li>
+<li><b>2단계 (2026-12-01 구현).</b> RHI 쪽(<code>StencilOp</code>·<code>StencilFaceDesc</code>, <code>SetStencilRef</code>, D3D11 <code>PipelineState::Bind(ctx, ref)</code>)은 계획대로입니다.<br>
+달라진 것:<br>
+(1) <code>SetOutlineObjects(ids)</code> 는 id 만 받고 색·두께는 <code>Renderer</code> 멤버(<code>m_outlineColor</code> 선형 주황, <code>m_outlineWidth</code> 2 px)로 둠.<br>
+(2) 외곽선 상수는 새 셋 <code>Layout_Outline</code> 의 b4 <code>OutlineConstants</code>(32 B) — D3D11 상수 버퍼 슬롯이 꽉 차서 패스 파라미터 자리 b4 를 다시 씀. 패스 레이아웃은 바인딩 셋 세 개(프레임·오브젝트·외곽선).<br>
+(3) 깊이를 <code>DepthRead</code> 로 되돌리는 일은 다음 캔버스 패스가 아니라 외곽선 패스가 끝에서 함.<br>
+(4) 서브메시·자식이 여럿이면 전부 찍은 뒤 전부 외곽선 (번갈아 그리면 안쪽에 선이 생김). 컬링은 두 PSO 모두 끔.<br>
+(5) 테스트 씬 <code>Outline.json</code> 은 만들지 않고 기존 DeferredMaterials·MasterChiefWalk 에 <code>--select</code> 로 확인 (정적·스킨 계층·가려진 오브젝트·컷아웃이 다 있음). 자동 검증 로그에 <code>outline=</code>, <code>Stats::outlineDraws</code>.<br>
+(6) 계획의 실패 화면 예상("오브젝트 전체를 덮음")은 실제로는 "선이 아예 없음" — 우리 코드가 참조값을 찍기 PSO 보다 먼저 정하기 때문 (공부 문서 4장).<br>
+(7) 구현 중 D3D11 커맨드 리스트가 쥔 COM 참조(1단계의 주석 인터페이스, 2단계의 깊이·스텐실 상태)가 장치 정리 때 Live 객체로 보고되는 것을 찾아 <code>D3D11CommandList::Release</code> 로 고침.<br>
+RenderDoc 이 없어 스텐실 버퍼를 직접 보는 확인은 하지 못함. 공부 문서: <a href="../../study/stencil-outline-study.html">스텐실과 선택 외곽선</a>.</li>
+<li><b>3단계 (2026-12-01 구현).</b> RHI(<code>DrawIndexedInstanced</code>, <code>VertexAttribute::perInstance</code>), 인스턴스 스트림(슬롯 1, <code>R32_UINT</code> 오브젝트 번호), 192 B <code>InstanceData</code>, 배치 키·대상, PSO 키 비트(메인·G-buffer 13, 그림자 12)는 계획대로입니다.<br>
+정한 것·달라진 것:<br>
+(1) 행렬 버퍼 자리는 <b>t21</b>, <code>Layout_Object</code>(VS) — 오브젝트 셋이 b1·b7·b13·b9 와 함께 묶음. 버퍼가 커지면 오브젝트 셋을 다시 만듦(<code>CreateObjectSet</code>). D3D12 메인 루트 시그니처 28 → 30 DWORD.<br>
+(2) 셰이더 변형은 표에 매크로 칸이 없어 <code>#define INSTANCED</code> + 원본 include 래퍼 세 파일(<code>BasicInstanced</code>·<code>ShadowInstanced</code>·<code>ShadowAlphaInstanced</code> VS)로 만들고, 원본 VS 는 <code>Mesh.hlsli</code> 의 <code>LoadObjectMatrices</code> 로 행렬을 읽게 바꿈. 셰이더 52 개, 패스 넷 추가.<br>
+(3) 미러(음수 스케일)는 배치에서 빼지 않고 미러 PSO 의 인스턴스 배치로 묶음(<code>DrawItem::mirrored</code>).<br>
+(4) 인스턴싱을 꺼도 t21 에 원소 하나를 올림(D3D12 Dynamic 규칙). 정렬의 마지막 기준에 <code>instanceable</code> 을 더해, 강조·디졸브 항목이 키가 같은 이웃 사이에 끼어 배치를 끊던 문제를 없앰(카메라 뷰 배치 14 → 10). 스트림 용량은 프레임 시작에 맞춰 패스 도중에 버퍼를 바꾸지 않음.<br>
+(5) 통계는 카메라 뷰와 깊이 전용 뷰를 나눠 셈(<code>instancedBatches</code>·<code>instancedItems</code>, <code>instancedDepthBatches</code>·<code>instancedDepthItems</code>), 에디터 렌더 설정에 <b>Instancing</b> 체크박스.<br>
+(6) 테스트 씬은 <code>Instancing.json</code>(재질 넷 × 메시 둘, 빠지는 오브젝트·미러 묶음·Rotator 섞음)과 비를 더한 <code>InstancingRain.json</code>.<br>
+(7) 속도 버퍼 비교는 <code>--play</code> 가 실제 프레임 시간으로 돌아 픽셀 비교가 안 되므로, 움직이는 영역이 Rotator 둘뿐인지 세는 것으로 대신함.<br>
+(8) 무거운 프레임(드로우 3천여 개) 뒤 D3D12 종료 때 가끔(2~9 번에 한 번) 죽던 옛 버그: <code>D3D12Device::ShutdownImGui</code> 가 GPU 를 기다리지 않고 ImGui DX12 자원을 놓는 것이 원인으로 보여 <code>WaitForGpu</code> 를 넣음. 그 뒤 40 번 연속 정상 종료 (콜 스택은 못 잡음).<br>
+측정(Debug, 4,096 개): CPU <code>Renderer::Render</code> D3D11 40.5 → 16.1 ms, D3D12 76.2 → 16.7 ms. 남은 큰 비용은 <code>BuildDrawList</code>(약 13 ms). 공부 문서: <a href="../../study/instancing-study.html">인스턴싱</a>.</li>
+<li><b>4단계 (2026-12-01 구현).</b> RHI(<code>DrawIndexedInstancedIndirect</code>, D3D12 <code>DRAW_INDEXED</code> 시그니처 20 B, 버퍼 상태 <code>VertexBuffer</code>), 리셋 CS·컬링 CS, 메인 뷰의 G-buffer·포워드만, <code>--gpu-culling</code>(기본 0), 프로파일 구간 <code>InstanceCull</code>, <code>--verify-gpu-culling</code> 은 계획대로입니다.<br>
+정한 것·달라진 것:<br>
+(1) Raw 버퍼가 정점 버퍼를 겸할 수 있게 <code>ValidateBufferDesc</code> 를 고침(그때 stride = 정점 크기, IndirectArgs 와는 겸하지 않음). D3D11 은 <code>BIND_VERTEX_BUFFER | BIND_UNORDERED_ACCESS</code> + <code>ALLOW_RAW_VIEWS</code>, D3D12 는 <code>VERTEX_AND_CONSTANT_BUFFER</code> 상태. D3D11 커맨드 리스트가 슬롯 0·1 의 정점 버퍼를 기억해 <code>UnorderedAccess</code> 전이 때 풂.<br>
+(2) 배치는 <code>BuildInstanceCull</code> 이 프레임에 한 번, 정렬된 <b>전체</b> 목록(컬링 전)에서 만듦 — 배치마다 스트림 구간을 고정으로 주고 GPU 는 <code>InstanceCount</code> 만 씀. 디퍼드 프레임의 <code>DrawItems</code> 두 번(G-buffer·포워드)이 같은 배치 표를 보고 자기 몫만 그림.<br>
+(3) 경계 구는 후보 원소(<code>CullCandidate</code> 32 B)에 넣음 — <code>InstanceData</code> 192 B 는 그대로. 평면은 CPU <code>Frustum</code> 값을 그대로 올리고 같은 식으로 검사.<br>
+(4) 셋 <code>Layout_InstanceCull</code> { b0, t0, t1, u0, u1 }, 셰이더 54 개, 레이아웃 22 개, 컴퓨트 패스 둘. 새 파일 <code>Graphics/RendererInstanceCull.cpp</code>, <code>Shaders/InstanceCull.hlsli</code>.<br>
+(5) 통계 <code>gpuCullBatches</code>·<code>gpuCullCandidates</code>·<code>gpuCullDraws</code>, 검증 리드백 <code>gpuCullVisible</code>·<code>gpuCullExpected</code>. GPU 경로 항목은 <code>culled</code>·<code>instancedItems</code>·<code>triangles</code> 에 들어가지 않음. 에디터 렌더 설정에 <b>GPU culling</b> 체크박스.<br>
+(6) 테스트 씬 변형 <code>InstancingPreview.json</code>(카메라 오브젝트 하나) — 이 씬에서는 미리보기 뷰(CPU 경로)가 메인 뷰와 한 프레임에 함께 그려짐.<br>
+결과: 세 카메라 위치 × 두 백엔드 × 디퍼드·포워드에서 켬·끔 0 px, GPU·CPU 보인 수 같음(배치가 통째로 컬링되는 자리 포함), GBV 깨끗.<br>
+측정(Debug): CPU <code>MainPass</code> 는 0.57 → 0.26 ms(D3D11), 0.61 → 0.30 ms(D3D12)이지만, 배치·후보 만들기 0.30 ms 가 더해져 <code>Renderer::Render</code> 는 그대로임. GPU <code>InstanceCull</code> 은 0.015~0.020 ms. 이 씬에서는 이득이 없어 기본값은 0 으로 둠. 공부 문서: <a href="../../study/gpu-culling-study.html">GPU 컬링</a>.</li>
+</ul></div>
+<h2>0. 한눈에 보기</h2>
+<table>
+<tr><th>단계</th><th>더할 RHI 호출</th><th>쓰는 곳</th><th>공부 포인트</th></tr>
+<tr><td>1 디버그 마커</td><td><code>CommandList::BeginEvent(name)</code>, <code>EndEvent()</code></td><td>기존 GPU 프로파일 구간(<code>GpuProfileScope</code>)과 렌더 패스 이름</td><td>RenderDoc·PIX 캡처를 패스 단위로 읽는 법, 마커와 타임스탬프의 차이</td></tr>
+<tr><td>2 스텐실 외곽선</td><td><code>DepthStencilDesc</code> 의 면별 스텐실 연산·비교 함수, <code>CommandList::SetStencilRef(ref)</code></td><td>에디터에서 선택한 오브젝트의 외곽선</td><td>PSO 에 들어가는 상태와 동적 상태의 경계, D3D11 과 D3D12 에서 참조값이 사는 곳의 차이</td></tr>
+<tr><td>3 인스턴싱</td><td><code>DrawIndexedInstanced(…, instanceCount, …, startInstance)</code>, 인스턴스 단위 정점 속성(<code>VertexAttribute::perInstance</code>)</td><td>같은 메시를 수천 개 흩뿌린 테스트 씬</td><td>드로우 호출 비용, 입력 분류(정점/인스턴스), <code>SV_InstanceID</code> 와 <code>StartInstanceLocation</code></td></tr>
+<tr><td>4 GPU 컬링</td><td><code>DrawIndexedInstancedIndirect(args, offset)</code>, 버퍼 상태 <code>VertexBuffer</code></td><td>3단계 배치의 절두체 컬링을 컴퓨트로</td><td>GPU 가 드로우 인자를 쓰는 흐름(GPU-driven 의 입구), D3D12 명령 시그니처, multi-draw 가 없는 D3D11 과 맞추기</td></tr>
+</table>
+</section>
+
+<section id="now">
+<h2>1. 지금 엔진 (코드 확인 결과)</h2>
+<h3>커맨드 리스트</h3>
+<p><code>RHI/CommandList.h</code> 의 <code>CommandList</code> 에는 렌더 패스, 뷰포트, PSO·리소스 셋·정점/인덱스 버퍼 바인딩, <code>DrawIndexed</code>·<code>Draw</code>·<code>DrawInstancedIndirect</code>, 컴퓨트(<code>Dispatch</code>·<code>DispatchIndirect</code>), 배리어, <code>CopyBuffer</code>, <code>WriteTimestamp</code> 가 있습니다. 마커, 스텐실 참조값, 인스턴스 수를 받는 호출은 없습니다. D3D12 의 <code>D3D12CommandList::DrawIndexed</code> 는 <code>DrawIndexedInstanced(n, 1, …)</code> 로 인스턴스 1 을 고정해서 부릅니다.</p>
+<h3>디버그 마커와 프로파일러</h3>
+<ul>
+<li>마커는 어디에도 없습니다. <code>ID3DUserDefinedAnnotation</code>, <code>BeginEvent</code>, PIX 이벤트 호출이 없고, WinPixEventRuntime 도 <code>vcpkg.json</code> 이나 vcxproj 에 없습니다.</li>
+<li>GPU 구간은 타임스탬프로만 잽니다. <code>Core/Profiler.h</code> 의 <code>Profiler::BeginGpu(cmd, name)</code>·<code>EndGpu</code> 와 RAII <code>GpuProfileScope</code> 가 <code>cmd.WriteTimestamp</code> 를 부릅니다. 슬롯은 <code>kMaxTimestamps</code> = 64(<code>RHI/GraphicsConfig.h</code>)라 구간은 32 개까지이고, 남은 슬롯이 모자라면 <code>BeginGpu</code> 가 그 구간을 건너뜁니다.</li>
+<li>구간 이름:<br>
+<code>Engine.cpp</code>: Frame, UIPass<br>
+<code>Renderer.cpp</code>: ClusterBin, ShadowPass, RainOcclusion, MainPass, TonemapPass, PreviewPass, PreviewClusterBin, ParticleSim, ParticleSort, Rain<br>
+<code>RendererDeferred.cpp</code>: GBuffer, Ssao, DeferredLight<br>
+<code>RendererPost.cpp</code>: TaaPass, MotionBlurPass, BlurPass, BloomPass<br>
+<code>RendererUI.cpp</code>: UICanvasPass<br>
+<code>RendererClusterBin.cpp</code>: 비닝 단계별 구간(<code>BeginGpu</code> 직접 호출)</li>
+<li><code>RenderPassDesc::debugName</code> 이 이미 있습니다(예: "MainPassEffects", "UIWorldCanvasPass"). 지금은 백엔드가 이 이름을 마커로 쓰지 않습니다.</li>
+</ul>
+<h3>깊이·스텐실</h3>
+<ul>
+<li><code>RHI/PipelineTypes.h</code> 의 <code>DepthStencilDesc</code> 는 <code>depthEnable</code>, <code>depthWrite</code>, <code>depthFunc</code>, <code>stencilEnable</code>, <code>stencilReadMask</code>, <code>stencilWriteMask</code> 만 있습니다. 주석에 "스텐실 연산은 이를 쓰는 단계가 오면 추가함"이라고 적혀 있습니다.</li>
+<li>두 백엔드는 <code>D3D11Convert</code>·<code>D3D12Convert</code> 의 <code>ToD3D11/ToD3D12(DepthStencilDesc)</code> 에서 앞·뒷면 모두 KEEP/KEEP/KEEP/ALWAYS 로 채웁니다. 해시와 비교는 <code>PipelineTypes.cpp</code> 의 <code>HashDepthStencil</code> 과 <code>operator==</code> 입니다.</li>
+<li>D3D11 <code>PipelineState::Bind</code> 는 <code>OMSetDepthStencilState(state, 0)</code> 으로 참조값 0 을 고정해서 넘깁니다. D3D12 에는 <code>OMSetStencilRef</code> 호출이 없습니다(커맨드 리스트 기본값 0).</li>
+<li>메인 깊이 <code>view.depth</code> 는 <code>D24_UNORM_S8_UINT</code> 입니다(<code>RendererTargets.cpp</code>). 스텐실 8 비트가 이미 있습니다. 그림자 아틀라스·CSM·비 차폐 맵은 <code>D32_FLOAT</code> 입니다. 씬·G-buffer·파티클 PSO 의 <code>dsvFormat</code> 은 D24S8 입니다.</li>
+<li>깊이 클리어(<code>LoadOp::Clear</code>)는 두 백엔드 모두 DEPTH|STENCIL 을 같이 지웁니다. <code>DepthAttachment::clearStencil</code> 이 있습니다(기본 0).</li>
+<li>읽기 전용 DSV 는 D24S8 이면 <code>READ_ONLY_STENCIL</code> 까지 겁니다(D3D11 <code>dsvReadOnly</code>, D3D12 읽기 전용 DSV). 그래서 <code>readOnly = true</code> 깊이 패스에서는 스텐실을 쓸 수 없습니다.</li>
+</ul>
+<h3>프레임 순서 (메인 뷰)</h3>
+<p><code>Renderer::Render</code> 의 순서:</p>
+<ol>
+<li>ClusterBin</li>
+<li>ShadowPass</li>
+<li>RainOcclusion</li>
+<li>MainPass(<code>RenderScenePass</code>): 디퍼드면 G-buffer → SSAO → 조명 → 포워드, 아니면 포워드 한 패스. 그다음 파티클·비·디버그 선을 읽기 전용 깊이로 그립니다.</li>
+<li><code>ApplyHdrEffects</code>: TAA → 모션 블러 → 블러 → 블룸</li>
+<li>TonemapPass: 에디터는 <code>m_mainView.color</code>, 게임은 백버퍼</li>
+<li><code>RenderCanvasPass</code>: 월드 캔버스는 <code>view.depth</code> 를 읽기 전용으로 붙임</li>
+<li>미리보기 뷰</li>
+</ol>
+<p><code>view.depth</code> 를 지우는 곳은 MainPass 의 첫 패스(포워드 패스 또는 G-buffer 패스) 하나입니다.</p>
+<h3>드로우 경로</h3>
+<ul>
+<li><code>Graphics/Renderer.h</code> 의 <code>DrawItem</code> 은 <code>pipeline</code>, <code>shadowPipeline</code>, <code>occluderPipeline</code>, <code>gbufferPipeline</code>, <code>material</code>, <code>mesh</code>, <code>gpuMaterial</code>, <code>gpuMesh</code>, <code>blended</code>, <code>deferred</code>, <code>object</code>(<code>m_objects</code> 의 인덱스), <code>indexStart</code>, <code>indexCount</code> 를 가집니다.</li>
+<li><code>Renderer::BuildDrawList</code> 가 blended → 파이프라인 → 재질 → 메시 → indexStart 순으로 정렬합니다. 같은 메시·재질·PSO 의 드로우가 이미 붙어 있으므로 3단계 배치는 이 순서 위에서 바로 묶을 수 있습니다.</li>
+<li><code>Renderer::DrawItems</code>(모드 All·GBuffer·ForwardRest)와 <code>Renderer::DrawDepthView</code>(그림자·비 차폐)가 드로우마다 <code>UploadObjectConstants</code> 로 b1 을 올리고 <code>DrawIndexed</code> 를 한 번 부릅니다. D3D12 는 b1 을 프레임 업로드 링(8 MB)의 256 B 조각으로 올리고 루트 CBV 로 꽂습니다. <code>PerObjectConstants</code> 는 정확히 256 B 이고 빈 칸이 없습니다(<code>ShaderConstants.h</code> 의 static_assert).</li>
+<li>컬링은 CPU 에서 오브젝트 구(<code>ObjectData::sphere</code>)와 <code>Frustum::Intersects</code> 로 합니다(<code>DrawItems</code>, <code>DrawDepthView</code>). 스키닝 메시는 반지름 1e9 라 컬링되지 않습니다. 컬링 고정(<code>--freeze-culling</code>, <code>ObjectCullCamera</code>)이 있습니다.</li>
+<li>메시 공유: 모델은 <code>Core/AssetManager::GetModel</code> 이 경로로 캐시하고, <code>Scene::AddModel</code> 이 같은 모델 경로·메시 번호의 메시를 <code>Scene::FindModelMesh</code> 로 찾아 공유합니다(rhi-roadmap-plan 5-3 의 "메시 공유"는 모델에 대해서는 이미 됨). 그래서 같은 모델 파일을 놓은 오브젝트들은 같은 메시를 가리킵니다. 기본 도형(<code>MeshSource::Cube</code> 등)은 공유 키가 없어 오브젝트마다 새 메시이므로, 3단계 테스트 씬은 모델 파일을 씁니다.</li>
+<li>PSO 키 비트:<br>
+<code>GetPipelineFor</code>: 0~7 정점 형식, 8 mirrored, 9 wireframe, 10 cullBack, 11 blended, 12 ocean<br>
+<code>GetShadowPipelineFor</code>: 8 mirrored, 9 doubleSided, 10 alphaTest, 11 noBias<br>
+<code>GetGBufferPipelineFor</code>: 8, 9, 10, 12</li>
+<li>인스턴싱은 없습니다. <code>VertexAttribute</code> 에 분류(정점/인스턴스)·step rate 칸이 없고, 두 백엔드가 PER_VERTEX_DATA·step 0 으로 고정합니다.</li>
+</ul>
+<h3>간접 호출과 컴퓨트</h3>
+<ul>
+<li>D3D12 <code>D3D12Device::CreateIndirectSignatures</code> 가 DRAW, DISPATCH 시그니처 두 개를 만듭니다(루트 시그니처 nullptr, MaxCommandCount 1). DRAW_INDEXED 시그니처는 없습니다.</li>
+<li>GPU 파티클(<code>RendererParticles.cpp</code>)의 패턴: 인자 버퍼(Raw | UnorderedAccess | IndirectArgs)를 스레드 하나짜리 컴퓨트가 프레임마다 다시 쓰고, <code>Barrier(args, IndirectArgument)</code> 뒤 <code>DispatchIndirect</code>·<code>DrawInstancedIndirect</code>. UAV 클리어나 <code>CopyBuffer</code> 리셋은 쓰지 않습니다.</li>
+<li>D3D12 루트 시그니처(<code>D3D12Device::GetOrCreateRootLayout</code>)는 CBV → 루트 CBV, 구조화 버퍼 → 루트 SRV, 텍스처·UAV·샘플러 → 디스크립터 테이블. 루트 상수는 없습니다.</li>
+</ul>
+<h3>선택과 강조</h3>
+<p>외곽선은 없습니다. <code>Scene/Highlight.h</code> 는 색 섞기·번쩍임·가장자리 빛(b1)만 지원합니다. 에디터는 CPU 광선과 AABB 로 대상을 고르고(<code>Editor::Pick</code>) <code>Editor::m_selected</code>·<code>m_selectedId</code> 로 선택을 알지만, 렌더러는 선택을 모릅니다(미리보기 카메라 id 만 받음).</p>
+</section>
+
+<section id="rules">
+<h2>2. 모든 단계에 걸리는 규칙</h2>
+<ul>
+<li><b>D3D11 에서 표현할 수 없는 API 모양은 고르지 않습니다.</b> 두 백엔드가 같은 화면을 내야 하고, D3D11 이 기준선입니다. 예: multi-draw indirect(D3D12 <code>ExecuteIndirect</code> 의 count 버퍼)는 D3D11 에 없으므로 4단계는 배치당 간접 호출 한 번으로 합니다.</li>
+<li><b>기능은 기본으로 꺼져 있거나, 켜져도 기존 화면이 바뀌지 않아야 합니다.</b> 1단계는 화면 변화가 없습니다. 2단계는 선택이 없으면 패스를 열지 않습니다. 3·4단계는 실행 인자로 끌 수 있게 하고, 켜고 끈 두 화면을 비교합니다.</li>
+<li><b>RHI 헤더는 선언만 합니다</b>(<code>RHI/</code> 는 D3D 헤더를 include 하지 않음). 새 enum·필드는 해시·비교(<code>PipelineTypes.cpp</code>)까지 같은 커밋에서 고칩니다. PSO 캐시 키가 틀리면 다른 상태의 PSO 를 돌려줍니다.</li>
+<li><b>검증은 두 백엔드 모두</b> <code>--gpu-validation</code> 을 켜고 한 번씩 돌려 경고 0 을 봅니다.</li>
+<li><b>문서.</b> 단계가 끝나면 이 문서 머리에 "구현하면서 바뀐 점" 상자를 더하고(본문은 계획 당시 그대로), <code>docs/study/</code> 에 공부 문서를 새로 만듭니다.</li>
+</ul>
+</section>
+
+<section id="s1">
+<h2>1단계 · 디버그 마커</h2>
+<p>RenderDoc 이나 PIX 로 프레임을 캡처하면 지금은 드로우가 이름 없이 수백 개 이어집니다. 마커는 명령 사이에 "여기부터 ShadowPass" 같은 이름표를 끼워 넣는 호출입니다. GPU 는 아무 일도 하지 않고, 캡처 도구만 이 이름으로 이벤트 트리를 만듭니다. 타임스탬프와 달리 개수 제한이 없고, 시간을 재지 않습니다.</p>
+<h3>RHI 호출 <span class="tag p">제안</span></h3>
+<pre><code>// RHI/CommandList.h
+virtual void BeginEvent(const char* name) = 0;   // UTF-8. 짝을 맞춰 EndEvent
+virtual void EndEvent() = 0;
+
+// RAII (RHI/CommandList.h 아래 또는 Core/Profiler.h)
+struct GpuEventScope { CommandList&amp; cmd; GpuEventScope(CommandList&amp; c, const char* n) : cmd(c) { cmd.BeginEvent(n); } ~GpuEventScope() { cmd.EndEvent(); } };</code></pre>
+<table>
+<tr><th>백엔드</th><th>구현</th></tr>
+<tr><td>D3D11</td><td>즉시 컨텍스트에서 <code>QueryInterface</code> 로 <code>ID3DUserDefinedAnnotation</code> 을 얻어 두고, <code>BeginEvent(LPCWSTR)</code>·<code>EndEvent()</code>. 이름은 UTF-8 → UTF-16 으로 바꿈. 인터페이스를 못 얻으면 아무것도 안 함.</td></tr>
+<tr><td>D3D12</td><td><code>ID3D12GraphicsCommandList::BeginEvent(metadata, data, size)</code>·<code>EndEvent()</code>. 외부 라이브러리 없이 UTF-16 문자열을 넘김(인코딩 규칙은 <a href="#unknown">9장</a>).</td></tr>
+</table>
+<h3>결정</h3>
+<table>
+<tr><th>질문</th><th>결정</th><th>고르지 않은 쪽</th></tr>
+<tr><td>WinPixEventRuntime 을 쓸까</td><td><b>쓰지 않음.</b> 두 API 의 기본 마커 호출만 씀</td><td>WinPixEventRuntime: 색·포맷 문자열·PIX 타이밍 연동이 되지만 vcpkg 의존과 DLL 배포가 늘어남. 공부 목적에는 기본 호출로 충분하고, 나중에 백엔드 안에서만 바꾸면 됨</td></tr>
+<tr><td>어디에 마커를 걸까</td><td><b>두 곳.</b><br>(1) <code>Profiler::BeginGpu</code>/<code>EndGpu</code> 가 타임스탬프와 같이 마커를 엶.<br>(2) <code>BeginRenderPass</code> 가 <code>debugName</code> 이 있으면 패스 안쪽 마커를 열고, <code>EndRenderPass</code> 가 닫음.</td><td>모든 드로우에 마커: 이벤트 수가 너무 많아 트리가 오히려 읽기 어려움. 필요한 곳은 따로 <code>GpuEventScope</code> 로</td></tr>
+<tr><td>타임스탬프 슬롯이 모자라 구간을 건너뛸 때</td><td><b>마커는 건너뛰지 않음.</b> <code>BeginGpu</code> 가 건너뛴 구간도 마커는 열고, <code>EndGpu</code> 는 항상 닫음. 깊이(중첩) 기록은 마커 쪽에 따로 둠</td><td>마커도 같이 건너뜀: 32 구간을 넘는 프레임(미리보기 + 비닝 단계)에서 캡처에 구간이 빠짐</td></tr>
+<tr><td>릴리스 빌드</td><td>그대로 둠. 캡처 도구가 붙지 않으면 드라이버가 거의 아무 일도 하지 않음</td><td>매크로로 컴파일 제외: 측정할 만한 비용이 확인되면 그때</td></tr>
+</table>
+<h3>할 일</h3>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>CommandList</code> 에 <code>BeginEvent</code>·<code>EndEvent</code>, D3D11·D3D12 구현. 열린 마커 수를 세어 <code>EndEvent</code> 과잉·프레임 끝 미닫힘을 에러 로그 한 번으로 알림</li>
+<li><input type="checkbox" disabled> <code>Profiler::BeginGpu</code>/<code>EndGpu</code> 에 마커 연결(건너뛴 구간 포함), <code>RendererClusterBin.cpp</code> 의 직접 호출도 짝 확인</li>
+<li><input type="checkbox" disabled> <code>BeginRenderPass</code>/<code>EndRenderPass</code> 에서 <code>debugName</code> 마커</li>
+<li><input type="checkbox" disabled> <code>DispatchClusterBinning</code>·파티클 시뮬레이션처럼 렌더 패스 밖 컴퓨트에도 프로파일 구간이 없는 곳이 있으면 <code>GpuEventScope</code></li>
+</ul>
+<h3>검증</h3>
+<ul>
+<li>화면 불변: Sponza·ManyLights64 를 두 백엔드에서 스크린샷, 이전 커밋과 픽셀 비교 0.</li>
+<li>RenderDoc 캡처(D3D11·D3D12 각각)에서 이벤트 트리에 ShadowPass, MainPass/GBuffer, TaaPass, TonemapPass 같은 이름이 중첩대로 보이는지. 마커 트리 스크린샷을 공부 문서에 넣음.</li>
+<li><code>--gpu-validation</code> 경고 0. 마커 짝이 틀리면 D3D12 디버그 레이어가 알려 주는지도 일부러 한 번 확인.</li>
+</ul>
+</section>
+
+<section id="s2">
+<h2>2단계 · 스텐실 외곽선</h2>
+<p>에디터에서 선택한 오브젝트의 윤곽을 화면 공간 몇 픽셀 두께의 선으로 그립니다. 고전적인 두 번 그리기 방식입니다. 먼저 선택한 오브젝트를 스텐실에 1 로 찍고(색은 쓰지 않음), 다음에 같은 오브젝트를 법선 방향으로 부풀려 그리되 스텐실이 1 이 아닌 픽셀에만 색을 씁니다. 부푼 부분 중 원래 오브젝트 바깥 테두리만 남습니다.</p>
+
+<h3 id="s2-rhi">2.1 RHI: 스텐실 연산과 참조값 <span class="tag p">제안</span></h3>
+<pre><code>// RHI/PipelineTypes.h
+enum class StencilOp : uint8_t { Keep, Zero, Replace, IncrSat, DecrSat, Invert, Incr, Decr };
+struct StencilFaceDesc
+{
+    StencilOp failOp = StencilOp::Keep;        // 스텐실 테스트 실패
+    StencilOp depthFailOp = StencilOp::Keep;   // 스텐실 통과, 깊이 실패
+    StencilOp passOp = StencilOp::Keep;        // 둘 다 통과
+    CompareFunc func = CompareFunc::Always;
+    bool operator==(const StencilFaceDesc&amp;) const = default;
+};
+struct DepthStencilDesc
+{
+    ... (기존 칸)
+    StencilFaceDesc front, back;               // 기본값 = 지금 백엔드가 채우는 KEEP/KEEP/KEEP/ALWAYS
+};
+
+// RHI/CommandList.h
+// 스텐실 참조값. 동적 상태: PSO 를 바꿔도 유지되고, BeginRenderPass 가 0 으로 되돌림.
+virtual void SetStencilRef(uint8_t ref) = 0;</code></pre>
+<p>기본값을 지금 백엔드가 쓰는 값과 같게 두면 기존 PSO 의 Desc·해시가 바뀌어도 만들어지는 D3D 상태는 같습니다.</p>
+<table>
+<tr><th>질문</th><th>결정</th><th>이유</th></tr>
+<tr><td>참조값을 Desc 에 넣을까 커맨드 리스트에 둘까</td><td><b>커맨드 리스트</b>(<code>SetStencilRef</code>)</td><td>D3D12 에서 참조값은 PSO 밖(<code>OMSetStencilRef</code>)입니다. Desc 에 넣으면 값마다 PSO 가 늘어납니다.</td></tr>
+<tr><td>PSO 를 바꾸면 참조값은?</td><td><b>유지.</b> D3D11 은 커맨드 리스트가 현재 참조값을 기억하고, <code>PipelineState::Bind</code> 가 <code>OMSetDepthStencilState(state, m_stencilRef)</code> 로 넘김. <code>SetStencilRef</code> 는 현재 깊이 상태로 <code>OMSetDepthStencilState</code> 를 다시 부름</td><td>D3D11 은 참조값이 깊이·스텐실 상태를 바인딩하는 호출의 인자라서, 그냥 두면 PSO 를 바꿀 때마다 0 으로 덮입니다. D3D12 는 PSO 와 무관하게 유지됩니다. D3D12 쪽 동작에 맞춥니다.</td></tr>
+<tr><td>언제 0 으로 돌아가나</td><td><code>BeginRenderPass</code> 에서 0</td><td>패스마다 처음 상태가 같아야 패스 순서가 바뀌어도 안전합니다. D3D12 는 커맨드 리스트를 Reset 하면 0 이므로 프레임 시작도 같습니다.</td></tr>
+<tr><td>앞·뒷면을 따로 둘까</td><td>둠(<code>front</code>, <code>back</code>)</td><td>두 API 모두 면별입니다. 외곽선은 두 면을 같게 씁니다.</td></tr>
+</table>
+
+<h3 id="s2-pass">2.2 외곽선 패스 <span class="tag p">제안</span></h3>
+<p><b>자리: 톤 패스 뒤, UI 캔버스 앞.</b> 출력(에디터 <code>m_mainView.color</code>, 게임 백버퍼)에 직접 그립니다. TAA·블룸·톤매핑을 거치지 않으므로 선이 번지거나 노출에 따라 색이 바뀌지 않습니다. 메인 뷰만 그립니다(미리보기 뷰는 그리지 않음).</p>
+<table>
+<tr><th>드로우</th><th>깊이</th><th>스텐실</th><th>색</th></tr>
+<tr><td>A. 찍기(선택한 오브젝트 그대로)</td><td>테스트 끔, 쓰기 끔</td><td>Always, pass = Replace, ref 1</td><td>쓰기 끔(writeMask 0)</td></tr>
+<tr><td>B. 외곽선(법선 방향으로 부풀림)</td><td>테스트 끔, 쓰기 끔</td><td>NotEqual 1, 연산 모두 Keep</td><td>외곽선 색</td></tr>
+</table>
+<ul>
+<li>렌더 패스 하나(<code>OutlinePass</code>): 색 = 출력(Load), 깊이 = <code>view.depth</code>(Load, <b>쓰기 가능</b> DSV). 읽기 전용 DSV 는 스텐실도 읽기 전용이라 쓸 수 없습니다.<br>
+들어가기 전 <code>Barrier(view.depth, DepthWrite)</code>, 다음 캔버스 패스가 DepthRead 로 돌림.<br>
+스텐실은 MainPass 의 깊이 클리어가 프레임마다 0 으로 지워 둡니다.</li>
+<li><b>깊이 테스트를 끄는 이유.</b> 가려진 부분까지 윤곽을 그립니다(Unity·Unreal 에디터와 같은 동작). 또 메인 패스는 TAA 지터가 걸린 투영으로 깊이를 썼는데 이 패스는 TAA 뒤라서, 깊이 Equal 로 찍으면 반 픽셀 어긋납니다. 깊이를 안 쓰면 이 문제가 없습니다. A·B 는 같은 b0 로 그리므로 둘 사이는 어긋나지 않습니다.</li>
+<li><b>부풀리기.</b> VS 에서 클립 좌표의 xy 를 화면에 투영한 법선 방향으로 <code>width × 2 / 화면 크기 × w</code> 만큼 밉니다. 거리와 무관하게 몇 픽셀 두께가 됩니다. 법선이 면마다 갈라진 메시(상자 모서리)는 꼭짓점에서 선이 끊기는 한계가 있습니다. 공부 문서에 그림으로 남기고, 대안(스텐실 마스크를 SRV 로 읽어 화면 공간에서 넓히기)은 적기만 합니다.</li>
+<li><b>선택 전달.</b> <code>Renderer::SetOutlineObjects(ids, color, widthPx)</code>. 에디터가 프레임마다 선택을 넘깁니다. 게임 모드·선택 없음이면 패스를 열지 않습니다. <code>Highlight</code> 컴포넌트에 외곽선 칸을 더하는 것은 이번 범위 밖(<a href="#skip">5장</a>).</li>
+<li><b>셰이더·PSO.</b> <code>OutlineVS</code>(부풀리기 양을 0 으로 주면 찍기에도 씀)·<code>OutlinePS</code>(단색), 스키닝 메시용 VS 변형. PSO 는 정점 형식마다 찍기·외곽선 두 개, 패스 레이아웃은 프레임 셋 + 오브젝트 셋(b1, 스키닝이면 b7). 출력 포맷과 sRGB 뷰는 톤 패스 출력과 같게.</li>
+<li>외곽선 상수(색·두께·화면 크기)는 새 작은 상수 버퍼 또는 기존 셋의 빈 칸. 슬롯은 구현 때 <code>rendering-analysis.html</code> 의 레지스터 표를 보고 정합니다.</li>
+</ul>
+<h3>할 일</h3>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>StencilOp</code>·<code>StencilFaceDesc</code>, 해시·비교, D3D11·D3D12 변환</li>
+<li><input type="checkbox" disabled> <code>SetStencilRef</code> 두 백엔드, D3D11 <code>PipelineState::Bind</code> 가 현재 참조값을 받게, <code>BeginRenderPass</code> 에서 0</li>
+<li><input type="checkbox" disabled> <code>OutlineVS/PS</code>(+스킨), 패스 정의, <code>RenderOutlinePass</code>, <code>SetOutlineObjects</code>, 에디터 연결</li>
+<li><input type="checkbox" disabled> 테스트 씬 <code>Outline.json</code>(헬멧, 상자, 스키닝 캐릭터, 그리고 기둥 뒤에 반쯤 가려진 오브젝트)과 생성기, <code>--select</code> 로 선택해 스크린샷</li>
+</ul>
+<h3>검증</h3>
+<ul>
+<li>두 백엔드 스크린샷이 같음(외곽선 픽셀 위치 비교). 선택 없음일 때 이전 커밋과 픽셀 비교 0.</li>
+<li>참조값 유지 확인: 찍기 뒤 PSO 를 바꾼 다음 외곽선을 그리는 순서에서도 결과가 같은지(D3D11 에서 0 으로 덮이면 외곽선이 오브젝트 전체를 덮음 — 이 실패 화면도 한 번 만들어 공부 문서에 넣음).</li>
+<li>RenderDoc 에서 스텐실 버퍼를 보면 선택한 오브젝트 자리만 1.</li>
+</ul>
+</section>
+
+<section id="s3">
+<h2>3단계 · 인스턴싱</h2>
+<p>같은 메시·재질·PSO 로 그리는 오브젝트 N 개를 드로우 N 번이 아니라 <code>DrawIndexedInstanced</code> 한 번으로 그립니다. 오브젝트마다 다른 값(월드 행렬)은 셰이더가 인스턴스 번호로 버퍼에서 읽습니다. 줄어드는 것은 CPU 쪽 비용입니다: 드로우마다 하는 b1 업로드, 루트 CBV 설정, 드로우 호출 자체.</p>
+
+<h3 id="s3-rhi">3.1 RHI: 인스턴스 수와 인스턴스 스트림 <span class="tag p">제안</span></h3>
+<pre><code>// RHI/CommandList.h — rhi-roadmap-plan 5-3 의 시그니처 그대로
+virtual void DrawIndexedInstanced(uint32_t indexCount, uint32_t instanceCount, uint32_t startIndex,
+                                  int32_t baseVertex, uint32_t startInstance) = 0;
+
+// RHI/PipelineTypes.h — VertexAttribute
+bool perInstance = false;   // true = 인스턴스마다 한 번 진행 (step rate 1). 해시·비교에 포함</code></pre>
+<p>D3D11 <code>D3D11_INPUT_PER_INSTANCE_DATA</code>·D3D12 <code>D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA</code>, step rate 1. 정점 버퍼 stride 는 지금처럼 버퍼 Desc 의 stride 를 쓰므로 슬롯마다 따로 정해집니다.</p>
+
+<h3 id="s3-data">3.2 인스턴스 데이터 <span class="tag p">제안</span></h3>
+<p><b>인스턴스 번호를 어떻게 넘길까.</b> 이것이 이 단계의 핵심 결정입니다. <code>SV_InstanceID</code> 는 두 API 모두 <code>StartInstanceLocation</code> 을 더하지 않고 0 부터 셉니다(rhi-roadmap-plan 5-3 의 주의). 배치마다 "이 배치의 인스턴스는 버퍼의 몇 번째부터"라는 오프셋이 셰이더에 가야 하는데, 넘길 길이 세 가지입니다.</p>
+<table>
+<tr><th>방법</th><th>장점</th><th>단점</th></tr>
+<tr><td>b1 에 오프셋 칸</td><td>RHI 변경 없음</td><td><code>PerObjectConstants</code> 는 256 B 로 꽉 찼음. 늘리면 D3D12 업로드 조각이 512 B 가 됨</td></tr>
+<tr><td>루트 상수</td><td>D3D12 에서 가장 쌈</td><td>D3D11 에 없음 — 2장 규칙에 걸림. 상수 버퍼로 흉내 내면 결국 첫 번째 방법</td></tr>
+<tr><td><b>인스턴스 단위 정점 스트림</b> (고름)</td><td>인스턴스 단위 속성에는 두 API 모두 <code>StartInstanceLocation</code> 이 더해짐. 오프셋이 하드웨어로 들어감. 4단계에서 컴퓨트가 이 스트림을 그대로 채우면 됨</td><td><code>VertexAttribute</code> 에 분류 칸이 필요(위 3.1). 버퍼 하나가 더 바인딩됨</td></tr>
+</table>
+<ul>
+<li><b>인스턴스 스트림</b>: <code>uint</code> 배열(R32_UINT), 정점 슬롯 1. 값은 <code>m_objects</code> 인덱스. 배치 k 의 구간은 <code>[startInstance_k, startInstance_k + count_k)</code>. 패스마다 배치를 먼저 모은 뒤 한 번 올리고(<code>UpdateBuffer</code>), 그다음 드로우합니다.</li>
+<li><b>인스턴스 데이터</b>: <code>StructuredBuffer&lt;InstanceData&gt;</code>, 원소 = <code>world</code>·<code>worldInvTranspose</code>·<code>prevWorld</code>(192 B, 4단계에서 구 <code>sphere</code> 16 B 추가). 프레임에 한 번, 모든 오브젝트를 <code>m_objects</code> 순서로 올립니다. <code>prevWorld</code> 가 들어가야 속도 버퍼·TAA·모션 블러가 인스턴스에서도 맞습니다. 슬롯(t 번호, 어느 셋)은 구현 때 레지스터 표를 보고 정합니다.</li>
+<li><b>셰이더</b>: 씬 VS·G-buffer VS·그림자 VS(알파 테스트 변형 포함)에 <code>INSTANCED</code> 정의를 둔 변형. <code>INSTANCED</code> 를 정의한 변형은 <code>input.instanceIndex</code> 로 <code>g_instances[i]</code> 에서 행렬을 읽고, 정의하지 않은 원래 VS 는 지금처럼 b1 에서 읽습니다. PS 는 그대로입니다. 배치에 강조·디졸브 오브젝트를 넣지 않으므로 PS 가 읽는 b1 강조 칸은 배치의 첫 오브젝트 값(모두 0)이면 됩니다.</li>
+<li><b>PSO 키</b>: 씬 비트 13, G-buffer 비트 13, 그림자 비트 12 를 "instanced" 로. 인스턴스 PSO 는 정점 레이아웃에 슬롯 1 속성 하나가 더 붙습니다.</li>
+</ul>
+
+<h3 id="s3-batch">3.3 배치 만들기 <span class="tag p">제안</span></h3>
+<ul>
+<li><b>대상</b>: 불투명(<code>!blended</code>), 스키닝 아님, 바다 아님, 강조·디졸브 값이 0 인 오브젝트. 나머지는 지금 경로 그대로.</li>
+<li><b>묶는 키</b>: (PSO, <code>gpuMaterial</code>, <code>gpuMesh</code>, <code>indexStart</code>, <code>indexCount</code>). <code>BuildDrawList</code> 정렬이 이 순서라서 컬링 뒤 연속 구간을 잇기만 하면 됩니다. 2 개 미만이면 일반 드로우.</li>
+<li><b>쓰는 곳</b>: <code>DrawItems</code>(All·GBuffer·ForwardRest)와 <code>DrawDepthView</code>(그림자 아틀라스·CSM·비 차폐). 컬링은 지금처럼 CPU 에서 오브젝트마다 하고, 보이는 것만 스트림에 넣습니다.</li>
+<li><b>끄기</b>: 실행 인자 <code>--instancing=0</code>. 에디터 통계에 "instanced batches / instances" 를 표시합니다.</li>
+</ul>
+<h3>할 일</h3>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>DrawIndexedInstanced</code> 두 백엔드, <code>VertexAttribute::perInstance</code> 와 해시·변환</li>
+<li><input type="checkbox" disabled> 인스턴스 데이터 버퍼(프레임마다), 인스턴스 스트림 버퍼, 셰이더 변형과 PSO 키 비트</li>
+<li><input type="checkbox" disabled> <code>DrawItems</code>·<code>DrawDepthView</code> 배치, <code>--instancing</code>, 통계</li>
+<li><input type="checkbox" disabled> 테스트 씬 <code>Instancing.json</code>: 같은 모델 64×64 = 4096 개를 재질 2~3 가지로 격자 배치 + 방향광 그림자. 생성기 <code>make_instancing_test_scene.py</code></li>
+</ul>
+<h3>검증</h3>
+<ul>
+<li><code>--instancing=0</code> 과 <code>=1</code> 스크린샷이 픽셀 단위로 같음(두 백엔드, 디버그 뷰 속도 포함). Sponza·ManyLights64 도 같음.</li>
+<li>드로우 수와 CPU 시간(<code>--avg-frames</code>): MainPass·ShadowPass 의 CPU 시간과 드로우 수가 얼마나 줄었는지 표로 남김. GPU 시간은 비슷하거나 약간 줄어야 정상.</li>
+<li>오브젝트를 움직였을 때 속도 버퍼가 인스턴스에서도 나오는지(디버그 뷰).</li>
+</ul>
+</section>
+
+<section id="s4">
+<h2>4단계 · GPU 컬링</h2>
+<p>3단계에서 CPU 가 하던 "보이는 인스턴스만 스트림에 넣기"를 컴퓨트 셰이더로 옮깁니다. 컴퓨트가 배치마다 보이는 인스턴스 번호를 스트림에 압축해 쓰고, 개수를 드로우 인자 버퍼의 <code>InstanceCount</code> 에 씁니다. CPU 는 무엇이 보이는지 모른 채 배치마다 간접 드로우를 한 번씩 부릅니다. GPU-driven 렌더링의 가장 작은 형태입니다.</p>
+
+<h3 id="s4-rhi">4.1 RHI: 인덱스 간접 드로우 <span class="tag p">제안</span></h3>
+<pre><code>// args 의 offsetBytes 위치에 uint 5개 {IndexCountPerInstance, InstanceCount, StartIndexLocation,
+// BaseVertexLocation(int), StartInstanceLocation} (D3D12_DRAW_INDEXED_ARGUMENTS, 20 B). 규칙은 DrawInstancedIndirect 와 같음.
+virtual void DrawIndexedInstancedIndirect(BufferHandle args, uint32_t offsetBytes = 0) = 0;
+
+// RHI ResourceState (버퍼) 에 VertexBuffer 추가 — 컴퓨트가 쓴 스트림을 정점 버퍼로 읽을 때
+// D3D12: D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER. D3D11: 겹치는 UAV 바인딩을 풂.</code></pre>
+<ul>
+<li>D3D12: <code>CreateIndirectSignatures</code> 에 세 번째 시그니처(DRAW_INDEXED, stride 20, 루트 시그니처 nullptr). D3D11: <code>DrawIndexedInstancedIndirect</code>.</li>
+<li><b>배치당 호출 한 번.</b> D3D11 에는 multi-draw indirect 가 없습니다. D3D12 <code>ExecuteIndirect</code> 의 MaxCommandCount &gt; 1 과 count 버퍼는 쓰지 않습니다(2장 규칙). 빈 배치(InstanceCount 0)도 호출은 나갑니다. GPU 는 아무것도 그리지 않지만 CPU 호출 수는 3단계와 같습니다. 이 한계를 공부 문서에 적습니다.</li>
+</ul>
+
+<h3 id="s4-cs">4.2 컬링 컴퓨트 <span class="tag p">제안</span></h3>
+<ol>
+<li><b>후보 목록(CPU, 프레임마다)</b>: 메인 뷰의 인스턴스 배치마다 컬링 전 모든 오브젝트 번호와 배치 번호를 올립니다.<br>
+배치 표: {indexCount, startIndex, baseVertex, batchBase(스트림 구간 시작), capacity}.</li>
+<li><b>리셋 CS</b>(배치당 스레드 하나): 인자 = {indexCount, 0, startIndex, baseVertex, batchBase}. 파티클의 Args CS 와 같은 방식이고 UAV 클리어는 쓰지 않습니다.</li>
+<li><b>컬링 CS</b>(후보당 스레드 하나): 인스턴스 데이터의 월드 구를 절두체 평면 6 개(상수 버퍼, <code>ObjectCullCamera</code> 기준이라 컬링 고정이 그대로 동작)와 검사합니다. 보이면 <code>InterlockedAdd(args[batch].InstanceCount, 1, slot)</code> 로 자리를 얻어 <code>stream[batchBase + slot] = objectIndex</code> 를 씁니다.</li>
+<li><b>배리어</b>: 인자 → <code>IndirectArgument</code>, 스트림 → <code>VertexBuffer</code>, 인스턴스 데이터 → <code>ShaderResource</code>. 다음 프레임 처음 쓰기 전에 인자·스트림을 다시 <code>UnorderedAccess</code> 로 돌립니다(버퍼 상태는 프레임마다 Common 으로 돌아감).</li>
+<li><b>드로우</b>: 배치마다 <code>SetVertexBuffer(stream, 1)</code> 그대로, <code>DrawIndexedInstancedIndirect(args, batch × 20)</code>.</li>
+</ol>
+<ul>
+<li><b>범위</b>: 메인 뷰의 G-buffer·포워드 패스만. 그림자 뷰(아틀라스 타일·캐스케이드)와 미리보기 뷰는 3단계 CPU 경로로 둡니다. 뷰마다 평면이 다르고 타일 수가 많아서, 메인 뷰에서 흐름을 확인한 뒤 넓힙니다.</li>
+<li><b>렌더 패스 밖</b>: 컬링 CS 는 MainPass 앞, ClusterBin 근처에서 돌립니다(컴퓨트는 패스 밖에서만).</li>
+<li><b>끄기</b>: <code>--gpu-culling=0</code>(기본 0 으로 시작, 검증 뒤 기본값을 정함).</li>
+</ul>
+<h3>할 일</h3>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>DrawIndexedInstancedIndirect</code>, D3D12 시그니처, 버퍼 상태 <code>VertexBuffer</code>, 정점 버퍼 + UAV 를 같이 가진 버퍼 생성</li>
+<li><input type="checkbox" disabled> <code>CullInstancesCS</code>·리셋 CS, 후보 목록·배치 표 업로드, 디스패치·배리어 순서</li>
+<li><input type="checkbox" disabled> <code>DrawItems</code> 의 메인 뷰 배치를 간접 드로우로, <code>--gpu-culling</code>, 프로파일 구간 "InstanceCull"</li>
+<li><input type="checkbox" disabled> 검증용 읽기: <code>--verify-gpu-culling</code> 이면 인자 버퍼를 <code>ReadStagingBuffer</code> 로 읽어 CPU 컬링 수와 비교, 로그</li>
+</ul>
+<h3>검증</h3>
+<ul>
+<li>CPU 컬링 결과(3단계)와 GPU 가시 수가 같음(<code>--verify-gpu-culling</code>, 카메라 위치 몇 곳). 구 경계에 걸친 오브젝트는 float 오차로 다를 수 있음 — 다르면 어느 쪽인지 기록.</li>
+<li><code>--gpu-culling=0/1</code> 스크린샷이 같음(두 백엔드).</li>
+<li>컬링 고정(<code>--freeze-culling</code>)으로 카메라를 돌렸을 때 고정한 절두체 밖 인스턴스가 사라지는지(시각 확인).</li>
+<li>Instancing 씬에서 CPU MainPass 시간과 GPU InstanceCull 시간을 3단계와 비교해 표로 남김.</li>
+</ul>
+</section>
+
+<section id="skip">
+<h2>5. 이번 계획에 넣지 않은 것</h2>
+<table>
+<tr><th>항목</th><th>이유</th></tr>
+<tr><td>시저 사각형 (<code>SetScissor</code>)</td><td>D3D12 는 <code>SetViewport</code> 가 시저를 같은 영역으로 맞추고, D3D11 은 꺼 둡니다. 화면 일부만 다시 그리는 패스가 생기면 그때.</td></tr>
+<tr><td>MSAA 리졸브</td><td>안티에일리어싱은 TAA 가 맡습니다.</td></tr>
+<tr><td>블렌드 팩터·샘플 마스크</td><td>상수 알파 페이드는 셰이더 알파로 하고 있고, MSAA 를 쓰지 않습니다.</td></tr>
+<tr><td>루트 상수</td><td>D3D11 에 없습니다. 3단계 인스턴스 오프셋은 인스턴스 스트림으로 해결합니다. b1 을 줄이는 최적화로 따로 측정할 때.</td></tr>
+<tr><td>텍스처 복사·UAV 클리어</td><td>TAA 히스토리는 두 장을 번갈아 쓰고, 리셋은 컴퓨트로 합니다. HZB·이전 프레임 깊이가 필요해지면 그때.</td></tr>
+<tr><td>오클루전 쿼리, HZB 오클루전 컬링</td><td>4단계 뒤의 다음 단계 후보입니다(이전 프레임 깊이 피라미드로 가려진 인스턴스 버리기).</td></tr>
+<tr><td><code>Highlight</code> 외곽선 칸</td><td>2단계는 에디터 선택만 그립니다. 게임 기능으로 쓰려면 컴포넌트·직렬화·에디터 칸이 더 필요합니다.</td></tr>
+<tr><td>ExecuteIndirect count 버퍼, 그림자 뷰 GPU 컬링</td><td>D3D12 전용이거나 4단계 결과를 보고 정할 일입니다.</td></tr>
+</table>
+</section>
+
+<section id="verify">
+<h2>6. 공통 검증 절차</h2>
+<ol>
+<li>솔루션 전체 빌드(Debug x64). 셰이더 컴파일 경고 0.</li>
+<li>테스트 씬은 <code>Projects/SherlockTestScenes/Assets/Scenes/</code> 에, 생성기는 <code>Projects/SherlockTestScenes/Scripts/Tests/</code> 에 둡니다(Sample 프로젝트는 건드리지 않음).</li>
+<li>두 백엔드(<code>--backend=d3d11</code>, <code>--backend=d3d12</code>)를 <code>--gpu-validation</code> 과 함께 실행, 로그의 에러·경고 0.</li>
+<li>스크린샷(<code>--screenshot</code>, <code>--exit-after</code>)으로 두 백엔드 비교, 기능 끔/켬 비교, 이전 커밋과 회귀 비교(Sponza·ManyLights64·Rain). 비교는 픽셀 차이 수로 기록.</li>
+<li>시간은 <code>--avg-frames</code> 로 CPU·GPU 구간 평균을 남깁니다.</li>
+</ol>
+</section>
+
+<section id="commits">
+<h2>7. 커밋 단위와 공부 문서</h2>
+<table>
+<tr><th>단계</th><th>커밋</th><th>공부 문서 (새로 만듦)</th></tr>
+<tr><td>1</td><td>RHI 마커 + 프로파일러·렌더 패스 연결</td><td><code>docs/study/debug-marker-study.html</code> — 마커와 타임스탬프, 두 API 의 호출, 캡처에서 읽는 법</td></tr>
+<tr><td>2</td><td>스텐실 RHI → 외곽선 패스·에디터 연결·테스트 씬</td><td><code>docs/study/stencil-outline-study.html</code> — 스텐실 테스트 순서, 연산, 참조값이 동적 상태인 이유, 외곽선 두 번 그리기, 한계</td></tr>
+<tr><td>3</td><td>인스턴싱 RHI → 인스턴스 데이터·배치·테스트 씬</td><td><code>docs/study/instancing-study.html</code> — 드로우 비용, 입력 분류, <code>SV_InstanceID</code> 와 <code>StartInstanceLocation</code>, 측정 표</td></tr>
+<tr><td>4</td><td>간접 인덱스 드로우 RHI → 컬링 컴퓨트·검증</td><td><code>docs/study/gpu-culling-study.html</code> — GPU 가 인자를 쓰는 흐름, 명령 시그니처, 배리어 순서, multi-draw 가 없는 D3D11, 측정 표</td></tr>
+</table>
+<p>공부 문서는 <code>docs/index.html</code> 의 공부 목록에 링크합니다. 레지스터·셋·패스 수가 바뀌면 <code>rendering-analysis.html</code> 의 해당 표와 용어집의 관련 행도 같이 고칩니다.</p>
+</section>
+
+<section id="files">
+<h2>8. 바뀌는 파일</h2>
+<table>
+<tr><th>파일</th><th>단계</th><th>내용</th></tr>
+<tr><td><code>RHI/CommandList.h</code></td><td>1·2·3·4</td><td><code>BeginEvent/EndEvent</code>, <code>SetStencilRef</code>, <code>DrawIndexedInstanced</code>, <code>DrawIndexedInstancedIndirect</code></td></tr>
+<tr><td><code>RHI/PipelineTypes.h/.cpp</code></td><td>2·3·4</td><td><code>StencilOp</code>·<code>StencilFaceDesc</code>, <code>VertexAttribute::perInstance</code>, 해시·비교, <code>ResourceState::VertexBuffer</code>(정의 위치에 따라)</td></tr>
+<tr><td><code>RHI/D3D11/D3D11CommandList.*</code>, <code>PipelineState.*</code>, <code>D3D11Convert.*</code>, <code>D3D11Device.*</code></td><td>1~4</td><td>주석 인터페이스, 참조값 기억, 입력 분류, 간접 인덱스 드로우, VB+UAV 버퍼</td></tr>
+<tr><td><code>RHI/D3D12/D3D12CommandList.*</code>, <code>D3D12PipelineState.*</code>, <code>D3D12Convert.*</code>, <code>D3D12Device.*</code></td><td>1~4</td><td>마커, <code>OMSetStencilRef</code>, 입력 분류, DRAW_INDEXED 시그니처, 버퍼 상태</td></tr>
+<tr><td><code>Core/Profiler.*</code></td><td>1</td><td>GPU 구간에 마커</td></tr>
+<tr><td><code>Graphics/Renderer.*</code>, <code>RendererShadow.cpp</code>, <code>RendererDeferred.cpp</code>, 새 <code>RendererOutline.cpp</code>·<code>RendererInstancing.cpp</code></td><td>2·3·4</td><td>외곽선 패스, 배치, 컬링 디스패치</td></tr>
+<tr><td><code>Graphics/ShaderConstants.h</code>, 셰이더(<code>Outline*.hlsl</code>, 씬·G-buffer·그림자 VS 변형, <code>CullInstancesCS</code>)</td><td>2·3·4</td><td>상수·인스턴스 데이터 구조, 셰이더</td></tr>
+<tr><td><code>Editor/Editor.cpp</code>, <code>EditorAutomation.cpp</code></td><td>2·3·4</td><td>선택 전달, 실행 인자</td></tr>
+<tr><td>테스트 씬·생성기</td><td>2·3</td><td><code>Outline.json</code>, <code>Instancing.json</code></td></tr>
+</table>
+</section>
+
+<section id="unknown">
+<h2>9. 미확인 사항</h2>
+<ol>
+<li><b>D3D12 마커 인코딩.</b> <code>ID3D12GraphicsCommandList::BeginEvent</code> 의 metadata 값과 data 형식(PIX 이벤트 런타임 없이 UTF-16 문자열을 넘길 때의 규칙). 구현 때 문서와 RenderDoc·PIX 캡처로 확인합니다.</li>
+<li><b>D3D11 주석 인터페이스.</b> 지금 즉시 컨텍스트에서 <code>ID3DUserDefinedAnnotation</code> 을 얻을 수 있는지(11.1 런타임).</li>
+<li><b>인스턴스 번호 시맨틱.</b> <code>VertexSemantic</code> 에 uint 인스턴스 번호를 둘 자리가 있는지, <code>Format</code> 에 R32_UINT 정점 형식이 있는지.</li>
+<li><b>b0 투영의 지터.</b> 톤 패스 뒤 b0 의 viewProj 가 지터가 걸린 것인지. 걸려 있으면 외곽선이 반 픽셀 흔들릴 수 있음 — 지터 없는 행렬이 b0 에 있으면 외곽선이 그것을 씀.</li>
+<li><b>스키닝 외곽선.</b> 기존 스킨 VS 변형(<code>SkinVS</code>) 구조에 부풀리기를 넣는 방법과 정점 형식 수(PSO 수).</li>
+<li><b>VB + UAV 버퍼.</b> D3D11 에서 정점 버퍼와 raw UAV 를 같이 가진 버퍼를 만들 수 있는지, RHI <code>BufferBind</code> 조합 검사가 막지 않는지.</li>
+<li><b>인스턴스 데이터 슬롯.</b> 오브젝트 셋에 구조화 버퍼를 더할지 셋을 하나 더 쓸지(<code>kMaxBindingSets</code> = 4 이고, 씬 PSO 가 이미 쓰는 셋 수를 함께 확인해야 함).</li>
+<li><b>에디터 선택 대상.</b> 메시가 없는 오브젝트(카메라·광원)나 자식이 있는 오브젝트를 골랐을 때 외곽선을 자식까지 그릴지.</li>
+</ol>
+</section>
+
+<section id="refs">
+<h2>10. 참고 자료</h2>
+<ul>
+<li>Microsoft Learn: <em>ID3DUserDefinedAnnotation</em>, <em>ID3D12GraphicsCommandList::BeginEvent</em>, <em>OMSetStencilRef</em>, <em>D3D12_DEPTH_STENCIL_DESC</em>, <em>DrawIndexedInstanced</em>, <em>Indirect Drawing</em>(ExecuteIndirect·명령 시그니처).</li>
+<li>RenderDoc 문서: <em>Annotating your capture</em>(이벤트 마커).</li>
+<li>Ben Golus, "The Quest for Very Wide Outlines" (2020, 블로그). 법선 부풀리기의 한계와 화면 공간 방식 비교.</li>
+<li>Ulrich Haar, Sebastian Aaltonen, "GPU-Driven Rendering Pipelines", SIGGRAPH 2015 Advances. 인스턴스 컬링을 컴퓨트로.</li>
+<li>Graham Wihlidal, "Optimizing the Graphics Pipeline with Compute", GDC 2016.</li>
+<li>이 엔진: <a href="../roadmap/rhi-roadmap-plan.html">RHI 확장 계획</a>(5-3 인스턴싱), <a href="../vfx-gpu-particles/vfx-gpu-particles-record.html">GPU 파티클 기록</a>(간접 인자·Args CS), <a href="../object-highlight/object-highlight-record.html">강조·디졸브 기록</a>(b1 256 B), <a href="../freeze-culling-camera/freeze-culling-camera-plan.html">컬링 고정 계획</a>.</li>
+</ul>
+</section>
+</main>
+</div>
+</body>
+</html>

@@ -7,7 +7,7 @@
 #include "Core/Log.h"
 #include <cmath>
 
-// Gerstner 바다 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/plan/ocean-gerstner-plan.html.
+// Gerstner 바다 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/ocean-gerstner/ocean-gerstner-plan.html.
 //
 // 프레임 안에서 바다가 지나는 길:
 //   BuildDrawList  오브젝트에 Ocean 컴포넌트 → CollectOcean (첫 번째 하나) → 그 드로우만 Pass_Ocean·Pass_GBufferOcean PSO,

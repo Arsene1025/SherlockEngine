@@ -5,7 +5,7 @@
 #include "Graphics/ShaderConstants.h"
 #include "Core/Profiler.h"
 
-// 선택 외곽선 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 계획: docs/plan/rhi-features-plan.html 2단계,
+// 선택 외곽선 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 계획: docs/features/rhi-features/rhi-features-plan.html 2단계,
 // 공부 문서: docs/study/stencil-outline-study.html.
 //
 // 스텐실 두 번 그리기:

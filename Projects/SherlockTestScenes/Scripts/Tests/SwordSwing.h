@@ -1,7 +1,7 @@
 ﻿#pragma once
 #include "Scene/Script.h"
 
-// 실험용 스크립트 (Scripts\Tests\): 검 궤적 테스트 씬 SwordTrail.json 의 피벗을 빠르게 휘두름 (docs/plan/sword-trail-plan.html).
+// 실험용 스크립트 (Scripts\Tests\): 검 궤적 테스트 씬 SwordTrail.json 의 피벗을 빠르게 휘두름 (docs/features/sword-trail/sword-trail-plan.html).
 // 휘두르기 애니메이션 클립이 없어서 스크립트로 대신함.
 //
 // 피벗의 로컬 +Y 가 칼날 방향. 로컬 Z 축(roll)으로 swingAngle 만큼 swingTime 동안 쓸고, holdTime 쉬고, 반대로 쓸고, 쉬기를 반복.

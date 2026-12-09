@@ -63,59 +63,59 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	{ L"ParticleSortStepComputeShader.hlsl", "CS_ParticleSortStep", ShaderStage::Compute, "ParticleSortStepCS" },   // 알파: 바이토닉 한 단계
 	{ L"ParticleVertexShader.hlsl", "VS_Particle", ShaderStage::Vertex, "ParticleVS" },                             // 파티클 빌보드 (t21 + t22 생존 목록 또는 알파 이미터의 정렬된 번호, SV_InstanceID)
 	{ L"ParticlePixelShader.hlsl", "PS_Particle", ShaderStage::Pixel, "ParticlePS" },
-	// 디퍼드·SSAO (docs/plan/deferred-clustered-ssao-record.html)
+	// 디퍼드·SSAO (docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html)
 	{ L"GBufferPixelShader.hlsl", "PS_GBuffer", ShaderStage::Pixel, "GBufferPS" },                           // 재질 → MRT 7장 (발광 hdr + G-buffer 넷 + 속도 + GB4 셰이딩 모델. VS 는 BasicVS/BasicSkinVS)
 	{ L"DeferredLightingPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightPS" },   // 풀스크린: G-buffer → 조명 (가산)
 	{ L"SsaoPixelShader.hlsl", "PS_Ssao", ShaderStage::Pixel, "SsaoPS" },                                    // 풀스크린: 깊이·노멀 → 가림 (R8)
 	{ L"SsaoBlurPixelShader.hlsl", "PS_SsaoBlur", ShaderStage::Pixel, "SsaoBlurPS" },                        // 4×4 깊이 가중 블러
-	// 속도 버퍼·모션 블러·TAA (docs/plan/velocity-motionblur-taa-plan.html)
+	// 속도 버퍼·모션 블러·TAA (docs/features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html)
 	{ L"VelocityDebugPixelShader.hlsl", "PS_VelocityDebug", ShaderStage::Pixel, "VelocityDebugPS" },   // 디버그 뷰 16(속도)·17(속도 오차) → hdr
 	{ L"MotionBlurPixelShader.hlsl", "PS_MotionBlur", ShaderStage::Pixel, "MotionBlurPS" },            // 속도를 따라 번짐: hdr → 스크래치
 	{ L"TaaPixelShader.hlsl", "PS_Taa", ShaderStage::Pixel, "TaaPS" },                                 // TAA 리졸브: hdr + 히스토리 → 히스토리
-	// GPU 클러스터 비닝 (docs/plan/gpu-cluster-binning-record.html, Shaders/ClusterBin.hlsli)
+	// GPU 클러스터 비닝 (docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html, Shaders/ClusterBin.hlsli)
 	{ L"ClusterViewComputeShader.hlsl", "CS_ClusterView", ShaderStage::Compute, "ClusterViewCS" },      // 경계 구 → 뷰 공간
 	{ L"ClusterTileComputeShader.hlsl", "CS_ClusterTile", ShaderStage::Compute, "ClusterTileCS" },      // 1단계: 타일 144 개의 조명 비트마스크
 	{ L"ClusterCountComputeShader.hlsl", "CS_ClusterCount", ShaderStage::Compute, "ClusterCountCS" },   // 2단계: 상자마다 개수
 	{ L"ClusterScanComputeShader.hlsl", "CS_ClusterScan", ShaderStage::Compute, "ClusterScanCS" },      // 누적합 → (시작, 개수)
 	{ L"ClusterFillComputeShader.hlsl", "CS_ClusterFill", ShaderStage::Compute, "ClusterFillCS" },      // 2단계: 번호 채우기
-	// Gerstner 바다 (docs/plan/ocean-gerstner-plan.html). PS 는 BasicPS·GBufferPS 에 픽셀 단위 노멀만 바꾼 것 (3단계)
+	// Gerstner 바다 (docs/features/ocean-gerstner/ocean-gerstner-plan.html). PS 는 BasicPS·GBufferPS 에 픽셀 단위 노멀만 바꾼 것 (3단계)
 	{ L"OceanVertexShader.hlsl", "VS_Ocean", ShaderStage::Vertex, "OceanVS" },
 	{ L"OceanPixelShader.hlsl", "PS_Ocean", ShaderStage::Pixel, "OceanPS" },
 	{ L"OceanGBufferPixelShader.hlsl", "PS_OceanGBuffer", ShaderStage::Pixel, "OceanGBufferPS" },
-	// 게임 UI 캔버스 (docs/plan/ui-canvas-plan.html, Shaders/UI.hlsli)
+	// 게임 UI 캔버스 (docs/features/ui-canvas/ui-canvas-plan.html, Shaders/UI.hlsli)
 	{ L"UIVertexShader.hlsl", "VS_UI", ShaderStage::Vertex, "UIVS" },
 	{ L"UIPixelShader.hlsl", "PS_UI", ShaderStage::Pixel, "UIPS" },
 	// 알파 테스트 그림자 (컷아웃 재질·디졸브. Shaders/ShadowAlpha.hlsli)
 	{ L"ShadowAlphaVertexShader.hlsl", "VS_ShadowAlpha", ShaderStage::Vertex, "ShadowAlphaVS" },
 	{ L"ShadowAlphaSkinVertexShader.hlsl", "VS_ShadowAlphaSkin", ShaderStage::Vertex, "ShadowAlphaSkinVS" },
 	{ L"ShadowAlphaPixelShader.hlsl", "PS_ShadowAlpha", ShaderStage::Pixel, "ShadowAlphaPS" },
-	// 비 (docs/plan/rain-plan.html, Shaders/Rain.hlsli). 정점 버퍼 없이 SV_VertexID 로 빗방울·튐 위치를 계산 (상태 없는 절차적 파티클)
+	// 비 (docs/features/rain/rain-plan.html, Shaders/Rain.hlsli). 정점 버퍼 없이 SV_VertexID 로 빗방울·튐 위치를 계산 (상태 없는 절차적 파티클)
 	{ L"RainVertexShader.hlsl", "VS_Rain", ShaderStage::Vertex, "RainVS" },
 	{ L"RainPixelShader.hlsl", "PS_Rain", ShaderStage::Pixel, "RainPS" },
 	{ L"RainSplashVertexShader.hlsl", "VS_RainSplash", ShaderStage::Vertex, "RainSplashVS" },
 	{ L"RainSplashPixelShader.hlsl", "PS_RainSplash", ShaderStage::Pixel, "RainSplashPS" },
-	// 선택 외곽선 (docs/plan/rhi-features-plan.html 2단계, Shaders/Outline.hlsli). 톤 패스 뒤 스텐실 두 번 그리기
+	// 선택 외곽선 (docs/features/rhi-features/rhi-features-plan.html 2단계, Shaders/Outline.hlsli). 톤 패스 뒤 스텐실 두 번 그리기
 	{ L"OutlineVertexShader.hlsl", "VS_Outline", ShaderStage::Vertex, "OutlineVS" },
 	{ L"OutlineSkinVertexShader.hlsl", "VS_OutlineSkin", ShaderStage::Vertex, "OutlineSkinVS" },
 	{ L"OutlinePixelShader.hlsl", "PS_Outline", ShaderStage::Pixel, "OutlinePS" },
-	// 인스턴싱 (docs/plan/rhi-features-plan.html 3단계): INSTANCED 를 정의하고 원래 VS 파일을 include 한 변형. 행렬을 b1 대신 t21 에서
+	// 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계): INSTANCED 를 정의하고 원래 VS 파일을 include 한 변형. 행렬을 b1 대신 t21 에서
 	{ L"BasicInstancedVertexShader.hlsl", "VS_Main", ShaderStage::Vertex, "BasicInstancedVS" },
 	{ L"ShadowInstancedVertexShader.hlsl", "VS_Shadow", ShaderStage::Vertex, "ShadowInstancedVS" },
 	{ L"ShadowAlphaInstancedVertexShader.hlsl", "VS_ShadowAlpha", ShaderStage::Vertex, "ShadowAlphaInstancedVS" },
 	// GPU 컬링 (4단계, Shaders/InstanceCull.hlsli)
 	{ L"InstanceCullResetComputeShader.hlsl", "CS_InstanceCullReset", ShaderStage::Compute, "InstanceCullResetCS" },   // 배치마다 간접 인자 초기화
 	{ L"InstanceCullComputeShader.hlsl", "CS_InstanceCull", ShaderStage::Compute, "InstanceCullCS" },                  // 후보마다 절두체 검사 → 스트림·InstanceCount
-	// 메시 LOD 크로스페이드 (docs/plan/foliage-billboard-lod-plan.html 2단계, Shaders/LodFade.hlsli): 인스턴스 VS·메인/G-buffer PS 에 LOD_FADE
+	// 메시 LOD 크로스페이드 (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html 2단계, Shaders/LodFade.hlsli): 인스턴스 VS·메인/G-buffer PS 에 LOD_FADE
 	{ L"BasicLodFadeVertexShader.hlsl", "VS_Main", ShaderStage::Vertex, "BasicLodFadeVS" },
 	{ L"BasicLodFadePixelShader.hlsl", "PS_Main", ShaderStage::Pixel, "BasicLodFadePS" },
 	{ L"GBufferLodFadePixelShader.hlsl", "PS_GBuffer", ShaderStage::Pixel, "GBufferLodFadePS" },
-	// 검 궤적 (docs/plan/sword-trail-plan.html, Shaders/Trail.hlsli). 정점 버퍼 없이 SV_VertexID 로 단면 배열(t21)을 읽어 띠를 만듦
+	// 검 궤적 (docs/features/sword-trail/sword-trail-plan.html, Shaders/Trail.hlsli). 정점 버퍼 없이 SV_VertexID 로 단면 배열(t21)을 읽어 띠를 만듦
 	{ L"TrailVertexShader.hlsl", "VS_Trail", ShaderStage::Vertex, "TrailVS" },
 	{ L"TrailPixelShader.hlsl", "PS_Trail", ShaderStage::Pixel, "TrailPS" },
-	// 낙뢰 (docs/plan/lightning-plan.html, Shaders/Lightning.hlsli). 정점 버퍼 없이 SV_VertexID 로 점 배열(t21)을 읽어 카메라를 향하는 띠를 만듦
+	// 낙뢰 (docs/features/lightning/lightning-plan.html, Shaders/Lightning.hlsli). 정점 버퍼 없이 SV_VertexID 로 점 배열(t21)을 읽어 카메라를 향하는 띠를 만듦
 	{ L"LightningVertexShader.hlsl", "VS_Lightning", ShaderStage::Vertex, "LightningVS" },
 	{ L"LightningPixelShader.hlsl", "PS_Lightning", ShaderStage::Pixel, "LightningPS" },
-	// 캐릭터 재질 (docs/plan/character-materials-plan.html): 머리카락 PS = BasicPS 에 SHERLOCK_HAIR (Shaders/Hair.hlsli)
+	// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html): 머리카락 PS = BasicPS 에 SHERLOCK_HAIR (Shaders/Hair.hlsli)
 	{ L"BasicHairPixelShader.hlsl", "PS_Main", ShaderStage::Pixel, "HairPS" },
 	// 피부 SSS: 라이팅 변형 (출력 둘) + 분리형 블러
 	{ L"DeferredLightingSssPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightSssPS" },
@@ -123,7 +123,7 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	// 머리카락 디퍼드 (stage5-plan 3.7): 라이팅의 머리카락 변형 (일반·SSS)
 	{ L"DeferredLightingHairPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightHairPS" },
 	{ L"DeferredLightingSssHairPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightSssHairPS" },
-	// 피사계 심도 (docs/plan/dof-plan.html, Shaders/Dof.hlsli): TAA 뒤 컴퓨트 다섯 패스
+	// 피사계 심도 (docs/features/dof/dof-plan.html, Shaders/Dof.hlsli): TAA 뒤 컴퓨트 다섯 패스
 	{ L"DofFocusComputeShader.hlsl", "CS_DofFocus", ShaderStage::Compute, "DofFocusCS" },               // 초점 거리 → 초점 버퍼 (u2)
 	{ L"DofPrepareComputeShader.hlsl", "CS_DofPrepare", ShaderStage::Compute, "DofPrepareCS" },         // hdr·깊이 → 반해상도 색 + CoC
 	{ L"DofTileComputeShader.hlsl", "CS_DofTile", ShaderStage::Compute, "DofTileCS" },                  // 16 px 타일 최대 CoC (줄이기·넓히기)
@@ -454,7 +454,7 @@ bool Renderer::CreateLayouts()
 	// 클러스터 (3b): 상자마다 (시작, 개수) t30, 조명 번호 목록 t31. 둘 다 구조체 버퍼 → D3D12 루트 SRV (2 DWORD 씩).
 	frameLayout.Add(BindingType::BufferResource, ShaderStageMask_Pixel, kSRVSlotClusterGrid);     // t30
 	frameLayout.Add(BindingType::BufferResource, ShaderStageMask_Pixel, kSRVSlotClusterLights);   // t31
-	// 비 차폐 맵 t24 (docs/plan/rain-plan.html). 빗줄기 VS 가 빗방울을, 재질 PS 가 젖음을 판정하므로 VS·PS. 비가 없으면 흰 텍스처.
+	// 비 차폐 맵 t24 (docs/features/rain/rain-plan.html). 빗줄기 VS 가 빗방울을, 재질 PS 가 젖음을 판정하므로 VS·PS. 비가 없으면 흰 텍스처.
 	frameLayout.Add(BindingType::ShaderResource, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kSRVSlotRainOcclusion);
 
 	BindingLayoutDesc& objectLayout = m_layoutDescs[Layout_Object];
@@ -689,7 +689,7 @@ bool Renderer::CreateLayouts()
 	trailLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kCBSlotTrail);   // b8
 	trailLayout.Add(BindingType::BufferResource, ShaderStageMask_Vertex, kSRVSlotTrailSections);                   // t21
 
-	// 피사계 심도 (docs/plan/dof-plan.html, RendererDof.cpp): 컴퓨트 다섯 패스, 패스마다 쓰는 슬롯만. 한 레이아웃에 안 쓰는 UAV 칸을 두면 그 칸에도
+	// 피사계 심도 (docs/features/dof/dof-plan.html, RendererDof.cpp): 컴퓨트 다섯 패스, 패스마다 쓰는 슬롯만. 한 레이아웃에 안 쓰는 UAV 칸을 두면 그 칸에도
 	// UnorderedAccess 상태이면서 같은 셋의 SRV 와 겹치지 않는 텍스처를 꽂아야 함 (Layout_ParticleStep 주석 — 두 백엔드가 바인딩 자체를 검사).
 	// 전부 Load 로 읽어 샘플러가 없음. 슬롯 순서가 RendererDof.cpp 의 bindings 순서임.
 	const auto dofLayout = [&](LayoutId id, const char* name) -> BindingLayoutDesc&
@@ -834,7 +834,7 @@ void Renderer::BuildPassDescs()
 			rain.bindingLayoutCount = fixed.bindingLayoutCount;
 		}
 		// 낙뢰: 궤적과 같은 블렌드 (PS 가 알파 0 → 가산) 이지만 후처리 단계(TAA·모션 블러·블러 뒤, 블룸 앞)에 깊이 없이 그림.
-		// 가림은 PS 가 t23 을 읽어 직접 비교 (docs/plan/lightning-plan.html 4.5).
+		// 가림은 PS 가 t23 을 읽어 직접 비교 (docs/features/lightning/lightning-plan.html 4.5).
 		{
 			PipelineStateDesc& lightning = m_passDesc[Pass_Lightning];
 			const PipelineStateDesc fixed = lightning;
@@ -1726,7 +1726,7 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 		m_previewView.temporal.lastCamera = nullptr;
 	}
 	m_previewLastSourceId = previewActive ? m_previewSourceId : 0;
-	// GPU 비닝 (docs/plan/gpu-cluster-binning-record.html): 여기서는 입력(t7 경계 구, 뷰마다 b13)만 올리고, 비닝 자체는 렌더
+	// GPU 비닝 (docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html): 여기서는 입력(t7 경계 구, 뷰마다 b13)만 올리고, 비닝 자체는 렌더
 	// 패스 밖에서 뷰 패스 직전에 디스패치함 (DispatchClusterBinning). 통계는 몇 프레임 (≥ kFrameCount) 전 것을 읽음.
 	m_clusterGpuThisFrame = PrepareGpuClusters();
 	m_stats.clusterGpu = m_clusterGpuThisFrame;
@@ -1822,7 +1822,7 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	}
 	if (m_frameRain.active)
 	{
-		// 비 차폐 맵 (docs/plan/rain-plan.html): 위에서 내려다본 깊이. 끝나면 맵은 ShaderResource (프레임 셋 t24).
+		// 비 차폐 맵 (docs/features/rain/rain-plan.html): 위에서 내려다본 깊이. 끝나면 맵은 ShaderResource (프레임 셋 t24).
 		GpuProfileScope gpuScope(cmd, "RainOcclusion");
 		ProfileScope cpuScope("RainOcclusion");
 		RenderRainOcclusionPass(cmd);
@@ -2073,7 +2073,7 @@ bool Renderer::ExchangeMotion(ObjectData& data, uint64_t id)
 
 void Renderer::RebuildDrawList(const Scene& scene)
 {
-	// 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html 4.5): 캐시를 쓴 프레임에는 정적인 오브젝트를 속도 버퍼 표에 쓰지 않았음.
+	// 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html 4.5): 캐시를 쓴 프레임에는 정적인 오브젝트를 속도 버퍼 표에 쓰지 않았음.
 	// 표를 "지난 프레임 = 캐시가 들고 있던 값"으로 채워, 매 프레임 다시 만들었을 때와 같은 지난 값을 받게 함 (m_objects 를 비우기 전에).
 	// 스키닝 오브젝트는 캐시 프레임에도 표에 썼으므로 건너뜀.
 	DrawListCache& cache = m_drawCache;
@@ -2099,10 +2099,10 @@ void Renderer::RebuildDrawList(const Scene& scene)
 	m_drawList.clear();
 	m_farItems.clear();
 	m_objects.clear();
-	m_drawListHasSkin = false;   // fillItem 이 디퍼드 피부 항목을 만나면 켬 (SSS 패스를 돌릴지 — docs/plan/character-materials-plan.html 4.10)
+	m_drawListHasSkin = false;   // fillItem 이 디퍼드 피부 항목을 만나면 켬 (SSS 패스를 돌릴지 — docs/features/character-materials/character-materials-plan.html 4.10)
 	m_drawListHasHair = false;   // 같은 방식으로 디퍼드 머리카락 (라이팅 머리카락 변형을 쓸지 — stage5-plan 3.7)
 
-	// 메시 LOD (docs/plan/foliage-billboard-lod-plan.html): 씬의 연결(메시 종류 수만큼)을 가까운 메시의 GpuMesh 에 적어 둠. 아래 오브젝트
+	// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html): 씬의 연결(메시 종류 수만큼)을 가까운 메시의 GpuMesh 에 적어 둠. 아래 오브젝트
 	// 루프는 이미 구한 GpuMesh 의 lodStamp 하나만 비교함. 스키닝 메시는 잇지 않음 (팔레트·경계가 오브젝트마다라 단순한 메시 교체가 아님).
 	++m_lodStamp;
 	if (m_settings.meshLod)
@@ -2264,7 +2264,7 @@ void Renderer::RebuildDrawList(const Scene& scene)
 			// 인스턴싱 (3단계): 배치에 넣을 수 있는 항목. 블렌딩(먼 것부터 하나씩), 스키닝(팔레트가 오브젝트마다), 바다(파도 VS)는 빼고,
 			// 강조·디졸브가 걸린 오브젝트도 뺌 — 배치는 PS 가 읽는 b1 강조 칸을 첫 오브젝트 값 하나로 그리므로 모두 0 이어야 함.
 			item.mirrored = mirrored;
-			// 머리카락 재질도 뺌 — 인스턴스 PSO 는 머리카락 PS 가 없음 (docs/plan/character-materials-plan.html 4.8).
+			// 머리카락 재질도 뺌 — 인스턴스 PSO 는 머리카락 PS 가 없음 (docs/features/character-materials/character-materials-plan.html 4.8).
 			item.instanceable = !item.blended && !data.skinned && !ocean && highlight == nullptr && dissolve == nullptr && material->shadingModel != ShadingModel::Hair;
 			return true;
 		};
@@ -2882,7 +2882,7 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 	m_lodFarScratch.clear();
 	m_lodFadeNearScratch.clear();
 	m_lodFadeFarScratch.clear();
-	// 메시 LOD (docs/plan/foliage-billboard-lod-plan.html): 컬링 카메라에서 오브젝트 경계 구 중심까지의 거리로 고름 (컬링 고정 중에는 고정 카메라
+	// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html): 컬링 카메라에서 오브젝트 경계 구 중심까지의 거리로 고름 (컬링 고정 중에는 고정 카메라
 	// 기준). 크로스페이드 구간 [lodStart, lodEnd) 밖은 한쪽 메시만, 안은 두 메시를 진행도와 함께 따로 모았다가 아래에서 이어 붙임. 크로스페이드는
 	// 배치(인스턴스 스트림)로만 그릴 수 있어서 오브젝트가 배치에 못 들거나(lodFade 거짓) 인스턴싱이 꺼져 있으면 farDistance 에서 바로 바꿈.
 	// GPU 컬링 패스는 배치를 거리와 무관하게 그리므로 이 패스 전체에서 끔 (먼 항목까지 더하면 두 번 그림).
@@ -3350,7 +3350,7 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 		const TextureHandle clearcoatNormal = material.clearcoatNormalTexture.empty() ? m_textures.GetFlatNormal() : m_textures.Load2D(material.clearcoatNormalTexture, false, scene);
 		// 디졸브 노이즈: 빈 이름은 흰색이 아니라 엔진 기본 노이즈 — 흰색(1)이면 진행도가 끝날 때까지 안 사라지다 한꺼번에 사라짐.
 		const TextureHandle dissolveNoise = m_textures.Load2D(material.dissolveNoiseTexture.empty() ? std::string("builtin:noise") : material.dissolveNoiseTexture, false, scene);
-		// 캐릭터 재질 (docs/plan/character-materials-plan.html 4.9). 빈 이름의 대체: 디테일 노멀은 평평한 노멀, 높이는 회색 0.5 (= 기준면 기본값이라
+		// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html 4.9). 빈 이름의 대체: 디테일 노멀은 평평한 노멀, 높이는 회색 0.5 (= 기준면 기본값이라
 		// 오프셋 0), 나머지는 흰색 (디테일 마스크 전체, SSS·투과 세기 1, 가닥 방향은 셰이더가 hairDirectionMap = 0 을 보고 정점 탄젠트를 씀).
 		const TextureHandle detailNormal = material.detailNormalTexture.empty() ? m_textures.GetFlatNormal() : m_textures.Load2D(material.detailNormalTexture, false, scene);
 		const TextureHandle detailMask = m_textures.Load2D(material.detailMaskTexture, false, scene);
@@ -3484,7 +3484,7 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 
 uint32_t Renderer::MaterialStructureKey(const Material& material)
 {
-	// 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html 4.3): 재질 필드 중 DrawItem 의 PSO·플래그를 가르는 것. 아래 GetPipelineFor·
+	// 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html 4.3): 재질 필드 중 DrawItem 의 PSO·플래그를 가르는 것. 아래 GetPipelineFor·
 	// GetShadowPipelineFor·GetGBufferPipelineFor·CanUseDeferred·IsBlended 와 RebuildDrawList 의 fillItem 이 읽는 재질 필드를 바꾸거나
 	// 늘리면 여기도 고칠 것 (빠뜨리면 재질을 편집해도 캐시가 옛 PSO 로 그림 — --verify-draw-list-cache 가 잡음).
 	return (material.wireframe ? 1u : 0u) | (material.doubleSided ? 2u : 0u) | (material.alphaBlend ? 4u : 0u) | (material.transmissionFactor > 0.0f ? 8u : 0u) |
@@ -3508,7 +3508,7 @@ PipelineHandle Renderer::GetPipelineFor(const Material& material, VertexFormat v
 	const bool instancedVs = instanced && !skinned && !oceanVs;
 	// 메시 LOD 크로스페이드 변형 (비트 14): 인스턴스 변형에만 — 진행도가 인스턴스 스트림 번호에 실려 옴.
 	const bool lodFadeVs = lodFade && instancedVs;
-	// 머리카락 PS (비트 15, docs/plan/character-materials-plan.html 4.10): 기본·스킨 VS 와만 (바다·인스턴스 변형은 없음).
+	// 머리카락 PS (비트 15, docs/features/character-materials/character-materials-plan.html 4.10): 기본·스킨 VS 와만 (바다·인스턴스 변형은 없음).
 	const bool hairPs = material.shadingModel == ShadingModel::Hair && !oceanVs && !instancedVs;
 	const uint32_t key = static_cast<uint32_t>(vertexFormat) | (mirrored ? 1u << 8 : 0u) | (wireframe ? 1u << 9 : 0u) | (cullBack ? 1u << 10 : 0u) | (blended ? 1u << 11 : 0u) | (oceanVs ? 1u << 12 : 0u) | (instancedVs ? 1u << 13 : 0u) | (lodFadeVs ? 1u << 14 : 0u) | (hairPs ? 1u << 15 : 0u);
 	auto found = m_mainPipelines.find(key);

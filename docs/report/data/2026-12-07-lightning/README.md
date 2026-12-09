@@ -1,6 +1,6 @@
 # 낙뢰 검증·측정 원자료 (2026-12-07)
 
-기록: `docs/plan/lightning-record.html`, 계획: `docs/plan/lightning-plan.html`.
+기록: `docs/features/lightning/lightning-record.html`, 계획: `docs/features/lightning/lightning-plan.html`.
 
 | 파일 | 내용 |
 |---|---|

@@ -1,4 +1,4 @@
-# 컬링 카메라 고정 테스트 씬 생성 (docs/plan/freeze-culling-camera-plan.html).
+# 컬링 카메라 고정 테스트 씬 생성 (docs/features/freeze-culling-camera/freeze-culling-camera-plan.html).
 #
 #   FreezeCulling.json  CascadeBigScene.json 복사본에서 씬 카메라만 바꿈. 기둥 길 안쪽 낮은 자리(0, 3, 20)에서 오른쪽 앞
 #                       (25, 2, 80)을 봄 — 왼쪽·뒤의 기둥이 절두체 밖이라 기본 시점에서 컬링되는 오브젝트가 생김

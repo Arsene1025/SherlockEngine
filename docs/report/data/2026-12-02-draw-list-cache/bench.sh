@@ -1,5 +1,5 @@
 #!/bin/bash
-# 그리기 목록 캐시 측정 (docs/plan/draw-list-cache-plan.html). 변형 셋:
+# 그리기 목록 캐시 측정 (docs/features/draw-list-cache/draw-list-cache-plan.html). 변형 셋:
 #   head = 커밋 ca55476 (이 기능 전) 을 따로 꺼내 빌드한 Release 에디터 ($HEAD_DIR) — 그 프로젝트 폴더의 스크립트 DLL 도 그 헤더로 빌드
 #   off  = 이번 Release 에디터 --draw-list-cache=0 (매 프레임 전부 다시 만듦)
 #   on   = 이번 Release 에디터 (기본: 캐시 켬)

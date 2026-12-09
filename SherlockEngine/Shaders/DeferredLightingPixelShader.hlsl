@@ -4,7 +4,7 @@
 //
 // 입력: G-buffer 셋 (GBuffer.hlsli: t23 깊이, t25~t28, t29 SSAO, t32 GB4) + 프레임 셋 (조명·그림자·IBL·클러스터).
 //
-// SSS 변형 (DeferredLightingSssPixelShader.hlsl 이 SHERLOCK_SSS_SPLIT 을 정의하고 이 파일을 include, docs/plan/character-materials-plan.html
+// SSS 변형 (DeferredLightingSssPixelShader.hlsl 이 SHERLOCK_SSS_SPLIT 을 정의하고 이 파일을 include, docs/features/character-materials/character-materials-plan.html
 // 4.6): 출력이 둘. SV_Target0 → view.hdr 가산 (피부 픽셀은 반사만, 아닌 픽셀은 원래와 같은 합), SV_Target1 → view.sssDiffuse 덮어쓰기
 // (피부 픽셀은 알베도를 곱하기 전 확산 조도, 아닌 픽셀은 0). 모든 반환 경로가 두 출력을 다 씀. 이 변형은 디버그 뷰 0 (조명) 과
 // 20 (블러 전 SSS 조도) 에서만 씀 — 다른 디버그 뷰는 원래 PSO.

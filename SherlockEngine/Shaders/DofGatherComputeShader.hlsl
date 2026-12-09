@@ -1,6 +1,6 @@
 #include "Dof.hlsli"
 
-// 피사계 심도 ④ 모으기 (docs/plan/dof-plan.html 3.5, scatter-as-gather). 반해상도 픽셀마다:
+// 피사계 심도 ④ 모으기 (docs/features/dof/dof-plan.html 3.5, scatter-as-gather). 반해상도 픽셀마다:
 //   찾는 반경 R = max(넓힌 타일의 앞·뒤 최대, 이 픽셀의 |r|). 1 px 보다 작으면 흐릴 것이 없음 → 앞 = 0, 뒤 = 이 픽셀 색.
 //   표본: 가운데 + 고리 k (1..N) 에 8k 개, 반지름 k · R / N (전체 해상도 픽셀). 고리 수 N = dofMode.y (2~4 → 25·49·81 개).
 //   표본 하나는 넓이 π · step² / 4 를 맡음 (step = R / N, 가운데 원과 각 고리 띠를 표본 수로 나눈 넓이가 모두 같음).

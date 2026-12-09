@@ -1,6 +1,6 @@
 # 그리기 목록 캐시 측정 원자료 (2026-12-02)
 
-보고서: `docs/report/draw-list-cache-before-after.html`, 계획: `docs/plan/draw-list-cache-plan.html`.
+보고서: `docs/report/draw-list-cache-before-after.html`, 계획: `docs/features/draw-list-cache/draw-list-cache-plan.html`.
 
 | 파일 | 내용 |
 |---|---|

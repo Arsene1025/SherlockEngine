@@ -153,7 +153,7 @@ namespace
 			s << L"      <AdditionalDependencies>SherlockEngine.lib;%(AdditionalDependencies)</AdditionalDependencies>\r\n";
 			s << L"      <AdditionalLibraryDirectories>$(SherlockRepo)x64\\$(Configuration)\\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>\r\n";
 			// Release 는 전체 LTCG. 기본값인 증분 LTCG 는 엔진 헤더의 클래스 레이아웃이 바뀌어도 인라인된 옛 기계어를
-			// .iobj 에서 복사해 쓸 수 있음 — 엔진 DLL 에서 실제로 일어난 일 (docs/plan/defect-fix-record.html).
+			// .iobj 에서 복사해 쓸 수 있음 — 엔진 DLL 에서 실제로 일어난 일 (docs/features/defect-fix/defect-fix-record.html).
 			if (!debug)
 			{
 				s << L"      <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>\r\n";

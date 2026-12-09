@@ -529,7 +529,7 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 		view.temporal.historyValid = false;
 	}
 
-	// ---- 피사계 심도 (RendererDof.cpp, docs/plan/dof-plan.html): TAA 뒤 — 지터가 정리된 이미지를 흐림. 모션 블러 앞
+	// ---- 피사계 심도 (RendererDof.cpp, docs/features/dof/dof-plan.html): TAA 뒤 — 지터가 정리된 이미지를 흐림. 모션 블러 앞
 	// (dof-plan.html 4.3 의 순서). 디버그 뷰 23 은 위에서 끝남 ----
 	if (view.dof.active)
 	{
@@ -638,7 +638,7 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 		}
 	}
 
-	// ---- 낙뢰 (RendererLightning.cpp, docs/plan/lightning-plan.html 4.5): TAA·모션 블러·블러 뒤, 블룸 앞 ----
+	// ---- 낙뢰 (RendererLightning.cpp, docs/features/lightning/lightning-plan.html 4.5): TAA·모션 블러·블러 뒤, 블룸 앞 ----
 	// TAA 는 가늘고 밝은 새 선을 거의 지우고(밝기 역가중), 모션 블러는 배경 속도로 끌므로 그 뒤에 그림. 블룸이 빛 번짐을 만듦.
 	if (drawLightning && !m_settings.lightningPreTaa)
 	{

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <DirectXMath.h>
 
-// 게임 UI(캔버스)의 작은 수학 타입. docs/plan/ui-canvas-plan.html 2.1 참고.
+// 게임 UI(캔버스)의 작은 수학 타입. docs/features/ui-canvas/ui-canvas-plan.html 2.1 참고.
 //
 // 좌표계: 캔버스 단위(CanvasScaler 를 거친 논리 픽셀), 원점은 부모 사각형의 왼쪽 아래, y 는 위가 + (유니티와 같음).
 // 화면 픽셀(y 아래가 +)로는 캔버스 행렬(UIDrawList::canvasMatrices)이 바꿈.

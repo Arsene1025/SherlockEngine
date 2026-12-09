@@ -24,7 +24,7 @@ cbuffer PerObject : register(b1)
     float4 dissolveEdge;        // rgb = 경계 빛 색 × 세기, a = 진행도 [0, 1] (0 = 끔)
 }
 
-// t21: 인스턴싱 (docs/plan/rhi-features-plan.html 3단계). INSTANCED 를 정의한 VS 변형(Basic·Shadow·ShadowAlpha Instanced)만 선언하고
+// t21: 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계). INSTANCED 를 정의한 VS 변형(Basic·Shadow·ShadowAlpha Instanced)만 선언하고
 // 읽음. 원소는 오브젝트 하나 (C++ InstanceData, m_objects 순서), 행렬 관례는 b1 과 같음. 번호는 인스턴스 단위 정점 속성 INSTANCE
 // (슬롯 1) — DrawIndexedInstanced 의 startInstance 가 더해진 값이라 배치마다 오프셋을 따로 넘기지 않음.
 #ifdef INSTANCED

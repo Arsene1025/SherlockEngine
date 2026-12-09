@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>SSAO 학습 문서</h1>
   <p>화면 공간 앰비언트 오클루전 — 무엇을 근사하는가, 깊이 버퍼로 가림을 세는 방법, 우리 엔진의 두 패스와 적용 자리, 한계</p>
-  <p>2026-11-25 · SSAO 이야기는 지금까지 <a href="../plan/deferred-clustered-ssao-plan.html#c-ssao">디퍼드·클러스터드·SSAO 계획 4장</a>과 <a href="../plan/deferred-clustered-ssao-record.html#c-ssao">구현 기록 2.9</a>, <a href="../overview/rendering-analysis.html#c8-2">rendering-analysis 8.2</a>의 패스 목록에 나뉘어 있었습니다. 이 문서는 원리부터 다시 설명하고 지금 코드에 맞춰 정리합니다. 계획 문서와 코드가 다른 곳은 코드를 따랐고 9장 끝에 모아 두었습니다.</p>
+  <p>2026-11-25 · SSAO 이야기는 지금까지 <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-plan.html#c-ssao">디퍼드·클러스터드·SSAO 계획 4장</a>과 <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-ssao">구현 기록 2.9</a>, <a href="../overview/rendering-analysis.html#c8-2">rendering-analysis 8.2</a>의 패스 목록에 나뉘어 있었습니다. 이 문서는 원리부터 다시 설명하고 지금 코드에 맞춰 정리합니다. 계획 문서와 코드가 다른 곳은 코드를 따랐고 9장 끝에 모아 두었습니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.<br>2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)와 1fc0e12 주석 정리에 맞춰 3장 표의 G-buffer 패스 출력을 MRT 6장(발광·GB0~GB3·속도)으로 고쳤습니다. 9장의 <code>GBuffer.hlsli</code> t29 주석 설명도 함께 고쳤습니다.</p>
   <div class="box"><p><b>이 문서를 읽는 법.</b></p><ul><li>1~2장: 이론(AO가 무엇이고 왜 화면 공간에서 구하는가, 반구 샘플링)</li><li>3장: 한 프레임에서 SSAO가 끼는 자리</li><li>4장: 셰이더 세부(위치 복원, 커널, 회전, 비교와 범위 검사, 블러)</li><li>5장: 결과를 어디에 곱하는가</li><li>6장: 설정</li><li>7장: 코드 지도</li><li>8장: 실험</li><li>9장: 함정과 한계</li><li>10장: 공부할 개념과 참고 문서</li></ul><p>깊이에서 위치를 복원하는 기초는 <a href="../study/deferred-gbuffer-study.html">디퍼드·G-buffer 학습</a>에 있습니다.</p></div>
   <div class="box warn"><b>숫자에 대해.</b> 식으로 계산한 값은 <span class="tag chk">계산값</span>, 해 보지 않은 실험의 결과는 <span class="tag chk">예상</span>으로 표시했습니다. 화면 비교와 시간 측정은 2026-11-18 구현 기록에서 가져왔고 <span class="tag ok">확인함</span>으로 표시했습니다. SSAO 값을 레이 트레이싱 AO 같은 정답과 비교한 적은 없습니다. 모양만 눈으로 확인했습니다.</div>
@@ -59,7 +59,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>재질 AO 텍스처 (구워 둔 AO)</td><td>메시 자기 안의 주름·홈</td><td>다른 물체와의 가림(물체끼리 닿는 틈, 바닥 접촉)은 모름. 움직이면 틀림</td><td>glTF <code>occlusionTexture</code>, <code>occlusionStrength</code> (<code>MaterialSurface.hlsli</code>)</td></tr>
 <tr><td>레이 트레이싱 AO</td><td>장면 전체</td><td>픽셀마다 광선 여러 개. 가속 구조 필요</td><td>없음</td></tr>
 <tr><td>SSAO (화면 공간)</td><td>지금 화면에 보이는 깊이 버퍼</td><td>화면 밖·가려진 뒤쪽 기하를 모름. 두께를 모름</td><td><b>이 문서</b>. 디퍼드 프레임에서만</td></tr>
-<tr><td>HBAO·GTAO</td><td>같은 깊이·노멀 입력을 지평선 각도로 적분</td><td>셰이더가 더 복잡</td><td>없음. 계획 문서는 같은 패스 구조에서 셰이더만 바꿔 실험할 수 있다고 적어 둠 (<a href="../plan/deferred-clustered-ssao-plan.html#c-ssao-limits">계획 4.3</a>)</td></tr>
+<tr><td>HBAO·GTAO</td><td>같은 깊이·노멀 입력을 지평선 각도로 적분</td><td>셰이더가 더 복잡</td><td>없음. 계획 문서는 같은 패스 구조에서 셰이더만 바꿔 실험할 수 있다고 적어 둠 (<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-plan.html#c-ssao-limits">계획 4.3</a>)</td></tr>
 </table>
 <p>SSAO는 깊이 버퍼를 "장면의 근사"로 봅니다. 이미 그려 둔 깊이와 노멀만 읽으므로 장면 크기와 상관없이 비용이 화면 해상도에 비례하고, 움직이는 물체에도 그대로 맞습니다. 대신 화면에 보이는 앞면 한 겹밖에 모른다는 한계를 받아들입니다(9장).</p>
 </section>
@@ -166,7 +166,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li><b>길이</b>: <code>0.2 + 0.8 × (i + u) / n</code>, u는 [0, 1) 난수. 샘플 i가 길이 칸 [i/n, (i+1)/n) 하나씩을 맡는 층화(stratified) 분포라 반경의 0.2~1 사이에 고르게 퍼집니다. 평균 길이는 반경의 0.6배입니다 <span class="tag chk">계산값</span>.</li>
 </ol>
 <p>길이가 반경 방향으로 고르게 퍼져 있으면, 바깥 껍질일수록 부피가 커서 부피당 점 밀도는 1/r²로 중심 쪽이 높습니다. 가까운 가림(접촉면)에 무게가 실리면서도 반경 끝까지 닿습니다.</p>
-<p>처음에는 흔한 예제 식 "난수 × lerp(0.1, 1, (i/n)²)"를 썼는데, 난수와 제곱으로 두 번 몰려 평균 길이가 반경의 약 16%였습니다. 이는 코드 주석과 기록의 값이며, 식대로 계산하면 n = 16에서 약 19%입니다 <span class="tag chk">계산값</span>. 반경 0.6에서 실제로는 0.1 m 안만 보아서, 쌓인 구 사이 틈처럼 가림 물체가 0.2~0.5 m 떨어진 곳이 거의 어두워지지 않았습니다(<code>SsaoBalls.json</code>에서 발견, <a href="../plan/deferred-clustered-ssao-record.html#c-ssao">기록 2.9</a>). 지금은 반경 값이 실제로 닿는 거리에 가깝습니다.</p>
+<p>처음에는 흔한 예제 식 "난수 × lerp(0.1, 1, (i/n)²)"를 썼는데, 난수와 제곱으로 두 번 몰려 평균 길이가 반경의 약 16%였습니다. 이는 코드 주석과 기록의 값이며, 식대로 계산하면 n = 16에서 약 19%입니다 <span class="tag chk">계산값</span>. 반경 0.6에서 실제로는 0.1 m 안만 보아서, 쌓인 구 사이 틈처럼 가림 물체가 0.2~0.5 m 떨어진 곳이 거의 어두워지지 않았습니다(<code>SsaoBalls.json</code>에서 발견, <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-ssao">기록 2.9</a>). 지금은 반경 값이 실제로 닿는 거리에 가깝습니다.</p>
 
 <h3>4-3. 픽셀마다 커널 돌리기</h3>
 <p>16개 점을 모든 픽셀이 같은 방향으로 쓰면, 넓은 면에서 같은 오차가 이웃 픽셀로 이어져 띠(banding)가 생깁니다. <code>PS_Ssao</code>는 픽셀 좌표의 4×4 베이어 행렬 <code>BAYER4</code>에서 0~15를 골라 22.5°씩 다른 각도를 만듭니다 <span class="tag chk">계산값</span>. 그 각도의 벡터를 노멀에 수직으로 그람-슈미트 직교화해 탄젠트 T를 만듭니다. B = N × T입니다. 각도 벡터가 노멀과 거의 평행하면(|dot| &gt; 0.99) 다른 축의 벡터로 바꿉니다.</p>
@@ -250,7 +250,7 @@ color = ShadeLights(s, ..., environment)                    // 직접광은 ao �
 <p>반사 IBL에도 같은 AO를 곱하는 것은 단순화입니다. 반사는 한 방향 근처에서 오는 빛이라 확산과 가림 정도가 다르지만, 따로 나누는 반사 가림(specular occlusion)은 두지 않았습니다. IBL의 두 항은 <a href="../study/ibl-study.html">IBL 학습</a>에 있습니다.</p>
 
 <h3>5-1. 재질 AO와 합치는 방식</h3>
-<p>기본은 <code>min(재질 AO, SSAO)</code>입니다. 재질 AO 텍스처가 이미 담은 홈을 SSAO도 다시 찾으면, 곱했을 때 같은 가림을 두 번 세어 지나치게 어두워지기 때문입니다(<code>SsaoSettings::multiply</code> 주석, <a href="../plan/deferred-clustered-ssao-plan.html#c-ssao-parts">계획 4.2</a>). 비교용으로 곱하기(<code>multiply = true</code>)도 고를 수 있습니다. 예를 들어 재질 0.7, SSAO 0.6이면 min은 0.6, 곱은 0.42입니다 <span class="tag chk">계산값</span>.</p>
+<p>기본은 <code>min(재질 AO, SSAO)</code>입니다. 재질 AO 텍스처가 이미 담은 홈을 SSAO도 다시 찾으면, 곱했을 때 같은 가림을 두 번 세어 지나치게 어두워지기 때문입니다(<code>SsaoSettings::multiply</code> 주석, <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-plan.html#c-ssao-parts">계획 4.2</a>). 비교용으로 곱하기(<code>multiply = true</code>)도 고를 수 있습니다. 예를 들어 재질 0.7, SSAO 0.6이면 min은 0.6, 곱은 0.42입니다 <span class="tag chk">계산값</span>.</p>
 
 <h3>5-2. AO를 받지 않는 물체</h3>
 <ul>
@@ -309,28 +309,28 @@ color = ShadeLights(s, ..., environment)                    // 직접광은 ao �
 
 <section id="lab">
 <h2>8. 실험</h2>
-<p>E1~E3은 구현 기록에 남은 결과이고, E4~E6은 에디터에서 해 볼 수 있는 실험입니다. 화면 비교의 방법(40 프레임째 씬 뷰 영역 395×272를 픽셀 단위로 비교, "&gt;8"은 8단계보다 크게 다른 픽셀 수)은 <a href="../plan/deferred-clustered-ssao-record.html#verify">기록 8장</a>에 있습니다.</p>
+<p>E1~E3은 구현 기록에 남은 결과이고, E4~E6은 에디터에서 해 볼 수 있는 실험입니다. 화면 비교의 방법(40 프레임째 씬 뷰 영역 395×272를 픽셀 단위로 비교, "&gt;8"은 8단계보다 크게 다른 픽셀 수)은 <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#verify">기록 8장</a>에 있습니다.</p>
 
 <h3>E1. SsaoBalls 켬과 끔 <span class="tag ok">확인함 (2026-11-18)</span></h3>
-<p><code>SsaoBalls.json</code>은 구를 쌓은 더미, 벽 두 장, 바닥으로 만든 씬입니다. IBL을 주 조명으로 두고 방향광을 낮췄습니다. Sponza는 햇빛이 강해 환경광 비중이 작아서 차이가 잘 안 보이기 때문입니다(<a href="../plan/deferred-clustered-ssao-record.html#c-ssao">기록 2.9</a>).</p>
+<p><code>SsaoBalls.json</code>은 구를 쌓은 더미, 벽 두 장, 바닥으로 만든 씬입니다. IBL을 주 조명으로 두고 방향광을 낮췄습니다. Sponza는 햇빛이 강해 환경광 비중이 작아서 차이가 잘 안 보이기 때문입니다(<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-ssao">기록 2.9</a>).</p>
 <figure><img src="../images/2026-11-18-ssao-balls.png" alt="SsaoBalls 씬, SSAO 끔, 켬, 디버그 뷰 13" style="max-width:100%;border-radius:8px;border:1px solid var(--line)"><figcaption>그림 4. 왼쪽 SSAO 끔, 가운데 켬, 오른쪽 디버그 뷰 13(반경 0.8, 세기 1.0, 샘플 16). 구끼리 닿는 틈, 구와 바닥이 닿는 둘레, 벽 모서리가 어두워지고 맨 윗구의 위쪽처럼 열린 면은 1 그대로입니다.</figcaption></figure>
 <table>
-<tr><th>비교</th><th>씬</th><th>결과 (<a href="../plan/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>)</th></tr>
+<tr><th>비교</th><th>씬</th><th>결과 (<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>)</th></tr>
 <tr><td>켬 vs 끔, 고친 커널</td><td>SsaoBalls</td><td>45,766 px 다름, &gt;8은 20,681 px, 최대 218. 예전 커널(반경 0.6)일 때 &gt;8은 7,997 px</td></tr>
 <tr><td>켬 vs 끔, 고친 커널</td><td>SponzaSsao</td><td>84,587 px 다름, &gt;8은 36,513 px, 최대 186. 예전 커널일 때 &gt;8은 21,727 px</td></tr>
 </table>
 <p>SsaoBalls의 예전 값은 반경 0.6, 지금 값은 반경 0.8에서 찍었습니다. 커널과 반경이 함께 바뀌었으므로 두 숫자의 차이를 커널 효과만으로 읽으면 안 됩니다. 둘을 나눠 잰 값은 기록에 없습니다.</p>
 
 <h3>E2. D3D11과 D3D12 <span class="tag ok">확인함 (2026-11-18)</span></h3>
-<p>SSAO를 켠 SsaoBalls·SponzaSsao를 두 백엔드로 찍은 화면은 0 px 다릅니다(<a href="../plan/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>). 커널을 고정 시드로, 회전을 상수 행렬로 만든 덕분에 이런 픽셀 단위 비교가 가능합니다.</p>
+<p>SSAO를 켠 SsaoBalls·SponzaSsao를 두 백엔드로 찍은 화면은 0 px 다릅니다(<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#v-image">기록 8.1</a>). 커널을 고정 시드로, 회전을 상수 행렬로 만든 덕분에 이런 픽셀 단위 비교가 가능합니다.</p>
 
 <h3>E3. 시간 <span class="tag ok">확인함 (2026-11-18)</span></h3>
-<p>ManyLights256, D3D11, Debug 빌드, 씬 뷰 1,675×973에서 SSAO 구간(두 패스)은 0.5~1.3 ms였습니다(<a href="../plan/deferred-clustered-ssao-record.html#v-time">기록 8.3</a>). 프레임 하나의 GPU 타임스탬프 값이라 참고용입니다.</p>
-<p>SSAO 구간을 Release로 잰 값은 없습니다. 2026-11-20 결함 수정 때 Release D3D11로 <code>SponzaSsao.json</code>을 오류 없이 돌린 기록만 있습니다(<a href="../plan/defect-fix-record.html#d3-verify">결함 수정 기록 3.5</a>).</p>
+<p>ManyLights256, D3D11, Debug 빌드, 씬 뷰 1,675×973에서 SSAO 구간(두 패스)은 0.5~1.3 ms였습니다(<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#v-time">기록 8.3</a>). 프레임 하나의 GPU 타임스탬프 값이라 참고용입니다.</p>
+<p>SSAO 구간을 Release로 잰 값은 없습니다. 2026-11-20 결함 수정 때 Release D3D11로 <code>SponzaSsao.json</code>을 오류 없이 돌린 기록만 있습니다(<a href="../features/defect-fix/defect-fix-record.html#d3-verify">결함 수정 기록 3.5</a>).</p>
 <p>같은 크기에서 픽셀당 읽기는 SSAO 패스가 깊이 17 + 노멀 1(샘플 16), 블러가 깊이 17 + AO 16입니다. 화면 전체로 약 163만 픽셀이고, 샘플 수를 32로 올리면 SSAO 패스의 샘플 깊이 읽기가 16에서 32로 두 배가 됩니다(가운데 픽셀 1번을 더하면 17 → 33) <span class="tag chk">계산값</span>.</p>
 
 <h3>E4. 반경 바꾸기 <span class="tag chk">예상</span></h3>
-<p>SsaoBalls에서 반경을 0.2와 2.0으로 바꿔 디버그 뷰 13을 봅니다. 0.2에서는 구가 닿는 바로 그 자리만 가늘게 어두워지고, 2.0에서는 구 더미 주변 바닥 전체가 넓게 어두워지며 구 뒤 벽에 후광이 생길 것입니다. 반경이 월드 고정이므로 같은 값을 <code>CascadeBigScene.json</code> 같은 큰 씬에 쓰면 AO가 거의 보이지 않습니다(<a href="../plan/deferred-clustered-ssao-plan.html#s5-risk">계획 5단계-6</a>).</p>
+<p>SsaoBalls에서 반경을 0.2와 2.0으로 바꿔 디버그 뷰 13을 봅니다. 0.2에서는 구가 닿는 바로 그 자리만 가늘게 어두워지고, 2.0에서는 구 더미 주변 바닥 전체가 넓게 어두워지며 구 뒤 벽에 후광이 생길 것입니다. 반경이 월드 고정이므로 같은 값을 <code>CascadeBigScene.json</code> 같은 큰 씬에 쓰면 AO가 거의 보이지 않습니다(<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-plan.html#s5-risk">계획 5단계-6</a>).</p>
 
 <h3>E5. 샘플 수 4와 32 <span class="tag chk">예상</span></h3>
 <p>샘플 4에서는 블러가 4×4 창으로 16개 회전을 한 번씩 담으므로 면 위의 격자 무늬는 지워지지만 얼룩이 늘고 물체 경계 쪽에는 무늬가 남을 것입니다. 샘플 32에서는 16과 비슷한 모양에 잡음만 줄어들 것입니다. 블러는 끌 수 없으므로, 블러 전 무늬를 보려면 <code>PS_SsaoBlur</code>가 <code>ssaoInput.Load(int3(pixel, 0))</code>만 내도록 잠깐 바꾸고 확인한 뒤 되돌립니다.</p>
@@ -348,7 +348,7 @@ color = ShadeLights(s, ..., environment)                    // 직접광은 ao �
 <tr><td>얇은 판·기둥 뒤가 지나치게 어두움</td><td>깊이 버퍼는 앞면 한 겹만 담아 두께를 모름</td><td>표면 뒤는 모두 "속이 찬 곳"으로 봄. 앞 물체 뒤에 숨은 기하도 모름</td></tr>
 <tr><td>평평한 면의 얼룩 (자기 가림)</td><td>정수 픽셀 깊이와 샘플 깊이의 차이, 깊이 양자화</td><td>바이어스 0.025 m 고정<br>뷰 깊이는 D24 표준 깊이이고, 기본 렌즈(<code>Camera::SetLens</code> 의 near 0.1, far 1000) 기준으로 한 단계가 10 m에서 0.00006 m, 200 m에서 0.024 m <span class="tag chk">계산값</span><br>200 m 넘으면 단계가 바이어스보다 커짐. 계획의 "bias × z" 대안은 넣지 않았음</td></tr>
 <tr><td>물체 경계에 격자 무늬가 남음</td><td>블러가 깊이 다른 이웃을 빼서 16개 회전이 다 모이지 않음</td><td>4-5</td></tr>
-<tr><td>큰 씬에서 AO가 안 보이거나 작은 물체에서 과함</td><td>반경이 월드 단위 고정</td><td>씬마다 설정으로 둔 이유 (<a href="../plan/deferred-clustered-ssao-plan.html#s5-risk">계획 5단계-6</a>)</td></tr>
+<tr><td>큰 씬에서 AO가 안 보이거나 작은 물체에서 과함</td><td>반경이 월드 단위 고정</td><td>씬마다 설정으로 둔 이유 (<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-plan.html#s5-risk">계획 5단계-6</a>)</td></tr>
 <tr><td>노멀 맵이 강한 면에서 AO가 지글거림</td><td>셰이딩 노멀로 반구를 세움</td><td>계획은 기하 노멀로 바꿔 비교하자고 적었으나 지금은 셰이딩 노멀</td></tr>
 <tr><td>포워드로 바꾸면 SSAO가 사라짐</td><td>G-buffer 노멀과 완성된 깊이가 없음</td><td>3-1. 디버그 뷰 13은 라이팅된 화면이 노출·톤매핑 없이 나옴</td></tr>
 <tr><td>유리·unlit·파티클 둘레에 AO 없음</td><td>G-buffer에 없는 물체</td><td>5-2</td></tr>
@@ -356,7 +356,7 @@ color = ShadeLights(s, ..., environment)                    // 직접광은 ao �
 <tr><td>재질 AO가 있는 모델이 너무 어두움</td><td>같은 가림을 두 번 셈</td><td>기본 min. <code>multiply</code>를 켰는지 확인</td></tr>
 <tr><td>해상도를 올리면 비용이 그대로 늘어남</td><td>풀 해상도, 픽셀마다 점 샘플 <code>Load</code></td><td>절반 해상도 계산이나 컴퓨트 블러는 두지 않았음. E3</td></tr>
 </table>
-<div class="box warn"><b>계획 문서와 다른 점.</b> <a href="../plan/deferred-clustered-ssao-plan.html#c-ssao">계획</a>은 아래처럼 적었지만 코드는 다릅니다. 이 문서는 코드를 따랐습니다.
+<div class="box warn"><b>계획 문서와 다른 점.</b> <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-plan.html#c-ssao">계획</a>은 아래처럼 적었지만 코드는 다릅니다. 이 문서는 코드를 따랐습니다.
 <ul>
 <li>계산 공간: 계획은 월드 공간(<code>viewProj</code>·<code>invViewProj</code>), 코드는 뷰 공간(<code>ViewPositionFromDevice</code>, <code>proj</code>, 노멀을 <code>view</code>로 돌림).</li>
 <li>커널 길이: 계획은 <code>lerp(0.1, 1, (i/N)²)</code>, 코드는 층화 <code>0.2 + 0.8 × (i + u)/n</code> (구현 기록에 고친 이력이 있음).</li>
@@ -385,7 +385,7 @@ color = ShadeLights(s, ..., environment)                    // 직접광은 ao �
 <li>Mittring, "Finding Next Gen — CryEngine 2" (SIGGRAPH 2007 강좌) — SSAO를 처음 게임에 쓴 발표. 구 전체 샘플링이라 평면이 회색으로 시작하는 방식</li>
 <li>Bavoil·Sainz, "Image-Space Horizon-Based Ambient Occlusion" (2008) — HBAO. 같은 입력으로 지평선 각도를 적분</li>
 <li>Jimenez 외, "Practical Real-Time Strategies for Accurate Indirect Occlusion" (2016) — GTAO와 반사 가림</li>
-<li>우리 문서: <a href="../plan/deferred-clustered-ssao-plan.html#c-ssao">계획 4장</a>·<a href="../plan/deferred-clustered-ssao-plan.html#s5">5단계</a>, <a href="../plan/deferred-clustered-ssao-record.html#c-ssao">구현 기록 2.9</a>·<a href="../plan/deferred-clustered-ssao-record.html#verify">8장 검증</a>, <a href="../study/deferred-gbuffer-study.html">디퍼드·G-buffer 학습</a>, <a href="../study/ibl-study.html">IBL 학습</a>, <a href="../study/taa-study.html">TAA 학습</a>, <a href="../overview/glossary.html#graphics">용어집 그래픽스 묶음</a></li>
+<li>우리 문서: <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-plan.html#c-ssao">계획 4장</a>·<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-plan.html#s5">5단계</a>, <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-ssao">구현 기록 2.9</a>·<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#verify">8장 검증</a>, <a href="../study/deferred-gbuffer-study.html">디퍼드·G-buffer 학습</a>, <a href="../study/ibl-study.html">IBL 학습</a>, <a href="../study/taa-study.html">TAA 학습</a>, <a href="../overview/glossary.html#graphics">용어집 그래픽스 묶음</a></li>
 </ul>
 </section>
 </main>

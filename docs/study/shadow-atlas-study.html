@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>섀도 아틀라스 학습 문서</h1>
   <p>조명 여러 개의 그림자 — 깊이 텍스처 한 장을 타일로 나눠 쓰는 이유, 스팟·포인트 광원의 뷰, 타일을 누구에게 줄지, 타일 안에서 샘플링하는 법</p>
-  <p>2026-11-25 · 다중 광원 그림자 이야기는 지금까지 <a href="../plan/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>, <a href="../overview/rendering-analysis.html#c11-8">rendering-analysis 11.8</a>, <a href="../overview/rendering-analysis.html#c20-22">20.22 적용 기록</a>, 그림자 우선순위를 다룬 <a href="../plan/deferred-clustered-ssao-record.html#c-priority">디퍼드·클러스터드 기록 2.8</a>에 나뉘어 있었습니다. 그림자 맵 자체는 <a href="shadow-map-study.html">섀도 맵 학습</a>, 필터링은 <a href="pcf-study.html">PCF 학습</a>, 방향광 캐스케이드는 <a href="csm-study.html">CSM 학습</a>이 다룹니다. 이 문서는 그 사이에 빠져 있던 아틀라스 배치, 지역광(스팟·포인트)의 뷰, 뷰 목록 관리에 집중합니다.</p>
+  <p>2026-11-25 · 다중 광원 그림자 이야기는 지금까지 <a href="../features/multi-light-shadow/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>, <a href="../overview/rendering-analysis.html#c11-8">rendering-analysis 11.8</a>, <a href="../overview/rendering-analysis.html#c20-22">20.22 적용 기록</a>, 그림자 우선순위를 다룬 <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-priority">디퍼드·클러스터드 기록 2.8</a>에 나뉘어 있었습니다. 그림자 맵 자체는 <a href="shadow-map-study.html">섀도 맵 학습</a>, 필터링은 <a href="pcf-study.html">PCF 학습</a>, 방향광 캐스케이드는 <a href="csm-study.html">CSM 학습</a>이 다룹니다. 이 문서는 그 사이에 빠져 있던 아틀라스 배치, 지역광(스팟·포인트)의 뷰, 뷰 목록 관리에 집중합니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b>
 <ul>
@@ -68,7 +68,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>큐브 섀도 맵</td><td>포인트 광원 하나에 <code>TextureCube</code>, 방향 벡터로 읽음</td><td>RHI의 큐브는 SRV 전용 (<code>D3D11Device::CreateTexture</code>가 큐브에 DSV·RTV를 거부)</td></tr>
 <tr><td>섀도 아틀라스</td><td>큰 2D 깊이 텍스처 한 장을 사각형으로 나누고, 뷰포트로 칸을 골라 그림</td><td>채택. 지역광용 t8, 방향광용 t14 두 장</td></tr>
 </table>
-<p>계획 문서의 결정 D1이 이유를 적어 두었습니다(<a href="../plan/multi-light-shadow-plan.html#decisions">계획 3장</a>).</p>
+<p>계획 문서의 결정 D1이 이유를 적어 두었습니다(<a href="../features/multi-light-shadow/multi-light-shadow-plan.html#decisions">계획 3장</a>).</p>
 <ul>
 <li>RHI에 2D 배열·큐브 DSV가 없었습니다.</li>
 <li>Unity URP·Godot·UE4 같은 엔진도 여러 종류의 조명을 섞을 때 아틀라스를 많이 씁니다.</li>
@@ -145,7 +145,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td><code>viewProj</code> (행우선)</td><td><code>viewProj</code> (올릴 때 전치)</td><td>월드 → 이 뷰의 클립</td></tr>
 <tr><td><code>x, y, size</code> (픽셀), <code>atlas</code></td><td><code>atlasRect</code> = (x/W, y/H, size/W, size/H)</td><td>아틀라스 안의 UV 사각형. W·H는 그 뷰가 속한 아틀라스 크기</td></tr>
 <tr><td><code>params</code></td><td><code>params</code></td><td>x = NDC 깊이 바이어스<br>y = 텍셀의 월드 크기(직교) 또는 거리 1에서의 크기(원근)<br>z = 1 원근 · 0 직교<br>w = 아틀라스 번호 (<code>UploadShadowConstants</code>가 채움)</td></tr>
-<tr><td><code>depthRange</code> (near, far)</td><td><code>depthRange</code> (xy, zw 미사용)</td><td>그림자 맵 깊이를 빛 방향 거리(m)로 되돌릴 때 씀. 피부 투과가 두께를 잼 (2026-12-08, <a href="../plan/character-materials-stage5-plan.html#t-trans">계획 3.2</a>)</td></tr>
+<tr><td><code>depthRange</code> (near, far)</td><td><code>depthRange</code> (xy, zw 미사용)</td><td>그림자 맵 깊이를 빛 방향 거리(m)로 되돌릴 때 씀. 피부 투과가 두께를 잼 (2026-12-08, <a href="../features/character-materials/character-materials-stage5-plan.html#t-trans">계획 3.2</a>)</td></tr>
 <tr><td><code>cullSphere</code></td><td>없음</td><td>지역광의 (위치, 범위). 그림자 패스의 캐스터 컬링에만 씀</td></tr>
 <tr><td><code>lightIndex</code></td><td>없음</td><td>에디터 아틀라스 미리보기의 "L번호". <code>BuildShadowViews</code> 끝에서 씬 조명 번호로 바꿔 둠</td></tr>
 </table>
@@ -196,7 +196,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <pre><code>score = (r / max(D, r))² × max(intensity, 0) × Luminance(color)
         r = 경계 구 반지름, D = 카메라 ~ 구 중심 거리 (카메라가 구 안이면 1)
 지난 프레임에 그림자를 받았으면 score × kShadowHistoryBonus (1.25)</code></pre>
-<p>(r/D)²는 구가 화면에서 차지하는 입체각에 비례하는 근사입니다. 1.25배 가산점은 점수가 비슷한 두 조명이 프레임마다 자리를 바꿔 그림자가 깜빡이는 것을 막는 히스테리시스입니다(코드 주석, <a href="../plan/deferred-clustered-ssao-record.html#c-priority">기록 2.8</a>). 기록은 <code>BuildShadowViews</code> 끝에서 씬 조명 번호를 키로 <code>m_shadowHistory</code>에 남깁니다. 점수가 같으면 조명 번호 순이라 실행마다 결과가 같습니다.</p>
+<p>(r/D)²는 구가 화면에서 차지하는 입체각에 비례하는 근사입니다. 1.25배 가산점은 점수가 비슷한 두 조명이 프레임마다 자리를 바꿔 그림자가 깜빡이는 것을 막는 히스테리시스입니다(코드 주석, <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-priority">기록 2.8</a>). 기록은 <code>BuildShadowViews</code> 끝에서 씬 조명 번호를 키로 <code>m_shadowHistory</code>에 남깁니다. 점수가 같으면 조명 번호 순이라 실행마다 결과가 같습니다.</p>
 
 <h3>4-2. 배정 규칙 (<code>Renderer::BuildShadowViews</code>)</h3>
 <ol>
@@ -214,7 +214,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>ManyLights (128)</td><td>20 · 0 · 4</td><td>20 · 6 · 14</td></tr>
 <tr><td>ManyLights256</td><td>20 · 0 · 7</td><td>20 · 6 · 14</td></tr>
 </table>
-<p class="foot">D3D11, 편집기 씬 뷰. 뷰 수에는 캐스케이드 4개가 들어 있습니다. <span class="tag ok">확인함 (2026-11-18)</span> <a href="../plan/deferred-clustered-ssao-record.html#v-stats">디퍼드·클러스터드 기록 8.2</a></p>
+<p class="foot">D3D11, 편집기 씬 뷰. 뷰 수에는 캐스케이드 4개가 들어 있습니다. <span class="tag ok">확인함 (2026-11-18)</span> <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#v-stats">디퍼드·클러스터드 기록 8.2</a></p>
 </section>
 
 <section id="spot">
@@ -226,7 +226,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>near<br>far</td><td>near: 0.1 (범위가 0.2 미만이면 range/2)<br>far: <code>range</code></td><td>0.1<br>20</td></tr>
 <tr><td><code>params.y</code></td><td>2 · tan(fov/2) / 512 (거리 1에서 텍셀 하나의 월드 길이)</td><td>2.84 mm, 거리 10 m에서 2.8 cm <span class="tag chk">계산값</span></td></tr>
 </table>
-<p>2°를 더하므로 절두체가 원뿔보다 한쪽에 1°씩 넓고, 원뿔 가장자리가 타일 맨 끝에 붙지 않습니다. 120° 상한은 의도된 한계입니다. 바깥 원뿔이 60°를 넘으면 원뿔 가장자리가 절두체 밖으로 나가 그 부분은 그림자가 없고, 그렇게 넓은 원근 투영은 가장자리 텍셀 밀도도 크게 떨어집니다(<a href="../plan/multi-light-shadow-plan.html#pitfalls">계획 5장 함정 표</a>).</p>
+<p>2°를 더하므로 절두체가 원뿔보다 한쪽에 1°씩 넓고, 원뿔 가장자리가 타일 맨 끝에 붙지 않습니다. 120° 상한은 의도된 한계입니다. 바깥 원뿔이 60°를 넘으면 원뿔 가장자리가 절두체 밖으로 나가 그 부분은 그림자가 없고, 그렇게 넓은 원근 투영은 가장자리 텍셀 밀도도 크게 떨어집니다(<a href="../features/multi-light-shadow/multi-light-shadow-plan.html#pitfalls">계획 5장 함정 표</a>).</p>
 </section>
 
 <section id="point">
@@ -260,7 +260,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 </svg>
 <figcaption>그림 3. 포인트 광원의 면. 점선 대각선이 <code>PointFace</code>가 면을 바꾸는 45° 경계이고, 주황 선이 +X 면 절두체의 실제 가장자리입니다. 실제로는 0.34°씩만 바깥으로 나갑니다. <span class="tag chk">계산값</span></figcaption>
 </figure>
-<p>RHI에 큐브 DSV가 없으므로 포인트 광원은 90° 원근 뷰 여섯 개를 타일 여섯 장에 그립니다. <code>Renderer::ComputePointFaceViewProj</code>의 면 순서와 up 벡터는 D3D 큐브맵 관례(+X, −X, +Y, −Y, +Z, −Z)를 따릅니다. 큐브 텍스처를 쓰지는 않지만 관례를 맞춰 두면 나중에 큐브 섀도 맵으로 옮기기 쉽다는 것이 계획의 설명입니다(<a href="../plan/multi-light-shadow-plan.html#s6">계획 6단계</a>).</p>
+<p>RHI에 큐브 DSV가 없으므로 포인트 광원은 90° 원근 뷰 여섯 개를 타일 여섯 장에 그립니다. <code>Renderer::ComputePointFaceViewProj</code>의 면 순서와 up 벡터는 D3D 큐브맵 관례(+X, −X, +Y, −Y, +Z, −Z)를 따릅니다. 큐브 텍스처를 쓰지는 않지만 관례를 맞춰 두면 나중에 큐브 섀도 맵으로 옮기기 쉽다는 것이 계획의 설명입니다(<a href="../features/multi-light-shadow/multi-light-shadow-plan.html#s6">계획 6단계</a>).</p>
 <table>
 <tr><th>면</th><th>look</th><th>up</th></tr>
 <tr><td>0, 1</td><td>+X, −X</td><td>+Y</td></tr>
@@ -296,8 +296,8 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>캐스케이드</td><td>bias × 단일 뷰 깊이 범위 / 캐스케이드 깊이 범위 (같은 월드 거리가 되게 환산)</td><td>없음</td><td>2 · 반지름 / 1024</td></tr>
 <tr><td>스팟·포인트 면</td><td>0</td><td><code>localNormalBias</code>(기본 1) × 텍셀 크기 × 거리</td><td>2 · tan(fov/2) / 512, 셰이더가 거리를 곱함</td></tr>
 </table>
-<p>원근 투영의 깊이는 1/z에 비례하는 비선형 값이라, 고정 NDC 바이어스는 광원에서 가까운 곳과 먼 곳에서 전혀 다른 월드 거리가 됩니다. 반면 그 위치의 텍셀 하나가 덮는 월드 크기는 거리에 비례하므로, "텍셀 몇 개만큼 노멀 방향으로 미는 방식"은 거리와 상관없이 같은 효과를 냅니다. 이것이 계획의 결정 D7입니다(<a href="../plan/multi-light-shadow-plan.html#decisions">계획 3장</a>). 그래서 <code>ShadowSettings::localNormalBias</code>의 단위는 텍셀이고, 에디터 슬라이더 이름도 "Local normal bias (texels)"입니다. 캐스케이드 바이어스 환산식은 <a href="csm-study.html#bias">CSM 학습</a>, acne와 peter panning 자체는 <a href="shadow-map-study.html#panel-E">섀도 맵 학습 4장</a>에 있습니다.</p>
-<p>래스터라이저 깊이 바이어스는 모든 뷰가 같은 값을 씁니다(8-2). 계획 문서에는 이 값(<code>depthBias</code> 2000, slope 2.0)이 직교 맵 기준으로 맞춘 값이라고 적혀 있고(<a href="../plan/multi-light-shadow-plan.html#s8">계획 8-C</a>), 지역광 전용 PSO를 따로 두는 것은 "acne가 남으면 추가"로 미뤄 둔 상태입니다(<a href="../plan/multi-light-shadow-plan.html#pitfalls">계획 함정 표</a>).</p>
+<p>원근 투영의 깊이는 1/z에 비례하는 비선형 값이라, 고정 NDC 바이어스는 광원에서 가까운 곳과 먼 곳에서 전혀 다른 월드 거리가 됩니다. 반면 그 위치의 텍셀 하나가 덮는 월드 크기는 거리에 비례하므로, "텍셀 몇 개만큼 노멀 방향으로 미는 방식"은 거리와 상관없이 같은 효과를 냅니다. 이것이 계획의 결정 D7입니다(<a href="../features/multi-light-shadow/multi-light-shadow-plan.html#decisions">계획 3장</a>). 그래서 <code>ShadowSettings::localNormalBias</code>의 단위는 텍셀이고, 에디터 슬라이더 이름도 "Local normal bias (texels)"입니다. 캐스케이드 바이어스 환산식은 <a href="csm-study.html#bias">CSM 학습</a>, acne와 peter panning 자체는 <a href="shadow-map-study.html#panel-E">섀도 맵 학습 4장</a>에 있습니다.</p>
+<p>래스터라이저 깊이 바이어스는 모든 뷰가 같은 값을 씁니다(8-2). 계획 문서에는 이 값(<code>depthBias</code> 2000, slope 2.0)이 직교 맵 기준으로 맞춘 값이라고 적혀 있고(<a href="../features/multi-light-shadow/multi-light-shadow-plan.html#s8">계획 8-C</a>), 지역광 전용 PSO를 따로 두는 것은 "acne가 남으면 추가"로 미뤄 둔 상태입니다(<a href="../features/multi-light-shadow/multi-light-shadow-plan.html#pitfalls">계획 함정 표</a>).</p>
 </section>
 
 <section id="pass">
@@ -402,7 +402,7 @@ Barrier(map, ShaderResource)                         메인 패스가 t8 / t14 �
 <tr><td>면 경계 근처에서 그림자가 한 픽셀씩 빠짐 (가능성)</td><td><code>PointFace</code>는 밀기 전 위치로 면을 고르고, 샘플은 노멀 오프셋·노멀 맵 UV 이동 뒤 위치로 함. 여백을 넘으면 "뷰 밖 = 빛 받음"</td><td>여백이 3 텍셀이라 오프셋이 작으면 걸리지 않을 것으로 보입니다. <code>localNormalBias</code>나 Normal offset을 크게 올릴 때 확인합니다. <span class="tag chk">예상</span></td></tr>
 <tr><td>조명 하나가 그림자를 갑자기 잃음</td><td>타일 16장 부족. 점수 순서가 바뀜</td><td><code>skipped lights</code> 확인. 1.25배 가산점이 경계에서 깜빡임을 줄임 (4-1)</td></tr>
 <tr><td>두 번째 방향광에 그림자가 없음</td><td>CSM 아틀라스는 방향광 하나만</td><td>의도된 규칙. skipped로 셈</td></tr>
-<tr><td>미리보기 카메라에서만 보이는 조명에 그림자가 없음</td><td>점수와 배정은 메인 카메라 기준</td><td>의도된 한계 (<a href="../plan/deferred-clustered-ssao-record.html#notes">기록</a>)</td></tr>
+<tr><td>미리보기 카메라에서만 보이는 조명에 그림자가 없음</td><td>점수와 배정은 메인 카메라 기준</td><td>의도된 한계 (<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#notes">기록</a>)</td></tr>
 <tr><td>넓은 스팟의 가장자리에 그림자가 없음</td><td>시야각 120° clamp</td><td>바깥 원뿔 60° 초과 (5장)</td></tr>
 <tr><td>스팟·포인트에 acne 또는 떠 보임</td><td>원근 깊이의 비선형성, 래스터 바이어스가 직교 기준</td><td><code>localNormalBias</code> 조절. 지역광 전용 PSO는 아직 없음 (7-3)</td></tr>
 <tr><td>알파 컷아웃(잎사귀 등) 그림자가 꽉 찬 사각형 (2026-11-26 해결)</td><td>예전 그림자 PSO에 PS가 없어 <code>alphaCutoff</code>로 버리지 못함</td><td>지금은 컷아웃 재질·디졸브 중인 오브젝트가 알파 테스트 그림자 PSO(<code>Pass_ShadowAlpha</code>)를 받아 <code>PS_ShadowAlpha</code>가 <code>clip</code> 함 (<code>BuildDrawList</code>의 <code>shadowAlpha</code>, 8-2)</td></tr>
@@ -416,7 +416,7 @@ Barrier(map, ShaderResource)                         메인 패스가 t8 / t14 �
 <li><b>포인트 비용.</b> 포인트 하나는 캐스터마다 최대 6번 그립니다. 지오메트리 셰이더나 인스턴싱으로 한 번에 여섯 면을 그리는 경로는 없고, 범위 구·면 절두체 컬링(8-1)이 그 수를 줄입니다. 포인트 그림자는 동시에 2개까지입니다.</li>
 <li><b>뷰 상한이 상수버퍼 크기에 묶임.</b> 타일을 늘리면 <code>MAX_SHADOW_VIEWS</code>, b6 크기, HLSL 상수를 같이 바꿔야 합니다.</li>
 </ul>
-<div class="box warn"><b>낡은 서술 주의.</b> <a href="../plan/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>의 아래 내용은 계획 당시 기준이며, 지금은 다음과 같이 바뀌었습니다.
+<div class="box warn"><b>낡은 서술 주의.</b> <a href="../features/multi-light-shadow/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>의 아래 내용은 계획 당시 기준이며, 지금은 다음과 같이 바뀌었습니다.
 <ul>
 <li>4096² 아틀라스 → 2048² 두 장</li>
 <li>지역광 타일 1024² → 512² 타일</li>
@@ -447,9 +447,9 @@ Barrier(map, ShaderResource)                         메인 패스가 t8 / t14 �
 <li>Frank Luna, <i>Introduction to 3D Game Programming with DirectX 12</i>, 18.5 Dynamic Cube Maps · 20.4 Shadow Mapping · 20.5 Large PCF Kernels</li>
 <li>우리 문서:
   <ul>
-  <li><a href="../plan/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>(설계 결정 D1~D10, 함정 표)</li>
+  <li><a href="../features/multi-light-shadow/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>(설계 결정 D1~D10, 함정 표)</li>
   <li><a href="../overview/rendering-analysis.html#c11-8">rendering-analysis 11.8</a>, <a href="../overview/rendering-analysis.html#c20-22">20.22</a></li>
-  <li><a href="../plan/deferred-clustered-ssao-record.html#c-priority">디퍼드·클러스터드 기록 2.8</a></li>
+  <li><a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-priority">디퍼드·클러스터드 기록 2.8</a></li>
   <li><a href="shadow-map-study.html">섀도 맵 학습</a> · <a href="pcf-study.html">PCF 학습</a> · <a href="csm-study.html">CSM 학습</a> · <a href="clustered-lighting-study.html">클러스터드 라이팅 학습</a></li>
   <li><a href="../overview/glossary.html#graphics">용어집 3장</a></li>
   </ul>

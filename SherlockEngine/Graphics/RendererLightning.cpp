@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <cmath>
 
-// 낙뢰 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/plan/lightning-plan.html.
+// 낙뢰 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/lightning/lightning-plan.html.
 //
 // 프레임 안에서 번개가 지나는 길:
 //   ComputeEffectDt (Render 맨 앞)   효과 dt (파티클·궤적과 같은 값)
@@ -263,7 +263,7 @@ void Renderer::AdvanceLightning(const Camera& camera)
 			++s.strikeIndex;
 		}
 
-		// ---- 밝기 곡선 (docs/plan/lightning-plan.html 3.3) ----
+		// ---- 밝기 곡선 (docs/features/lightning/lightning-plan.html 3.3) ----
 		s.curve = 0.0f;
 		s.reveal = 0.0f;
 		s.branchFade = 1.0f;

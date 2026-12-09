@@ -13,7 +13,7 @@
 using namespace DirectX;   // 이 파일 안에서만
 
 // 조명 컬링과 클러스터 (3단계, Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계와 읽는 순서:
-// docs/plan/deferred-clustered-ssao-record.html.
+// docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html.
 //
 //   ComputeLightBounds  조명 하나의 경계 구 — 감쇠가 정확히 0 이 되는 범위(range, 바깥 원뿔)를 담는 구라 보수적
 //   CullLights (3a)     메인 카메라 절두체로 지역광을 거르고, 그림자 후보를 "화면 기여도" 점수 순으로 줄 세움
@@ -23,12 +23,12 @@ using namespace DirectX;   // 이 파일 안에서만
 //   UploadClusters      그 결과를 t30·t31 (프레임 셋, Dynamic) 에 올림. 셰이더 쪽은 Shaders/Clusters.hlsli
 //
 // BuildClusters·UploadClusters 는 이제 비교·대체 경로임 (--cluster-gpu=0, 또는 컴퓨트를 쓸 수 없을 때). 기본은 같은 결과를
-// 컴퓨트 셰이더로 만드는 GPU 비닝 — Graphics/RendererClusterBin.cpp, docs/plan/gpu-cluster-binning-record.html. CullLights 는
+// 컴퓨트 셰이더로 만드는 GPU 비닝 — Graphics/RendererClusterBin.cpp, docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html. CullLights 는
 // 그림자 점수 때문에 어느 경로든 CPU 에서 돎.
 //
 // 처음에 CPU 로 만든 이유: 이 엔진의 학습 순서상 컴퓨트 컬링 전에 "무엇을 어떻게 나누는가"를 눈으로 확인하려고. 조명마다 화면에
 // 걸친 타일·슬라이스 범위만 검사함. 측정: Debug ManyLights256 메인 뷰 약 5 ms (2026-11-18), Release Intel Sponza 촛불 1만 개
-// 씬 시점에 따라 3~17 ms (2026-11-21, docs/plan/gpu-cluster-binning-test.html).
+// 씬 시점에 따라 3~17 ms (2026-11-21, docs/features/deferred-clustered-ssao/gpu-cluster-binning-test.html).
 
 namespace
 {

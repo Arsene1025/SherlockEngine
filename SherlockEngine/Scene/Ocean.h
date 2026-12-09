@@ -15,7 +15,7 @@ struct OceanWave
 	float phase0 = 0.0f;      // 초기 위상 (rad)
 };
 
-// 잔잔한 배경 바다 (docs/plan/ocean-gerstner-plan.html). 평면 메시를 가진 오브젝트에 붙이면 렌더러가 그 드로우만 바다 정점
+// 잔잔한 배경 바다 (docs/features/ocean-gerstner/ocean-gerstner-plan.html). 평면 메시를 가진 오브젝트에 붙이면 렌더러가 그 드로우만 바다 정점
 // 셰이더로 바꿔 Gerstner 파도를 더함. 이 컴포넌트는 값만 들고 있음 (Update 를 쓰지 않아 편집 모드에서도 파도가 움직임).
 //
 // 파도는 하나씩 넣지 않고 바람 방향·퍼짐·파장 범위·진폭·경사·시드로 최대 kMaxWaves 개를 만듦 (BuildWaves). 계산은 GPU 정점

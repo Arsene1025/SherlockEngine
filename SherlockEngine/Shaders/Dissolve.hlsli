@@ -1,4 +1,4 @@
-// 디졸브 (docs/plan/object-highlight-record.html 7장). 오브젝트별 진행도·경계는 b1 PerObject 의 dissolveEdge(rgb 경계 빛, a 진행도)와 highlightFlash.a(경계 폭)
+// 디졸브 (docs/features/object-highlight/object-highlight-record.html 7장). 오브젝트별 진행도·경계는 b1 PerObject 의 dissolveEdge(rgb 경계 빛, a 진행도)와 highlightFlash.a(경계 폭)
 // (C++ Scene/Dissolve.h), 노이즈는 재질 셋의 t20 (Material::dissolveNoiseTexture, 비면 builtin:noise).
 // 포워드 BasicPS · G-buffer PS · 그림자 알파 PS (ShadowAlphaPixelShader.hlsl) 가 같은 함수를 써서 몸과 그림자가 같이 사라짐.
 //

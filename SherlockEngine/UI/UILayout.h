@@ -4,7 +4,7 @@
 #include "Scene/Behaviour.h"
 #include "UI/UIComponents.h"
 
-// 자동 레이아웃·마스크 (docs/plan/ui-canvas-plan.html 5단계, 유니티 uGUI 의 Auto Layout 과 같은 규칙).
+// 자동 레이아웃·마스크 (docs/features/ui-canvas/ui-canvas-plan.html 5단계, 유니티 uGUI 의 Auto Layout 과 같은 규칙).
 //
 // 그룹이 정한 자식 사각형은 UISystem::Build 가 매 프레임 계산해 그 프레임에만 씀 — 자식 RectTransform 의 저장 값은
 // 바꾸지 않음(유니티는 저장 값을 덮어써 열기만 해도 씬이 바뀐 것처럼 보임). Inspector 는 그룹이 정하는 칸을 회색으로 보여 줌.

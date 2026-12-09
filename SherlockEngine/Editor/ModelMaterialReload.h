@@ -8,7 +8,7 @@
 class Scene;
 struct Model;
 
-// 모델에서 재질 다시 읽기 (docs/plan/character-materials-stage5-plan.html 3.3).
+// 모델에서 재질 다시 읽기 (docs/features/character-materials/character-materials-stage5-plan.html 3.3).
 // 요청자가 glTF 를 다시 내보낸 뒤, 이미 씬에 놓인 모델 공유 재질에 새 값을 반영함. 씬 JSON 이 재질 값을 들고 있으므로
 // 모델을 다시 놓지 않는 한 glTF 의 변경이 들어오지 않았음.
 //   1) Prepare: glTF 를 임시로 읽어 (AssetManager 캐시는 건드리지 않음 — 이미 놓인 메시가 캐시의 모델을 가리킴) 씬 재질과

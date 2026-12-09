@@ -1,4 +1,4 @@
-// 선택 외곽선 (docs/plan/rhi-features-plan.html 2단계, docs/study/stencil-outline-study.html).
+// 선택 외곽선 (docs/features/rhi-features/rhi-features-plan.html 2단계, docs/study/stencil-outline-study.html).
 // 같은 오브젝트를 두 번 그림: 찍기(두께 0, 스텐실에 1 을 씀, 색 없음) → 외곽선(법선 방향으로 부풀림, 스텐실이 1 이 아닌 곳만 색).
 // 톤 패스 뒤 최종 출력에 그리므로 TAA 지터가 없는 행렬(unjitteredViewProj)을 씀 — 지터가 걸린 행렬이면 선이 프레임마다 반 픽셀 흔들림.
 //

@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <cmath>
 
-// 비 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/plan/rain-plan.html.
+// 비 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/rain/rain-plan.html.
 //
 // 프레임 안에서 비가 지나는 길:
 //   Prepare            PrepareRain: 첫 번째 Rain → 빗방울 수·젖음 보간·차폐 맵 위치 (텍셀 스냅) → b0 의 rain* 칸 (UploadPerFrameConstants)

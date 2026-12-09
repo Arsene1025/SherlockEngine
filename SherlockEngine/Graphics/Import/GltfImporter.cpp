@@ -888,7 +888,7 @@ namespace
 		return SamplerPreset::AnisotropicWrap;
 	}
 
-	//extras.sherlock 의 텍스처 칸 하나 → 엔진 텍스처 이름. 두 형식을 받음 (docs/plan/character-materials-plan.html 4.3):
+	//extras.sherlock 의 텍스처 칸 하나 → 엔진 텍스처 이름. 두 형식을 받음 (docs/features/character-materials/character-materials-plan.html 4.3):
 	//  { "index": N }  표준 슬롯과 같이 textures[N] → images → ImageName (모델 이미지로 이미 읽혀 있음)
 	//  { "uri": "textures/x.png" }  glTF 파일 기준 상대 경로 → "asset:" + Assets 기준 경로 (텍스처 캐시가 파일에서 읽음)
 	//없거나 못 찾으면 빈 문자열 (경고는 호출 쪽)

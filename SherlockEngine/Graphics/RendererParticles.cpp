@@ -54,7 +54,7 @@ void Renderer::CollectEmitter(const GameObject& object, const XMMATRIX& world)
 }
 
 // 효과 시간 dt (파티클·궤적·낙뢰가 같이 씀). 낙뢰가 조명보다 먼저 시간을 진행해야 해서 UpdateParticleEmitters 안에서
-// Render 맨 앞(조명 준비 전)으로 옮김 — 계산은 그대로라 값이 같음 (docs/plan/lightning-plan.html 4.3).
+// Render 맨 앞(조명 준비 전)으로 옮김 — 계산은 그대로라 값이 같음 (docs/features/lightning/lightning-plan.html 4.3).
 void Renderer::ComputeEffectDt(float totalTime)
 {
 	//이번 프레임 시뮬레이션 시간.

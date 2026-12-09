@@ -1,4 +1,4 @@
-# 먼 풀 카드 메시 생성 (docs/plan/foliage-billboard-lod-plan.html).
+# 먼 풀 카드 메시 생성 (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html).
 #
 #   Models/GrassCards01/grass_cards.gltf (+ .bin)
 #     풀 glTF(Models/GrassMedium01/grass_medium_01.gltf)의 덤불 메시마다 "교차 판" 메시 하나.

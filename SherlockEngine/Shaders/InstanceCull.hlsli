@@ -1,4 +1,4 @@
-// GPU 컬링 (docs/plan/rhi-features-plan.html 4단계). 컴퓨트 두 개가 같은 셋 (Layout_InstanceCull) 을 씀:
+// GPU 컬링 (docs/features/rhi-features/rhi-features-plan.html 4단계). 컴퓨트 두 개가 같은 셋 (Layout_InstanceCull) 을 씀:
 //   CS_InstanceCullReset (배치당 스레드 하나): 간접 인자 {indexCount, 0, startIndex, baseVertex, streamBase} 를 씀
 //   CS_InstanceCull      (후보당 스레드 하나): 구가 절두체 안이면 InstanceCount 를 원자적으로 하나 올리고, 받은 자리에 오브젝트 번호를 씀
 // CPU (Renderer::DrawItems) 는 CommandList::DrawIndexedInstancedIndirect 로 배치마다 인자 20 B 를 읽는 간접 드로우를 한 번씩 부름 — 무엇이 보이는지 모름.

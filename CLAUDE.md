@@ -7,6 +7,6 @@
 - 추가하기 전에 용어집에서 같은 용어나 비슷한 행을 검색한다. 있으면 새 행을 만들지 않고 그 행을 고친다. 낡은 설명(예: "이 엔진은 쓰지 않습니다")을 발견하면 코드와 대조해서 같이 고친다.
 - 행 형식: `용어 | 정의 | 쓰이는 자리 | 자세히`, 4칸 표. 영어 원어나 별칭은 용어 칸의 `<span class="sub">`에 넣는다. 정의는 한두 문장으로 쓴다.
   - 쓰이는 자리: 코드 위치를 "파일 + 함수/타입 이름"으로 적는다. 줄 번호는 쓰지 않는다.
-  - 자세히: 관련 문서 절로 가는 링크. 예: `rendering-analysis.html#c10`, `../plan/vfx-gpu-particles-record.html#arch-sim`.
+  - 자세히: 관련 문서 절로 가는 링크. 예: `rendering-analysis.html#c10`, `../features/vfx-gpu-particles/vfx-gpu-particles-record.html#arch-sim`.
 - 들어갈 묶음이 없으면 새 `<h2 id="…"><span class="num">N.</span>…</h2>` 묶음을 만들고 상단 `nav.toc`에도 링크를 추가한다.
 - 파일은 UTF-8(BOM 없음), CRLF로 저장한다. 고친 뒤에는 `html.parser`로 태그 짝, 중복 id, 깨진 앵커를 검사한다.

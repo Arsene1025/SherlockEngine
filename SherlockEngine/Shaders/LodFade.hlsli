@@ -1,4 +1,4 @@
-// 메시 LOD 크로스페이드 (docs/plan/foliage-billboard-lod-plan.html 2단계). LOD_FADE 를 정의한 변형(BasicLodFadeVertexShader +
+// 메시 LOD 크로스페이드 (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html 2단계). LOD_FADE 를 정의한 변형(BasicLodFadeVertexShader +
 // BasicLodFadePixelShader / GBufferLodFadePixelShader)만 씀.
 //
 // 경계 구간 [farDistance − 띠/2, farDistance + 띠/2) 의 오브젝트는 가까운 메시와 먼 메시를 둘 다 그리고, 픽셀마다 같은 잡음 값으로

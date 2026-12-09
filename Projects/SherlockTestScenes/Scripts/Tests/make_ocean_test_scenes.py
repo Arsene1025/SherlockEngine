@@ -1,4 +1,4 @@
-# Gerstner 바다 테스트 씬 생성 (docs/plan/ocean-gerstner-plan.html).
+# Gerstner 바다 테스트 씬 생성 (docs/features/ocean-gerstner/ocean-gerstner-plan.html).
 #
 #   Ocean.json   1단계: 200 m × 200 m, 256 × 256 정점 평면 + Ocean 컴포넌트, 원점에 배 자리 상자 (그림자 받기 확인용),
 #                갑판 높이 8 m 카메라. 하늘·IBL 은 DamagedHelmet.json 의 것을 그대로 씀 (기존 씬은 고치지 않음).

@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>모션 블러 학습 문서</h1>
   <p>속도 버퍼를 따라 픽셀마다 번지게 하는 후처리 — 재구성 필터의 가중치, 기준 fps 보정, 높은 fps 에서 마우스 회전이 번쩍이던 문제와 <code>LookSmoother</code></p>
-  <p>2026-11-25 · 모션 블러 이야기는 지금까지 <a href="../plan/velocity-motionblur-taa-plan.html#s2">속도 버퍼·모션 블러·TAA 계획 2단계</a>와 그 문서 맨 위 "구현하면서 바뀐 점", <a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28</a>, 커밋 be1ef76(마우스 회전 번쩍임 수정) 메시지에 흩어져 있었습니다. 속도 버퍼 자체는 <a href="../study/velocity-buffer-study.html">속도 버퍼 학습</a>, TAA 는 <a href="../study/taa-study.html">TAA 학습</a>, 후처리 체인 전체는 <a href="../study/post-process-study.html">후처리 학습</a>에 있고 여기서는 되풀이하지 않습니다.</p>
+  <p>2026-11-25 · 모션 블러 이야기는 지금까지 <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s2">속도 버퍼·모션 블러·TAA 계획 2단계</a>와 그 문서 맨 위 "구현하면서 바뀐 점", <a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28</a>, 커밋 be1ef76(마우스 회전 번쩍임 수정) 메시지에 흩어져 있었습니다. 속도 버퍼 자체는 <a href="../study/velocity-buffer-study.html">속도 버퍼 학습</a>, TAA 는 <a href="../study/taa-study.html">TAA 학습</a>, 후처리 체인 전체는 <a href="../study/post-process-study.html">후처리 학습</a>에 있고 여기서는 되풀이하지 않습니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.<br>2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)와 주석 정리(1fc0e12)에 맞춰 속도를 쓰지 않는 것에 빗줄기·튐을 넣고(9장 표), 수정된 셰이더·LookSmoother 주석에 대한 9장 상자를 고쳤습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b><ul><li>1장: 카메라 셔터와 게임이 블러를 흉내 내는 이유</li><li>2장: 재구성 필터의 원리(샘플 배치와 깊이 가중치)</li><li>3장: 우리 엔진에서 패스가 도는 자리</li><li>4장: 길이 계산(셔터·기준 fps·상한)</li><li>5장: 마우스 회전 번쩍임과 <code>LookSmoother</code></li><li>6장: 설정과 실행 인자</li><li>7장: 코드 지도</li><li>8장: 실험</li><li>9장: 함정</li><li>10장: 공부할 개념과 참고 문서</li></ul></div>
   <div class="box warn"><b>숫자에 대해.</b> 가중치 예와 마우스 시뮬레이션은 셰이더 식과 <code>LookSmoother</code> 식을 그대로 옮긴 파이썬으로 계산했습니다 <span class="tag chk">계산값</span>. 2026-11-23 구현 때 기록된 측정은 <span class="tag ok">확인함</span>으로 출처와 함께 적었습니다. 커밋 be1ef76 과 <code>Core/LookSmoother.h</code> 주석에 있는 각속도 배율은 화면 측정이 아니라 당시 시뮬레이션 결과입니다.</div>
@@ -71,7 +71,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li>움직이는 전경 픽셀이 뒤의 정지한 배경까지 같은 가중치로 섞어 배경이 앞으로 새어 들어옵니다.</li>
 <li>정지한 배경 픽셀은 속도가 0 이라 옆을 지나가는 빠른 물체의 꼬리를 받지 못합니다.</li>
 </ul>
-<p>McGuire 2012("A Reconstruction Filter for Plausible Motion Blur")는 샘플마다 깊이와 그 샘플 자신의 속도를 보고 "이 샘플의 색이 가운데 픽셀까지 번져 오는가"를 따지는 가중치로 첫째 문제를 풉니다(<a href="../plan/velocity-motionblur-taa-plan.html#c-mblur">계획 2.3</a>). 둘째 문제는 원 논문에서 타일 최대 속도 패스(TileMax·NeighborMax)가 맡는데, 우리 엔진에는 이 패스가 없습니다(2-4).</p>
+<p>McGuire 2012("A Reconstruction Filter for Plausible Motion Blur")는 샘플마다 깊이와 그 샘플 자신의 속도를 보고 "이 샘플의 색이 가운데 픽셀까지 번져 오는가"를 따지는 가중치로 첫째 문제를 풉니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#c-mblur">계획 2.3</a>). 둘째 문제는 원 논문에서 타일 최대 속도 패스(TileMax·NeighborMax)가 맡는데, 우리 엔진에는 이 패스가 없습니다(2-4).</p>
 <h3>2-2. 샘플 배치와 IGN 지터</h3>
 <p><code>PS_MotionBlur</code> 는 샘플 <code>count</code>(4~32, 기본 12)개를 <code>t = (i + 0.5 + jitter) / count − 0.5</code> 자리에 둡니다. <code>t</code> 는 −0.5 ~ 0.5 라 샘플은 픽셀 양쪽으로 길이의 절반씩 퍼지고, 자리는 <code>floor(position.xy + t · vc)</code> 를 화면 안으로 자른 픽셀입니다. 샘플은 점 읽기(<code>Load</code>)라 필터링이 없습니다.</p>
 <p>샘플 간격이 1 픽셀보다 넓으면 번진 자리에 같은 간격의 띠가 보입니다. <code>jitter</code> 는 <code>InterleavedGradientNoise(position.xy) − 0.5</code> 로, 픽셀마다 샘플 열 전체를 한 칸 안에서 조금씩 밀어 띠를 잡음으로 바꿉니다.</p>
@@ -168,7 +168,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <h3>2-4. 실루엣 밖으로는 번지지 않는다</h3>
 <p><code>PS_MotionBlur</code> 는 <code>|vc| &lt; 0.5</code> 픽셀이면 가운데 색을 그대로 냅니다. 정지 화면에서 켠 것과 끈 것이 비트 단위로 같게 하려는 분기입니다(셰이더 주석). 또 샘플은 가운데 픽셀의 속도 선 위에만 놓입니다. 그래서 카메라가 멈춰 있을 때 빠르게 지나가는 물체 옆의 정지한 배경 픽셀은 그 물체를 샘플할 기회가 없고(그림 1 B), 번짐은 물체의 실루엣 안에서만 생깁니다.</p>
 <p>첫째 항(<code>SoftFront(zs, zc) · Cone(d, |vs|)</code>)이 "앞의 샘플이 배경 위로 번져 오는" 경우를 다루지만, 그 샘플이 가운데 픽셀의 속도 선 위에 있을 때만 쓰입니다. 카메라가 움직여 배경 픽셀도 속도를 가질 때가 그런 경우입니다.</p>
-<p>원 논문은 화면을 타일로 나눠 타일마다 최대 속도(TileMax)를 구하고, 이웃 3×3 의 최대(NeighborMax)를 픽셀의 샘플 방향으로 씁니다(계획은 20×20 타일로 적었습니다). 그러면 정지한 배경 픽셀도 옆 타일의 빠른 물체 방향으로 샘플합니다. 계획은 이 패스를 "실루엣 안에서만 번지는 것이 눈에 거슬릴 때만" 하는 선택 단계로 남겼고(<a href="../plan/velocity-motionblur-taa-plan.html#s2-todo">계획 2단계-3</a>), 지금도 이 패스는 구현하지 않았습니다(<a href="../overview/rendering-analysis.html#c22-4">rendering-analysis 22.4</a>).</p>
+<p>원 논문은 화면을 타일로 나눠 타일마다 최대 속도(TileMax)를 구하고, 이웃 3×3 의 최대(NeighborMax)를 픽셀의 샘플 방향으로 씁니다(계획은 20×20 타일로 적었습니다). 그러면 정지한 배경 픽셀도 옆 타일의 빠른 물체 방향으로 샘플합니다. 계획은 이 패스를 "실루엣 안에서만 번지는 것이 눈에 거슬릴 때만" 하는 선택 단계로 남겼고(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s2-todo">계획 2단계-3</a>), 지금도 이 패스는 구현하지 않았습니다(<a href="../overview/rendering-analysis.html#c22-4">rendering-analysis 22.4</a>).</p>
 </section>
 
 <section id="flow">
@@ -180,10 +180,10 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   → 모션 블러: MotionBlur (hdr·깊이·속도 → scratch.temp), MotionBlurCopy (temp → hdr, PS_Post 모드 0)
   → 가우시안 블러 → 블룸 → 톤 패스</code></pre>
 <ul>
-<li><b>TAA 다음.</b> 계획은 "TAA 는 지터가 남은 이미지를 정리해야 하므로 맨 앞에 둡니다(UE 도 TAA → 모션 블러 순서)"라고 적었습니다(<a href="../plan/velocity-motionblur-taa-plan.html#d-chain">계획 3.5</a>). 코드 주석도 "지터가 남은 이미지를 정리한 뒤 번지게 함"입니다. 결과로 모션 블러가 만든 번짐과 IGN 잡음은 TAA 를 거치지 않습니다.</li>
+<li><b>TAA 다음.</b> 계획은 "TAA 는 지터가 남은 이미지를 정리해야 하므로 맨 앞에 둡니다(UE 도 TAA → 모션 블러 순서)"라고 적었습니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-chain">계획 3.5</a>). 코드 주석도 "지터가 남은 이미지를 정리한 뒤 번지게 함"입니다. 결과로 모션 블러가 만든 번짐과 IGN 잡음은 TAA 를 거치지 않습니다.</li>
 <li><b>블룸 앞.</b> 계획은 "모션 블러는 블룸 앞에 둬야 밝은 줄무늬가 번진 뒤에 퍼집니다"라고 적었습니다.</li>
 <li><b>제자리 규칙.</b> 결과는 늘 <code>hdr</code> 에 남습니다. 모션 블러는 <code>temporalSet</code>(t13 hdr, t23 깊이, t7 속도)을 읽어 <code>scratch.temp</code> 에 쓰고, 복사 패스로 되돌립니다. <code>EnsurePostScratch</code> 가 모션 블러만 켜져도 <code>temp</code> 를 만들고, 못 만들면 효과만 건너뜁니다.</li>
-<li><b>깊이 상태.</b> 후처리가 깊이를 SRV 로 읽도록 <code>ApplyHdrEffects</code> 가 깊이를 <code>DepthRead</code> 로 바꿔 둡니다. 다음 프레임 씬 패스가 <code>DepthWrite</code> 로 되돌립니다(<a href="../plan/velocity-motionblur-taa-plan.html#unknown">계획 7.3</a>).</li>
+<li><b>깊이 상태.</b> 후처리가 깊이를 SRV 로 읽도록 <code>ApplyHdrEffects</code> 가 깊이를 <code>DepthRead</code> 로 바꿔 둡니다. 다음 프레임 씬 패스가 <code>DepthWrite</code> 로 되돌립니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#unknown">계획 7.3</a>).</li>
 <li><b>건너뛰는 조건.</b> <code>motionBlurEnabled</code>, <code>motionBlurIntensity &gt; 0</code>, <code>debugView == 0</code>, 뷰에 <code>temporalSet</code> 이 있음, 이 네 조건을 모두 만족할 때만 돕니다. 디버그 뷰(알베도·노멀·속도 …)는 색이 번지면 읽을 수 없어서 건너뜁니다. 같은 이유로 TAA 도 <code>Renderer::TaaActive</code> 에서 디버그 뷰를 막습니다.</li>
 <li><b>뷰마다.</b> <code>ApplyHdrEffects</code> 는 메인 뷰와 미리보기 뷰에 각각 불리고, 길이 상한은 각 뷰의 높이로 계산합니다. dt 는 두 뷰가 같은 <code>m_frameDeltaTime</code> 을 씁니다.</li>
 <li><b>썸네일.</b> 후처리 단계 썸네일 7칸 중 넷째가 <code>PostStage_Motion</code>("Motion")입니다(2026-12-08 피사계 심도 "DOF" 칸이 TAA 다음에 들어옴).</li>
@@ -195,7 +195,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <h3>4-1. 셔터 배율</h3>
 <p>속도 버퍼는 "지난 프레임 → 이번 프레임" 이동량입니다. <code>BlurVector</code> 는 이 픽셀의 이동량(픽셀)에 <code>postBlur.x</code> 를 곱하고, 길이가 <code>postBlur.y</code> 를 넘으면 그 길이로 자릅니다. 이 벡터가 무한대나 NaN 이면 0 을 돌려줍니다. <code>postBlur.x</code> 는 <code>ApplyHdrEffects</code> 가 <code>min(motionBlurIntensity, 1) × fpsScale</code> 로 채웁니다. <code>motionBlurIntensity</code> 0.5 는 한 프레임 이동량의 절반만 번진다는 뜻이고, 1-1 의 180° 셔터에 해당합니다.</p>
 <h3>4-2. 기준 fps 보정</h3>
-<p>셔터 배율만 쓰면 번짐 길이가 실제 프레임 시간에 비례합니다. 처음 계획은 실제 카메라처럼 그대로 두기로 했습니다(<a href="../plan/velocity-motionblur-taa-plan.html#s2-settings">계획 2단계-1</a>). 구현해 보니 VSync 를 끈 에디터(1600 fps 안팎)에서는 블러가 1 픽셀도 안 되었고, <code>motionBlurTargetFps</code>(기본 60)를 추가했습니다(계획 맨 위 "구현하면서 바뀐 점").</p>
+<p>셔터 배율만 쓰면 번짐 길이가 실제 프레임 시간에 비례합니다. 처음 계획은 실제 카메라처럼 그대로 두기로 했습니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s2-settings">계획 2단계-1</a>). 구현해 보니 VSync 를 끈 에디터(1600 fps 안팎)에서는 블러가 1 픽셀도 안 되었고, <code>motionBlurTargetFps</code>(기본 60)를 추가했습니다(계획 맨 위 "구현하면서 바뀐 점").</p>
 <pre><code>frameDt  = frameDeltaOverride &gt; 0 ? frameDeltaOverride : m_frameDeltaTime
 fpsScale = (targetFps &gt; 0 &amp;&amp; frameDt &gt; 1e-5) ? 1 / (targetFps · frameDt) : 1
 길이     = min(|속도(px/프레임)| × intensity × fpsScale, 상한)</code></pre>
@@ -367,7 +367,7 @@ Consume(dt):        k = 1 − exp(−dt / τ)           // τ ≤ 0 이거나 dt
 <h3>E4. 오브젝트만 번지고 실루엣 밖은 선명하다 <span class="tag chk">예상</span></h3>
 <p><code>MotionBlur.json</code> 에서 카메라를 멈추고 <code>--spin=node_damagedHelmet_-6514,3</code> 으로 헬멧을 돌립니다. 헬멧 안쪽만 원호 방향으로 번지고, 헬멧 옆 배경과 바닥의 경계는 선명합니다. 헬멧의 꼬리가 배경 위로 나가지 않는 것이 2-4 의 한계입니다. 같은 씬에 <code>--cam-orbit</code> 를 더하면 배경 픽셀도 속도를 가져 헬멧 가장자리가 배경 쪽으로도 번집니다.</p>
 <h3>E5. 카메라를 따라가는 물체는 선명하다 <span class="tag chk">예상</span></h3>
-<p><code>--cam-move=0.1,0,0 --move=node_damagedHelmet_-6514,0.1,0,0</code> 으로 카메라와 헬멧을 같은 벡터로 옮기면 헬멧은 화면에서 움직이지 않아 선명하고 배경만 번집니다(<a href="../plan/velocity-motionblur-taa-plan.html#s2-verify">계획 2단계-4</a>의 "따라가는 카메라"). 3인칭 대시 상황입니다.</p>
+<p><code>--cam-move=0.1,0,0 --move=node_damagedHelmet_-6514,0.1,0,0</code> 으로 카메라와 헬멧을 같은 벡터로 옮기면 헬멧은 화면에서 움직이지 않아 선명하고 배경만 번집니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s2-verify">계획 2단계-4</a>의 "따라가는 카메라"). 3인칭 대시 상황입니다.</p>
 <h3>E6. 길이 상한 <span class="tag chk">예상</span></h3>
 <p><code>--cam-orbit=30</code> 처럼 프레임당 회전을 크게 주면 번짐 길이가 720p 기준 32 픽셀 × (높이/720)에서 멈춥니다. Max length 슬라이더를 64 로 올리면 상한이 두 배가 되고, 샘플 간격이 벌어져 IGN 잡음이 더 보입니다.</p>
 <h3>E7. LookSmoother 를 끄고 마우스 회전 <span class="tag chk">예상</span></h3>
@@ -383,15 +383,15 @@ Consume(dt):        k = 1 − exp(−dt / τ)           // τ ≤ 0 이거나 dt
 <tr><td>VSync 를 끄면 블러가 거의 안 보임</td><td>속도는 한 프레임 이동량이라 fps 가 높을수록 짧음</td><td><code>motionBlurTargetFps</code> 로 기준 fps 이동량으로 환산(4-2)</td></tr>
 <tr><td>마우스 회전 때 선명·번짐이 번갈아 번쩍임</td><td>마우스 델타가 보고 주기마다 몰려 와 프레임별 회전이 튀고, 보정이 그것을 키움</td><td><code>LookSmoother</code> 두 단계, τ 8 ms(5장). 다른 입력 경로(게임 스크립트의 직접 회전)는 각자 붙여야 함</td></tr>
 <tr><td>물리 물체가 고프레임에서 어떤 프레임만 길게 번짐</td><td>Rigidbody 는 고정 스텝에서만 움직이고 렌더 보간이 없음</td><td>남은 과제(<a href="../overview/rendering-analysis.html#c22-4">22.4</a>)</td></tr>
-<tr><td>빠른 물체 뒤로 꼬리가 생기지 않음</td><td>정지한 배경 픽셀은 조기 반환, 샘플은 가운데 속도 선 위에만</td><td>TileMax·NeighborMax 없음(2-4, <a href="../plan/velocity-motionblur-taa-plan.html#s2-risk">계획 2단계-5</a>)</td></tr>
+<tr><td>빠른 물체 뒤로 꼬리가 생기지 않음</td><td>정지한 배경 픽셀은 조기 반환, 샘플은 가운데 속도 선 위에만</td><td>TileMax·NeighborMax 없음(2-4, <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s2-risk">계획 2단계-5</a>)</td></tr>
 <tr><td>번진 전경 뒤로 보이는 배경이 정확하지 않음</td><td>한 장의 화면에는 가려진 뒤쪽 색이 없음. 둘째 항은 샘플 자리의 색(배경이 보이는 곳)만 끌어옴</td><td>재구성 필터 공통 한계. 전경이 화면 가장자리나 다른 전경에 붙으면 더 틀림</td></tr>
-<tr><td>반투명 물체·파티클·빗줄기·튐·디버그 선이 뒤 표면 속도로 번짐</td><td>속도를 쓰지 않음</td><td>반투명 PSO 의 <code>rt[1].writeMask = 0</code>(<code>GetPipelineFor</code>), 파티클·빗줄기·튐·본 디버그 선은 RT 1장짜리 Effects 패스(<code>DrawParticles</code> → <code>DrawRain</code> → <code>DrawDebugLines</code>, <a href="../plan/velocity-motionblur-taa-plan.html#unknown">계획 7.8</a>, 22.4)</td></tr>
+<tr><td>반투명 물체·파티클·빗줄기·튐·디버그 선이 뒤 표면 속도로 번짐</td><td>속도를 쓰지 않음</td><td>반투명 PSO 의 <code>rt[1].writeMask = 0</code>(<code>GetPipelineFor</code>), 파티클·빗줄기·튐·본 디버그 선은 RT 1장짜리 Effects 패스(<code>DrawParticles</code> → <code>DrawRain</code> → <code>DrawDebugLines</code>, <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#unknown">계획 7.8</a>, 22.4)</td></tr>
 <tr><td>화면 가장자리에서 번짐이 끊기거나 가장자리 색이 늘어남</td><td>화면 밖 샘플을 가장자리 픽셀로 자름</td><td><code>PS_MotionBlur</code> 의 <code>clamp(…, maxPixel)</code>, <code>LoadVelocityPixels</code>·<code>LoadDeviceDepth</code> 도 같은 자르기</td></tr>
 <tr><td>번진 자리에 고정된 잡음 무늬</td><td>IGN 은 픽셀 좌표만 써서 프레임마다 같고, TAA 가 모션 블러 앞이라 평균되지 않음</td><td>샘플 수를 늘리거나 상한을 줄임(4-3 표)</td></tr>
 <tr><td>순간이동·씬 교체 직후 한 프레임 화면이 크게 번짐</td><td>지난 위치가 다른 상태의 것</td><td><code>ResetTemporalHistory</code> 가 씬 교체·되돌리기·카메라 컷에서 지난 값을 버림. 게임 코드의 순간이동은 감지하지 않아 직접 불러야 함(22.4). <code>ResetTemporalHistory</code> 가 버리지 못한 경우도 상한이 길이를 자름</td></tr>
-<tr><td>에디터에서 기즈모로 끌거나 카메라를 움직이면 번짐</td><td>실제 움직임이라 맞는 동작</td><td>편집 모드 끔 옵션은 없음(<a href="../plan/velocity-motionblur-taa-plan.html#s2-risk">계획 2단계-5</a>)</td></tr>
+<tr><td>에디터에서 기즈모로 끌거나 카메라를 움직이면 번짐</td><td>실제 움직임이라 맞는 동작</td><td>편집 모드 끔 옵션은 없음(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s2-risk">계획 2단계-5</a>)</td></tr>
 </table>
-<div class="box warn"><b>낡은 서술 주의.</b><ul><li><a href="../plan/velocity-motionblur-taa-plan.html#s2-settings">계획 2단계-1</a>은 "프레임 시간 정규화(목표 FPS 기준으로 길이를 맞추기)는 넣지 않습니다"라고 적혀 있지만 지금 코드에는 <code>motionBlurTargetFps</code> 가 있습니다.</li><li><a href="../plan/velocity-motionblur-taa-plan.html#s2-verify">2단계-4</a> 검증 표는 <code>MotionBlur.json</code> 을 Sponza 복사본이라고 적었지만 실제로는 DamagedHelmet 복사본입니다. 두 곳 모두 같은 문서 맨 위 "구현하면서 바뀐 점"에는 바로잡혀 있습니다.</li><li>셰이더 머리 주석과 <code>Core/LookSmoother.h</code> 머리 주석에 있던 낡은 서술("움직이는 전경은 배경 위로 번지지만", "fps 와 무관하게 같은 반응")은 2026-11-26 주석 정리(1fc0e12)에서 고쳐졌습니다. 지금 셰이더 주석은 "움직이는 물체는 자기 실루엣 안에서만 번지고, 정지한 배경 위로 번져 나가지는 않음"(2-4)이고, LookSmoother 주석은 낮은 fps 에서 조금 빨리 따라온다는 것과 5-2 와 같은 몫(60 fps 0.77, 480 fps 0.65, 4800 fps 0.62)을 적습니다.</li></ul></div>
+<div class="box warn"><b>낡은 서술 주의.</b><ul><li><a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s2-settings">계획 2단계-1</a>은 "프레임 시간 정규화(목표 FPS 기준으로 길이를 맞추기)는 넣지 않습니다"라고 적혀 있지만 지금 코드에는 <code>motionBlurTargetFps</code> 가 있습니다.</li><li><a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s2-verify">2단계-4</a> 검증 표는 <code>MotionBlur.json</code> 을 Sponza 복사본이라고 적었지만 실제로는 DamagedHelmet 복사본입니다. 두 곳 모두 같은 문서 맨 위 "구현하면서 바뀐 점"에는 바로잡혀 있습니다.</li><li>셰이더 머리 주석과 <code>Core/LookSmoother.h</code> 머리 주석에 있던 낡은 서술("움직이는 전경은 배경 위로 번지지만", "fps 와 무관하게 같은 반응")은 2026-11-26 주석 정리(1fc0e12)에서 고쳐졌습니다. 지금 셰이더 주석은 "움직이는 물체는 자기 실루엣 안에서만 번지고, 정지한 배경 위로 번져 나가지는 않음"(2-4)이고, LookSmoother 주석은 낮은 fps 에서 조금 빨리 따라온다는 것과 5-2 와 같은 몫(60 fps 0.77, 480 fps 0.65, 4800 fps 0.62)을 적습니다.</li></ul></div>
 </section>
 
 <section id="study">
@@ -411,7 +411,7 @@ Consume(dt):        k = 1 − exp(−dt / τ)           // τ ≤ 0 이거나 dt
 <li>Morgan McGuire, Padraic Hennessy, Michael Bukowski, Brian Osman, "A Reconstruction Filter for Plausible Motion Blur", I3D 2012 — 이 엔진의 가중치 식과 TileMax·NeighborMax. 2장</li>
 <li>Jorge Jimenez, "Next Generation Post Processing in Call of Duty: Advanced Warfare", SIGGRAPH 2014 Advances in Real-Time Rendering — Interleaved Gradient Noise 와 모션 블러 샘플링. 2-2</li>
 <li>GPU Gems 3, 27장 "Motion Blur as a Post-Processing Effect" — 깊이로 카메라 움직임만 번지게 하는 방식. 1-2 표의 둘째 줄</li>
-<li>우리 문서: <a href="../plan/velocity-motionblur-taa-plan.html">속도 버퍼·모션 블러·TAA 계획</a>(2단계, 3.5 패스 순서, 7장 확인 결과), <a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28</a>(적용 기록·검증), <a href="../overview/rendering-analysis.html#c22-4">22.4</a>(한계), <a href="../overview/glossary.html#graphics">용어집 3장</a>(속도 버퍼, 모션 블러·셔터)</li>
+<li>우리 문서: <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html">속도 버퍼·모션 블러·TAA 계획</a>(2단계, 3.5 패스 순서, 7장 확인 결과), <a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28</a>(적용 기록·검증), <a href="../overview/rendering-analysis.html#c22-4">22.4</a>(한계), <a href="../overview/glossary.html#graphics">용어집 3장</a>(속도 버퍼, 모션 블러·셔터)</li>
 <li>함께 읽기: <a href="../study/velocity-buffer-study.html">속도 버퍼 학습</a>, <a href="../study/taa-study.html">TAA 학습</a>, <a href="../study/post-process-study.html">후처리 학습</a>, <a href="../study/hdr-tonemapping-study.html">HDR·톤매핑 학습</a></li>
 </ul>
 </section>

@@ -57,7 +57,7 @@ public:
 	DirectX::XMVECTOR GetUp() const;
 
 	// 바뀜 번호 (Core/RenderRevision.h). 위의 값을 바꾸는 함수가 부를 때마다 전역에서 새 번호를 받음. 렌더러의 그리기 목록 캐시가
-	// 지난 프레임에 본 번호와 비교해 이 오브젝트의 자세만 다시 계산함 (docs/plan/draw-list-cache-plan.html). 같은 값을 다시 넣어도 바뀜.
+	// 지난 프레임에 본 번호와 비교해 이 오브젝트의 자세만 다시 계산함 (docs/features/draw-list-cache/draw-list-cache-plan.html). 같은 값을 다시 넣어도 바뀜.
 	uint64_t GetStamp() const { return stamp; }
 
 private:

@@ -229,9 +229,9 @@ td .fix b{color:var(--ok);font-weight:600}
     <tr><td><code>App/EditorApp</code> · <code>Editor</code> · <code>EditorHistory</code><br><code>ContentBrowser</code> · <code>ProjectLauncher</code> · <code>ProjectGenerator</code><br><code>ScriptCreator</code> · <code>GameBuilder</code> · <code>DebugUI</code></td><td><code>SherlockEngine/Editor/</code> (에디터 코드). <code>App/</code> 에는 <code>AppBase</code> · <code>GameApp</code> · <code>EntryPoints</code> 만 남음</td></tr>
     <tr><td><code>Game/Components/</code> (<code>Rigidbody</code> · <code>FollowTarget</code>)</td><td><code>SherlockEngine/Scene/</code> 로 통합. <code>#include "Scene/Rigidbody.h"</code></td></tr>
     <tr><td><code>SherlockEngine/Assets/Models/</code> (DamagedHelmet · Sponza)</td><td><code>Projects/SherlockTestScenes/Assets/Models/</code>. 두 모델은 그 프로젝트를 연 상태에서만 로드됨. 엔진 <code>Assets/</code> 에는 <code>Config</code> · <code>Cubemap</code> · <code>Textures</code> 만 남음</td></tr>
-    <tr><td>그림자 맵 4096² 아틀라스</td><td>지역광 아틀라스 2048² + 방향광 CSM 아틀라스 2048² (<a href="../plan/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>, <a href="rendering-analysis.html">렌더링 해부</a> 11.8절)</td></tr>
+    <tr><td>그림자 맵 4096² 아틀라스</td><td>지역광 아틀라스 2048² + 방향광 CSM 아틀라스 2048² (<a href="../features/multi-light-shadow/multi-light-shadow-plan.html">다중 광원 그림자 계획</a>, <a href="rendering-analysis.html">렌더링 해부</a> 11.8절)</td></tr>
     <tr><td>상수버퍼 크기, passes / barriers 같은 수치</td><td>그 단계 시점 값. 현재 값은 <a href="#kl-fixed">부록 1절</a> 의 재측정 표를 봄</td></tr>
-    <tr><td>문서 위치 <code>docs/Study/</code> · <code>docs/phase-N.html</code></td><td><code>docs/overview/</code> · <code>docs/study/</code> · <code>docs/plan/</code> (<a href="../index.html">문서 목차</a>)</td></tr>
+    <tr><td>문서 위치 <code>docs/Study/</code> · <code>docs/phase-N.html</code></td><td><code>docs/overview/</code> · <code>docs/study/</code> · <code>docs/features/</code> (<a href="../index.html">문서 목차</a>)</td></tr>
     </tbody>
   </table></div>
 </div>
@@ -5332,7 +5332,7 @@ SherlockEditor.exe --backend=d3d12 --scene=demo --exit-after=30 --add=1 --set-pa
 <section class="phase-doc" id="kl" data-src="known-limits-notes.html">
 <h1 id="kl-top">부록 · 알려진 한계 정리 (22.4 후속)</h1>
 <nav class="phase-toc" aria-label="이 부록의 목차"><ol><li><a href="#kl-fixed">1. 고친 것</a></li><li><a href="#kl-todo">2. 지금 못 고친 것</a></li><li><a href="#kl-leave">3. 그대로 두는 것</a></li></ol></nav>
-<p>2026-10-15 · rendering-analysis.html 22.4 "코드에 남아 있는 알려진 경고와 한계"에서 <b>지금 코드로 고칠 수 있는 것</b>을 고치고, 나머지는 <b>무엇이 더 필요한지</b>를 정리했습니다. 기존 분석 문서는 고치지 않았습니다.</p><div class="callout amber"><div class="t">상태</div><p>상태: 코드에 반영됨. 기준일은 아래 갱신 기록 중 가장 늦은 2026-10-24 입니다.</p><p>2026-10-23 갱신: "톤매핑이 셰이더 끝에 있음"을 해결했으므로 2장에서 1장으로 옮김(<a href="../plan/hdr-tonemapping-record.html">구현 기록</a>).<br>2026-10-24 갱신: 후처리(PP, <a href="../plan/post-process-record.html">구현 기록</a>) 추가 뒤의 코드와 대조해 각 항목이 아직 유효한지 다시 확인하고, 통계 수치와 "확인하지 못한 것"을 Debug·Release 빌드와 D3D11·D3D12 실행으로 다시 쟀습니다.</p></div>
+<p>2026-10-15 · rendering-analysis.html 22.4 "코드에 남아 있는 알려진 경고와 한계"에서 <b>지금 코드로 고칠 수 있는 것</b>을 고치고, 나머지는 <b>무엇이 더 필요한지</b>를 정리했습니다. 기존 분석 문서는 고치지 않았습니다.</p><div class="callout amber"><div class="t">상태</div><p>상태: 코드에 반영됨. 기준일은 아래 갱신 기록 중 가장 늦은 2026-10-24 입니다.</p><p>2026-10-23 갱신: "톤매핑이 셰이더 끝에 있음"을 해결했으므로 2장에서 1장으로 옮김(<a href="../features/hdr-tonemapping/hdr-tonemapping-record.html">구현 기록</a>).<br>2026-10-24 갱신: 후처리(PP, <a href="../features/post-process/post-process-record.html">구현 기록</a>) 추가 뒤의 코드와 대조해 각 항목이 아직 유효한지 다시 확인하고, 통계 수치와 "확인하지 못한 것"을 Debug·Release 빌드와 D3D11·D3D12 실행으로 다시 쟀습니다.</p></div>
 <section id="kl-fixed">
 <h2 id="kl-fixed-h">1. 고친 것</h2>
 <h3>통계의 배리어 수 <span class="pill info">Renderer.cpp</span></h3>

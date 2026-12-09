@@ -21,6 +21,9 @@ li:first-child{border-top:none}
 a{color:var(--accent);text-decoration:none;font-weight:600}
 a:hover{text-decoration:underline}
 li span{display:block;color:var(--ink-2);font-size:14px}
+.feat{font-size:13px;font-weight:600;color:var(--muted)}
+.feat small{font-weight:400;margin-left:6px}
+.feat ~ a{display:block;margin-top:6px}
 .rule{margin-top:44px;padding:14px 18px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:14px;color:var(--ink-2)}
 .rule code{font-size:13px}
 </style>
@@ -39,45 +42,103 @@ li span{display:block;color:var(--ink-2);font-size:14px}
   <li><a href="overview/phase-record.html">개요 · 단계별 구현 기록</a><span>0단계부터 11-F단계까지의 설계 이유·함정·검증, 부록으로 알려진 한계.</span></li>
 </ul>
 
-<h2>계획<small>plan/</small></h2>
-<p class="cat">앞으로 할 일의 계획과, 그 계획을 실제로 구현한 기록. 진행 정도를 보여 주므로 합치지 않고 따로 둡니다.</p>
+<h2>기능별 계획 · 기록<small>features/</small></h2>
+<p class="cat">기능마다 폴더 하나에 계획(<code>-plan</code>)과 구현 기록(<code>-record</code>)을 함께 둡니다. 메모가 파일 이름으로 저장되므로 폴더 안에서도 파일 이름에 기능 이름을 그대로 붙여 둡니다.</p>
 <ul>
-  <li><a href="plan/hdr-tonemapping-plan.html">계획 · HDR 타깃 · 톤매핑 계획</a></li>
-  <li><a href="plan/hdr-tonemapping-record.html">계획 · HDR 타깃 · 톤매핑 구현 기록</a></li>
-  <li><a href="plan/multi-light-shadow-plan.html">계획 · 다중 광원 그림자 계획</a></li>
-  <li><a href="plan/rhi-roadmap-plan.html">계획 · RHI 확장 계획</a></li>
-  <li><a href="plan/compute-uav-record.html">계획 · 컴퓨트 RHI 구현 기록</a><span>D3D12 컴퓨트, 버퍼 UAV, 블러 가중치 버퍼, PS↔CS 차이 조사.</span></li>
-  <li><a href="plan/vfx-gpu-particles-record.html">계획 · GPU 파티클(VFX) 구현 기록</a><span>컴퓨트 파티클 3단계: 고정 개수 → 간접 그리기 → 정렬·깊이.</span></li>
-  <li><a href="plan/post-process-record.html">계획 · 후처리(PostProcess) 구현 기록</a><span>별도 계획 문서가 없어 구현 기록이 이 자리를 맡습니다.</span></li>
-  <li><a href="plan/undo-prefab-record.html">계획 · Undo · 프리팹 구현 기록</a></li>
-  <li><a href="plan/structure-review-plan.html">계획 · 구조 점검과 수정 제안</a><span>확장을 막는 구조와 비효율 13가지, 권장 순서.</span></li>
-  <li><a href="plan/structure-review-record.html">계획 · 구조 검토 수정 기록</a><span>13가지 항목의 수정 이유, 수정 전후 코드, 검증 결과.</span></li>
-  <li><a href="plan/skinning-bone-debug-record.html">계획 · 스키닝 · 본 디버그 구현 기록</a><span>스켈레톤 애니메이션, 본 표시, MasterChief 임포트와 BC7 변환.</span></li>
-  <li><a href="plan/texture-pipeline-record.html">계획 · 텍스처 파이프라인 구현 기록</a><span>BC 직접 업로드, 임포트 변환 캐시, 텍스처별 압축·밉·해상도 설정.</span></li>
-  <li><a href="plan/animation-clip-root-motion-plan.html">계획 · 클립 전환(SetClip)과 루트 모션</a><span>클립 전환, 크로스페이드, 루트 모션의 구현 순서와 정할 것.</span></li>
-  <li><a href="plan/rendering-roadmap-plan.html">계획 · 렌더링 구현 순서 계획</a></li>
-  <li><a href="plan/deferred-clustered-ssao-plan.html">계획 · 디퍼드 · 클러스터드 · SSAO 계획</a><span>로드맵 2·3·5단계의 설계와 검증 계획.</span></li>
-  <li><a href="plan/deferred-clustered-ssao-record.html">계획 · 디퍼드 · 클러스터드 · SSAO 구현 기록</a><span>G-buffer, 조명 컬링·그림자 우선순위, CPU 클러스터 비닝, SSAO. 코드 읽는 순서와 테스트 씬.</span></li>
-  <li><a href="plan/defect-fix-record.html">계획 · 결함 수정 기록 (2026-11-20)</a><span>Release 삭제·복제 segfault(증분 LTCG), 테스트 솔루션 C1083, D3D12 GPU 기반 검증 멈춤(펼친 PCF)의 원인과 수정.</span></li>
-  <li><a href="plan/ocean-gerstner-plan.html">계획 · Gerstner 바다 구현 계획</a><span>멈춰 있는 배 주변의 잔잔한 배경 바다 — 정점 변위, 수평선까지, 픽셀 단위 노멀 3단계.</span></li>
-  <li><a href="plan/ocean-gerstner-record.html">계획 · Gerstner 바다 구현 기록</a><span>계획과 달라진 점(간격 곡선, 대역 제한), 프레임 흐름, 먼 바다 반짝임 원인 실험, 검증 숫자.</span></li>
-  <li><a href="plan/freeze-culling-camera-plan.html">계획 · 컬링 카메라 고정 계획</a><span>캐스케이드 고정을 오브젝트·조명 컬링으로 넓혀 자유 시점에서 컬링 결과를 보는 디버그 기능 — 카메라 분리, 컬링된 조명 끄기, UI·오버레이 3단계.</span></li>
-  <li><a href="plan/ui-canvas-plan.html">계획 · 게임 UI(캔버스) 구현 계획</a><span>유니티 uGUI 식 런타임 UI — Canvas·RectTransform·Image·Text(한글)·Button·위젯·레이아웃·스크롤·내비게이션·Rect 툴·World Space 8단계. 구현 결과·검증 숫자는 10장, 테스트 씬은 UiShowcase.</span></li>
-  <li><a href="plan/object-highlight-record.html">계획 · 오브젝트별 강조·디졸브 구현 기록</a><span>Highlight 컴포넌트 — 색 섞기·발광 번쩍임·가장자리 빛을 b1 PerObject 로. Dissolve 컴포넌트 — 진행도는 b1, 노이즈는 재질 셋 t20(비면 builtin:noise), 그림자 알파 테스트 변형(컷아웃 그림자도 구멍). 계층 상속, 검증 숫자.</span></li>
-  <li><a href="plan/rain-record.html">계획 · 비 구현 기록</a><span>차폐 맵(위에서 내려다본 직교 깊이, t24) 카메라·패스·읽기, 상태 없는 빗줄기, 젖음·웅덩이·물결·튐, b0 656 B·b8, 네 조합·회귀·GPU 시간 검증, 막힌 것.</span></li>
-  <li><a href="plan/rhi-features-plan.html">계획 · RHI 기능 추가 계획</a><span>쓰는 곳과 짝지은 RHI 호출 넷 — 디버그 마커(캡처 이벤트 트리), 스텐실 연산·참조값(선택 외곽선), 인스턴싱(인스턴스 단위 정점 스트림), 인덱스 간접 드로우(GPU 절두체 컬링).</span></li>
-  <li><a href="plan/rain-plan.html">계획 · 비 구현 계획</a><span>위에서 내려다본 차폐 맵 하나를 같이 쓰는 빗줄기(정점 셰이더가 위치를 계산하는 절차적 파티클)와 젖은 표면 — 차폐 맵·빗줄기, 젖음, 튐·물결(선택) 3단계와 부하 예상.</span></li>
-  <li><a href="plan/foliage-billboard-lod-plan.html">계획 · 먼 풀을 카드로 바꾸는 메시 LOD</a><span>먼 풀 덤불을 같은 재질의 교차 판(카드)으로 바꾸는 범용 "거리 밖 먼 메시" 기능. 풀 텍스처에 이미 있는 덤불 그림을 UV 로 씀, 씬 패스에서 뷰마다 거리로 고름, 2단계 디더 크로스페이드. 0단계 측정: 15 m 밖이 풀의 89%, 28 삼각형 상한 222 → 304 FPS 에서 CPU 가 병목</span></li>
-  <li><a href="plan/sword-trail-plan.html">계획 · 검 궤적 (두 점 띠 + 연기 줄무늬)</a><span>칼날 밑동·끝 두 점을 프레임마다 기록해 쓸고 지나간 면을 그리는 궤적 컴포넌트 TrailRenderer. CPU 가 Catmull-Rom 으로 빠른 스윙 사이를 메우고, 정점 버퍼 없는 Draw 로 효과 패스에서 그림. 2단계 셰이더 노이즈 줄무늬·침식. 본 소켓은 3단계</span></li>
-  <li><a href="plan/draw-list-cache-plan.html">계획 · 그리기 목록 캐시 (바뀐 오브젝트만 다시 계산)</a><span>BuildDrawList 가 매 프레임 모든 오브젝트를 다시 만드는 것을, Transform 바뀜 번호 + 구조 바뀜 감지로 움직인 칸만 고치게 바꾸는 계획. 0단계 상한: 풀 씬 1.6 ms → 재사용 0 / 순회만 0.24 ms, frame 4.2 → 2.9 ms. static 플래그는 나중(8장). 1단계 구현됨, 2단계 보류</span></li>
-  <li><a href="plan/lightning-plan.html">계획 · 낙뢰 (절차적 번개 띠 + 조명 번쩍임)</a><span>하늘의 한 점과 낙하 지점 사이를 CPU 가 중점 변위·가지로 꺾고, 카메라를 향하는 HDR 가산 띠로 TAA 뒤·블룸 앞에서 그림. 같은 밝기 곡선(선도·뇌격·재뇌격·잔광)으로 임시 점광원과 하늘·IBL 번쩍임을 함께 움직임. 그림자·구름 속 번쩍임은 3단계</span></li>
-  <li><a href="plan/lightning-record.html">기록 · 낙뢰 구현 기록</a><span>계획 1·2단계 구현과 검증·측정: TAA 뒤에 그린 띠는 TAA 를 끈 화면과 같고(TAA 앞이면 먼 번개 첫 뇌격 밝기 2.6 %), 캐시 대조 불일치 0, 비용 Release CPU 약 0.004 ms·띠 GPU 약 0.001 ms. 원자료 report/data/2026-12-07-lightning</span></li>
-  <li><a href="plan/character-materials-stage5-plan.html">계획 · 캐릭터 재질 5단계 선택 과제</a><span>선택 과제 일곱 개와 SSS 타깃 메모리의 설계와 권고. 할 것: SSS 타깃 지연 생성(피부 없는 씬 뷰마다 약 33 MB), 피부 투과(그림자 맵 깊이로 두께, d'Eon 여섯 가우시안, ShadowViewData depthRange), 모델에서 재질 다시 읽기(필드 비교 창). 측정 뒤: SSS 블러를 피부 화면 사각형 뷰포트로. 보류: POM, 머리카락 Marschner, 머리카락 디퍼드. 하지 않음: 포워드 프레임 SSS.</span></li>
-  <li><a href="plan/character-materials-stage5-record.html">기록 · 캐릭터 재질 5단계 선택 과제 구현 기록</a><span>계획 3.1~3.7 구현과 검증·측정: SSS 타깃 지연 생성, 피부 투과(두께 3 mm 판만 비침, 얼굴 윤곽 가는 선 남음), 모델에서 재질 다시 읽기, POM, Marschner(다중 산란 √C 로 밝고 회색), SSS 블러 사각형(Sss 0.017 → 0.006 ms), 머리카락 디퍼드(D3D12 GPU 프레임 1.095 → 0.958 ms). 셰이더 66·패스 42, b3 160 B·b6 2320 B. 기존 씬 회귀 잡음 수준, 캐시 불일치 0, D3D12 GBV 깨끗 (2026-12-08)</span></li>
-  <li><a href="plan/character-materials-record.html">기록 · 캐릭터 재질 구현 기록</a><span>계획 1~4단계 구현과 검증·측정: 확산 분리(블러 폭 0)는 SSS 끈 화면과 피부 위 최대 1, SSS 타깃 RGBA16F(R11G11B10 은 4 LSB), 캐시 대조 불일치 0, D3D12 GBV 깨끗, Celeste 얼굴 Release SSS 0.033 ms·라이팅 +0.026 ms, 머리카락 디더 잡음 0 ~ 2 × alphaCutoff(피부 위 분홍 점 제거). 기존 씬도 Debug 에서 그리기 패스가 느려짐(Sponza GPU 1.20 → 1.37 ms, 원인·Release 미확인). 테스트 맵 CharacterMaterials.json 하나, 원자료 report/data/2026-12-07-character-materials</span></li>
-  <li><a href="plan/character-materials-plan.html">계획 · 캐릭터 재질 (셰이딩 모델 · 머리카락 · 피부 SSS · 디테일 노멀 · 패럴랙스)</a><span>Celeste 캐릭터 재질 요청. 재질에 일반·피부·머리카락 셰이딩 모델, 피부는 G-buffer 새 장 GB4 에 ID·SSS 세기, 머리카락은 포워드에서 두 갈래 Kajiya-Kay + 투과 + 디더 알파·TAA, 피부는 라이팅 확산 분리 + 분리형 화면 공간 SSS, 디테일 노멀(RNM)·패럴랙스, glTF extras.sherlock 형식. 0~5단계.</span></li>
-  <li><a href="plan/dof-plan.html">계획 · 피사계 심도 (DOF)</a><span>카메라 화각·센서 높이·f-number·초점 거리로 얇은 렌즈 CoC 를 계산하고, TAA 뒤·모션 블러 앞에서 반해상도 컴퓨트로 근경·원경을 따로 모아(scatter-as-gather, 16 px 타일 최대 CoC 넓히기) 원래 해상도에서 합성. 초점은 수동·화면 지점(깊이 중앙값)·오브젝트(뷰 공간 z, 크기에 맞춘 f-number), 부드러운 이동. 기본 화각 45° 에서는 배경이 거의 흐려지지 않는다는 손 계산. 1~4단계.</span></li>
-  <li><a href="plan/dof-record.html">기록 · 피사계 심도 (DOF) 구현 기록</a><span>계획 1~3단계 구현과 검증·측정: 디버그 뷰 23 의 CoC 가 눈금 기둥 6개 모두 식과 ±0.1 px, 화면 지점·오브젝트·크기 맞추기 초점, 초점 이동 비 exp(−8/60), 끄면 기존 씬 잡음 수준, D3D12 GBV 깨끗. Release DofPass 1922×1085 약 0.47 ms·4576×1146 약 1.14 ms. 셰이더 71·컴퓨트 패스 20·레이아웃 29. 테스트 맵 DepthOfField.json, 원자료 report/data/2026-12-08-dof (2026-12-08)</span></li>
+  <li><div class="feat">로드맵<small>roadmap/</small></div>
+    <a href="features/roadmap/rendering-roadmap-plan.html">계획 · 렌더링 구현 순서 계획</a>
+    <a href="features/roadmap/rhi-roadmap-plan.html">계획 · RHI 확장 계획</a>
+  </li>
+  <li><div class="feat">클립 전환 · 루트 모션<small>animation-clip-root-motion/</small></div>
+    <a href="features/animation-clip-root-motion/animation-clip-root-motion-plan.html">계획 · 클립 전환(SetClip)과 루트 모션</a><span>클립 전환, 크로스페이드, 루트 모션의 구현 순서와 정할 것.</span>
+  </li>
+  <li><div class="feat">캐릭터 재질<small>character-materials/</small></div>
+    <a href="features/character-materials/character-materials-plan.html">계획 · 캐릭터 재질 (셰이딩 모델 · 머리카락 · 피부 SSS · 디테일 노멀 · 패럴랙스)</a><span>Celeste 캐릭터 재질 요청. 재질에 일반·피부·머리카락 셰이딩 모델, 피부는 G-buffer 새 장 GB4 에 ID·SSS 세기, 머리카락은 포워드에서 두 갈래 Kajiya-Kay + 투과 + 디더 알파·TAA, 피부는 라이팅 확산 분리 + 분리형 화면 공간 SSS, 디테일 노멀(RNM)·패럴랙스, glTF extras.sherlock 형식. 0~5단계.</span>
+    <a href="features/character-materials/character-materials-record.html">기록 · 캐릭터 재질 구현 기록</a><span>계획 1~4단계 구현과 검증·측정: 확산 분리(블러 폭 0)는 SSS 끈 화면과 피부 위 최대 1, SSS 타깃 RGBA16F(R11G11B10 은 4 LSB), 캐시 대조 불일치 0, D3D12 GBV 깨끗, Celeste 얼굴 Release SSS 0.033 ms·라이팅 +0.026 ms, 머리카락 디더 잡음 0 ~ 2 × alphaCutoff(피부 위 분홍 점 제거). 기존 씬도 Debug 에서 그리기 패스가 느려짐(Sponza GPU 1.20 → 1.37 ms, 원인·Release 미확인). 테스트 맵 CharacterMaterials.json 하나, 원자료 report/data/2026-12-07-character-materials</span>
+    <a href="features/character-materials/character-materials-stage5-plan.html">계획 · 캐릭터 재질 5단계 선택 과제</a><span>선택 과제 일곱 개와 SSS 타깃 메모리의 설계와 권고. 할 것: SSS 타깃 지연 생성(피부 없는 씬 뷰마다 약 33 MB), 피부 투과(그림자 맵 깊이로 두께, d'Eon 여섯 가우시안, ShadowViewData depthRange), 모델에서 재질 다시 읽기(필드 비교 창). 측정 뒤: SSS 블러를 피부 화면 사각형 뷰포트로. 보류: POM, 머리카락 Marschner, 머리카락 디퍼드. 하지 않음: 포워드 프레임 SSS.</span>
+    <a href="features/character-materials/character-materials-stage5-record.html">기록 · 캐릭터 재질 5단계 선택 과제 구현 기록</a><span>계획 3.1~3.7 구현과 검증·측정: SSS 타깃 지연 생성, 피부 투과(두께 3 mm 판만 비침, 얼굴 윤곽 가는 선 남음), 모델에서 재질 다시 읽기, POM, Marschner(다중 산란 √C 로 밝고 회색), SSS 블러 사각형(Sss 0.017 → 0.006 ms), 머리카락 디퍼드(D3D12 GPU 프레임 1.095 → 0.958 ms). 셰이더 66·패스 42, b3 160 B·b6 2320 B. 기존 씬 회귀 잡음 수준, 캐시 불일치 0, D3D12 GBV 깨끗 (2026-12-08)</span>
+  </li>
+  <li><div class="feat">컴퓨트 RHI<small>compute-uav/</small></div>
+    <a href="features/compute-uav/compute-uav-record.html">기록 · 컴퓨트 RHI 구현 기록</a><span>D3D12 컴퓨트, 버퍼 UAV, 블러 가중치 버퍼, PS↔CS 차이 조사.</span>
+  </li>
+  <li><div class="feat">디퍼드 · 클러스터드 · SSAO<small>deferred-clustered-ssao/</small></div>
+    <a href="features/deferred-clustered-ssao/deferred-clustered-ssao-plan.html">계획 · 디퍼드 · 클러스터드 · SSAO 계획</a><span>로드맵 2·3·5단계의 설계와 검증 계획.</span>
+    <a href="features/deferred-clustered-ssao/deferred-clustered-ssao-record.html">기록 · 디퍼드 · 클러스터드 · SSAO 구현 기록</a><span>G-buffer, 조명 컬링·그림자 우선순위, CPU 클러스터 비닝, SSAO. 코드 읽는 순서와 테스트 씬.</span>
+    <a href="features/deferred-clustered-ssao/gpu-cluster-binning-record.html">기록 · GPU 클러스터 비닝(2단계) 구현 기록</a>
+    <a href="features/deferred-clustered-ssao/gpu-cluster-binning-test.html">테스트 · GPU 클러스터 비닝 측정 (CPU · GPU 1단계 · GPU 2단계)</a>
+  </li>
+  <li><div class="feat">피사계 심도 (DOF)<small>dof/</small></div>
+    <a href="features/dof/dof-plan.html">계획 · 피사계 심도 (DOF)</a><span>카메라 화각·센서 높이·f-number·초점 거리로 얇은 렌즈 CoC 를 계산하고, TAA 뒤·모션 블러 앞에서 반해상도 컴퓨트로 근경·원경을 따로 모아(scatter-as-gather, 16 px 타일 최대 CoC 넓히기) 원래 해상도에서 합성. 초점은 수동·화면 지점(깊이 중앙값)·오브젝트(뷰 공간 z, 크기에 맞춘 f-number), 부드러운 이동. 기본 화각 45° 에서는 배경이 거의 흐려지지 않는다는 손 계산. 1~4단계.</span>
+    <a href="features/dof/dof-record.html">기록 · 피사계 심도 (DOF) 구현 기록</a><span>계획 1~3단계 구현과 검증·측정: 디버그 뷰 23 의 CoC 가 눈금 기둥 6개 모두 식과 ±0.1 px, 화면 지점·오브젝트·크기 맞추기 초점, 초점 이동 비 exp(−8/60), 끄면 기존 씬 잡음 수준, D3D12 GBV 깨끗. Release DofPass 1922×1085 약 0.47 ms·4576×1146 약 1.14 ms. 셰이더 71·컴퓨트 패스 20·레이아웃 29. 테스트 맵 DepthOfField.json, 원자료 report/data/2026-12-08-dof (2026-12-08)</span>
+  </li>
+  <li><div class="feat">그리기 목록 캐시<small>draw-list-cache/</small></div>
+    <a href="features/draw-list-cache/draw-list-cache-plan.html">계획 · 그리기 목록 캐시 (바뀐 오브젝트만 다시 계산)</a><span>BuildDrawList 가 매 프레임 모든 오브젝트를 다시 만드는 것을, Transform 바뀜 번호 + 구조 바뀜 감지로 움직인 칸만 고치게 바꾸는 계획. 0단계 상한: 풀 씬 1.6 ms → 재사용 0 / 순회만 0.24 ms, frame 4.2 → 2.9 ms. static 플래그는 나중(8장). 1단계 구현됨, 2단계 보류</span>
+  </li>
+  <li><div class="feat">먼 풀 카드 LOD<small>foliage-billboard-lod/</small></div>
+    <a href="features/foliage-billboard-lod/foliage-billboard-lod-plan.html">계획 · 먼 풀을 카드로 바꾸는 메시 LOD</a><span>먼 풀 덤불을 같은 재질의 교차 판(카드)으로 바꾸는 범용 "거리 밖 먼 메시" 기능. 풀 텍스처에 이미 있는 덤불 그림을 UV 로 씀, 씬 패스에서 뷰마다 거리로 고름, 2단계 디더 크로스페이드. 0단계 측정: 15 m 밖이 풀의 89%, 28 삼각형 상한 222 → 304 FPS 에서 CPU 가 병목</span>
+  </li>
+  <li><div class="feat">컬링 카메라 고정<small>freeze-culling-camera/</small></div>
+    <a href="features/freeze-culling-camera/freeze-culling-camera-plan.html">계획 · 컬링 카메라 고정 계획</a><span>캐스케이드 고정을 오브젝트·조명 컬링으로 넓혀 자유 시점에서 컬링 결과를 보는 디버그 기능 — 카메라 분리, 컬링된 조명 끄기, UI·오버레이 3단계.</span>
+  </li>
+  <li><div class="feat">HDR · 톤매핑<small>hdr-tonemapping/</small></div>
+    <a href="features/hdr-tonemapping/hdr-tonemapping-plan.html">계획 · HDR 타깃 · 톤매핑 계획</a>
+    <a href="features/hdr-tonemapping/hdr-tonemapping-record.html">기록 · HDR 타깃 · 톤매핑 구현 기록</a>
+  </li>
+  <li><div class="feat">낙뢰<small>lightning/</small></div>
+    <a href="features/lightning/lightning-plan.html">계획 · 낙뢰 (절차적 번개 띠 + 조명 번쩍임)</a><span>하늘의 한 점과 낙하 지점 사이를 CPU 가 중점 변위·가지로 꺾고, 카메라를 향하는 HDR 가산 띠로 TAA 뒤·블룸 앞에서 그림. 같은 밝기 곡선(선도·뇌격·재뇌격·잔광)으로 임시 점광원과 하늘·IBL 번쩍임을 함께 움직임. 그림자·구름 속 번쩍임은 3단계</span>
+    <a href="features/lightning/lightning-record.html">기록 · 낙뢰 구현 기록</a><span>계획 1·2단계 구현과 검증·측정: TAA 뒤에 그린 띠는 TAA 를 끈 화면과 같고(TAA 앞이면 먼 번개 첫 뇌격 밝기 2.6 %), 캐시 대조 불일치 0, 비용 Release CPU 약 0.004 ms·띠 GPU 약 0.001 ms. 원자료 report/data/2026-12-07-lightning</span>
+  </li>
+  <li><div class="feat">glTF 재질 확장<small>material-extensions/</small></div>
+    <a href="features/material-extensions/material-extensions-record.html">기록 · glTF 재질 확장(ior · specular · clearcoat · transmission) 구현 기록</a>
+  </li>
+  <li><div class="feat">다중 광원 그림자<small>multi-light-shadow/</small></div>
+    <a href="features/multi-light-shadow/multi-light-shadow-plan.html">계획 · 다중 광원 그림자 계획</a>
+  </li>
+  <li><div class="feat">오브젝트 강조 · 디졸브<small>object-highlight/</small></div>
+    <a href="features/object-highlight/object-highlight-record.html">기록 · 오브젝트별 강조·디졸브 구현 기록</a><span>Highlight 컴포넌트 — 색 섞기·발광 번쩍임·가장자리 빛을 b1 PerObject 로. Dissolve 컴포넌트 — 진행도는 b1, 노이즈는 재질 셋 t20(비면 builtin:noise), 그림자 알파 테스트 변형(컷아웃 그림자도 구멍). 계층 상속, 검증 숫자.</span>
+  </li>
+  <li><div class="feat">Gerstner 바다<small>ocean-gerstner/</small></div>
+    <a href="features/ocean-gerstner/ocean-gerstner-plan.html">계획 · Gerstner 바다 구현 계획</a><span>멈춰 있는 배 주변의 잔잔한 배경 바다 — 정점 변위, 수평선까지, 픽셀 단위 노멀 3단계.</span>
+    <a href="features/ocean-gerstner/ocean-gerstner-record.html">기록 · Gerstner 바다 구현 기록</a><span>계획과 달라진 점(간격 곡선, 대역 제한), 프레임 흐름, 먼 바다 반짝임 원인 실험, 검증 숫자.</span>
+  </li>
+  <li><div class="feat">후처리<small>post-process/</small></div>
+    <a href="features/post-process/post-process-record.html">기록 · 후처리(PostProcess) 구현 기록</a><span>별도 계획 문서가 없어 구현 기록이 이 자리를 맡습니다.</span>
+  </li>
+  <li><div class="feat">비<small>rain/</small></div>
+    <a href="features/rain/rain-plan.html">계획 · 비 구현 계획</a><span>위에서 내려다본 차폐 맵 하나를 같이 쓰는 빗줄기(정점 셰이더가 위치를 계산하는 절차적 파티클)와 젖은 표면 — 차폐 맵·빗줄기, 젖음, 튐·물결(선택) 3단계와 부하 예상.</span>
+    <a href="features/rain/rain-record.html">기록 · 비 구현 기록</a><span>차폐 맵(위에서 내려다본 직교 깊이, t24) 카메라·패스·읽기, 상태 없는 빗줄기, 젖음·웅덩이·물결·튐, b0 656 B·b8, 네 조합·회귀·GPU 시간 검증, 막힌 것.</span>
+  </li>
+  <li><div class="feat">RHI 기능 추가<small>rhi-features/</small></div>
+    <a href="features/rhi-features/rhi-features-plan.html">계획 · RHI 기능 추가 계획</a><span>쓰는 곳과 짝지은 RHI 호출 넷 — 디버그 마커(캡처 이벤트 트리), 스텐실 연산·참조값(선택 외곽선), 인스턴싱(인스턴스 단위 정점 스트림), 인덱스 간접 드로우(GPU 절두체 컬링).</span>
+  </li>
+  <li><div class="feat">스키닝 · 본 디버그<small>skinning-bone-debug/</small></div>
+    <a href="features/skinning-bone-debug/skinning-bone-debug-record.html">기록 · 스키닝 · 본 디버그 구현 기록</a><span>스켈레톤 애니메이션, 본 표시, MasterChief 임포트와 BC7 변환.</span>
+  </li>
+  <li><div class="feat">검 궤적<small>sword-trail/</small></div>
+    <a href="features/sword-trail/sword-trail-plan.html">계획 · 검 궤적 (두 점 띠 + 연기 줄무늬)</a><span>칼날 밑동·끝 두 점을 프레임마다 기록해 쓸고 지나간 면을 그리는 궤적 컴포넌트 TrailRenderer. CPU 가 Catmull-Rom 으로 빠른 스윙 사이를 메우고, 정점 버퍼 없는 Draw 로 효과 패스에서 그림. 2단계 셰이더 노이즈 줄무늬·침식. 본 소켓은 3단계</span>
+  </li>
+  <li><div class="feat">텍스처 파이프라인<small>texture-pipeline/</small></div>
+    <a href="features/texture-pipeline/texture-pipeline-record.html">기록 · 텍스처 파이프라인 구현 기록</a><span>BC 직접 업로드, 임포트 변환 캐시, 텍스처별 압축·밉·해상도 설정.</span>
+  </li>
+  <li><div class="feat">게임 UI (캔버스)<small>ui-canvas/</small></div>
+    <a href="features/ui-canvas/ui-canvas-plan.html">계획 · 게임 UI(캔버스) 구현 계획</a><span>유니티 uGUI 식 런타임 UI — Canvas·RectTransform·Image·Text(한글)·Button·위젯·레이아웃·스크롤·내비게이션·Rect 툴·World Space 8단계. 구현 결과·검증 숫자는 10장, 테스트 씬은 UiShowcase.</span>
+  </li>
+  <li><div class="feat">Undo · 프리팹<small>undo-prefab/</small></div>
+    <a href="features/undo-prefab/undo-prefab-record.html">기록 · Undo · 프리팹 구현 기록</a>
+  </li>
+  <li><div class="feat">속도 버퍼 · 모션 블러 · TAA<small>velocity-motionblur-taa/</small></div>
+    <a href="features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html">계획 · 속도 버퍼 · 모션 블러 · TAA 구현 계획</a>
+  </li>
+  <li><div class="feat">GPU 파티클 (VFX)<small>vfx-gpu-particles/</small></div>
+    <a href="features/vfx-gpu-particles/vfx-gpu-particles-record.html">기록 · GPU 파티클(VFX) 구현 기록</a><span>컴퓨트 파티클 3단계: 고정 개수 → 간접 그리기 → 정렬·깊이.</span>
+  </li>
+  <li><div class="feat">구조 점검<small>structure-review/</small></div>
+    <a href="features/structure-review/structure-review-plan.html">계획 · 구조 점검과 수정 제안</a><span>확장을 막는 구조와 비효율 13가지, 권장 순서.</span>
+    <a href="features/structure-review/structure-review-record.html">기록 · 구조 검토 수정 기록</a><span>13가지 항목의 수정 이유, 수정 전후 코드, 검증 결과.</span>
+  </li>
+  <li><div class="feat">결함 수정<small>defect-fix/</small></div>
+    <a href="features/defect-fix/defect-fix-record.html">기록 · 결함 수정 기록 (2026-11-20)</a><span>Release 삭제·복제 segfault(증분 LTCG), 테스트 솔루션 C1083, D3D12 GPU 기반 검증 멈춤(펼친 PCF)의 원인과 수정.</span>
+  </li>
 </ul>
 
 <h2>보고서<small>report/</small></h2>
@@ -135,8 +196,8 @@ li span{display:block;color:var(--ink-2);font-size:14px}
 </ul>
 
 <div class="rule">
-  <b>이름 규칙</b> — 제목은 <code>분류 · 이름 — SherlockEngine</code> (분류: 개요 · 계획 · 공부). 파일명은 소문자와 하이픈이고,
-  계획 폴더는 <code>-plan</code> / <code>-record</code>, 공부 폴더는 <code>-study</code> 로 끝납니다.
+  <b>이름 규칙</b> — 제목은 <code>분류 · 이름 — SherlockEngine</code> (분류: 개요 · 계획 · 기록 · 보고서 · 공부). 파일명은 소문자와 하이픈이고,
+  기능 폴더(<code>features/&lt;기능&gt;/</code>) 안의 파일은 <code>&lt;기능&gt;-plan</code> / <code>&lt;기능&gt;-record</code>, 공부 폴더는 <code>-study</code> 로 끝납니다.
   개요 문서는 <code>rendering-analysis</code> 처럼 주제 이름만 씁니다.
   메모 기능은 <code>docs/memo.js</code> 가 모든 문서에 붙습니다.
 </div>

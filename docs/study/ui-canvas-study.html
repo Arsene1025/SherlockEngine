@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>게임 UI(캔버스) 학습 문서</h1>
   <p>유니티 uGUI 식 런타임 UI — 왜 톤매핑 뒤 따로 그리는가, RectTransform 계산, 글리프 아틀라스와 부분 업로드, 배치와 클립, 이벤트</p>
-  <p>2026-11-25 · 게임 UI 이야기는 지금까지 <a href="../plan/ui-canvas-plan.html">게임 UI(캔버스) 구현 계획</a>(설계 결정과 10장 단계별 구현 결과·측정)에 모여 있었습니다. 엔진 안의 자리는 <a href="../overview/rendering-analysis.html#c20-31">rendering-analysis 20.31</a>·<a href="../overview/rendering-analysis.html#c16-12">16.12</a>·<a href="../overview/rendering-analysis.html#c17-17">17.17</a>, 용어는 <a href="../overview/glossary.html#gameui">용어집 5장</a>에 있습니다. 별도의 구현 기록 문서는 없고 계획 문서의 10장이 그 역할을 합니다. 이 문서는 그 내용을 원리부터 다시 설명하고 지금 코드에 맞춰 정리합니다.</p>
+  <p>2026-11-25 · 게임 UI 이야기는 지금까지 <a href="../features/ui-canvas/ui-canvas-plan.html">게임 UI(캔버스) 구현 계획</a>(설계 결정과 10장 단계별 구현 결과·측정)에 모여 있었습니다. 엔진 안의 자리는 <a href="../overview/rendering-analysis.html#c20-31">rendering-analysis 20.31</a>·<a href="../overview/rendering-analysis.html#c16-12">16.12</a>·<a href="../overview/rendering-analysis.html#c17-17">17.17</a>, 용어는 <a href="../overview/glossary.html#gameui">용어집 5장</a>에 있습니다. 별도의 구현 기록 문서는 없고 계획 문서의 10장이 그 역할을 합니다. 이 문서는 그 내용을 원리부터 다시 설명하고 지금 코드에 맞춰 정리합니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b>
   <ul>
@@ -64,7 +64,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <section id="why">
 <h2>1. 게임 UI 가 왜 따로 필요한가</h2>
 <p>게임에는 체력 막대, 메뉴, 인벤토리 같은 화면 요소가 있습니다. 이것들은 장면 물체와 요구가 다릅니다. 화면 픽셀에 딱 맞게 선명해야 하고 창 크기가 바뀌어도 배치가 유지되어야 합니다. 마우스·키보드·패드로 누를 수 있어야 하며 노출이나 톤매핑 때문에 색이 바뀌면 안 됩니다. 그리고 디자이너가 에디터에서 만들어 씬과 함께 저장할 수 있어야 합니다.</p>
-<p>엔진에는 이미 ImGui 가 있지만 에디터 도구용입니다. 즉시 모드라 배치가 코드에 있고, 해상도 배율·스킨·씬 저장이 없습니다. 계획 문서의 결정 표는 세 가지 길을 비교했습니다(<a href="../plan/ui-canvas-plan.html#d-table">계획 3.2</a>).</p>
+<p>엔진에는 이미 ImGui 가 있지만 에디터 도구용입니다. 즉시 모드라 배치가 코드에 있고, 해상도 배율·스킨·씬 저장이 없습니다. 계획 문서의 결정 표는 세 가지 길을 비교했습니다(<a href="../features/ui-canvas/ui-canvas-plan.html#d-table">계획 3.2</a>).</p>
 <table>
 <tr><th>방식</th><th>얻는 것</th><th>잃는 것</th></tr>
 <tr><td>유니티 uGUI 식 컴포넌트 (선택)</td><td>UI 요소가 GameObject 에 붙는 Behaviour 라 Hierarchy·Inspector·직렬화·되돌리기·프리팹을 그대로 씀</td><td>레이아웃을 매 프레임 직접 계산해야 함 (<code>Scene::Update</code> 는 재생 중에만 돎)</td></tr>
@@ -77,7 +77,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li>컴포넌트를 매 프레임 읽어 정점 목록을 만드는 <code>UISystem</code></li>
 <li>그 목록을 GPU 로 그리는 <code>Renderer</code> 의 UI 패스</li>
 </ul>
-<p>규칙은 "Scene 쪽(<code>UI/</code>)은 CPU 데이터만, GPU 자원은 Renderer" 입니다(<a href="../plan/ui-canvas-plan.html#d-rules">계획 3.1</a>). 글리프 비트맵도 CPU 쪽이 굽고 Renderer 가 올립니다.</p>
+<p>규칙은 "Scene 쪽(<code>UI/</code>)은 CPU 데이터만, GPU 자원은 Renderer" 입니다(<a href="../features/ui-canvas/ui-canvas-plan.html#d-rules">계획 3.1</a>). 글리프 비트맵도 CPU 쪽이 굽고 Renderer 가 올립니다.</p>
 </section>
 
 <section id="pass">
@@ -120,7 +120,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>CPU 쪽은 <code>Core/Engine.cpp</code> 의 <code>Engine::Render</code> 에서 매 프레임 <code>m_ui.Build(m_scene, mainView, previewView)</code> 를 부르고 <code>m_renderer.SetUIDrawList(&amp;m_ui.GetDrawList())</code> 로 넘깁니다. 편집 중에도 부르므로 재생하지 않아도 배치가 보입니다. 업로드는 <code>Renderer::UploadUI</code> 가 프레임에 한 번 합니다.</p>
 
 <h3 id="pass-why">2.1 왜 톤매핑 뒤인가</h3>
-<p>계획 문서는 Overlay 패스를 톤매핑 직후에 둔 이유를 "TAA 지터·모션 블러·블룸·노출이 UI 에 묻지 않음. 에디터와 게임이 같은 경로" 로 적었습니다(<a href="../plan/ui-canvas-plan.html#d-table">계획 3.2</a>). 하나씩 풀면 이렇습니다.</p>
+<p>계획 문서는 Overlay 패스를 톤매핑 직후에 둔 이유를 "TAA 지터·모션 블러·블룸·노출이 UI 에 묻지 않음. 에디터와 게임이 같은 경로" 로 적었습니다(<a href="../features/ui-canvas/ui-canvas-plan.html#d-table">계획 3.2</a>). 하나씩 풀면 이렇습니다.</p>
 <table>
 <tr><th>UI 를 HDR 구간에서 그렸다면</th><th>생기는 문제</th></tr>
 <tr><td>노출·ACES 를 거침</td><td>자동 노출이 바뀔 때마다 버튼 색이 밝아지고 어두워짐. ACES 곡선이 흰 글자를 회색 쪽으로, 채도 높은 색을 덜 진하게 바꿈</td></tr>
@@ -138,10 +138,10 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li>텍스처: <code>Renderer::UploadUI</code> 가 <code>m_textures.Load2D(name, false, &amp;scene)</code> 로 읽어 sRGB → 선형 변환을 하지 않습니다.</li>
 <li>타깃: 파이프라인 RTV 형식이 <code>R8G8B8A8_UNORM</code> 이고 렌더 패스가 <code>.srgbView = false</code> 라 쓸 때도 변환이 없습니다.</li>
 </ul>
-<p>블렌드는 색 <code>SrcAlpha / InvSrcAlpha</code>, 알파 <code>One / InvSrcAlpha</code> 이고, 프리멀티플라이하지 않은 알파입니다. 검정 위에 흰색 α 0.5 를 그리면 저장된 바이트끼리 섞여 0.5 × 255 = 128 이 나옵니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r1">계획 10장 1단계</a>). sRGB 뷰에 선형으로 섞었다면 선형 0.5 를 다시 인코딩해 약 188 이 됩니다 <span class="tag chk">계산값</span>.</p>
-<p>물리적으로는 선형 쪽이 맞지만, 감마 쪽은 포토샵·피그마에서 고른 색과 반투명 겹침, 글자 안티앨리어싱 굵기가 도구와 같게 나옵니다. ImGui 도 같은 방식(UNORM 뷰)입니다. 이 결정의 기록은 <a href="../plan/ui-canvas-plan.html#d-table">계획 3.2 "블렌딩 색 공간"</a>, 출력 텍스처의 뷰 구조는 <a href="color-space-study.html#formats">색공간 학습 5장</a>에 있습니다. 디버그용으로 <code>srgbOutput</code> 을 끄면 장면만 어두워지고 UI 는 그대로인 것이 정상입니다(<a href="../plan/ui-canvas-plan.html#unknown">계획 7장</a>).</p>
+<p>블렌드는 색 <code>SrcAlpha / InvSrcAlpha</code>, 알파 <code>One / InvSrcAlpha</code> 이고, 프리멀티플라이하지 않은 알파입니다. 검정 위에 흰색 α 0.5 를 그리면 저장된 바이트끼리 섞여 0.5 × 255 = 128 이 나옵니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r1">계획 10장 1단계</a>). sRGB 뷰에 선형으로 섞었다면 선형 0.5 를 다시 인코딩해 약 188 이 됩니다 <span class="tag chk">계산값</span>.</p>
+<p>물리적으로는 선형 쪽이 맞지만, 감마 쪽은 포토샵·피그마에서 고른 색과 반투명 겹침, 글자 안티앨리어싱 굵기가 도구와 같게 나옵니다. ImGui 도 같은 방식(UNORM 뷰)입니다. 이 결정의 기록은 <a href="../features/ui-canvas/ui-canvas-plan.html#d-table">계획 3.2 "블렌딩 색 공간"</a>, 출력 텍스처의 뷰 구조는 <a href="color-space-study.html#formats">색공간 학습 5장</a>에 있습니다. 디버그용으로 <code>srgbOutput</code> 을 끄면 장면만 어두워지고 UI 는 그대로인 것이 정상입니다(<a href="../features/ui-canvas/ui-canvas-plan.html#unknown">계획 7장</a>).</p>
 <p>셰이더는 짧습니다. <code>Shaders/UIVertexShader.hlsl</code> 의 <code>VS_UI</code> 는 정점의 캔버스 번호로 <code>canvasMatrices[]</code> 를 골라 클립 공간으로 옮깁니다. <code>Shaders/UIPixelShader.hlsl</code> 의 <code>PS_UI</code> 는 클립 사각형 밖이면 <code>discard</code> 하고, 글자 플래그(비트 16)면 <code>float4(color.rgb, color.a × tex.r)</code>, 아니면 <code>tex × color</code> 를 냅니다. <code>Common.hlsli</code> 를 include 하지 않고 프레임 셋(b0)도 묶지 않습니다.</p>
-<p>UI 가 없는 씬은 이전과 같은 결과여야 합니다. <code>RenderCanvasPass</code> 는 그 뷰의 명령 수가 0 이면 배리어를 걸기 전에 돌아갑니다. DamagedHelmet 에서 바뀌기 전 스크린샷과의 차는 0 이었습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r1">계획 10장 1단계</a>).</p>
+<p>UI 가 없는 씬은 이전과 같은 결과여야 합니다. <code>RenderCanvasPass</code> 는 그 뷰의 명령 수가 0 이면 배리어를 걸기 전에 돌아갑니다. DamagedHelmet 에서 바뀌기 전 스크린샷과의 차는 0 이었습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r1">계획 10장 1단계</a>).</p>
 </section>
 
 <section id="rect">
@@ -164,7 +164,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p><code>CanvasScaler::ComputeScale</code> 은 "캔버스 단위 하나가 출력 몇 픽셀인가" 를 냅니다. <code>ConstantPixelSize</code> 는 <code>scaleFactor</code> 그대로, <code>ScaleWithScreenSize</code> 는 가로 비율과 세로 비율을 로그 공간에서 섞습니다.</p>
 <pre><code>scale = 2^( lerp( log2(W / refW), log2(H / refH), match ) )</code></pre>
 <p>로그 공간에서 섞어야 가로로 긴 화면과 세로로 긴 화면이 대칭이 된다는 것이 코드 주석의 설명입니다(유니티 <code>CanvasScaler.HandleScaleWithScreenSize</code> 와 같음).</p>
-<p>예를 들어 쇼케이스(<code>UiShowcase.json</code>, 기준 1280×720, match 0.5)를 에디터 씬 뷰 732×445 에서 보면, log2(0.5719) = −0.806 과 log2(0.6181) = −0.694 의 평균 −0.750 → scale 0.5945 이고 루트 사각형은 1231 × 749 캔버스 단위입니다 <span class="tag chk">계산값</span>. 계획 문서가 기록한 "휠 −3 = 60 단위 × 배율 0.5946 = 35.67 px" 의 35.67 px 는 0.5945 쪽과 맞습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r5">계획 10장 5단계</a>).</p>
+<p>예를 들어 쇼케이스(<code>UiShowcase.json</code>, 기준 1280×720, match 0.5)를 에디터 씬 뷰 732×445 에서 보면, log2(0.5719) = −0.806 과 log2(0.6181) = −0.694 의 평균 −0.750 → scale 0.5945 이고 루트 사각형은 1231 × 749 캔버스 단위입니다 <span class="tag chk">계산값</span>. 계획 문서가 기록한 "휠 −3 = 60 단위 × 배율 0.5946 = 35.67 px" 의 35.67 px 는 0.5945 쪽과 맞습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r5">계획 10장 5단계</a>).</p>
 
 <h3 id="rect-calc">3.3 RectTransform 계산</h3>
 <p><code>RectTransform::ComputeRectWithAnchors</code> 가 부모 사각형에서 자기 사각형을 냅니다. 앵커 두 개가 부모 안의 기준 상자를 정하고, <code>sizeDelta</code> 는 그 상자보다 얼마나 큰가, <code>pivot</code> 은 자기 사각형 안의 기준점(0~1), <code>anchoredPosition</code> 은 앵커 상자의 피벗 비율 지점에서 피벗까지의 거리입니다.</p>
@@ -197,7 +197,7 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 </svg>
 <figcaption>그림 2. 아래 변에 가로로 늘인 막대. 앵커가 가로로 벌어져 있으면 그 축의 <code>sizeDelta</code> 는 "부모보다 얼마나 큰가"(−20 = 양쪽 10 씩 안쪽)이고, 앵커가 모인 세로 축의 <code>sizeDelta</code> 는 그냥 높이입니다 <span class="tag chk">계산값</span>.</figcaption>
 </figure>
-<p>앵커가 한 점에 모이면 <code>sizeDelta</code> 가 곧 크기이고 부모 크기가 바뀌어도 크기가 그대로입니다. 앵커가 벌어지면 그 축은 부모를 따라 늘어납니다. 창 비율이 바뀌어도 HUD 가 모서리에 붙어 있는 것은 이 규칙 덕분입니다. 에디터 씬 뷰 732×445 와 게임 출력 1280×720·1920×1080·2560×1080(2560×1080 은 match 0·0.5·1 각각)에서 계산한 경계와 찍힌 경계의 차는 모두 0 px 였습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r1">계획 10장 1단계</a>, <code>check_ui_rects.py</code>).</p>
+<p>앵커가 한 점에 모이면 <code>sizeDelta</code> 가 곧 크기이고 부모 크기가 바뀌어도 크기가 그대로입니다. 앵커가 벌어지면 그 축은 부모를 따라 늘어납니다. 창 비율이 바뀌어도 HUD 가 모서리에 붙어 있는 것은 이 규칙 덕분입니다. 에디터 씬 뷰 732×445 와 게임 출력 1280×720·1920×1080·2560×1080(2560×1080 은 match 0·0.5·1 각각)에서 계산한 경계와 찍힌 경계의 차는 모두 0 px 였습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r1">계획 10장 1단계</a>, <code>check_ui_rects.py</code>).</p>
 <p>캔버스 아래 오브젝트의 위치·크기는 RectTransform 이 정하고, GameObject 의 Transform 에서는 회전 z 와 스케일 xy 만 읽습니다(위치는 무시). <code>UISystem::Visit</code> 은 이 회전 z 와 스케일 xy 를 피벗 중심 아핀 변환 <code>local = T(pivot) · R · S · T(−pivot)</code> 으로 만들어 <code>UIAffine::Then</code> 으로 부모 변환에 붙입니다. 레이아웃 그룹·Slider·Scrollbar·ScrollRect 가 정하는 자식 사각형은 <code>m_driven</code> 표에 그 프레임에만 덮어쓰고 저장 값은 바꾸지 않습니다(6장).</p>
 </section>
 
@@ -205,14 +205,14 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 <h2>4. 글자: 글꼴, 글리프 아틀라스, 배치</h2>
 <h3 id="text-font">4.1 글꼴 읽기</h3>
 <p><code>UI/Font.cpp</code> 가 stb_truetype 와 stb_rect_pack 의 구현을 정의하는 유일한 파일입니다(vcpkg stb 포트). <code>Font::Load</code> 는 파일 바이트를 <code>m_data</code> 에 들고 <code>stbtt_InitFont</code> 로 엽니다. .ttf 와 .otf(CFF 윤곽) 모두 되지만 가변 글꼴의 축은 읽지 않으므로 정적 글꼴이어야 합니다.</p>
-<p>엔진 기본 글꼴은 <code>Assets/Fonts/NotoSansKR-Regular.otf</code>(4.6 MB, SIL OFL)이고, Google Fonts 판은 가변 글꼴이라 정적 SubsetOTF 를 넣었습니다(<a href="../plan/ui-canvas-plan.html#r2">계획 10장 2단계</a>). <code>FontLibrary::Get</code> 의 이름 규칙은 다음과 같습니다.</p>
+<p>엔진 기본 글꼴은 <code>Assets/Fonts/NotoSansKR-Regular.otf</code>(4.6 MB, SIL OFL)이고, Google Fonts 판은 가변 글꼴이라 정적 SubsetOTF 를 넣었습니다(<a href="../features/ui-canvas/ui-canvas-plan.html#r2">계획 10장 2단계</a>). <code>FontLibrary::Get</code> 의 이름 규칙은 다음과 같습니다.</p>
 <ul>
 <li>빈 이름·<code>builtin:font</code>: 기본 글꼴</li>
 <li><code>asset:&lt;경로&gt;</code></li>
 <li>그 밖에는 <code>Assets\Fonts\</code> 아래 파일 이름</li>
 </ul>
 <p>못 읽으면 경고 한 번 뒤 기본 글꼴을 씁니다.</p>
-<p>래스터라이저를 고를 때 계획 문서는 다음 세 후보와 비교했습니다(<a href="../plan/ui-canvas-plan.html#d-table">계획 3.2</a>).</p>
+<p>래스터라이저를 고를 때 계획 문서는 다음 세 후보와 비교했습니다(<a href="../features/ui-canvas/ui-canvas-plan.html#d-table">계획 3.2</a>).</p>
 <ul>
 <li>FreeType: 품질은 좋지만 의존성·빌드가 큼</li>
 <li>DirectWrite: D3D12 에서 11on12 가 필요</li>
@@ -270,7 +270,7 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 <li>가장 큰 아틀라스에도 안 들어가는 글리프(<code>tooLarge</code>)는 넘침으로 치지 않고 □ 로 그립니다. 넘침으로 치면 120 프레임마다 아틀라스를 비우게 됩니다.</li>
 </ol>
 <p>키우거나 비우면 <code>Reset</code> 이 <code>version</code> 을 올리고, Renderer 는 새 텍스처를 만들어 전체를 초기 데이터로 올립니다. 옛 텍스처는 <code>DestroyTexture</code> 의 지연 해제로 GPU 가 다 쓴 뒤 풀리고, 그 리소스 셋은 캐시에서 뺍니다. 앞 프레임이 읽고 있는 텍스처를 덮어쓰지 않는 길입니다.</p>
-<p>64 px 한글 400 자는 첫 프레임에 1024² → 2048² 로 다시 구워 □ 없이 나왔고, 96 px 한글 1,200 자는 경고 한 번에 120 프레임마다 한 번씩만 다시 구웠습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r2">계획 10장 2단계</a>).</p>
+<p>64 px 한글 400 자는 첫 프레임에 1024² → 2048² 로 다시 구워 □ 없이 나왔고, 96 px 한글 1,200 자는 경고 한 번에 120 프레임마다 한 번씩만 다시 구웠습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r2">계획 10장 2단계</a>).</p>
 
 <h3 id="text-upload">4.3 RHI 의 텍스처 부분 갱신</h3>
 <p><code>RHI/Device.h</code> 의 <code>UpdateTexture(handle, x, y, width, height, data, rowPitch)</code> 는 2D 텍스처 밉 0 의 사각형을 덮어씁니다. 블록 압축이 아닌 형식만 받고, 텍스처는 ShaderResource 상태여야 하며 끝나도 ShaderResource 입니다.</p>
@@ -279,20 +279,20 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 <tr><td>D3D11</td><td><code>UpdateSubresource</code> + <code>D3D11_BOX</code>. USAGE_DEFAULT 텍스처라 됨</td><td>즉시 컨텍스트의 명령 순서대로 처리되므로 뒤의 드로우가 새 내용을 읽음</td></tr>
 <tr><td>D3D12</td><td>사각형 크기로 <code>GetCopyableFootprints</code>(행 간격 256 B 정렬)<br>→ 업로드 힙에 버퍼를 만들어 행마다 복사<br>→ <code>RecordUpload</code> 안에서 <code>ShaderResource</code> → <code>COPY_DEST</code> 배리어, <code>CopyTextureRegion</code>, 다시 <code>ShaderResource</code>(<code>D3D12Convert::ToD3D12</code> 에서 <code>PIXEL_SHADER_RESOURCE | NON_PIXEL_SHADER_RESOURCE</code>)</td><td>업로드 리스트가 이번 프레임 커맨드 리스트보다 먼저 실행되고, 앞 프레임의 읽기는 같은 큐의 앞쪽이라 덮어쓰기 전에 끝남</td></tr>
 </table>
-<p><code>UpdateTexture</code> 호출이 실패한 프레임이 있으면 <code>ClearDirty</code> 를 하지 않으므로 dirty 사각형이 쌓여 다음 프레임에 올라갑니다. 그릴 명령이 없는 프레임에도 <code>UploadUI</code> 첫머리에서 아틀라스는 올려 둡니다. 실행 중에 "New Text" 를 더해 새 글자 6 개를 부분 갱신으로 올린 화면은 처음부터 그 글자가 있던 씬과 D3D11·D3D12 모두 차 0 이었습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r2">계획 10장 2단계</a>).</p>
+<p><code>UpdateTexture</code> 호출이 실패한 프레임이 있으면 <code>ClearDirty</code> 를 하지 않으므로 dirty 사각형이 쌓여 다음 프레임에 올라갑니다. 그릴 명령이 없는 프레임에도 <code>UploadUI</code> 첫머리에서 아틀라스는 올려 둡니다. 실행 중에 "New Text" 를 더해 새 글자 6 개를 부분 갱신으로 올린 화면은 처음부터 그 글자가 있던 씬과 D3D11·D3D12 모두 차 0 이었습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r2">계획 10장 2단계</a>).</p>
 
 <h3 id="text-layout">4.4 줄 배치</h3>
 <p><code>UIComponents.cpp</code> 의 <code>BuildTextLayout</code> 이 <code>UIText::Populate</code> 와 <code>UIText::GetPreferredSize</code> 가 함께 쓰는 배치를 합니다. 픽셀 단위로 계산합니다.</p>
 <ul>
 <li>UTF-8 을 코드포인트로 풉니다(<code>DecodeUtf8</code>, 잘못된 바이트는 U+FFFD). <code>\r</code> 은 버리고 <code>\t</code> 는 공백으로 바꿉니다.</li>
-<li>전진 폭은 <code>stbtt_GetGlyphHMetrics</code>, 커닝은 <code>stbtt_GetGlyphKernAdvance</code> 입니다. stb_truetype 는 kern 표와 GPOS 쌍 조정을 읽습니다. Noto Sans KR 에서 To −74, LT −134, AV·AY·VA −15 (1/1000 em) 를 읽었습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r2">계획 10장 2단계</a>).</li>
-<li>줄 높이 = (ascent − descent + lineGap) × <code>lineSpacing</code>. Noto Sans KR 은 ascent 1160, descent −288 (1/1000 em)이라 첫 줄 높이가 1.448 em, 글자 18 이면 26.1 px 입니다 <span class="tag chk">계산값</span>. 기본 상자 160×30 에 24 는 들어가지 않아 기본 글자 크기를 18 로 정했습니다(<a href="../plan/ui-canvas-plan.html#r2">계획 10장 2단계</a>, <code>UIText::fontSize</code> 주석은 "160×30 에 들어가는 크기"라고만 적음).</li>
+<li>전진 폭은 <code>stbtt_GetGlyphHMetrics</code>, 커닝은 <code>stbtt_GetGlyphKernAdvance</code> 입니다. stb_truetype 는 kern 표와 GPOS 쌍 조정을 읽습니다. Noto Sans KR 에서 To −74, LT −134, AV·AY·VA −15 (1/1000 em) 를 읽었습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r2">계획 10장 2단계</a>).</li>
+<li>줄 높이 = (ascent − descent + lineGap) × <code>lineSpacing</code>. Noto Sans KR 은 ascent 1160, descent −288 (1/1000 em)이라 첫 줄 높이가 1.448 em, 글자 18 이면 26.1 px 입니다 <span class="tag chk">계산값</span>. 기본 상자 160×30 에 24 는 들어가지 않아 기본 글자 크기를 18 로 정했습니다(<a href="../features/ui-canvas/ui-canvas-plan.html#r2">계획 10장 2단계</a>, <code>UIText::fontSize</code> 주석은 "160×30 에 들어가는 크기"라고만 적음).</li>
 <li>줄바꿈은 마지막 공백에서 끊고, 한 낱말이 줄보다 길면 글자 단위로 끊습니다. 띄어쓰기 없는 한글 문장은 글자 단위로 나뉩니다. 공백에서 끊어 다음 줄로 넘어온 조각에 이번 글자를 더한 것이 이미 줄보다 길면 이 글자 앞에서 한 번 더 끊습니다.</li>
 <li>세로 넘침은 <code>Overflow</code>·<code>Truncate</code>(들어가지 않는 줄은 그리지 않음)·<code>Ellipsis</code>(마지막 줄 끝을 U+2026, 없으면 마침표 셋)입니다. 정렬은 9 방향입니다.</li>
 <li>화면 픽셀 격자 맞춤: Overlay 캔버스이고 로컬 → 캔버스 변환이 이동뿐이면 기준선과 글자마다의 시작 x 를 출력 픽셀로 반올림합니다. 펜은 실수로 쌓으므로 반올림 오차가 줄을 따라 누적되지 않습니다. 회전·스케일이 있으면 맞추지 않습니다.</li>
 <li>글꼴에 없는 글자(글리프 0)와 아틀라스에 못 넣은 글자는 흰 텍스처 사각형 네 개로 □ 를 그립니다(글꼴에 U+25A1 이 없을 수 있음).</li>
 </ul>
-<p>한글은 글꼴의 cmap 에 완성형 음절로 들어 있어 코드포인트 하나 = 글리프 하나로 그립니다. 셰이핑(자모 조합, 합자, 오른쪽에서 왼쪽으로 쓰는 문자)은 하지 않습니다. 글자 입력칸(InputField)과 IME 조합도 아직 없습니다(<a href="../plan/ui-canvas-plan.html#out">계획 8장</a>).</p>
+<p>한글은 글꼴의 cmap 에 완성형 음절로 들어 있어 코드포인트 하나 = 글리프 하나로 그립니다. 셰이핑(자모 조합, 합자, 오른쪽에서 왼쪽으로 쓰는 문자)은 하지 않습니다. 글자 입력칸(InputField)과 IME 조합도 아직 없습니다(<a href="../features/ui-canvas/ui-canvas-plan.html#out">계획 8장</a>).</p>
 </section>
 
 <section id="batch">
@@ -308,14 +308,14 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 <tr><td><code>canvas</code></td><td>uint</td><td>아래 16 비트 = 캔버스 행렬 번호, 비트 16 = 글자 (텍스처 R 을 알파로)</td></tr>
 </table>
 <p>사각형 하나는 정점 4 개 + R32 인덱스 6 개 = 184 B 입니다 <span class="tag chk">계산값</span>. 컬링을 끄고 그리므로 감김 방향은 상관없습니다.</p>
-<p>캔버스 행렬은 b4 의 <code>UIConstants::canvasMatrices[32]</code>(64 B × 32 = 2,048 B)에 프레임당 한 번 올리고 정점이 번호로 고릅니다. 그래서 캔버스가 여러 개여도 정점 버퍼 하나, 인덱스 버퍼 하나, 상수 버퍼 하나로 끝납니다. 계획 문서는 Dynamic 버퍼가 프레임 슬롯을 통째로 바꾸는 방식이라 드로우마다 상수 버퍼를 바꾸기 어렵다는 것을 이유로 적었습니다(<a href="../plan/ui-canvas-plan.html#d-table">계획 3.2 "정점 형식"</a>).</p>
+<p>캔버스 행렬은 b4 의 <code>UIConstants::canvasMatrices[32]</code>(64 B × 32 = 2,048 B)에 프레임당 한 번 올리고 정점이 번호로 고릅니다. 그래서 캔버스가 여러 개여도 정점 버퍼 하나, 인덱스 버퍼 하나, 상수 버퍼 하나로 끝납니다. 계획 문서는 Dynamic 버퍼가 프레임 슬롯을 통째로 바꾸는 방식이라 드로우마다 상수 버퍼를 바꾸기 어렵다는 것을 이유로 적었습니다(<a href="../features/ui-canvas/ui-canvas-plan.html#d-table">계획 3.2 "정점 형식"</a>).</p>
 <p>같은 이유로 메인 뷰와 미리보기 뷰도 한 목록에 이어 붙입니다. 뷰마다 따로 <code>UpdateBuffer</code> 하면 D3D12 에서 이미 기록한 메인 패스의 정점을 덮어쓰기 때문입니다(<code>UIDrawList.h</code> 머리 주석). 패스는 <code>UIViewRange</code> 의 명령 구간만 고르고, 그 안에서 앞쪽 <code>worldCommandCount</code> 개가 World 캔버스 명령입니다.</p>
 <p>버퍼는 처음 정점 1,024·인덱스 1,536 개로 만들고 모자라면 두 배로 다시 만듭니다(<code>Renderer::UploadUI</code>).</p>
 
 <h3 id="batch-merge">5.2 배치: 드로우가 나뉘는 곳</h3>
 <p><code>UIMeshBuilder::AddQuad</code> 는 사각형을 쌓을 때 바로 앞 명령과 텍스처 이름이 같고 인덱스가 이어지면 그 명령의 <code>indexCount</code> 에 6 을 더합니다. 다르면 새 <code>UIDrawCmd</code> 를 만듭니다. 캔버스나 뷰가 바뀔 때는 <code>BreakBatch</code> 로 끊습니다. 즉 드로우 수는 그리는 순서(Hierarchy 깊이 우선)에서 텍스처가 바뀌는 횟수입니다. 순서를 바꾸지 않으므로 겹침은 항상 맞고, 대신 흰 이미지(빈 텍스처 이름) → 글자(<code>builtin:ui-glyphs</code>) → 흰 이미지 처럼 번갈아 나오면 매번 끊깁니다. <code>RenderCanvasPass</code> 는 리소스 셋이 바뀔 때만 <code>SetResourceSet</code> 을 다시 부르고 명령마다 <code>DrawIndexed</code> 하나를 냅니다.</p>
 <p>리소스 셋은 둘로 나뉩니다. 셋 0 = { b4 UI 상수, s0 LinearClamp } 하나, 셋 1 = { t0 } 를 텍스처마다 만들어 (index, generation) 키로 캐시합니다(<code>Renderer::GetUITextureSet</code>). 샘플러를 텍스처 셋에서 뺀 것은 D3D12 가 샘플러가 든 셋마다 샘플러 힙 칸을 따로 쓰기 때문입니다(<code>Graphics/ShaderConstants.h</code> 의 <code>kCBSlotUI</code> 주석). 텍스처 캐시의 generation 이 바뀌면(씬 바꿈·다시 읽기) 셋 캐시를 비웁니다. 바인딩 구조는 <a href="rhi-pso-study.html">RHI·PSO 학습</a>을 보세요.</p>
-<p>요소 1,000 개(UiPerf) Release 에서 CPU <code>UISystem::Build</code> 는 0.48~0.50 ms, GPU <code>UICanvasPass</code> 는 0.07 ms, 쇼케이스 Build 는 0.12 ms 였습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r5">계획 10장 5단계</a>). 비용은 GPU 보다 CPU 쪽이 큽니다. Build 마다 비우고 채우는 맵을 <code>std::pmr::unsynchronized_pool_resource</code> 위에 두어 0.52 ms 에서 0.48 ms 로 줄였습니다(<code>UISystem.h</code> 주석).</p>
+<p>요소 1,000 개(UiPerf) Release 에서 CPU <code>UISystem::Build</code> 는 0.48~0.50 ms, GPU <code>UICanvasPass</code> 는 0.07 ms, 쇼케이스 Build 는 0.12 ms 였습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r5">계획 10장 5단계</a>). 비용은 GPU 보다 CPU 쪽이 큽니다. Build 마다 비우고 채우는 맵을 <code>std::pmr::unsynchronized_pool_resource</code> 위에 두어 0.52 ms 에서 0.48 ms 로 줄였습니다(<code>UISystem.h</code> 주석).</p>
 
 <h3 id="batch-clip">5.3 클립: 정점 클립 사각형 + discard</h3>
 <p><code>UIRectMask</code> 는 자손을 자기 사각형으로 자릅니다. 구현은 정점마다 클립 사각형을 싣고 픽셀 셰이더가 밖을 <code>discard</code> 하는 방식입니다. <code>UISystem::Visit</code> 이 마스크를 만나면 그 사각형을 캔버스 좌표의 축 정렬 상자로 바꿔(<code>CanvasBounds</code>, <code>padding</code> 만큼 안쪽) 지금 클립과 교집합을 만들고, 자식을 다 돈 뒤 원래 클립으로 돌려놓습니다.</p>
@@ -326,7 +326,7 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 <tr><td>가위 사각형</td><td>잘린 픽셀을 래스터에서 버림</td><td>화면 축 정렬만, 마스크가 바뀔 때마다 드로우가 나뉨</td></tr>
 <tr><td>스텐실 마스크</td><td>임의 이미지 모양</td><td>패스·상태가 늘어남. 이번 범위 밖</td></tr>
 </table>
-<p>비교의 근거는 <a href="../plan/ui-canvas-plan.html#d-table">계획 3.2 "마스크"</a>입니다.</p>
+<p>비교의 근거는 <a href="../features/ui-canvas/ui-canvas-plan.html#d-table">계획 3.2 "마스크"</a>입니다.</p>
 </section>
 
 <section id="widgets">
@@ -344,7 +344,7 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 <tr><td><code>UIRectMask</code></td><td>5.3 의 클립</td><td><code>UI/UILayout.h</code></td></tr>
 <tr><td><code>UIEventSystem</code></td><td>처음 선택할 요소, 키 반복(0.4 s 뒤 0.1 s 간격), WASD 내비게이션, <code>onCancel</code></td><td><code>UI/UIWidgets.h</code></td></tr>
 </table>
-<p>레이아웃 그룹이 정한 값을 저장하지 않기 때문에, 유니티처럼 씬을 열기만 해도 파일이 바뀐 것처럼 보이는 일이 없습니다. UiLayout·UiShowcase 를 열어 그대로 저장한 파일과 그것을 다시 연 뒤 저장한 파일은 바이트가 같았습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r5">계획 10장 5단계</a>).</p>
+<p>레이아웃 그룹이 정한 값을 저장하지 않기 때문에, 유니티처럼 씬을 열기만 해도 파일이 바뀐 것처럼 보이는 일이 없습니다. UiLayout·UiShowcase 를 열어 그대로 저장한 파일과 그것을 다시 연 뒤 저장한 파일은 바이트가 같았습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r5">계획 10장 5단계</a>).</p>
 
 <h3 id="widgets-event">6.1 이벤트 흐름</h3>
 <p><code>UISystem::Update</code> 는 재생 중에만 <code>Scene::Update</code> 첫머리에서 돌고, 지난 프레임 Build 가 남긴 히트 목록(<code>m_hitOrder</code>)을 씁니다.</p>
@@ -365,7 +365,7 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 <li><b>편집 중 표시.</b> Build 가 편집 중에도 돌고, 씬 뷰 툴바의 UI 토글(<code>Engine</code> 의 <code>m_uiVisible</code>)로 켜고 끕니다. 재생 화면이 곧 씬 뷰라서 별도 Game 창은 없습니다.</li>
 <li><b>Rect 툴</b>(<code>Editor::DrawRectTool</code>, 툴바 Rect, 단축키 T): Overlay 캔버스 아래 선택한 요소의 부모 사각형, 핸들 8 개, 피벗 원, 앵커 삼각형을 그립니다.<br>안쪽 드래그로 이동하고 핸들로 크기를 바꿉니다(Alt 가운데 기준, Shift 비율 유지). 부모·형제 가장자리에 8 출력 픽셀 스냅이 걸리며(Ctrl 로 끔), 화살표 키는 1 단위(Shift 는 10 단위)씩 움직입니다.<br>제자리 클릭은 <code>UISystem::PickElement</code> 로 UI 를 고르고, 같은 자리를 반복해 누르면 아래 요소로 차례로 내려갑니다. 위치 계산에는 <code>UISystem::GetElementGeometry</code> 가 준 부모 공간·변환을 씁니다.</li>
 <li><b>Inspector.</b> 앵커 프리셋(<code>DrawAnchorPresets</code>, 유니티 Alt+Shift 동작)을 제공합니다.<br>캔버스 아래 오브젝트는 Transform 의 Position 칸 대신 "UI element: position/size in RectTransform …" 안내 줄을 보여 주며(<code>UISystem::IsUnderCanvas</code>), 레이아웃이 정하는 값에는 "driven:" 안내를 붙입니다.</li>
-<li><b>저장.</b> UI 컴포넌트도 <code>Reflect(PropertyVisitor&amp;)</code> 로 씬 JSON 에 들어갑니다. 새 방문자 함수로 <code>Float2</code>, <code>ObjectRef</code>(소유자 기준 상대 경로 문자열 — <code>"."</code>, <code>"../Handle"</code>), <code>Event</code>(<code>UIEventEncode</code> 의 JSON)가 있으며, 상대 경로라 복제·프리팹 인스턴스·되돌리기 뒤에도 그대로 맞습니다.<br><code>UIImage</code> 의 종류는 <code>"imageType"</code> 으로 씁니다 — <code>"type"</code> 은 컴포넌트 JSON 의 타입 이름 키라 덮어쓰면 다시 열 때 예외가 났습니다(<a href="../plan/ui-canvas-plan.html#r3">계획 10장 3단계</a>).<br>형제 순서가 그리는 순서이므로 <code>SceneSerializer</code> 가 <code>"sibling"</code> 을 저장하고 읽을 때 그 순서로 정렬합니다.</li>
+<li><b>저장.</b> UI 컴포넌트도 <code>Reflect(PropertyVisitor&amp;)</code> 로 씬 JSON 에 들어갑니다. 새 방문자 함수로 <code>Float2</code>, <code>ObjectRef</code>(소유자 기준 상대 경로 문자열 — <code>"."</code>, <code>"../Handle"</code>), <code>Event</code>(<code>UIEventEncode</code> 의 JSON)가 있으며, 상대 경로라 복제·프리팹 인스턴스·되돌리기 뒤에도 그대로 맞습니다.<br><code>UIImage</code> 의 종류는 <code>"imageType"</code> 으로 씁니다 — <code>"type"</code> 은 컴포넌트 JSON 의 타입 이름 키라 덮어쓰면 다시 열 때 예외가 났습니다(<a href="../features/ui-canvas/ui-canvas-plan.html#r3">계획 10장 3단계</a>).<br>형제 순서가 그리는 순서이므로 <code>SceneSerializer</code> 가 <code>"sibling"</code> 을 저장하고 읽을 때 그 순서로 정렬합니다.</li>
 </ul>
 </section>
 
@@ -395,14 +395,14 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 <p><code>UiShowcase.json</code> 을 열고 재생합니다. Overlay 캔버스에는 위쪽 제목 띠, 왼쪽 메뉴(버튼·토글 그룹·볼륨 슬라이더), 오른쪽 인벤토리 Scroll View, 아래 체력 막대(Filled 0.65)와 단축칸 격자가 있습니다. World 캔버스에는 헬멧 위 이름표(<code>Billboard</code> 스크립트가 카메라를 향하게 돌림)와 기둥에 반쯤 가려진 키오스크 패널이 있습니다.</p>
 <p>창 크기를 바꾸면 match 0.5 배율대로 전체가 커지고 작아집니다 <span class="tag chk">예상</span>. 클릭 수 버튼은 <code>UiClickCounter.Increment</code> 에 저장되는 연결로 묶여 있습니다.</p>
 <h3 id="lab-e2">E2. 감마 블렌딩 값 재기 <span class="tag">픽셀</span></h3>
-<p>검증 씬 UiAnchors 의 반투명 Half(검정 위 흰색 α 0.5) 픽셀을 스크린샷에서 읽습니다. 128 ± 1 이면 감마 공간 블렌딩입니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r1">계획 10장 1단계</a>). <code>check_ui_rects.py</code> 가 이 값을 검사합니다. 글자 쪽은 별도 검증 씬 UiText 에서 봅니다. 파란 판 위 빨간 글자는 모든 픽셀이 G = 0, R + B = 255 ± 1 이어야 합니다(<code>check_ui_text.py</code> "Blend").</p>
+<p>검증 씬 UiAnchors 의 반투명 Half(검정 위 흰색 α 0.5) 픽셀을 스크린샷에서 읽습니다. 128 ± 1 이면 감마 공간 블렌딩입니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r1">계획 10장 1단계</a>). <code>check_ui_rects.py</code> 가 이 값을 검사합니다. 글자 쪽은 별도 검증 씬 UiText 에서 봅니다. 파란 판 위 빨간 글자는 모든 픽셀이 G = 0, R + B = 255 ± 1 이어야 합니다(<code>check_ui_text.py</code> "Blend").</p>
 <h3 id="lab-e3">E3. 아틀라스가 커지는 순간 <span class="tag">로그</span></h3>
-<p>검증 씬 UiTextAtlas(64 px 한글 400 자)를 열면 첫 프레임 로그에 <code>UI: 글리프 아틀라스 1024² → 2048² 로 다시 구움</code> 과 <code>UI: 글리프 아틀라스 텍스처 2048² (버전 2)</code> 가 나옵니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r2">계획 10장 2단계</a>). 64 px 한글 한 칸을 여백 포함 대략 60×60 텍셀로 잡으면 1024² 에는 (1024 / 60)² ≈ 290 자 정도라 400 자에서 넘치는 것이 맞습니다 <span class="tag chk">계산값</span>. 칸 크기는 어림이며 실제는 글자마다 다릅니다.</p>
+<p>검증 씬 UiTextAtlas(64 px 한글 400 자)를 열면 첫 프레임 로그에 <code>UI: 글리프 아틀라스 1024² → 2048² 로 다시 구움</code> 과 <code>UI: 글리프 아틀라스 텍스처 2048² (버전 2)</code> 가 나옵니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r2">계획 10장 2단계</a>). 64 px 한글 한 칸을 여백 포함 대략 60×60 텍셀로 잡으면 1024² 에는 (1024 / 60)² ≈ 290 자 정도라 400 자에서 넘치는 것이 맞습니다 <span class="tag chk">계산값</span>. 칸 크기는 어림이며 실제는 글자마다 다릅니다.</p>
 <h3 id="lab-e4">E4. 톤매핑 뒤라는 것 확인 <span class="tag">비교</span></h3>
-<p>쇼케이스에서 노출을 크게 바꾸거나 TAA·모션 블러를 켜고 카메라를 돌립니다. 장면은 밝기가 바뀌고 번지지만 Overlay HUD 의 픽셀은 그대로입니다 <span class="tag chk">예상</span>. World 패널은 TAA + 모션 블러를 켰을 때 패널 영역 최대 차 13(버튼 부근 6)이 기록되어 있고, 원인은 나누어 보지 않았습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r8">계획 10장 8단계</a>). 지터가 들어간 깊이와 지터 없는 패널의 경계 차, 패널 뒤 장면 자체가 TAA 로 바뀐 것 중 무엇인지 나눠 보는 것이 다음 실험입니다.</p>
+<p>쇼케이스에서 노출을 크게 바꾸거나 TAA·모션 블러를 켜고 카메라를 돌립니다. 장면은 밝기가 바뀌고 번지지만 Overlay HUD 의 픽셀은 그대로입니다 <span class="tag chk">예상</span>. World 패널은 TAA + 모션 블러를 켰을 때 패널 영역 최대 차 13(버튼 부근 6)이 기록되어 있고, 원인은 나누어 보지 않았습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r8">계획 10장 8단계</a>). 지터가 들어간 깊이와 지터 없는 패널의 경계 차, 패널 뒤 장면 자체가 TAA 로 바뀐 것 중 무엇인지 나눠 보는 것이 다음 실험입니다.</p>
 <h3 id="lab-e5">E5. 전체 자동 검증 <span class="tag">스크립트</span></h3>
 <p><code>python Projects/SherlockTestScenes/Scripts/Tests/verify_ui_stages.py --backend=d3d12</code>(선택: <code>--config=Release</code>, <code>--only=click,widgets,layout,nav,rect,world,showcase,regress</code>)를 실행합니다. 검증 씬을 임시 폴더에 만들고 에디터를 자동화 인자로 띄워 로그·스크린샷을 기대값과 비교합니다.</p>
-<p>Debug D3D11·Debug D3D12·Release D3D11 에서 32 / 32 통과했고, 뒤에 넣은 "핫리로드가 실제로 일어남"·종료 코드 검사까지 33 항목으로 Debug D3D11 에서 다시 통과했습니다(종료 코드가 0 이 아니면 그것도 실패로 셉니다) <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../plan/ui-canvas-plan.html#r-all">계획 10장 3~8단계 공통</a>). <code>check_ui_fonts.py</code> 는 <code>Assets/UiTestFonts/Karla-Regular.ttf</code> 가 있을 때만 돕니다(저장소에 없음).</p>
+<p>Debug D3D11·Debug D3D12·Release D3D11 에서 32 / 32 통과했고, 뒤에 넣은 "핫리로드가 실제로 일어남"·종료 코드 검사까지 33 항목으로 Debug D3D11 에서 다시 통과했습니다(종료 코드가 0 이 아니면 그것도 실패로 셉니다) <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-plan.html#r-all">계획 10장 3~8단계 공통</a>). <code>check_ui_fonts.py</code> 는 <code>Assets/UiTestFonts/Karla-Regular.ttf</code> 가 있을 때만 돕니다(저장소에 없음).</p>
 <h3 id="lab-e6">E6. 배치가 끊기는 것 보기 <span class="tag">통계</span></h3>
 <p>같은 아이콘 텍스처를 쓰는 이미지와 그 이름 글자를 짝으로 열 개 놓으면(Hierarchy 순서 아이콘 → 글자 → 아이콘 …) 텍스처가 매번 바뀌어 명령이 20 개가 됩니다. 겹치지 않는다면 아이콘 열 개를 먼저, 글자 열 개를 뒤에 두는 순서로 바꿔 2 개로 줄일 수 있습니다 <span class="tag chk">예상</span>. <code>RenderCanvasPass</code> 가 명령마다 <code>m_stats.draws</code> 를 하나씩 올리므로 에디터 렌더 통계의 <code>draws</code> 에서 차이를 봅니다.</p>
 </section>
@@ -420,12 +420,12 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 <tr><td>요소가 많으면 CPU 시간이 늘어남</td><td>매 프레임 전체 Build, 더티 표시 없음</td><td>1,000 요소 0.48~0.50 ms, 목표 0.5 ms 를 겨우 맞춤 (5.2)</td></tr>
 <tr><td>이모지·없는 글자가 □</td><td>대체 글꼴 목록 없음</td><td>□ 는 흰 사각형 네 변 (4.4)</td></tr>
 <tr><td>아랍어·데바나가리 등이 틀림, 합자 없음</td><td>셰이핑 없음, 커닝은 쌍 조정만</td><td>한글 완성형·라틴은 됨</td></tr>
-<tr><td>글자 입력칸이 없음</td><td>WM_CHAR·IME 조합 처리 없음</td><td>InputField 는 범위 밖 (<a href="../plan/ui-canvas-plan.html#out">계획 8장</a>)</td></tr>
+<tr><td>글자 입력칸이 없음</td><td>WM_CHAR·IME 조합 처리 없음</td><td>InputField 는 범위 밖 (<a href="../features/ui-canvas/ui-canvas-plan.html#out">계획 8장</a>)</td></tr>
 <tr><td>큰 글자를 많이 쓰면 □ 가 섞임</td><td>아틀라스 최대 2048², 포화 시 120 프레임 동안 있는 글자만 씀</td><td>4.2</td></tr>
 <tr><td>dirty 업로드가 생각보다 큼</td><td>새 글자들을 감싼 사각형 하나여서 그 사이의 옛 글자도 다시 올림. D3D12 는 호출마다 업로드 버퍼를 새로 만듦</td><td>글자가 처음 나올 때만 생기는 비용</td></tr>
 <tr><td>캔버스 33 번째부터 안 보임</td><td><code>canvasMatrices[32]</code>, 두 뷰 합계</td><td>경고 한 번 (<code>BuildView</code>)</td></tr>
 <tr><td>장면 물체에 가려진 World 패널이 그 물체 너머로도 클릭됨</td><td>히트 테스트가 장면 가림을 보지 않음</td><td>유니티 GraphicRaycaster 기본과 같음 (6.1)</td></tr>
-<tr><td>Constant Pixel Size 캔버스가 미리보기 창에서 넘침</td><td>픽셀 크기 그대로라 작은 타깃을 벗어남</td><td>유니티 Game 뷰를 작게 했을 때와 같음 (<a href="../plan/ui-canvas-plan.html#r1">계획 10장 1단계</a>)</td></tr>
+<tr><td>Constant Pixel Size 캔버스가 미리보기 창에서 넘침</td><td>픽셀 크기 그대로라 작은 타깃을 벗어남</td><td>유니티 Game 뷰를 작게 했을 때와 같음 (<a href="../features/ui-canvas/ui-canvas-plan.html#r1">계획 10장 1단계</a>)</td></tr>
 <tr><td>캔버스 안의 캔버스가 따로 정렬되지 않음</td><td>가장 위 Canvas 만 루트로 봄</td><td><code>UISystem::FindCanvas</code></td></tr>
 </table>
 </section>
@@ -449,7 +449,7 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 </table>
 <h3 id="refs">참고 문서</h3>
 <ul>
-<li><a href="../plan/ui-canvas-plan.html">게임 UI(캔버스) 구현 계획</a> — 설계 결정 표(<a href="../plan/ui-canvas-plan.html#d-table">3.2</a>), 프레임 흐름(<a href="../plan/ui-canvas-plan.html#d-frame">3.4</a>, 코드와 다른 데가 있음), 미확인 사항 확인 결과(<a href="../plan/ui-canvas-plan.html#unknown">7장</a>), 단계별 구현 결과와 측정(<a href="../plan/ui-canvas-plan.html#result">10장</a>)</li>
+<li><a href="../features/ui-canvas/ui-canvas-plan.html">게임 UI(캔버스) 구현 계획</a> — 설계 결정 표(<a href="../features/ui-canvas/ui-canvas-plan.html#d-table">3.2</a>), 프레임 흐름(<a href="../features/ui-canvas/ui-canvas-plan.html#d-frame">3.4</a>, 코드와 다른 데가 있음), 미확인 사항 확인 결과(<a href="../features/ui-canvas/ui-canvas-plan.html#unknown">7장</a>), 단계별 구현 결과와 측정(<a href="../features/ui-canvas/ui-canvas-plan.html#result">10장</a>)</li>
 <li><a href="../overview/rendering-analysis.html#c20-31">rendering-analysis 20.31</a> — 엔진 안의 자리, <a href="../overview/rendering-analysis.html#c16-12">16.12</a> Rect 툴과 UI 메뉴, <a href="../overview/rendering-analysis.html#c17-17">17.17</a> 재생 중 이벤트와 스크립트 연결</li>
 <li><a href="../overview/glossary.html#gameui">용어집 5장 게임 UI</a></li>
 <li><a href="frame-structure-study.html">프레임 구조 학습</a> — 이 문서의 그림 1 앞뒤 전체 순서</li>

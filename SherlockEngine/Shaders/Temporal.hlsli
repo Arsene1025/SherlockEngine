@@ -1,4 +1,4 @@
-// 시간 셋 (Layout_Temporal): 속도 디버그·모션 블러·TAA 가 같이 쓰는 선언 (docs/plan/velocity-motionblur-taa-plan.html).
+// 시간 셋 (Layout_Temporal): 속도 디버그·모션 블러·TAA 가 같이 쓰는 선언 (docs/features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html).
 //   b0 PerFrame (Common.hlsli), b4 PostParams · t13 입력 · s6 선형 Clamp (Post.hlsli), t23 깊이, t7 속도, t24 TAA 히스토리.
 // 셋은 뷰마다 (ViewTarget::temporalSet, TAA 는 history 핑퐁마다 한 벌씩).
 #ifndef SHERLOCK_TEMPORAL_HLSLI

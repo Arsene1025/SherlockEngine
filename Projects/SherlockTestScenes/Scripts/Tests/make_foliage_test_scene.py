@@ -12,11 +12,11 @@
 #     풀 약 1 천만 삼각형을 단마다 다시 그려 그림자 패스가 GPU 시간의 대부분이 됨 (Release D3D12 측정 12 ms → 끄면 약 2 ms).
 #     돌은 일반 인스턴스 그림자. 풀 그림자 비교: GRASS_SHADOWS = True 로 다시 생성.
 #     배치 비교: --instancing=0/1, --gpu-culling=1 --verify-gpu-culling=1.
-#     먼 풀 카드 (docs/plan/foliage-billboard-lod-plan.html): GRASS_CARDS 면 풀 메시 항목마다 farMesh(같은 종류의 카드 메시,
+#     먼 풀 카드 (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html): GRASS_CARDS 면 풀 메시 항목마다 farMesh(같은 종류의 카드 메시,
 #     Models/GrassCards01 — make_grass_cards.py 로 먼저 생성)·farDistance(GRASS_CARD_DISTANCE m)를 씀. 비교: --mesh-lod=0/1.
 #
 #   InstancingFoliageMoving1.json / InstancingFoliageMoving10.json  위 씬에서 오브젝트의 1 % / 10 % 가 움직이는 변형
-#     (그리기 목록 캐시 측정·검증, docs/plan/draw-list-cache-plan.html). 움직이는 것의 절반은 Rotator 를 직접 붙인 풀·돌
+#     (그리기 목록 캐시 측정·검증, docs/features/draw-list-cache/draw-list-cache-plan.html). 움직이는 것의 절반은 Rotator 를 직접 붙인 풀·돌
 #     (컴포넌트가 있어 매 프레임 다시 계산하는 경로), 나머지 절반은 Rotator 가 붙은 축(Pivot) 8 개의 자식으로 옮긴 풀·돌
 #     (자기에게는 컴포넌트가 없고 부모의 Transform 이 바뀌어 움직이는 경로). 자식은 월드 자리가 같도록 축 기준 로컬 위치로 바꿈.
 #     재생(--play=1) 중에만 움직임. InstancingFoliage.json 을 읽어 만드므로 그것을 먼저 생성.

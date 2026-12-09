@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>TAA 학습 문서</h1>
   <p>시간 누적 안티에일리어싱 — 서브픽셀 지터, 속도로 재투영, 히스토리 클리핑, 우리 엔진의 리졸브 패스와 리셋 규칙</p>
-  <p>2026-11-25 · 렌더러 공부 순서 중 "시간 축 효과" 묶음의 문서입니다. TAA 이야기는 지금까지 <a href="../plan/velocity-motionblur-taa-plan.html#s3">속도 버퍼·모션 블러·TAA 구현 계획 3단계</a>(맨 위 "구현하면서 바뀐 점" 포함), <a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28 적용 기록</a>, <a href="../overview/glossary.html#graphics">용어집</a>의 TAA·서브픽셀 지터·히스토리 클리핑 행에 흩어져 있었습니다. 이 문서는 원리부터 다시 설명하고 현재 코드에 맞춰 정리합니다.</p>
+  <p>2026-11-25 · 렌더러 공부 순서 중 "시간 축 효과" 묶음의 문서입니다. TAA 이야기는 지금까지 <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s3">속도 버퍼·모션 블러·TAA 구현 계획 3단계</a>(맨 위 "구현하면서 바뀐 점" 포함), <a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28 적용 기록</a>, <a href="../overview/glossary.html#graphics">용어집</a>의 TAA·서브픽셀 지터·히스토리 클리핑 행에 흩어져 있었습니다. 이 문서는 원리부터 다시 설명하고 현재 코드에 맞춰 정리합니다.</p>
   <p>속도 버퍼 자체는 <a href="../study/velocity-buffer-study.html">속도 버퍼 학습</a>, 모션 블러는 <a href="../study/motion-blur-study.html">모션 블러 학습</a>, 후처리 체인 전체는 <a href="../study/post-process-study.html">후처리 학습</a>에 있으므로 여기서는 링크만 겁니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
   <p class="foot">2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 Effects 패스와 지터 표에 빗줄기·튐을 넣고(3장, 4-2, 10장), 시간 셋 t24 와 프레임 셋 t24(비 차폐 맵)의 번호 공유를 코드 지도에 적었습니다.</p>
@@ -68,7 +68,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>FXAA·SMAA (후처리 필터)</td><td>새 샘플 없음. 완성된 화면에서 가장자리를 찾아 흐림</td><td>풀스크린 패스 1~3 개</td><td>픽셀보다 작은 하이라이트는 정보가 없어 못 고침. 프레임마다 따로 판정해 움직이면 깜빡임이 남음. 엔진에 없음</td></tr>
 <tr><td>TAA</td><td>지난 프레임들. 매 프레임 픽셀 안의 다른 위치를 그려 쌓음</td><td>풀스크린 패스 2 개(리졸브 + 복사), 히스토리 텍스처 2 장</td><td>속도 버퍼가 꼭 있어야 하고, 틀리면 잔상(고스팅)이나 흐림이 생김</td></tr>
 </table>
-<p>TAA 는 프레임당 셰이딩 비용을 늘리지 않고 시간 방향으로 샘플을 나눠 얻습니다. 기하·셰이딩·잡음을 한 번에 다룬다는 점도 FXAA 계열과 다릅니다. 그 대가는 "지난 프레임의 그 표면이 지금 어디 있는가"를 정확히 알아야 한다는 것이고, 이 위치를 알려 주는 것이 속도 버퍼(<a href="../study/velocity-buffer-study.html">속도 버퍼 학습</a>)입니다. 계획 문서의 개념 설명은 <a href="../plan/velocity-motionblur-taa-plan.html#c-taa">계획 2.4</a>에 있습니다.</p>
+<p>TAA 는 프레임당 셰이딩 비용을 늘리지 않고 시간 방향으로 샘플을 나눠 얻습니다. 기하·셰이딩·잡음을 한 번에 다룬다는 점도 FXAA 계열과 다릅니다. 그 대가는 "지난 프레임의 그 표면이 지금 어디 있는가"를 정확히 알아야 한다는 것이고, 이 위치를 알려 주는 것이 속도 버퍼(<a href="../study/velocity-buffer-study.html">속도 버퍼 학습</a>)입니다. 계획 문서의 개념 설명은 <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#c-taa">계획 2.4</a>에 있습니다.</p>
 </section>
 
 <section id="principle">
@@ -103,7 +103,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li><b>HDR 구간</b> — <code>Renderer::ApplyHdrEffects</code>(<code>Graphics/RendererPost.cpp</code>): (속도 디버그 뷰면 속도 디버그 패스만) → <b>TAA 리졸브 → 복사</b> → 모션 블러 → 블러 → 블룸.</li>
 <li><b>톤 패스와 UI</b> — 노출·ACES·색 효과 뒤 sRGB 로 인코딩하고, 게임 UI 는 그 위에 지터 없이 그립니다. 그래서 UI 는 TAA 를 받지 않습니다.</li>
 </ol>
-<p>순서의 이유는 코드 주석과 계획에 적혀 있습니다. TAA 를 모션 블러 앞에 두는 것은 "지터가 남은 이미지를 정리한 뒤 번지게" 하려는 것입니다(<code>ApplyHdrEffects</code> 의 TAA 절 주석, <a href="../plan/velocity-motionblur-taa-plan.html#d-chain">계획 3.5</a>, UE 도 같은 순서). 체인 전체의 순서는 <a href="../study/post-process-study.html">후처리 학습</a>에 있습니다. 하나 덧붙이면, 히스토리에는 모션 블러 전 결과가 저장되므로 블러가 다음 프레임의 히스토리로 되먹임되지 않습니다.</p>
+<p>순서의 이유는 코드 주석과 계획에 적혀 있습니다. TAA 를 모션 블러 앞에 두는 것은 "지터가 남은 이미지를 정리한 뒤 번지게" 하려는 것입니다(<code>ApplyHdrEffects</code> 의 TAA 절 주석, <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-chain">계획 3.5</a>, UE 도 같은 순서). 체인 전체의 순서는 <a href="../study/post-process-study.html">후처리 학습</a>에 있습니다. 하나 덧붙이면, 히스토리에는 모션 블러 전 결과가 저장되므로 블러가 다음 프레임의 히스토리로 되먹임되지 않습니다.</p>
 <p>메인 뷰와 카메라 미리보기 뷰는 <code>ViewTarget</code> 을 따로 가지므로 지터 위상, 지난 행렬, 히스토리 두 장이 모두 뷰마다 따로입니다.</p>
 </section>
 
@@ -153,7 +153,7 @@ proj = P · Translation(jitter.x, jitter.y, 0)    // 행 벡터 관례: clip' = 
 <table>
 <tr><th>값</th><th>지터</th><th>근거와 설명</th></tr>
 <tr><td>b0 <code>proj</code>·<code>viewProj</code>·<code>invViewProj</code></td><td>들어감</td><td>래스터화 위치를 옮기는 것이 목적. <code>invViewProj</code> 도 같이 바뀌어 디퍼드 위치 복원이 지터된 깊이와 맞음</td></tr>
-<tr><td>b0 <code>unjitteredViewProj</code>·<code>prevUnjitteredViewProj</code></td><td>안 들어감</td><td>속도에 지터가 섞이면 정지 화면에서도 속도가 0 이 아니게 되고, TAA 가 지터를 되돌려 수렴하지 않음(<a href="../plan/velocity-motionblur-taa-plan.html#c-jitter">계획 2.5</a>)</td></tr>
+<tr><td>b0 <code>unjitteredViewProj</code>·<code>prevUnjitteredViewProj</code></td><td>안 들어감</td><td>속도에 지터가 섞이면 정지 화면에서도 속도가 0 이 아니게 되고, TAA 가 지터를 되돌려 수렴하지 않음(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#c-jitter">계획 2.5</a>)</td></tr>
 <tr><td>카메라 행렬(컬링·그림자 캐스케이드)</td><td>안 들어감</td><td><code>UploadPerFrameConstants</code> 의 지터 주석("카메라 행렬(컬링·그림자)은 그대로"). 그림자 맵까지 흔들면 그림자 텍셀 경계가 따로 떨리게 됨</td></tr>
 <tr><td>파티클 빌보드·빗줄기·튐·디버그 선</td><td>들어감</td><td>b0 를 쓰므로 같이 흔들림(계획 3단계-1). 빗줄기·튐 VS(<code>RainVertexShader.hlsl</code>, <code>RainSplashVertexShader.hlsl</code>)도 b0 의 <code>view</code>·<code>proj</code> 로 투영함</td></tr>
 <tr><td>게임 UI</td><td>안 들어감</td><td>톤 패스 뒤에 지터 없이 그림. World 캔버스는 지터된 깊이로 가려지므로 가장자리가 1 px 이내로 흔들릴 수 있음(<code>Renderer.cpp</code> 의 <code>Pass_UIWorld</code> 설정 주석)</td></tr>
@@ -224,7 +224,7 @@ result   = (current · wCurrent + history · wHistory) / (wCurrent + wHistory)</
 <p>Y 는 노출·톤매핑 전 선형 HDR 값입니다. 가중은 노출을 곱하기 전 값에 걸리므로 노출 설정과 무관하고, 조명이 세서 HDR 값이 큰 씬일수록 밝은 값을 누르는 효과가 강해집니다. 마지막에 RGB 로 되돌리고 0 에서 자릅니다.</p>
 
 <h3>5-6. 리졸브가 하지 않는 것</h3>
-<p>리졸브는 이번 프레임 값을 재구성 필터로 다시 거르지 않고 지터된 한 샘플을 그대로 씁니다. 그래서 결과에는 이번 지터가 α 만큼 남습니다. 리졸브 뒤 샤프닝 패스는 없고, 텍스처 밉 LOD 음수 바이어스도 없습니다(두 RHI 의 샘플러 생성이 <code>MipLODBias = 0</code>). 계획에서 범위 밖으로 둔 항목입니다(<a href="../plan/velocity-motionblur-taa-plan.html#s3-settings">계획 3단계-3</a>).</p>
+<p>리졸브는 이번 프레임 값을 재구성 필터로 다시 거르지 않고 지터된 한 샘플을 그대로 씁니다. 그래서 결과에는 이번 지터가 α 만큼 남습니다. 리졸브 뒤 샤프닝 패스는 없고, 텍스처 밉 LOD 음수 바이어스도 없습니다(두 RHI 의 샘플러 생성이 <code>MipLODBias = 0</code>). 계획에서 범위 밖으로 둔 항목입니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s3-settings">계획 3단계-3</a>).</p>
 </section>
 
 <section id="history">
@@ -266,7 +266,7 @@ result   = (current · wCurrent + history · wHistory) / (wCurrent + wHistory)</
 <p>게임 코드가 카메라를 순간 이동시키는 경우는 감지하지 않으므로 그 코드가 <code>Renderer::ResetTemporalHistory</code> 를 직접 불러야 합니다(<a href="../overview/rendering-analysis.html#c22-4">rendering-analysis 22.4</a>).</p>
 
 <h3>6-3. 디버그 뷰</h3>
-<p>디버그 뷰(알베도·노멀·속도 …)가 켜지면 <code>TaaActive</code> 가 거짓이라 지터도 리졸브도 없습니다. 디버그 색을 여러 프레임 섞으면 읽을 수 없기 때문입니다(<code>TaaActive</code> 주석). 뷰 16·17(속도·속도 오차)은 TAA 절에 오기 전에 속도 디버그 패스만 그리고 <code>ApplyHdrEffects</code> 를 끝냅니다. 디버그 뷰를 끈 첫 프레임은 히스토리가 없는 상태라 옛 디버그 색이 섞이지 않습니다. 블러·블룸은 뷰 16·17 을 빼면 디버그 뷰에서도 돕니다(<a href="../plan/velocity-motionblur-taa-plan.html#unknown">계획 7.4</a>).</p>
+<p>디버그 뷰(알베도·노멀·속도 …)가 켜지면 <code>TaaActive</code> 가 거짓이라 지터도 리졸브도 없습니다. 디버그 색을 여러 프레임 섞으면 읽을 수 없기 때문입니다(<code>TaaActive</code> 주석). 뷰 16·17(속도·속도 오차)은 TAA 절에 오기 전에 속도 디버그 패스만 그리고 <code>ApplyHdrEffects</code> 를 끝냅니다. 디버그 뷰를 끈 첫 프레임은 히스토리가 없는 상태라 옛 디버그 색이 섞이지 않습니다. 블러·블룸은 뷰 16·17 을 빼면 디버그 뷰에서도 돕니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#unknown">계획 7.4</a>).</p>
 </section>
 
 <section id="settings">
@@ -319,7 +319,7 @@ result   = (current · wCurrent + history · wHistory) / (wCurrent + wHistory)</
 <p><code>TaaPlumbing.json</code>(피드백 1)을 <code>--taa-jitter=0</code> 으로 찍은 화면과 <code>--taa=0</code> 으로 찍은 화면을 비교합니다. 5-1 의 (1) 에서 이번 색을 그대로 내고 복사도 값을 바꾸지 않으므로 차이가 0 픽셀이어야 합니다. 기록은 0 px 이고, D3D11 과 D3D12 의 결과도 같았습니다(<a href="../overview/rendering-analysis.html#c20-28">20.28</a>).</p>
 
 <h3>E2. 지터가 보이는지 <span class="tag chk">예상</span></h3>
-<p><code>TaaPlumbing.json</code>(피드백 1)에서 <code>--taa-jitter=1</code> 로 <code>--exit-after=40</code> 과 <code>41</code> 을 찍으면 위상이 하나 달라 화면이 1 픽셀 미만으로 어긋납니다. <code>--taa-jitter=0</code> 이면 두 장이 같습니다. 계획의 합격선(<a href="../plan/velocity-motionblur-taa-plan.html#s3-todo">계획 3-2</a>)이고 측정 숫자는 기록에 없습니다.</p>
+<p><code>TaaPlumbing.json</code>(피드백 1)에서 <code>--taa-jitter=1</code> 로 <code>--exit-after=40</code> 과 <code>41</code> 을 찍으면 위상이 하나 달라 화면이 1 픽셀 미만으로 어긋납니다. <code>--taa-jitter=0</code> 이면 두 장이 같습니다. 계획의 합격선(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s3-todo">계획 3-2</a>)이고 측정 숫자는 기록에 없습니다.</p>
 
 <h3>E3. 정지 화면 안티에일리어싱 <span class="tag chk">예상</span></h3>
 <p><code>TaaEdges.json</code> 을 <code>--exit-after=40</code> 으로 TAA 켬·끔 두 번 찍어 비스듬한 가장자리를 확대합니다. 40 프레임이면 반감기(6.6 프레임)의 여섯 배가 지나 거의 수렴한 상태입니다. 같은 인자로 두 번 실행하면 같은 화면이어야 합니다(결정적 지터).</p>
@@ -329,7 +329,7 @@ result   = (current · wCurrent + history · wHistory) / (wCurrent + wHistory)</
 
 <h3>E5. 고스팅 <span class="tag chk">예상</span></h3>
 <p><code>TaaMotionBlur.json</code> 을 재생합니다. 헬멧이 <code>Rotator</code> 로 초당 360° 돌고 뒤에 바닥이 보입니다. <code>TaaEdges.json</code> 은 Sponza 한 덩어리(<code>Sponza/node0</code>)와 카메라뿐이라 <code>--spin</code> 을 주면 씬 전체가 돌아 잔상을 볼 배경이 없습니다.</p>
-<p>회전하는 물체 뒤에 잔상 띠가 없어야 합니다(<a href="../plan/velocity-motionblur-taa-plan.html#s3-verify">계획 3단계-5</a>). <code>kClipGamma</code> 를 잠깐 3 으로 올리면 상자가 넓어져 드러난 배경에 옛 색이 남는 것을 볼 수 있습니다. 확인한 뒤 되돌립니다.</p>
+<p>회전하는 물체 뒤에 잔상 띠가 없어야 합니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s3-verify">계획 3단계-5</a>). <code>kClipGamma</code> 를 잠깐 3 으로 올리면 상자가 넓어져 드러난 배경에 옛 색이 남는 것을 볼 수 있습니다. 확인한 뒤 되돌립니다.</p>
 
 <h3>E6. 리셋 <span class="tag ok">확인함 (2026-11-23)</span></h3>
 <p><code>CameraSwitch.json</code> 같은 씬에서 <code>--event-frame</code> 을 <code>exit-after − 1</code> 로 두고 미리보기 전환(<code>--select</code>)·되돌리기(<code>--undo</code>)·재생 중 카메라 컷을 일으킵니다. 이벤트 직후 첫 프레임이 처음부터 새로 그린 화면과 같아야 합니다. 기록된 세 경우(미리보기 전환·되돌리기·카메라 컷) 모두 0 px 입니다(<a href="../overview/rendering-analysis.html#c20-28">20.28</a>). 씬 뷰 크기 변경은 자동화 수단이 없어 손으로 확인합니다.</p>
@@ -340,7 +340,7 @@ result   = (current · wCurrent + history · wHistory) / (wCurrent + wHistory)</
 <table>
 <tr><th>증상</th><th>원인</th><th>이 엔진에서</th></tr>
 <tr><td>정지 화면이 끈 화면보다 부드러움</td><td>지터 샘플 평균 자체가 픽셀 넓이의 상자 필터</td><td>샤프닝·밉 LOD 음수 바이어스 없음(5-6). 피드백을 올리면 덜하지만 가장자리가 흔들림</td></tr>
-<tr><td>파티클·빗줄기·디버그 선 뒤로 옅은 잔상</td><td>속도를 쓰지 않아 뒤 표면 속도로 재투영됨</td><td>Effects 패스(3장)<br>빠른 파티클은 클리핑에 걸려 대체로 괜찮음<br>빗줄기는 TAA 를 켜도 남고 1 픽셀 줄이 약간 흐려진다고 기록됨(<a href="../plan/rain-record.html#v-live">비 구현 기록 9.3</a>)<br>반응성 마스크는 남은 과제(<a href="../plan/velocity-motionblur-taa-plan.html#s3-risk">계획 3단계-6</a>, <a href="../overview/rendering-analysis.html#c22-4">22.4</a>)</td></tr>
+<tr><td>파티클·빗줄기·디버그 선 뒤로 옅은 잔상</td><td>속도를 쓰지 않아 뒤 표면 속도로 재투영됨</td><td>Effects 패스(3장)<br>빠른 파티클은 클리핑에 걸려 대체로 괜찮음<br>빗줄기는 TAA 를 켜도 남고 1 픽셀 줄이 약간 흐려진다고 기록됨(<a href="../features/rain/rain-record.html#v-live">비 구현 기록 9.3</a>)<br>반응성 마스크는 남은 과제(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s3-risk">계획 3단계-6</a>, <a href="../overview/rendering-analysis.html#c22-4">22.4</a>)</td></tr>
 <tr><td>반투명 물체가 뒤 배경을 따라 끌림</td><td>반투명 PSO 는 속도 RT 쓰기 마스크 0</td><td><code>Renderer::GetPipelineFor</code>. 반투명 밑 불투명 표면의 속도가 남음</td></tr>
 <tr><td>SSAO 무늬가 사라지지 않음</td><td>4×4 베이어 회전이 화면 픽셀에 고정되어 프레임마다 같은 잡음</td><td><code>BAYER4</code> 가 지터 위상을 쓰지 않음. 위상으로 돌리는 것은 선택 항목(계획 3단계-6)</td></tr>
 <tr><td>드러난 배경에 짧은 옛 색</td><td>γ = 1 상자 안에 우연히 들어온 히스토리는 그대로 섞임</td><td>분산 상자 하나만 씀. 속도·깊이로 거부하는 조건은 없음</td></tr>
@@ -350,7 +350,7 @@ result   = (current · wCurrent + history · wHistory) / (wCurrent + wHistory)</
 <tr><td>고정 스텝 물체 주변 잔상·번짐</td><td><code>Rigidbody</code> 는 렌더 보간이 없어 높은 fps 에서 계단처럼 움직임</td><td>속도가 스텝 프레임에만 생김(22.4). 모션 블러 쪽 영향이 더 큼</td></tr>
 <tr><td>밝은 하이라이트가 늦게 나타남</td><td>휘도 역가중이 밝은 이번 값의 비중을 줄임</td><td>5-5 표: Y 10 이면 실제 비중 0.015</td></tr>
 </table>
-<div class="box warn"><b>계획 문서와 다른 곳.</b><ul><li><a href="../plan/velocity-motionblur-taa-plan.html#s3-resolve">계획 3단계-2</a>는 섞기를 <code>lerp(history, current, α)</code> 로 적고 휘도 가중을 덧붙였는데, 코드는 처음부터 YCoCg 에서 휘도 가중으로 섞습니다(5-5).</li><li>계획은 히스토리 유효 검사를 화면 밖 검사와 같은 단계에 두었지만, 코드는 α ≥ 1 검사와 함께 맨 앞(1)에서 합니다.</li><li>계획 3.6 표의 "미리보기 포인터 비교"는 구현에서 오브젝트 id 비교로 바뀌었습니다(계획 문서 맨 위 "구현하면서 바뀐 점"에 기록됨).</li></ul></div>
+<div class="box warn"><b>계획 문서와 다른 곳.</b><ul><li><a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s3-resolve">계획 3단계-2</a>는 섞기를 <code>lerp(history, current, α)</code> 로 적고 휘도 가중을 덧붙였는데, 코드는 처음부터 YCoCg 에서 휘도 가중으로 섞습니다(5-5).</li><li>계획은 히스토리 유효 검사를 화면 밖 검사와 같은 단계에 두었지만, 코드는 α ≥ 1 검사와 함께 맨 앞(1)에서 합니다.</li><li>계획 3.6 표의 "미리보기 포인터 비교"는 구현에서 오브젝트 id 비교로 바뀌었습니다(계획 문서 맨 위 "구현하면서 바뀐 점"에 기록됨).</li></ul></div>
 </section>
 
 <section id="study">
@@ -373,7 +373,7 @@ result   = (current · wCurrent + history · wHistory) / (wCurrent + wHistory)</
 <li>Lasse Jon Fuglsang Pedersen, "Temporal Reprojection Anti-Aliasing in INSIDE", GDC 2016 — 중심 방향 클립(5-4)</li>
 <li>Marco Salvi, "An Excursion in Temporal Supersampling", GDC 2016 — 분산 클리핑(μ ± γσ)</li>
 <li>Lei Yang 외, "A Survey of Temporal Antialiasing Techniques", Eurographics 2020 STAR — 지터 수열·히스토리 거부·한계 정리</li>
-<li>우리 문서:<ul><li><a href="../plan/velocity-motionblur-taa-plan.html#s3">속도 버퍼·모션 블러·TAA 계획 3단계</a>(설계와 검증 합격선) · <a href="../plan/velocity-motionblur-taa-plan.html#d-reset">계획 3.6 히스토리 리셋</a></li><li><a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28</a>(적용 기록과 검증 결과) · <a href="../overview/rendering-analysis.html#c22-4">22.4</a>(한계)</li><li><a href="../overview/glossary.html#graphics">용어집 3장</a>(TAA, 서브픽셀 지터, 히스토리 클리핑)</li><li><a href="../study/velocity-buffer-study.html">속도 버퍼 학습</a> · <a href="../study/motion-blur-study.html">모션 블러 학습</a> · <a href="../study/post-process-study.html">후처리 학습</a></li></ul></li>
+<li>우리 문서:<ul><li><a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s3">속도 버퍼·모션 블러·TAA 계획 3단계</a>(설계와 검증 합격선) · <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-reset">계획 3.6 히스토리 리셋</a></li><li><a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28</a>(적용 기록과 검증 결과) · <a href="../overview/rendering-analysis.html#c22-4">22.4</a>(한계)</li><li><a href="../overview/glossary.html#graphics">용어집 3장</a>(TAA, 서브픽셀 지터, 히스토리 클리핑)</li><li><a href="../study/velocity-buffer-study.html">속도 버퍼 학습</a> · <a href="../study/motion-blur-study.html">모션 블러 학습</a> · <a href="../study/post-process-study.html">후처리 학습</a></li></ul></li>
 </ul>
 </section>
 </main>

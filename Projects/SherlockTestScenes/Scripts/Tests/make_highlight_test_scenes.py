@@ -1,4 +1,4 @@
-# 오브젝트별 강조(Highlight 컴포넌트) 테스트 씬 생성 (docs/plan/object-highlight-record.html).
+# 오브젝트별 강조(Highlight 컴포넌트) 테스트 씬 생성 (docs/features/object-highlight/object-highlight-record.html).
 #
 #   HighlightZero.json       DeferredMaterials.json 의 모든 오브젝트에 값이 0 인 Highlight → DeferredMaterials 와 픽셀이 같아야 함
 #   Highlight.json           DeferredMaterials.json 의 재질별로 효과 하나씩 (디퍼드 재질 D_*, 포워드로 빠지는 재질 F_*)

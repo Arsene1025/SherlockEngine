@@ -1,4 +1,4 @@
-// 속도 버퍼 (docs/plan/velocity-motionblur-taa-plan.html 1단계). 화면 공간 속도 = uv(이번 프레임) − uv(지난 프레임),
+// 속도 버퍼 (docs/features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html 1단계). 화면 공간 속도 = uv(이번 프레임) − uv(지난 프레임),
 // UV 단위 (v 아래로). 받는 쪽은 uv(지난) = uv − velocity 로 지난 프레임 위치를 찾음. 지터는 들어가지 않음 —
 // 두 클립 좌표 모두 b0 의 지터 없는 행렬(unjitteredViewProj · prevUnjitteredViewProj)로 만듦.
 #ifndef SHERLOCK_VELOCITY_HLSLI

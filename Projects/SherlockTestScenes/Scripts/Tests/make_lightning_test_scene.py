@@ -1,4 +1,4 @@
-# 낙뢰 테스트 씬 생성 (docs/plan/lightning-plan.html). 기존 씬은 고치지 않음.
+# 낙뢰 테스트 씬 생성 (docs/features/lightning/lightning-plan.html). 기존 씬은 고치지 않음.
 #
 #   Lightning.json      밤 장면: 하늘 큐브 없음(어두운 배경색), IBL 약하게, 달빛(약한 방향광), 넓은 어두운 바닥, 기둥 몇 개.
 #                       가까운 번개 BoltNear (카메라 앞 약 37 m, 높이 120 m — 위쪽은 화면 밖) 와 먼 번개 BoltFar (약 330 m, 높이 220 m).

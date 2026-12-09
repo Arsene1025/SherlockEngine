@@ -1383,7 +1383,7 @@ int Editor::PickLight(Engine& engine, float mouseX, float mouseY, float x, float
 	return best;
 }
 
-// 컬링 고정 디버그 오버레이 (docs/plan/freeze-culling-camera-plan.html). 고정 중일 때만 그림 — 고정하지 않으면 지금 카메라
+// 컬링 고정 디버그 오버레이 (docs/features/freeze-culling-camera/freeze-culling-camera-plan.html). 고정 중일 때만 그림 — 고정하지 않으면 지금 카메라
 // 자신의 절두체라 변이 화면 가장자리에만 얹혀 정보가 없음. 한 끝이 에디터 카메라 뒤인 변은 앞쪽 몫만 그림 (ProjectSegmentToView).
 // 이 기능 전의 캐스케이드 와이어는 그런 변을 통째로 건너뛰었음.
 //   흰 선      고정 카메라의 전체 절두체 (objects·lights 항목 중 하나라도 켜져 있을 때. 캐스케이드만 고정하면 예전 화면 그대로)
@@ -1723,7 +1723,7 @@ namespace
 		{
 			target.dissolveNoiseScale = after.dissolveNoiseScale;
 		}
-		// 캐릭터 재질 (docs/plan/character-materials-plan.html 4.2)
+		// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html 4.2)
 		const auto copyIf = [&](auto Material::* field)
 		{
 			if (before.*field != after.*field)
@@ -3513,7 +3513,7 @@ void Editor::DrawRenderSettings(Engine& engine)
 	DebugUI::BeginPanel("Render Settings");
 	DebugUI::DrawRenderSettingsPanel(engine.GetRenderer(), engine.GetDevice());
 	RenderSettings& settings = engine.GetRenderer().GetSettings();
-	// 11~15: 디퍼드·클러스터드·SSAO 검증용 (docs/plan/deferred-clustered-ssao-record.html). 13 (SSAO) 은 디퍼드 프레임에서만,
+	// 11~15: 디퍼드·클러스터드·SSAO 검증용 (docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html). 13 (SSAO) 은 디퍼드 프레임에서만,
 	// 5 (UV) 는 G-buffer 에 UV 가 없어 그 프레임을 포워드로 그림.
 	const char* views[] = { "Lit", "Albedo", "World normal", "Depth", "Shadow factor", "UV", "Metal(B)/Rough(G)", "Occlusion", "Shadow cascade", "Specular F0", "Clearcoat",
 							"World position (frac)", "Geometric normal", "SSAO", "Cluster light count", "Cluster depth slice",
@@ -3527,7 +3527,7 @@ void Editor::DrawRenderSettings(Engine& engine)
 	ImGui::Combo("Bone debug (B)", &settings.debugBones, boneModes, IM_ARRAYSIZE(boneModes));
 	DebugUI::DrawShadowPanel(engine.GetScene(), engine.GetRenderer(), engine.GetDevice());
 	{
-		// 컬링 고정 디버그 (docs/plan/freeze-culling-camera-plan.html): 지금 카메라 사본으로 켜 둔 항목을 계산하고, 에디터
+		// 컬링 고정 디버그 (docs/features/freeze-culling-camera/freeze-culling-camera-plan.html): 지금 카메라 사본으로 켜 둔 항목을 계산하고, 에디터
 		// 카메라를 옮겨 바깥에서 결과를 봄. 캐스케이드는 Debug view = Shadow cascade 와 같이 쓰면 색 띠가 보임.
 		// 씬 불러오기·재생 시작·정지에서 자동으로 풀림 (EditorApp::ReleaseCullFreeze).
 		Renderer& renderer = engine.GetRenderer();
@@ -3583,7 +3583,7 @@ void Editor::DrawStats(Engine& engine, const char* sceneName, const ModelStats& 
 		ImGui::TextWrapped("lightning: %u   points %u   flash lights %u   flash %.2f", stats.lightning, stats.lightningPoints, stats.lightningLights, stats.lightningFlash);
 		if (stats.dof)
 		{
-			// 피사계 심도 (docs/plan/dof-plan.html): GPU 초점 거리는 리드백이라 몇 프레임 전 값
+			// 피사계 심도 (docs/features/dof/dof-plan.html): GPU 초점 거리는 리드백이라 몇 프레임 전 값
 			char farText[32];
 			if (stats.dofFarLimit >= 1.0e30f)
 			{

@@ -55,7 +55,7 @@ struct BindingSlot
 constexpr uint32_t kMaxBindingSlots = 24;   // 레이아웃 하나의 슬롯 수
 
 // 레지스터 상한. CBV 와 샘플러는 D3D11 한도(14, 16) 그대로, SRV 는 D3D11 한도(128)보다 좁게 잡음 —
-// D3D11 커맨드 리스트가 스테이지마다 이 크기의 추적 배열을 가짐. SRV 는 캐릭터 재질(docs/plan/character-materials-plan.html 4.9)이
+// D3D11 커맨드 리스트가 스테이지마다 이 크기의 추적 배열을 가짐. SRV 는 캐릭터 재질(docs/features/character-materials/character-materials-plan.html 4.9)이
 // t32~t37 (GB4, 재질 텍스처 다섯 장)을 쓰면서 32 → 48.
 //
 // 레지스터 번호는 "한 PSO 가 쓰는 레이아웃들 안에서만" 겹치지 않으면 됨. 서로 다른 PSO(패스)는 같은 번호를

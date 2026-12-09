@@ -1,4 +1,4 @@
-// 피사계 심도 공용 선언 (docs/plan/dof-plan.html, Graphics/RendererDof.cpp). 컴퓨트 다섯 패스가 include 함:
+// 피사계 심도 공용 선언 (docs/features/dof/dof-plan.html, Graphics/RendererDof.cpp). 컴퓨트 다섯 패스가 include 함:
 //   DofFocusComputeShader      초점 거리 (화면 점 중앙값) + 지수 감쇠 → 초점 버퍼 (u2)
 //   DofPrepareComputeShader    hdr·깊이 → 반해상도 색 + 부호 있는 CoC 반경
 //   DofTileComputeShader       16 px 타일의 앞·뒤 최대 반경 (모드 0 줄이기, 1 이웃 타일까지 넓히기)

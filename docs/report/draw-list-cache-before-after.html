@@ -35,7 +35,7 @@ figure { margin:14px 0; } figure img { width:100%; height:auto; border:1px solid
 <main>
 <header>
   <h1>그리기 목록 캐시 비포/애프터</h1>
-  <p>2026-12-02 · <code>Renderer::BuildDrawList</code> 가 매 프레임 씬의 모든 오브젝트를 처음부터 다시 훑어 그리기 목록을 만들던 것을, 목록을 프레임 사이에 들고 있다가 <b>Transform 이 바뀐 오브젝트와 컴포넌트가 붙은 오브젝트의 자세만 고치도록</b> 바꿨습니다. 목록의 모양이 바뀌는 변경(추가·삭제·메시·재질·컴포넌트·재질의 PSO 필드 등)이 있으면 예전과 같은 코드로 전부 다시 만듭니다. <a href="../plan/draw-list-cache-plan.html">계획</a>의 1단계이고, 2단계는 보류했습니다(5절). 개념 정리는 <a href="../study/draw-list-cache-study.html">공부 문서</a>에 있습니다.</p>
+  <p>2026-12-02 · <code>Renderer::BuildDrawList</code> 가 매 프레임 씬의 모든 오브젝트를 처음부터 다시 훑어 그리기 목록을 만들던 것을, 목록을 프레임 사이에 들고 있다가 <b>Transform 이 바뀐 오브젝트와 컴포넌트가 붙은 오브젝트의 자세만 고치도록</b> 바꿨습니다. 목록의 모양이 바뀌는 변경(추가·삭제·메시·재질·컴포넌트·재질의 PSO 필드 등)이 있으면 예전과 같은 코드로 전부 다시 만듭니다. <a href="../features/draw-list-cache/draw-list-cache-plan.html">계획</a>의 1단계이고, 2단계는 보류했습니다(5절). 개념 정리는 <a href="../study/draw-list-cache-study.html">공부 문서</a>에 있습니다.</p>
   <p class="foot">조건: Release x64, 에디터 창 1280×720(씬 뷰 732×445), vsync 끔, 씬 파일의 기본 카메라, 디퍼드, 인스턴싱 켬, 메시 LOD 켬.<br>변형 셋을 같은 라운드에서 번갈아 실행했습니다: <b>Before</b> = 커밋 <code>ca55476</code> 을 따로 꺼내 빌드한 에디터, <b>Off</b> = 이번 빌드 <code>--draw-list-cache=0</code>, <b>On</b> = 이번 빌드 기본.<br>6 라운드(D3D11·D3D12 각 3), 실행마다 마지막 2000 프레임 평균. 원자료는 <code>docs/report/data/2026-12-02-draw-list-cache/</code>. 아직 커밋하지 않았습니다.</p>
 </header>
 
@@ -197,7 +197,7 @@ figure { margin:14px 0; } figure img { width:100%; height:auto; border:1px solid
   </ol>
 </section>
 
-<p class="foot"><a href="../index.html">← 문서 목록</a> · <a href="../plan/draw-list-cache-plan.html">계획 · 그리기 목록 캐시</a> · <a href="../study/draw-list-cache-study.html">공부 · 그리기 목록 캐시</a> · <a href="builddrawlist-cpu-before-after.html">BuildDrawList CPU 비포/애프터</a> · <a href="foliage-lod-before-after.html">먼 풀 카드 LOD 비포/애프터</a></p>
+<p class="foot"><a href="../index.html">← 문서 목록</a> · <a href="../features/draw-list-cache/draw-list-cache-plan.html">계획 · 그리기 목록 캐시</a> · <a href="../study/draw-list-cache-study.html">공부 · 그리기 목록 캐시</a> · <a href="builddrawlist-cpu-before-after.html">BuildDrawList CPU 비포/애프터</a> · <a href="foliage-lod-before-after.html">먼 풀 카드 LOD 비포/애프터</a></p>
 </main>
 </body>
 </html>

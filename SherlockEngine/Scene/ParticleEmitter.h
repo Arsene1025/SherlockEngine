@@ -3,7 +3,7 @@
 #include "Scene/Behaviour.h"
 
 // GPU 파티클 이미터 (VFX). 이 컴포넌트는 값만 들고 있고, 시뮬레이션·그리기는 렌더러가 함
-// (Renderer::UpdateParticleEmitters → SimulateParticles → DrawParticles, docs/plan/vfx-gpu-particles-record.html).
+// (Renderer::UpdateParticleEmitters → SimulateParticles → DrawParticles, docs/features/vfx-gpu-particles/vfx-gpu-particles-record.html).
 //
 // 위치·방향은 소유 오브젝트의 월드 행렬에서 읽음: 원점 = 위치, 로컬 +Y = 방출 방향. 파티클은 월드 공간에서
 // 움직이므로 오브젝트를 옮겨도 이미 나간 파티클은 따라오지 않음.

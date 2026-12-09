@@ -44,7 +44,7 @@ struct PostProcessSettings
 	bool taaEnabled = false;
 	float taaFeedback = 0.1f;
 
-	// 피사계 심도 (docs/plan/dof-plan.html, Graphics/RendererDof.cpp). 얇은 렌즈 모형: 카메라 fovY 와 센서 높이로 초점 거리 f 를
+	// 피사계 심도 (docs/features/dof/dof-plan.html, Graphics/RendererDof.cpp). 얇은 렌즈 모형: 카메라 fovY 와 센서 높이로 초점 거리 f 를
 	// 구하고 (f = 0.5 · 센서 높이 / tan(fovY / 2)), 조리개 지름 A = f / N. 초점 거리 S 에서 벗어난 깊이일수록 착란원(CoC)이 커져 흐려짐.
 	// TAA 뒤·모션 블러 앞에서 돎. 원근 카메라만 (직교 카메라는 건너뜀).
 	//   fStop          조리개 값 N (작을수록 많이 흐려짐). 0.7~32

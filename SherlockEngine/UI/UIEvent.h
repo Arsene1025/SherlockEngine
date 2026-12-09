@@ -10,7 +10,7 @@
 class GameObject;
 class Scene;
 
-// 게임 UI 이벤트 (docs/plan/ui-canvas-plan.html 3단계, 유니티 UnityEvent 와 같은 모양).
+// 게임 UI 이벤트 (docs/features/ui-canvas/ui-canvas-plan.html 3단계, 유니티 UnityEvent 와 같은 모양).
 //
 // 이벤트 하나 = 코드 리스너 목록(AddListener, 저장 안 됨) + 저장되는 연결 목록(Inspector 에서 고른 "대상 오브젝트 + 컴포넌트.함수").
 // 저장되는 연결은 이름으로 함수를 찾아 부름 — 함수는 SHERLOCK_UI_ACTION(클래스, 함수) 로 등록함. 등록표는 엔진 DLL 에 한 벌,

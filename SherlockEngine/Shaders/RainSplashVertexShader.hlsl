@@ -1,7 +1,7 @@
 #define RAIN_DRAW
 #include "Rain.hlsli"
 
-// 튐 (docs/plan/rain-plan.html 3단계). 빗방울이 면에 닿은 자리에서 작은 물방울 몇 개가 포물선을 그리며 튀었다가 다시 떨어짐.
+// 튐 (docs/features/rain/rain-plan.html 3단계). 빗방울이 면에 닿은 자리에서 작은 물방울 몇 개가 포물선을 그리며 튀었다가 다시 떨어짐.
 // 빗줄기처럼 상태 없이 Draw(물방울 쿼드 수 × 6) 하나. 정점 버퍼 없음.
 //   - 닿은 자리·순간은 물결과 같은 RainImpactInCell (Rain.hlsli) — 물결 링이 퍼지기 시작하는 자리에서 물방울이 튐. 이번 주기에 빗방울이
 //     떨어지지 않은 칸은 그리지 않음 (rainSurface.z 비율만 떨어짐). 칸은 카메라 주변 격자 두 겹, 카메라가 움직여도 월드에 고정.

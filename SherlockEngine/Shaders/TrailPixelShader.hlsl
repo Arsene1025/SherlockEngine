@@ -1,6 +1,6 @@
 #include "Trail.hlsli"
 
-// 검 궤적 PS: 텍스처 없이 값 노이즈로 연기 줄무늬를 만듦 (docs/plan/sword-trail-plan.html 4.5).
+// 검 궤적 PS: 텍스처 없이 값 노이즈로 연기 줄무늬를 만듦 (docs/features/sword-trail/sword-trail-plan.html 4.5).
 //
 //   줄무늬 — 노이즈 좌표를 (칼날 위치 × 줄 수, 생긴 시각) 으로 잡아 칼날 방향으로만 촘촘 → 휘두른 방향으로 길게 늘어난 가는 줄.
 //            생긴 시각(birth)을 쓰므로 무늬가 면에 붙어 있음 (나이를 쓰면 면을 따라 미끄러짐). 시간으로 조금씩 흘려 연기처럼.

@@ -1,4 +1,4 @@
-# Gerstner 파도 수식 확인 (docs/plan/ocean-gerstner-plan.html 1단계 첫 항목).
+# Gerstner 파도 수식 확인 (docs/features/ocean-gerstner/ocean-gerstner-plan.html 1단계 첫 항목).
 #
 # Scene/Ocean.cpp 의 Ocean::BuildWaves 와 같은 방법으로 파도를 만들고, Shaders/Ocean.hlsli 의 GerstnerSample 과 같은
 # 해석적 노멀·탄젠트를 유한 차분(변위된 표면 P(x, z) 의 편미분)과 비교한다. 좌표는 엔진과 같은 Y 위.

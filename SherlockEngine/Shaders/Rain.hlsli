@@ -1,4 +1,4 @@
-// 비 (docs/plan/rain-plan.html). 차폐 맵 (프레임 셋 t24) 과 b0 의 rain* 칸으로 "이 점이 비를 맞는가" 와 젖음을 계산함.
+// 비 (docs/features/rain/rain-plan.html). 차폐 맵 (프레임 셋 t24) 과 b0 의 rain* 칸으로 "이 점이 비를 맞는가" 와 젖음을 계산함.
 //
 // 차폐 맵 = 카메라 위에서 바로 아래로 직교 투영한 깊이 (Renderer::RenderRainOcclusionPass). 한 텍셀이 "이 xz 에서 비가 처음 닿는 높이"
 // 를 담음: 월드 y = rainMapY.x − depth × rainMapY.y. 깊이 1 (지운 값) 은 아무것도 없음 = 열린 하늘. 맵 밖도 열린 하늘.

@@ -40,10 +40,10 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>가시성 컬링 학습 문서</h1>
   <p>절두체 평면, 경계 구, 평면 검사, 그리고 컬링 카메라 고정: 우리 엔진은 무엇을 언제 버리고, 그 결과를 어떻게 눈으로 확인하는가</p>
-  <p>2026-11-25 · 컬링 이야기는 지금까지 <a href="../overview/rendering-analysis.html#c14-6">rendering-analysis 14.6</a>(드로우 목록은 컬링하지 않는다), <a href="../overview/rendering-analysis.html#c14-7">14.7</a>(드로우 루프와 통계), <a href="../overview/rendering-analysis.html#c20-30">20.30 적용 기록</a>, <a href="../plan/freeze-culling-camera-plan.html">컬링 카메라 고정 계획</a>, <a href="csm-study.html#debug">CSM 학습 5장</a>(캐스케이드 고정)에 나뉘어 있었습니다. 이 문서는 원리부터 다시 설명하고 지금 코드에 맞춰 한곳에 모읍니다. 기존 문서는 그대로 두었습니다.</p>
+  <p>2026-11-25 · 컬링 이야기는 지금까지 <a href="../overview/rendering-analysis.html#c14-6">rendering-analysis 14.6</a>(드로우 목록은 컬링하지 않는다), <a href="../overview/rendering-analysis.html#c14-7">14.7</a>(드로우 루프와 통계), <a href="../overview/rendering-analysis.html#c20-30">20.30 적용 기록</a>, <a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html">컬링 카메라 고정 계획</a>, <a href="csm-study.html#debug">CSM 학습 5장</a>(캐스케이드 고정)에 나뉘어 있었습니다. 이 문서는 원리부터 다시 설명하고 지금 코드에 맞춰 한곳에 모읍니다. 기존 문서는 그대로 두었습니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 그림자 뷰 그리기의 <code>DrawDepthView</code>·<code>DepthDrawState</code> 분리, 비 차폐 맵 뷰의 컬링과 통계, <code>drawItems</code> 주석, 디졸브가 끝난 오브젝트의 비용을 고쳤습니다.</p>
   <div class="box"><p><b>이 문서를 읽는 법.</b></p><ul><li>1~2장: 이론(왜 버리는가, 평면을 어떻게 뽑고 구를 어떻게 검사하는가)</li><li>3장: 경계 구를 만드는 법</li><li>4장: 한 프레임에서 컬링이 일어나는 자리</li><li>5~6장: 그림자 뷰와 조명 컬링</li><li>7장: 통계</li><li>8장: 컬링 카메라 고정</li><li>9장: 코드 지도</li><li>10장: 실험</li><li>11장: 함정과 한계</li><li>12장: 공부할 개념과 참고 문서</li></ul><p>클러스터 상자 단위의 조명 컬링은 <a href="clustered-lighting-study.html">클러스터드 라이팅 학습</a>에서 다룹니다.</p></div>
-  <div class="box warn"><b>숫자에 대해.</b> 각도·반지름 같은 값은 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. 드로우 수·컬링 수·픽셀 차이는 <a href="../plan/freeze-culling-camera-plan.html#r-verify">고정 계획 9장</a>에 2026-11-24 기록된 측정을 옮겼습니다 <span class="tag ok">확인함</span>. 그 측정에 쓴 <code>FreezeCulling.json</code> 의 원본인 <code>CascadeBigScene.json</code> 은 작업 트리에서 카메라·환경·재질·오브젝트가 바뀌었으므로, 같은 숫자를 다시 보려면 10장의 주의를 먼저 읽습니다.</div>
+  <div class="box warn"><b>숫자에 대해.</b> 각도·반지름 같은 값은 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. 드로우 수·컬링 수·픽셀 차이는 <a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#r-verify">고정 계획 9장</a>에 2026-11-24 기록된 측정을 옮겼습니다 <span class="tag ok">확인함</span>. 그 측정에 쓴 <code>FreezeCulling.json</code> 의 원본인 <code>CascadeBigScene.json</code> 은 작업 트리에서 카메라·환경·재질·오브젝트가 바뀌었으므로, 같은 숫자를 다시 보려면 10장의 주의를 먼저 읽습니다.</div>
 </header>
 <nav><a href="#why">1. 왜 컬링하나</a><a href="#frustum">2. 절두체와 구 검사</a><a href="#bounds">3. 경계 구</a><a href="#flow">4. 한 프레임의 흐름</a><a href="#shadow">5. 그림자 뷰</a><a href="#lights">6. 조명 컬링</a><a href="#stats">7. 통계</a><a href="#freeze">8. 컬링 카메라 고정</a><a href="#code">9. 코드 지도</a><a href="#lab">10. 실험</a><a href="#pitfalls">11. 함정과 한계</a><a href="#study">12. 공부할 개념·참고</a></nav>
 
@@ -122,7 +122,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>far 평면과 위·아래 평면 (세로 반각 22.5°)</td><td>67.5°</td><td>약 0.80 r</td></tr>
 <tr><td>왼쪽·오른쪽 평면과 위·아래 평면 (16:9)</td><td>103.1°</td><td>약 0.28 r</td></tr>
 </table>
-<p>세로 FOV 45°는 <code>Engine::Initialize</code> 가 부르는 <code>Camera::SetLens(XM_PIDIV4, …)</code> 의 값이고, 16:9는 <code>SetLens</code> 의 기본 인자일 뿐입니다. 실제 가로세로비는 뷰포트 크기에서 옵니다(<code>Engine::Initialize</code>·<code>Engine::OnResize</code>, 에디터 씬 뷰는 <code>Editor.cpp</code> 의 <code>SetAspectRatio</code>). 예를 들어 <a href="../plan/deferred-clustered-ssao-plan.html">디퍼드·클러스터드·SSAO 계획</a>에 적힌 씬 뷰 약 730×443이면 가로 FOV 68.6°, 위 표의 첫 행 각도는 55.7°, 틈은 약 1.14 r 입니다. 위 표의 마지막 행은 이 비율에서도 약 0.28 r 입니다. <span class="tag chk">계산값</span></p>
+<p>세로 FOV 45°는 <code>Engine::Initialize</code> 가 부르는 <code>Camera::SetLens(XM_PIDIV4, …)</code> 의 값이고, 16:9는 <code>SetLens</code> 의 기본 인자일 뿐입니다. 실제 가로세로비는 뷰포트 크기에서 옵니다(<code>Engine::Initialize</code>·<code>Engine::OnResize</code>, 에디터 씬 뷰는 <code>Editor.cpp</code> 의 <code>SetAspectRatio</code>). 예를 들어 <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-plan.html">디퍼드·클러스터드·SSAO 계획</a>에 적힌 씬 뷰 약 730×443이면 가로 FOV 68.6°, 위 표의 첫 행 각도는 55.7°, 틈은 약 1.14 r 입니다. 위 표의 마지막 행은 이 비율에서도 약 0.28 r 입니다. <span class="tag chk">계산값</span></p>
 <p>위 표의 첫 행대로라면 반지름 5 m 기둥은 far 모서리에서 절두체로부터 6 m 떨어져 있어도 그려질 수 있습니다. 세 평면이 만나는 꼭짓점 근처에서는 틈이 더 커집니다. 다만 far 평면은 기본 1000 m 라서, 그보다 작은 씬에서 실제로 만나는 모서리는 주로 옆 평면과 위·아래 평면이 만나는 쪽(약 0.28 r)입니다. 이 손해는 드로우 몇 개이고 화면은 틀리지 않으므로 그대로 둡니다. 더 정확히 하려면 모서리 근처에서 상자 대 절두체 검사(분리축)를 더하거나, 구 대신 상자 꼭짓점을 쓰는 방법이 있습니다(11장).</p>
 </section>
 
@@ -219,7 +219,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <section id="freeze">
 <h2>8. 컬링 카메라 고정</h2>
 <h3>8-1. 컬링하는 시점과 그리는 시점을 떼어 보기</h3>
-<p>보통은 한 카메라가 두 가지 일을 합니다. 무엇을 그릴지 고르고(컬링), 고른 것을 화면에 투영합니다(그리기). 둘이 같은 카메라면 컬링 결과는 화면 밖이라 보이지 않습니다. 컬링만 사본 카메라로 하고 그리기는 지금 카메라로 하면, 에디터 카메라를 뒤로 빼서 "그 시점에서 무엇이 버려졌는지"를 바깥에서 볼 수 있습니다. 이 기능은 처음에 CSM 캐스케이드만 고정했고(<a href="csm-study.html#debug">CSM 학습 5장</a>), 2026-11-24에 오브젝트와 조명까지 넓혀 이름이 <code>SetCascadeFreeze</code> 에서 <code>SetCullFreeze</code> 로 바뀌었습니다(<a href="../plan/freeze-culling-camera-plan.html">고정 계획</a>).</p>
+<p>보통은 한 카메라가 두 가지 일을 합니다. 무엇을 그릴지 고르고(컬링), 고른 것을 화면에 투영합니다(그리기). 둘이 같은 카메라면 컬링 결과는 화면 밖이라 보이지 않습니다. 컬링만 사본 카메라로 하고 그리기는 지금 카메라로 하면, 에디터 카메라를 뒤로 빼서 "그 시점에서 무엇이 버려졌는지"를 바깥에서 볼 수 있습니다. 이 기능은 처음에 CSM 캐스케이드만 고정했고(<a href="csm-study.html#debug">CSM 학습 5장</a>), 2026-11-24에 오브젝트와 조명까지 넓혀 이름이 <code>SetCascadeFreeze</code> 에서 <code>SetCullFreeze</code> 로 바뀌었습니다(<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html">고정 계획</a>).</p>
 <figure>
 <svg viewBox="0 0 930 400" role="img" aria-label="고정한 컬링 절두체와 옮긴 에디터 카메라">
   <polygon points="70,200 400,55.0 400,345.0" style="fill:none;stroke:var(--ink);stroke-width:2"/>
@@ -270,7 +270,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td><code>objects</code></td><td><code>DrawItems</code> (<code>ObjectCullCamera</code>)</td><td>메인 뷰(viewIndex 0)만</td><td>사본 절두체 밖 메시가 사라짐. 흰 절두체 와이어</td></tr>
 <tr><td><code>lights</code></td><td><code>CullLights</code> (<code>Render</code> 에서 카메라를 고름)</td><td>프레임 공용</td><td>컬링된 지역광이 꺼짐(<code>m_lightBounds[i].w = 0</code>), 아이콘이 회색 X. 클러스터드를 끈 <code>ShadeAllLights</code> 경로에는 효과 없음</td></tr>
 </table>
-<p>사본으로 바꾸는 것은 절두체와 눈 위치(그림자 점수)뿐입니다. <code>b0</code> 카메라 상수, 클러스터 상자, 반투명 정렬, 파티클, 비 차폐 맵, SSAO·TAA·모션 블러는 늘 그리는 카메라를 씁니다. 클러스터 상자는 그리는 화면의 픽셀을 나눈 것이라 사본으로 만들면 픽셀과 맞지 않기 때문입니다(<a href="../plan/freeze-culling-camera-plan.html#concept">고정 계획 2장</a>).</p><p>오브젝트 항목을 미리보기에 걸지 않은 이유도 계획 문서에 있습니다. 미리보기는 게임 카메라가 보는 것을 확인하는 창이라 메시가 빠지면 안 됩니다. 반면 캐스케이드·그림자 타일은 프레임에 한 벌뿐이라 뷰별로 나누려면 그림자 패스가 두 배가 되므로 미리보기에도 같은 것이 걸립니다(<a href="../plan/freeze-culling-camera-plan.html#d-table">3.2 결정 표</a>).</p>
+<p>사본으로 바꾸는 것은 절두체와 눈 위치(그림자 점수)뿐입니다. <code>b0</code> 카메라 상수, 클러스터 상자, 반투명 정렬, 파티클, 비 차폐 맵, SSAO·TAA·모션 블러는 늘 그리는 카메라를 씁니다. 클러스터 상자는 그리는 화면의 픽셀을 나눈 것이라 사본으로 만들면 픽셀과 맞지 않기 때문입니다(<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#concept">고정 계획 2장</a>).</p><p>오브젝트 항목을 미리보기에 걸지 않은 이유도 계획 문서에 있습니다. 미리보기는 게임 카메라가 보는 것을 확인하는 창이라 메시가 빠지면 안 됩니다. 반면 캐스케이드·그림자 타일은 프레임에 한 벌뿐이라 뷰별로 나누려면 그림자 패스가 두 배가 되므로 미리보기에도 같은 것이 걸립니다(<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#d-table">3.2 결정 표</a>).</p>
 
 <h3>8-3. 켜고 끄는 곳</h3>
 <ul>
@@ -284,7 +284,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <ul>
 <li><b>흰 선</b>: objects나 lights 항목이 켜져 있을 때 사본 카메라의 절두체를 그립니다. 사본의 <code>ViewProj</code> 역행렬로 NDC 상자 꼭짓점 여덟 개(x, y = ±1, z = 0·1)를 월드로 되돌려 변 12 개를 잇습니다. 원근·직교 모두 같은 식입니다.</li>
 <li><b>색 선</b>: cascades 항목이 켜져 있을 때 캐스케이드 조각을 그립니다(<code>GetCascadeFrustumCorners</code>). 0 빨강, 1 초록, 2 파랑, 3 노랑으로 디버그 뷰 8의 색과 같습니다.</li>
-<li><b>변 자르기</b>: 사본의 먼 변은 에디터 카메라 뒤로 지나가는 일이 흔합니다. <code>ProjectSegmentToView</code> 는 양 끝이 다 뒤면 버리고, 한 끝만 뒤면 클립 공간에서 <code>w = 0.001</code> 근처로 잘라 앞쪽 몫을 그립니다. 끝점 하나가 뒤면 변을 통째로 버리던 예전 방식으로는 실내 시점에서 흰 절두체가 하나도 안 보였다는 기록이 있습니다(<a href="../plan/freeze-culling-camera-plan.html#r-changes">고정 계획 9장</a>).</li>
+<li><b>변 자르기</b>: 사본의 먼 변은 에디터 카메라 뒤로 지나가는 일이 흔합니다. <code>ProjectSegmentToView</code> 는 양 끝이 다 뒤면 버리고, 한 끝만 뒤면 클립 공간에서 <code>w = 0.001</code> 근처로 잘라 앞쪽 몫을 그립니다. 끝점 하나가 뒤면 변을 통째로 버리던 예전 방식으로는 실내 시점에서 흰 절두체가 하나도 안 보였다는 기록이 있습니다(<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#r-changes">고정 계획 9장</a>).</li>
 </ul>
 
 <h3>8-5. 테스트 씬 <code>FreezeCulling.json</code></h3>
@@ -321,14 +321,14 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   --scene=FreezeCulling.json --freeze-culling=10 `
   "--cam-look=-81.49,76.35,-27.92;-21.5,26.9,34.8" `
   --exit-after=40 --screenshot=C:\temp\freeze-culling.png</code></pre>
-<p>기본 시점의 <code>culled</code> 는 24이고, 고정한 채 내려다보는 자리로 옮겨도 24에 머뭅니다. 고정 없이 같은 자리에서 찍으면 0입니다. 스크린샷에서 흰 절두체 밖 기둥이 빠져 있고 그림자는 남아 있어야 합니다(<a href="../plan/freeze-culling-camera-plan.html#r-verify">고정 계획 9장</a>).</p>
+<p>기본 시점의 <code>culled</code> 는 24이고, 고정한 채 내려다보는 자리로 옮겨도 24에 머뭅니다. 고정 없이 같은 자리에서 찍으면 0입니다. 스크린샷에서 흰 절두체 밖 기둥이 빠져 있고 그림자는 남아 있어야 합니다(<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#r-verify">고정 계획 9장</a>).</p>
 
 <h3>E2. 고정만 하고 움직이지 않기 <span class="tag ok">확인함 (2026-11-24)</span></h3>
-<p>E1에서 <code>--cam-look</code> 을 뺍니다. 사본이 그리는 카메라와 같으므로 화면은 고정하지 않은 실행과 같아야 합니다. 기록된 결과는 다른 픽셀이 화면 맨 위 줄·맨 왼쪽 열(흰 절두체 선)뿐이었고 <code>culled</code> 24는 같았습니다(<a href="../plan/freeze-culling-camera-plan.html#r-verify">고정 계획 9장</a>). 이 검사가 깨지면 사본을 잘못 쓰고 있다는 뜻입니다.</p>
+<p>E1에서 <code>--cam-look</code> 을 뺍니다. 사본이 그리는 카메라와 같으므로 화면은 고정하지 않은 실행과 같아야 합니다. 기록된 결과는 다른 픽셀이 화면 맨 위 줄·맨 왼쪽 열(흰 절두체 선)뿐이었고 <code>culled</code> 24는 같았습니다(<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#r-verify">고정 계획 9장</a>). 이 검사가 깨지면 사본을 잘못 쓰고 있다는 뜻입니다.</p>
 
 <h3>E3. 조명만 고정 <span class="tag ok">확인함 (2026-11-24)</span></h3>
 <pre><code>  --scene=ManyLights64.json --freeze-culling=10 --freeze-parts=l "--cam-look=1,3,0;12,1.5,0"</code></pre>
-<p>고정 시점 뒤쪽 조명 아이콘이 회색 X가 되고 그 조명이 비추던 면이 어두워집니다. 통계는 이동 뒤에도 <code>lightsVisible 46 / lightsCulled 18</code> 에 머뭅니다. 두 실행 모두 아이콘을 끄고(<code>--light-icons=selected</code>) Lights만 고정한 실행과 Objects만 고정한 실행을 비교했을 때, 이 시점에서 8 넘게 다른 픽셀이 1885 개(최대 113)였습니다(<a href="../plan/freeze-culling-camera-plan.html#r-observe">고정 계획 9장</a>). 같은 비교를 <code>--clustered=0</code> 으로 하면 빛이 꺼지지 않아야 합니다 <span class="tag chk">예상</span>(계획 문서에도 확인하지 않은 항목으로 남아 있음).</p>
+<p>고정 시점 뒤쪽 조명 아이콘이 회색 X가 되고 그 조명이 비추던 면이 어두워집니다. 통계는 이동 뒤에도 <code>lightsVisible 46 / lightsCulled 18</code> 에 머뭅니다. 두 실행 모두 아이콘을 끄고(<code>--light-icons=selected</code>) Lights만 고정한 실행과 Objects만 고정한 실행을 비교했을 때, 이 시점에서 8 넘게 다른 픽셀이 1885 개(최대 113)였습니다(<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#r-observe">고정 계획 9장</a>). 같은 비교를 <code>--clustered=0</code> 으로 하면 빛이 꺼지지 않아야 합니다 <span class="tag chk">예상</span>(계획 문서에도 확인하지 않은 항목으로 남아 있음).</p>
 
 <h3>E4. 모서리 거짓 양성 찾기 <span class="tag chk">예상</span></h3>
 <p>FreezeCulling에서 Objects만 고정하고(<code>--freeze-parts=o</code>) 카메라를 위로 빼서 흰 절두체 바깥에 남아 있는 메시를 찾습니다. 평면 하나에 걸친 것은 실제로 겹치므로 정상입니다.</p><p>다만 이 실험으로는 2-3의 모서리 효과를 따로 가려내기 어렵습니다. 흰 절두체 밖에 남은 메시는 대부분 3-1의 헐렁한 구 때문입니다. 이 씬의 작은 기둥(<code>Pillar N…</code>, 30 개)은 1 m 정육면체를 1.2 × 8 × 1.2 로 늘린 것이라 구 반지름이 약 6.9 m 인데 폭은 1.2 m 이고, 큰 기둥(<code>Pillar Far…</code>, 2 × 14 × 2)은 반지름 약 12.1 m 에 폭 2 m 입니다. 그래서 상자가 평면 밖이어도 구가 평면에 걸쳐 남습니다 <span class="tag chk">계산값</span>.</p><p>그중 두 평면이 만나는 모서리 바깥에 있어서 남은 것만 2-3의 거짓 양성입니다. 이 씬은 far(1000 m)까지 닿지 않으므로 해당 모서리는 옆 평면과 위·아래 평면이 만나는 쪽이고, 틈은 구 반지름의 약 0.28 배(작은 기둥 약 1.9 m, 큰 기둥 약 3.4 m) 이내입니다 <span class="tag chk">계산값</span>. 이 씬에 그런 기둥이 꼭 있다는 보장은 없습니다.</p>
@@ -337,7 +337,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>캐릭터가 있는 씬(예: <code>MasterChiefWalk</code>)에서 캐릭터가 시야 밖에 있는 시점을 잡아 Objects를 고정한 뒤, 카메라를 뒤로 빼서 흰 절두체 밖의 캐릭터를 봅니다. 사본은 고정을 켤 때 한 번만 복사되므로(<code>Renderer::SetCullFreeze</code>) 고정한 뒤 카메라를 옮겨도 흰 절두체는 따라오지 않습니다. 캐릭터는 사라지지 않아야 합니다(3-2의 반지름 1e9). 통계의 <code>culled</code> 에도 들어가지 않습니다.</p>
 
 <h3>E6. 미리보기는 자기 카메라 <span class="tag ok">확인함 (2026-11-24)</span></h3>
-<p>Objects만 고정한 뒤 카메라 오브젝트를 추가해(<code>--add=4</code>) 미리보기를 켭니다. 기록된 결과는 미리보기 사각형 0 픽셀 차이였고, 드로우 수는 메인 102 + 미리보기 122였습니다(<a href="../plan/freeze-culling-camera-plan.html#r-verify">고정 계획 9장</a>). 미리보기는 오브젝트 항목의 영향을 받지 않는다는 확인입니다.</p>
+<p>Objects만 고정한 뒤 카메라 오브젝트를 추가해(<code>--add=4</code>) 미리보기를 켭니다. 기록된 결과는 미리보기 사각형 0 픽셀 차이였고, 드로우 수는 메인 102 + 미리보기 122였습니다(<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#r-verify">고정 계획 9장</a>). 미리보기는 오브젝트 항목의 영향을 받지 않는다는 확인입니다.</p>
 </section>
 
 <section id="pitfalls">
@@ -352,7 +352,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>스키닝 캐릭터는 화면 밖에서도 그림자 뷰마다 그려짐</td><td>반지름 1e9</td><td>포즈별 경계가 생기기 전까지의 한계</td></tr>
 <tr><td>디졸브가 끝나 보이지 않는 오브젝트도 비용을 냄</td><td><code>Dissolve::amount</code> 1 이어도 <code>BuildDrawList</code> 가 드로우 목록에서 빼지 않음</td><td>PS 가 모든 픽셀을 버리고, 그림자·비 차폐 맵도 알파 테스트 변형으로 그림. 비용을 없애려면 스크립트가 오브젝트를 끄거나 지워야 함(<a href="object-highlight-dissolve-study.html">강조·디졸브 학습</a>)</td></tr>
 <tr><td>고정을 켰는데 미리보기 그림자나 빛도 바뀜</td><td>cascades·lights 항목은 프레임 공용</td><td>의도된 선택, UI 툴팁에 적혀 있음 (8-2)</td></tr>
-<tr><td>Lights 고정을 켰는데 빛이 안 꺼짐</td><td>클러스터드를 끈 <code>ShadeAllLights</code> 경로는 경계 구를 보지 않음</td><td>정답 비교용 경로라 게이트를 넣지 않음 (<a href="../plan/freeze-culling-camera-plan.html#d-table">결정 표</a>)</td></tr>
+<tr><td>Lights 고정을 켰는데 빛이 안 꺼짐</td><td>클러스터드를 끈 <code>ShadeAllLights</code> 경로는 경계 구를 보지 않음</td><td>정답 비교용 경로라 게이트를 넣지 않음 (<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#d-table">결정 표</a>)</td></tr>
 <tr><td><code>drawItems</code> 와 <code>draws + culled</code> 가 안 맞음</td><td><code>draws</code> 에 패스 드로우가 섞이고 <code>culled</code> 에 미리보기가 섞임</td><td>7장</td></tr>
 </table>
 <div class="box"><p><b>대안을 고르는 기준.</b> 지금 씬 규모(오브젝트 수백 개, 그림자 뷰 20 개 이하)에서는 선형 구 검사가 단순하고 빠르며, 결정적이라 스크린샷 비교에 유리합니다. 규모나 씬 성격이 바뀌면 아래가 다음 후보입니다.</p><ul><li>오브젝트가 수천~수만 개가 되면 BVH나 격자로 검사 횟수를 줄이는 방법</li><li>실내처럼 가림이 많은 씬이면 Hi-Z 가림 컬링</li><li>큰 메시가 많으면 메시렛 단위 GPU 컬링(간접 드로우)</li></ul><p>간접 드로우 쪽 기반은 <a href="gpu-particles-study.html">GPU 파티클 학습</a>의 인자 버퍼와 같습니다. 오브젝트 단위 GPU 컬링(인스턴스 배치의 절두체 검사를 컴퓨트로 옮기고 <code>DrawIndexedInstancedIndirect</code> 로 그림)은 2026-12-01 에 들어왔습니다(<a href="gpu-culling-study.html">GPU 컬링</a>, 기본 꺼짐).</p></div>
@@ -378,7 +378,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li>Real-Time Rendering 4판, 19장 Acceleration Algorithms — 절두체·가림 컬링, BVH, 22장의 교차 검사</li>
 <li>Christer Ericson, Real-Time Collision Detection — 구·상자·평면 검사와 경계 볼륨 선택</li>
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/windows/win32/api/directxmath/nf-directxmath-xmmatrixperspectivefovlh">XMMatrixPerspectiveFovLH</a> — 이 엔진 투영의 깊이 범위 0..1</li>
-<li>우리 문서:<ul><li><a href="../plan/freeze-culling-camera-plan.html">컬링 카메라 고정 계획</a>(설계 결정 3장, 구현 결과 9장)</li><li><a href="../overview/rendering-analysis.html#c14-6">rendering-analysis 14.6·14.7</a>(드로우 목록과 루프), <a href="../overview/rendering-analysis.html#c20-30">20.30</a>(적용 기록)</li><li><a href="csm-study.html">CSM 학습</a>(캐스케이드 고정)</li><li><a href="clustered-lighting-study.html">클러스터드 라이팅 학습</a></li><li><a href="shadow-atlas-study.html">그림자 아틀라스 학습</a>(타일 배정)</li><li><a href="frame-structure-study.html">프레임 구조 학습</a></li></ul></li>
+<li>우리 문서:<ul><li><a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html">컬링 카메라 고정 계획</a>(설계 결정 3장, 구현 결과 9장)</li><li><a href="../overview/rendering-analysis.html#c14-6">rendering-analysis 14.6·14.7</a>(드로우 목록과 루프), <a href="../overview/rendering-analysis.html#c20-30">20.30</a>(적용 기록)</li><li><a href="csm-study.html">CSM 학습</a>(캐스케이드 고정)</li><li><a href="clustered-lighting-study.html">클러스터드 라이팅 학습</a></li><li><a href="shadow-atlas-study.html">그림자 아틀라스 학습</a>(타일 배정)</li><li><a href="frame-structure-study.html">프레임 구조 학습</a></li></ul></li>
 </ul>
 </section>
 </main>

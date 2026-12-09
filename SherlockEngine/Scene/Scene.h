@@ -54,7 +54,7 @@ struct MeshSource
 	bool CreatePrimitive(Mesh& out) const;
 };
 
-// 메시 LOD (docs/plan/foliage-billboard-lod-plan.html): 카메라와 오브젝트 경계 구 중심의 거리가 distance(m) 이상이면
+// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html): 카메라와 오브젝트 경계 구 중심의 거리가 distance(m) 이상이면
 // nearMesh 대신 farMesh 를 그림 (예: 풀 덤불 → 교차 판 카드). 씬 파일 meshes 항목의 farMesh(메시 번호)·farDistance·farFadeBand.
 // distance 앞뒤 fadeBand(m) 구간에서는 두 메시를 디더로 나눠 그려 툭 바뀌지 않게 함 (Renderer 의 크로스페이드, 0 = 바로 바꿈).
 // 메시는 모델 메시를 여러 씬이 함께 쓰므로 연결은 Mesh 가 아니라 씬이 들고 있음. 한 단계만 (farMesh 의 연결은 따라가지 않음).

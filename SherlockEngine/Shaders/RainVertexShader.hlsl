@@ -1,7 +1,7 @@
 #define RAIN_DRAW
 #include "Rain.hlsli"
 
-// 빗줄기 (docs/plan/rain-plan.html 1단계). 정점 버퍼 없이 Draw(빗방울 수 × 6) — SV_VertexID / 6 이 빗방울 번호, % 6 이 쿼드 모서리.
+// 빗줄기 (docs/features/rain/rain-plan.html 1단계). 정점 버퍼 없이 Draw(빗방울 수 × 6) — SV_VertexID / 6 이 빗방울 번호, % 6 이 쿼드 모서리.
 // 상태 없는 절차적 파티클: 빗방울 i 의 위치 = 해시로 정한 시작점 + 속도 × 시간, 카메라 중심 상자 안으로 frac 으로 감음.
 //   - 시작점은 월드에 고정된 격자 (상자 크기 주기) 라 카메라가 움직여도 빗방울이 따라 미끄러지지 않음. 상자 가장자리에서만 반대편으로 넘어감
 //     (가장자리 10% 에서 흐려지므로 보이지 않음).

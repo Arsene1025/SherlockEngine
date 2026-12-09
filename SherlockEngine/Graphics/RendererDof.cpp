@@ -19,7 +19,7 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// 피사계 심도 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/plan/dof-plan.html.
+// 피사계 심도 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/dof/dof-plan.html.
 //
 //   PrepareDof        CPU, 뷰마다: 카메라 fovY 와 센서 높이 → 렌즈 초점 거리 f, 조리개 지름 A = f / N, 목표 초점 거리 (수동·오브젝트),
 //                     지수 감쇠 비율 k, 반경 상한 → view.dof. 오브젝트에 맞추기면 그 오브젝트 앞뒤 끝으로 N 을 정함

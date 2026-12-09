@@ -3,7 +3,7 @@
 #include "Scene/Behaviour.h"
 #include <DirectXMath.h>
 
-// 오브젝트별 표면 강조 (docs/plan/object-highlight-record.html). 피격 번쩍임·상태 표시처럼 재질은 그대로 공유하면서 이 오브젝트만
+// 오브젝트별 표면 강조 (docs/features/object-highlight/object-highlight-record.html). 피격 번쩍임·상태 표시처럼 재질은 그대로 공유하면서 이 오브젝트만
 // 색을 바꿀 때 씀. 값은 드로우마다 올리는 b1 PerObject 에 실려 PS 가 읽으므로 재질 복사본도, 셰이더 변형(PSO)도 늘지 않음.
 //
 // 세 가지 효과 (모두 0 이면 꺼짐 — 컴포넌트가 없는 것과 같은 화면):

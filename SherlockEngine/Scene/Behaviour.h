@@ -57,7 +57,7 @@ public:
 	virtual void Float3(const char* name, DirectX::XMFLOAT3& value, float speed = 0.1f) = 0;
 	virtual void String(const char* name, std::string& value) = 0;
 
-	// ---- 게임 UI 가 쓰는 종류 (docs/plan/ui-canvas-plan.html 1단계) ----
+	// ---- 게임 UI 가 쓰는 종류 (docs/features/ui-canvas/ui-canvas-plan.html 1단계) ----
 	// 끝에 붙임: 이미 빌드된 스크립트 DLL 이 위 함수를 부르는 vtable 순서가 그대로임. 기본 구현은 위의 기본 종류로
 	// 풀어 씀 — 새 방문자를 만들 때 다 구현하지 않아도 값이 사라지지 않음.
 	enum class AssetKind : int

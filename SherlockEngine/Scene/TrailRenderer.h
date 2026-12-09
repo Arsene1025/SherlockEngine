@@ -4,7 +4,7 @@
 
 // 검 궤적 (weapon trail). 칼날의 두 점 — 밑동 start 와 끝 end (소유 오브젝트의 로컬 위치) — 이 프레임마다 지나간 자리를
 // 이어 면을 만들고, 그 면에 셰이더로 만든 연기 줄무늬를 그림. 이 컴포넌트는 값만 들고 있고 기록·보간·그리기는 렌더러가 함
-// (Renderer::CollectTrail → UpdateTrails → DrawTrails, Graphics/RendererTrails.cpp, docs/plan/sword-trail-plan.html).
+// (Renderer::CollectTrail → UpdateTrails → DrawTrails, Graphics/RendererTrails.cpp, docs/features/sword-trail/sword-trail-plan.html).
 //
 // 편집 모드에서도 돎 (Update 를 쓰지 않음 — 기즈모로 끌면 궤적이 생김). 궤적은 월드 공간에 남으므로 오브젝트가 멈춰도 이미
 // 생긴 면은 lifetime 동안 그 자리에서 사라짐. emitting 을 끄면 새 단면을 넣지 않고(띠가 칼날에서 떨어짐), 다시 켜면 앞 띠와

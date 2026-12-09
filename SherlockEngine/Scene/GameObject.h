@@ -6,7 +6,7 @@
 #include <vector>
 #include "Scene/Transform.h"
 #include "Scene/Behaviour.h"
-#include "Core/RenderRevision.h"   // 구조 번호 (그리기 목록 캐시, docs/plan/draw-list-cache-plan.html)
+#include "Core/RenderRevision.h"   // 구조 번호 (그리기 목록 캐시, docs/features/draw-list-cache/draw-list-cache-plan.html)
 
 class Mesh;
 struct Material;

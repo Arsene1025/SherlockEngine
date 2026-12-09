@@ -12,7 +12,7 @@
 //   SV_Target5  view.velocity R16G16_FLOAT     xy = 속도 (Velocity.hlsli). 라이팅 패스는 읽지 않음 (모션 블러·TAA 가 읽음)
 //   SV_Target6  GB4       R8G8B8A8_UNORM       r = 셰이딩 모델 ÷ 255 (0 일반, 1 피부, 2 머리카락 Kajiya-Kay, 3 머리카락 Marschner), g = SSS 세기 (피부) / 다중 산란 배율 × 127/255 (머리카락),
 //                                              b = 피부 투과 세기 ÷ 4 (피부) / 가닥 각도 상위 8 비트 (머리카락), a = 가닥 각도 하위 8 비트 (머리카락)
-//                                              (캐릭터 재질, docs/plan/character-materials-plan.html · 머리카락 디퍼드는 stage5-plan 3.7, Hair.hlsli)
+//                                              (캐릭터 재질, docs/features/character-materials/character-materials-plan.html · 머리카락 디퍼드는 stage5-plan 3.7, Hair.hlsli)
 //   (깊이)      view.depth D24S8                위치 복원의 입력
 //
 // sRGB 포맷은 쓸 때 선형 → sRGB, 읽을 때 sRGB → 선형을 하드웨어가 함 (어두운 값에 정밀도를 더 줌 — albedo 와 F0 의

@@ -75,7 +75,7 @@ UIRect RectTransform::ComputeRect(const UIRect& parent, XMFLOAT2* pivotPoint) co
 
 UIRect RectTransform::ComputeRectWithAnchors(const UIRect& parent, const XMFLOAT2& minAnchor, const XMFLOAT2& maxAnchor, XMFLOAT2* pivotPoint) const
 {
-	// docs/plan/ui-canvas-plan.html 2.1
+	// docs/features/ui-canvas/ui-canvas-plan.html 2.1
 	const float pw = parent.Width();
 	const float ph = parent.Height();
 	const XMFLOAT2 aMin(parent.min.x + minAnchor.x * pw, parent.min.y + minAnchor.y * ph);

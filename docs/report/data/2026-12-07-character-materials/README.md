@@ -1,6 +1,6 @@
 # 캐릭터 재질 검증·측정 원자료 (2026-12-07)
 
-기록 문서: docs/plan/character-materials-record.html
+기록 문서: docs/features/character-materials/character-materials-record.html
 
 - `cshots.sh <출력 폴더> [플래그…]`: 테스트 맵 CharacterMaterials.json 의 일곱 시점을 `--cam-look` 으로 찍음. `ONLY="Face HairCards"` 로 일부만, `EXE=` 로 Release 실행 파일.
 - `shots.sh <exe 폴더> <출력 폴더> [플래그…]`: 기존 씬 회귀 스크린샷 19 장 (파일 이름 앞머리 d11·d12·fwd 는 장면 종류이고, 백엔드는 engine.ini 기본값 D3D11 — D3D12 는 `--backend=d3d12` 를 더함).

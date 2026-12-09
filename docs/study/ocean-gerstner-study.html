@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>Gerstner 바다 학습 문서</h1>
   <p>정점을 궤도로 움직이는 파도 — 사인 높이장과 무엇이 다른가, 파도 여러 개를 값 몇 개로 만드는 법, 먼 바다의 반짝임을 줄이는 대역 제한, 우리 엔진의 코드 위치</p>
-  <p>2026-11-25 · 바다 이야기는 지금까지 <a href="../plan/ocean-gerstner-plan.html">Gerstner 바다 구현 계획</a>, <a href="../plan/ocean-gerstner-record.html">Gerstner 바다 구현 기록</a>, <a href="../overview/rendering-analysis.html#c20-29">rendering-analysis 20.29</a>에 있었습니다. 이 문서는 수식부터 다시 설명하고, 지금 코드에 맞춰 정리합니다. 기존 문서는 그대로 두었습니다.</p>
+  <p>2026-11-25 · 바다 이야기는 지금까지 <a href="../features/ocean-gerstner/ocean-gerstner-plan.html">Gerstner 바다 구현 계획</a>, <a href="../features/ocean-gerstner/ocean-gerstner-record.html">Gerstner 바다 구현 기록</a>, <a href="../overview/rendering-analysis.html#c20-29">rendering-analysis 20.29</a>에 있었습니다. 이 문서는 수식부터 다시 설명하고, 지금 코드에 맞춰 정리합니다. 기존 문서는 그대로 두었습니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 바다가 비 차폐 맵에서도 빠진다는 내용과 바다 PS 의 <code>RAIN_NO_WETNESS</code>(8장 표에 행 추가)를 반영했습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b><br>1~2장은 이론(왜 Gerstner 인가, 한 파도의 식, 꼬임 조건, 분산 관계), 3장은 한 프레임에서 바다가 지나는 길입니다.<br>4장은 파도 만들기, 5장은 상수 버퍼와 시간, 6장은 셰이더와 대역 제한, 7장은 넓은 평면과 수평선, 8장은 렌더러에 끼워 넣은 자리입니다.<br>9장은 코드 지도, 10장은 실험, 11장은 함정, 12장은 공부할 개념과 참고 문서입니다.</div>
   <div class="box warn"><b>숫자에 대해.</b> 파도 표와 정밀도 값은 <code>Ocean::BuildWaves</code> 와 같은 식을 Python 으로 옮겨 계산한 값입니다 <span class="tag chk">계산값</span>. 화면에서 잰 값은 2026-11-23 구현 때 기록 문서에 남은 것이고 <span class="tag ok">확인함</span>으로 표시했습니다. 화면 좌표는 에디터 씬 뷰(732×445) 기준입니다.</div>
@@ -50,7 +50,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <section id="why">
 <h2>1. 왜 Gerstner 파도인가</h2>
 <h3>1-1. 풀려는 문제</h3>
-<p>요청은 "플레이어가 멈춰 있는 배 위에서 전투를 하고 배경으로 잔잔한 바다가 보이는 장면"이었습니다(<a href="../overview/rendering-analysis.html#c20-29">rendering-analysis 20.29</a>, <a href="../plan/ocean-gerstner-record.html">구현 기록</a> 머리말). 바다는 배경이라 CPU 가 파도 높이를 읽을 일이 없고(부력 없음), 수평선까지 보여야 하며, TAA·모션 블러와 맞으려면 속도 버퍼에 제대로 된 값을 써야 합니다. 사용자와 정한 것은 "Gerstner 만, 배는 고정, 잔잔한 배경 바다" 세 가지입니다(<a href="../plan/ocean-gerstner-plan.html#d-table">계획 3.2</a>).</p>
+<p>요청은 "플레이어가 멈춰 있는 배 위에서 전투를 하고 배경으로 잔잔한 바다가 보이는 장면"이었습니다(<a href="../overview/rendering-analysis.html#c20-29">rendering-analysis 20.29</a>, <a href="../features/ocean-gerstner/ocean-gerstner-record.html">구현 기록</a> 머리말). 바다는 배경이라 CPU 가 파도 높이를 읽을 일이 없고(부력 없음), 수평선까지 보여야 하며, TAA·모션 블러와 맞으려면 속도 버퍼에 제대로 된 값을 써야 합니다. 사용자와 정한 것은 "Gerstner 만, 배는 고정, 잔잔한 배경 바다" 세 가지입니다(<a href="../features/ocean-gerstner/ocean-gerstner-plan.html#d-table">계획 3.2</a>).</p>
 <h3>1-2. 바다 표면을 만드는 방법들</h3>
 <table>
 <tr><th>방법</th><th>점이 움직이는 방향</th><th>모양</th><th>비용과 구현</th></tr>
@@ -59,7 +59,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>FFT 스펙트럼 (Tessendorf)</td><td>Gerstner 와 같은 변위를 수만 개 파도로</td><td>실제 바다 스펙트럼(Phillips·JONSWAP)을 따름</td><td>매 프레임 컴퓨트 FFT, 변위·노멀 텍스처, 타일 반복 처리</td></tr>
 <tr><td>유체 시뮬레이션</td><td>물리 그대로</td><td>부서지는 파도·물보라까지</td><td>배경 바다에는 과함</td></tr>
 </table>
-<p>Gerstner 합은 사인 합과 비용이 거의 같으면서 마루가 뾰족한 물결 모양이 나옵니다. FFT 는 더 사실적이지만 컴퓨트 패스와 텍스처가 새로 필요합니다. 방식은 사용자가 "Gerstner 만"으로 정했고(<a href="../plan/ocean-gerstner-plan.html#d-table">계획 3.2</a>), FFT 는 계획 0장의 범위 밖 목록에 들어 있습니다. 파도 6~8 개로 배경 바다를 만드는 데에는 컴퓨트 패스가 필요 없다는 점이 이 선택의 비용상 장점입니다.</p>
+<p>Gerstner 합은 사인 합과 비용이 거의 같으면서 마루가 뾰족한 물결 모양이 나옵니다. FFT 는 더 사실적이지만 컴퓨트 패스와 텍스처가 새로 필요합니다. 방식은 사용자가 "Gerstner 만"으로 정했고(<a href="../features/ocean-gerstner/ocean-gerstner-plan.html#d-table">계획 3.2</a>), FFT 는 계획 0장의 범위 밖 목록에 들어 있습니다. 파도 6~8 개로 배경 바다를 만드는 데에는 컴퓨트 패스가 필요 없다는 점이 이 선택의 비용상 장점입니다.</p>
 </section>
 
 <section id="principle">
@@ -114,7 +114,7 @@ P.y  =      Σ  Aᵢ          sin θᵢ     // 높이</code></pre>
 </svg>
 <figcaption>그림 1. 파도 하나의 옆모습(파장 하나 = 360 px, kA = 0.6 으로 과장). 사인 높이장은 점을 위아래로만 움직여 마루와 골이 대칭입니다. Gerstner 는 같은 간격으로 놓인 점(파란 점)이 마루 쪽으로 모입니다. 보기 쉽게 과장한 값이라 궤도가 세로로 긴 타원으로 보이지만, 엔진 기본값(그림 아래 문단)은 가로로 긴 타원입니다. s = 1 이면 마루가 뾰족한 꼭짓점이 되고, 그보다 크면 표면이 고리처럼 꼬입니다. <span class="tag chk">계산값</span></figcaption>
 </figure>
-<p>궤도가 원이 되는 것은 sᵢ/kᵢ = Aᵢ, 곧 sᵢ = kᵢAᵢ 일 때이고, 이것이 고전적인 트로코이드(trochoid) 파도입니다. 우리 엔진은 sᵢ 와 Aᵢ 를 따로 정합니다. 기본값에서는 sᵢ = 0.0667, kᵢAᵢ = 0.0491 이라 수평 반지름이 수직의 약 1.36 배인 가로로 긴 타원입니다 <span class="tag chk">계산값</span>. 계획 2장은 "점을 원을 그리며 움직인다"고 설명하지만 코드의 궤도는 타원입니다. 계획도 "sᵢ 는 수평으로 얼마나 모이는지를 따로 정하는 값이라 두 값을 독립으로 둡니다"라고 적었습니다(<a href="../plan/ocean-gerstner-plan.html#concept">계획 2장</a>).</p>
+<p>궤도가 원이 되는 것은 sᵢ/kᵢ = Aᵢ, 곧 sᵢ = kᵢAᵢ 일 때이고, 이것이 고전적인 트로코이드(trochoid) 파도입니다. 우리 엔진은 sᵢ 와 Aᵢ 를 따로 정합니다. 기본값에서는 sᵢ = 0.0667, kᵢAᵢ = 0.0491 이라 수평 반지름이 수직의 약 1.36 배인 가로로 긴 타원입니다 <span class="tag chk">계산값</span>. 계획 2장은 "점을 원을 그리며 움직인다"고 설명하지만 코드의 궤도는 타원입니다. 계획도 "sᵢ 는 수평으로 얼마나 모이는지를 따로 정하는 값이라 두 값을 독립으로 둡니다"라고 적었습니다(<a href="../features/ocean-gerstner/ocean-gerstner-plan.html#concept">계획 2장</a>).</p>
 
 <h3>2-2. GPU Gems 의 Q 와 꼬임 조건</h3>
 <p>GPU Gems 1권 1장(Finch, <a href="#refs">참고 문서</a>)의 식 기준으로, 수평 변위는 Qᵢ Aᵢ Dᵢ cos(…) 입니다. 우리 식의 sᵢ/kᵢ 와 맞추면 Qᵢ = sᵢ / (kᵢAᵢ) 입니다. Gems 는 Qᵢ = Q / (kᵢ Aᵢ × 파도 수) 로 나눠 Σ Qᵢ kᵢ Aᵢ = Q ≤ 1 을 지키는데, 이것은 우리 식의 Σ sᵢ ≤ 1 과 같은 조건입니다. 높이를 sin, 수평을 cos 로 두는 짝도 Gems 와 같고, 위상 부호만 다릅니다(Gems 는 + φt, 우리는 − φ).</p>
@@ -127,7 +127,7 @@ P.y  =      Σ  Aᵢ          sin θᵢ     // 높이</code></pre>
 ∂P/∂z = ( − Σ sᵢ Dᵢx Dᵢz sin θᵢ,  Σ kᵢAᵢ Dᵢz cos θᵢ,   1 − Σ sᵢ Dᵢz² sin θᵢ )
 N     = normalize( cross(∂P/∂z, ∂P/∂x) )    // 평평할 때 (0, 1, 0)</code></pre>
 <p>외적 순서는 Y 가 위일 때 평평한 면이 (0, 1, 0) 이 나오는 순서이고(cross(ẑ, x̂) = ŷ 는 손 방향과 상관없는 대수 결과입니다), <code>check_gerstner_normals.py</code> 가 유한 차분으로 확인합니다(10장 E1).</p>
-<p>탄젠트는 메시 탄젠트(UV u 방향)를 월드로 옮긴 xz 성분 (t.x, t.z)로 ∂P/∂x · t.x + ∂P/∂z · t.z 를 만들어 정규화합니다(<code>OceanSurfaceTangent</code>). 바다 오브젝트를 요로 돌려도 노멀 맵 방향이 UV 와 맞게 하려는 선택이고, 계획의 T = ∂P/∂x 에서 바뀐 점입니다(<a href="../plan/ocean-gerstner-record.html#diff">기록 2장</a>).</p>
+<p>탄젠트는 메시 탄젠트(UV u 방향)를 월드로 옮긴 xz 성분 (t.x, t.z)로 ∂P/∂x · t.x + ∂P/∂z · t.z 를 만들어 정규화합니다(<code>OceanSurfaceTangent</code>). 바다 오브젝트를 요로 돌려도 노멀 맵 방향이 UV 와 맞게 하려는 선택이고, 계획의 T = ∂P/∂x 에서 바뀐 점입니다(<a href="../features/ocean-gerstner/ocean-gerstner-record.html#diff">기록 2장</a>).</p>
 
 <h3>2-4. 깊은 물의 분산 관계</h3>
 <p>파도의 속도는 마음대로 정하지 않고 깊은 물의 분산 관계 ω = √(g k) 를 씁니다(<code>Ocean::BuildWaves</code>, g = 9.81). 위상 속도 c = ω/k = √(g L / 2π) 라 긴 파도가 빠릅니다. 파장마다 속도가 달라 파도들이 서로 미끄러지며 겹치므로, 같은 무늬가 그대로 흘러가는 느낌이 줄어듭니다. <code>speed</code> 는 ω 에 곱하는 배율이고 0 이면 파도가 멈춥니다.</p>
@@ -142,12 +142,12 @@ N     = normalize( cross(∂P/∂z, ∂P/∂x) )    // 평평할 때 (0, 1, 0)</
 <tr><td>3</td><td>G-buffer 패스 (디퍼드)</td><td><code>OceanVS</code> + <code>OceanGBufferPS</code>. 디퍼드 조명이 IBL 반사·그림자를 다른 불투명 표면과 똑같이 적용</td></tr>
 <tr><td>3′</td><td>메인 패스 (포워드)</td><td><code>OceanVS</code> + <code>OceanPS</code>. 디퍼드를 끈 경우</td></tr>
 </table>
-<p>바다는 불투명 표면입니다. 깊이와 속도를 써야 TAA·모션 블러가 맞게 동작하고, 배경이라 비침이 필요 없다는 것이 계획의 이유입니다(<a href="../plan/ocean-gerstner-plan.html#d-table">계획 3.2</a>). 색과 거칠기는 오브젝트 재질이 정합니다. 테스트 씬의 재질은 짙은 청록 알베도, 금속성 0, 거칠기 0.06, ior 1.33 이고, 스치는 각도에서는 프레넬 때문에 하늘을 비춥니다(<a href="pbr-study.html">PBR 학습</a>, <a href="ibl-study.html">IBL 학습</a>).</p>
+<p>바다는 불투명 표면입니다. 깊이와 속도를 써야 TAA·모션 블러가 맞게 동작하고, 배경이라 비침이 필요 없다는 것이 계획의 이유입니다(<a href="../features/ocean-gerstner/ocean-gerstner-plan.html#d-table">계획 3.2</a>). 색과 거칠기는 오브젝트 재질이 정합니다. 테스트 씬의 재질은 짙은 청록 알베도, 금속성 0, 거칠기 0.06, ior 1.33 이고, 스치는 각도에서는 프레넬 때문에 하늘을 비춥니다(<a href="pbr-study.html">PBR 학습</a>, <a href="ibl-study.html">IBL 학습</a>).</p>
 </section>
 
 <section id="waves">
 <h2>4. 파도 만들기 — <code>Ocean::BuildWaves</code></h2>
-<p>파도를 하나씩 입력하지 않습니다. <code>PropertyVisitor</code>(Reflect)에 배열이 없고, 잔잔한 바다는 값 몇 개로 충분히 조절되기 때문입니다(<a href="../plan/ocean-gerstner-plan.html#d-table">계획 3.2</a>). 컴포넌트의 값과 파도를 만드는 규칙은 이렇습니다(<code>Scene/Ocean.h</code>).</p>
+<p>파도를 하나씩 입력하지 않습니다. <code>PropertyVisitor</code>(Reflect)에 배열이 없고, 잔잔한 바다는 값 몇 개로 충분히 조절되기 때문입니다(<a href="../features/ocean-gerstner/ocean-gerstner-plan.html#d-table">계획 3.2</a>). 컴포넌트의 값과 파도를 만드는 규칙은 이렇습니다(<code>Scene/Ocean.h</code>).</p>
 <table>
 <tr><th>필드</th><th>기본값</th><th>파도 i 에 들어가는 방식</th></tr>
 <tr><td><code>waveCount</code></td><td>6</td><td>[1, 8] 로 자름 (<code>kMaxWaves</code> = <code>kMaxOceanWaves</code> = 8, <code>static_assert</code> 로 묶음)</td></tr>
@@ -230,7 +230,7 @@ N     = normalize( cross(∂P/∂z, ∂P/∂x) )    // 평평할 때 (0, 1, 0)</
 <tr><td>ω·t, 실행 하루</td><td>339,163 rad</td><td>0.031 rad</td></tr>
 <tr><td>입력 <code>totalTime</code> 자체, 하루</td><td>86,400 s</td><td>7.8 ms → 위상으로 0.031 rad</td></tr>
 </table>
-<p>표는 계산값입니다 <span class="tag chk">계산값</span>. 마지막 두 줄은 크기가 같습니다. 엔진의 <code>totalTime</code> 이 float 이므로 실행이 길어지면 입력 해상도가 먼저 떨어지고, double 감기는 그 손실을 되돌리지 못합니다. <code>UploadOceanConstants</code> 의 주석도 "입력 자체의 해상도는 그대로"라고 적었습니다. double 감기의 확실한 이점은 셰이더의 <code>sincos</code> 인자를 작게 유지하는 것과, 이번·지난 위상을 b0 를 건드리지 않고 한곳에서 관리하는 것입니다(<a href="../plan/ocean-gerstner-plan.html#d-table">계획 3.2</a> 시간 행).</p>
+<p>표는 계산값입니다 <span class="tag chk">계산값</span>. 마지막 두 줄은 크기가 같습니다. 엔진의 <code>totalTime</code> 이 float 이므로 실행이 길어지면 입력 해상도가 먼저 떨어지고, double 감기는 그 손실을 되돌리지 못합니다. <code>UploadOceanConstants</code> 의 주석도 "입력 자체의 해상도는 그대로"라고 적었습니다. double 감기의 확실한 이점은 셰이더의 <code>sincos</code> 인자를 작게 유지하는 것과, 이번·지난 위상을 b0 를 건드리지 않고 한곳에서 관리하는 것입니다(<a href="../features/ocean-gerstner/ocean-gerstner-plan.html#d-table">계획 3.2</a> 시간 행).</p>
 
 <h3>5-3. 지난 위상과 속도 버퍼</h3>
 <p>속도 버퍼에는 정점의 이번 위치와 지난 프레임 위치가 모두 필요합니다(<a href="velocity-buffer-study.html">속도 버퍼 학습</a>). 바다는 지난 위치를 "지난 World 로 옮긴 평면 정점 + 지난 위상의 파도"로 다시 계산합니다(<code>VS_Ocean</code> 의 <code>basePrev</code>, <code>GerstnerPosition(…, OCEAN_PHASE_PREV)</code>). 지난 위상의 시간은 지난 프레임에 실제로 쓴 시간을 저장해 둔 <code>m_oceanPrevTime</code> 입니다(time − dt 로 추정하지 않음). 다음 경우에는 지난 = 이번(속도 0)으로 둡니다.</p>
@@ -251,7 +251,7 @@ N     = normalize( cross(∂P/∂z, ∂P/∂x) )    // 평평할 때 (0, 1, 0)</
 <p>정점 노멀을 보간하면 격자 간격보다 짧은 파도의 기울기가 정점 사이에서 사라지거나 계단이 됩니다. <code>OceanPixelInput</code> 은 픽셀마다 변위 전 xz 로 <code>GerstnerSampleFiltered</code> 를 다시 불러 노멀·탄젠트만 바꾼 <code>VSOutput</code> 을 만들며, <code>ddx</code>·<code>ddy</code> 를 쓰므로 분기 밖에서 불러야 합니다.</p>
 <p><code>OceanPixelShader.hlsl</code> 은 <code>BasicPixelShader.hlsl</code> 을, <code>OceanGBufferPixelShader.hlsl</code> 은 <code>GBufferPixelShader.hlsl</code> 을 통째로 include 하고 <code>PS_Main</code>·<code>PS_GBuffer</code> 를 함수로 부릅니다. 바다 전용 셰이딩 코드가 없고, 바다도 일반 불투명 표면과 같은 포워드·G-buffer 셰이더 본문을 탑니다(<a href="deferred-gbuffer-study.html">디퍼드 G-buffer 학습</a>).</p>
 <h3>6-3. 대역 제한: 픽셀보다 짧은 파도의 기울기를 뺌</h3>
-<p>2단계 화면에서 먼 바다(약 80~300 m)에 점이 반짝였습니다. 실험해 보니 격자를 촘촘하게 해도 점은 그대로였고, 짧은 파도를 빼면 줄었습니다(<a href="../plan/ocean-gerstner-record.html#v-s3">기록 9.3</a>). 원인은 픽셀 크기였습니다. 멀리서는 픽셀 하나가 파장 여러 개를 덮는데, 픽셀 중심 한 점에서 노멀을 뽑으면 그 점이 마루 비탈에 걸리느냐에 따라 해 반사가 켜졌다 꺼졌다 합니다. 신호 처리로 말하면 나이퀴스트(픽셀당 0.5 주기)를 넘는 신호가 겹쳐 보이는 에일리어싱입니다.</p>
+<p>2단계 화면에서 먼 바다(약 80~300 m)에 점이 반짝였습니다. 실험해 보니 격자를 촘촘하게 해도 점은 그대로였고, 짧은 파도를 빼면 줄었습니다(<a href="../features/ocean-gerstner/ocean-gerstner-record.html#v-s3">기록 9.3</a>). 원인은 픽셀 크기였습니다. 멀리서는 픽셀 하나가 파장 여러 개를 덮는데, 픽셀 중심 한 점에서 노멀을 뽑으면 그 점이 마루 비탈에 걸리느냐에 따라 해 반사가 켜졌다 꺼졌다 합니다. 신호 처리로 말하면 나이퀴스트(픽셀당 0.5 주기)를 넘는 신호가 겹쳐 보이는 에일리어싱입니다.</p>
 <pre><code>// Ocean.hlsli 의 OceanBandLimit. dx0·dy0 = ddx·ddy(변위 전 xz)
 cyclesPerPixel = kᵢ · length(float2(dot(dx0, Dᵢ), dot(dy0, Dᵢ))) / 2π
 band           = 1 − smoothstep(0.1, 0.25, cyclesPerPixel)
@@ -279,7 +279,7 @@ band           = 1 − smoothstep(0.1, 0.25, cyclesPerPixel)
 </svg>
 <figcaption>그림 3. 대역 제한 배율. 채택한 구간은 파장당 10 픽셀에서 4 픽셀 사이에서 기울기를 1 → 0 으로 줄입니다. 나이퀴스트 근처(0.25~0.5)에서 줄이는 안은 깜빡임은 줄었지만 외딴 점이 남았습니다. <span class="tag chk">계산값</span></figcaption>
 </figure>
-<p>측정은 <code>OceanHorizon.json</code> 에서 TAA 를 끄고 했습니다. <span class="tag ok">확인함 (2026-11-23)</span> <a href="../plan/ocean-gerstner-record.html#v-s3">기록 9.3</a></p>
+<p>측정은 <code>OceanHorizon.json</code> 에서 TAA 를 끄고 했습니다. <span class="tag ok">확인함 (2026-11-23)</span> <a href="../features/ocean-gerstner/ocean-gerstner-record.html#v-s3">기록 9.3</a></p>
 <ul>
 <li>깜빡임: <code>--ocean-time</code> 10.0 과 10.0167 두 장의 휘도 차가 16 이상인 픽셀 수(수평선 아래 전체)</li>
 <li>외딴 점: 수평선 아래 띠(240~330 행)에서 주변 5×5 중앙값과 12 이상 다른 픽셀 수</li>
@@ -294,7 +294,7 @@ band           = 1 − smoothstep(0.1, 0.25, cyclesPerPixel)
 <tr><td>픽셀 노멀, 대역 제한 0.1~0.25 (채택)</td><td>25</td><td>412 / 313</td><td>가까운 바다는 같아 보이고 먼 해 반사 줄만 조금 약해짐</td></tr>
 </table>
 <p>뺀 기울기를 거칠기로 옮기지는 않습니다(LEAN·Toksvig 류의 방법). 그래서 먼 바다의 해 반사 줄이 조금 약해집니다.</p>
-<p>TAA 를 켜면 2단계에서도 외딴 점이 157 / 5 로 줄었습니다 <span class="tag ok">확인함 (2026-11-23)</span> <a href="../plan/ocean-gerstner-record.html#v-s3">기록 9.3</a>. 남은 점은 비스듬한 각도에서 변위된 마루가 뒤를 가리는 지오메트리 때문인 것으로 보았지만 확인하지는 않았습니다(<a href="taa-study.html">TAA 학습</a>).</p>
+<p>TAA 를 켜면 2단계에서도 외딴 점이 157 / 5 로 줄었습니다 <span class="tag ok">확인함 (2026-11-23)</span> <a href="../features/ocean-gerstner/ocean-gerstner-record.html#v-s3">기록 9.3</a>. 남은 점은 비스듬한 각도에서 변위된 마루가 뒤를 가리는 지오메트리 때문인 것으로 보았지만 확인하지는 않았습니다(<a href="taa-study.html">TAA 학습</a>).</p>
 </section>
 
 <section id="grid">
@@ -310,14 +310,14 @@ band           = 1 − smoothstep(0.1, 0.25, cyclesPerPixel)
 <tr><td>|t|⁷, g 0.93 (채택)</td><td>1.37 m</td><td>1.39 m</td><td>5.99 m</td><td>127 m</td></tr>
 <tr><td>|t|⁹, g 0.93</td><td>1.37 m</td><td>1.37 m</td><td>5.65 m</td><td>163 m</td></tr>
 </table>
-<p>값은 <a href="../plan/ocean-gerstner-record.html#grid">기록 7장</a>의 계산이고, 채택한 줄의 원점(1.37 m), 80 m 안(1.39 m), 가장자리(127 m)는 이 문서에서도 다시 계산해 같았습니다 <span class="tag chk">계산값</span>. 같은 방법(300 m 를 품은 칸의 폭)으로 다시 계산하면 |t|⁷·|t|⁹ 줄은 기록과 같지만 |t|⁵ 줄의 300 m 는 6.58 m 라 이 표에는 계산값을 적었습니다(기록은 6.42 m).</p>
+<p>값은 <a href="../features/ocean-gerstner/ocean-gerstner-record.html#grid">기록 7장</a>의 계산이고, 채택한 줄의 원점(1.37 m), 80 m 안(1.39 m), 가장자리(127 m)는 이 문서에서도 다시 계산해 같았습니다 <span class="tag chk">계산값</span>. 같은 방법(300 m 를 품은 칸의 폭)으로 다시 계산하면 |t|⁷·|t|⁹ 줄은 기록과 같지만 |t|⁵ 줄의 300 m 는 6.58 m 라 이 표에는 계산값을 적었습니다(기록은 6.42 m).</p>
 <p>목표는 "80 m 안 1.5 m 이하"였고, 지수 5 로는 맞출 수 없어 7 로 정했습니다(<code>Mesh::CreatePlane</code> 주석). 계획의 지수 3 에서 바뀐 점입니다.</p>
 <h3>7-2. 거리 감쇠</h3>
 <p><code>OceanFade</code> 는 바다 원점에서의 거리로 진폭과 경사를 <code>fadeStart</code>~<code>fadeEnd</code>(기본 80~300 m)에서 1 → 0 으로 줄입니다(<code>1 − smoothstep</code>). 가장자리의 성긴 격자가 짧은 파도를 담지 못해 생기는 계단과 물결무늬를 막고, 먼 바다는 평평한 거울처럼 하늘을 비춥니다. <code>fadeEnd ≤ fadeStart</code> 면 감쇠하지 않습니다.</p>
 <p>감쇠 거리를 카메라가 아니라 바다 원점에서 재므로, 같은 정점의 이번·지난 위치에 같은 감쇠 배율이 곱해져 속도가 틀어지지 않습니다. 노멀은 이 배율의 기울기를 무시하는데, 감쇠 구간(220 m)이 파장(최대 32 m)보다 훨씬 넓어 차이가 작다고 보았습니다(<code>Ocean.hlsli</code> 주석).</p>
 <h3>7-3. 먼 평면과 씬 저장</h3>
 <p><code>OceanHorizon.json</code> 은 한 변 10 km 라 카메라 far 를 5000 m 로 둡니다. 에디터 씬 카메라의 far 를 둘 곳이 없어서 <code>SceneSerializer</code> 가 <code>camera.farZ</code> 를 저장·복원하게 했습니다. 기본값 <code>kDefaultSceneCameraFar</code>(1000 m)와 같으면 쓰지 않아 기존 씬 파일은 저장만으로 바뀌지 않고, 키가 없으면 1000 으로 돌아갑니다.</p>
-<p>기록에 따르면 바다는 far 에서 잘리고, 갑판 8 m 에서 보면 잘리는 자리는 수평선보다 약 0.09° 아래입니다(<a href="../plan/ocean-gerstner-record.html#grid">기록 7장</a>). 화면에서도 틈이 보이지 않았습니다(수평선 아래 첫 행 밝기 164, 하늘 194) <span class="tag ok">확인함 (2026-11-23)</span> <a href="../plan/ocean-gerstner-record.html#v-s2">기록 9.2</a>.</p>
+<p>기록에 따르면 바다는 far 에서 잘리고, 갑판 8 m 에서 보면 잘리는 자리는 수평선보다 약 0.09° 아래입니다(<a href="../features/ocean-gerstner/ocean-gerstner-record.html#grid">기록 7장</a>). 화면에서도 틈이 보이지 않았습니다(수평선 아래 첫 행 밝기 164, 하늘 194) <span class="tag ok">확인함 (2026-11-23)</span> <a href="../features/ocean-gerstner/ocean-gerstner-record.html#v-s2">기록 9.2</a>.</p>
 </section>
 
 <section id="pipeline">
@@ -329,9 +329,9 @@ band           = 1 − smoothstep(0.1, 0.25, cyclesPerPixel)
 <tr><td>비 젖음</td><td>없음. <code>OceanPixelShader.hlsl</code>·<code>OceanGBufferPixelShader.hlsl</code> 이 <code>RAIN_NO_WETNESS</code> 를 정의해 <code>MaterialSurface.hlsli</code> 의 <code>ApplyWetness</code>·<code>ApplyWetNormal</code>(젖음·웅덩이·물결)을 뺌</td><td><a href="rain-study.html">비 학습</a></td></tr>
 <tr><td>컬링</td><td>경계 구 반지름에 <code>Ocean::MaxDisplacement</code> 를 더해 화면 가장자리에서 마루가 잘리지 않게 함</td><td><a href="culling-study.html">컬링 학습</a></td></tr>
 <tr><td>바다 개수</td><td>씬에 하나. 둘째부터는 일반 평면으로 그리고 <code>"Ocean: 바다가 둘 이상임…"</code> 경고를 한 번 출력(<code>m_oceanExtraWarned</code>)</td><td></td></tr>
-<tr><td>루트 시그니처</td><td>b9 를 <code>Layout_Object</code> 에 붙여 메인 패스 26 → 28/64 DWORD <span class="tag ok">확인함 (2026-11-23)</span></td><td><a href="../plan/ocean-gerstner-record.html#binding">기록 8장</a></td></tr>
+<tr><td>루트 시그니처</td><td>b9 를 <code>Layout_Object</code> 에 붙여 메인 패스 26 → 28/64 DWORD <span class="tag ok">확인함 (2026-11-23)</span></td><td><a href="../features/ocean-gerstner/ocean-gerstner-record.html#binding">기록 8장</a></td></tr>
 </table>
-<p>그림자에서 빼는 이유는 계획에 있습니다. 넓고 거의 평평한 바다가 그림자 맵에 들어가면 비용만 들고 자기 그림자 여드름이 생긴다는 것입니다(<a href="../plan/ocean-gerstner-plan.html#d-table">계획 3.2</a>). 기록의 GPU 시간에서 같은 평면을 일반 메시로 그리면 그림자 패스가 약 0.22 ms 늘었고, 바다로 그리면 0.007 ms 였습니다 <span class="tag ok">확인함 (2026-11-23)</span> <a href="../plan/ocean-gerstner-record.html#v-perf">기록 9.4</a>.</p>
+<p>그림자에서 빼는 이유는 계획에 있습니다. 넓고 거의 평평한 바다가 그림자 맵에 들어가면 비용만 들고 자기 그림자 여드름이 생긴다는 것입니다(<a href="../features/ocean-gerstner/ocean-gerstner-plan.html#d-table">계획 3.2</a>). 기록의 GPU 시간에서 같은 평면을 일반 메시로 그리면 그림자 패스가 약 0.22 ms 늘었고, 바다로 그리면 0.007 ms 였습니다 <span class="tag ok">확인함 (2026-11-23)</span> <a href="../features/ocean-gerstner/ocean-gerstner-record.html#v-perf">기록 9.4</a>.</p>
 </section>
 
 <section id="code">
@@ -355,13 +355,13 @@ band           = 1 − smoothstep(0.1, 0.25, cyclesPerPixel)
 <h2>10. 실험</h2>
 <p>실험 방법은 E1 이 Python 스크립트, E2·E3 이 에디터 실행 인자, E4 가 Inspector(꼬임 확인은 코드 수정), E5 가 셰이더 수정, E6 이 Inspector 입니다. 에디터를 띄울 때 공통 인자는 <code>--project=…/SherlockTestScenes.sherlock --scene=Ocean.json</code> 입니다.</p>
 <h3>E1. 노멀 식 검사 <span class="tag ok">확인함 (2026-11-23)</span></h3>
-<p><code>python check_gerstner_normals.py</code> 는 <code>BuildWaves</code> 를 옮겨 해석 노멀과 유한 차분 노멀을 비교하고, 평평한 면에서 <code>cross(dP/dz, dP/dx)</code> = (0, 1, 0) 인지 봅니다. 기록에서 각도 차 0.00001° 미만으로 통과했습니다(<a href="../plan/ocean-gerstner-record.html#v-s1">기록 9.1</a>). <code>--steep 1</code> 은 마루에서 야코비안이 0 에 가까워지는 최악의 경우를 시험하는 옵션입니다.</p>
+<p><code>python check_gerstner_normals.py</code> 는 <code>BuildWaves</code> 를 옮겨 해석 노멀과 유한 차분 노멀을 비교하고, 평평한 면에서 <code>cross(dP/dz, dP/dx)</code> = (0, 1, 0) 인지 봅니다. 기록에서 각도 차 0.00001° 미만으로 통과했습니다(<a href="../features/ocean-gerstner/ocean-gerstner-record.html#v-s1">기록 9.1</a>). <code>--steep 1</code> 은 마루에서 야코비안이 0 에 가까워지는 최악의 경우를 시험하는 옵션입니다.</p>
 <h3>E2. 시간 고정 + 카메라 회전 <span class="tag ok">확인함 (2026-11-23)</span></h3>
-<p><code>--ocean-time=10 --debug-view=17 --cam-orbit=0.5</code> 로 찍으면 바다의 움직임이 없으므로 속도 오차 뷰의 바다 영역이 0 이어야 합니다. 기록에서 <code>Ocean.json</code> 은 두 백엔드 모두 바다 영역 0 픽셀(<a href="../plan/ocean-gerstner-record.html#v-s1">기록 9.1</a>), <code>OceanHorizon.json</code> 은 0/200,750 픽셀이었습니다(<a href="../plan/ocean-gerstner-record.html#v-s2">기록 9.2</a>). 감쇠가 이번·지난 위치에 같게 걸린다는 확인이기도 합니다.</p>
+<p><code>--ocean-time=10 --debug-view=17 --cam-orbit=0.5</code> 로 찍으면 바다의 움직임이 없으므로 속도 오차 뷰의 바다 영역이 0 이어야 합니다. 기록에서 <code>Ocean.json</code> 은 두 백엔드 모두 바다 영역 0 픽셀(<a href="../features/ocean-gerstner/ocean-gerstner-record.html#v-s1">기록 9.1</a>), <code>OceanHorizon.json</code> 은 0/200,750 픽셀이었습니다(<a href="../features/ocean-gerstner/ocean-gerstner-record.html#v-s2">기록 9.2</a>). 감쇠가 이번·지난 위치에 같게 걸린다는 확인이기도 합니다.</p>
 <h3>E3. 백엔드와 경로 비교 <span class="tag ok">확인함 (2026-11-23)</span></h3>
-<p><code>--backend=d3d11</code> 과 <code>d3d12</code>, 디퍼드와 포워드(<code>--deferred=0</code>, <code>App/AppBase.cpp</code>)를 바꿔 같은 프레임을 찍습니다. D3D11 = D3D12 는 0 픽셀 차였습니다. 디퍼드 대 포워드 최대 차는 1단계에서 5(<a href="../plan/ocean-gerstner-record.html#v-s1">기록 9.1</a>), 3단계 뒤 4(<a href="../plan/ocean-gerstner-record.html#v-s3">기록 9.3</a>)였고 G-buffer 양자화 때문입니다.</p>
+<p><code>--backend=d3d11</code> 과 <code>d3d12</code>, 디퍼드와 포워드(<code>--deferred=0</code>, <code>App/AppBase.cpp</code>)를 바꿔 같은 프레임을 찍습니다. D3D11 = D3D12 는 0 픽셀 차였습니다. 디퍼드 대 포워드 최대 차는 1단계에서 5(<a href="../features/ocean-gerstner/ocean-gerstner-record.html#v-s1">기록 9.1</a>), 3단계 뒤 4(<a href="../features/ocean-gerstner/ocean-gerstner-record.html#v-s3">기록 9.3</a>)였고 G-buffer 양자화 때문입니다.</p>
 <h3>E4. 경사를 1 로 <span class="tag chk">예상</span></h3>
-<p>Inspector 에서 <code>steepness</code> 를 1 로 올리고 와이어프레임으로 봅니다. 정점이 마루로 몰리고 마루가 뾰족해지지만 뒤집히지는 않습니다(2-2 의 조건). 기록은 0.4·1 에서 뒤집힘이 없다고 남겼습니다 <span class="tag ok">확인함 (2026-11-23)</span> <a href="../plan/ocean-gerstner-record.html#v-s1">기록 9.1</a>.</p>
+<p>Inspector 에서 <code>steepness</code> 를 1 로 올리고 와이어프레임으로 봅니다. 정점이 마루로 몰리고 마루가 뾰족해지지만 뒤집히지는 않습니다(2-2 의 조건). 기록은 0.4·1 에서 뒤집힘이 없다고 남겼습니다 <span class="tag ok">확인함 (2026-11-23)</span> <a href="../features/ocean-gerstner/ocean-gerstner-record.html#v-s1">기록 9.1</a>.</p>
 <p>코드를 잠깐 고쳐 제한 범위를 [0, 2] 로 풀면 마루에 고리 모양 꼬임이 보일 것입니다. 확인한 뒤 되돌립니다.</p>
 <h3>E5. 대역 제한 끄기 <span class="tag chk">예상</span></h3>
 <p><code>OceanBandLimit</code> 이 1 을 돌려주게 잠깐 바꾸고 <code>OceanHorizon.json</code> 을 TAA 없이 봅니다. 6-3 표의 "대역 제한 끔" 줄처럼 먼 바다(80~300 m)에 점이 늘어나고 두 프레임 사이 깜빡임이 149 픽셀 수준이 될 것입니다. 확인한 뒤 되돌립니다.</p>
@@ -384,8 +384,8 @@ band           = 1 − smoothstep(0.1, 0.25, cyclesPerPixel)
 <tr><td>에디터 피킹이 파도와 어긋남</td><td>변위 전 평면으로 맞춤</td><td>진폭 0.25 m 수준이라 무시</td></tr>
 <tr><td>가까이서 표면이 너무 매끈함</td><td>디테일 노멀 맵 없음</td><td>범위 밖</td></tr>
 </table>
-<p>범위 밖으로 남긴 것: FFT 스펙트럼, 거품·물보라, 굴절·투명, 전용 물 셰이딩(심도 색·SSS), 부력, 테셀레이션, 디테일 노멀 맵(<a href="../plan/ocean-gerstner-record.html#limits">기록 10장</a>).</p>
-<p>1080p GPU 시간과 시간이 흐를 때 속도의 방향·크기는 기록에서도 확인하지 못한 항목입니다(<a href="../plan/ocean-gerstner-record.html#v-none">기록 9.6</a>).</p>
+<p>범위 밖으로 남긴 것: FFT 스펙트럼, 거품·물보라, 굴절·투명, 전용 물 셰이딩(심도 색·SSS), 부력, 테셀레이션, 디테일 노멀 맵(<a href="../features/ocean-gerstner/ocean-gerstner-record.html#limits">기록 10장</a>).</p>
+<p>1080p GPU 시간과 시간이 흐를 때 속도의 방향·크기는 기록에서도 확인하지 못한 항목입니다(<a href="../features/ocean-gerstner/ocean-gerstner-record.html#v-none">기록 9.6</a>).</p>
 </section>
 
 <section id="study">
@@ -406,7 +406,7 @@ band           = 1 − smoothstep(0.1, 0.25, cyclesPerPixel)
 <li>Jerry Tessendorf, "Simulating Ocean Water", SIGGRAPH 코스 노트 (2001) — 분산 관계 ω = √(gk), FFT 바다로 갈 때의 출발점. 1-2, 2-4</li>
 <li>G. G. Stokes (1880) 의 극한 파도(마루 각 120°)와 J. H. Michell (1893) 의 계산 H/L ≈ 0.142 — 깊은 물 파도가 부서지는 가파름. 유체역학 교과서의 표면파 장에 나옵니다. 2-2</li>
 <li>Marc Olano, Dan Baker, "LEAN Mapping" (I3D 2010) — 지운 기울기를 거칠기로 옮기는 방법. 6-3 의 남은 일</li>
-<li>우리 문서:<br><a href="../plan/ocean-gerstner-plan.html">Gerstner 바다 구현 계획</a>(설계 결정 표), <a href="../plan/ocean-gerstner-record.html">Gerstner 바다 구현 기록</a>(검증 숫자·한계), <a href="../overview/rendering-analysis.html#c20-29">rendering-analysis 20.29</a><br><a href="velocity-buffer-study.html">속도 버퍼 학습</a>, <a href="taa-study.html">TAA 학습</a>, <a href="deferred-gbuffer-study.html">디퍼드 G-buffer 학습</a>, <a href="culling-study.html">컬링 학습</a></li>
+<li>우리 문서:<br><a href="../features/ocean-gerstner/ocean-gerstner-plan.html">Gerstner 바다 구현 계획</a>(설계 결정 표), <a href="../features/ocean-gerstner/ocean-gerstner-record.html">Gerstner 바다 구현 기록</a>(검증 숫자·한계), <a href="../overview/rendering-analysis.html#c20-29">rendering-analysis 20.29</a><br><a href="velocity-buffer-study.html">속도 버퍼 학습</a>, <a href="taa-study.html">TAA 학습</a>, <a href="deferred-gbuffer-study.html">디퍼드 G-buffer 학습</a>, <a href="culling-study.html">컬링 학습</a></li>
 </ul>
 </section>
 </main>

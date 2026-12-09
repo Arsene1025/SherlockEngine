@@ -6,7 +6,7 @@
 #include <vector>
 #include "Core/EngineApi.h"
 
-// 게임 UI 글꼴 (docs/plan/ui-canvas-plan.html 2단계). stb_truetype 로 .ttf/.otf(CFF 포함)를 읽음. 가변 글꼴의 축은 읽지 않음
+// 게임 UI 글꼴 (docs/features/ui-canvas/ui-canvas-plan.html 2단계). stb_truetype 로 .ttf/.otf(CFF 포함)를 읽음. 가변 글꼴의 축은 읽지 않음
 // (기본 인스턴스만) — 정적 글꼴을 쓸 것.
 //
 // 크기는 em 크기(px) — 유니티 Text.fontSize·CSS font-size 와 같은 뜻. 줄 높이 = (ascent − descent + lineGap) × 배율.

@@ -21,7 +21,7 @@ enum class SamplerPreset : uint8_t
 	PointNoMip,        // 최근접 + 밉맵 끔. "밉맵이 없으면 어떻게 되나"의 대조군
 };
 
-// 셰이딩 모델 (docs/plan/character-materials-plan.html). 빛을 어떤 식으로 계산할지 고름.
+// 셰이딩 모델 (docs/features/character-materials/character-materials-plan.html). 빛을 어떤 식으로 계산할지 고름.
 //   Default  지금까지의 PBR (Cook-Torrance GGX + IBL)
 //   Skin     디퍼드 프레임에서 확산광을 화면 공간으로 퍼뜨림 (분리형 SSS). G-buffer GB4 에 ID 와 SSS 세기를 적음. 포워드 프레임에서는 Default 와 같음
 //   Hair     두 갈래 Kajiya-Kay 반사 + 투과 + 디더 알파. G-buffer 로 가지 않고 포워드로 그림 (CanUseDeferred)
@@ -32,7 +32,7 @@ enum class ShadingModel : uint8_t
 	Hair,
 };
 
-// 머리카락 반사 모델 (docs/plan/character-materials-stage5-plan.html 3.5). 씬 JSON·glTF extras 이름: "kajiyaKay" | "marschner".
+// 머리카락 반사 모델 (docs/features/character-materials/character-materials-stage5-plan.html 3.5). 씬 JSON·glTF extras 이름: "kajiyaKay" | "marschner".
 enum class HairModel : uint8_t
 {
 	KajiyaKay,
@@ -98,7 +98,7 @@ struct Material
 	// 그림자도 같은 알파로 구멍이 남 (그림자 패스의 알파 테스트 변형, Shaders/ShadowAlpha.hlsli).
 	float alphaCutoff = 0.0f;
 
-	// 디졸브 노이즈 (Dissolve 컴포넌트가 붙은 오브젝트에서만 쓰임, docs/plan/object-highlight-record.html 7장). 진행도는 오브젝트별
+	// 디졸브 노이즈 (Dissolve 컴포넌트가 붙은 오브젝트에서만 쓰임, docs/features/object-highlight/object-highlight-record.html 7장). 진행도는 오브젝트별
 	// (Dissolve 컴포넌트 → b1), 노이즈 무늬는 재질별. 비면 엔진 기본 노이즈(builtin:noise)를 씀 — 재질이 여러 개인 모델도 칸을
 	// 채우지 않아도 사라짐. 선형, R 채널을 읽음. UV 는 uvScale 을 곱한 값에 dissolveNoiseScale 을 한 번 더 곱함.
 	std::string dissolveNoiseTexture;

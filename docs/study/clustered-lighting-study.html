@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>클러스터드 라이팅 학습 문서</h1>
   <p>조명이 수백~수만 개일 때 픽셀이 자기에게 닿는 조명만 계산하게 하는 방법. 격자와 깊이 슬라이스, CPU·GPU 비닝, 셰이더 조회, 측정과 한계</p>
-  <p>2026-11-25 · 렌더러 공부 순서 중 "조명과 디퍼드" 묶음의 문서입니다. 클러스터드 라이팅 이야기는 지금까지 <a href="../plan/deferred-clustered-ssao-record.html#c-grid">디퍼드·클러스터드·SSAO 기록 2.6~2.8</a>(CPU 비닝, 2026-11-18), <a href="../plan/gpu-cluster-binning-record.html">GPU 클러스터 비닝 기록</a>과 <a href="../plan/gpu-cluster-binning-test.html">측정 문서</a>(2026-11-21), <a href="../plan/rendering-roadmap-plan.html#s3">로드맵 3단계</a>, <a href="../overview/rendering-analysis.html#c20-26">rendering-analysis 20.26·20.27</a>에 나뉘어 있었습니다. 이 문서는 원리부터 다시 설명하고 지금 코드에 맞춰 정리합니다. 기존 문서는 그대로 두었습니다.</p>
+  <p>2026-11-25 · 렌더러 공부 순서 중 "조명과 디퍼드" 묶음의 문서입니다. 클러스터드 라이팅 이야기는 지금까지 <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-grid">디퍼드·클러스터드·SSAO 기록 2.6~2.8</a>(CPU 비닝, 2026-11-18), <a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html">GPU 클러스터 비닝 기록</a>과 <a href="../features/deferred-clustered-ssao/gpu-cluster-binning-test.html">측정 문서</a>(2026-11-21), <a href="../features/roadmap/rendering-roadmap-plan.html#s3">로드맵 3단계</a>, <a href="../overview/rendering-analysis.html#c20-26">rendering-analysis 20.26·20.27</a>에 나뉘어 있었습니다. 이 문서는 원리부터 다시 설명하고 지금 코드에 맞춰 정리합니다. 기존 문서는 그대로 두었습니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
   <div class="box"><p><b>이 문서를 읽는 법.</b></p><ul><li>1~2장은 왜 필요한가와 원리(타일드와 클러스터드), 3장은 한 프레임의 흐름, 4장은 격자와 깊이 슬라이스입니다.</li><li>5장은 CPU 쪽(경계 구, 컬링, CPU 비닝), 6장은 GPU 비닝, 7장은 픽셀 셰이더의 조회, 8장은 설정과 측정입니다.</li><li>9장은 코드 지도, 10장은 실험, 11장은 함정, 12장은 공부할 개념과 참고 문서입니다.</li></ul><p>컴퓨트 셰이더의 기초(스레드·그룹, UAV, 배리어)는 <a href="../study/compute-uav-study.html">컴퓨트·UAV 학습</a>, G-buffer와 라이팅 패스는 <a href="../study/deferred-gbuffer-study.html">디퍼드·G-buffer 학습</a>에 있어 여기서는 다시 설명하지 않습니다.</p></div>
   <div class="box warn"><b>숫자에 대해.</b> 식으로 구한 값은 <span class="tag chk">계산값</span>, 해 보지 않은 결과는 <span class="tag chk">예상</span>입니다. 기록 문서에서 가져온 측정은 <span class="tag ok">확인함 (날짜)</span>으로 표시하고 출처를 링크했습니다. 측정은 세 묶음(2026-11-18 Debug, 2026-11-21 Release D3D11, 같은 날 D3D12)이고 빌드·화면 크기·씬 값이 서로 달라서 표를 섞지 않았습니다. Intel Sponza 촛불 1만 개 씬은 측정 뒤 저장소에서 지웠으므로 그 숫자는 다시 잴 수 없습니다.</div>
@@ -53,9 +53,9 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>클러스터드를 끈 정답 경로 <code>ShadeAllLights</code>(<code>Shaders/Shading.hlsli</code>)는 픽셀마다 t15 <code>lights</code>의 조명 <code>lightCount</code>개를 전부 돌며 <code>ShadeLight</code>를 더합니다. 비용은 픽셀 수 × 조명 수에 비례합니다. 1280×720 화면의 픽셀마다 한 번씩(디퍼드 라이팅처럼) 조명 257개(ManyLights256)를 돌면 한 프레임에 <code>ShadeLight</code> 호출이 약 2.37억 번입니다 <span class="tag chk">계산값</span>.</p>
 <p>그런데 대부분의 호출은 0을 더합니다. 지역광의 감쇠 <code>CalculateDistanceAttenuation</code>은 <code>saturate(1 − d / range)²</code>를 곱하므로 <code>range</code> 밖에서 정확히 0이고, 스팟은 바깥 원뿔 밖에서 0입니다. ManyLights 씬의 포인트 범위는 3.5~7 m라서 조명 하나가 닿는 영역은 화면의 일부뿐입니다. 클러스터드 라이팅은 "이 픽셀에 0이 아닌 값을 줄 수 있는 조명"의 목록을 미리 만들어, 픽셀이 그 목록만 돌게 합니다.</p>
 <h3>1-2. 디퍼드만으로는 줄지 않는다</h3>
-<p>디퍼드 셰이딩은 겹쳐 그린 픽셀(overdraw)을 없애 화면 픽셀마다 조명 계산을 한 번만 하게 합니다. 하지만 그 한 번 안에서 조명 전부를 도는 것은 그대로입니다. 2026-11-18 Debug 측정에서 ManyLights256의 디퍼드 라이팅은 클러스터 없이 11~16 ms, 클러스터드로 1.0~4.4 ms였습니다 <span class="tag ok">확인함 (2026-11-18)</span> (<a href="../plan/deferred-clustered-ssao-record.html#v-time">디퍼드 기록 8.3</a>, 8-3절의 조건 참고). 두 방법은 서로 다른 낭비를 줄이므로 함께 씁니다.</p>
+<p>디퍼드 셰이딩은 겹쳐 그린 픽셀(overdraw)을 없애 화면 픽셀마다 조명 계산을 한 번만 하게 합니다. 하지만 그 한 번 안에서 조명 전부를 도는 것은 그대로입니다. 2026-11-18 Debug 측정에서 ManyLights256의 디퍼드 라이팅은 클러스터 없이 11~16 ms, 클러스터드로 1.0~4.4 ms였습니다 <span class="tag ok">확인함 (2026-11-18)</span> (<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#v-time">디퍼드 기록 8.3</a>, 8-3절의 조건 참고). 두 방법은 서로 다른 낭비를 줄이므로 함께 씁니다.</p>
 <h3>1-3. 결과는 정답 경로와 같아야 한다</h3>
-<p>목록을 만들 때 쓰는 판정은 보수적입니다. 조명의 빛이 닿을 수 있는 영역을 빠짐없이 덮는 경계 구(5-1)와 상자를 비교하므로, 목록에서 빠진 조명은 원래도 0을 더했을 조명입니다. 0을 더하는 것과 더하지 않는 것은 부동소수점에서도 같고, 목록의 번호가 오름차순이라 덧셈 순서도 같습니다(7장). 그래서 클러스터드 켬과 끔의 화면은 픽셀 단위로 같아야 합니다. 실제로 테스트 씬에서 실행마다 바뀌는 잡음 픽셀을 빼면 차이가 0 px이었습니다 <span class="tag ok">확인함 (2026-11-18, 2026-11-21)</span> (<a href="../plan/deferred-clustered-ssao-record.html#v-image">디퍼드 기록 8.1</a>, <a href="../plan/gpu-cluster-binning-record.html#verify">GPU 비닝 기록 9장</a>). <code>--clustered=0</code>으로 언제든 정답 경로와 비교할 수 있게 남겨 둔 이유입니다.</p>
+<p>목록을 만들 때 쓰는 판정은 보수적입니다. 조명의 빛이 닿을 수 있는 영역을 빠짐없이 덮는 경계 구(5-1)와 상자를 비교하므로, 목록에서 빠진 조명은 원래도 0을 더했을 조명입니다. 0을 더하는 것과 더하지 않는 것은 부동소수점에서도 같고, 목록의 번호가 오름차순이라 덧셈 순서도 같습니다(7장). 그래서 클러스터드 켬과 끔의 화면은 픽셀 단위로 같아야 합니다. 실제로 테스트 씬에서 실행마다 바뀌는 잡음 픽셀을 빼면 차이가 0 px이었습니다 <span class="tag ok">확인함 (2026-11-18, 2026-11-21)</span> (<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#v-image">디퍼드 기록 8.1</a>, <a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html#verify">GPU 비닝 기록 9장</a>). <code>--clustered=0</code>으로 언제든 정답 경로와 비교할 수 있게 남겨 둔 이유입니다.</p>
 </section>
 
 <section id="principle">
@@ -74,7 +74,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>깊이 불연속</td><td>가까운 물체 가장자리와 먼 배경이 한 타일에 있으면 범위가 넓어져 목록이 길어짐</td><td>픽셀이 자기 깊이의 슬라이스만 봄</td></tr>
 <tr><td>비닝 비용</td><td>칸 수가 화면 크기에 비례</td><td>칸 수 고정 (3,456)</td></tr>
 </table>
-<p>로드맵은 타일드를 건너뛴 이유를 "클러스터드는 깊이 버퍼 없이 동작해 반투명 포워드 경로도 같은 목록을 읽을 수 있다"고 적었습니다 (<a href="../plan/rendering-roadmap-plan.html#why">로드맵 1-2</a>). 우리 엔진의 포워드 패스(<code>Main</code>, <code>MainSkin</code>)는 <code>BasicPS</code>로 그리며, <code>BasicPS</code>가 같은 <code>ShadeLights</code>를 부르므로 디퍼드 프레임에서 포워드로 남는 블렌딩 재질 같은 표면도 같은 목록을 읽습니다(7장).</p>
+<p>로드맵은 타일드를 건너뛴 이유를 "클러스터드는 깊이 버퍼 없이 동작해 반투명 포워드 경로도 같은 목록을 읽을 수 있다"고 적었습니다 (<a href="../features/roadmap/rendering-roadmap-plan.html#why">로드맵 1-2</a>). 우리 엔진의 포워드 패스(<code>Main</code>, <code>MainSkin</code>)는 <code>BasicPS</code>로 그리며, <code>BasicPS</code>가 같은 <code>ShadeLights</code>를 부르므로 디퍼드 프레임에서 포워드로 남는 블렌딩 재질 같은 표면도 같은 목록을 읽습니다(7장).</p>
 <h3>2-3. 판정용 모양은 구와 상자</h3>
 <p>조명 쪽은 경계 구(xyz 중심 + w 반지름), 칸 쪽은 뷰 공간 축 정렬 상자(AABB)입니다. 구-AABB 검사는 "상자 안에서 구 중심에 가장 가까운 점까지의 거리² ≤ r²" 한 줄입니다(<code>SphereIntersectsBox</code>, GPU는 <code>BinSphereIntersectsBox</code>). 원근 상자는 실제로는 잘린 각뿔이라 AABB가 조금 크고, 경계 구도 스팟을 정확히 담지는 않습니다. 둘 다 크게 잡는 쪽이라 목록에 0을 더할 조명이 섞일 수는 있어도 빠지지는 않습니다. 성능만 손해이고 화면은 같습니다.</p>
 </section>
@@ -96,7 +96,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>9</td><td>그림자 패스 → 메인 씬 패스</td><td>포워드 <code>BasicPS</code>·디퍼드 라이팅 PS가 <code>ShadeLights</code>로 조회</td></tr>
 <tr><td>10</td><td>미리보기 패스</td><td>GPU면 같은 버퍼에 <code>DispatchClusterBinning(cmd, 1)</code>, CPU면 <code>UploadClusters(1)</code></td></tr>
 </table>
-<p>CPU 경로에서 두 뷰를 미리 다 비닝하는 데는 기록된 이유가 있습니다. 메인 패스와 미리보기 패스는 같은 명령 목록에 차례로 기록되므로, 미리보기 직전에 t31을 더 큰 버퍼로 바꾸면 이미 기록된 메인 패스의 프레임 셋이 지워진 버퍼를 가리키게 됩니다 (<a href="../plan/deferred-clustered-ssao-record.html#notes">디퍼드 기록 6장</a>).</p>
+<p>CPU 경로에서 두 뷰를 미리 다 비닝하는 데는 기록된 이유가 있습니다. 메인 패스와 미리보기 패스는 같은 명령 목록에 차례로 기록되므로, 미리보기 직전에 t31을 더 큰 버퍼로 바꾸면 이미 기록된 메인 패스의 프레임 셋이 지워진 버퍼를 가리키게 됩니다 (<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#notes">디퍼드 기록 6장</a>).</p>
 </section>
 
 <section id="grid">
@@ -111,7 +111,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>원근 카메라는 깊이를 지수 간격으로 나눕니다. 슬라이스 경계 <code>z_k = n · (f/n)^(k/24)</code>이고, 그 역함수가 셰이더의 <code>ClusterSlice</code>입니다.</p>
 <pre><code>slice = floor( log2(z) · S / log2(f/n) − S · log2(n) / log2(f/n) )   // 원근, S = 24, 0..23 으로 자름
 slice = floor( z · S / (f − n) − n · S / (f − n) )                     // 직교, 균등 분할</code></pre>
-<p><code>Renderer::ClusterDepthParams</code>가 앞의 계수(scale, bias)를 뷰마다 b0 <code>clusterDepth</code>에 올리고, 원근 여부는 <code>clusterParams.y</code>입니다. 셰이더는 <code>log2</code> 하나와 곱셈·덧셈 하나로 슬라이스를 구합니다. near 앞과 far 뒤는 첫·마지막 슬라이스에 붙입니다. CPU 비닝의 <code>SliceOf</code>가 같은 식을 쓰고, GPU 비닝은 CPU가 <code>std::pow</code>로 구한 경계 25개를 b13 <code>sliceZ[7]</code>로 받아 씁니다. GPU <code>pow</code>와 마지막 비트가 달라 상자 경계가 어긋나는 일을 막으려는 선택입니다 (<a href="../plan/gpu-cluster-binning-record.html#notes">GPU 비닝 기록 8장</a>).</p>
+<p><code>Renderer::ClusterDepthParams</code>가 앞의 계수(scale, bias)를 뷰마다 b0 <code>clusterDepth</code>에 올리고, 원근 여부는 <code>clusterParams.y</code>입니다. 셰이더는 <code>log2</code> 하나와 곱셈·덧셈 하나로 슬라이스를 구합니다. near 앞과 far 뒤는 첫·마지막 슬라이스에 붙입니다. CPU 비닝의 <code>SliceOf</code>가 같은 식을 쓰고, GPU 비닝은 CPU가 <code>std::pow</code>로 구한 경계 25개를 b13 <code>sliceZ[7]</code>로 받아 씁니다. GPU <code>pow</code>와 마지막 비트가 달라 상자 경계가 어긋나는 일을 막으려는 선택입니다 (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html#notes">GPU 비닝 기록 8장</a>).</p>
 <figure>
 <svg viewBox="0 0 900 350" role="img" aria-label="뷰 절두체를 옆에서 본 그림. 깊이 방향을 지수 간격 슬라이스로, 화면 방향을 타일 행으로 나눈 클러스터">
   <defs><marker id="clustered-ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ink3)"/></marker></defs>
@@ -208,8 +208,8 @@ slice = floor( z · S / (f − n) − n · S / (f − n) )                     /
 <section id="gpu">
 <h2>6. GPU 비닝 — 컴퓨트 다섯 번</h2>
 <h3>6-1. 왜 GPU로 옮겼나</h3>
-<p>CPU 비닝은 조명이 화면 가까이 몰리면 상자 범위가 넓어져 비싸집니다. Release 측정에서 조명 256개 1.2 ms, 촛불 1만 개 씬은 시점에 따라 2.9~17.5 ms였고, 같은 결과를 GPU 2단계 비닝은 0.1 ms, 1.0~1.9 ms에 만들었습니다 <span class="tag ok">확인함 (2026-11-21)</span> (<a href="../plan/gpu-cluster-binning-test.html#candles">측정 문서 5장</a>). 결과 형식(t30, t31, 상자 안 오름차순)이 CPU와 같아서 셰이더 조회 코드는 고치지 않았습니다.</p>
-<p>처음에 CPU로 만든 이유는 코드 주석에 "컴퓨트 컬링 전에 '무엇을 어떻게 나누는가'를 눈으로 확인하려고"라고 적혀 있습니다(<code>RendererClusters.cpp</code> 머리 주석). 로드맵은 나중에 컴퓨트로 옮기면 CPU 결과가 컴퓨트 검증의 정답 기준이 된다는 점도 들었습니다(<a href="../plan/rendering-roadmap-plan.html#why">로드맵 1-2</a>).</p>
+<p>CPU 비닝은 조명이 화면 가까이 몰리면 상자 범위가 넓어져 비싸집니다. Release 측정에서 조명 256개 1.2 ms, 촛불 1만 개 씬은 시점에 따라 2.9~17.5 ms였고, 같은 결과를 GPU 2단계 비닝은 0.1 ms, 1.0~1.9 ms에 만들었습니다 <span class="tag ok">확인함 (2026-11-21)</span> (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-test.html#candles">측정 문서 5장</a>). 결과 형식(t30, t31, 상자 안 오름차순)이 CPU와 같아서 셰이더 조회 코드는 고치지 않았습니다.</p>
+<p>처음에 CPU로 만든 이유는 코드 주석에 "컴퓨트 컬링 전에 '무엇을 어떻게 나누는가'를 눈으로 확인하려고"라고 적혀 있습니다(<code>RendererClusters.cpp</code> 머리 주석). 로드맵은 나중에 컴퓨트로 옮기면 CPU 결과가 컴퓨트 검증의 정답 기준이 된다는 점도 들었습니다(<a href="../features/roadmap/rendering-roadmap-plan.html#why">로드맵 1-2</a>).</p>
 <h3>6-2. 커널 다섯 개</h3>
 <p>공통 선언은 <code>Shaders/ClusterBin.hlsli</code>, 디스패치는 <code>Graphics/RendererClusterBin.cpp</code>의 <code>Renderer::DispatchClusterBinning</code>입니다. 셋 하나(<code>Layout_ClusterBin</code>: b13, t7, u0~u5)를 뷰마다 한 벌(<code>m_clusterBinSet[2]</code>) 둡니다.</p>
 <figure>
@@ -239,7 +239,7 @@ slice = floor( z · S / (f − n) − n · S / (f − n) )                     /
 </table>
 <p>Count와 Fill이 같은 함수 <code>BinWalkCluster</code>를 쓰는 것이 중요합니다. 검사가 조금이라도 다르면 센 개수와 채운 칸 수가 어긋납니다. Fill은 <code>limit</code>(센 개수)에서 멈추므로 옆 구간을 덮어쓰지는 않습니다. 대신 채우지 못한 칸에 지난 프레임 값이 남거나 조명이 빠집니다.</p>
 <h3>6-3. 2단계 비닝과 타일 비트마스크</h3>
-<p>타일 단계가 없으면(<code>--cluster-tiles=0</code>) 상자 3,456개가 조명 N개 전체를 검사합니다. 촛불 1만 개면 Count와 Fill에서 3,456만 번씩입니다. 2단계 비닝은 먼저 화면 타일 144개마다 후보를 고르고, 같은 타일의 상자 24개가 그 후보만 검사합니다 (<a href="../plan/gpu-cluster-binning-record.html#two-level">GPU 비닝 기록 5장</a>).</p>
+<p>타일 단계가 없으면(<code>--cluster-tiles=0</code>) 상자 3,456개가 조명 N개 전체를 검사합니다. 촛불 1만 개면 Count와 Fill에서 3,456만 번씩입니다. 2단계 비닝은 먼저 화면 타일 144개마다 후보를 고르고, 같은 타일의 상자 24개가 그 후보만 검사합니다 (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html#two-level">GPU 비닝 기록 5장</a>).</p>
 <ul>
 <li><b>타일 검사</b>: 원근이면 타일 절두체를 눈을 지나는 옆면 평면 4개로 나타냅니다. 왼쪽 면은 <code>x_ndc ≥ nx0 ⇔ P11·x + (P31 − nx0)·z ≥ 0</code>이고, 정규화한 네 평면 모두에서 구 중심의 부호 거리가 −r 이상이면 통과입니다. 모서리 바깥을 지나는 구도 통과하는 보수적 검사입니다.<br>타일의 AABB로 검사하지 않는 이유는 near~far 전체를 감싼 AABB가 절두체의 절반 가까이를 덮어 거의 거르지 못하기 때문입니다. 직교는 x·y 구간 비교입니다.</li>
 <li><b>비트마스크</b>: 비트 j가 조명 <code>w·32 + j</code>입니다. 스레드가 32개를 검사해 워드 하나를 통째로 쓰므로 원자 연산도 그룹 동기화도 필요 없습니다. 타일 t의 워드는 u2의 <code>[t · tileStride, …)</code> 고정 구간이고, <code>tileStride</code> = ⌈조명 버퍼 용량 / 32⌉입니다.</li>
@@ -252,9 +252,9 @@ slice = floor( z · S / (f − n) − n · S / (f − n) )                     /
 <tr><td>2단계, 타일 목록 (처음 구현, 스레드 144개)</td><td>1.633</td><td>0.508</td><td>0.682</td><td>2.853</td></tr>
 <tr><td>2단계, 타일 비트마스크 (지금)</td><td>0.068</td><td>0.450</td><td>0.551</td><td>1.109</td></tr>
 </table>
-<p><span class="tag ok">확인함 (2026-11-21)</span> Release, D3D11, RTX 3070 Ti (<a href="../plan/gpu-cluster-binning-test.html#steps">측정 문서 6장</a>). 처음 구현은 스레드 하나가 타일 하나의 조명 1만 개를 차례로 돌아 타일 단계만 1.6 ms였고, (타일, 워드)마다 스레드를 두자 약 4.5만 스레드로 늘어 24배 빨라졌습니다.</p>
+<p><span class="tag ok">확인함 (2026-11-21)</span> Release, D3D11, RTX 3070 Ti (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-test.html#steps">측정 문서 6장</a>). 처음 구현은 스레드 하나가 타일 하나의 조명 1만 개를 차례로 돌아 타일 단계만 1.6 ms였고, (타일, 워드)마다 스레드를 두자 약 4.5만 스레드로 늘어 24배 빨라졌습니다.</p>
 <h3>6-4. 원자 연산 없이 오름차순 지키기</h3>
-<p>상자 하나를 스레드 하나가 맡아 후보를 번호 순으로 차례로 도는 구조라서, 원자 연산 없이 목록이 오름차순입니다. 원래 계획은 상자 하나를 그룹 하나가 맡아 조명 64개씩 groupshared 누적합으로 자리를 정하는 것이었습니다. 하지만 반복 횟수가 버퍼 값인 루프 안에 <code>GroupMemoryBarrierWithGroupSync</code>를 두면 fxc(SM 5.0)가 X3663 오류를 내서 지금 구조로 바꿨습니다 (<a href="../plan/gpu-cluster-binning-record.html#plan">GPU 비닝 기록 2장</a>). 대가로 Count·Fill이 타일 후보 수에 비례하는 긴 루프가 되고, 지금 비닝 시간의 대부분이 이 두 단계입니다.</p>
+<p>상자 하나를 스레드 하나가 맡아 후보를 번호 순으로 차례로 도는 구조라서, 원자 연산 없이 목록이 오름차순입니다. 원래 계획은 상자 하나를 그룹 하나가 맡아 조명 64개씩 groupshared 누적합으로 자리를 정하는 것이었습니다. 하지만 반복 횟수가 버퍼 값인 루프 안에 <code>GroupMemoryBarrierWithGroupSync</code>를 두면 fxc(SM 5.0)가 X3663 오류를 내서 지금 구조로 바꿨습니다 (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html#plan">GPU 비닝 기록 2장</a>). 대가로 Count·Fill이 타일 후보 수에 비례하는 긴 루프가 되고, 지금 비닝 시간의 대부분이 이 두 단계입니다.</p>
 <h3>6-5. 누적합 (<code>CS_ClusterScan</code>)</h3>
 <p>그룹 하나, 스레드 1,024개가 상자를 4개씩 맡습니다(1,024 × 4 = 4,096 ≥ 3,456). 스레드마다 부분합을 groupshared <code>gsScan</code>에 놓고, 힐리스-스틸(Hillis–Steele) 방식으로 거리 1, 2, 4, …, 512만큼 앞의 값을 더하는 단계를 10번 반복합니다. 반복 횟수가 상수라 루프 안의 그룹 동기화가 허용됩니다. 결과는 포함적(inclusive) 합이라, 자기 부분합을 빼서 배타적 시작 위치를 얻습니다.</p>
 <p>상한 자르기는 CPU와 같은 규칙입니다. <code>시작 = min(앞의 합, maxRefs)</code>, <code>개수 = min(앞의 합 + 개수, maxRefs) − 시작</code>, 버린 쌍 = <code>max(전체 − maxRefs, 0)</code>. 상자 최대 조명 수는 자르기 전 값입니다.</p>
@@ -263,11 +263,11 @@ slice = floor( z · S / (f − n) − n · S / (f − n) )                     /
 <ul>
 <li>t30·t31은 CPU 경로와 다른 Default + UAV 버퍼 <code>m_clusterGridGpu</code>, <code>m_clusterIndexGpu</code>이고, 프레임 셋이 경로에 따라 둘 중 하나를 꽂습니다(<code>m_frameSetClusterGpu</code>). t31은 처음부터 상한 크기(4 MiB)입니다. CPU 경로처럼 세고 나서 키우려면 개수를 CPU로 읽어 기다려야 하기 때문입니다.</li>
 <li>버퍼 상태는 프레임마다 Common으로 돌아가므로 디스패치 전에 매번 UnorderedAccess로 바꾸고, 단계 사이에 <code>UavBarrier</code>, 끝에서 ShaderResource로 바꿉니다. 배리어의 뜻은 <a href="../study/compute-uav-study.html">컴퓨트·UAV 학습</a>에 있습니다.</li>
-<li>통계(u5, 8칸)는 메인 뷰만 Staging 링 4칸에 복사하고, <code>ReadGpuClusterStats</code>가 <code>kFrameCount</code>(2) 프레임 이상 지난 칸만 읽습니다. 기다리지 않는 대신 화면의 숫자는 몇 프레임 늦습니다. 처음에는 2칸이었는데 2단계 쌍 수가 1단계보다 많게 나오는 이상한 통계가 보여 4칸으로 늘렸습니다 (<a href="../plan/gpu-cluster-binning-record.html#readback">GPU 비닝 기록 6장</a>). 동기화 일반은 <a href="../study/gpu-sync-study.html">GPU 동기화 학습</a>을 보세요.</li>
+<li>통계(u5, 8칸)는 메인 뷰만 Staging 링 4칸에 복사하고, <code>ReadGpuClusterStats</code>가 <code>kFrameCount</code>(2) 프레임 이상 지난 칸만 읽습니다. 기다리지 않는 대신 화면의 숫자는 몇 프레임 늦습니다. 처음에는 2칸이었는데 2단계 쌍 수가 1단계보다 많게 나오는 이상한 통계가 보여 4칸으로 늘렸습니다 (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html#readback">GPU 비닝 기록 6장</a>). 동기화 일반은 <a href="../study/gpu-sync-study.html">GPU 동기화 학습</a>을 보세요.</li>
 <li>u2·u0·t7은 조명 버퍼 용량에 묶여 있어, 용량이 바뀌면 <code>PrepareGpuClusters</code>가 이 버퍼들과 셋을 다시 만듭니다. 마스크가 64 MiB(<code>kMaxTileMaskBytes</code>)를 넘으면 CPU 경로로 돌아갑니다.</li>
 </ul>
 <h3>6-7. CPU 결과와 다른 점</h3>
-<p>타일 단계의 거르는 방법이 다릅니다. CPU는 경계 구를 감싼 상자의 NDC 투영으로 타일 범위를 구하고, GPU는 타일 옆면 평면으로 거릅니다. 둘 다 보수적이라 픽셀이 받는 조명은 같지만 쌍 수는 조금 다릅니다. ManyLights64에서 CPU 16,883쌍, GPU 2단계 16,313쌍이었고, GPU 목록을 CPU 목록과 전부 대조해 빠진 570쌍이 모두 타일 평면이 더 거른 것(그 상자에 빛이 0인 조명)임을 확인했습니다 <span class="tag ok">확인함 (2026-11-21)</span> (<a href="../plan/gpu-cluster-binning-record.html#verify">GPU 비닝 기록 9장</a>).</p>
+<p>타일 단계의 거르는 방법이 다릅니다. CPU는 경계 구를 감싼 상자의 NDC 투영으로 타일 범위를 구하고, GPU는 타일 옆면 평면으로 거릅니다. 둘 다 보수적이라 픽셀이 받는 조명은 같지만 쌍 수는 조금 다릅니다. ManyLights64에서 CPU 16,883쌍, GPU 2단계 16,313쌍이었고, GPU 목록을 CPU 목록과 전부 대조해 빠진 570쌍이 모두 타일 평면이 더 거른 것(그 상자에 빛이 0인 조명)임을 확인했습니다 <span class="tag ok">확인함 (2026-11-21)</span> (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html#verify">GPU 비닝 기록 9장</a>).</p>
 </section>
 
 <section id="lookup">
@@ -282,7 +282,7 @@ for (uint j = 0; j &lt; cell.y; ++j)                                  // t31: �
 <ul>
 <li><b>상자 번호</b>: <code>Clusters.hlsli</code>의 <code>ClusterIndex</code>가 <code>SV_Position.xy × screenParams.zw × (16, 9)</code>로 타일을, <code>ClusterSlice(viewZ)</code>로 슬라이스를 구합니다. <code>screenParams</code>가 뷰마다 다르므로 메인과 미리보기의 타일 계산이 각자 맞습니다.</li>
 <li><b>viewZ</b>: 포워드는 <code>ViewDepthFromWorld</code>(월드 위치 × <code>view</code>의 z), 디퍼드는 <code>Shaders/Common.hlsli</code>의 <code>ViewDepthFromDevice</code>(D24 깊이 → 거리)로 구합니다. 포워드가 깊이 버퍼를 읽지 않으므로 반투명 표면도 자기 깊이의 상자를 찾습니다.</li>
-<li><b>순서</b>: 방향광이 먼저, 그다음 지역광이 번호 오름차순입니다. 전체 순회와 같은 덧셈 순서라 1-3의 "픽셀 단위로 같음"이 성립합니다. 방향광을 앞으로 모으는 것은 <code>BuildGpuLights</code>이고, 방향광을 맨 뒤에 둔 <code>LightOrder.json</code>이 원래 씬과 같은 화면임을 확인했습니다 <span class="tag ok">확인함 (2026-11-18)</span> (<a href="../plan/deferred-clustered-ssao-record.html#notes">디퍼드 기록 6장</a>, 차이는 에디터 조명 이름표 글자뿐).</li>
+<li><b>순서</b>: 방향광이 먼저, 그다음 지역광이 번호 오름차순입니다. 전체 순회와 같은 덧셈 순서라 1-3의 "픽셀 단위로 같음"이 성립합니다. 방향광을 앞으로 모으는 것은 <code>BuildGpuLights</code>이고, 방향광을 맨 뒤에 둔 <code>LightOrder.json</code>이 원래 씬과 같은 화면임을 확인했습니다 <span class="tag ok">확인함 (2026-11-18)</span> (<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#notes">디퍼드 기록 6장</a>, 차이는 에디터 조명 이름표 글자뿐).</li>
 </ul>
 <p>디버그 뷰 14·15는 <code>ClusterDebugColor</code>가 그립니다. 14는 상자당 지역광 수의 히트맵(0 검정 → 파랑 → 초록 → 빨강, 32개 이상 흰색), 15는 슬라이스 색띠입니다. 32는 색이 포화되는 지점일 뿐이고 상자당 개수 상한은 없습니다.</p>
 </section>
@@ -303,7 +303,7 @@ for (uint j = 0; j &lt; cell.y; ++j)                                  // t31: �
 <li><b>프로파일러 구간</b>: CPU는 <code>BuildClusters</code>(GPU 경로에서는 입력 업로드), GPU는 <code>ClusterBin</code>과 <code>BinView</code>·<code>BinTile</code>·<code>BinCount</code>·<code>BinScan</code>·<code>BinFill</code>이며, 미리보기는 <code>PreviewClusterBin</code> 하나입니다.</li>
 </ul>
 <h3>8-2. 테스트 씬</h3>
-<p><code>Projects/SherlockTestScenes/Assets/Scenes/</code>에 있고, 생성기 <code>Projects/SherlockTestScenes/Scripts/Tests/make_deferred_test_scenes.py</code>가 시드 고정으로 만듭니다 (<a href="../plan/deferred-clustered-ssao-record.html#scenes">디퍼드 기록 7장</a>).</p>
+<p><code>Projects/SherlockTestScenes/Assets/Scenes/</code>에 있고, 생성기 <code>Projects/SherlockTestScenes/Scripts/Tests/make_deferred_test_scenes.py</code>가 시드 고정으로 만듭니다 (<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#scenes">디퍼드 기록 7장</a>).</p>
 <table>
 <tr><th>씬</th><th>내용</th><th>무엇을 보나</th></tr>
 <tr><td><code>ManyLights64</code> · <code>ManyLights</code>(128) · <code>ManyLights256</code></td><td>Crytek Sponza 복사본 + 포인트·스팟을 회랑과 마당에 무작위 배치(포인트 범위 3.5~7 m), 방향광·IBL을 낮춤</td><td>클러스터드 성능, 켬/끔 동일성, 그림자 우선순위, t31 확장</td></tr>
@@ -312,7 +312,7 @@ for (uint j = 0; j &lt; cell.y; ++j)                                  // t31: �
 <tr><td><code>DeferredMaterials</code></td><td>지역광 3개, 디퍼드·포워드 재질 혼합</td><td>조명이 적을 때의 고정 비용</td></tr>
 </table>
 <h3>8-3. 기록된 측정</h3>
-<p><b>A. 2026-11-18, Debug, D3D11, ManyLights256, 씬 뷰 1,675×973</b> <span class="tag ok">확인함 (2026-11-18)</span> (<a href="../plan/deferred-clustered-ssao-record.html#v-time">디퍼드 기록 8.3</a>). 조명 범위를 키우기 전 씬(포인트 2~4.5 m)이고, 같은 설정에서 값이 두 갈래로 나뉜 실행이 있어 관측 범위만 적었습니다.</p>
+<p><b>A. 2026-11-18, Debug, D3D11, ManyLights256, 씬 뷰 1,675×973</b> <span class="tag ok">확인함 (2026-11-18)</span> (<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#v-time">디퍼드 기록 8.3</a>). 조명 범위를 키우기 전 씬(포인트 2~4.5 m)이고, 같은 설정에서 값이 두 갈래로 나뉜 실행이 있어 관측 범위만 적었습니다.</p>
 <table>
 <tr><th>설정</th><th>GPU MainPass</th><th>그중 라이팅</th><th>CPU 비닝</th></tr>
 <tr><td>포워드, 클러스터 없음</td><td>48~56 ms</td><td>—</td><td>—</td></tr>
@@ -320,7 +320,7 @@ for (uint j = 0; j &lt; cell.y; ++j)                                  // t31: �
 <tr><td>디퍼드, 클러스터 없음</td><td>13~16 ms</td><td>11~16 ms</td><td>—</td></tr>
 <tr><td>디퍼드, 클러스터드</td><td>1.7~5.3 ms (두 번 약 17 ms)</td><td>1.0~4.4 ms (두 번 약 15 ms)</td><td>4.8~6.9 ms</td></tr>
 </table>
-<p><b>B. 2026-11-21, Release, D3D11, RTX 3070 Ti, 씬 뷰 767×222, 3회 중앙값</b> <span class="tag ok">확인함 (2026-11-21)</span> (<a href="../plan/gpu-cluster-binning-test.html#mid">측정 문서 4~5장</a>). 넘침은 모든 경우 0입니다.</p>
+<p><b>B. 2026-11-21, Release, D3D11, RTX 3070 Ti, 씬 뷰 767×222, 3회 중앙값</b> <span class="tag ok">확인함 (2026-11-21)</span> (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-test.html#mid">측정 문서 4~5장</a>). 넘침은 모든 경우 0입니다.</p>
 <table>
 <tr><th>씬</th><th>경로</th><th>쌍 수</th><th>상자 최대</th><th>CPU 비닝 ms</th><th>GPU 비닝 ms</th></tr>
 <tr><td rowspan="3">ManyLights64 (조명 65, 보이는 51)</td><td>CPU</td><td>16,883</td><td>24</td><td>0.375</td><td>—</td></tr>
@@ -334,8 +334,8 @@ for (uint j = 0; j &lt; cell.y; ++j)                                  // t31: �
 <tr><td>GPU 2단계</td><td>452,233</td><td>1,048</td><td>0.014</td><td>1.105</td></tr>
 </table>
 <p>ManyLights256 GPU 2단계의 상자 평균은 75,141 / 3,456 ≈ 21.7개로, 조명 257개를 다 도는 것의 약 12분의 1입니다 <span class="tag chk">계산값</span>. 다만 이는 빈 상자를 포함한 상자 평균이고 픽셀 평균이 아닙니다.</p>
-<p>프레임 전체 시간은 어느 단계가 병목인지에 따라 달라집니다. 촛불 씬은 그림자 패스(15~17 ms)가 병목이라 CPU 비닝이 GPU 작업과 겹쳐 돌았습니다. 그래서 GPU로 옮겨도 3개 시점에서는 프레임이 비슷했고, 입구 시점에서는 약 3 ms 늘었습니다 <span class="tag ok">확인함 (2026-11-21)</span> (<a href="../plan/gpu-cluster-binning-test.html#frame">측정 문서 7장</a>). 조명이 적거나 중간인 씬에서는 CPU 시간(<code>Engine::Render</code>)이 0.1~1.0 ms 줄었고, 조명이 적은 씬의 GPU Frame은 디스패치 다섯 번의 고정 비용 때문에 0.02~0.1 ms 늘었습니다.</p>
-<p><b>C. 같은 날 D3D12</b>. D3D11에서는 ManyLights256의 DeferredLight가 CPU 경로 1.01 ms, GPU 경로(1단계·2단계) 0.21 ms로 크게 달랐지만, D3D12에서는 세 경로(CPU, GPU 1단계, GPU 2단계)가 1.11~1.13 ms로 같았습니다 <span class="tag ok">확인함 (2026-11-21)</span> (<a href="../plan/gpu-cluster-binning-test.html#lightgap">측정 문서 8장</a>). 목록은 거의 같고 원인을 찾지 못했으므로, 이 차이를 GPU 비닝의 이득으로 보지 않습니다.</p>
+<p>프레임 전체 시간은 어느 단계가 병목인지에 따라 달라집니다. 촛불 씬은 그림자 패스(15~17 ms)가 병목이라 CPU 비닝이 GPU 작업과 겹쳐 돌았습니다. 그래서 GPU로 옮겨도 3개 시점에서는 프레임이 비슷했고, 입구 시점에서는 약 3 ms 늘었습니다 <span class="tag ok">확인함 (2026-11-21)</span> (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-test.html#frame">측정 문서 7장</a>). 조명이 적거나 중간인 씬에서는 CPU 시간(<code>Engine::Render</code>)이 0.1~1.0 ms 줄었고, 조명이 적은 씬의 GPU Frame은 디스패치 다섯 번의 고정 비용 때문에 0.02~0.1 ms 늘었습니다.</p>
+<p><b>C. 같은 날 D3D12</b>. D3D11에서는 ManyLights256의 DeferredLight가 CPU 경로 1.01 ms, GPU 경로(1단계·2단계) 0.21 ms로 크게 달랐지만, D3D12에서는 세 경로(CPU, GPU 1단계, GPU 2단계)가 1.11~1.13 ms로 같았습니다 <span class="tag ok">확인함 (2026-11-21)</span> (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-test.html#lightgap">측정 문서 8장</a>). 목록은 거의 같고 원인을 찾지 못했으므로, 이 차이를 GPU 비닝의 이득으로 보지 않습니다.</p>
 </section>
 
 <section id="code">
@@ -366,7 +366,7 @@ for (uint j = 0; j &lt; cell.y; ++j)                                  // t31: �
 <h2>10. 실험</h2>
 <p>8-2의 테스트 씬(ManyLights 씬, OrthoLights, DeferredMaterials)으로 할 수 있는 것만 적었습니다. 코드를 잠깐 바꾸는 실험(E6)은 확인한 뒤 되돌립니다.</p>
 <h3>E1. 켬/끔 동일성 <span class="tag ok">확인함 (2026-11-18, 2026-11-21)</span></h3>
-<p>ManyLights256을 <code>--clustered=0</code>과 기본값으로 각각 찍어 씬 뷰 영역을 픽셀 비교합니다. 기록에서는 디퍼드·포워드, D3D11·D3D12, 직교 미리보기 모두 차이가 0 px이었습니다(D3D12 원근 미리보기 실행의 씬 뷰는 알려진 깜박임 픽셀 1 px 제외). 다만 클러스터와 무관하게 실행마다 바뀌는 픽셀이 한두 개 있어서(원인 모름), 기준 화면을 여러 장 찍고 기준끼리도 다른 픽셀은 빼고 비교합니다 (<a href="../plan/gpu-cluster-binning-record.html#verify">GPU 비닝 기록 9장</a>).</p>
+<p>ManyLights256을 <code>--clustered=0</code>과 기본값으로 각각 찍어 씬 뷰 영역을 픽셀 비교합니다. 기록에서는 디퍼드·포워드, D3D11·D3D12, 직교 미리보기 모두 차이가 0 px이었습니다(D3D12 원근 미리보기 실행의 씬 뷰는 알려진 깜박임 픽셀 1 px 제외). 다만 클러스터와 무관하게 실행마다 바뀌는 픽셀이 한두 개 있어서(원인 모름), 기준 화면을 여러 장 찍고 기준끼리도 다른 픽셀은 빼고 비교합니다 (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html#verify">GPU 비닝 기록 9장</a>).</p>
 <h3>E2. 히트맵과 슬라이스 띠 <span class="tag ok">그림 있음 (2026-11-18)</span></h3>
 <p><code>--debug-view=14</code>로 상자당 조명 수를, <code>15</code>로 슬라이스를 봅니다. 원근에서는 띠 하나의 월드 두께가 멀수록 등비로 커지고, 직교에서는 일정합니다. 기록의 직교 그림은 OrthoLights를 재생 모드(<code>--play=1</code>)로 돌려 직교 카메라가 화면 전체를 그리게 해서 찍었습니다. 그림: <a href="../images/2026-11-18-deferred-debugviews.png">2026-11-18-deferred-debugviews.png</a>.</p>
 <h3>E3. CPU · GPU 1단계 · GPU 2단계 쌍 수 <span class="tag ok">확인함 (2026-11-21)</span></h3>
@@ -374,7 +374,7 @@ for (uint j = 0; j &lt; cell.y; ++j)                                  // t31: �
 <h3>E4. near를 바꾸면 띠가 움직인다 <span class="tag chk">예상</span></h3>
 <p>에디터 씬 뷰는 편집 카메라로 그리며, 클러스터 통계도 메인 뷰 것만 남으므로 씬 카메라를 바꾼 효과는 재생 모드(<code>--play=1</code>)에서 봅니다. 씬 카메라 near를 0.1에서 1로 바꾸면 <code>f/n</code>이 10⁴에서 10³이 되어 10배마다 슬라이스 8개가 됩니다 <span class="tag chk">계산값</span>. 공비가 1.468에서 1.334로 줄어 1 m 너머의 띠가 모두 조금씩 얇아지고, 1 m 안쪽에 쓰던 슬라이스 6개가 사라질 것입니다. 쌍 수(<code>clusterRefs</code>)와 상자 최대도 같이 보면 분포가 바뀐 효과를 숫자로 볼 수 있습니다.</p>
 <h3>E5. 타일 단계 끄기 <span class="tag chk">예상</span></h3>
-<p>ManyLights256에서 <code>--cluster-tiles=0</code>과 기본값의 <code>gpu:BinCount</code>·<code>gpu:BinFill</code>을 비교합니다(<code>--avg-frames=100</code>). 기록에서는 두 구간 합이 타일 단계 끔에서 기본값으로 0.096 → 0.057 ms였습니다 <span class="tag ok">확인함 (2026-11-21)</span> (<a href="../plan/gpu-cluster-binning-test.html#mid">측정 문서 4장</a>). 조명이 4개인 DeferredMaterials에서는 차이가 흔들림 범위 안일 것입니다.</p>
+<p>ManyLights256에서 <code>--cluster-tiles=0</code>과 기본값의 <code>gpu:BinCount</code>·<code>gpu:BinFill</code>을 비교합니다(<code>--avg-frames=100</code>). 기록에서는 두 구간 합이 타일 단계 끔에서 기본값으로 0.096 → 0.057 ms였습니다 <span class="tag ok">확인함 (2026-11-21)</span> (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-test.html#mid">측정 문서 4장</a>). 조명이 4개인 DeferredMaterials에서는 차이가 흔들림 범위 안일 것입니다.</p>
 <h3>E6. 일부러 넘치게 하기 <span class="tag chk">예상</span></h3>
 <p><code>Renderer.h</code>의 <code>kMaxClusterLightRefs</code>를 잠깐 50,000으로 낮추고 ManyLights256을 봅니다. GPU 2단계 쌍 수 75,141 기준으로 약 25,141쌍이 넘칠 것입니다 <span class="tag chk">계산값</span>. 상자 번호 순서로 쌓다가 잘리므로 번호가 큰 상자, 곧 먼 슬라이스부터 조명이 빠져 멀리 있는 면이 어두워질 것입니다. 통계 줄의 overflow가 0이 아닌 값이 되는지 확인하고 되돌립니다.</p>
 </section>
@@ -387,12 +387,12 @@ for (uint j = 0; j &lt; cell.y; ++j)                                  // t31: �
 <tr><td>먼 쪽 면의 조명이 빠짐</td><td>쌍 수가 t31 상한(1,048,576)을 넘음</td><td>상자 번호 순서로 잘려 먼 슬라이스부터 빠짐. <code>clusterOverflow</code>에 셈. 지금까지 모든 씬에서 0 (E6은 예상)</td></tr>
 <tr><td>목록이 길어 라이팅이 느림</td><td>범위가 큰 조명, near에 걸친 조명</td><td>near에 걸치면 타일 범위를 화면 전체로 둠(CPU). 상자당 개수 상한은 없음</td></tr>
 <tr><td>CPU 비닝이 시점에 따라 급증</td><td>조명이 화면 가까이 몰려 조명마다 검사할 상자가 많아짐</td><td>촛불 씬 2.9~17.5 ms (8-3 B). 기본은 GPU 경로</td></tr>
-<tr><td>GPU 비닝이 GPU에 따라 다를 수 있음</td><td>Count·Fill이 상자마다 스레드 하나의 긴 루프</td><td>RTX 3070 Ti 한 대에서만 잼. 병렬화는 남은 일 (<a href="../plan/gpu-cluster-binning-record.html#next">GPU 비닝 기록 11장</a>)</td></tr>
+<tr><td>GPU 비닝이 GPU에 따라 다를 수 있음</td><td>Count·Fill이 상자마다 스레드 하나의 긴 루프</td><td>RTX 3070 Ti 한 대에서만 잼. 병렬화는 남은 일 (<a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html#next">GPU 비닝 기록 11장</a>)</td></tr>
 <tr><td>조명 수가 아주 많으면 GPU 비닝이 꺼짐</td><td>u2 마스크 = 144 × ⌈용량/32⌉ × 4 바이트, 상한 64 MiB</td><td>용량 약 373만에서 넘음. 용량은 64에서 두 배씩 늘어나므로 실제로는 조명이 2,097,152개를 넘어 용량이 4,194,304(마스크 약 72 MiB)가 될 때 <span class="tag chk">계산값</span>.<br><code>RendererClusterBin.cpp</code>의 <code>kMaxTileMaskBytes</code> 주석도 "조명 약 373 만 개"로, 64 MiB ÷ (144 × 4 B) × 32 ≈ 3,728,270개 계산과 맞음 <span class="tag chk">계산값</span>.<br>넘으면 <code>m_clusterGpuFailed</code>로 CPU 경로. 조명 수 자체의 상한은 없음(t15는 두 배씩 확장)</td></tr>
 <tr><td>GPU 경로 t31이 항상 4 MiB</td><td>GPU는 개수를 세기 전에 버퍼가 있어야 함</td><td>조명이 적은 씬에서도 고정. CPU 경로는 64 KiB부터</td></tr>
 <tr><td>통계 숫자가 늦음</td><td>Staging 리드백을 기다리지 않음</td><td>kFrameCount 프레임 이상 늦은 값. 읽지 못한 프레임에는 마지막 값을 보여 줌</td></tr>
 <tr><td>슬라이스가 양 끝에 낭비됨</td><td>지수 분할이 near·far에만 맞춰짐</td><td>near 0.1·far 1000이면 1 m 안쪽과 100 m 너머에 각 6개 (4-3)</td></tr>
-<tr><td>미리보기 카메라에서만 보이는 조명의 그림자가 없음</td><td>그림자 우선순위(<code>CullLights</code>, 5-2)는 메인 카메라 기준</td><td>의도한 단순화 (<a href="../plan/deferred-clustered-ssao-record.html#notes">디퍼드 기록 6장</a>)</td></tr>
+<tr><td>미리보기 카메라에서만 보이는 조명의 그림자가 없음</td><td>그림자 우선순위(<code>CullLights</code>, 5-2)는 메인 카메라 기준</td><td>의도한 단순화 (<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#notes">디퍼드 기록 6장</a>)</td></tr>
 <tr><td>컬링 고정 중 미리보기에서도 조명이 꺼짐</td><td>경계 배열이 두 뷰 공용</td><td><code>CullLights</code> 주석에 적힌 동작. 클러스터드를 끄면 효과 없음</td></tr>
 <tr><td>D3D11 DeferredLight 시간이 경로마다 다름</td><td>원인 모름 (목록은 거의 같음)</td><td>D3D12에서는 같음. 이득으로 계산하지 않음 (8-3 C)</td></tr>
 </table>
@@ -417,7 +417,7 @@ for (uint j = 0; j &lt; cell.y; ++j)                                  // t31: �
 <li>Takahiro Harada, Jay McKee, Jason C. Yang, "Forward+: Bringing Deferred Lighting to the Next Level", Eurographics 2012 — 타일드 포워드. 2-2의 비교 대상</li>
 <li>Emil Persson(Avalanche Studios), "Practical Clustered Shading" 발표 — 지수 깊이 분할과 게임 엔진에서의 운용</li>
 <li>Ángel Ortiz, <a href="http://www.aortiz.me/2018/12/21/CG.html">A Primer On Efficient Rendering Algorithms &amp; Clustered Shading</a> — 그림이 많은 입문 글. 1~4장과 함께 읽기 좋음</li>
-<li>우리 문서:<br><a href="../plan/deferred-clustered-ssao-record.html#c-bounds">디퍼드·클러스터드·SSAO 기록 2.5~2.8</a>(경계 구, 격자, CPU 비닝, 그림자 우선순위)<br><a href="../plan/gpu-cluster-binning-record.html#kernels">GPU 클러스터 비닝 기록</a>(커널, 2단계 비닝, 함정, 검증)<br><a href="../plan/gpu-cluster-binning-test.html">GPU 클러스터 비닝 측정</a><br><a href="../plan/rendering-roadmap-plan.html#s3">로드맵 3단계</a><br><a href="../overview/rendering-analysis.html#c20-27">rendering-analysis 20.27</a><br><a href="../overview/glossary.html#graphics">용어집 3장</a>(타일드·클러스터드 라이트 컬링, 2단계 비닝·타일 비트마스크)</li>
+<li>우리 문서:<br><a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-bounds">디퍼드·클러스터드·SSAO 기록 2.5~2.8</a>(경계 구, 격자, CPU 비닝, 그림자 우선순위)<br><a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html#kernels">GPU 클러스터 비닝 기록</a>(커널, 2단계 비닝, 함정, 검증)<br><a href="../features/deferred-clustered-ssao/gpu-cluster-binning-test.html">GPU 클러스터 비닝 측정</a><br><a href="../features/roadmap/rendering-roadmap-plan.html#s3">로드맵 3단계</a><br><a href="../overview/rendering-analysis.html#c20-27">rendering-analysis 20.27</a><br><a href="../overview/glossary.html#graphics">용어집 3장</a>(타일드·클러스터드 라이트 컬링, 2단계 비닝·타일 비트마스크)</li>
 <li>함께 읽을 학습 문서: <a href="../study/compute-uav-study.html">컴퓨트·UAV</a>, <a href="../study/deferred-gbuffer-study.html">디퍼드·G-buffer</a>, <a href="../study/shadow-atlas-study.html">그림자 아틀라스</a>, <a href="../study/culling-study.html">컬링</a>, <a href="../study/gpu-sync-study.html">GPU 동기화</a></li>
 </ul>
 </section>

@@ -1,4 +1,4 @@
-# 검 궤적 테스트 씬 생성 (docs/plan/sword-trail-plan.html). 씬 하나로 띠 기하·보간·연기 셰이더를 다 봄.
+# 검 궤적 테스트 씬 생성 (docs/features/sword-trail/sword-trail-plan.html). 씬 하나로 띠 기하·보간·연기 셰이더를 다 봄.
 #
 #   SwordTrail.json   ParticleAll.json 의 바닥·카메라·조명만 남기고 (이미터는 뺌) 바닥을 청록색으로.
 #                     SwordPivot (빈 오브젝트, 로컬 +Y = 칼날) 에 TrailRenderer + SwordSwing (Scripts/Tests). 자식으로 칼날·코등이·손잡이

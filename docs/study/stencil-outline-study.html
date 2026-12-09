@@ -48,7 +48,7 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
     <li>D3D11·D3D12 가 참조값을 다르게 받는 점을 우리 RHI 가 어떻게 맞췄는지</li>
     <li>에디터 선택 외곽선이 프레임 어디서 어떻게 그려지는지</li>
   </ul>
-  <p>2026-12-01 · <a href="../plan/rhi-features-plan.html#s2">RHI 기능 추가 계획 2단계</a>를 구현한 뒤 쓴 문서입니다.</p>
+  <p>2026-12-01 · <a href="../features/rhi-features/rhi-features-plan.html#s2">RHI 기능 추가 계획 2단계</a>를 구현한 뒤 쓴 문서입니다.</p>
   <p class="foot">기준: 커밋 385a4ad + 작업 트리(2026-12-01, 1·2단계 구현). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b> 1장은 스텐실 테스트 자체, 2장은 그 설정이 어디에 들어가는지, 3장은 우리 RHI 의 타입과 참조값 규칙입니다. 4~6장이 외곽선 기법과 엔진 안의 자리, 7장이 실제 결과, 8장이 한계, 9장이 공부할 개념과 참고 문서입니다.</div>
   <div class="box warn"><b>확인한 범위.</b> D3D11·D3D12 두 백엔드, 디퍼드 경로, sRGB 출력(에디터 기본값)에서 확인했습니다.<br><code>srgbOutput</code> 을 끈 경우와 포워드 재질(<code>F_*</code>)을 고른 경우는 스크린샷을 따로 찍지 않았습니다. 외곽선 패스는 톤 패스 뒤라 두 경우 모두 같은 코드를 지나지만, <code>srgbOutput</code> 을 꺼서 PSO 의 RTV 포맷이 달라지는 경로는 실행으로도 확인하지 않았습니다.</div>
@@ -248,7 +248,7 @@ RenderCanvasPass(...);           // 게임 UI</code></pre>
   --scene=MasterChiefWalk.json --backend=d3d12 --exit-after=40 ^
   --select="MasterChief_v5.5_walk 1" --screenshot=chief.png
 # 로그: 자동 검증: 렌더 통계 path=deferred … draws=33 outline=8 …</code></pre>
-<p>계획(<a href="../plan/rhi-features-plan.html#verify">검증 절</a>)에는 새 테스트 씬 <code>Outline.json</code> 을 만들기로 되어 있었습니다. 하지만 기존 씬에 정적 메시(DeferredMaterials), 스킨 계층(MasterChiefWalk), 가려진 오브젝트(<code>D_BehindBlend</code>), 컷아웃이 다 있어서 <code>--select</code> 로 확인했습니다.</p>
+<p>계획(<a href="../features/rhi-features/rhi-features-plan.html#verify">검증 절</a>)에는 새 테스트 씬 <code>Outline.json</code> 을 만들기로 되어 있었습니다. 하지만 기존 씬에 정적 메시(DeferredMaterials), 스킨 계층(MasterChiefWalk), 가려진 오브젝트(<code>D_BehindBlend</code>), 컷아웃이 다 있어서 <code>--select</code> 로 확인했습니다.</p>
 </section>
 
 <section id="limits">
@@ -285,7 +285,7 @@ RenderCanvasPass(...);           // 게임 UI</code></pre>
 <ul>
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/windows/win32/direct3d11/d3d10-graphics-programming-guide-depth-stencil">Configuring Depth-Stencil Functionality</a></li>
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/windows/win32/api/d3d12/nf-d3d12-id3d12graphicscommandlist-omsetstencilref">ID3D12GraphicsCommandList::OMSetStencilRef</a></li>
-<li>우리 문서: <a href="../plan/rhi-features-plan.html#s2">RHI 기능 추가 계획 2단계</a>, <a href="debug-marker-study.html">디버그 마커</a>(1단계), <a href="binding-study.html">바인딩</a>(셋과 레지스터), <a href="../overview/rendering-analysis.html">렌더링 분석</a></li>
+<li>우리 문서: <a href="../features/rhi-features/rhi-features-plan.html#s2">RHI 기능 추가 계획 2단계</a>, <a href="debug-marker-study.html">디버그 마커</a>(1단계), <a href="binding-study.html">바인딩</a>(셋과 레지스터), <a href="../overview/rendering-analysis.html">렌더링 분석</a></li>
 </ul>
 </section>
 </main>

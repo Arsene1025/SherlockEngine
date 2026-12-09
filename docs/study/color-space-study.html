@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>색공간 학습 문서</h1>
   <p>선형·sRGB·감마 — 왜 구분하는가, 우리 엔진에서 색 값이 어떤 공간을 거쳐 화면에 나가는가, 직접 확인하는 실험</p>
-  <p>2026-11-25 · 렌더러 공부 순서 중 "색 파이프라인과 컴퓨트 기초" 묶음의 첫 문서입니다. 색공간 이야기는 지금까지 <a href="../overview/rendering-analysis.html#c12">rendering-analysis 12장</a>, <a href="../plan/texture-pipeline-record.html">텍스처 파이프라인 기록</a>, <a href="../plan/hdr-tonemapping-record.html">HDR 기록</a>에 흩어져 있었습니다. 이 문서는 원리부터 다시 설명하고, 2026-10-23 HDR 전환 뒤의 현재 코드에 맞춰 정리합니다. 기존 rendering-analysis와 기록 문서의 설명은 그대로 두었습니다.</p>
+  <p>2026-11-25 · 렌더러 공부 순서 중 "색 파이프라인과 컴퓨트 기초" 묶음의 첫 문서입니다. 색공간 이야기는 지금까지 <a href="../overview/rendering-analysis.html#c12">rendering-analysis 12장</a>, <a href="../features/texture-pipeline/texture-pipeline-record.html">텍스처 파이프라인 기록</a>, <a href="../features/hdr-tonemapping/hdr-tonemapping-record.html">HDR 기록</a>에 흩어져 있었습니다. 이 문서는 원리부터 다시 설명하고, 2026-10-23 HDR 전환 뒤의 현재 코드에 맞춰 정리합니다. 기존 rendering-analysis와 기록 문서의 설명은 그대로 두었습니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 4장 텍스처 표와 6장 코드 지도의 내장 텍스처에 디졸브 노이즈(선형)를 더했습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b>
     <ul>
@@ -310,7 +310,7 @@ encode (선형 l → sRGB):  l ≤ 0.0031308 이면 l × 12.92,   아니면 1.05
 <tr><td>D3D12에서만 PSO 오류</td><td>PSO RTV 포맷 ≠ 묶은 뷰의 포맷</td><td>톤 PSO 두 개, UI PSO는 UNORM (5-3)</td></tr>
 <tr><td>감마 검증이 128로 안 나옴</td><td>HDR 이후 unlit도 톤 패스를 거침</td><td>톤매핑 끄고 노출 1에서 측정 (E1)</td></tr>
 <tr><td>클리어 색이 지정한 숫자보다 밝음</td><td>클리어 색은 선형 값이라 인코딩됨</td><td>0.1 → 89. HDR 타깃을 클리어하므로 톤매핑·노출도 적용됨</td></tr>
-<tr><td>게임 UI의 반투명 경계 색이 씬 블렌딩과 다름</td><td>UI는 감마 공간에서 섞음</td><td>의도된 선택. 디자인 도구(포토샵·피그마)에서 고른 색과 반투명 겹침이 그대로 나오게 하고, ImGui와도 같은 방식 (<a href="../plan/ui-canvas-plan.html#d-table">UI 캔버스 계획 3.2</a>)</td></tr>
+<tr><td>게임 UI의 반투명 경계 색이 씬 블렌딩과 다름</td><td>UI는 감마 공간에서 섞음</td><td>의도된 선택. 디자인 도구(포토샵·피그마)에서 고른 색과 반투명 겹침이 그대로 나오게 하고, ImGui와도 같은 방식 (<a href="../features/ui-canvas/ui-canvas-plan.html#d-table">UI 캔버스 계획 3.2</a>)</td></tr>
 <tr><td>스크린샷으로 HDR 값을 확인할 수 없음</td><td>백버퍼는 인코딩된 8비트</td><td>1을 넘는 값은 디버그 뷰나 톤매핑 끈 화면으로 간접 확인</td></tr>
 </table>
 <div class="box warn"><b>낡은 서술 주의.</b> <a href="../overview/rendering-analysis.html#c12">rendering-analysis</a>의 일부 문장은 HDR 전환(2026-10-23) 전 구조로 남아 있습니다. 예를 들어 4장의 <code>RenderMainPass</code> 설명과 6장 PSO 예시 코드에는 메인 패스가 <code>srgbView = m_settings.srgbOutput</code>, <code>rtvFormats[0] = srgbOutput ? …_SRGB : …</code>로 그린다고 적혀 있습니다. 지금 코드는 이 문서 3장의 구조입니다.</div>
@@ -338,8 +338,8 @@ encode (선형 l → sRGB):  l ≤ 0.0031308 이면 l × 12.92,   아니면 1.05
 <li>우리 문서:
   <ul>
     <li><a href="../overview/rendering-analysis.html#c12">rendering-analysis 12장</a>(텍스처와 색공간, 12.5 회색 128 검증, 12.7 로더 함정)</li>
-    <li><a href="../plan/texture-pipeline-record.html">텍스처 파이프라인 기록</a>(BC7)</li>
-    <li><a href="../plan/hdr-tonemapping-record.html">HDR 기록</a>(인코딩 자리 이동)</li>
+    <li><a href="../features/texture-pipeline/texture-pipeline-record.html">텍스처 파이프라인 기록</a>(BC7)</li>
+    <li><a href="../features/hdr-tonemapping/hdr-tonemapping-record.html">HDR 기록</a>(인코딩 자리 이동)</li>
     <li><a href="../overview/glossary.html#graphics">용어집 3장</a>(sRGB, 감마 공간 블렌딩)</li>
   </ul>
 </li>

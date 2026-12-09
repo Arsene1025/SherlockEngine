@@ -82,7 +82,7 @@ constexpr uint32_t kUAVSlotSortIndices = 1;         // u1 (정렬 셋, 파티클
 constexpr uint32_t kCBSlotParticleSortView = 10;    // b10 (정렬 셋, 뷰마다의 view 행렬. 프레임에 한 번)
 constexpr uint32_t kCBSlotParticleSortStep = 11;    // b11 (정렬 단계 셋, (k, j). 처음에 한 번 만들고 바꾸지 않음)
 
-// ---- 디퍼드·클러스터드·SSAO (docs/plan/deferred-clustered-ssao-record.html) ----
+// ---- 디퍼드·클러스터드·SSAO (docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html) ----
 // G-buffer 셋 (뷰마다, 디퍼드 라이팅 PS): t23 깊이 + t25~t28 G-buffer + t29 SSAO 결과. t23 은 파티클 깊이 셋과 같은
 // 레지스터지만 두 셋이 한 PSO 에 같이 묶이지 않으므로 겹치지 않음 (같은 "씬 깊이" 라 번호를 맞춤).
 constexpr uint32_t kSRVSlotGBuffer0 = 25;   // t25 GB0 R8G8B8A8_UNORM_SRGB: rgb = albedo, a = 재질 AO
@@ -90,7 +90,7 @@ constexpr uint32_t kSRVSlotGBuffer1 = 26;   // t26 GB1 R16G16B16A16_FLOAT: xy = 
 constexpr uint32_t kSRVSlotGBuffer2 = 27;   // t27 GB2 R8G8B8A8_UNORM_SRGB: rgb = F0, a = 거칠기 (알파는 sRGB 변환 없음)
 constexpr uint32_t kSRVSlotGBuffer3 = 28;   // t28 GB3 R8G8B8A8_UNORM: r = 금속성, g = F90, b = 클리어코트, a = 코팅 거칠기
 constexpr uint32_t kSRVSlotSsao = 29;       // t29 SSAO 결과 R8_UNORM (G-buffer 셋 = 라이팅이 읽음, SSAO 블러 셋 = 블러 입력)
-// 캐릭터 재질 (docs/plan/character-materials-plan.html 4.9). t32 이상은 kMaxSrvRegister 를 48 로 올려서 씀.
+// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html 4.9). t32 이상은 kMaxSrvRegister 를 48 로 올려서 씀.
 constexpr uint32_t kSRVSlotGBuffer4 = 32;          // t32 GB4 R8G8B8A8_UNORM: r = 셰이딩 모델 ID ÷ 255, g = SSS 세기 (G-buffer 셋·SSS 셋)
 constexpr uint32_t kSRVSlotDetailNormal = 33;      // t33 (재질, 디테일 노멀 맵. 비면 평평한 노멀)
 constexpr uint32_t kSRVSlotDetailMask = 34;        // t34 (재질, R = 디테일 섞는 정도. 비면 흰색)
@@ -101,10 +101,10 @@ constexpr uint32_t kSRVSlotSubsurface = 37;        // t37 (재질, R = 피부 SS
 constexpr uint32_t kSRVSlotClusterGrid = 30;     // t30 StructuredBuffer<uint2>, kClusterCount 개
 constexpr uint32_t kSRVSlotClusterLights = 31;   // t31 StructuredBuffer<uint>, 조명 번호 (t15 인덱스)
 constexpr uint32_t kCBSlotSsao = 12;             // b12 SSAO 파라미터 + 커널 (SSAO 셋, 프레임에 한 번)
-// 피부 SSS 셋 (Layout_Sss, 뷰마다 가로·세로 두 벌, docs/plan/character-materials-plan.html 4.7): b0, b4 SssConstants, t13 입력, t23 깊이,
+// 피부 SSS 셋 (Layout_Sss, 뷰마다 가로·세로 두 벌, docs/features/character-materials/character-materials-plan.html 4.7): b0, b4 SssConstants, t13 입력, t23 깊이,
 // t25 GB0 (알베도), t32 GB4. b4·t13 은 후처리 셋과 같은 번호지만 두 셋이 한 패스에 같이 묶이지 않음.
 constexpr uint32_t kCBSlotSss = 4;               // b4 SssConstants (패스마다 올림 — 가로·세로)
-// 피사계 심도 (docs/plan/dof-plan.html, Graphics/RendererDof.cpp, Shaders/Dof.hlsli). 컴퓨트 다섯 패스, 패스마다 쓰는 슬롯만 선언한 레이아웃
+// 피사계 심도 (docs/features/dof/dof-plan.html, Graphics/RendererDof.cpp, Shaders/Dof.hlsli). 컴퓨트 다섯 패스, 패스마다 쓰는 슬롯만 선언한 레이아웃
 // (Layout_DofFocus·Prepare·Tile·Gather·Composite). b0 PerFrame, b4 DofConstants, t13 hdr, t23 깊이는 다른 셋과 같은 번호.
 constexpr uint32_t kCBSlotDof = 4;              // b4 DofConstants (패스마다 올림)
 constexpr uint32_t kSRVSlotDofHalf = 38;        // t38 반해상도 색 + 부호 있는 CoC 반경 (타일 패스는 입력 = 반해상도 또는 타일)
@@ -115,7 +115,7 @@ constexpr uint32_t kSRVSlotDofFocus = 42;       // t42 초점 버퍼 StructuredB
 constexpr uint32_t kUAVSlotDofOutput = 0;       // u0 그 패스의 출력 텍스처
 constexpr uint32_t kUAVSlotDofOutput2 = 1;      // u1 모으기 패스의 두 번째 출력 (뒤 필드)
 constexpr uint32_t kUAVSlotDofFocus = 2;        // u2 초점 버퍼 (초점 패스만 씀)
-// GPU 클러스터 비닝 (컴퓨트, docs/plan/gpu-cluster-binning-record.html). 셋 하나 (Layout_ClusterBin, 뷰마다 한 벌).
+// GPU 클러스터 비닝 (컴퓨트, docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html). 셋 하나 (Layout_ClusterBin, 뷰마다 한 벌).
 constexpr uint32_t kCBSlotClusterBin = 13;          // b13 ClusterBinConstants (뷰마다 Dynamic 한 벌, 프레임에 한 번)
 constexpr uint32_t kSRVSlotLightBounds = 7;         // t7 조명 경계 구 (월드, float4 — t15 와 같은 번호. w ≤ 0 은 방향광·빛 없음). 비닝 셋 전용
 constexpr uint32_t kUAVSlotClusterViewBounds = 0;   // u0 경계 구를 이 뷰의 뷰 공간으로 옮긴 것 (float4)
@@ -125,7 +125,7 @@ constexpr uint32_t kUAVSlotClusterGrid = 3;         // u3 = 프레임 셋 t30 (G
 constexpr uint32_t kUAVSlotClusterLights = 4;       // u4 = 프레임 셋 t31 (GPU 경로의 버퍼)
 constexpr uint32_t kUAVSlotClusterStats = 5;        // u5 통계 (uint × kClusterStatCount). 메인 뷰 것만 CPU 로 읽음
 
-// ---- 속도 버퍼 · 모션 블러 · TAA (docs/plan/velocity-motionblur-taa-plan.html) ----
+// ---- 속도 버퍼 · 모션 블러 · TAA (docs/features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html) ----
 constexpr uint32_t kCBSlotPrevSkin = 13;   // b13 (오브젝트 셋, VS). 지난 프레임 스키닝 팔레트 (SkinConstants 와 같은 배치). kCBSlotClusterBin 과 같은 번호지만 그쪽은 CS 비닝 셋 전용이라 한 패스에 같이 묶이지 않음
 // 시간 셋 (Layout_Temporal, 뷰마다): b0, b4, t13 입력, t23 깊이, t7 속도, t24 히스토리, s6. 속도 디버그·모션 블러·TAA PS.
 // RHI 의 SRV 레지스터 상한이 t31 이라 빈 자리 t7 을 쓰고, 히스토리는 파티클 정렬 셋(CS 전용)의 t24 를 같이 씀 — 두 셋이
@@ -133,20 +133,20 @@ constexpr uint32_t kCBSlotPrevSkin = 13;   // b13 (오브젝트 셋, VS). 지난
 constexpr uint32_t kSRVSlotVelocity = 7;   // t7 속도 R16G16_FLOAT: uv(현재) − uv(이전), 지터 없음. kSRVSlotLightBounds(CS 비닝 셋)와 같은 번호, 같은 패스에 묶이지 않음
 constexpr uint32_t kSRVSlotHistory = 24;   // t24 TAA 히스토리 R16G16B16A16_FLOAT (지난 프레임 결과)
 
-// ---- Gerstner 바다 (docs/plan/ocean-gerstner-plan.html) ----
+// ---- Gerstner 바다 (docs/features/ocean-gerstner/ocean-gerstner-plan.html) ----
 // b9 (오브젝트 셋, VS·PS). 바다 VS·PS(Ocean*Shader)만 읽고 다른 셰이더는 선언하지 않음. kCBSlotParticleCollision(CS 충돌 셋)과 같은
 // 번호지만 그쪽은 컴퓨트 전용이라 한 패스에 같이 묶이지 않음 (b13 을 PrevSkin·ClusterBin 이 같이 쓰는 것과 같은 규칙).
 // SM 5.0 은 b0~b13 까지라 빈 번호가 없음.
 constexpr uint32_t kCBSlotOcean = 9;
 constexpr uint32_t kMaxOceanWaves = 8;   // Shaders/Ocean.hlsli 의 MAX_OCEAN_WAVES 와 같아야 함
 
-// ---- 게임 UI 캔버스 (docs/plan/ui-canvas-plan.html) ----
+// ---- 게임 UI 캔버스 (docs/features/ui-canvas/ui-canvas-plan.html) ----
 // UI 패스는 자기 레이아웃 둘만 묶음 (셋 0 = { b4 UI 상수, s0 }, 셋 1 = { t0 텍스처 }). 번호는 후처리 b4·재질 t0/s0 과 같지만 한 패스에
 // 같이 묶이지 않음 (b9·b13 공유와 같은 규칙). 샘플러를 텍스처 셋에서 뺀 이유: D3D12 는 샘플러가 든 셋마다 샘플러 힙 칸을 따로 씀.
 constexpr uint32_t kCBSlotUI = 4;
 constexpr uint32_t kSRVSlotUITexture = 0;
 
-// ---- 비 (docs/plan/rain-plan.html) ----
+// ---- 비 (docs/features/rain/rain-plan.html) ----
 // t24 (프레임 셋, VS·PS): 차폐 맵 (위에서 내려다본 깊이, D32 의 R32 뷰). 빗줄기 VS 가 빗방울을, 재질 PS 가 젖음을 판정함.
 // t24 는 TAA 히스토리(시간 셋)·파티클 정렬 개수(정렬 셋, CS)와 같은 번호지만 두 셋은 프레임 셋과 한 패스에 같이 묶이지 않음.
 // b8 (비 셋 Layout_Rain, VS·PS): 빗줄기·튐 상수. 파티클 이미터 b8 과 같은 번호, 같은 패스에 묶이지 않음 (b9·b13 공유와 같은 규칙).
@@ -157,24 +157,24 @@ constexpr uint32_t kCBSlotRain = 8;
 constexpr uint32_t kSRVSlotRainSplash = 0;
 constexpr uint32_t kSamplerSlotRainSplash = 0;
 
-// ---- 검 궤적 (docs/plan/sword-trail-plan.html, Shaders/Trail.hlsli) ----
+// ---- 검 궤적 (docs/features/sword-trail/sword-trail-plan.html, Shaders/Trail.hlsli) ----
 // b8 (궤적 셋 Layout_Trail, VS·PS): 궤적 하나의 상수. 파티클·비 b8 과 같은 번호지만 같은 패스에 묶이지 않음.
 // t21 (궤적 셋, VS): 단면 배열 StructuredBuffer<TrailSection> (Dynamic, 궤적마다 프레임에 한 번). 파티클 t21 과 같은 규칙.
 constexpr uint32_t kCBSlotTrail = 8;
 constexpr uint32_t kSRVSlotTrailSections = 21;
 
-// ---- 선택 외곽선 (docs/plan/rhi-features-plan.html 2단계) ----
+// ---- 선택 외곽선 (docs/features/rhi-features/rhi-features-plan.html 2단계) ----
 // b4 (외곽선 셋 Layout_Outline, VS·PS). 후처리 b4·UI b4 와 같은 번호지만 한 패스에 같이 묶이지 않음 (b9·b13 공유와 같은 규칙).
 // D3D11 의 상수 버퍼 슬롯은 b0~b13 열네 개뿐이고 모두 어떤 셋이 쓰고 있어서, 외곽선 패스가 묶지 않는 번호 중 "패스 파라미터"
 // 자리인 b4 를 씀.
 constexpr uint32_t kCBSlotOutline = 4;
 
-// ---- 인스턴싱 (docs/plan/rhi-features-plan.html 3단계) ----
+// ---- 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계) ----
 // t21 (오브젝트 셋, VS): 오브젝트마다 행렬 셋 (InstanceData, m_objects 순서). 인스턴스 VS 변형(INSTANCED)만 읽음 — 인스턴스 단위 정점
 // 속성(슬롯 1, INSTANCE)이 이 버퍼의 번호. 파티클 그리기 셋의 t21 과 같은 번호지만 파티클 패스는 오브젝트 셋을 묶지 않음.
 constexpr uint32_t kSRVSlotInstances = 21;
 
-// ---- GPU 컬링 (docs/plan/rhi-features-plan.html 4단계) ----
+// ---- GPU 컬링 (docs/features/rhi-features/rhi-features-plan.html 4단계) ----
 // 컴퓨트 두 패스(리셋·컬링)가 같이 쓰는 셋 하나 (Layout_InstanceCull, Shaders/InstanceCull.hlsli). 메인 뷰의 인스턴스 배치만.
 constexpr uint32_t kCBSlotInstanceCull = 0;        // b0 InstanceCullConstants (절두체 평면, 개수). 그래픽스 b0(프레임)과 번호만 같고 이 셋은 CS 전용
 constexpr uint32_t kSRVSlotCullCandidates = 0;     // t0 StructuredBuffer<CullCandidate> (Dynamic) — 배치에 든 항목 전부 (컬링 전)
@@ -276,7 +276,7 @@ struct alignas(16) PerFrameConstants
 	DirectX::XMFLOAT4X4 prevUnjitteredViewProj;
 	// x, y = 이번 지터 (NDC), z = 이 뷰의 TAA 히스토리가 유효(1)/아님(0), w = 지터 위상 (0~7)
 	DirectX::XMFLOAT4 temporalParams;
-	// ---- 비 (docs/plan/rain-plan.html, Shaders/Rain.hlsli). 비가 없으면 모두 0 → 젖음·디버그 뷰 18 이 아무것도 하지 않음 ----
+	// ---- 비 (docs/features/rain/rain-plan.html, Shaders/Rain.hlsli). 비가 없으면 모두 0 → 젖음·디버그 뷰 18 이 아무것도 하지 않음 ----
 	// x = 빗줄기 세기 0..1, y = 젖음 (보간된 값) 0..1, z = 차폐 맵 있음(1)/없음(0), w = 비 시간 (초, 1000 s 로 감음. 물결)
 	DirectX::XMFLOAT4 rainParams;
 	// 차폐 맵의 xz: x, y = 맵 최소 모서리의 월드 x, z, z = 1 / 한 변 (1/m), w = 텍셀 크기 (m)
@@ -352,7 +352,7 @@ struct alignas(16) TrailConstants
 	float padding;
 };
 
-// ---- 낙뢰 (docs/plan/lightning-plan.html, Shaders/Lightning.hlsli) ----
+// ---- 낙뢰 (docs/features/lightning/lightning-plan.html, Shaders/Lightning.hlsli) ----
 // 셋은 궤적과 같은 Layout_Trail (b8 + t21) 을 씀 — 슬롯 구성이 같음. 셰이더가 b8·t21 을 다른 구조로 읽을 뿐.
 // t21 LightningPoint — 번개 선의 점 하나. 이웃한 두 점이 사각형 하나. brightness 가 음수면 "여기서 새 줄 시작"
 // (실제 밝기 = −brightness − 1). 앞 점과 잇지 않음 — 본줄기 뒤에 가지들을 이어 붙임.
@@ -545,7 +545,7 @@ struct alignas(16) MaterialConstants
 	float dissolveNoiseScale;   // 디졸브 노이즈 UV 배율 (Material::dissolveNoiseScale). 예전 padding1 자리
 	float shadingModel;         // ShadingModel (0 일반, 1 피부, 2 머리카락). 예전 padding2 자리
 	float subsurfaceStrength;   // 피부 SSS 세기 배율. 예전 padding3 자리
-	// 캐릭터 재질 (docs/plan/character-materials-plan.html 4.2). 112 → 144 바이트
+	// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html 4.2). 112 → 144 바이트
 	float detailUvScale;          // 디테일 노멀 UV 배율
 	float detailNormalStrength;   // 0 = 디테일 노멀 무시
 	float parallaxScale;          // 0 = 패럴랙스 끔
@@ -553,7 +553,7 @@ struct alignas(16) MaterialConstants
 	DirectX::XMFLOAT2 hairShift;   // 두 갈래 반사의 접선 기울임 (1차, 2차)
 	float hairTransmission;        // 투과 세기 배율
 	float hairDirectionMap;        // 1 = 가닥 방향 맵 있음, 0 = 탄젠트 프레임의 +V
-	// 5단계 선택 과제 (docs/plan/character-materials-stage5-plan.html 4장). 144 → 160 바이트
+	// 5단계 선택 과제 (docs/features/character-materials/character-materials-stage5-plan.html 4장). 144 → 160 바이트
 	float skinTransmission;   // 피부 투과 세기. 0 = 끔 (3.2)
 	float parallaxSteps;      // POM 최대 표본 수. 0 = 오프셋 한 번 (3.4)
 	float hairModel;          // 0 = Kajiya-Kay, 1 = Marschner (3.5)

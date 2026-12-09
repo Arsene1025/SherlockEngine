@@ -1,4 +1,4 @@
-# 비 테스트 씬 생성 (docs/plan/rain-plan.html). 씬 하나로 1~3단계를 다 봄.
+# 비 테스트 씬 생성 (docs/features/rain/rain-plan.html). 씬 하나로 1~3단계를 다 봄.
 #
 #   Rain.json   Sponza.json 복사본 + 안뜰에 물건 둘 + Rain 컴포넌트 하나.
 #               - 상자 지붕: 기둥 네 개 위 납작한 상자 (판 하나면 단면 재질의 뒷면 컬링 때문에 위에서 볼 때 빠질 수 있어 상자로 둠).

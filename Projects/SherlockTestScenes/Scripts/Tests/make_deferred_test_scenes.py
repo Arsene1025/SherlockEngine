@@ -1,4 +1,4 @@
-# 디퍼드·클러스터드·SSAO 검증 씬 생성기 (docs/plan/deferred-clustered-ssao-record.html 의 "테스트 씬" 절).
+# 디퍼드·클러스터드·SSAO 검증 씬 생성기 (docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html 의 "테스트 씬" 절).
 #
 # 실행: python Scripts/Tests/make_deferred_test_scenes.py   (SherlockTestScenes 폴더에서, 또는 어디서든 — 경로는 이 파일 기준)
 # 결과 (Assets/Scenes):

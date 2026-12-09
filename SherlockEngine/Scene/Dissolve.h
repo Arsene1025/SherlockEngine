@@ -3,7 +3,7 @@
 #include "Scene/Behaviour.h"
 #include <DirectXMath.h>
 
-// 오브젝트별 디졸브 (docs/plan/object-highlight-record.html 7장). 노이즈가 문턱보다 작은 픽셀을 버려 몸이 타 들어가듯 사라지게 함.
+// 오브젝트별 디졸브 (docs/features/object-highlight/object-highlight-record.html 7장). 노이즈가 문턱보다 작은 픽셀을 버려 몸이 타 들어가듯 사라지게 함.
 // 진행도·경계는 오브젝트별(이 컴포넌트 → 드로우마다 올리는 b1 PerObject), 노이즈 무늬는 재질별(Material::dissolveNoiseTexture,
 // 비면 엔진 기본 노이즈 builtin:noise). 상용 엔진의 "재질 파라미터(기본값 있음) + 인스턴스별 값" 구조와 같음.
 //

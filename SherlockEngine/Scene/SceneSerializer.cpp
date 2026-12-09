@@ -148,7 +148,7 @@ namespace
 		{
 			j["dissolveNoiseScale"] = m.dissolveNoiseScale;
 		}
-		// 캐릭터 재질 (docs/plan/character-materials-plan.html 4.2): 기본값이면 키를 쓰지 않음 — 이전 파일과 같은 모양
+		// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html 4.2): 기본값이면 키를 쓰지 않음 — 이전 파일과 같은 모양
 		const Material defaults;
 		if (m.shadingModel != defaults.shadingModel) j["shadingModel"] = ShadingModelName(m.shadingModel);
 		if (!m.detailNormalTexture.empty()) j["detailNormalTexture"] = m.detailNormalTexture;
@@ -472,7 +472,7 @@ namespace
 		return j;
 	}
 
-	// 메시 LOD (docs/plan/foliage-billboard-lod-plan.html): 메시 항목의 farMesh(같은 meshes 배열의 번호)·farDistance(m)·
+	// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html): 메시 항목의 farMesh(같은 meshes 배열의 번호)·farDistance(m)·
 	// farFadeBand(m, 크로스페이드 구간 폭. 없으면 2).
 	// 모든 항목을 만든 뒤에 이음 (뒤 항목을 가리킬 수 있음). 잘못된 연결은 경고하고 LOD 없이 씀.
 	void ApplyMeshLods(Scene& scene, const json& entries, const std::vector<const Mesh*>& meshes)
@@ -833,7 +833,7 @@ namespace
 		e.post.motionBlurTargetFps = post.value("motionBlurTargetFps", defaults.motionBlurTargetFps);
 		e.post.taaEnabled = post.value("taaEnabled", defaults.taaEnabled);
 		e.post.taaFeedback = post.value("taaFeedback", defaults.taaFeedback);
-		// 피사계 심도 (docs/plan/dof-plan.html). 키가 없으면(이전 씬 파일) 꺼진 기본값
+		// 피사계 심도 (docs/features/dof/dof-plan.html). 키가 없으면(이전 씬 파일) 꺼진 기본값
 		e.post.dofEnabled = post.value("dofEnabled", defaults.dofEnabled);
 		e.post.dofFStop = post.value("dofFStop", defaults.dofFStop);
 		e.post.dofSensorHeight = post.value("dofSensorHeight", defaults.dofSensorHeight);

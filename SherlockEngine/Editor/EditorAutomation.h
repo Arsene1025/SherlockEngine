@@ -58,7 +58,7 @@ struct EditorAutomation
 	uint64_t freezeCullingAt = 0;       // --freeze-culling=N (N 프레임째 에디터 카메라로 컬링 고정, 항목은 --freeze-parts. 둘 다 주면 이쪽)
 	bool freezeParts[3] = { true, true, true };   // --freeze-parts=col 중 고를 글자 (c 캐스케이드, o 오브젝트, l 조명). 없으면 셋 다
 	bool camLook = false;
-	float camFovDegrees = 0.0f;   // --cam-fov=도 (cam-look 과 같은 프레임에 에디터 카메라 fovY. 0 = 그대로, docs/plan/dof-plan.html)
+	float camFovDegrees = 0.0f;   // --cam-fov=도 (cam-look 과 같은 프레임에 에디터 카메라 fovY. 0 = 그대로, docs/features/dof/dof-plan.html)
 	DirectX::XMFLOAT3 camEye = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f), camTarget = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);   // --cam-look=ex,ey,ez;tx,ty,tz (고정 다음 프레임, 고정이 없으면 3 프레임째 에디터 카메라 이동)
 	bool newScene = false;                                                                                             // --new-scene=1 (3 프레임째 바닥만 있는 새 씬)
 	int addPrimitive = -1;                                                                                             // --add=0..4 (4 프레임째 오브젝트 추가, 4 는 카메라 오브젝트)
@@ -85,7 +85,7 @@ struct EditorAutomation
 	bool setRotation = false;
 	DirectX::XMFLOAT3 rotationDeg = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);   // --set-rotation=p,y,r (도, 8 프레임째 선택 오브젝트, 11-F)
 	std::string parentChild, parentName;                                   // --set-parent=자식;부모 (7 프레임째 재부모화, 부모가 비면 루트로, 11-F)
-	// 그리기 목록 캐시 검증 (docs/plan/draw-list-cache-plan.html): 13 프레임째 선택 오브젝트에 캐시를 다시 만들게 하는 변경을 줌 (RunCommand — 되돌릴 수 있음)
+	// 그리기 목록 캐시 검증 (docs/features/draw-list-cache/draw-list-cache-plan.html): 13 프레임째 선택 오브젝트에 캐시를 다시 만들게 하는 변경을 줌 (RunCommand — 되돌릴 수 있음)
 	//   --toggle-material=필드   재질의 PSO 필드를 뒤집음 (doubleSided·alphaBlend·castShadows·unlit·wireframe·alphaCutoff)
 	//   --mirror=1               로컬 스케일 x 부호를 뒤집음 (월드 행렬식 부호 → 감기 순서)
 	//   --toggle-component=타입  그 타입의 첫 컴포넌트 enabled 를 뒤집음 (알림 없는 public 필드)
@@ -108,7 +108,7 @@ struct EditorAutomation
 	//                          11 프레임째 끝냄 → TrackHistory/EditorHistory::UpdateGesture 경로가 한
 	//                          단계를 만드는지 확인
 	bool gesture = false;
-	// 움직임 (속도 버퍼·모션 블러·TAA 검증, docs/plan/velocity-motionblur-taa-plan.html). 프레임마다 고정량이라 실행마다 같은 화면.
+	// 움직임 (속도 버퍼·모션 블러·TAA 검증, docs/features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html). 프레임마다 고정량이라 실행마다 같은 화면.
 	//   --cam-orbit=도          에디터 카메라를 프레임마다 그 각도만큼 수직축으로 돌림 (제자리 yaw)
 	//   --spin=이름,도          편집 모드에서 그 오브젝트를 프레임마다 y 축으로 그 각도만큼 돌림 (되돌리기 기록 없음)
 	//   --cam-move=dx,dy,dz     에디터 카메라를 프레임마다 월드 벡터만큼 옮김
@@ -124,7 +124,7 @@ struct EditorAutomation
 	std::string moveName;
 	DirectX::XMFLOAT3 moveDelta = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
 	uint64_t eventFrame = 0;
-	// 게임 UI 입력 (docs/plan/ui-canvas-plan.html 4장). Input::SetSimulated 로 가짜 입력 — 창 위 실제 커서와 상관없음.
+	// 게임 UI 입력 (docs/features/ui-canvas/ui-canvas-plan.html 4장). Input::SetSimulated 로 가짜 입력 — 창 위 실제 커서와 상관없음.
 	// 좌표는 씬 뷰 픽셀 (씬 이미지 왼쪽 위 기준). 여러 개는 ';' 로 (예: --key=Down@40;Enter@50)
 	//   --ui-click=x,y@N          N 프레임 누르고 N+1 뗌
 	//   --mouse=x,y@N             N 프레임 포인터만 옮김

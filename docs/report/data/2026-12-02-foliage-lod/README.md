@@ -1,6 +1,6 @@
 # 먼 풀 카드 LOD — 전후 측정 원자료 (2026-12-02)
 
-보고서: `docs/report/foliage-lod-before-after.html`. 계획: `docs/plan/foliage-billboard-lod-plan.html`.
+보고서: `docs/report/foliage-lod-before-after.html`. 계획: `docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html`.
 
 ## 빌드·변형
 

@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>재질 확장 학습 문서</h1>
   <p>metallic-roughness 너머 — 발광 세기·반사 세기와 색(F0·F90)·클리어코트·투과·알파 모드를 우리 엔진이 어떻게 읽고, 어떤 셰이더 경로로 그리고, 디퍼드에서 어디로 보내는가</p>
-  <p>2026-11-25 · 재질 확장 이야기는 지금까지 <a href="../plan/material-extensions-record.html">재질 확장 구현 기록</a>(2026-11-16, 디퍼드 전), <a href="../plan/deferred-clustered-ssao-record.html#c-gbuffer">디퍼드 기록 2.1 G-buffer 배치</a>, <a href="../study/gltf-study.html#skip">glTF 학습 문서의 "읽지 않는 것"</a>에 나뉘어 있었습니다. 이 문서는 확장마다 원리를 짧게 설명하고, 디퍼드 도입 뒤 셰이더가 <code>MaterialSurface.hlsli</code>·<code>Shading.hlsli</code>로 나뉜 지금 코드에 맞춰 정리합니다. 기본 PBR(Cook-Torrance, F0, 금속성·거칠기)은 <a href="../study/pbr-study.html">PBR 학습 문서</a>, 환경광은 <a href="../study/ibl-study.html">IBL 학습 문서</a>에 있으므로 되풀이하지 않습니다.</p>
+  <p>2026-11-25 · 재질 확장 이야기는 지금까지 <a href="../features/material-extensions/material-extensions-record.html">재질 확장 구현 기록</a>(2026-11-16, 디퍼드 전), <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-gbuffer">디퍼드 기록 2.1 G-buffer 배치</a>, <a href="../study/gltf-study.html#skip">glTF 학습 문서의 "읽지 않는 것"</a>에 나뉘어 있었습니다. 이 문서는 확장마다 원리를 짧게 설명하고, 디퍼드 도입 뒤 셰이더가 <code>MaterialSurface.hlsli</code>·<code>Shading.hlsli</code>로 나뉜 지금 코드에 맞춰 정리합니다. 기본 PBR(Cook-Torrance, F0, 금속성·거칠기)은 <a href="../study/pbr-study.html">PBR 학습 문서</a>, 환경광은 <a href="../study/ibl-study.html">IBL 학습 문서</a>에 있으므로 되풀이하지 않습니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
   <p class="foot">2026-11-27 갱신(강조·디졸브·비, 36ef141~0e20f6c): MASK 행의 디졸브 clip·알파 테스트 그림자 변형, 블렌딩 재질과 비 차폐 맵을 고쳤습니다.<br>코드 지도에서는 표면 값(강조 색 섞기·강조 발광·디졸브 경계 빛)·그림자 PSO·인스펙터 디졸브 노이즈 칸·배포 텍스처 키 12개를 고쳤습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b>
@@ -129,7 +129,7 @@ F90 = lerp(specularWeight, 1,     metallic)</code></pre>
 </figure>
 
 <h3>2-2. Blender의 ior 1000</h3>
-<p><code>USN-Hornet</code>의 재질 84개 중 83개가 <code>ior: 1000</code>이고 82개가 <code>specularColorFactor: 0.05</code>입니다(glTF 파일에서 확인). 구현 기록에 따르면 Blender가 Principled BSDF의 Specular를 이렇게 내보냅니다. ior만 읽으면 F0 = (999/1001)² ≈ 0.996으로 비금속이 거울이 되고, 색까지 곱하면 0.996 × 0.05 ≈ 0.050으로 기본 0.04에 가까운 값이 됩니다 <span class="tag chk">계산값</span>. 그래서 임포터는 두 확장을 같은 <code>extensions</code> 객체에서 함께 읽습니다. 이 사정은 <code>GltfImporter.cpp</code>와 <code>Material.h</code> 주석, <a href="../plan/material-extensions-record.html">구현 기록 1장</a>에 적혀 있습니다.</p>
+<p><code>USN-Hornet</code>의 재질 84개 중 83개가 <code>ior: 1000</code>이고 82개가 <code>specularColorFactor: 0.05</code>입니다(glTF 파일에서 확인). 구현 기록에 따르면 Blender가 Principled BSDF의 Specular를 이렇게 내보냅니다. ior만 읽으면 F0 = (999/1001)² ≈ 0.996으로 비금속이 거울이 되고, 색까지 곱하면 0.996 × 0.05 ≈ 0.050으로 기본 0.04에 가까운 값이 됩니다 <span class="tag chk">계산값</span>. 그래서 임포터는 두 확장을 같은 <code>extensions</code> 객체에서 함께 읽습니다. 이 사정은 <code>GltfImporter.cpp</code>와 <code>Material.h</code> 주석, <a href="../features/material-extensions/material-extensions-record.html">구현 기록 1장</a>에 적혀 있습니다.</p>
 </section>
 
 <section id="clearcoat">
@@ -177,7 +177,7 @@ F90 = lerp(specularWeight, 1,     metallic)</code></pre>
 <section id="transmission">
 <h2>4. 투과와 블렌딩 패스</h2>
 <h3>4-1. 규격의 투과와 우리 근사</h3>
-<p>KHR_materials_transmission은 빛이 표면을 지나 뒤로 빠져나가는 비율입니다. 제대로 하려면 불투명 장면을 먼저 그린 색 텍스처를 굴절 방향으로, 거칠기만큼 흐리게 읽어야 합니다. 우리 엔진은 이것을 알파 블렌딩으로 근사합니다(<code>Material.h</code> 주석과 <a href="../plan/material-extensions-record.html">구현 기록 5장</a>). 기록에 남은 이유는 장면 색의 밉 사본이 필요한데 RHI에 텍스처 복사·밉 생성 명령이 없었다는 것입니다.</p>
+<p>KHR_materials_transmission은 빛이 표면을 지나 뒤로 빠져나가는 비율입니다. 제대로 하려면 불투명 장면을 먼저 그린 색 텍스처를 굴절 방향으로, 거칠기만큼 흐리게 읽어야 합니다. 우리 엔진은 이것을 알파 블렌딩으로 근사합니다(<code>Material.h</code> 주석과 <a href="../features/material-extensions/material-extensions-record.html">구현 기록 5장</a>). 기록에 남은 이유는 장면 색의 밉 사본이 필요한데 RHI에 텍스처 복사·밉 생성 명령이 없었다는 것입니다.</p>
 <table>
 <tr><th>항목</th><th>규격이 뜻하는 것</th><th>우리 코드</th></tr>
 <tr><td>확산</td><td>투과한 만큼 확산이 줄어듦</td><td><code>DiffuseAlbedo(s) = albedo · (1 − transmission)</code>. 직접광·환경광 모두</td></tr>
@@ -251,7 +251,7 @@ output      = float4(finalColor · alpha, opacity)     // 블렌드: One, InvSrc
 </figure>
 
 <h3>6-2. GB3: 금속성·F90·코팅·코팅 거칠기</h3>
-<p>GB3의 네 칸 중 셋(F90, 코팅, 코팅 거칠기)이 확장의 값입니다. 재질 확장 기록도 디퍼드를 만들기 전에 "clearcoat 는 G-buffer 채널이 더 필요"하다고 적어 두었습니다(<a href="../plan/material-extensions-record.html">기록 5장</a>). <code>PS_GBuffer</code>(<code>Shaders/GBufferPixelShader.hlsl</code>)는 <code>SurfaceData</code>를 포워드와 같은 <code>EvaluateMaterialSurface</code>로 만든 뒤 이렇게 나눠 씁니다.</p>
+<p>GB3의 네 칸 중 셋(F90, 코팅, 코팅 거칠기)이 확장의 값입니다. 재질 확장 기록도 디퍼드를 만들기 전에 "clearcoat 는 G-buffer 채널이 더 필요"하다고 적어 두었습니다(<a href="../features/material-extensions/material-extensions-record.html">기록 5장</a>). <code>PS_GBuffer</code>(<code>Shaders/GBufferPixelShader.hlsl</code>)는 <code>SurfaceData</code>를 포워드와 같은 <code>EvaluateMaterialSurface</code>로 만든 뒤 이렇게 나눠 씁니다.</p>
 <table>
 <tr><th>타깃</th><th>포맷</th><th>내용</th><th>확장과의 관계</th></tr>
 <tr><td>GB2</td><td><code>R8G8B8A8_UNORM_SRGB</code></td><td>rgb 유효 F0, a 거칠기</td><td>ior·specular·specularColor가 다 섞인 결과 F0만 저장</td></tr>
@@ -293,12 +293,12 @@ output      = float4(finalColor · alpha, opacity)     // 블렌드: One, InvSrc
 <p><code>USN-Hornet</code>을 놓고 디버그 뷰 9(Specular F0)를 켭니다. 비금속 부품의 F0는 0.0498이라, 디버그 색이 sRGB 타깃에서 인코딩되어 화면 값 약 63이 나와야 합니다. 기본 재질의 0.04는 약 56입니다 <span class="tag chk">계산값</span>. 부품이 255 근처의 흰색으로 보인다면 ior만 읽고 specularColor를 빠뜨린 상태입니다(2-2). 디버그 색의 인코딩은 <a href="../study/color-space-study.html#lab">색공간 문서 E3</a>와 같은 방식입니다.</p>
 
 <h3>E2. 클리어코트 켜고 끄기 <span class="tag ok">확인함 (2026-11-16)</span></h3>
-<p>알파 로메오에서 클리어코트를 켠 씬과 끈 씬을 같은 카메라로 비교했을 때 씬 뷰 픽셀 13,393개가 달랐고, D3D11과 D3D12의 수가 같았습니다. 디버그 뷰 10에서 차체 재질이 세기 1로 보였습니다(출처: <a href="../plan/material-extensions-record.html">재질 확장 구현 기록 4장</a>).</p>
+<p>알파 로메오에서 클리어코트를 켠 씬과 끈 씬을 같은 카메라로 비교했을 때 씬 뷰 픽셀 13,393개가 달랐고, D3D11과 D3D12의 수가 같았습니다. 디버그 뷰 10에서 차체 재질이 세기 1로 보였습니다(출처: <a href="../features/material-extensions/material-extensions-record.html">재질 확장 구현 기록 4장</a>).</p>
 <p>이 값은 디퍼드 전 포워드 경로에서 잰 것이라, 지금 같은 비교를 하려면 <code>--deferred=0</code>으로 하거나 디퍼드에서 다시 재야 합니다. 또 같은 기록에 따르면 specular 텍스처와 클리어코트 텍스처의 화면 효과는 눈으로 확인하지 못했습니다(알파 로메오의 코팅은 계수만 있음).</p>
 
 <h3>E3. DeferredMaterials: G-buffer 재질과 포워드 재질 <span class="tag ok">확인함 (2026-11-18)</span></h3>
-<p>테스트 씬 <code>DeferredMaterials.json</code>은 범프 바닥 위에 G-buffer로 가는 재질 넷(<code>D_Dielectric</code>, <code>D_Metal</code>, <code>D_Clearcoat</code> 코팅 1·코팅 거칠기 0.05, <code>D_Cutout</code>)과 포워드에 남는 재질 넷(<code>F_ClearcoatNormal</code>, <code>F_Transmission</code>, <code>F_Unlit</code>, <code>F_Blend</code>)을 둡니다(<a href="../plan/deferred-clustered-ssao-record.html#scenes">디퍼드 기록 7장</a>).</p>
-<p>SSAO를 끄고 디퍼드와 포워드를 비교하면 서로 다른 픽셀이 42,356 px, 색 값 차이가 8을 넘는 픽셀은 75 px, 가장 큰 차이는 110이었습니다. 디버그 뷰로 재질 입력을 비교하면 albedo·금속·거칠기·F0·노멀의 차이는 모두 최대 1이었고, 큰 차이는 노멀 맵 바닥의 그림자 경계에서 나왔습니다. 다만 이 비교에 F90과 코팅 칸(디버그 뷰 10)은 따로 들어 있지 않았습니다(출처: <a href="../plan/deferred-clustered-ssao-record.html#v-image">디퍼드 기록 8.1</a>).</p>
+<p>테스트 씬 <code>DeferredMaterials.json</code>은 범프 바닥 위에 G-buffer로 가는 재질 넷(<code>D_Dielectric</code>, <code>D_Metal</code>, <code>D_Clearcoat</code> 코팅 1·코팅 거칠기 0.05, <code>D_Cutout</code>)과 포워드에 남는 재질 넷(<code>F_ClearcoatNormal</code>, <code>F_Transmission</code>, <code>F_Unlit</code>, <code>F_Blend</code>)을 둡니다(<a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#scenes">디퍼드 기록 7장</a>).</p>
+<p>SSAO를 끄고 디퍼드와 포워드를 비교하면 서로 다른 픽셀이 42,356 px, 색 값 차이가 8을 넘는 픽셀은 75 px, 가장 큰 차이는 110이었습니다. 디버그 뷰로 재질 입력을 비교하면 albedo·금속·거칠기·F0·노멀의 차이는 모두 최대 1이었고, 큰 차이는 노멀 맵 바닥의 그림자 경계에서 나왔습니다. 다만 이 비교에 F90과 코팅 칸(디버그 뷰 10)은 따로 들어 있지 않았습니다(출처: <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#v-image">디퍼드 기록 8.1</a>).</p>
 
 <h3>E4. Specular 슬라이더 <span class="tag chk">예상</span></h3>
 <p>비금속 구의 Specular를 1 → 0.5 → 0으로 내립니다. 그림 1대로 정면 하이라이트와 가장자리 반사가 같이 약해지고, 0에서는 반사가 모두 사라집니다. 확산은 <code>kd = 1 − F</code>라 반사가 줄어든 만큼 아주 조금 밝아집니다. 금속성 1인 구에서는 아무 변화가 없어야 합니다(F0 = 기본색, F90 = 1).</p>
@@ -354,8 +354,8 @@ output      = float4(finalColor · alpha, opacity)     // 블렌드: One, InvSrc
 <li>Real-Time Rendering 4판, 9장의 Layered Materials 절 — 층 재질 이론의 개요</li>
 <li>우리 문서:
 <ul>
-<li><a href="../plan/material-extensions-record.html">재질 확장 구현 기록</a>(구현 순서·검증·남은 일)</li>
-<li><a href="../plan/deferred-clustered-ssao-record.html#c-gbuffer">디퍼드 기록 2.1</a>(G-buffer 배치)</li>
+<li><a href="../features/material-extensions/material-extensions-record.html">재질 확장 구현 기록</a>(구현 순서·검증·남은 일)</li>
+<li><a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-gbuffer">디퍼드 기록 2.1</a>(G-buffer 배치)</li>
 <li><a href="../study/gltf-study.html#material">glTF 문서의 재질 절</a>, <a href="../study/pbr-study.html">PBR 문서</a>, <a href="../study/ibl-study.html">IBL 문서</a></li>
 <li><a href="../overview/rendering-analysis.html#c14">rendering-analysis 14장</a>(GpuMaterial 캐시)</li>
 <li><a href="../overview/glossary.html#graphics">용어집 3장</a></li>

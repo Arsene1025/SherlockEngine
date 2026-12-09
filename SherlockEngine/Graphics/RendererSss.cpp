@@ -15,7 +15,7 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// 피부 SSS (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/plan/character-materials-plan.html 3.5·4.5~4.7.
+// 피부 SSS (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/character-materials/character-materials-plan.html 3.5·4.5~4.7.
 //
 //   CreateSssTargets    뷰마다 RGBA16F 타깃 둘 (sssDiffuse = 라이팅이 쓴 피부 확산 조도, sssTemp = 가로 블러 결과) 과 셋 둘
 //   UploadSssConstants  b4: 피부 프로필 커널 + 방향·폭. 가로·세로 패스마다 올림 (커널은 표본 수가 바뀔 때만 다시 만듦)

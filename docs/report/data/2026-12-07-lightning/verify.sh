@@ -1,5 +1,5 @@
 #!/bin/bash
-# 낙뢰 검증·측정 실행 모음 (docs/plan/lightning-record.html). 저장소 루트에서 Git Bash 로 실행.
+# 낙뢰 검증·측정 실행 모음 (docs/features/lightning/lightning-record.html). 저장소 루트에서 Git Bash 로 실행.
 #   bash docs/report/data/2026-12-07-lightning/verify.sh <출력 폴더>
 # 모든 실행은 --particle-step=0.0166667 (효과 dt 고정 → 실행마다 같은 화면). 씬 뷰 732×445.
 # Lightning.json: BoltNear 는 프레임 35 쯤 선도, 36 에 첫 뇌격. BoltFar 는 95 쯤 선도, 96 부터 뇌격.

@@ -1,4 +1,4 @@
-# 게임 UI 3~8단계 자동 검증 (docs/plan/ui-canvas-plan.html 10장). 에디터를 자동화 인자로 띄우고 로그·스크린샷을 기대값과 비교함.
+# 게임 UI 3~8단계 자동 검증 (docs/features/ui-canvas/ui-canvas-plan.html 10장). 에디터를 자동화 인자로 띄우고 로그·스크린샷을 기대값과 비교함.
 #
 #   python verify_ui_stages.py [--config=Debug|Release] [--backend=d3d11|d3d12] [--dir=<검증 폴더>] [--only=click,nav,...]
 #

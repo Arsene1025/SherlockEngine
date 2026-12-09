@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>스키닝 학습 문서</h1>
   <p>조인트·역바인드 행렬·스킨 팔레트·선형 블렌드 스키닝 — 뼈대 애니메이션이 정점 셰이더에서 어떻게 그려지는가</p>
-  <p>2026-11-25 · 스키닝 이야기는 지금까지 <a href="../plan/skinning-bone-debug-record.html">스키닝 · 본 디버그 구현 기록</a>(2026-11-12)과 <a href="../plan/velocity-motionblur-taa-plan.html#d-cb">속도 버퍼 계획</a>(지난 프레임 팔레트), 공부 순서를 적은 <a href="character-engine-study.html">캐릭터 엔진 로드맵</a>에 흩어져 있었습니다. 이 문서는 렌더러가 하는 일을 중심으로 원리부터 다시 설명하고 현재 코드에 맞춰 정리합니다. glTF 파일 형식(<code>skins</code>·<code>accessors</code>)은 <a href="gltf-study.html">glTF 학습</a>에 맡겼습니다.</p>
+  <p>2026-11-25 · 스키닝 이야기는 지금까지 <a href="../features/skinning-bone-debug/skinning-bone-debug-record.html">스키닝 · 본 디버그 구현 기록</a>(2026-11-12)과 <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-cb">속도 버퍼 계획</a>(지난 프레임 팔레트), 공부 순서를 적은 <a href="character-engine-study.html">캐릭터 엔진 로드맵</a>에 흩어져 있었습니다. 이 문서는 렌더러가 하는 일을 중심으로 원리부터 다시 설명하고 현재 코드에 맞춰 정리합니다. glTF 파일 형식(<code>skins</code>·<code>accessors</code>)은 <a href="gltf-study.html">glTF 학습</a>에 맡겼습니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 그림자 드로우 루프 이름(<code>DrawDepthView</code>)과 비 차폐 맵에서 한 번 더 그리는 것, 셰이더 표의 <code>VS_ShadowAlphaSkin</code>을 고쳤습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b>
     <ul>
@@ -144,7 +144,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 pose.jointToObject[j] = jointWorld[j] · inverse(meshRest)   // 본 디버그용 (inverseBind 없음)</code></pre>
 <h3>4-1. 왜 메시 노드의 기본 월드를 빼는가</h3>
 <p>glTF 규격은 스킨 메시가 붙은 노드의 변환을 무시하고 조인트 변환만 쓰라고 정합니다. 우리 엔진의 메시 오브젝트는 다른 메시처럼 노드 월드(<code>ModelInstance::world</code>)를 pre 행렬로 갖고, 그 위에 에디터 배치가 곱해집니다. 조인트 월드는 이미 모델 공간에 있으므로 그대로 두면 메시 노드 변환이 한 번 더 곱해집니다.</p>
-<p>그래서 팔레트 끝에 <code>inverse(meshRest)</code> 를 붙여 셰이더의 <code>world</code> 가 곱하는 메시 노드 변환을 상쇄합니다. 결과는 <code>inverseBind · jointWorld · 배치</code> 로, 규격대로 메시 노드를 무시한 것과 같습니다(<a href="../plan/skinning-bone-debug-record.html">구현 기록 2절</a>). 덕분에 셰이더는 스킨 메시와 일반 메시가 같은 b1 <code>world</code> 를 쓰고, 에디터에서 모델을 옮기거나 돌리는 것도 그대로 적용됩니다.</p>
+<p>그래서 팔레트 끝에 <code>inverse(meshRest)</code> 를 붙여 셰이더의 <code>world</code> 가 곱하는 메시 노드 변환을 상쇄합니다. 결과는 <code>inverseBind · jointWorld · 배치</code> 로, 규격대로 메시 노드를 무시한 것과 같습니다(<a href="../features/skinning-bone-debug/skinning-bone-debug-record.html">구현 기록 2절</a>). 덕분에 셰이더는 스킨 메시와 일반 메시가 같은 b1 <code>world</code> 를 쓰고, 에디터에서 모델을 옮기거나 돌리는 것도 그대로 적용됩니다.</p>
 <h3>4-2. 조인트 월드 계산 순서</h3>
 <p><code>BuildSkinHierarchy</code> 가 임포트 때 부모가 항상 앞에 오도록 조인트와 그 조상 노드를 정렬한 <code>evalOrder</code> 를 한 번 만들어 둡니다. <code>EvaluateNodeGlobals</code> 는 그 순서로 한 번 훑으며 <code>로컬 · global[parent]</code> 를 채웁니다. 조인트가 아닌 조상 노드(Armature 같은 빈 노드)도 들어가므로 그 노드의 스케일·회전도 조인트 월드에 반영됩니다.</p>
 <p>계층에 순환이 있으면 경고 로그를 남기고 그 스킨은 쓰지 않습니다. <code>meshRest</code> 는 메시 노드가 <code>evalOrder</code> 에 없을 수 있어서 <code>ComputeNodeGlobal</code> 로 노드 표에서 따로 구합니다.</p>
@@ -204,7 +204,7 @@ pose.jointToObject[j] = jointWorld[j] · inverse(meshRest)   // 본 디버그용
 <li><code>BuildDrawList</code> 가 오브젝트마다 이번 팔레트를 <code>m_motionPalettes[이번]</code> 에 복사하고, 복사한 위치를 <code>MotionTable</code> 의 해당 id 항목에 남깁니다. 다음 프레임에 같은 항목에서 지난 위치(<code>prevPaletteOffset</code>·<code>prevPaletteCount</code>)를 받아 <code>m_motionPalettes[지난]</code> 에서 읽습니다. 팔레트 벡터 두 벌을 번갈아 씁니다(<a href="velocity-buffer-study.html#history">속도 버퍼 학습 5-1</a>).</li>
 <li>지난 팔레트가 없거나 조인트 수가 다르면(첫 프레임, 모델 교체) 이번 팔레트를 b13 에도 올립니다. 스킨 때문에 생기는 속도는 0 이고, World 변화로 생기는 속도는 남습니다.</li>
 <li><code>ResetTemporalHistory</code> 가 지난 팔레트를 버립니다(씬이 바뀌면 같은 id 가 다른 물체일 수 있음).</li>
-<li>b7 을 32 KB 로 늘려 두 팔레트를 한 버퍼에 넣는 안은 스킨이 아닌 드로우에도 크기가 따라와서 쓰지 않았습니다(<a href="../plan/velocity-motionblur-taa-plan.html#d-table">속도 버퍼 계획 3.2 결정 표</a>).</li>
+<li>b7 을 32 KB 로 늘려 두 팔레트를 한 버퍼에 넣는 안은 스킨이 아닌 드로우에도 크기가 따라와서 쓰지 않았습니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-table">속도 버퍼 계획 3.2 결정 표</a>).</li>
 </ul>
 <h3>6-2. 그림자 패스</h3>
 <p>그림자도 같은 포즈로 그려야 몸과 그림자가 어긋나지 않습니다. <code>VS_ShadowSkin</code> 은 위치만 스킨해서 <code>world</code> → <code>shadowViewProj</code>(b5) 로 보냅니다. 입력 레이아웃은 메인 패스와 같은 84 B 정점을 쓰고, 셰이더가 필요한 세 속성만 읽습니다.</p>
@@ -229,7 +229,7 @@ pose.jointToObject[j] = jointWorld[j] · inverse(meshRest)   // 본 디버그용
 <li>시간은 <code>loop</code> 면 <code>fmodf</code> 로 감고, 아니면 [0, duration] 으로 자릅니다. 첫 키 전·마지막 키 뒤는 끝 값을 그대로 씁니다.</li>
 <li>채널 path 는 translation·rotation·scale 만 읽습니다. <code>weights</code>(모프 타깃) 채널은 임포트 때 경고를 남기고 건너뜁니다.</li>
 <li>스킨이 없는 모델은 모든 채널이 부모 없는 노드 하나를 가리킬 때만 그 노드의 TRS 를 오브젝트 pre 행렬로 재생합니다(단일 노드 모드).</li>
-<li>클립 전환·블렌딩·루트 모션은 없습니다. 지금은 루트 본 이동이 팔레트에 그대로 들어가 메시가 오브젝트 기준으로 움직이고, 루프 경계에서 제자리로 돌아옵니다. 계획은 <a href="../plan/animation-clip-root-motion-plan.html#root">클립·루트 모션 계획 4장</a>에 있습니다. <code>ModelSkin::rootJoints</code> 는 루트 본 번호를 모아 둔 계층 정보일 뿐 루트 모션 기능이 아닙니다.</li>
+<li>클립 전환·블렌딩·루트 모션은 없습니다. 지금은 루트 본 이동이 팔레트에 그대로 들어가 메시가 오브젝트 기준으로 움직이고, 루프 경계에서 제자리로 돌아옵니다. 계획은 <a href="../features/animation-clip-root-motion/animation-clip-root-motion-plan.html#root">클립·루트 모션 계획 4장</a>에 있습니다. <code>ModelSkin::rootJoints</code> 는 루트 본 번호를 모아 둔 계층 정보일 뿐 루트 모션 기능이 아닙니다.</li>
 </ul>
 <p>테스트 모델이 쓰는 보간은 <code>LINEAR</code> 와 <code>STEP</code> 뿐이라 <code>CUBICSPLINE</code> 경로는 이 모델들로는 확인되지 않습니다(10장 E5).</p>
 </section>
@@ -271,7 +271,7 @@ pose.jointToObject[j] = jointWorld[j] · inverse(meshRest)   // 본 디버그용
 <p>테스트 씬은 <code>Projects/SherlockTestScenes/Assets/Scenes/MasterChiefWalk.json</code> 입니다. 마스터치프 외에 시즈 탱크·바이킹·타이커스·블랙 드래곤에도 Animator 가 붙어 있습니다. <code>TaaSkin.json</code> 은 속도 버퍼 확인용으로 만든 씬으로, 카메라를 블랙 드래곤에 맞췄고 마스터치프 없이 나머지 네 모델에 Animator 가 붙어 있습니다. 테스트 모델의 스킨 크기는 다음과 같습니다.</p>
 <table>
 <tr><th>모델</th><th>조인트</th><th>스킨 메시 노드</th><th>보간</th><th>출처</th></tr>
-<tr><td>MasterChief v5.5 walk</td><td>65 (노드 70, 클립 1개 1.07초, 채널 195)</td><td>4</td><td>LINEAR, STEP</td><td><a href="../plan/skinning-bone-debug-record.html">구현 기록 5절</a> <span class="tag ok">확인함 (2026-11-12)</span></td></tr>
+<tr><td>MasterChief v5.5 walk</td><td>65 (노드 70, 클립 1개 1.07초, 채널 195)</td><td>4</td><td>LINEAR, STEP</td><td><a href="../features/skinning-bone-debug/skinning-bone-debug-record.html">구현 기록 5절</a> <span class="tag ok">확인함 (2026-11-12)</span></td></tr>
 <tr><td>BlackDragon_Ani_v2</td><td>235</td><td>1</td><td>LINEAR</td><td>파일에서 셈 <span class="tag chk">계산값</span></td></tr>
 <tr><td>SiegeTank_v2</td><td>88</td><td>4</td><td>LINEAR, STEP</td><td>파일에서 셈 <span class="tag chk">계산값</span></td></tr>
 <tr><td>Tychus_Gun_v2.2</td><td>86</td><td>3</td><td>LINEAR</td><td>파일에서 셈 <span class="tag chk">계산값</span></td></tr>
@@ -328,7 +328,7 @@ pose.jointToObject[j] = jointWorld[j] · inverse(meshRest)   // 본 디버그용
 <table>
 <tr><th>증상</th><th>원인</th><th>이 엔진에서</th></tr>
 <tr><td>손목·어깨를 비틀면 사탕 포장지(캔디 래퍼)처럼 조여짐, 팔꿈치 안쪽이 꺼짐</td><td>LBS 는 행렬을 선형으로 섞어서 섞인 행렬이 회전이 아님 (그림 2)</td><td>LBS 만 있음. 듀얼 쿼터니언 스키닝(DQS)은 없음. 보조 트위스트 본을 넣은 모델은 덜함</td></tr>
-<tr><td>편집 모드에서 모델이 떨리거나 엉뚱한 곳에 그려짐</td><td>팔레트가 비었을 때 0번만 올려 나머지 조인트가 정의되지 않은 값</td><td>기록된 버그. 팔레트가 없으면 256개 전부 단위행렬로 고침(<a href="../plan/skinning-bone-debug-record.html">구현 기록 3절</a>).<br>지금은 <code>ApplyRestSkinPoses</code> 가 기본 자세를 채워 단위행렬은 모델 정보를 못 찾을 때만 씀</td></tr>
+<tr><td>편집 모드에서 모델이 떨리거나 엉뚱한 곳에 그려짐</td><td>팔레트가 비었을 때 0번만 올려 나머지 조인트가 정의되지 않은 값</td><td>기록된 버그. 팔레트가 없으면 256개 전부 단위행렬로 고침(<a href="../features/skinning-bone-debug/skinning-bone-debug-record.html">구현 기록 3절</a>).<br>지금은 <code>ApplyRestSkinPoses</code> 가 기본 자세를 채워 단위행렬은 모델 정보를 못 찾을 때만 씀</td></tr>
 <tr><td>D3D12 에서만 "상수버퍼가 아직 UpdateBuffer 되지 않음"</td><td>Dynamic CB 는 프레임마다 한 번은 써야 함. 스킨 드로우가 없는 프레임에는 b7 을 아무도 안 씀</td><td>기록된 버그. 프레임 초에 단위행렬 1개를 b7·b13 에 씀 (<code>BuildDrawList</code>)</td></tr>
 <tr><td>편집 모드에서 스킨 메시가 안 보임</td><td>단위행렬 팔레트로 그리면 정점이 메시 공간 그대로라 위치·크기가 틀림</td><td>기록된 문제. <code>ApplyRestSkinPoses</code> 추가로 해결 (2026-11-13)</td></tr>
 <tr><td>조인트가 256개를 넘는 모델이 깨짐</td><td>정점 조인트 번호 <code>uint8</code>, b7 배열 256</td><td>255 초과 영향은 버리고 경고. 버린 뒤 다시 나누지 않아 그 정점은 가중치 합이 1 보다 작고, 셰이더 <code>SkinMatrix</code> 도 합을 맞추지 않음.<br>블랙 드래곤 235개가 가장 큼.<br>늘리려면 정점 포맷과 b7 을 같이 바꿔야 함(4×3 행렬이면 64 KB 에 1365개 <span class="tag chk">계산값</span>)</td></tr>
@@ -336,11 +336,11 @@ pose.jointToObject[j] = jointWorld[j] · inverse(meshRest)   // 본 디버그용
 <tr><td>조인트에 비균일 스케일이 있으면 조명이 어긋남</td><td>노멀에 스킨 행렬의 역전치 대신 스킨 행렬 자체를 곱함</td><td>회전·균일 스케일 조인트에서는 정확. 비균일 스케일 애니메이션은 테스트 모델에 없음</td></tr>
 <tr><td>화면 밖 캐릭터도 그림자·메인 드로우 수에 남음</td><td>포즈마다 경계가 바뀌어 반지름 1e9 로 컬링하지 않음</td><td>정확한 스킨 경계는 남은 일 (구현 기록 6절)</td></tr>
 <tr><td>드로우 수가 많으면 업로드가 늘어남</td><td>팔레트를 서브메시·뷰마다 다시 올림</td><td>블랙 드래곤은 드로우 하나에 15040 B. 그림자 뷰 수만큼 반복.<br>대안인 컴퓨트 스키닝(스킨된 정점을 버퍼에 한 번 써 두고 패스마다 다시 읽기)은 아직 없음</td></tr>
-<tr><td>캐릭터가 모델 루트에서 벗어나 걷다가 루프에서 튐</td><td>루트 본 이동이 팔레트에 그대로 들어감</td><td>루트 모션 없음 (<a href="../plan/animation-clip-root-motion-plan.html#root">계획 4장</a>)</td></tr>
+<tr><td>캐릭터가 모델 루트에서 벗어나 걷다가 루프에서 튐</td><td>루트 본 이동이 팔레트에 그대로 들어감</td><td>루트 모션 없음 (<a href="../features/animation-clip-root-motion/animation-clip-root-motion-plan.html#root">계획 4장</a>)</td></tr>
 <tr><td>모델을 <code>options.scale</code> ≠ 1 로 불러오면 맞지 않을 수 있음</td><td>Animator 가 루트 스케일 1 을 가정</td><td><code>Animator</code> 주석과 구현 기록 6절의 남은 일</td></tr>
 <tr><td>팔이 반대로 꺾임</td><td>정점·노드 기본 TRS·역바인드·키 값 중 일부만 좌표계 변환을 거침</td><td>4-3 의 네 곳이 모두 <code>flipZ</code> 를 따라야 함</td></tr>
 </table>
-<div class="box warn"><b>낡은 서술 주의.</b> <a href="../plan/skinning-bone-debug-record.html">구현 기록</a> 3절은 <code>cbuffer Skin</code> 이 <code>Common.hlsli</code> 에 있다고 적었지만 지금은 <code>Shaders/Mesh.hlsli</code> 에 있습니다. <a href="gltf-study.html">glTF 학습</a>의 요소 표는 <code>skins</code>·<code>animations</code> 를 "읽지 않음"으로, <a href="character-engine-study.html">캐릭터 엔진 로드맵</a>은 스킨 코드가 없다고 적고 있습니다. glTF 학습과 캐릭터 엔진 로드맵은 모두 스키닝 구현(2026-11-12) 전에 쓴 문서입니다.</div>
+<div class="box warn"><b>낡은 서술 주의.</b> <a href="../features/skinning-bone-debug/skinning-bone-debug-record.html">구현 기록</a> 3절은 <code>cbuffer Skin</code> 이 <code>Common.hlsli</code> 에 있다고 적었지만 지금은 <code>Shaders/Mesh.hlsli</code> 에 있습니다. <a href="gltf-study.html">glTF 학습</a>의 요소 표는 <code>skins</code>·<code>animations</code> 를 "읽지 않음"으로, <a href="character-engine-study.html">캐릭터 엔진 로드맵</a>은 스킨 코드가 없다고 적고 있습니다. glTF 학습과 캐릭터 엔진 로드맵은 모두 스키닝 구현(2026-11-12) 전에 쓴 문서입니다.</div>
 </section>
 
 <section id="study">
@@ -366,9 +366,9 @@ pose.jointToObject[j] = jointWorld[j] · inverse(meshRest)   // 본 디버그용
 <li>Real-Time Rendering 4판, 4.4절 Vertex Blending — LBS 의 식과 한계</li>
 <li>우리 문서:
   <ul>
-    <li><a href="../plan/skinning-bone-debug-record.html">스키닝 · 본 디버그 구현 기록</a> — 버그와 결정</li>
-    <li><a href="../plan/velocity-motionblur-taa-plan.html#d-cb">속도 버퍼 계획 3장</a> — b13</li>
-    <li><a href="../plan/animation-clip-root-motion-plan.html">클립·루트 모션 계획</a> — 남은 일</li>
+    <li><a href="../features/skinning-bone-debug/skinning-bone-debug-record.html">스키닝 · 본 디버그 구현 기록</a> — 버그와 결정</li>
+    <li><a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#d-cb">속도 버퍼 계획 3장</a> — b13</li>
+    <li><a href="../features/animation-clip-root-motion/animation-clip-root-motion-plan.html">클립·루트 모션 계획</a> — 남은 일</li>
     <li><a href="gltf-study.html">glTF 학습</a> — 파일 형식</li>
     <li><a href="character-engine-study.html">캐릭터 엔진 로드맵</a> — 공부 순서</li>
     <li><a href="velocity-buffer-study.html">속도 버퍼 학습</a></li>

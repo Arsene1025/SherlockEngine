@@ -36,7 +36,7 @@ cbuffer Material : register(b3)
     float2 hairShift;             // 두 갈래 반사의 접선 기울임 (1차, 2차)
     float hairTransmission;       // 투과 세기 배율
     float hairDirectionMap;       // 1 = 가닥 방향 맵 있음 (t36), 0 = 탄젠트 프레임의 +V 를 가닥 방향으로 (Hair.hlsli)
-    // 5단계 선택 과제 (docs/plan/character-materials-stage5-plan.html). 144 → 160 바이트
+    // 5단계 선택 과제 (docs/features/character-materials/character-materials-stage5-plan.html). 144 → 160 바이트
     float skinTransmission;       // 피부 투과 세기. 0 = 끔
     float parallaxSteps;          // POM 최대 표본 수. 0 = 오프셋 한 번
     float hairModel;              // 0 = Kajiya-Kay, 1 = Marschner
@@ -60,7 +60,7 @@ Texture2D transmissionTexture : register(t19);       // R = transmissionFactor �
 Texture2D clearcoatNormalTexture : register(t18);    // 코팅 노멀 맵 (선형). 비면 평평한 노멀 = 기하 노멀
 Texture2D dissolveNoiseTexture : register(t20);     // R = 디졸브 노이즈 [0, 1] (선형). 비면 builtin:noise (Dissolve.hlsli). t20 은 후처리 셋의
                                                      // 블러 가중치와 같은 번호지만 같은 패스에 묶이지 않음
-// 캐릭터 재질 (docs/plan/character-materials-plan.html). t32 은 G-buffer 셋의 GB4 라 t33 부터.
+// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html). t32 은 G-buffer 셋의 GB4 라 t33 부터.
 Texture2D detailNormalTexture : register(t33);       // 디테일 노멀 맵 (선형). 비면 평평한 노멀
 Texture2D detailMaskTexture : register(t34);         // R = 디테일 섞는 정도. 비면 흰색
 Texture2D heightTexture : register(t35);             // R = 패럴랙스 높이 (1 = 높음). 비면 회색 0.5

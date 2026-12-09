@@ -40,10 +40,10 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>컴퓨트 셰이더와 UAV 학습 문서</h1>
   <p>스레드·그룹·디스패치, UAV와 SRV, 상태 전이와 UAV 배리어 — 우리 RHI가 컴퓨트를 어떻게 드러내고 두 백엔드가 어떻게 다르게 구현하는가, 블러 컴퓨트 셰이더로 따라가 보기</p>
-  <p>2026-11-25 · 렌더러 공부 순서 중 "색 파이프라인과 컴퓨트 기초" 묶음에 속하는 문서입니다. 컴퓨트와 UAV 이야기는 지금까지 <a href="../plan/compute-uav-record.html">컴퓨트 RHI 구현 기록</a>과 <a href="../overview/rendering-analysis.html#c7">rendering-analysis 7장</a>(바인딩)·<a href="../overview/rendering-analysis.html#c8">8장</a>(배리어)·<a href="../overview/rendering-analysis.html#c9">9장</a>(두 백엔드)에 나뉘어 있었습니다. 이 문서는 원리부터 다시 설명하고, 클러스터 비닝과 GPU 파티클이 들어온 뒤의 현재 코드에 맞춰 정리합니다. 기존 기록 문서는 그대로 두었습니다.</p>
+  <p>2026-11-25 · 렌더러 공부 순서 중 "색 파이프라인과 컴퓨트 기초" 묶음에 속하는 문서입니다. 컴퓨트와 UAV 이야기는 지금까지 <a href="../features/compute-uav/compute-uav-record.html">컴퓨트 RHI 구현 기록</a>과 <a href="../overview/rendering-analysis.html#c7">rendering-analysis 7장</a>(바인딩)·<a href="../overview/rendering-analysis.html#c8">8장</a>(배리어)·<a href="../overview/rendering-analysis.html#c9">9장</a>(두 백엔드)에 나뉘어 있었습니다. 이 문서는 원리부터 다시 설명하고, 클러스터 비닝과 GPU 파티클이 들어온 뒤의 현재 코드에 맞춰 정리합니다. 기존 기록 문서는 그대로 두었습니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 D3D11 언바인드 주석 서술(1fc0e12)과 언바인드 조건, D3D11 <code>UavBarrier</code> 통계, 컴퓨트 해시 방식, t20 번호 공유를 고쳤습니다.</p>
   <div class="box"><p><b>이 문서를 읽는 법.</b></p><ul><li>1~2장: 이론(컴퓨트가 왜 필요한가, 스레드·그룹·디스패치)</li><li>3장: UAV와 SRV·버퍼와 텍스처</li><li>4장: RHI가 컴퓨트를 드러내는 모양</li><li>5장: 상태 전이와 UAV 배리어</li><li>6장: 두 백엔드의 차이</li><li>7장: 블러 예제로 한 바퀴</li><li>8장: 다른 컴퓨트 사용처</li><li>9장: 코드 지도</li><li>10장: 실험</li><li>11장: 함정</li><li>12장: 공부할 개념과 참고 문서</li></ul><p>루트 시그니처·PSO 캐시 일반론은 <a href="../study/binding-study.html">바인딩 학습</a>과 <a href="../study/rhi-pso-study.html">RHI·PSO 학습</a>, 블러가 후처리 체인에서 차지하는 자리는 <a href="../study/post-process-study.html">후처리 학습</a>에서 다룹니다.</p></div>
-  <div class="box warn"><b>숫자에 대해.</b> 그룹 수·스레드 수는 코드의 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. PS 블러와 CS 블러의 픽셀 차이는 2026-11-17에 기록된 측정입니다 <span class="tag ok">확인함 (2026-11-17)</span>(<a href="../plan/compute-uav-record.html#verify">compute-uav 기록</a>). Debug 셰이더, GPU 한 대에서 잰 값이라 다른 GPU나 Release 셰이더에서는 다를 수 있습니다.</div>
+  <div class="box warn"><b>숫자에 대해.</b> 그룹 수·스레드 수는 코드의 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. PS 블러와 CS 블러의 픽셀 차이는 2026-11-17에 기록된 측정입니다 <span class="tag ok">확인함 (2026-11-17)</span>(<a href="../features/compute-uav/compute-uav-record.html#verify">compute-uav 기록</a>). Debug 셰이더, GPU 한 대에서 잰 값이라 다른 GPU나 Release 셰이더에서는 다를 수 있습니다.</div>
 </header>
 <nav><a href="#why">1. 왜 컴퓨트인가</a><a href="#threads">2. 스레드·그룹·디스패치</a><a href="#views">3. UAV와 SRV</a><a href="#rhi">4. RHI 표면</a><a href="#barriers">5. 상태와 배리어</a><a href="#backends">6. D3D11·D3D12</a><a href="#blur">7. 예제: 블러</a><a href="#users">8. 다른 사용처</a><a href="#code">9. 코드 지도</a><a href="#lab">10. 실험</a><a href="#pitfalls">11. 함정</a><a href="#study">12. 공부할 개념·참고</a></nav>
 
@@ -282,7 +282,7 @@ DispatchBlurCompute(cmd, BlurCompute, blurComputeSets[1], hdr, w, h)            
 <tr><td>상한</td><td>64</td><td>25.6</td><td>129</td><td>2</td></tr>
 </table>
 <p>표의 값은 <code>ApplyHdrEffects</code>의 식으로 계산했습니다 <span class="tag chk">계산값</span>. 반경 64에서 그룹이 2개이고, 두 번째 그룹의 스레드 64개 중 63개는 <code>i &gt; radius</code>로 바로 끝납니다.</p>
-<p>가중치를 버퍼로 뺀 이유는 기록에 있습니다. 블러 루프 안에서 각자 계산하던 때는 D3D11에서 CS와 PS 결과가 2366 픽셀에서 최하위 비트만큼 달랐고, 두 경로가 같은 버퍼(<code>t20</code>)를 읽게 하자 1 픽셀로 줄었습니다 <span class="tag ok">확인함 (2026-11-17)</span> (<a href="../plan/compute-uav-record.html#diff">구현 기록 6장</a>).</p>
+<p>가중치를 버퍼로 뺀 이유는 기록에 있습니다. 블러 루프 안에서 각자 계산하던 때는 D3D11에서 CS와 PS 결과가 2366 픽셀에서 최하위 비트만큼 달랐고, 두 경로가 같은 버퍼(<code>t20</code>)를 읽게 하자 1 픽셀로 줄었습니다 <span class="tag ok">확인함 (2026-11-17)</span> (<a href="../features/compute-uav/compute-uav-record.html#diff">구현 기록 6장</a>).</p>
 <h3>7-3. 블러 CS — 텍스처 UAV</h3>
 <pre><code>RWTexture2D&lt;float4&gt; blurOutput : register(u0);
 
@@ -314,7 +314,7 @@ void CS_Blur(uint3 id : SV_DispatchThreadID)
 <tr><td>게임 PS ↔ CS</td><td>D3D12 0 / D3D11 1 픽셀 최하위 1단계 <span class="tag ok">확인함 (2026-11-17)</span></td></tr>
 <tr><td>누적 변수에 <code>precise</code></td><td>D3D11도 0이 되지만 PS 출력이 변경 전과 39 픽셀 달라져 넣지 않음 <span class="tag ok">확인함 (2026-11-17)</span></td></tr>
 </table>
-<p>출처는 <a href="../plan/compute-uav-record.html#verify">구현 기록 8장</a>과 <a href="../plan/compute-uav-record.html#diff">6장</a>입니다. 남은 1 픽셀의 원인은 특정하지 못했고, 구현 기록에는 곱셈+덧셈을 mad로 합치는지가 스테이지마다 다른 것으로 보인다고 적혀 있습니다. 2026-11-17에 이 차이를 받아들이고 컴퓨트 블러를 기본값(<code>computeBlur = true</code>)으로 바꿨습니다.</p>
+<p>출처는 <a href="../features/compute-uav/compute-uav-record.html#verify">구현 기록 8장</a>과 <a href="../features/compute-uav/compute-uav-record.html#diff">6장</a>입니다. 남은 1 픽셀의 원인은 특정하지 못했고, 구현 기록에는 곱셈+덧셈을 mad로 합치는지가 스테이지마다 다른 것으로 보인다고 적혀 있습니다. 2026-11-17에 이 차이를 받아들이고 컴퓨트 블러를 기본값(<code>computeBlur = true</code>)으로 바꿨습니다.</p>
 </section>
 
 <section id="users">
@@ -351,7 +351,7 @@ void CS_Blur(uint3 id : SV_DispatchThreadID)
 <h2>10. 실험</h2>
 <p>E1은 실행 인자만 바꾸면 되고, E2~E4는 코드를 잠깐 바꾸는 실험이라 확인한 뒤 되돌립니다. 씬은 <code>Projects/SherlockTestScenes</code>의 <code>ComputeBlur.json</code>(블러 + 블룸)을 씁니다.</p>
 <h3>E1. PS 블러와 CS 블러 비교 <span class="tag ok">확인함 (2026-11-17)</span></h3>
-<p><code>--compute-blur=1</code>과 <code>--compute-blur=0</code>으로 같은 씬을 연달아 찍어 픽셀을 비교합니다. 로그에 "블러 경로: 컴퓨트 (BlurCS)" 또는 "픽셀 셰이더 (PostPS)"가 한 번 나옵니다. 기록된 결과는 7-4 표와 같습니다. 기록에 따르면 씬 파일이 다시 저장돼 카메라가 바뀐 적이 있으므로, 같은 씬 상태의 연속 실행끼리만 비교합니다(<a href="../plan/compute-uav-record.html#notes">구현 기록 7장</a>).</p>
+<p><code>--compute-blur=1</code>과 <code>--compute-blur=0</code>으로 같은 씬을 연달아 찍어 픽셀을 비교합니다. 로그에 "블러 경로: 컴퓨트 (BlurCS)" 또는 "픽셀 셰이더 (PostPS)"가 한 번 나옵니다. 기록된 결과는 7-4 표와 같습니다. 기록에 따르면 씬 파일이 다시 저장돼 카메라가 바뀐 적이 있으므로, 같은 씬 상태의 연속 실행끼리만 비교합니다(<a href="../features/compute-uav/compute-uav-record.html#notes">구현 기록 7장</a>).</p>
 <h3>E2. 그룹 수를 내림으로 바꿔 보기 <span class="tag chk">예상</span></h3>
 <p><code>DispatchBlurCompute</code>의 <code>(width + 7) / 8</code>을 <code>width / 8</code>로 바꾸고, 에디터 씬 뷰 폭을 8의 배수가 아닌 값(예: 730)으로 둡니다. 91 그룹 × 8 = 728 열만 덮이므로 오른쪽 2 열은 세로 패스가 쓰지 않아 블러 전 hdr 값이 남습니다. 블러 반경이 크면 오른쪽 두 열만 선명하게 보입니다.</p>
 <h3>E3. 출력의 SRV 전이를 빼 보기 <span class="tag chk">예상</span></h3>
@@ -381,7 +381,7 @@ void CS_Blur(uint3 id : SV_DispatchThreadID)
 <tr><td>밉 단위 UAV를 쓸 곳이 없음</td><td>—</td><td><code>ResourceBinding::mip</code>과 <code>GetUAV(device, mip)</code>는 있지만 지금 <code>Graphics</code>에서 <code>mip</code>을 채우는 셋은 없음. 큐브 UAV도 아직 없음</td></tr>
 <tr><td>UAV 배리어가 필요한지 헷갈림</td><td>전이와 UAV 의존은 다른 문제</td><td>다른 리소스에 쓰거나 사이에 SRV 전이가 있으면 불필요(블러), 같은 UAV를 연달아 쓰면 필요(클러스터·파티클)</td></tr>
 </table>
-<div class="box warn"><b>기록 문서와 다른 점.</b> <a href="../plan/compute-uav-record.html">구현 기록</a>(2026-11-17)은 <code>blurWeights</code>(t20)와 <code>kMaxBlurRadius</code>가 <code>Common.hlsli</code>에 있다고 적고 있지만, 지금은 <code>Shaders/Post.hlsli</code>에 있습니다. 또 기록의 버퍼 상태 목록(Common·ShaderResource·UnorderedAccess)과 두 칸짜리 <code>kComputePasses</code> 표는 그 뒤 GPU 파티클·클러스터 비닝·GPU 컬링이 들어오면서 버퍼 상태에 <code>IndirectArgument</code>·<code>VertexBuffer</code>가 더해지고 패스는 15개로 늘었습니다.</div>
+<div class="box warn"><b>기록 문서와 다른 점.</b> <a href="../features/compute-uav/compute-uav-record.html">구현 기록</a>(2026-11-17)은 <code>blurWeights</code>(t20)와 <code>kMaxBlurRadius</code>가 <code>Common.hlsli</code>에 있다고 적고 있지만, 지금은 <code>Shaders/Post.hlsli</code>에 있습니다. 또 기록의 버퍼 상태 목록(Common·ShaderResource·UnorderedAccess)과 두 칸짜리 <code>kComputePasses</code> 표는 그 뒤 GPU 파티클·클러스터 비닝·GPU 컬링이 들어오면서 버퍼 상태에 <code>IndirectArgument</code>·<code>VertexBuffer</code>가 더해지고 패스는 15개로 늘었습니다.</div>
 </section>
 
 <section id="study">
@@ -406,7 +406,7 @@ void CS_Blur(uint3 id : SV_DispatchThreadID)
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/windows/win32/direct3d12/typed-unordered-access-view-loads">Typed unordered access view loads</a> — 다성분 typed UAV 읽기 제약. 3-3</li>
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/windows/win32/direct3d12/using-resource-barriers-to-synchronize-resource-states-in-direct3d-12">Using resource barriers to synchronize resource states</a> — 전이·UAV 배리어, 버퍼 상태 감쇠와 암묵 승격. 5장</li>
 <li>Microsoft Learn, <a href="https://learn.microsoft.com/windows/win32/direct3d12/indirect-drawing">Indirect drawing</a> — <code>ExecuteIndirect</code>와 커맨드 시그니처. 6장, 8장</li>
-<li>우리 문서: <a href="../plan/compute-uav-record.html">컴퓨트 RHI 구현 기록</a>(블러 가중치, PS↔CS 차이 조사, 검증), <a href="../overview/rendering-analysis.html#c7">rendering-analysis 7장</a>(바인딩·루트 시그니처)·<a href="../overview/rendering-analysis.html#c8">8장</a>(배리어)·<a href="../overview/rendering-analysis.html#c9">9장</a>(두 백엔드), <a href="../overview/glossary.html#compute">용어집 GPU 컴퓨트 묶음</a></li>
+<li>우리 문서: <a href="../features/compute-uav/compute-uav-record.html">컴퓨트 RHI 구현 기록</a>(블러 가중치, PS↔CS 차이 조사, 검증), <a href="../overview/rendering-analysis.html#c7">rendering-analysis 7장</a>(바인딩·루트 시그니처)·<a href="../overview/rendering-analysis.html#c8">8장</a>(배리어)·<a href="../overview/rendering-analysis.html#c9">9장</a>(두 백엔드), <a href="../overview/glossary.html#compute">용어집 GPU 컴퓨트 묶음</a></li>
 <li>이어 읽기: <a href="../study/clustered-lighting-study.html">클러스터드 라이팅</a>, <a href="../study/gpu-particles-study.html">GPU 파티클</a>, <a href="../study/gpu-sync-study.html">GPU 동기화</a>, <a href="../study/binding-study.html">바인딩</a>, <a href="../study/post-process-study.html">후처리</a></li>
 </ul>
 </section>

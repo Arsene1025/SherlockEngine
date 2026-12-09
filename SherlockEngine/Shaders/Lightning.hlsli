@@ -1,4 +1,4 @@
-// 낙뢰 (docs/plan/lightning-plan.html). 번개 셋 (Layout_Trail 과 같은 모양) 의 b8 상수와 t21 점 배열, 깊이 셋의 t23, VS → PS 구조체.
+// 낙뢰 (docs/features/lightning/lightning-plan.html). 번개 셋 (Layout_Trail 과 같은 모양) 의 b8 상수와 t21 점 배열, 깊이 셋의 t23, VS → PS 구조체.
 // 상수버퍼와 구조체 배치는 Graphics/ShaderConstants.h 의 LightningConstants·LightningPoint 와 바이트 단위로 같아야 함.
 #ifndef SHERLOCK_LIGHTNING_HLSLI
 #define SHERLOCK_LIGHTNING_HLSLI

@@ -1,6 +1,6 @@
 #include "Lightning.hlsli"
 
-// 낙뢰 PS: 텍스처 없이 띠 가로 좌표 u 로 단면을 만듦 (docs/plan/lightning-plan.html 3.2·4.4).
+// 낙뢰 PS: 텍스처 없이 띠 가로 좌표 u 로 단면을 만듦 (docs/features/lightning/lightning-plan.html 3.2·4.4).
 //   심   — 가운데 좁은 가우스, 색을 흰색 쪽으로 당김 (아주 밝은 중심)
 //   번짐 — 띠 끝까지 옅게 줄어드는 푸른 빛. 넓은 빛 번짐은 뒤따르는 블룸이 만듦
 // 깊이: 후처리 단계라 깊이 테스트가 없음 → t23 을 읽어 장면이 앞이면 지우고, softDistance 안에서 부드럽게.

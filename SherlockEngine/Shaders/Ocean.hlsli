@@ -1,4 +1,4 @@
-// Gerstner 바다 (docs/plan/ocean-gerstner-plan.html). b9 Ocean 과 파도 합 함수.
+// Gerstner 바다 (docs/features/ocean-gerstner/ocean-gerstner-plan.html). b9 Ocean 과 파도 합 함수.
 // 상수버퍼 배치는 Graphics/ShaderConstants.h 의 OceanConstants 와 바이트 단위로 같아야 함.
 //
 // 평면 위 원래 위치 x₀ = (x, z) 에서 파도 i (방향 Dᵢ, 파수 kᵢ, 진폭 Aᵢ, 경사 sᵢ, 위상 φᵢ) 를 더함 (Y 위):

@@ -1,4 +1,4 @@
-// 검 궤적 (docs/plan/sword-trail-plan.html). 궤적 셋 (Layout_Trail) 의 b8 상수와 t21 단면 배열, 파티클 깊이 셋의 t23, VS → PS 구조체,
+// 검 궤적 (docs/features/sword-trail/sword-trail-plan.html). 궤적 셋 (Layout_Trail) 의 b8 상수와 t21 단면 배열, 파티클 깊이 셋의 t23, VS → PS 구조체,
 // 연기 줄무늬에 쓰는 값 노이즈.
 // 상수버퍼와 구조체 배치는 Graphics/ShaderConstants.h 의 TrailConstants·TrailSection 과 바이트 단위로 같아야 함.
 #ifndef SHERLOCK_TRAIL_HLSLI

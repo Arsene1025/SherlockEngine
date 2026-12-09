@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
-// 검 궤적 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/plan/sword-trail-plan.html.
+// 검 궤적 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/sword-trail/sword-trail-plan.html.
 //
 // 프레임 안에서 궤적이 지나는 길:
 //   BuildDrawList → CollectTrail   TrailRenderer 를 찾아 칼날 두 점(start·end)을 월드로 옮겨 m_frameTrails 에 담음. 상태를 바꾸지

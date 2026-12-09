@@ -15,7 +15,7 @@ SkyOutput PS_Sky(SkyVSOutput input)
 {
     SkyOutput o;
     // HDR 큐브(1 을 넘는 값)도 옴. 선형 값 그대로 FP16 타깃에 씀 — 노출·톤매핑은 TonemapPixelShader 가 함.
-    // 낙뢰 번쩍임 (docs/plan/lightning-plan.html 4.6): outputParams.w = 하늘 배율 − 1 (번쩍임이 없으면 0 → 그대로)
+    // 낙뢰 번쩍임 (docs/features/lightning/lightning-plan.html 4.6): outputParams.w = 하늘 배율 − 1 (번쩍임이 없으면 0 → 그대로)
     o.color = float4(environmentMap.Sample(environmentSampler, input.direction).rgb * (1.0f + outputParams.w), 1.0f);
     // 속도: 하늘은 무한히 먼 방향이라 w = 0 으로 투영함 (이동 행이 곱해지지 않음 → 카메라 회전만 하늘을 움직임).
     // 직교 투영은 모든 픽셀의 방향이 같고 w = 0 이면 나눌 수 없으므로 0.

@@ -1151,7 +1151,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <p>결과는 선형 값입니다. sRGB 인코딩은 톤 패스의 출력 뷰(sRGB RTV, <code>RenderSettings::srgbOutput</code>)에서만 합니다.</p>
 <p>기본값은 노출 1, 톤매핑 끔입니다. 환경이 없는 옛 씬의 색을 지키기 위해서입니다.</p>
 <blockquote>
-<p>예전에는 HDR 렌더 타깃이 없어 톤매핑을 메인 픽셀 셰이더 끝에서 했습니다. 지금은 위처럼 FP16 씬 타깃과 별도 톤 패스로 나뉘었습니다. 자세한 흐름은 <a href="hdr-tonemapping-study.html">HDR·톤매핑 공부 문서</a>와 <a href="../plan/hdr-tonemapping-record.html">HDR·톤매핑 구현 기록</a>에 있습니다.</p>
+<p>예전에는 HDR 렌더 타깃이 없어 톤매핑을 메인 픽셀 셰이더 끝에서 했습니다. 지금은 위처럼 FP16 씬 타깃과 별도 톤 패스로 나뉘었습니다. 자세한 흐름은 <a href="hdr-tonemapping-study.html">HDR·톤매핑 공부 문서</a>와 <a href="../features/hdr-tonemapping/hdr-tonemapping-record.html">HDR·톤매핑 구현 기록</a>에 있습니다.</p>
 </blockquote>
 </div></div>
 </section>
@@ -1438,7 +1438,7 @@ IBL 큐브는 부동소수점이라 태양 픽셀이 300을 넘습니다. 엔진
 
 기본값은 노출 1, 톤매핑 끔입니다. 환경이 없는 옛 씬의 색을 지키기 위해서입니다.
 
-&gt; 예전에는 HDR 렌더 타깃이 없어 톤매핑을 메인 픽셀 셰이더 끝에서 했습니다. 지금은 위처럼 FP16 씬 타깃과 별도 톤 패스로 나뉘었습니다. 자세한 흐름은 [HDR·톤매핑 공부 문서](hdr-tonemapping-study.html)와 [HDR·톤매핑 구현 기록](../plan/hdr-tonemapping-record.html)에 있습니다.
+&gt; 예전에는 HDR 렌더 타깃이 없어 톤매핑을 메인 픽셀 셰이더 끝에서 했습니다. 지금은 위처럼 FP16 씬 타깃과 별도 톤 패스로 나뉘었습니다. 자세한 흐름은 [HDR·톤매핑 공부 문서](hdr-tonemapping-study.html)와 [HDR·톤매핑 구현 기록](../features/hdr-tonemapping/hdr-tonemapping-record.html)에 있습니다.
 
 ## 7. 픽셀 셰이더의 전체 순서
 ```flow LR

@@ -96,7 +96,7 @@ namespace RHI
 		virtual TextureHandle CreateTexture(const TextureDesc& desc, std::span<const TextureSubresource> subresources = {}) = 0;
 		virtual void DestroyTexture(TextureHandle handle) = 0;
 		// 2D 텍스처 밉 0 의 사각형 (x, y, width, height) 를 data 로 덮어씀. 블록 압축이 아닌 형식만, rowPitch 는 data 의 행 간격.
-		// 게임 UI 글리프 아틀라스가 프레임마다 새 글자 영역을 올림 (docs/plan/ui-canvas-plan.html 2단계).
+		// 게임 UI 글리프 아틀라스가 프레임마다 새 글자 영역을 올림 (docs/features/ui-canvas/ui-canvas-plan.html 2단계).
 		// 텍스처는 ShaderResource 상태여야 하고 끝나도 ShaderResource. D3D11 은 UpdateSubresource(즉시 컨텍스트 순서),
 		// D3D12 는 초기 데이터와 같은 업로드 리스트(CopyTextureRegion + 배리어) — 이번 프레임 커맨드 리스트보다 먼저 실행됨.
 		// 앞 프레임들의 읽기는 같은 큐의 앞쪽이라 덮어쓰기 전에 끝남. 묶음(BeginResourceUploads) 밖이면 곧바로 제출하고 기다림.

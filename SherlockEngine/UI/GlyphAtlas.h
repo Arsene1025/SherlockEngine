@@ -7,7 +7,7 @@
 
 class Font;
 
-// 글리프 아틀라스 (docs/plan/ui-canvas-plan.html 2단계, 3.2 "글리프 방식"). R8 한 장, 키 = (글꼴, 픽셀 크기, 글리프).
+// 글리프 아틀라스 (docs/features/ui-canvas/ui-canvas-plan.html 2단계, 3.2 "글리프 방식"). R8 한 장, 키 = (글꼴, 픽셀 크기, 글리프).
 // 스카이라인 패킹(stb_rect_pack)으로 필요한 글자만 구움. 글리프 사이 여백 1 px.
 //
 // 가득 차면 Get 이 nullptr 를 돌려주고 Overflowed() 가 참이 됨. UISystem 이 그 프레임을 Grow(1024 → 2048) 또는 Clear(2048 에서)

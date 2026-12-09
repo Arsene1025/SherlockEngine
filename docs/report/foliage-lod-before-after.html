@@ -35,7 +35,7 @@ figure { margin:14px 0; } figure img { width:100%; height:auto; border:1px solid
 <main>
 <header>
   <h1>먼 풀 카드 LOD 비포/애프터</h1>
-  <p>2026-12-02 · 풀 1만 개 씬 <code>InstancingFoliage.json</code> 에서 15 m 보다 먼 풀 덤불을 교차 판 카드(덤불당 8 삼각형)로 바꿔 그리는 <b>메시 LOD</b>를 구현했습니다. <a href="../plan/foliage-billboard-lod-plan.html">계획</a>의 1단계(거리에서 바로 바꿈)와 2단계(14~16 m 구간을 디더로 섞는 크로스페이드)를 구현했고, 이 보고서는 둘을 Before 와 비교한 기록입니다.</p>
+  <p>2026-12-02 · 풀 1만 개 씬 <code>InstancingFoliage.json</code> 에서 15 m 보다 먼 풀 덤불을 교차 판 카드(덤불당 8 삼각형)로 바꿔 그리는 <b>메시 LOD</b>를 구현했습니다. <a href="../features/foliage-billboard-lod/foliage-billboard-lod-plan.html">계획</a>의 1단계(거리에서 바로 바꿈)와 2단계(14~16 m 구간을 디더로 섞는 크로스페이드)를 구현했고, 이 보고서는 둘을 Before 와 비교한 기록입니다.</p>
   <p class="foot">조건: Release x64, 에디터 창 1280×720(씬 뷰 732×445), vsync 끔, 씬 파일의 기본 카메라, 디퍼드, 인스턴싱 켬, GPU 컬링 끔, 풀 그림자 끔 — 앞 보고서(풀 그림자 제외) 그대로.<br>같은 바이너리에서 <code>--mesh-lod=0</code>(Off) · <code>--lod-fade=0</code>(1단계) · 기본(2단계)을 번갈아 실행했습니다.<br>원자료는 <code>docs/report/data/2026-12-02-foliage-lod/</code>. 아직 커밋하지 않았습니다.</p>
 </header>
 
@@ -183,7 +183,7 @@ figure { margin:14px 0; } figure img { width:100%; height:auto; border:1px solid
 <section>
   <h2>9. 남은 것</h2>
   <ul>
-    <li><b>CPU 가 프레임을 정함.</b> 다음 이득은 CPU 쪽입니다. LOD 비용만 보면 먼 항목을 매 프레임 다시 만들지 않거나, <a href="../plan/foliage-billboard-lod-plan.html">계획</a> 3단계처럼 GPU 컬링 단계에서 거리로 고르면 CPU 몫이 없어집니다(GPU 컬링은 이 씬에서 아직 순이득이 없음).</li>
+    <li><b>CPU 가 프레임을 정함.</b> 다음 이득은 CPU 쪽입니다. LOD 비용만 보면 먼 항목을 매 프레임 다시 만들지 않거나, <a href="../features/foliage-billboard-lod/foliage-billboard-lod-plan.html">계획</a> 3단계처럼 GPU 컬링 단계에서 거리로 고르면 CPU 몫이 없어집니다(GPU 컬링은 이 씬에서 아직 순이득이 없음).</li>
     <li><b>카드 모양.</b> 그림이 메시보다 가로로 길어 키 큰 풀이 눌립니다. 메시마다 카드 그림을 구워야 맞습니다(계획 3단계). 또한 먼 띠가 메시보다 덜 얼룩덜룩합니다.</li>
     <li><b>2단계의 효과.</b> 움직일 때 튐이 덜 보이는지는 숫자로 보이지 못했습니다(6절). 비용은 1단계 대비 프레임 간격 약 0.1 ms(잡음에 가까움, GPU +0.05 ms)입니다. 크로스페이드를 끄는 것(<code>--lod-fade=0</code>, 에디터 "LOD fade")도 선택지입니다.</li>
     <li><b>하지 않은 것:</b> 카드 그림자(풀 그림자는 꺼져 있음), 알파 밉 보정, 에디터에서 연결을 편집하는 UI.</li>

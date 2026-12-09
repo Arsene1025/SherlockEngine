@@ -526,7 +526,7 @@ float3 ShadeLights(SurfaceData s, float3 worldPosition, float3 viewDirection, fl
         : ShadeAllLights(s, worldPosition, viewDirection, color);
 }
 
-// ---- 피부 SSS 의 확산 분리 (docs/plan/character-materials-plan.html 4.6) ----
+// ---- 피부 SSS 의 확산 분리 (docs/features/character-materials/character-materials-plan.html 4.6) ----
 // 디퍼드 라이팅의 SSS 변형(DeferredLightingSssPixelShader)이 피부 픽셀에만 씀. 위의 ShadeLight·ShadeEnvironment·ShadeLights 는
 // 그대로 둠 (포워드·피부 아닌 픽셀이 비트 단위로 같게). 아래 함수는 같은 식을 확산 몫만 "알베도를 곱하기 전 조도" 로 떼어 돌려줌:
 //   반환값 (반사) + diffuseIrradiance × DiffuseAlbedo(s) = 원래 함수의 값 (곱셈 순서만 달라 최하위 비트 1~2 차이).
@@ -639,7 +639,7 @@ float3 ShadeLightSplit(SurfaceData s, LightData light, float3 worldPosition, flo
     return result;
 }
 
-// ---- 피부 투과 (docs/plan/character-materials-stage5-plan.html 3.2, Jimenez 등 2010 "Real-Time Realistic Skin Translucency") ----
+// ---- 피부 투과 (docs/features/character-materials/character-materials-stage5-plan.html 3.2, Jimenez 등 2010 "Real-Time Realistic Skin Translucency") ----
 // 그림자 맵에는 빛을 향한 앞면의 깊이가 있으므로 (그림자 패스는 뒷면 컬링), 피부 안쪽으로 조금 밀어 넣은 점과 그 깊이의 차가 빛이 피부 안을
 // 지난 거리. 투과율은 SSS 커널과 같은 d'Eon·Luebke 여섯 가우시안 (RendererSss.cpp kSkinProfile) 을 거리 d 만큼 떨어진 평면에서 적분한
 // 값: ∫ R(√(r² + d²)) 2πr dr = Σ wᵢ · exp(−d² / (2 vᵢ)) (d mm, vᵢ mm²). 빨강의 큰 분산 가중치가 커서 두꺼울수록 빨강만 남음.

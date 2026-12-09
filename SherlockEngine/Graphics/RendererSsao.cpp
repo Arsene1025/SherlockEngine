@@ -13,7 +13,7 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// SSAO (5단계, Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계와 읽는 순서: docs/plan/deferred-clustered-ssao-record.html.
+// SSAO (5단계, Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계와 읽는 순서: docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html.
 //
 //   CreateSsaoTargets    뷰마다 R8 타깃 둘 (ssaoRaw = 노이즈 섞인 원본, ssaoBlur = 블러 결과) 과 셋 둘
 //   UploadSsaoConstants  b12: 반경·바이어스·세기·거듭제곱·샘플 수 + 반구 커널 (샘플 수가 바뀔 때만 다시 만듦)

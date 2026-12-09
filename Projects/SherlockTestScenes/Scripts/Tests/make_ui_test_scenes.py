@@ -1,4 +1,4 @@
-# 게임 UI 캔버스 테스트 씬 생성 (docs/plan/ui-canvas-plan.html).
+# 게임 UI 캔버스 테스트 씬 생성 (docs/features/ui-canvas/ui-canvas-plan.html).
 #
 #   python make_ui_test_scenes.py                       → Assets/Scenes/UiShowcase.json 하나 (최종 쇼케이스, 프로젝트에 남는 씬)
 #   python make_ui_test_scenes.py --verify-dir=<폴더>   → 단계별 검증 씬을 그 폴더에 (저장소에 넣지 않음, 실행은 --scene=<절대 경로>)

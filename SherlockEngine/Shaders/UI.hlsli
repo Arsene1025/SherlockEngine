@@ -1,4 +1,4 @@
-// 게임 UI 캔버스 (docs/plan/ui-canvas-plan.html). UIVertexShader.hlsl / UIPixelShader.hlsl 이 씀.
+// 게임 UI 캔버스 (docs/features/ui-canvas/ui-canvas-plan.html). UIVertexShader.hlsl / UIPixelShader.hlsl 이 씀.
 //
 // 셋 0 = { b4 UIConstants, s0 }, 셋 1 = { t0 텍스처 } (ShaderConstants.h 의 kCBSlotUI 등). Common.hlsli 를 include 하지 않음 —
 // UI 패스는 프레임 셋(b0)을 묶지 않음.

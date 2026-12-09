@@ -1,6 +1,6 @@
 # 피사계 심도(DOF) 검증·측정 원자료 (2026-12-08)
 
-기록 문서: docs/plan/dof-record.html · 계획: docs/plan/dof-plan.html
+기록 문서: docs/features/dof/dof-record.html · 계획: docs/features/dof/dof-plan.html
 
 - `shots.sh <exe 폴더> <출력 폴더> [플래그…]`: 기존 씬 회귀 스크린샷 19 장 (백엔드를 이름 앞머리 d12·fwd·d11 대로 명시).
 - `cmp.py <기준 폴더> <비교 폴더>`: 같은 이름 PNG 의 씬 뷰 영역 (233,72)-(963,515) 비교 (바뀐 픽셀 수, 채널 최대 차이). x 270~300 은 가림.

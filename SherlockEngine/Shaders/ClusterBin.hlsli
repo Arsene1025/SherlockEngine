@@ -1,6 +1,6 @@
 // GPU 클러스터 비닝 (컴퓨트). CPU 비닝(Graphics/RendererClusters.cpp 의 BuildClusters)과 같은 결과 형식 — 프레임 셋의
 // t30 (상자마다 (시작, 개수)) 과 t31 (조명 번호 목록) — 을 컴퓨트 셰이더 다섯 개로 만듦. 설계와 읽는 순서:
-// docs/plan/gpu-cluster-binning-record.html.
+// docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html.
 //
 //   1. CS_ClusterView   조명마다: 월드 경계 구 (t7) → 이 뷰의 뷰 공간 (u0)
 //   2. CS_ClusterTile   (타일 144 개 × 조명 32 개 워드)마다: 타일 절두체(옆면 4 개)와 겹치는 지역광을 u2 비트마스크에 (1단계 비닝)

@@ -1,4 +1,4 @@
-// 머리카락 셰이딩 (docs/plan/character-materials-plan.html 3.2~3.4, 4.8). BasicHairPixelShader.hlsl (SHERLOCK_HAIR 를 정의한
+// 머리카락 셰이딩 (docs/features/character-materials/character-materials-plan.html 3.2~3.4, 4.8). BasicHairPixelShader.hlsl (SHERLOCK_HAIR 를 정의한
 // BasicPixelShader.hlsl 변형) 만 include 함. 머리카락 재질은 G-buffer 에 오지 않고 (CanUseDeferred) 디퍼드 프레임에서도 포워드로 그려짐.
 //
 // 반사: Scheuermann (ATI, 2004) 의 두 갈래 Kajiya-Kay. 가닥 방향 T 를 노멀 쪽으로 hairShift.x·y 만큼 기울인 두 접선으로
@@ -110,7 +110,7 @@ float HairExponent(float roughness)
     return clamp(2.0f / max(alpha * alpha, 1.0e-4f) - 2.0f, 1.0f, 2048.0f);
 }
 
-// ---- Marschner (재질 hairModel = 1, docs/plan/character-materials-stage5-plan.html 3.5) ----
+// ---- Marschner (재질 hairModel = 1, docs/features/character-materials/character-materials-stage5-plan.html 3.5) ----
 // Karis 2016, "Physically Based Hair Shading in Unreal" (SIGGRAPH PBS 코스 슬라이드) 의 근사. u = 가닥 방향, ωi = L, ωr = V.
 //   sinθi = L·u, sinθr = V·u, θd = (θr − θi) / 2, φ = 가닥에 수직인 평면에 투영한 L·V 사이 각
 //   S = Σ_p M_p · N_p   (p = R, TT, TRT)

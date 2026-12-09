@@ -509,7 +509,7 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene, const Renderer& renderer, int s
 		{
 			SliderFloatR("TAA feedback (current weight)", &post.taaFeedback, kEnvironmentDefaults.post.taaFeedback, 0.02f, 1.0f, "%.2f");
 		}
-		// 피사계 심도 (docs/plan/dof-plan.html). 렌즈 초점 거리 f 는 카메라 fovY 와 센서 높이로 정해짐. 아래 줄의 값은 지난 프레임 메인 뷰 것
+		// 피사계 심도 (docs/features/dof/dof-plan.html). 렌즈 초점 거리 f 는 카메라 fovY 와 센서 높이로 정해짐. 아래 줄의 값은 지난 프레임 메인 뷰 것
 		ImGui::Checkbox("Depth of field", &post.dofEnabled);
 		if (post.dofEnabled)
 		{

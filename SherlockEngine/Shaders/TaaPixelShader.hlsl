@@ -1,6 +1,6 @@
 #include "Temporal.hlsli"
 
-// TAA 리졸브 (3단계, docs/plan/velocity-motionblur-taa-plan.html). 입력 = 시간 셋 (t13 hdr = 지터된 이번 프레임, t23 깊이, t7 속도,
+// TAA 리졸브 (3단계, docs/features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html). 입력 = 시간 셋 (t13 hdr = 지터된 이번 프레임, t23 깊이, t7 속도,
 // t24 지난 결과), 출력 = 이번 히스토리. 순서:
 //   (1) α ≥ 1 이거나 히스토리가 없으면 (temporalParams.z = 0) 이번 색 그대로 — 배관 검증이 비트 단위로 같도록 맨 앞에서 끝냄
 //   (2) 속도 팽창: 3×3 중 가장 가까운 픽셀의 속도 — 물체 가장자리 픽셀이 배경 속도를 따라가 끌리지 않게

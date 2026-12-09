@@ -2,7 +2,7 @@
 #include "Core/EngineApi.h"   // SHERLOCK_API (엔진 DLL 내보내기)
 #include "Scene/Behaviour.h"
 
-// 낙뢰 (docs/plan/lightning-plan.html). 소유 오브젝트의 위치가 낙하 지점이고, 하늘의 한 점에서 그 지점까지 번개가 내리꽂힘.
+// 낙뢰 (docs/features/lightning/lightning-plan.html). 소유 오브젝트의 위치가 낙하 지점이고, 하늘의 한 점에서 그 지점까지 번개가 내리꽂힘.
 // 이 컴포넌트는 값만 들고 있고 시간·모양·그리기·조명 번쩍임은 렌더러가 함
 // (Renderer::AdvanceLightning → CollectLightning → UpdateLightning → DrawLightning, Graphics/RendererLightning.cpp).
 //
@@ -39,7 +39,7 @@ struct SHERLOCK_API LightningParams
 	float firstDelay = 1.0f;        // 컴포넌트가 처음 보인 뒤(또는 재생 시작·씬 불러오기 뒤) 첫 낙뢰까지 (초)
 	int strikeSerial = 0;           // 스크립트가 1 올리면 다음 프레임에 침 (렌더러는 지난번 본 값과 비교만 함)
 	int seed = 1;                   // 모양·간격·재뇌격 난수의 씨앗
-	// ---- 밝기 곡선 (docs/plan/lightning-plan.html 3.3) ----
+	// ---- 밝기 곡선 (docs/features/lightning/lightning-plan.html 3.3) ----
 	float leaderTime = 0.06f;       // 선도가 위에서부터 내려오는 시간 (초)
 	float leaderBrightness = 0.1f;  // 선도 밝기 (첫 뇌격 = 1)
 	int strokes = 3;                // 뇌격 수의 최대 (첫 뇌격 포함, 실제 수는 1~이 값 사이 난수)

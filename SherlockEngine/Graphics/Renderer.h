@@ -66,7 +66,7 @@ struct RenderSettings
 	bool shadows = true;
 	bool normalMapping = true;
 
-	// ---- 2·3단계 (docs/plan/deferred-clustered-ssao-record.html). 씬 파일에 저장하지 않음 — 렌더러 경로 스위치 ----
+	// ---- 2·3단계 (docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html). 씬 파일에 저장하지 않음 — 렌더러 경로 스위치 ----
 	// 디퍼드: 불투명 재질을 G-buffer 에 쓰고 풀스크린 패스 한 번으로 조명함. 끄면 전부 포워드 (기존 경로, 정답 화면).
 	// 켜져 있어도 G-buffer 에 못 담는 재질(unlit·블렌딩·투과·코팅 노멀 맵)과 디버그 뷰 5(UV)는 포워드로 그림.
 	// 에디터 Render Settings · --deferred=1|0.
@@ -74,18 +74,18 @@ struct RenderSettings
 	// 클러스터드 라이팅: 지역광을 화면 타일 × 깊이 슬라이스 상자(16 × 9 × 24)에 나눠 담고, 픽셀은 자기 상자의 목록만
 	// 돎. 끄면 픽셀마다 조명 전부 (ShadeAllLights). 포워드·디퍼드 둘 다에 적용. --clustered=1|0.
 	bool clustered = true;
-	// 클러스터 비닝을 컴퓨트 셰이더로 (타일 → 상자 2단계, docs/plan/gpu-cluster-binning-record.html). 끄면 CPU 비닝 (BuildClusters) —
+	// 클러스터 비닝을 컴퓨트 셰이더로 (타일 → 상자 2단계, docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html). 끄면 CPU 비닝 (BuildClusters) —
 	// 결과 비교용. 컴퓨트 파이프라인을 못 만들면 CPU 로 돌아감. 에디터 Render Settings · --cluster-gpu=1|0.
 	bool clusterGpu = true;
 	// GPU 비닝의 1단계(화면 타일). 끄면 상자 3456 개가 조명 전체를 직접 검사 (2단계 비닝의 효과 측정용). --cluster-tiles=1|0.
 	bool clusterGpuTiles = true;
 	// 3a: 그림자 타일을 "화면에 보이는 조명" 중 점수 높은 순으로 줌. 끄면 예전처럼 씬 순서대로 앞에서부터. --shadow-priority=1|0.
 	bool shadowPriority = true;
-	// 인스턴싱 (docs/plan/rhi-features-plan.html 3단계): 같은 PSO·재질·메시·범위의 연속 항목을 DrawIndexedInstanced 한 번으로. --instancing=1|0.
+	// 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계): 같은 PSO·재질·메시·범위의 연속 항목을 DrawIndexedInstanced 한 번으로. --instancing=1|0.
 	bool instancing = true;
 	// GPU 컬링 (4단계): 메인 뷰의 인스턴스 배치를 컴퓨트가 컬링하고 간접 드로우로 그림. 인스턴싱이 켜져 있어야 함. --gpu-culling=1|0.
 	bool gpuCulling = false;
-	// 메시 LOD (docs/plan/foliage-billboard-lod-plan.html): 씬의 MeshLod 연결대로 먼 오브젝트를 farMesh 로 그림 (카메라 뷰만, 그림자는
+	// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html): 씬의 MeshLod 연결대로 먼 오브젝트를 farMesh 로 그림 (카메라 뷰만, 그림자는
 	// 가까운 메시 그대로). GPU 컬링 패스에는 적용되지 않음. 끄면 연결을 무시함 (이 기능 전과 같은 화면). --mesh-lod=1|0.
 	bool meshLod = true;
 	// 메시 LOD 크로스페이드 (2단계): farDistance 앞뒤 fadeBand 구간에서 두 메시를 디더로 나눠 그림. 끄면 farDistance 에서 바로 바꿈 (1단계).
@@ -93,22 +93,22 @@ struct RenderSettings
 	bool lodFade = true;
 	// GPU 컬링 검증: 간접 인자를 몇 프레임 뒤 CPU 로 읽어 배치마다 CPU 컬링 수와 비교, 로그. --verify-gpu-culling=1.
 	bool verifyGpuCulling = false;
-	// 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html): 구조가 그대로인 프레임에는 BuildDrawList 가 목록을 다시 만들지 않고
+	// 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html): 구조가 그대로인 프레임에는 BuildDrawList 가 목록을 다시 만들지 않고
 	// Transform 이 바뀐 오브젝트(와 컴포넌트가 붙은 오브젝트)의 자세만 고침. 끄면 매 프레임 전부 다시 만듦 (이 기능 전과 같음). --draw-list-cache=1|0.
 	bool drawListCache = true;
 	// 캐시 검증: 캐시를 쓸 수 있는 프레임마다 같은 프레임에 전부 다시 만든 결과와 m_objects·m_drawList·m_farItems·이미터·바다를
 	// 비트 단위로 비교해 로그 (느림). --verify-draw-list-cache=1.
 	bool verifyDrawListCache = false;
-	// 검 궤적 (docs/plan/sword-trail-plan.html): TrailRenderer 컴포넌트의 궤적을 기록하고 그림. 끄면 기록도 그리기도 하지 않음 (이 기능 전과 같은 화면). --trails=1|0.
+	// 검 궤적 (docs/features/sword-trail/sword-trail-plan.html): TrailRenderer 컴포넌트의 궤적을 기록하고 그림. 끄면 기록도 그리기도 하지 않음 (이 기능 전과 같은 화면). --trails=1|0.
 	bool trails = true;
-	// 피부 SSS (docs/plan/character-materials-plan.html 3.5·4.5~4.7): 디퍼드 프레임에서 피부 재질의 확산광만 화면에서 흐림. 끄면 피부도
+	// 피부 SSS (docs/features/character-materials/character-materials-plan.html 3.5·4.5~4.7): 디퍼드 프레임에서 피부 재질의 확산광만 화면에서 흐림. 끄면 피부도
 	// 일반 재질과 같은 계산 (이 기능 전과 같은 화면). --sss=1|0.
 	bool sss = true;
 	// SSS 폭 배율: 1 = 커널의 mm 를 월드 mm 그대로 (사람 크기 캐릭터가 m 단위일 때). 재질의 SSS 세기를 곱함. --sss-width=
 	float sssWidth = 1.0f;
 	// SSS 표본 수 (방향마다). 17 또는 25. --sss-samples=
 	int sssSamples = 25;
-	// 피부 투과 (docs/plan/character-materials-stage5-plan.html 3.2): 그림자 맵 깊이로 잰 두께만큼 역광이 비침. 재질 skinTransmission 이
+	// 피부 투과 (docs/features/character-materials/character-materials-stage5-plan.html 3.2): 그림자 맵 깊이로 잰 두께만큼 역광이 비침. 재질 skinTransmission 이
 	// 0 이면 계산하지 않음. SSS 라이팅 변형 안에서만 돎 (SSS 를 끄면 같이 꺼짐). --sss-transmission=1|0.
 	bool sssTransmission = true;
 	// SSS 블러를 피부 물체의 화면 사각형으로 줄임 (stage5-plan 3.6). 스키닝 메시는 경계를 몰라 화면 전체. --sss-rect=1|0.
@@ -116,14 +116,14 @@ struct RenderSettings
 	// 머리카락을 G-buffer 로 그려 라이팅 패스에서 셰이딩 (SSAO 를 받음, stage5-plan 3.7). 끄면 포워드 머리카락 PS. --hair-deferred=1|0.
 	// 바꾸면 그리기 목록을 다시 만듦 (항목의 deferred·G-buffer PSO 가 바뀜).
 	bool hairDeferred = true;
-	// 머리카락 디더 알파 (docs/plan/character-materials-plan.html 3.4): TAA 가 켜진 뷰에서 머리카락 재질의 알파 문턱값을 픽셀·프레임마다
+	// 머리카락 디더 알파 (docs/features/character-materials/character-materials-plan.html 3.4): TAA 가 켜진 뷰에서 머리카락 재질의 알파 문턱값을 픽셀·프레임마다
 	// 바뀌는 잡음으로. 끄거나 TAA 가 꺼지면 알파 컷아웃 그대로. --hair-dither=1|0.
 	bool hairDither = true;
-	// 낙뢰 (docs/plan/lightning-plan.html): Lightning 컴포넌트의 번개 띠를 그림. 끄면 시간·그리기·번쩍임 모두 안 함 (이 기능 전과 같은 화면). --lightning=1|0.
+	// 낙뢰 (docs/features/lightning/lightning-plan.html): Lightning 컴포넌트의 번개 띠를 그림. 끄면 시간·그리기·번쩍임 모두 안 함 (이 기능 전과 같은 화면). --lightning=1|0.
 	bool lightning = true;
 	// 낙뢰 조명 번쩍임 (2단계): 임시 점광원과 IBL·앰비언트·하늘 배율. 끄면 띠만 그림. --lightning-flash=1|0.
 	bool lightningFlash = true;
-	// 측정용: 번개 띠를 TAA 앞(후처리 맨 앞)에 그림 — TAA 가 가늘고 밝은 선을 얼마나 지우는지 재는 비교용 (docs/plan/lightning-plan.html 4.5). --lightning-pre-taa=1.
+	// 측정용: 번개 띠를 TAA 앞(후처리 맨 앞)에 그림 — TAA 가 가늘고 밝은 선을 얼마나 지우는지 재는 비교용 (docs/features/lightning/lightning-plan.html 4.5). --lightning-pre-taa=1.
 	bool lightningPreTaa = false;
 	// SSAO 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.ssao.enabled), 0 = 끔, 1 = 켬. --ssao= 실행 인자가 씀 (저장하지 않음).
 	int ssaoOverride = -1;
@@ -137,7 +137,7 @@ struct RenderSettings
 	// TAA 켜짐 덮어쓰기 (−1 = 씬 값, --taa=) 와 지터 (끄면 TAA 가 같은 위치를 계속 섞음 — 배관 검증용, --taa-jitter=0).
 	int taaOverride = -1;
 	bool taaJitter = true;
-	// 피사계 심도 덮어쓰기 (docs/plan/dof-plan.html, 저장하지 않음). 음수 = 씬 값 (environment.post.dof*).
+	// 피사계 심도 덮어쓰기 (docs/features/dof/dof-plan.html, 저장하지 않음). 음수 = 씬 값 (environment.post.dof*).
 	//   --dof=0|1, --dof-fstop=N, --dof-focus=m (수동 거리), --dof-focus-mode=manual|point|object, --dof-focus-point=u,v,
 	//   --dof-focus-object=이름 (씬에서 이 이름의 첫 오브젝트, 오브젝트 방식으로), --dof-fit=0|1, --dof-rings=2..4, --dof-speed=1/초
 	int dofOverride = -1;
@@ -152,7 +152,7 @@ struct RenderSettings
 	float dofSpeedOverride = -1.0f;
 	// 바다 파도 시간 고정 (초, 음수 = 실제 시간). 스크린샷이 실행마다 같아지고 바다 속도가 카메라 속도만 남음 (뷰 17 검정) — --ocean-time=.
 	float oceanTimeOverride = -1.0f;
-	// 비 시간 고정 (초, 음수 = 실제 시간). 빗줄기·튐·물결이 실행마다 같고 젖음은 바로 목표값 — --rain-time= (docs/plan/rain-plan.html).
+	// 비 시간 고정 (초, 음수 = 실제 시간). 빗줄기·튐·물결이 실행마다 같고 젖음은 바로 목표값 — --rain-time= (docs/features/rain/rain-plan.html).
 	float rainTimeOverride = -1.0f;
 
 	// 디버그 뷰 (0 조명, 1 알베도, 2 월드 노멀, 3 깊이, 4 그림자 계수, 5 UV, 6 금속성/거칠기, 7 AO, 8 캐스케이드, 9 F0,
@@ -182,7 +182,7 @@ struct RenderSettings
 //   RendererDeferred.cpp 디퍼드: G-buffer 생성, G-buffer 패스 → 라이팅 패스 → 포워드 패스, 관련 PSO (2단계)
 //   RendererClusters.cpp 조명 경계 구, 메인 카메라 컬링·그림자 우선순위 (3a), 클러스터 비닝·업로드 (3b)
 //   RendererSsao.cpp     SSAO 타깃·커널·패스 (5단계)
-//   (설계·읽는 순서: docs/plan/deferred-clustered-ssao-record.html)
+//   (설계·읽는 순서: docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html)
 //
 // 모든 GPU 명령은 Device::GetCommandList() 를 거침. 프레임은 아래 순서의 렌더 패스로 이루어짐.
 //   1. ShadowPass   깊이 전용. 지역광 아틀라스(2048²)와 CSM 아틀라스(2048²)에 뷰(조명·캐스케이드·큐브 면)마다
@@ -238,7 +238,7 @@ public:
 		uint32_t lightningLights = 0;   // 덧붙인 임시 점광원 수 (2단계)
 		float lightningFlash = 0.0f;    // 전역 번쩍임 값 f (2단계, 0 = 없음)
 		uint32_t particlesSpawned = 0;   // 이번 프레임에 생성을 요청한 수 (spawnCount 합. 사망 목록이 모자라면 실제로는 덜 태어남)
-		// ---- 비 (docs/plan/rain-plan.html) ----
+		// ---- 비 (docs/features/rain/rain-plan.html) ----
 		bool rainActive = false;            // 이번 프레임에 Rain 이 있음
 		uint32_t rainDrops = 0;             // 그린 빗방울 수 (뷰 하나 기준. 차폐 판정으로 접힌 것 포함)
 		uint32_t rainSplashes = 0;          // 그린 튐 물방울 쿼드 수 (뷰 하나 기준, 빗방울이 안 떨어진 칸·거리로 끊긴 물방울 포함)
@@ -262,7 +262,7 @@ public:
 		bool ssao = false;                   // 이번 프레임 메인 뷰에 SSAO 를 그렸는가
 		bool sss = false;                    // 이번 프레임 메인 뷰에 피부 SSS 를 그렸는가
 		uint32_t sssRectPixels = 0;          // 메인 뷰 SSS 블러가 돈 사각형 넓이 (픽셀, stage5-plan 3.6). 화면 전체면 뷰 크기
-		// ---- 피사계 심도 (메인 뷰, docs/plan/dof-plan.html) ----
+		// ---- 피사계 심도 (메인 뷰, docs/features/dof/dof-plan.html) ----
 		bool dof = false;                    // 이번 프레임 메인 뷰에 DOF 를 돌렸는가
 		float dofFocusTarget = 0.0f;         // CPU 가 정한 목표 초점 거리 (m. 화면 점 방식은 GPU 가 정하므로 0)
 		float dofFocusGpu = 0.0f;            // 리드백: GPU 초점 버퍼의 지금 초점 거리 S (몇 프레임 전 값)
@@ -272,7 +272,7 @@ public:
 		float dofFarLimit = 0.0f;
 		float dofHyperfocal = 0.0f;          // 과초점 거리 (m)
 		float dofMaxRadius = 0.0f;           // 반경 상한 (전체 해상도 픽셀)
-		// ---- 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html) ----
+		// ---- 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html) ----
 		bool drawListReused = false;            // 이번 프레임에 목록을 다시 만들지 않고 자세만 고쳤는가
 		uint32_t drawListTouched = 0;           // 그때 다시 계산한 오브젝트 수 (움직인 것 + 컴포넌트가 붙은 것)
 		const char* drawListRebuildReason = ""; // 다시 만들었으면 그 이유 (캐시를 끈 경우 "off")
@@ -318,7 +318,7 @@ public:
 	uint32_t GetSkippedShadowLights() const { return m_skippedShadowLights; }
 	uint32_t GetUsedLocalTiles() const { return m_usedLocalTiles; }
 
-	// ---- 디버그: 컬링 카메라 고정 (docs/plan/freeze-culling-camera-plan.html) ----
+	// ---- 디버그: 컬링 카메라 고정 (docs/features/freeze-culling-camera/freeze-culling-camera-plan.html) ----
 	// 켜면 그 순간 camera 의 위치·방향·렌즈를 사본으로 잡고, 켜 둔 항목을 그 사본 기준으로 계산함. 에디터 카메라를
 	// 자유롭게 옮겨서 "고정된 시점에서 무엇이 버려졌는지"를 바깥에서 볼 수 있음. 그리는 일(b0·클러스터 상자·반투명 정렬·
 	// TAA·파티클)은 늘 지금 카메라. 끄면 다시 매 프레임 현재 카메라를 따라감. 런타임 디버그 상태일 뿐이라 씬 파일에는
@@ -394,7 +394,7 @@ public:
 		m_previewSourceId = sourceId;
 	}
 	TextureHandle GetPreviewTexture() const { return m_previewView.color; }
-	// 선택 외곽선 (docs/plan/rhi-features-plan.html 2단계). ids = GameObject::GetId, 자식까지 함께 그림. 비우면 외곽선 패스를 열지
+	// 선택 외곽선 (docs/features/rhi-features/rhi-features-plan.html 2단계). ids = GameObject::GetId, 자식까지 함께 그림. 비우면 외곽선 패스를 열지
 	// 않음. 에디터가 프레임마다 선택을 넘김 (편집 모드만). 메인 뷰에만 그림.
 	void SetOutlineObjects(const std::vector<uint64_t>& ids) { m_outlineIds = ids; }
 	// 이번 프레임에 미리보기를 그릴 수 있는 상태면 그 크기를 돌려줌 (Render 의 previewActive 와 같은 조건). UI 시스템이 미리보기용
@@ -407,7 +407,7 @@ public:
 	// UI 텍스처의 픽셀 크기 (9-slice·preserveAspect·레이아웃). 처음 물으면 읽어 둠 (UI 가 그릴 때와 같은 선형 색공간). 실패면 false
 	bool GetUITextureSize(const std::string& name, const Scene& scene, uint32_t& width, uint32_t& height);
 
-	// 게임 UI (docs/plan/ui-canvas-plan.html). UISystem::Build 가 만든 그리기 목록을 Render 전에 넘김 — Render 안에서 올리고
+	// 게임 UI (docs/features/ui-canvas/ui-canvas-plan.html). UISystem::Build 가 만든 그리기 목록을 Render 전에 넘김 — Render 안에서 올리고
 	// 톤 패스 뒤에 그림. 목록은 Render 가 끝날 때까지 살아 있어야 함. nullptr 이거나 비어 있으면 UI 패스 없음.
 	void SetUIDrawList(const UIDrawList* list) { m_uiDrawList = list; }
 
@@ -476,7 +476,7 @@ private:
 		TextureHandle boundClearcoatNormal;
 		TextureHandle boundTransmission;   // KHR_materials_transmission
 		TextureHandle boundDissolveNoise;  // t20 디졸브 노이즈 (비면 builtin:noise)
-		TextureHandle boundDetailNormal;   // t33~t37 캐릭터 재질 (docs/plan/character-materials-plan.html)
+		TextureHandle boundDetailNormal;   // t33~t37 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html)
 		TextureHandle boundDetailMask;
 		TextureHandle boundHeight;
 		TextureHandle boundHairDirection;
@@ -637,11 +637,11 @@ private:
 		Shader_ShadowAlphaVS,       // 알파 테스트 그림자 (컷아웃·디졸브, Shaders/ShadowAlpha.hlsli)
 		Shader_ShadowAlphaSkinVS,
 		Shader_ShadowAlphaPS,
-		Shader_RainVS,              // 비 (docs/plan/rain-plan.html, Shaders/Rain.hlsli)
+		Shader_RainVS,              // 비 (docs/features/rain/rain-plan.html, Shaders/Rain.hlsli)
 		Shader_RainPS,
 		Shader_RainSplashVS,
 		Shader_RainSplashPS,
-		Shader_OutlineVS,           // 선택 외곽선 (docs/plan/rhi-features-plan.html 2단계, Shaders/Outline.hlsli)
+		Shader_OutlineVS,           // 선택 외곽선 (docs/features/rhi-features/rhi-features-plan.html 2단계, Shaders/Outline.hlsli)
 		Shader_OutlineSkinVS,
 		Shader_OutlinePS,
 		Shader_BasicInstancedVS,         // 인스턴싱 (3단계): BasicVS 에 INSTANCED — 행렬을 t21 에서 인스턴스 번호로 읽음
@@ -649,20 +649,20 @@ private:
 		Shader_ShadowAlphaInstancedVS,
 		Shader_InstanceCullResetCS,      // GPU 컬링 (4단계, Shaders/InstanceCull.hlsli)
 		Shader_InstanceCullCS,
-		Shader_BasicLodFadeVS,           // 메시 LOD 크로스페이드 (docs/plan/foliage-billboard-lod-plan.html 2단계, Shaders/LodFade.hlsli)
+		Shader_BasicLodFadeVS,           // 메시 LOD 크로스페이드 (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html 2단계, Shaders/LodFade.hlsli)
 		Shader_BasicLodFadePS,
 		Shader_GBufferLodFadePS,
-		Shader_TrailVS,                  // 검 궤적 (docs/plan/sword-trail-plan.html, Shaders/Trail.hlsli)
+		Shader_TrailVS,                  // 검 궤적 (docs/features/sword-trail/sword-trail-plan.html, Shaders/Trail.hlsli)
 		Shader_TrailPS,
-		Shader_LightningVS,              // 낙뢰 (docs/plan/lightning-plan.html, Shaders/Lightning.hlsli)
+		Shader_LightningVS,              // 낙뢰 (docs/features/lightning/lightning-plan.html, Shaders/Lightning.hlsli)
 		Shader_LightningPS,
-		Shader_HairPS,                   // 머리카락 (docs/plan/character-materials-plan.html, Shaders/Hair.hlsli): BasicPS 에 SHERLOCK_HAIR
+		Shader_HairPS,                   // 머리카락 (docs/features/character-materials/character-materials-plan.html, Shaders/Hair.hlsli): BasicPS 에 SHERLOCK_HAIR
 		Shader_DeferredLightSssPS,       // 피부 SSS (같은 계획 4.6·4.7): 디퍼드 라이팅에 SHERLOCK_SSS_SPLIT — 출력 둘 (hdr, sssDiffuse)
 		Shader_SssBlurPS,                // 분리형 블러 (가로·세로)
-		// 머리카락 디퍼드 (docs/plan/character-materials-stage5-plan.html 3.7): 라이팅에 SHERLOCK_HAIR_DEFERRED — 일반·SSS 두 변형
+		// 머리카락 디퍼드 (docs/features/character-materials/character-materials-stage5-plan.html 3.7): 라이팅에 SHERLOCK_HAIR_DEFERRED — 일반·SSS 두 변형
 		Shader_DeferredLightHairPS,
 		Shader_DeferredLightSssHairPS,
-		// 피사계 심도 (docs/plan/dof-plan.html, RendererDof.cpp, Shaders/Dof.hlsli): 컴퓨트 다섯
+		// 피사계 심도 (docs/features/dof/dof-plan.html, RendererDof.cpp, Shaders/Dof.hlsli): 컴퓨트 다섯
 		Shader_DofFocusCS,       // 초점 거리 (화면 점 중앙값) + 지수 감쇠 → 초점 버퍼
 		Shader_DofPrepareCS,     // 반해상도 색 + CoC
 		Shader_DofTileCS,        // 16 px 타일 최대 CoC (모드 0 줄이기, 1 넓히기)
@@ -695,8 +695,8 @@ private:
 		Layout_Outline,     // b4 외곽선 상수 (외곽선 패스의 셋 2)
 		Layout_InstanceCull,   // GPU 컬링 컴퓨트 { b0, t0, t1, u0, u1 } (4단계)
 		Layout_Trail,          // 검 궤적 { b8 궤적 상수, t21 단면 배열 } (궤적 패스의 셋 1)
-		Layout_Sss,            // 피부 SSS 블러 { b0, b4, t13, t23, t25, t32 } (docs/plan/character-materials-plan.html 4.7)
-		// 피사계 심도 (docs/plan/dof-plan.html): 패스마다 쓰는 슬롯만 (안 쓰는 UAV 칸을 채우면 두 백엔드가 상태를 검사함)
+		Layout_Sss,            // 피부 SSS 블러 { b0, b4, t13, t23, t25, t32 } (docs/features/character-materials/character-materials-plan.html 4.7)
+		// 피사계 심도 (docs/features/dof/dof-plan.html): 패스마다 쓰는 슬롯만 (안 쓰는 UAV 칸을 채우면 두 백엔드가 상태를 검사함)
 		Layout_DofFocus,       // { b0, b4, t23, u2 }
 		Layout_DofPrepare,     // { b0, b4, t13, t23, t42, u0 }
 		Layout_DofTile,        // { b4, t38, u0 } — 줄이기·넓히기 두 셋
@@ -854,7 +854,7 @@ private:
 	};
 	void DrawDepthView(RHI::CommandList& cmd, const DirectX::XMFLOAT4X4& viewProj, const DirectX::XMFLOAT4& cullSphere, bool perspective, bool occluder,
 					   DepthDrawState& state, uint32_t& draws, uint32_t& culled);
-	// ---- 인스턴싱 (3단계, docs/plan/rhi-features-plan.html) ----
+	// ---- 인스턴싱 (3단계, docs/features/rhi-features/rhi-features-plan.html) ----
 	// UploadInstanceData: BuildDrawList 뒤 프레임에 한 번 — m_objects 의 행렬을 t21 에, 인스턴스 스트림 용량을 맞춤.
 	// PrepareInstanceRuns: 패스(뷰)마다 보이는 항목 목록을 배치로 나누고 스트림을 올린 뒤 슬롯 1 에 꽂음.
 	void UploadInstanceData();
@@ -927,7 +927,7 @@ private:
 	void EnsureClusterCapacity();
 	void UploadClusters(uint32_t viewIndex);   // t30·t31 에 그 뷰의 목록을 올림 (Dynamic — 클러스터드가 꺼져도 프레임마다 올림)
 
-	// ---- GPU 클러스터 비닝 (RendererClusterBin.cpp, docs/plan/gpu-cluster-binning-record.html) ----
+	// ---- GPU 클러스터 비닝 (RendererClusterBin.cpp, docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html) ----
 	// 이번 프레임에 GPU 경로를 쓸 수 있는가: 설정이 켜져 있고, 컴퓨트 파이프라인 다섯 개와 버퍼가 준비됨. 버퍼는 조명 버퍼 용량에
 	// 맞춰 (다시) 만듦 — UploadLights 뒤에 부름.
 	bool PrepareGpuClusters();
@@ -947,7 +947,7 @@ private:
 	void RenderSsao(RHI::CommandList& cmd, ViewTarget& view);
 	PipelineHandle GetSsaoPipeline(bool blur);
 
-	// ---- 피부 SSS (docs/plan/character-materials-plan.html 4.5~4.7, RendererSss.cpp) ----
+	// ---- 피부 SSS (docs/features/character-materials/character-materials-plan.html 4.5~4.7, RendererSss.cpp) ----
 	bool CreateSssTargets(ViewTarget& view, const std::string& base);
 	void DestroySssTargets(ViewTarget& view);
 	// b4 를 올림 (커널은 표본 수가 바뀔 때만 다시 만듦). vertical = 세로 (마지막) 패스.
@@ -982,7 +982,7 @@ private:
 	// BuildDrawList 가 이미터를 모으고 (CollectEmitter), 업로드 구간 안에서 버퍼·셋을 맞추고 상수를 올림
 	// (UpdateParticleEmitters). RenderScenePass 가 메인 뷰 패스 1 (불투명 깊이) 뒤에 컴퓨트로 한 번 시뮬레이션하고
 	// (SimulateParticles), 뷰마다 알파 이미터를 정렬한 뒤 (SortParticles) 읽기 전용 깊이 패스 2 에서 그림
-	// (DrawParticles — 메인·미리보기 뷰가 같은 버퍼를 읽음). 구조·원리: docs/plan/vfx-gpu-particles-record.html 12장.
+	// (DrawParticles — 메인·미리보기 뷰가 같은 버퍼를 읽음). 구조·원리: docs/features/vfx-gpu-particles/vfx-gpu-particles-record.html 12장.
 	void CollectEmitter(const GameObject& object, const DirectX::XMMATRIX& world);
 	void UpdateParticleEmitters(float totalTime, const Camera& camera);
 	void SimulateParticles(RHI::CommandList& cmd, const ViewTarget& view);
@@ -992,7 +992,7 @@ private:
 	PipelineHandle GetParticlePipeline();
 	void DestroyGpuEmitters();
 
-	// ---- 검 궤적 (RendererTrails.cpp, docs/plan/sword-trail-plan.html) ----
+	// ---- 검 궤적 (RendererTrails.cpp, docs/features/sword-trail/sword-trail-plan.html) ----
 	// BuildDrawList 가 TrailRenderer 를 모으고 (CollectTrail — 상태를 바꾸지 않아 캐시 검증이 두 번 불러도 같음), 업로드 구간에서
 	// UpdateTrails 가 프레임에 한 번 단면을 기록·보간해 올림. 씬 패스의 두 번째 패스 (깊이 읽기 전용) 에서 파티클 앞에 DrawTrails.
 	void CollectTrail(const GameObject& object, const DirectX::XMMATRIX& world);
@@ -1002,7 +1002,7 @@ private:
 	void ClearTrailHistory();   // 기록만 비움 (GPU 버퍼는 둠). 씬 불러오기·재생 시작/정지·카메라 컷 (ResetTemporalHistory)
 	void DestroyTrails();
 
-	// ---- 낙뢰 (RendererLightning.cpp, docs/plan/lightning-plan.html) ----
+	// ---- 낙뢰 (RendererLightning.cpp, docs/features/lightning/lightning-plan.html) ----
 	// 프레임 앞에서 ComputeEffectDt 로 효과 dt 를 구하고, AdvanceLightning 이 번개 시간·낙뢰 시작·모양·곡선과 임시 점광원·전역 번쩍임을
 	// 정함 (조명·b0 을 올리기 전). BuildDrawList 가 CollectLightning 으로 모으고 (상태를 바꾸지 않음), 업로드 구간에서 UpdateLightning 이
 	// 목록을 맞추고 버퍼를 올림. ApplyHdrEffects 의 블러 뒤·블룸 앞에서 DrawLightning.
@@ -1012,7 +1012,7 @@ private:
 	void UpdateLightning();
 	void DrawLightning(RHI::CommandList& cmd, const ViewTarget& view);
 
-	// ---- 피사계 심도 (docs/plan/dof-plan.html, RendererDof.cpp) ----
+	// ---- 피사계 심도 (docs/features/dof/dof-plan.html, RendererDof.cpp) ----
 	// CPU: 이 뷰의 카메라로 렌즈 값·목표 초점 거리를 계산해 view.dof 에 둠 (오브젝트 방식은 scene 에서 경계를 찾음). ApplyHdrEffects 전에 부름.
 	void PrepareDof(const Scene& scene, const Camera& camera, ViewTarget& view, bool mainView);
 	// GPU: 초점 → 준비 → 타깃 줄이기·넓히기 → 모으기 → 합성 (hdr → post.temp → hdr 복사). TAA 뒤·모션 블러 앞 (ApplyHdrEffects).
@@ -1027,13 +1027,13 @@ private:
 	void ClearLightningHistory();   // 진행 중 낙뢰를 끊고 첫 낙뢰 대기를 다시 시작 (ResetTemporalHistory)
 	void DestroyLightning();
 
-	// ---- Gerstner 바다 (RendererOcean.cpp, docs/plan/ocean-gerstner-plan.html) ----
+	// ---- Gerstner 바다 (RendererOcean.cpp, docs/features/ocean-gerstner/ocean-gerstner-plan.html) ----
 	// BuildDrawList 가 오브젝트마다 CollectOcean 을 불러 첫 번째 바다의 파도를 이번 프레임 것으로 모음 (참 = 이 오브젝트가 바다).
 	// 그 뒤 UploadOceanConstants 가 b9 에 위상을 올림 — 바다가 없어도 프레임마다 한 번 (파도 0 개).
 	bool CollectOcean(const GameObject& object, const DirectX::XMMATRIX& world);
 	void UploadOceanConstants(float totalTime);
 
-	// ---- 비 (RendererRain.cpp, docs/plan/rain-plan.html) ----
+	// ---- 비 (RendererRain.cpp, docs/features/rain/rain-plan.html) ----
 	// PrepareRain: 첫 번째 Rain 을 찾아 이번 프레임 값 (빗방울 수, 차폐 맵 위치, 젖음 보간) 을 정하고 차폐 맵을 맞춤. b0 를 올리기 전에
 	// (UploadPerFrameConstants 가 m_frameRain 의 b0 칸을 씀). UploadRainConstants: b8 (비가 있을 때만). RenderRainOcclusionPass:
 	// 그림자 패스 다음에 위에서 내려다본 깊이. DrawRain: 씬 패스의 두 번째 패스 (깊이 읽기 전용) 안에서 빗줄기와 튐.
@@ -1047,7 +1047,7 @@ private:
 	void UpdateRainSet(TextureHandle splashTexture);
 	void DestroyRainResources();
 
-	// ---- 선택 외곽선 (RendererOutline.cpp, docs/plan/rhi-features-plan.html 2단계) ----
+	// ---- 선택 외곽선 (RendererOutline.cpp, docs/features/rhi-features/rhi-features-plan.html 2단계) ----
 	// 톤 패스 뒤 출력(output)에 스텐실 두 번 그리기: 찍기(스텐실 = 1) → 부풀린 외곽선(스텐실 ≠ 1 인 곳만). 깊이는 메인 뷰의 D24S8
 	// (스텐실을 쓰므로 쓰기 가능한 DSV). 대상이 없으면 아무것도 안 함.
 	void RenderOutlinePass(RHI::CommandList& cmd, TextureHandle output, uint32_t width, uint32_t height);
@@ -1118,10 +1118,10 @@ private:
 		TextureHandle ssaoBlur;
 		ResourceSetHandle ssaoSet;
 		ResourceSetHandle ssaoBlurSet;
-		// 피부 SSS (docs/plan/character-materials-plan.html 4.7): 라이팅의 피부 확산 조도 (sssDiffuse) 와 가로 블러 결과 (sssTemp).
+		// 피부 SSS (docs/features/character-materials/character-materials-plan.html 4.7): 라이팅의 피부 확산 조도 (sssDiffuse) 와 가로 블러 결과 (sssTemp).
 		// R16G16B16A16_FLOAT (R11G11B10 은 피부에서 4 LSB 차이), 뷰 크기. sssSetH = Layout_Sss { b0, b4, t13 sssDiffuse, t23 깊이, t25 GB0, t32 GB4 }, sssSetV = t13 sssTemp.
 		// 못 만들면 이 뷰는 SSS 없이 그림 (HasSss false).
-		// 지연 생성 (docs/plan/character-materials-stage5-plan.html 3.1): G-buffer 와 같이 만들지 않고 이 뷰가 SSS 를 처음 돌릴 때 만듦
+		// 지연 생성 (docs/features/character-materials/character-materials-stage5-plan.html 3.1): G-buffer 와 같이 만들지 않고 이 뷰가 SSS 를 처음 돌릴 때 만듦
 		// (EnsureSssTargets). 한 번 만들면 피부가 사라져도 남김. sssName = 디버그 이름 앞머리, sssFailed = 만들기 실패 (G-buffer 를
 		// 다시 만들 때까지 다시 시도하지 않음).
 		std::string sssName;
@@ -1142,7 +1142,7 @@ private:
 		ResourceSetHandle taaSet[2];
 		ResourceSetHandle historyPostSet[2];
 		TemporalState temporal;
-		// 피사계 심도 (docs/plan/dof-plan.html, RendererDof.cpp). DOF 가 처음 켜질 때 만듦 (EnsureDofTargets, 1080p 약 12 MB).
+		// 피사계 심도 (docs/features/dof/dof-plan.html, RendererDof.cpp). DOF 가 처음 켜질 때 만듦 (EnsureDofTargets, 1080p 약 12 MB).
 		//   dofHalf         반해상도 RGBA16F: rgb = 4 픽셀 평균 (밝기 역가중), a = 부호 있는 CoC 반경 (전체 해상도 픽셀, 앞 음수)
 		//   dofTile[0·1]    (w/16)×(h/16) RG16F: x = 앞 최대 반경, y = 뒤 최대 반경. [0] 줄인 것, [1] 이웃까지 넓힌 것
 		//   dofNear·dofFar  반해상도 RGBA16F: 앞 필드 rgb + 덮임 알파, 뒤 필드 rgb + 가중치 합
@@ -1741,7 +1741,7 @@ private:
 	};
 	std::vector<HierarchyFrame> m_hierarchyStack;
 
-	// ---- 그리기 목록 캐시 (docs/plan/draw-list-cache-plan.html, RendererDrawListCache.cpp) ----
+	// ---- 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html, RendererDrawListCache.cpp) ----
 	// 칸 하나 = RebuildDrawList 가 방문한 오브젝트 하나 (메시가 없는 것도 — 자식에게 월드 행렬을 넘기고 이미터일 수 있음). 순서는 방문 순서
 	// (부모 → 자식)라 앞에서부터 돌면 부모가 항상 먼저 처리됨.
 	struct DrawCacheNode
