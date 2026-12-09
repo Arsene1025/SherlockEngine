@@ -33,7 +33,7 @@
 static const float EPSILON = 0.0001f;
 static const float PI = 3.14159265f;
 
-// b0: 프레임에 한 번 (뷰마다 — 미리보기 패스가 다른 카메라로 다시 올림). VS와 PS 모두 읽음. (656바이트)
+// b0: 프레임에 한 번 (뷰마다 — 미리보기 패스가 다른 카메라로 다시 올림). VS와 PS 모두 읽음. (672바이트)
 cbuffer PerFrame : register(b0)
 {
     matrix view;
@@ -62,6 +62,7 @@ cbuffer PerFrame : register(b0)
     float4 rainMapY;      // x = 맵 윗면 y, y = 깊이 범위 (m), z = 높이 비교 여유 (m), w = 해상도
     float4 rainSurface;   // x = 물결 켬, y = 웅덩이 양, z = 물결 칸 비율 (빗방울 비율 × 세기), w = 물결이 이웃 칸 2×2 까지 봄
     float4 rainRipple;    // x = 링 단면 배율 π / 반폭 (1/칸), y = 최대 반지름 (칸), z = 주기 / 다 퍼지는 시간, w = 노멀 기울기 배율 (0.35 × rippleStrength)
+    float4 rainWave;      // 웅덩이 파동: xy = 파동 격자 최소 모서리 월드 xz, z = 1 / 한 변, w = 기울기 배율 (0 = 파동 없음, t43 을 읽지 않음)
 }
 
 // 깊이 버퍼 값(0..1) → 뷰 공간 z (카메라 앞쪽 거리). LH 투영: 원근 d = (P22 · z + P32) / z, 직교 d = P22 · z + P32.

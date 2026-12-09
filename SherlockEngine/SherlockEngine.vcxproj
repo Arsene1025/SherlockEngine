@@ -263,6 +263,7 @@
     <ClInclude Include="Scene\Rigidbody.h" />
     <ClInclude Include="Scene\SceneSerializer.h" />
     <ClInclude Include="Scene\Transform.h" />
+    <ClInclude Include="Scene\WaterInteractor.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -359,6 +360,9 @@
     <ClCompile Include="Scene\Animator.cpp" />
     <ClCompile Include="Scene\SceneSerializer.cpp" />
     <ClCompile Include="Scene\Transform.cpp" />
+    <ClCompile Include="Graphics\RendererSsr.cpp" />
+    <ClCompile Include="Graphics\RendererRainWaves.cpp" />
+    <ClCompile Include="Scene\WaterInteractor.cpp" />
   </ItemGroup>
   <ItemGroup>
     <!-- 빌드가 fxc로 .cso를 만들어 exe 옆 Shaders\ 에 둔다. 런타임은 .cso를 우선 로드하고,
@@ -966,6 +970,40 @@
     <None Include="Assets\Textures\uv_checker.png" />
     <None Include="Assets\Textures\bumps_normal.png" />
     <None Include="Assets\Config\engine.ini" />
+    <FxCompile Include="Shaders\SsrTraceComputeShader.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>CS_SsrTrace</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
+    <FxCompile Include="Shaders\SsrCompositePixelShader.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>PS_SsrComposite</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
+    <None Include="Shaders\Ssr.hlsli" />
+    <FxCompile Include="Shaders\RainWaveSimComputeShader.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>CS_RainWaveSim</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
+    <FxCompile Include="Shaders\RainWaveSlopeComputeShader.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>CS_RainWaveSlope</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
+    <None Include="Shaders\RainWave.hlsli" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <!-- fxc는 출력 폴더를 만들어 주지 않는다. -->

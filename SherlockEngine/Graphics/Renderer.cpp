@@ -129,6 +129,11 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	{ L"DofTileComputeShader.hlsl", "CS_DofTile", ShaderStage::Compute, "DofTileCS" },                  // 16 px 타일 최대 CoC (줄이기·넓히기)
 	{ L"DofGatherComputeShader.hlsl", "CS_DofGather", ShaderStage::Compute, "DofGatherCS" },            // 앞·뒤 필드 모으기
 	{ L"DofCompositeComputeShader.hlsl", "CS_DofComposite", ShaderStage::Compute, "DofCompositeCS" },   // 합성 → post.temp
+	// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, Shaders/Ssr.hlsli): 디퍼드 라이팅·SSS 뒤, 포워드 앞
+	{ L"SsrTraceComputeShader.hlsl", "CS_SsrTrace", ShaderStage::Compute, "SsrTraceCS" },               // 반사 광선 → ssrColor (u0)
+	{ L"SsrCompositePixelShader.hlsl", "PS_SsrComposite", ShaderStage::Pixel, "SsrCompositePS" },       // 큐브맵 반사 → SSR 색 (hdr 가산)
+	{ L"RainWaveSimComputeShader.hlsl", "CS_RainWaveSim", ShaderStage::Compute, "RainWaveSimCS" },       // 웅덩이 파동 한 걸음
+	{ L"RainWaveSlopeComputeShader.hlsl", "CS_RainWaveSlope", ShaderStage::Compute, "RainWaveSlopeCS" }, // 웅덩이 파동 기울기 → t43
 };
 
 struct Renderer::PassInfo
@@ -190,6 +195,8 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
 	// 머리카락 디퍼드: 원래 라이팅 두 변형과 같은 셋
 	{ "DeferredLightHair", Shader_ScreenVS, Shader_DeferredLightHairPS, { Layout_Frame, Layout_GBuffer }, 2 },
 	{ "DeferredLightSssHair", Shader_ScreenVS, Shader_DeferredLightSssHairPS, { Layout_Frame, Layout_GBuffer }, 2 },
+	// 화면 공간 반사 합성: 디퍼드 라이팅의 두 셋 (IBL·G-buffer) + SSR 셋 (b4, t44)
+	{ "SsrComposite", Shader_ScreenVS, Shader_SsrCompositePS, { Layout_Frame, Layout_GBuffer, Layout_SsrComposite }, 3 },
 };
 
 struct Renderer::ComputePassInfo
@@ -221,6 +228,9 @@ const Renderer::ComputePassInfo Renderer::kComputePasses[Renderer::ComputePass_C
 	{ "DofTile", Shader_DofTileCS, { Layout_DofTile }, 1 },      // 줄이기·넓히기가 같은 레이아웃 (셋 둘)
 	{ "DofGather", Shader_DofGatherCS, { Layout_DofGather }, 1 },
 	{ "DofComposite", Shader_DofCompositeCS, { Layout_DofComposite }, 1 },
+	{ "SsrTrace", Shader_SsrTraceCS, { Layout_SsrTrace }, 1 },   // 화면 공간 반사 추적
+	{ "RainWaveSim", Shader_RainWaveSimCS, { Layout_RainWaveSim }, 1 },       // 웅덩이 파동 (RendererRainWaves.cpp)
+	{ "RainWaveSlope", Shader_RainWaveSlopeCS, { Layout_RainWaveSlope }, 1 },
 };
 
 namespace
@@ -272,6 +282,8 @@ namespace
 		{ "Trail", sizeof(TrailConstants) },
 		{ "Lightning", sizeof(LightningConstants) },
 		{ "DofConstants", sizeof(DofConstants) },
+		{ "SsrConstants", sizeof(SsrConstants) },
+		{ "RainWaveConstants", sizeof(RainWaveConstants) },
 	};
 
 	// 레지스터 문자. 텍스처와 구조체 버퍼는 같은 t# 공간을 씀.
@@ -343,6 +355,8 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_ssaoCB = makeCB(sizeof(SsaoConstants), "CB_Ssao");                     // b12 (SSAO 셋)
 	m_sssCB = makeCB(sizeof(SssConstants), "CB_Sss");                        // b4 (피부 SSS 셋, 패스마다)
 	m_dofCB = makeCB(sizeof(DofConstants), "CB_Dof");                        // b4 (피사계 심도 셋, 패스마다)
+	m_ssrCB = makeCB(sizeof(SsrConstants), "CB_Ssr");                        // b4 (SSR 추적·합성 셋, 뷰마다)
+	m_waveCB = makeCB(sizeof(RainWaveConstants), "CB_RainWave");             // b4 (웅덩이 파동 셋, 걸음마다)
 	m_uiCB = makeCB(sizeof(UIConstants), "CB_UI");                           // b4 (게임 UI 셋. 캔버스 행렬, 프레임에 한 번)
 	// 클러스터 (3b): 상자마다 (시작, 개수) 와 조명 번호 목록. 둘 다 프레임 셋(t30, t31)에 꽂히고 뷰마다 다시 올림 (Dynamic).
 	// 번호 목록은 모자라면 EnsureClusterCapacity 가 두 배로 다시 만듦.
@@ -350,7 +364,7 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_clusterIndexCapacity = kInitialClusterLightRefs;
 	m_clusterIndexBuffer = m_device->CreateBuffer(BufferDesc{ .size = m_clusterIndexCapacity * static_cast<uint32_t>(sizeof(uint32_t)), .usage = BufferUsage::Dynamic, .bindFlags = BufferBind_ShaderResource, .stride = sizeof(uint32_t), .debugName = "SB_ClusterLights" });
 	if (!m_perFrameCB.IsValid() || !m_perObjectCB.IsValid() || !m_skinCB.IsValid() || !m_prevSkinCB.IsValid() || !m_oceanCB.IsValid() || !m_debugLineVB.IsValid() || !m_lightCB.IsValid() || !m_lightBuffer.IsValid() || !m_postParamsCB.IsValid() ||
-		!m_shadowPassCB.IsValid() || !m_shadowsCB.IsValid() || !m_blurWeights.IsValid() || !m_ssaoCB.IsValid() || !m_sssCB.IsValid() || !m_dofCB.IsValid() || !m_clusterGridBuffer.IsValid() || !m_clusterIndexBuffer.IsValid() || !m_uiCB.IsValid() || !m_rainCB.IsValid() || !m_outlineCB.IsValid() || !m_instanceBuffer.IsValid() || !m_instanceStream.IsValid())
+		!m_shadowPassCB.IsValid() || !m_shadowsCB.IsValid() || !m_blurWeights.IsValid() || !m_ssaoCB.IsValid() || !m_sssCB.IsValid() || !m_dofCB.IsValid() || !m_ssrCB.IsValid() || !m_waveCB.IsValid() || !m_clusterGridBuffer.IsValid() || !m_clusterIndexBuffer.IsValid() || !m_uiCB.IsValid() || !m_rainCB.IsValid() || !m_outlineCB.IsValid() || !m_instanceBuffer.IsValid() || !m_instanceStream.IsValid())
 	{
 		Log::Error("Renderer::Initialize : 상수버퍼 생성 실패.");
 		return false;
@@ -456,6 +470,8 @@ bool Renderer::CreateLayouts()
 	frameLayout.Add(BindingType::BufferResource, ShaderStageMask_Pixel, kSRVSlotClusterLights);   // t31
 	// 비 차폐 맵 t24 (docs/features/rain/rain-plan.html). 빗줄기 VS 가 빗방울을, 재질 PS 가 젖음을 판정하므로 VS·PS. 비가 없으면 흰 텍스처.
 	frameLayout.Add(BindingType::ShaderResource, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kSRVSlotRainOcclusion);
+	// 웅덩이 파동 기울기·높이 t43 (docs/features/puddle-water/puddle-water-plan.html 4.4). 재질 PS 의 ApplyWetNormal·디버그 뷰 25. 파동이 없으면 흰 텍스처 (rainWave.w = 0 이라 읽지 않음).
+	frameLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotRainWave);
 
 	BindingLayoutDesc& objectLayout = m_layoutDescs[Layout_Object];
 	objectLayout = BindingLayoutDesc{};
@@ -731,6 +747,34 @@ bool Renderer::CreateLayouts()
 	dofCompositeLayout.Add(BindingType::BufferResource, ShaderStageMask_Compute, kSRVSlotDofFocus);
 	dofCompositeLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotDofOutput);
 
+	// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, RendererSsr.cpp). 추적은 컴퓨트 셋 하나 — 컴퓨트 레이아웃은 컴퓨트 전용 슬롯만
+	// 받아서 (CreateComputePipeline) 프레임·G-buffer 셋을 그대로 쓰지 못하고 필요한 칸만 다시 선언함. 전부 Load 로 읽어 샘플러가 없음.
+	// 합성은 디퍼드 라이팅의 프레임·G-buffer 셋을 그대로 꽂는 PS 라 SSR 셋에는 b4 와 ssrColor 만. 순서 = RendererSsr.cpp 의 bindings 순서.
+	BindingLayoutDesc& ssrTraceLayout = dofLayout(Layout_SsrTrace, "Layout_SsrTrace");   // 추적: b0, b4, t23 깊이, t26 GB1, t27 GB2, t28 GB3, t32 GB4, t13 hdr, u0 ssrColor
+	ssrTraceLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotPerFrame);
+	ssrTraceLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotSsr);
+	ssrTraceLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneDepth);
+	ssrTraceLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotGBuffer1);
+	ssrTraceLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotGBuffer2);
+	ssrTraceLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotGBuffer3);
+	ssrTraceLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotGBuffer4);
+	ssrTraceLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneHdr);
+	ssrTraceLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotSsrColor);
+	BindingLayoutDesc& ssrCompositeLayout = dofLayout(Layout_SsrComposite, "Layout_SsrComposite");   // 합성 셋 2: b4, t44 ssrColor
+	ssrCompositeLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Pixel, kCBSlotSsr);
+	ssrCompositeLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotSsrColor);
+	// 웅덩이 파동 (같은 계획 4.4, RendererRainWaves.cpp). 순서 = RendererRainWaves.cpp 의 bindings 순서.
+	BindingLayoutDesc& waveSimLayout = dofLayout(Layout_RainWaveSim, "Layout_RainWaveSim");   // b0 (웅덩이 양), b4, t45 h[n], t46 h[n−1], u0 h[n+1]
+	waveSimLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotPerFrame);
+	waveSimLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotRainWave);
+	waveSimLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotRainWaveCurrent);
+	waveSimLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotRainWavePrevious);
+	waveSimLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotRainWave);
+	BindingLayoutDesc& waveSlopeLayout = dofLayout(Layout_RainWaveSlope, "Layout_RainWaveSlope");   // b4, t45 최신 높이, u0 기울기·높이
+	waveSlopeLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotRainWave);
+	waveSlopeLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotRainWaveCurrent);
+	waveSlopeLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotRainWave);
+
 	for (uint32_t i = 0; i < Layout_Count; ++i)
 	{
 		m_layouts[i] = m_device->CreateBindingLayout(m_layoutDescs[i]);
@@ -866,7 +910,7 @@ void Renderer::BuildPassDescs()
 	// SSAO 는 R8 타깃에 덮어씀. 타깃 포맷은 Get*Pipeline 이 채움. 라이팅의 SSS·머리카락 변형과 SSS 블러도 깊이 없이 그림 —
 	// 빠뜨리면 D3D12 가 깊이 형식 (D24) 과 비어 있는 DSV 가 다르다고 그릴 때마다 오류를 냄 (D3D11 은 조용히 깊이 검사를 건너뜀).
 	for (PassId id : { Pass_DeferredLight, Pass_Ssao, Pass_SsaoBlur, Pass_DeferredLightSss, Pass_SssBlurH, Pass_SssBlurV,
-					   Pass_DeferredLightHair, Pass_DeferredLightSssHair })
+					   Pass_DeferredLightHair, Pass_DeferredLightSssHair, Pass_SsrComposite })
 	{
 		PipelineStateDesc& desc = m_passDesc[id];
 		desc.rasterizer.cull = CullMode::None;
@@ -893,6 +937,8 @@ void Renderer::BuildPassDescs()
 	// 머리카락 변형: 블렌드·래스터 상태는 원래 변형 그대로 (셰이더만 다름)
 	m_passDesc[Pass_DeferredLightHair].blend = m_passDesc[Pass_DeferredLight].blend;
 	m_passDesc[Pass_DeferredLightSssHair].blend = m_passDesc[Pass_DeferredLightSss].blend;
+	// SSR 합성: 라이팅과 같은 가산 (더하는 값이 음수일 수 있음 — 큐브맵 반사를 빼고 SSR 색을 더함). 디버그 뷰 24 변형은 GetSsrCompositePipeline 이 블렌드를 끔.
+	m_passDesc[Pass_SsrComposite].blend = m_passDesc[Pass_DeferredLight].blend;
 
 	// 가산 버전은 블룸 합성용: 출력 = 셰이더 출력 + 기존 값 (알파는 기존 값 유지).
 	m_postAddDesc = m_passDesc[Pass_Post];
@@ -951,6 +997,8 @@ void Renderer::BuildPassDescs()
 	InvalidateDrawListCache();   // 캐시의 DrawItem 이 옛 PSO 핸들을 들고 있음
 	m_deferredLightPipeline = PipelineHandle{};
 	m_deferredLightHairPipeline = PipelineHandle{};
+	m_ssrCompositePipelines[0] = PipelineHandle{};
+	m_ssrCompositePipelines[1] = PipelineHandle{};
 	for (PipelineHandle& handle : m_ssaoPipelines)
 	{
 		handle = PipelineHandle{};
@@ -1122,20 +1170,28 @@ void Renderer::ResolveEnvironment(const SceneEnvironment& environment)
 	if (m_settings.dofFitOverride >= 0) m_postSettings.dofFitObject = m_settings.dofFitOverride != 0;
 	if (m_settings.dofRingsOverride >= 0) m_postSettings.dofRings = m_settings.dofRingsOverride;
 	if (m_settings.dofSpeedOverride >= 0.0f) m_postSettings.dofFocusSpeed = m_settings.dofSpeedOverride;
+	// 화면 공간 반사 (--ssr*= 실행 인자)
+	if (m_settings.ssrOverride >= 0) m_postSettings.ssrEnabled = m_settings.ssrOverride != 0;
+	if (m_settings.ssrStepsOverride > 0) m_postSettings.ssrSteps = m_settings.ssrStepsOverride;
+	if (m_settings.ssrRoughnessOverride > 0.0f) m_postSettings.ssrMaxRoughness = m_settings.ssrRoughnessOverride;
+	if (m_settings.ssrThicknessOverride > 0.0f) m_postSettings.ssrThickness = m_settings.ssrThicknessOverride;
 }
 
 bool Renderer::UpdateFrameSet()
 {
 	// t24 비 차폐 맵: 비가 있으면 맵, 없으면 흰 텍스처 (D3D12 테이블에는 유효한 뷰가 있어야 함. 셰이더는 rainParams.z 로 쓸지 정함).
 	const TextureHandle rainMap = (m_frameRain.active && m_rainMap.IsValid()) ? m_rainMap : m_textures.GetWhite();
-	if (m_frameSet.IsValid() && m_environment.SameTextures(m_boundEnvironment) && m_frameSetClusterGpu == m_clusterGpuThisFrame && m_frameSetRainMap == rainMap) return true;
+	// t43 웅덩이 파동: 기울기 텍스처에 한 번이라도 썼으면 그 텍스처 (핸들은 해상도가 바뀔 때만 바뀜), 아니면 흰 텍스처 (rainWave.w = 0 이라 읽지 않음)
+	const TextureHandle rainWave = (m_waveTexturesReady && m_waveSlope.IsValid()) ? m_waveSlope : m_textures.GetWhite();
+	if (m_frameSet.IsValid() && m_environment.SameTextures(m_boundEnvironment) && m_frameSetClusterGpu == m_clusterGpuThisFrame && m_frameSetRainMap == rainMap
+		&& m_frameSetRainWave == rainWave) return true;
 
 	// ResourceSet 은 값 객체라 슬롯 하나만 바꾸는 기능이 없음 — 재질 셋과 같이 통째로 다시 만듦 (D3D12
 	// 디스크립터 테이블도 다시 씀). 이전 셋은 D3D12 에서 지연 해제되므로, 이미 기록된 드로우가 그 테이블을
 	// 읽어도 안전함.
 	m_device->DestroyResourceSet(m_frameSet);
 	// bindings[i] 는 CreateLayouts 의 frameLayout.Add(...) i 번째 슬롯과 짝임: b0, b2, t8, s4, t9, s5, t10, t11,
-	// t12, b5, b6, t14, t15, t30, t31, t24. 환경 샘플러는 재질 프리셋의 LinearClamp 를 함께 씀 (큐브 샘플은 면 경계를 하드웨어가
+	// t12, b5, b6, t14, t15, t30, t31, t24, t43. 환경 샘플러는 재질 프리셋의 LinearClamp 를 함께 씀 (큐브 샘플은 면 경계를 하드웨어가
 	// 이어 주고, LUT 는 가장자리에서 반복되면 안 됨).
 	const ResourceSetDesc frameSet{
 		.layout = m_layouts[Layout_Frame],
@@ -1157,6 +1213,7 @@ bool Renderer::UpdateFrameSet()
 			{ .buffer = m_clusterGpuThisFrame ? m_clusterGridGpu : m_clusterGridBuffer },
 			{ .buffer = m_clusterGpuThisFrame ? m_clusterIndexGpu : m_clusterIndexBuffer },
 			{ .texture = rainMap },   // t24 비 차폐 맵
+			{ .texture = rainWave },  // t43 웅덩이 파동 기울기·높이
 		},
 		.debugName = "Set_Frame",
 	};
@@ -1164,6 +1221,7 @@ bool Renderer::UpdateFrameSet()
 	m_boundEnvironment = m_environment;
 	m_frameSetClusterGpu = m_clusterGpuThisFrame;
 	m_frameSetRainMap = rainMap;
+	m_frameSetRainWave = rainWave;
 	if (!m_frameSet.IsValid())
 	{
 		Log::Error("Renderer : 프레임 ResourceSet 생성 실패.");
@@ -1519,6 +1577,7 @@ void Renderer::Shutdown()
 	DestroyTrails();   // 궤적 버퍼·셋 (RendererTrails.cpp)
 	DestroyLightning();   // 낙뢰 버퍼·셋 (RendererLightning.cpp)
 	DestroyGpuClusterResources();
+	DestroyRainWaveTargets();
 	m_device->DestroyResourceSet(m_blurWeightsSet);
 	m_device->DestroyResourceSet(m_outlineSet);
 	m_frameSet = m_objectSet = m_blurWeightsSet = m_outlineSet = ResourceSetHandle{};
@@ -1528,7 +1587,7 @@ void Renderer::Shutdown()
 		layout = BindingLayoutHandle{};
 	}
 	for (BufferHandle* buffer : { &m_perFrameCB, &m_perObjectCB, &m_skinCB, &m_prevSkinCB, &m_oceanCB, &m_rainCB, &m_outlineCB, &m_instanceBuffer, &m_instanceStream, &m_debugLineVB, &m_lightCB, &m_lightBuffer, &m_postParamsCB, &m_shadowPassCB, &m_shadowsCB, &m_blurWeights,
-								  &m_ssaoCB, &m_sssCB, &m_dofCB, &m_clusterGridBuffer, &m_clusterIndexBuffer, &m_dofReadback[0], &m_dofReadback[1], &m_dofReadback[2], &m_dofReadback[3] })
+								  &m_ssaoCB, &m_sssCB, &m_dofCB, &m_ssrCB, &m_waveCB, &m_clusterGridBuffer, &m_clusterIndexBuffer, &m_dofReadback[0], &m_dofReadback[1], &m_dofReadback[2], &m_dofReadback[3] })
 	{
 		m_device->DestroyBuffer(*buffer);
 		*buffer = BufferHandle{};
@@ -1595,6 +1654,7 @@ void Renderer::ResetTemporalHistory()
 	m_rainSnapWetness = true; // 비: 씬 불러오기·재생 시작/정지 직후는 젖음을 바로 목표값으로 (천천히 젖어 가는 연출은 같은 씬 안에서만)
 	ClearTrailHistory();      // 검 궤적: 정지 자리와 재생 자리 (또는 다른 씬) 사이에 띠가 그어지지 않게 기록을 비움
 	ClearLightningHistory();  // 낙뢰: 진행 중 낙뢰를 끊고 첫 낙뢰 대기(firstDelay)부터 다시 — 재생할 때마다 같은 시각에 침
+	ClearRainWaveHeights();   // 웅덩이 파동: 다음 걸음은 높이 0 에서 (씬 불러오기·재생 시작/정지)
 }
 
 void Renderer::InvalidateScene(const Scene& scene, bool releaseTextures)
@@ -1705,6 +1765,8 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	const bool mainSsao = UseDeferred(m_mainView) && m_ssaoSettings.enabled && m_mainView.HasSsao();
 	// 비: 첫 번째 Rain → 차폐 맵 위치·젖음 보간·빗방울 수 (b0 의 rain* 칸이 이 값을 씀). 차폐 맵 텍스처도 여기서 맞춤 (업로드 구간 안)
 	PrepareRain(scene, camera, totalTime);
+	// 웅덩이 파동: 격자 중심·걸음 수·발 → b0 rainWave 와 걸음마다의 b4 (디스패치는 아래 DispatchRainWaves). 텍스처도 여기서 맞춤
+	PrepareRainWaves(scene, camera);
 	UploadPerFrameConstants(camera, m_mainView, totalTime, mainSsao);
 
 	// ---- b2 Lights + t15 조명 배열 ----
@@ -1800,6 +1862,13 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	{
 		GpuProfileScope gpuScope(cmd, "ClusterBin");
 		DispatchClusterBinning(cmd, 0);
+	}
+	// 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 4.3): 렌더 패스 밖, 프레임 셋을 꽂기 전 (D3D11 은 UAV 로 바꿀 때 SRV 바인딩을 풂).
+	// 걸음이 없는 프레임은 기울기 텍스처를 ShaderResource 로만 맞춤. 시뮬레이션은 노이즈 마스크만 보므로 차폐 맵 패스를 기다리지 않음.
+	if (m_waveSlope.IsValid())
+	{
+		GpuProfileScope gpuScope(cmd, "RainWaves");
+		DispatchRainWaves(cmd);
 	}
 	if (m_frameRain.active && m_rainMap.IsValid())
 	{
@@ -3197,6 +3266,10 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	perFrame.rainMapY = m_frameRain.rainMapY;
 	perFrame.rainSurface = m_frameRain.rainSurface;
 	perFrame.rainRipple = m_frameRain.rainRipple;
+	// 웅덩이 파동: 지금 기울기 텍스처의 격자 (걸음이 없는 프레임도 마지막으로 쓴 텍스처의 위치). 파동이 없으면 0
+	perFrame.rainWave = m_frameWave.active && m_waveGridSize > 0.0f
+		? DirectX::XMFLOAT4(m_waveGridMinX, m_waveGridMinZ, 1.0f / m_waveGridSize, m_frameWave.strength)
+		: DirectX::XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
 
 	// ---- 속도 버퍼·TAA: 지터 없는 이번·지난 viewProj. 이 뷰를 그린 카메라가 바뀌었으면 (미리보기 대상 변경·재생 전환)
 	// 지난 프레임이 없는 것으로 봄 → 이전 = 이번 (속도 0) ----

@@ -493,6 +493,14 @@ bool SurfaceDebugColor(int debugView, SurfaceData s, float3 worldPosition, out f
         const float wet = RainWetAmount(worldPosition, s.geometricNormal);
         color = float3(RainExposure(worldPosition, s.geometricNormal), wet, RainPuddle(worldPosition, s.geometricNormal.y, wet));
     }
+    // 25: 웅덩이 파동 (RendererRainWaves.cpp). R = 높이 (+) × 100, B = 높이 (−) × 100 (1 cm = 1), G = 웅덩이 노이즈 마스크의 시뮬레이션 벽
+    // (0.5 이상 = 물, 미만 = 벽 → 0). 파동이 없으면 R = B = 0.
+    else if (debugView == 25)
+    {
+        const float h = RainWaveSample(worldPosition.xz).z;
+        const float water = (rainSurface.y > 0.0f && RainPuddleNoise(worldPosition.xz, rainSurface.y) >= 0.5f) ? 0.5f : 0.0f;
+        color = float3(saturate(h * 100.0f), water, saturate(-h * 100.0f));
+    }
     else handled = false;
     return handled;
 }

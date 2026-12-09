@@ -108,6 +108,10 @@ li span{display:block;color:var(--ink-2);font-size:14px}
     <a href="features/rain/rain-plan.html">계획 · 비 구현 계획</a><span>위에서 내려다본 차폐 맵 하나를 같이 쓰는 빗줄기(정점 셰이더가 위치를 계산하는 절차적 파티클)와 젖은 표면 — 차폐 맵·빗줄기, 젖음, 튐·물결(선택) 3단계와 부하 예상.</span>
     <a href="features/rain/rain-record.html">기록 · 비 구현 기록</a><span>차폐 맵(위에서 내려다본 직교 깊이, t24) 카메라·패스·읽기, 상태 없는 빗줄기, 젖음·웅덩이·물결·튐, b0 656 B·b8, 네 조합·회귀·GPU 시간 검증, 막힌 것.</span>
   </li>
+  <li><div class="feat">웅덩이 물<small>puddle-water/</small></div>
+    <a href="features/puddle-water/puddle-water-plan.html">계획 · 웅덩이 물 (SSR + 높이장 파동)</a><span>웅덩이에 하늘 큐브맵만 비치던 것을 화면 공간 반사(디퍼드 라이팅 뒤 컴퓨트 추적, 큐브 반사를 빼고 SSR 색을 더하는 가산 합성, 프레넬은 기존 BRDF 항)로 바꾸고, 카메라 중심 16 m·512² 높이장에서 파동 방정식(고정 1/60 초, CFL 손 계산)을 풀어 WaterInteractor 를 단 캐릭터의 발이 웅덩이를 밟으면 항적·반사파가 생기게 하는 계획. 1~2단계 SSR, 3~4단계 파동, 5단계 선택.</span>
+    <a href="features/puddle-water/puddle-water-record.html">기록 · 웅덩이 물 (SSR + 높이장 파동) 구현 기록</a><span>계획 1~4단계 구현과 검증·측정: SSR 반사 위치는 손 계산과 ±2 px 안(기둥 4개), 반사 세기는 Schlick 프레넬과의 비 0.99~1.00, 대상 밖 픽셀·포워드 차이 0. 파동 속력 0.501 m/s(설정 0.5)·감쇠 비 0.58(예상 0.574), 36000 걸음 안정, 캐릭터 발(ToeBase) 접촉·디딤 물결. 계획과 달라진 점(맞음 판정, DoG 발, 격자 이동 시 h[n−1] 밀기, 발 기본값), D3D11·D3D12 몇 픽셀 차이. Release 1922×1085 SSR 약 0.8 ms·파동 1 걸음 0.025 ms. 셰이더 75·컴퓨트 패스 23·레이아웃 33·b0 672 B. 테스트 맵 PuddleWater.json, 원자료 report/data/2026-12-09-puddle-water (2026-12-09)</span>
+  </li>
   <li><div class="feat">RHI 기능 추가<small>rhi-features/</small></div>
     <a href="features/rhi-features/rhi-features-plan.html">계획 · RHI 기능 추가 계획</a><span>쓰는 곳과 짝지은 RHI 호출 넷 — 디버그 마커(캡처 이벤트 트리), 스텐실 연산·참조값(선택 외곽선), 인스턴싱(인스턴스 단위 정점 스트림), 인덱스 간접 드로우(GPU 절두체 컬링).</span>
   </li>

@@ -558,6 +558,21 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene, const Renderer& renderer, int s
 				ImGui::TextDisabled("not running (orthographic camera or debug view other than 0/23)");
 			}
 		}
+		// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html). 디퍼드 경로만 — 씬 패스 안 (디퍼드 라이팅 뒤) 에서 돎
+		ImGui::Checkbox("Screen space reflections", &post.ssrEnabled);
+		if (post.ssrEnabled)
+		{
+			SliderFloatR("SSR intensity", &post.ssrIntensity, kEnvironmentDefaults.post.ssrIntensity, 0.0f, 1.0f, "%.2f");
+			SliderFloatR("SSR max roughness", &post.ssrMaxRoughness, kEnvironmentDefaults.post.ssrMaxRoughness, 0.05f, 0.6f, "%.2f");
+			SliderFloatR("SSR max distance (m)", &post.ssrMaxDistance, kEnvironmentDefaults.post.ssrMaxDistance, 1.0f, 100.0f, "%.1f");
+			ImGui::SliderInt("SSR steps", &post.ssrSteps, 8, 128);
+			SliderFloatR("SSR thickness (m)", &post.ssrThickness, kEnvironmentDefaults.post.ssrThickness, 0.02f, 2.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
+			SliderFloatR("SSR edge fade", &post.ssrEdgeFade, kEnvironmentDefaults.post.ssrEdgeFade, 0.0f, 0.5f, "%.2f");
+			if (!renderer.GetStats().ssr)
+			{
+				ImGui::TextDisabled("not running (forward path or debug view other than 0/24)");
+			}
+		}
 		ImGui::Checkbox("Motion blur", &post.motionBlurEnabled);
 		if (post.motionBlurEnabled)
 		{

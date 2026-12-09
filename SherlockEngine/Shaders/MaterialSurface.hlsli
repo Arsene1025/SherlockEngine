@@ -155,6 +155,12 @@ float3 ApplyWetNormal(float3 normal, float3 geometricNormal, float3 worldPositio
             const float2 slope = RainRipple(worldPosition) * weight;
             n = SafeNormalize(n + float3(slope.x, 0.0f, slope.y), geometricNormal);
         }
+        // 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 4.4): 웅덩이에만 (젖은 면은 더하지 않음)
+        if (puddle > 0.0f && rainWave.w > 0.0f)
+        {
+            const float2 slope = RainWaveSlope(worldPosition.xz) * puddle;
+            n = SafeNormalize(n + float3(slope.x, 0.0f, slope.y), geometricNormal);
+        }
     }
     return n;
 }

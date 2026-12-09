@@ -59,4 +59,13 @@ public:
 	float rippleRadius = 0.0875f;   // 링이 퍼지는 최대 반지름 (m). [0.01, 0.26 − rippleWidth / 2]
 	float rippleSpeed = 0.11375f;   // 링이 퍼지는 속력 (m/s). 다 퍼지는 시간 = rippleRadius / rippleSpeed 를 [0.05, 0.77] 초로 자름 (0.77 초 = 빗방울 주기)
 	float rippleStrength = 1.0f;    // 링이 노멀을 기울이는 세기 배율. [0, 4]
+	// ---- 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 3.4·3.5) ----
+	// 카메라 xz 중심 waveSize 사각형을 waveResolution² 칸 높이장으로 덮고 1/60 초 걸음으로 파동 방정식을 풂. WaterInteractor (또는 시험용 발
+	// --rain-wave-test) 가 웅덩이를 밟아 파동을 만들고, 웅덩이가 아닌 칸은 벽이라 파동이 튕김. 흔드는 것이 없으면 돌지 않음.
+	bool waves = true;
+	float waveSize = 16.0f;         // 격자 한 변 (m). [8, 48]
+	int waveResolution = 512;       // 격자 칸 수 (한 변). 256·512·1024 중 가까운 것
+	float waveSpeed = 0.5f;         // 파동 속력 (m/s). [0.1, 상한] — 상한 = 0.9 × 0.707 × 칸 크기 × 60 (512 칸·16 m 면 1.19 m/s)
+	float waveHalfLife = 1.0f;      // 진폭이 절반이 되는 시간 (초). [0.1, 5]
+	float waveStrength = 1.0f;      // 파동 기울기가 웅덩이 노멀을 기울이는 배율. [0, 4]
 };

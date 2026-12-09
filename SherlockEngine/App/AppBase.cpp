@@ -167,6 +167,19 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	{
 		settings.dofRingsOverride = std::clamp(_wtoi(rings.c_str()), 2, 4);
 	}
+	// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html) — 씬 값 덮어쓰기 (저장하지 않음)
+	const std::wstring ssr = GetCommandLineOption(L"ssr");
+	if (!ssr.empty())
+	{
+		settings.ssrOverride = ssr != L"0" ? 1 : 0;
+	}
+	const std::wstring ssrSteps = GetCommandLineOption(L"ssr-steps");   // 선형 진행 걸음 수 8~128
+	if (!ssrSteps.empty())
+	{
+		settings.ssrStepsOverride = std::clamp(_wtoi(ssrSteps.c_str()), 8, 128);
+	}
+	number(L"ssr-roughness", settings.ssrRoughnessOverride);   // 거칠기 상한
+	number(L"ssr-thickness", settings.ssrThicknessOverride);   // 두께 (m)
 	const std::wstring oceanTime = GetCommandLineOption(L"ocean-time");   // 바다 파도 시간 고정 (검증용, 초)
 	if (!oceanTime.empty())
 	{
@@ -177,6 +190,29 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	{
 		settings.rainTimeOverride = static_cast<float>(_wtof(rainTime.c_str()));
 	}
+	// 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 4.5) — 검증용, 저장하지 않음
+	const std::wstring rainWaves = GetCommandLineOption(L"rain-waves");
+	if (!rainWaves.empty())
+	{
+		settings.rainWavesOverride = rainWaves != L"0" ? 1 : 0;
+	}
+	const std::wstring waveStep = GetCommandLineOption(L"rain-wave-step");   // 1 = 프레임마다 정확히 한 걸음
+	settings.rainWaveFixedStep = !waveStep.empty() && waveStep != L"0";
+	const std::wstring waveTest = GetCommandLineOption(L"rain-wave-test");   // circle | pulse
+	if (waveTest == L"circle") settings.rainWaveTest = 1;
+	else if (waveTest == L"pulse") settings.rainWaveTest = 2;
+	const std::wstring waveAt = GetCommandLineOption(L"rain-wave-test-at");   // x,z (월드 m)
+	if (!waveAt.empty())
+	{
+		float x = 0.0f;
+		float z = 0.0f;
+		if (swscanf_s(waveAt.c_str(), L"%f,%f", &x, &z) == 2)
+		{
+			settings.rainWaveTestX = x;
+			settings.rainWaveTestZ = z;
+		}
+	}
+	number(L"rain-wave-halflife", settings.rainWaveHalfLifeOverride);   // 반감기 (초)
 }
 
 std::wstring AppBase::GetCommandLineOption(const wchar_t* name)

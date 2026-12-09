@@ -70,5 +70,22 @@ struct PostProcessSettings
 	float dofMaxRadius = 16.0f;
 	int dofRings = 3;
 
+	// 화면 공간 반사 (SSR, docs/features/puddle-water/puddle-water-plan.html, Graphics/RendererSsr.cpp). 디퍼드 경로만: 디퍼드 라이팅·SSS 뒤, 포워드 앞에서
+	// 매끈한 G-buffer 픽셀의 반사 광선을 깊이 버퍼 위로 진행시켜 맞은 자리의 hdr 색으로 큐브맵 반사를 바꿔치기함 (프레넬은 큐브맵 반사와 같은 BRDF 항).
+	// HDR 후처리가 아니라 씬 패스 안에서 돎 (AnyHdrEffect 에 넣지 않음).
+	//   intensity     큐브맵 반사를 SSR 로 바꾸는 몫 (0~1)
+	//   maxRoughness  이보다 거친 픽셀은 SSR 을 쓰지 않음. 0.6 × 상한부터 상한까지 신뢰도를 1 → 0 으로 낮춤
+	//   maxDistance   광선의 최대 길이 (월드 m)
+	//   steps         선형 진행 걸음 수 (이진 탐색 5 번은 따로)
+	//   thickness     광선이 표면 뒤로 이만큼 (m) 까지 들어가면 맞은 것으로 봄
+	//   edgeFade      화면 가장자리에서 이 몫 (화면 크기 대비) 만큼 신뢰도를 낮춤
+	bool ssrEnabled = false;
+	float ssrIntensity = 1.0f;
+	float ssrMaxRoughness = 0.3f;
+	float ssrMaxDistance = 30.0f;
+	int ssrSteps = 48;
+	float ssrThickness = 0.3f;
+	float ssrEdgeFade = 0.1f;
+
 	bool AnyHdrEffect() const { return blurEnabled || bloomEnabled || motionBlurEnabled || taaEnabled || dofEnabled; }
 };

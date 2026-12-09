@@ -1,0 +1,8 @@
+frame 600 rc=0 waves=1 waveSteps=1 waveFeet=1 waveStepTotal=599 높이장 생성 (1024², R32F × 3 + RGBA16F)
+frame 6000 rc=0 waves=1 waveSteps=1 waveFeet=1 waveStepTotal=5999 높이장 생성 (1024², R32F × 3 + RGBA16F)
+frame 18000 rc=0 waves=1 waveSteps=1 waveFeet=1 waveStepTotal=17999 높이장 생성 (1024², R32F × 3 + RGBA16F)
+frame 36000 rc=0 waves=1 waveSteps=1 waveFeet=1 waveStepTotal=35999 높이장 생성 (1024², R32F × 3 + RGBA16F)
+frame 600: R 최대 255, B 최대 255, 포화(255) 픽셀 R 12418 B 15709
+frame 6000: R 최대 255, B 최대 255, 포화(255) 픽셀 R 12082 B 16456
+frame 18000: R 최대 255, B 최대 255, 포화(255) 픽셀 R 14020 B 16843
+frame 36000: R 최대 255, B 최대 255, 포화(255) 픽셀 R 14270 B 16672

@@ -115,6 +115,12 @@ constexpr uint32_t kSRVSlotDofFocus = 42;       // t42 초점 버퍼 StructuredB
 constexpr uint32_t kUAVSlotDofOutput = 0;       // u0 그 패스의 출력 텍스처
 constexpr uint32_t kUAVSlotDofOutput2 = 1;      // u1 모으기 패스의 두 번째 출력 (뒤 필드)
 constexpr uint32_t kUAVSlotDofFocus = 2;        // u2 초점 버퍼 (초점 패스만 씀)
+// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, Graphics/RendererSsr.cpp, Shaders/Ssr.hlsli). 추적 컴퓨트 셋 (Layout_SsrTrace:
+// b0, b4, t23 깊이, t26·t27·t28·t32 G-buffer, t13 hdr, u0 ssrColor) 과 합성 PS 의 셋 2 (Layout_SsrComposite: b4, t44 ssrColor).
+// b4 는 프레임·G-buffer 셋에 없어 합성 패스에서 겹치지 않음.
+constexpr uint32_t kCBSlotSsr = 4;              // b4 SsrConstants (뷰마다 한 번)
+constexpr uint32_t kSRVSlotSsrColor = 44;       // t44 ssrColor (rgb = 반사 색, a = 신뢰도)
+constexpr uint32_t kUAVSlotSsrColor = 0;        // u0 추적 출력
 // GPU 클러스터 비닝 (컴퓨트, docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html). 셋 하나 (Layout_ClusterBin, 뷰마다 한 벌).
 constexpr uint32_t kCBSlotClusterBin = 13;          // b13 ClusterBinConstants (뷰마다 Dynamic 한 벌, 프레임에 한 번)
 constexpr uint32_t kSRVSlotLightBounds = 7;         // t7 조명 경계 구 (월드, float4 — t15 와 같은 번호. w ≤ 0 은 방향광·빛 없음). 비닝 셋 전용
@@ -156,6 +162,16 @@ constexpr uint32_t kSRVSlotRainOcclusion = 24;
 constexpr uint32_t kCBSlotRain = 8;
 constexpr uint32_t kSRVSlotRainSplash = 0;
 constexpr uint32_t kSamplerSlotRainSplash = 0;
+// 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html, Graphics/RendererRainWaves.cpp). 높이장 시뮬레이션 컴퓨트 두 패스.
+// t43 (프레임 셋, PS): 기울기·높이 (r·g = 높이 기울기 ∂h/∂x·∂h/∂z, b = 높이 m). 파동이 없으면 흰 텍스처 (내장 2D 에 검은 것이 없음 — b0 rainWave.w = 0 이라 읽지 않음).
+// 시뮬레이션 셋 (Layout_RainWaveSim): b0, b4 RainWaveConstants, t45 지금 높이 h[n], t46 지난 높이 h[n−1], u0 다음 높이 h[n+1].
+// 기울기 셋 (Layout_RainWaveSlope): b4, t45 최신 높이, u0 기울기·높이. b4 는 피사계 심도·SSR 과 같은 번호지만 같은 패스에 묶이지 않음.
+constexpr uint32_t kSRVSlotRainWave = 43;
+constexpr uint32_t kCBSlotRainWave = 4;
+constexpr uint32_t kSRVSlotRainWaveCurrent = 45;
+constexpr uint32_t kSRVSlotRainWavePrevious = 46;
+constexpr uint32_t kUAVSlotRainWave = 0;
+constexpr uint32_t kMaxRainWaveFeet = 32;   // 한 걸음에 올리는 발 수 상한 (넘으면 카메라에 가까운 것부터)
 
 // ---- 검 궤적 (docs/features/sword-trail/sword-trail-plan.html, Shaders/Trail.hlsli) ----
 // b8 (궤적 셋 Layout_Trail, VS·PS): 궤적 하나의 상수. 파티클·비 b8 과 같은 번호지만 같은 패스에 묶이지 않음.
@@ -289,6 +305,9 @@ struct alignas(16) PerFrameConstants
 	// 물결 링 모양 (Rain::ripple*, CPU 가 자르고 칸 단위로 바꿈): x = 링 단면 배율 π / 반폭 (1/칸), y = 최대 반지름 (칸),
 	// z = 주기 / 다 퍼지는 시간 (≥ 1), w = 노멀 기울기 배율 (0.35 × rippleStrength)
 	DirectX::XMFLOAT4 rainRipple;
+	// 웅덩이 파동 (Rain::wave*, RendererRainWaves.cpp): x, y = 파동 격자 최소 모서리의 월드 x, z, z = 1 / 격자 한 변 (1/m),
+	// w = 기울기 배율 (Rain::waveStrength). 파동이 없으면 모두 0 → 재질 PS 가 t43 을 읽지 않음
+	DirectX::XMFLOAT4 rainWave;
 };
 
 // b8 Rain — 빗줄기·튐 (Shaders/Rain.hlsli 의 cbuffer Rain, Layout_Rain). 프레임에 한 번 올림 (비가 있을 때만 — 비 셋은 비 패스만
@@ -504,6 +523,26 @@ struct alignas(16) SsaoConstants
 
 // b4 (피사계 심도 셋 다섯): RendererDof.cpp PrepareDof 가 뷰마다 계산하고 RenderDof 가 패스마다 올림 (mode.w 만 패스마다 다름).
 // 길이는 m, 반경은 전체 해상도 픽셀. CoC 반경 r = 0.5 · A · f · (d − S) / (d · (S − f)) · lens.z (d = 뷰 공간 z, 앞 음수·뒤 양수, ±lens.w 로 자름).
+// b4 (SSR 추적·합성 셋): RendererSsr.cpp RenderSsr 가 뷰마다 한 번 올림. 길이는 월드 m.
+struct alignas(16) SsrConstants
+{
+	DirectX::XMFLOAT4 trace;   // x = 걸음 수, y = 최대 거리, z = 두께, w = 거칠기 상한
+	DirectX::XMFLOAT4 fade;    // x = 세기, y = 가장자리 페이드 (화면 몫), z = 거칠기 페이드 시작 (0.6 × 상한), w = 두께를 키우기 시작하는 뷰 거리 (m, 0 = 키우지 않음)
+	DirectX::XMFLOAT4 jitter;  // x = 지터 씨앗 (프레임 번호, TAA 가 꺼지면 0), y = 지터 켬, z = 디버그 뷰 24, w = 비움
+};
+
+// b4 (파동 시뮬레이션·기울기 셋): RendererRainWaves.cpp DispatchRainWaves 가 걸음마다 올림 (shift 와 발 깊이만 걸음마다 다름).
+// 격자 칸 (i, j) 의 가운데 = (grid.x + (i + 0.5) · grid.z, grid.y + (j + 0.5) · grid.z). 높이 단위는 m.
+struct alignas(16) RainWaveConstants
+{
+	DirectX::XMFLOAT4 grid;    // x, y = 격자 최소 모서리 월드 x, z, z = 칸 크기 Δx (m), w = 해상도 (칸)
+	DirectX::XMFLOAT4 sim;     // x = k = (c·Δt/Δx)², y = d = 0.25^(Δt/반감기), z = 발 개수,
+	                           // w = 방식 (0 보통, 1 = h[n]·h[n−1] 을 0 으로 봄 (초기화 첫 걸음), 2 = 0 만 씀 (초기화 — 다음 걸음의 h[n−1]))
+	int32_t shift[4];          // x, y = h[n] 을 밀어 읽을 칸, z, w = h[n−1] 을 밀어 읽을 칸 (새 칸 i 는 그 텍스처의 칸 i + shift).
+	                           // 격자가 옮겨진 걸음은 h[n] 을, 그다음 걸음은 h[n−1] 을 그 이동만큼 밀어 읽음
+	DirectX::XMFLOAT4 feet[kMaxRainWaveFeet];   // x, y = 발 월드 x, z, z = 가우스 반지름 (m), w = 이번 걸음에 깎는 깊이 (m)
+};
+
 struct alignas(16) DofConstants
 {
 	DirectX::XMFLOAT4 lens;    // x = 조리개 지름 A (m), y = 초점 거리 f (m), z = 화면 높이 / 센서 높이 (픽셀/m), w = 반경 상한 (픽셀)
@@ -691,10 +730,11 @@ static_assert(IsValidConstantBufferSize(sizeof(ShadowConstants)), "ShadowConstan
 static_assert(sizeof(PostParamsConstants) == 80, "PostParamsConstants: 16 * 5");
 
 // lightViewProj 삭제 후: view/proj/viewProj(64*3) + 16 * 6
-static_assert(sizeof(PerFrameConstants) == 656, "PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 5 (비)");
+static_assert(sizeof(PerFrameConstants) == 672, "PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 6 (비·파동)");
 static_assert(offsetof(PerFrameConstants, rainParams) == 576, "PerFrameConstants.rainParams");
 static_assert(offsetof(PerFrameConstants, rainSurface) == 624, "PerFrameConstants.rainSurface");
 static_assert(offsetof(PerFrameConstants, rainRipple) == 640, "PerFrameConstants.rainRipple");
+static_assert(offsetof(PerFrameConstants, rainWave) == 656, "PerFrameConstants.rainWave");
 static_assert(sizeof(RainConstants) == 144, "RainConstants: 16 * 9");
 static_assert(offsetof(RainConstants, splashDropsMin) == 128, "RainConstants.splashDropsMin");
 static_assert(sizeof(OutlineConstants) == 32, "OutlineConstants: 16 * 2");
@@ -718,6 +758,8 @@ static_assert(offsetof(PerFrameConstants, aoParams) == 416, "PerFrameConstants.a
 static_assert(sizeof(SsaoConstants) == 544, "SsaoConstants: 16 * 2 + 16 * 32");
 static_assert(offsetof(SsaoConstants, kernel) == 32, "SsaoConstants.kernel");
 static_assert(sizeof(DofConstants) == 64, "DofConstants: float4 네 칸");
+static_assert(sizeof(SsrConstants) == 48, "SsrConstants: float4 세 칸");
+static_assert(sizeof(RainWaveConstants) == 48 + 16 * kMaxRainWaveFeet, "RainWaveConstants: 머리 48 B + 발 32 × 16 B = 560 B");
 static_assert(sizeof(SssConstants) == 16 * (kMaxSssSamples + 2), "SssConstants: 커널 25 + 파라미터 2");
 static_assert(offsetof(SssConstants, params) == 16 * kMaxSssSamples, "SssConstants.params");
 static_assert(offsetof(PerFrameConstants, cameraPosition) == 192, "PerFrameConstants.cameraPosition");

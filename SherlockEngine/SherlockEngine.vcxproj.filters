@@ -326,6 +326,15 @@
     <ClCompile Include="Scene\Transform.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\RendererSsr.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\RendererRainWaves.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\WaterInteractor.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -623,6 +632,9 @@
     <ClInclude Include="Scene\Transform.h">
       <Filter>Scene</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\WaterInteractor.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Shaders\BasicVertexShader.hlsl">
@@ -838,6 +850,18 @@
     <FxCompile Include="Shaders\GBufferPixelShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Shaders\SsrTraceComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\SsrCompositePixelShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\RainWaveSimComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\RainWaveSlopeComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="Shaders\Velocity.hlsli">
@@ -935,6 +959,12 @@
     </None>
     <None Include="Assets\Config\engine.ini">
       <Filter>Assets\Config</Filter>
+    </None>
+    <None Include="Shaders\Ssr.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\RainWave.hlsli">
+      <Filter>Shaders</Filter>
     </None>
   </ItemGroup>
 </Project>

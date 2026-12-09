@@ -18,6 +18,7 @@
 //   2. (배리어)        G-buffer → ShaderResource, 깊이 → DepthRead (라이팅·SSAO 가 SRV 로 읽음)
 //   3. Ssao           (켜져 있으면) 깊이·노멀 → ssaoRaw → 블러 → ssaoBlur  (RendererSsao.cpp)
 //   4. DeferredLight  풀스크린 삼각형 하나. 픽셀마다 G-buffer → SurfaceData → 포워드와 같은 조명 함수 → view.hdr 에 가산
+//      (피부 SSS 블러, 화면 공간 반사 — 켜져 있으면. RendererSss.cpp, RendererSsr.cpp)
 //   5. Forward        깊이 → DepthWrite. G-buffer 에 못 담는 불투명(unlit·투과·코팅 노멀 맵) → 하늘 → 블렌딩 (먼 것부터)
 // 뒤의 파티클·디버그 선 패스(RenderScenePass)는 포워드 경로와 같은 상태(hdr RenderTarget, depth DepthWrite)에서 이어받음.
 //
@@ -233,6 +234,14 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 	{
 		GpuProfileScope gpuScope(cmd, "Sss");
 		RenderSss(cmd, view, camera, viewIndex == 0);
+	}
+
+	// ---- 4c. 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html): 추적 (컴퓨트) → 합성 (hdr 가산). 포워드 앞이라 포워드 불투명·하늘·
+	// 블렌딩은 비치지 않음 (하늘 자리는 큐브맵 반사 그대로). 깊이는 아직 DepthRead, 나갈 때 hdr 는 RenderTarget.
+	if (UseSsr(view))
+	{
+		GpuProfileScope gpuScope(cmd, "Ssr");
+		RenderSsr(cmd, view, viewIndex == 0);
 	}
 
 	// ---- 5. 포워드: 깊이를 다시 쓰기 상태로 (포워드 불투명이 깊이를 씀). 하늘은 G-buffer 깊이로 가려짐 ----

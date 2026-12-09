@@ -106,14 +106,14 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <li><b>기본값.</b> <code>brightness</code> 0.25 → 1.0, <code>streakLength</code> 0.3 → 0.4 로 바꿨습니다. 0.25 일 때는 4 mm 줄이 1 픽셀로 넓어지면서 어두워지고 IBL 세기 0.5 까지 곱해져 거의 보이지 않았습니다. 3단계 필드 <code>puddles</code>(0.5)를 더했습니다. 함께 더했던 <code>maxSplashes</code>(2000)는 같은 날 튐을 물결 칸에 맞추면서 뺐습니다.</li>
 <li><b>튐은 왕관 대신 물방울 (2026-12-07).</b> 3단계 본문의 "커지며 사라지는 왕관 모양 스프라이트"는 빗방울이 닿은 자리에서 작은 물방울 몇 개가 포물선으로 튀었다가 다시 떨어지는 모양으로 바뀌었습니다. 여전히 상태 없이 VS 가 위치를 계산합니다(GPU 파티클을 쓰지 않음). 물방울 수 기본값은 카메라 5 m 안의 칸이 6 개, 그 밖이 2 개입니다. 물방울 굵기·개수·반경·튀는 속도·밝기는 <code>Rain</code> 컴포넌트 필드로 바꿀 수 있습니다. 자세한 내용은 <a href="rain-record.html#s3-splash">구현 기록 7.2</a>에 있습니다.</li>
 <li><b>튐 방식을 고를 수 있음 (2026-12-07).</b> <code>Rain::splashMode</code> 로 물방울(기본), 플립북, 둘 다 중 하나를 고릅니다. 플립북은 본문의 "왕관 모양 스프라이트"에 가까운 방식으로, 미리 그린 그림을 튐 하나당 세로 빌보드 한 장으로 그립니다. 플립북 아틀라스는 테스트 프로젝트의 <code>RainSplash/RainSplashFlipbook.png</code>(생성기 <code>make_rain_splash_flipbook.py</code>)이고, 못 읽으면 물방울만 그립니다. 튐마다 물방울 수(<code>splashDropsMin</code>)와 방향(<code>splashScatter</code>)을 무작위로 할 수도 있습니다. 기본값이면 화면은 물방울 방식 그대로입니다.</li>
-<li><b>물결 링 모양 (2026-12-09).</b> 링의 굵기(<code>rippleWidth</code>), 최대 반지름(<code>rippleRadius</code>), 퍼지는 속력(<code>rippleSpeed</code>), 세기(<code>rippleStrength</code>)를 <code>Rain</code> 컴포넌트 필드로 바꿀 수 있습니다. 기본값이면 이전 화면과 같습니다. 이 값들은 b0 에 새로 더한 칸 <code>rainRipple</code> 로 올라가므로 b0 는 656 B 가 됐습니다. 범위와 칸 경계 처리는 <a href="rain-record.html#s3-ripple">기록 7.3</a>에 있습니다.</li>
+<li><b>물결 링 모양 (2026-12-09).</b> 링의 굵기(<code>rippleWidth</code>), 최대 반지름(<code>rippleRadius</code>), 퍼지는 속력(<code>rippleSpeed</code>), 세기(<code>rippleStrength</code>)를 <code>Rain</code> 컴포넌트 필드로 바꿀 수 있습니다. 기본값이면 이전 화면과 같습니다. 이 값들은 b0 에 새로 더한 칸 <code>rainRipple</code> 로 올라가므로 b0 는 656 B 가 됐습니다(그 뒤 웅덩이 파동 칸으로 672 B). 범위와 칸 경계 처리는 <a href="rain-record.html#s3-ripple">기록 7.3</a>에 있습니다.</li>
 <li><b>웅덩이</b>는 기울기 약 18° 이하인 면(<code>up</code> &gt; 0.95)에만 생깁니다. 0.85 로 두면 Sponza 경사 지붕에도 생겼습니다. 문턱은 <code>lerp(0.85, 0.3, puddles)</code> 입니다. 컷아웃 재질(<code>alphaCutoff</code> &gt; 0, 잎·철망)에는 웅덩이를 만들지 않습니다. 디버그 뷰 18 의 B 는 재질을 모르므로 이런 면에도 웅덩이 자리를 보여 줍니다.</li>
 <li><b>디버그 뷰 18</b>은 R = 비를 맞는 정도, G = 젖음, B = 웅덩이입니다. 에디터 이름은 "Rain exposure/wet/puddle" 입니다.</li>
 </ul>
 <p><b>검증 결과 (Debug, 에디터 씬 뷰 732×445, <code>--rain-time=10 --taa=0</code>).</b></p>
 <ul>
 <li><code>Rain.json</code> 을 D3D11·D3D12 × 디퍼드·포워드로 돌린 네 장이 최대 3/255 차이로 같습니다(디버그 뷰 18 도 같음). 회랑과 지붕 아래는 R = 0, 잎 판 아래 바닥은 잎 무늬대로 젖습니다.</li>
-<li>젖은 안뜰 바닥은 알베도가 약 0.45 배, 거칠기가 0.95 에서 0.24 로 바뀝니다(디버그 뷰 1·6 에서 잼). 다만 스치는 각도에서는 밝은 하늘 IBL 반사가 늘어 덜 어두워 보입니다. 화면 공간 반사(SSR)가 없어서 반사는 흐린 큐브맵뿐입니다.</li>
+<li>젖은 안뜰 바닥은 알베도가 약 0.45 배, 거칠기가 0.95 에서 0.24 로 바뀝니다(디버그 뷰 1·6 에서 잼). 다만 스치는 각도에서는 밝은 하늘 IBL 반사가 늘어 덜 어두워 보입니다. 화면 공간 반사(SSR)가 없어서 반사는 흐린 큐브맵뿐입니다. 2026-12-09 에 SSR 이 생겼습니다(<a href="../puddle-water/puddle-water-record.html">웅덩이 물 구현 기록</a>).</li>
 <li>회귀: <code>Rain</code> 이 없는 7개 씬(MotionBlur, TaaEdges, ManyLights64, CascadeBigScene, Ocean, Dissolve, Sponza)을 두 백엔드에서 변경 전 바이너리와 비교했습니다. 차이 픽셀은 0~8 개로, 같은 바이너리를 두 번 돌렸을 때의 차이와 같은 수준입니다.</li>
 <li>GPU 시간(Rain.json, 디퍼드): <code>RainOcclusion</code> 약 0.054 ms(두 백엔드), <code>Rain</code>(빗줄기 + 튐) D3D12 약 0.02 ms. D3D11 의 <code>Rain</code> 구간은 0.003 ms 로 찍혀 믿기 어렵습니다. 같은 카메라에서 <code>ShadowPass</code> 는 D3D12 0.23 ms 입니다.</li>
 <li>실제 시간(<code>--rain-time</code> 없음)으로 40·90 프레임에서 찍은 두 장은 빗줄기·튐 자리에서 약 1.2만 픽셀이 다릅니다. 편집 모드에서도 비가 내립니다. <code>--taa=1 --motion-blur=1</code> 에서도 빗줄기가 남습니다.</li>
@@ -132,7 +132,7 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <thead><tr><th>구분</th><th>내용</th></tr></thead>
 <tbody>
 <tr><td>목표</td><td>카메라 주변 상자 안에 빗줄기가 바람 방향으로 비스듬히 떨어집니다.<br>지붕·처마·회랑 아래에는 비가 내리지 않습니다.<br>비를 맞는 표면은 어두워지고 매끄러워져 하늘과 조명이 비칩니다.<br>비가 그치면 표면이 천천히 마릅니다.<br>비 세기 값 하나로 빗줄기와 젖음이 같이 움직이고, 게임 스크립트에서도 바꿀 수 있습니다.</td></tr>
-<tr><td>범위 밖</td><td>빗방울과 물체의 물리 충돌<br>실내로 들이치는 비스듬한 비(차폐는 수직으로만 봄)<br>굴절하는 빗방울<br>화면에 맺히는 물방울<br>비 안개·번개<br>물이 흐르는 자국<br>젖은 표면의 반사(SSR) — 이 엔진에는 SSR 이 없어서 젖은 바닥은 IBL 과 조명 하이라이트만 비춥니다.</td></tr>
+<tr><td>범위 밖</td><td>빗방울과 물체의 물리 충돌<br>실내로 들이치는 비스듬한 비(차폐는 수직으로만 봄)<br>굴절하는 빗방울<br>화면에 맺히는 물방울<br>비 안개·번개<br>물이 흐르는 자국<br>젖은 표면의 반사(SSR) — 이 엔진에는 SSR 이 없어서 젖은 바닥은 IBL 과 조명 하이라이트만 비춥니다. 2026-12-09 에 디퍼드 경로 SSR 을 따로 더했습니다(<a href="../puddle-water/puddle-water-plan.html">웅덩이 물 계획</a>).</td></tr>
 <tr><td>실패로 보는 것</td><td><code>Rain</code> 이 없는 씬, 또는 비 세기 0 인 씬의 화면이 조금이라도 달라지는 것.<br>지붕 아래로 비가 새는 것.<br>카메라를 움직일 때 빗줄기가 카메라를 따라 미끄러지는 것.<br>빗줄기가 픽셀보다 가늘어져 깜빡이는 것.<br>비가 내리는 자리와 젖는 자리가 어긋나는 것.</td></tr>
 </tbody>
 </table>

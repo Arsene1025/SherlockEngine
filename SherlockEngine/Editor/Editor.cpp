@@ -575,6 +575,23 @@ void Editor::DrawSceneView(Engine& engine, const Callbacks& callbacks)
 	{
 		DrawWorldCanvasOutlines(engine);
 	}
+	// 웅덩이 파동의 발 (디버그 뷰 25, docs/features/puddle-water/puddle-water-plan.html 4단계): 닿은 발은 초록, 든 발은 회색 원 (반지름 = 누르는 가우스 반지름)
+	if (engine.GetRenderer().GetSettings().debugView == 25)
+	{
+		DebugDraw& debug = engine.GetDebugDraw();
+		for (const Renderer::WaveFootDebug& foot : engine.GetRenderer().GetWaveFeetDebug())
+		{
+			const uint32_t color = foot.contact ? PackLineColor(0.2f, 1.0f, 0.3f) : PackLineColor(0.6f, 0.6f, 0.6f);
+			constexpr int kSegments = 24;
+			for (int i = 0; i < kSegments; ++i)
+			{
+				const float a0 = XM_2PI * static_cast<float>(i) / kSegments;
+				const float a1 = XM_2PI * static_cast<float>(i + 1) / kSegments;
+				debug.Line(XMFLOAT3(foot.position.x + foot.radius * std::cos(a0), foot.position.y, foot.position.z + foot.radius * std::sin(a0)),
+						   XMFLOAT3(foot.position.x + foot.radius * std::cos(a1), foot.position.y, foot.position.z + foot.radius * std::sin(a1)), color);
+			}
+		}
+	}
 	// 선택 외곽선 (Renderer::RenderOutlinePass, 스텐실 두 번 그리기). 편집 중에만 — 고른 오브젝트와 그 자식을 다음 Render 가 그림.
 	{
 		const auto& objects = engine.GetScene().GetObjects();
@@ -3517,7 +3534,8 @@ void Editor::DrawRenderSettings(Engine& engine)
 	// 5 (UV) 는 G-buffer 에 UV 가 없어 그 프레임을 포워드로 그림.
 	const char* views[] = { "Lit", "Albedo", "World normal", "Depth", "Shadow factor", "UV", "Metal(B)/Rough(G)", "Occlusion", "Shadow cascade", "Specular F0", "Clearcoat",
 							"World position (frac)", "Geometric normal", "SSAO", "Cluster light count", "Cluster depth slice",
-							"Velocity", "Velocity error", "Rain exposure/wet/puddle", "Shading model (R skin, G SSS, B hair)", "SSS diffuse (before blur)", "Skin transmission", "Hair strand direction", "DOF CoC (R near, B far, G in focus)" };
+							"Velocity", "Velocity error", "Rain exposure/wet/puddle", "Shading model (R skin, G SSS, B hair)", "SSS diffuse (before blur)", "Skin transmission", "Hair strand direction", "DOF CoC (R near, B far, G in focus)",
+							"SSR (R confidence, G target, B hit distance)", "Rain wave (R up, B down x100, G water)" };
 	ImGui::Combo("Debug view", &settings.debugView, views, IM_ARRAYSIZE(views));
 	if (settings.debugView == 3)
 	{
@@ -3597,9 +3615,17 @@ void Editor::DrawStats(Engine& engine, const char* sceneName, const ModelStats& 
 							   stats.dofNearLimit, farText, stats.dofMaxRadius);
 		}
 	}
+	if (stats.ssr)
+	{
+		ImGui::TextWrapped("ssr: steps %u   max roughness %.2f", stats.ssrSteps, stats.ssrMaxRoughness);   // 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html)
+	}
 	if (stats.rainActive)
 	{
 		ImGui::TextWrapped("rain: drops %u   splash drops %u   wetness %.2f   occlusion map draws %u (culled %u)", stats.rainDrops, stats.rainSplashes, stats.rainWetness, stats.rainOcclusionDraws, stats.rainOcclusionCulled);
+	}
+	if (stats.rainWaves)
+	{
+		ImGui::TextWrapped("rain waves: steps %u   feet %u", stats.rainWaveSteps, stats.rainWaveFeet);   // 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html)
 	}
 	DebugUI::DrawModelPanel(sceneName, modelStats, engine.GetScene().GetImageCount(), engine.GetScene().GetObjects().size());
 	DebugUI::DrawProfilerPanel();

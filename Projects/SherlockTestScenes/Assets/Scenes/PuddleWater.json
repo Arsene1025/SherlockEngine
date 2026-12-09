@@ -1,0 +1,1521 @@
+{
+  "version": 5,
+  "ambientColor": [
+    0.03,
+    0.03,
+    0.03
+  ],
+  "clearColor": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+  ],
+  "materials": [
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.22,
+        0.22,
+        0.23,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Puddle/Floor",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.8,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.1,
+        0.1,
+        0.1,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        6.0,
+        1.2,
+        1.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Puddle/Marker0",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.8,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.1,
+        0.1,
+        0.1,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        1.0,
+        5.0,
+        1.5
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Puddle/Marker1",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.8,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.1,
+        0.1,
+        0.1,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        1.2,
+        2.0,
+        6.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Puddle/Marker2",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.8,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.1,
+        0.1,
+        0.1,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        5.0,
+        4.5,
+        0.8
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Puddle/Marker3",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.8,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.1,
+        0.1,
+        0.1,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        4.0,
+        1.0,
+        5.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Puddle/Marker4",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.8,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.1,
+        0.1,
+        0.1,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        1.0,
+        4.5,
+        4.5
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Puddle/Marker5",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.8,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.3,
+        0.27,
+        0.24,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Puddle/Wall",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.9,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.05,
+        0.05,
+        0.05,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.8,
+        1.2,
+        2.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Puddle/Window",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.2,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.1,
+        0.1,
+        0.1,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        6.0,
+        2.5,
+        0.6
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Puddle/Sign",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.8,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.95,
+        0.93,
+        0.88,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 1.0,
+      "metallicRoughnessTexture": "",
+      "name": "Puddle/Metal",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.05,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.45,
+        0.32,
+        0.25,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Puddle/Roof",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.8,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaBlend": false,
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "ior": 1.5,
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "modelMaterial": 4,
+      "modelPath": "Models\\MasterChiefWalk\\MasterChief_v5.5_walk.gltf",
+      "name": "MasterChief_v5.5_walk/material4",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.5,
+      "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "MasterChief_v5.5_walk/1 Tex/Arms_baseColor.dds",
+      "alphaBlend": false,
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "ior": 1.5,
+      "metallic": 1.0,
+      "metallicRoughnessTexture": "MasterChief_v5.5_walk/2 Tex/Arms_metallicRoughness.dds",
+      "modelMaterial": 0,
+      "modelPath": "Models\\MasterChiefWalk\\MasterChief_v5.5_walk.gltf",
+      "name": "mArms.001",
+      "normalStrength": 1.0,
+      "normalTexture": "MasterChief_v5.5_walk/0 Tex/Arms_normal.dds",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 1.0,
+      "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "MasterChief_v5.5_walk/4 Tex/Chest_baseColor.dds",
+      "alphaBlend": false,
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "ior": 1.5,
+      "metallic": 1.0,
+      "metallicRoughnessTexture": "MasterChief_v5.5_walk/5 Tex/Chest_metallicRoughness.dds",
+      "modelMaterial": 1,
+      "modelPath": "Models\\MasterChiefWalk\\MasterChief_v5.5_walk.gltf",
+      "name": "mChest.001",
+      "normalStrength": 1.0,
+      "normalTexture": "MasterChief_v5.5_walk/3 Tex/Chest_normal.dds",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 1.0,
+      "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "MasterChief_v5.5_walk/7 Tex/Helmet_baseColor.dds",
+      "alphaBlend": false,
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "ior": 1.5,
+      "metallic": 1.0,
+      "metallicRoughnessTexture": "MasterChief_v5.5_walk/8 Tex/Helmet_metallicRoughness.dds",
+      "modelMaterial": 2,
+      "modelPath": "Models\\MasterChiefWalk\\MasterChief_v5.5_walk.gltf",
+      "name": "mHelmet.001",
+      "normalStrength": 1.0,
+      "normalTexture": "MasterChief_v5.5_walk/6 Tex/Helmet_normal.dds",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 1.0,
+      "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "MasterChief_v5.5_walk/10 Tex/Legs_baseColor.dds",
+      "alphaBlend": false,
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "ior": 1.5,
+      "metallic": 1.0,
+      "metallicRoughnessTexture": "MasterChief_v5.5_walk/11 Tex/Legs_metallicRoughness.dds",
+      "modelMaterial": 3,
+      "modelPath": "Models\\MasterChiefWalk\\MasterChief_v5.5_walk.gltf",
+      "name": "mLegs.001",
+      "normalStrength": 1.0,
+      "normalTexture": "MasterChief_v5.5_walk/9 Tex/Legs_normal.dds",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 1.0,
+      "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    }
+  ],
+  "meshes": [
+    {
+      "a": 1,
+      "b": 1,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "params": [
+        30.0,
+        30.0,
+        0.0,
+        0.0
+      ],
+      "type": "plane"
+    },
+    {
+      "a": 64,
+      "b": 32,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "params": [
+        0.7,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "type": "sphere"
+    },
+    {
+      "a": 0,
+      "b": 0,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "params": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "type": "cube"
+    },
+    {
+      "meshIndex": 0,
+      "path": "Models\\MasterChiefWalk\\MasterChief_v5.5_walk.gltf",
+      "type": "model"
+    },
+    {
+      "meshIndex": 1,
+      "path": "Models\\MasterChiefWalk\\MasterChief_v5.5_walk.gltf",
+      "type": "model"
+    },
+    {
+      "meshIndex": 2,
+      "path": "Models\\MasterChiefWalk\\MasterChief_v5.5_walk.gltf",
+      "type": "model"
+    },
+    {
+      "meshIndex": 3,
+      "path": "Models\\MasterChiefWalk\\MasterChief_v5.5_walk.gltf",
+      "type": "model"
+    }
+  ],
+  "objects": [
+    {
+      "id": 1,
+      "material": 0,
+      "mesh": 0,
+      "name": "Floor",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": 2,
+      "material": 1,
+      "mesh": 2,
+      "name": "Marker0",
+      "position": [
+        -2.0,
+        1.0,
+        1.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.2,
+        2.0,
+        0.2
+      ]
+    },
+    {
+      "id": 3,
+      "material": 2,
+      "mesh": 2,
+      "name": "Marker1",
+      "position": [
+        2.0,
+        1.0,
+        3.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.2,
+        2.0,
+        0.2
+      ]
+    },
+    {
+      "id": 4,
+      "material": 3,
+      "mesh": 2,
+      "name": "Marker2",
+      "position": [
+        -2.5,
+        1.0,
+        6.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.2,
+        2.0,
+        0.2
+      ]
+    },
+    {
+      "id": 5,
+      "material": 4,
+      "mesh": 2,
+      "name": "Marker3",
+      "position": [
+        2.5,
+        1.0,
+        8.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.2,
+        2.0,
+        0.2
+      ]
+    },
+    {
+      "id": 6,
+      "material": 5,
+      "mesh": 2,
+      "name": "Marker4",
+      "position": [
+        -3.0,
+        1.0,
+        11.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.2,
+        2.0,
+        0.2
+      ]
+    },
+    {
+      "id": 7,
+      "material": 6,
+      "mesh": 2,
+      "name": "Marker5",
+      "position": [
+        3.0,
+        1.0,
+        12.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.2,
+        2.0,
+        0.2
+      ]
+    },
+    {
+      "id": 8,
+      "material": 7,
+      "mesh": 2,
+      "name": "Wall",
+      "position": [
+        0.0,
+        3.0,
+        14.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        30.0,
+        6.0,
+        0.5
+      ]
+    },
+    {
+      "id": 9,
+      "material": 8,
+      "mesh": 2,
+      "name": "Window0",
+      "position": [
+        -6.0,
+        2.2,
+        13.7
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.6,
+        1.4,
+        0.1
+      ]
+    },
+    {
+      "id": 10,
+      "material": 8,
+      "mesh": 2,
+      "name": "Window1",
+      "position": [
+        -2.0,
+        2.2,
+        13.7
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.6,
+        1.4,
+        0.1
+      ]
+    },
+    {
+      "id": 11,
+      "material": 8,
+      "mesh": 2,
+      "name": "Window2",
+      "position": [
+        6.0,
+        2.2,
+        13.7
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.6,
+        1.4,
+        0.1
+      ]
+    },
+    {
+      "id": 12,
+      "material": 9,
+      "mesh": 2,
+      "name": "Sign",
+      "position": [
+        2.0,
+        4.2,
+        13.7
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        3.0,
+        0.8,
+        0.1
+      ]
+    },
+    {
+      "id": 13,
+      "material": 10,
+      "mesh": 1,
+      "name": "MetalSphere",
+      "position": [
+        -0.8,
+        0.7,
+        5.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": 14,
+      "material": 11,
+      "mesh": 2,
+      "name": "Roof",
+      "position": [
+        -9.0,
+        3.0,
+        3.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        6.0,
+        0.2,
+        6.0
+      ]
+    },
+    {
+      "id": 15,
+      "material": 11,
+      "mesh": 2,
+      "name": "RoofPost0",
+      "position": [
+        -11.8,
+        1.45,
+        0.20000000000000018
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.15,
+        2.9,
+        0.15
+      ]
+    },
+    {
+      "id": 16,
+      "material": 11,
+      "mesh": 2,
+      "name": "RoofPost1",
+      "position": [
+        -6.2,
+        1.45,
+        0.20000000000000018
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.15,
+        2.9,
+        0.15
+      ]
+    },
+    {
+      "id": 17,
+      "material": 11,
+      "mesh": 2,
+      "name": "RoofPost2",
+      "position": [
+        -11.8,
+        1.45,
+        5.8
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.15,
+        2.9,
+        0.15
+      ]
+    },
+    {
+      "id": 18,
+      "material": 11,
+      "mesh": 2,
+      "name": "RoofPost3",
+      "position": [
+        -6.2,
+        1.45,
+        5.8
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.15,
+        2.9,
+        0.15
+      ]
+    },
+    {
+      "components": [
+        {
+          "clip": "",
+          "enabled": true,
+          "loop": true,
+          "speed": 1.0,
+          "type": "Animator"
+        },
+        {
+          "type": "WaterInteractor",
+          "enabled": true,
+          "radius": 0.12,
+          "strength": 1.0,
+          "useFeet": true,
+          "footNames": "toebase",
+          "contactHeight": 0.08
+        }
+      ],
+      "material": -1,
+      "mesh": -1,
+      "name": "MasterChief_v5.5_walk 1",
+      "position": [
+        1.5,
+        0.0,
+        3.0
+      ],
+      "rotation": [
+        0.0,
+        3.141592653589793,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "id": 19
+    },
+    {
+      "material": 12,
+      "mesh": 3,
+      "name": "01.Arms",
+      "parent": 18,
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "preTransform": [
+        0.009999999776482582,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -1.19209286886246e-09,
+        -0.010000000707805157,
+        0.0,
+        0.0,
+        0.010000000707805157,
+        -1.19209286886246e-09,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slotMaterials": [
+        13,
+        14,
+        15,
+        16,
+        12
+      ],
+      "id": 20
+    },
+    {
+      "material": 12,
+      "mesh": 4,
+      "name": "02.Chest",
+      "parent": 18,
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "preTransform": [
+        0.009999999776482582,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -1.19209286886246e-09,
+        -0.010000000707805157,
+        0.0,
+        0.0,
+        0.010000000707805157,
+        -1.19209286886246e-09,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slotMaterials": [
+        13,
+        14,
+        15,
+        16,
+        12
+      ],
+      "id": 21
+    },
+    {
+      "material": 12,
+      "mesh": 5,
+      "name": "03.Helmet",
+      "parent": 18,
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "preTransform": [
+        0.009999999776482582,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -1.19209286886246e-09,
+        -0.010000000707805157,
+        0.0,
+        0.0,
+        0.010000000707805157,
+        -1.19209286886246e-09,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slotMaterials": [
+        13,
+        14,
+        15,
+        16,
+        12
+      ],
+      "id": 22
+    },
+    {
+      "material": 12,
+      "mesh": 6,
+      "name": "04.Legs",
+      "parent": 18,
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "preTransform": [
+        0.009999999776482582,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -1.19209286886246e-09,
+        -0.010000000707805157,
+        0.0,
+        0.0,
+        0.010000000707805157,
+        -1.19209286886246e-09,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slotMaterials": [
+        13,
+        14,
+        15,
+        16,
+        12
+      ],
+      "id": 23
+    },
+    {
+      "id": 24,
+      "material": -1,
+      "mesh": -1,
+      "name": "Rain",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "areaHeight": 12.0,
+          "areaRadius": 15.0,
+          "brightness": 1.0,
+          "color": [
+            0.699999988079071,
+            0.75,
+            0.800000011920929
+          ],
+          "dryTime": 60.0,
+          "enabled": true,
+          "fallSpeed": 9.0,
+          "intensity": 1.0,
+          "maxDrops": 20000,
+          "nearFade": 0.5,
+          "occlusionResolution": 1024,
+          "occlusionSize": 40.0,
+          "puddles": 0.8,
+          "ripples": true,
+          "seed": 1,
+          "splashBrightness": 2.0,
+          "splashDrops": 6,
+          "splashDropsMin": 8,
+          "splashFarDrops": 2,
+          "splashFlipbookSize": 0.054999999701976776,
+          "splashMode": 2,
+          "splashNearRadius": 5.0,
+          "splashScatter": 1.0,
+          "splashSize": 0.014999999664723873,
+          "splashSpeed": 1.0,
+          "splashTexture": "RainSplash/RainSplashFlipbook.png",
+          "splashes": false,
+          "streakLength": 0.4000000059604645,
+          "streakWidth": 0.004000000189989805,
+          "type": "Rain",
+          "wetTime": 20.0,
+          "wetness": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    }
+  ],
+  "environment": {
+    "brdfLut": "asset:Cubemap\\CubemapSampleBrdf.dds",
+    "exposure": 1.0,
+    "iblIntensity": 0.35,
+    "iblTint": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "irradiance": "asset:Cubemap\\CubemapSampleDiffuseHDR.dds",
+    "postProcess": {
+      "bloomEnabled": false,
+      "bloomIntensity": 0.5,
+      "bloomKnee": 0.5,
+      "bloomThreshold": 1.0,
+      "blurEnabled": false,
+      "blurRadius": 4.0,
+      "greyscale": 0.0,
+      "motionBlurEnabled": false,
+      "motionBlurIntensity": 0.5,
+      "motionBlurMaxRadius": 32.0,
+      "motionBlurSamples": 12,
+      "motionBlurTargetFps": 60.0,
+      "taaEnabled": false,
+      "taaFeedback": 0.10000000149011612,
+      "ssrEnabled": true,
+      "ssrIntensity": 1.0,
+      "ssrMaxRoughness": 0.3,
+      "ssrMaxDistance": 30.0,
+      "ssrSteps": 48,
+      "ssrThickness": 0.3,
+      "ssrEdgeFade": 0.1
+    },
+    "shadow": {
+      "bias": 0.0006000000284984708,
+      "cascadeBlend": 0.15000000596046448,
+      "cascadeCount": 4,
+      "cascadeDistance": 200.0,
+      "cascadeEnabled": true,
+      "cascadeLambda": 0.699999988079071,
+      "distance": 40.0,
+      "localNormalBias": 1.0,
+      "normalOffset": 0.30000001192092896,
+      "orthoSize": 32.7435188293457,
+      "strength": 1.0
+    },
+    "skybox": "asset:Cubemap\\CubemapSampleEnvHDR.dds",
+    "specular": "asset:Cubemap\\CubemapSampleSpecularHDR.dds",
+    "ssao": {
+      "bias": 0.02500000037252903,
+      "enabled": false,
+      "intensity": 1.0,
+      "multiply": false,
+      "power": 1.5,
+      "radius": 0.5,
+      "sampleCount": 16
+    },
+    "toneMapping": true
+  },
+  "lights": [
+    {
+      "attenuation": [
+        1.0,
+        0.7,
+        1.8
+      ],
+      "castShadows": true,
+      "color": [
+        1.0,
+        0.97,
+        0.92
+      ],
+      "direction": [
+        -0.4,
+        -0.7,
+        0.6
+      ],
+      "innerConeCos": 0.9238795,
+      "intensity": 0.6,
+      "outerConeCos": 0.8660254,
+      "position": [
+        0.0,
+        10.0,
+        -10.0
+      ],
+      "range": 50.0,
+      "type": 0
+    }
+  ],
+  "camera": {
+    "pitch": 0.09141120186028087,
+    "position": [
+      0.0,
+      1.7,
+      -4.0
+    ],
+    "yaw": 0.0
+  }
+}

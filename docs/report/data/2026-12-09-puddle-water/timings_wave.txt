@@ -1,0 +1,6 @@
+steps1 r1 gpu:Frame=0.463 gpu:RainWaves=0.025  waveSteps=1
+steps4 r1 gpu:Frame=0.557 gpu:RainWaves=0.089  waveSteps=4
+steps1 r2 gpu:Frame=0.459 gpu:RainWaves=0.026  waveSteps=1
+steps4 r2 gpu:Frame=0.517 gpu:RainWaves=0.082  waveSteps=4
+steps1 r3 gpu:Frame=0.461 gpu:RainWaves=0.025  waveSteps=1
+steps4 r3 gpu:Frame=0.562 gpu:RainWaves=0.089  waveSteps=4

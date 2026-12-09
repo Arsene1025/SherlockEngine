@@ -779,6 +779,13 @@ namespace
 								 { "dofFocusSpeed", env.post.dofFocusSpeed },
 								 { "dofMaxRadius", env.post.dofMaxRadius },
 								 { "dofRings", env.post.dofRings },
+								 { "ssrEnabled", env.post.ssrEnabled },
+								 { "ssrIntensity", env.post.ssrIntensity },
+								 { "ssrMaxRoughness", env.post.ssrMaxRoughness },
+								 { "ssrMaxDistance", env.post.ssrMaxDistance },
+								 { "ssrSteps", env.post.ssrSteps },
+								 { "ssrThickness", env.post.ssrThickness },
+								 { "ssrEdgeFade", env.post.ssrEdgeFade },
 							 } },
 			{ "shadow", {
 							{ "bias", env.shadow.bias },
@@ -846,6 +853,14 @@ namespace
 		e.post.dofFocusSpeed = post.value("dofFocusSpeed", defaults.dofFocusSpeed);
 		e.post.dofMaxRadius = post.value("dofMaxRadius", defaults.dofMaxRadius);
 		e.post.dofRings = post.value("dofRings", defaults.dofRings);
+		// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html). 키가 없으면(이전 씬 파일) 꺼진 기본값
+		e.post.ssrEnabled = post.value("ssrEnabled", defaults.ssrEnabled);
+		e.post.ssrIntensity = post.value("ssrIntensity", defaults.ssrIntensity);
+		e.post.ssrMaxRoughness = post.value("ssrMaxRoughness", defaults.ssrMaxRoughness);
+		e.post.ssrMaxDistance = post.value("ssrMaxDistance", defaults.ssrMaxDistance);
+		e.post.ssrSteps = post.value("ssrSteps", defaults.ssrSteps);
+		e.post.ssrThickness = post.value("ssrThickness", defaults.ssrThickness);
+		e.post.ssrEdgeFade = post.value("ssrEdgeFade", defaults.ssrEdgeFade);
 		// SSAO (5단계). 키가 없으면(이전 씬 파일) 꺼진 기본값
 		const SsaoSettings ssaoDefaults;
 		const json ssao = env.value("ssao", json::object());

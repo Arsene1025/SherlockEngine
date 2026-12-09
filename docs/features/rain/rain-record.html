@@ -125,7 +125,7 @@ Effects 패스   ─ DrawParticles → DrawRain (빗줄기 Draw(6 × 빗방울 �
 <tbody>
 <tr><td>진행</td><td>단계마다 검증 후 다음 단계, 3단계는 필요할 때만</td><td>1~3단계를 한 번에</td><td>사용자 요청("계획대로 끝까지")</td></tr>
 <tr><td>테스트 씬</td><td><code>RainRoof.json</code>, <code>RainSponza.json</code> 두 개</td><td><code>Rain.json</code> 하나(Sponza + 상자 지붕 + 잎 판)</td><td>사용자 요청. Sponza 회랑이 지붕 노릇을 해 두 씬의 검사가 한 장에 다 들어감(<a href="#tools">12장</a>)</td></tr>
-<tr><td>b0 비 칸</td><td>3개(<code>rainParams</code>, <code>rainMapXZ</code>, <code>rainMapY</code>)</td><td>4개, 640 B. 3단계용 <code>rainSurface</code>(x 물결 켬, y 웅덩이 양, z 물결 칸 비율) 추가<br>2026-12-09 물결 링 모양 칸 <code>rainRipple</code> 을 더해 5개, 656 B(<a href="#s3-ripple">7.3</a>)</td><td>물결·웅덩이는 재질 PS 에서 계산하므로 b8 이 아니라 b0 에 있어야 함</td></tr>
+<tr><td>b0 비 칸</td><td>3개(<code>rainParams</code>, <code>rainMapXZ</code>, <code>rainMapY</code>)</td><td>4개, 640 B. 3단계용 <code>rainSurface</code>(x 물결 켬, y 웅덩이 양, z 물결 칸 비율) 추가<br>2026-12-09 물결 링 모양 칸 <code>rainRipple</code> 을 더해 5개, 656 B(<a href="#s3-ripple">7.3</a>). 같은 날 웅덩이 파동 칸 <code>rainWave</code> 로 672 B(<a href="../puddle-water/puddle-water-record.html">웅덩이 물</a>)</td><td>물결·웅덩이는 재질 PS 에서 계산하므로 b8 이 아니라 b0 에 있어야 함</td></tr>
 <tr><td>b8</td><td>빗줄기 값</td><td>튐 칸까지 144 B(2026-12-07 전에는 첫 줄의 다섯 칸까지 96 B).<br><code>splashCount</code>·<code>splashGrid</code>·<code>splashRadius</code>·<code>splashPeriod</code>·<code>splashSize</code><br><code>splashNearGrid</code>·<code>splashNearRadius</code>·<code>splashFarDrops</code>·<code>splashNearDrops</code>·<code>splashSpeed</code>·<code>splashBrightness</code><br><code>splashMode</code>·<code>splashFlipbookSize</code>·<code>splashDropsMin</code>·<code>splashScatter</code> + 빈 칸 둘</td><td>빗줄기와 튐이 같은 비 셋을 씀. 비 셋에는 튐 플립북 t0·s0 도 있음(<a href="#s3-splash">7.2</a>)</td></tr>
 <tr><td>그림자 루프</td><td>"그림자 뷰 본문을 함수로 뺌"</td><td><code>Renderer::DrawDepthView</code>(<code>RendererShadow.cpp</code>)와 <code>DepthDrawState</code></td><td>계획대로. 통계 카운터는 인자로 받아 그림자(<code>shadowDraws</code>·<code>shadowCulled</code>)와 차폐 맵(<code>rainOcclusionDraws</code>·<code>rainOcclusionCulled</code>)을 따로 셈</td></tr>
 <tr><td>차폐 맵 PSO</td><td>그림자 PSO 재사용</td><td>바이어스 없는 변형(<code>GetShadowPipelineFor</code> 의 <code>noBias</code>, 키 비트 11)</td><td>그림자의 기울기 바이어스(2.0)가 위에서 본 경사 지붕을 수십 cm 아래로 밀어 지붕 위 빗방울까지 잘라냄</td></tr>
@@ -171,7 +171,7 @@ Effects 패스   ─ DrawParticles → DrawRain (빗줄기 Draw(6 × 빗방울 �
 <h3 id="occ-pass">4.2 패스와 PSO</h3>
 <p><code>RenderRainOcclusionPass</code> 는 맵을 DepthWrite 로 바꾸고 1 로 지운 뒤, 뷰포트를 맵 전체로 잡고 <code>DrawDepthView(viewProj, cullSphere = 0, perspective = false, occluder = true)</code> 를 부릅니다. 끝나면 ShaderResource 로 돌립니다.</p>
 <ul>
-<li><b>무엇을 그리나:</b> 그림자를 만드는 항목과 같음 — unlit·블렌딩·바다는 빠짐. <code>m_drawList</code> 는 메인 카메라로 미리 컬링되어 있지 않으므로(컬링은 그릴 때) 카메라 뒤·위의 지붕도 맵에 들어감. 컬링은 맵 직교 상자의 절두체로만 함(near 평면은 뺌).</li>
+<li><b>무엇을 그리나:</b> 그림자를 만드는 항목과 같음 — unlit·블렌딩·바다는 빠짐. 2026-12-09 부터 스키닝 메시(캐릭터·몬스터)도 뺌: 그리면 발밑이 지붕 아래처럼 말라 맵 텍셀 모양의 흰 자국이 캐릭터를 따라다녔음(<code>DrawDepthView</code> 가 <code>occluder</code> 일 때 <code>skinned</code> 오브젝트를 건너뜀). <code>m_drawList</code> 는 메인 카메라로 미리 컬링되어 있지 않으므로(컬링은 그릴 때) 카메라 뒤·위의 지붕도 맵에 들어감. 컬링은 맵 직교 상자의 절두체로만 함(near 평면은 뺌).</li>
 <li><b>알파 테스트:</b> 컷아웃 재질과 디졸브 중인 오브젝트는 그림자의 알파 테스트 변형(<code>Pass_ShadowAlpha</code>)이라 잎 무늬대로 비가 샘.</li>
 <li><b>컬링 모드:</b> 단면 재질은 뒷면 컬링이라 위에서 보면 판의 뒷면이 빠질 수 있음. 테스트 씬의 지붕을 판이 아니라 상자로 둔 이유. 양면 재질은 컬링 없음.</li>
 <li><b>바이어스:</b> 그림자 PSO 의 깊이 바이어스 2000·기울기 2.0·클램프 0.01 을 모두 0 으로 둔 변형(키 비트 11). <code>DrawItem::occluderPipeline</code> 은 비가 있는 프레임에만 채워서 비가 없는 씬의 PSO 수는 그대로.</li>
@@ -310,7 +310,7 @@ albedo *= lerp(1, 0.6, puddle);  metallic = lerp(metallic, 0, puddle);  rough = 
 <table>
 <thead><tr><th>자리</th><th>내용</th><th>비고</th></tr></thead>
 <tbody>
-<tr><td>b0 576~655</td><td><code>rainParams</code>(세기, 젖음, 맵 있음, 시간)<br><code>rainMapXZ</code>(최소 xz, 1/한 변, 텍셀 크기)<br><code>rainMapY</code>(윗면, 범위, 여유, 해상도)<br><code>rainSurface</code>(물결 켬, 웅덩이, 물결 칸 비율, 이웃 칸 2×2)<br><code>rainRipple</code>(링 단면 배율, 최대 반지름, 주기 / 다 퍼지는 시간, 노멀 기울기 배율 0.35 × <code>rippleStrength</code>. 2026-12-09)</td><td>b0 576 → 640 B, 2026-12-09 656 B. D3D12 는 루트 CBV 를 256 단위로 떼므로 업로드 링 사용량은 768 B 로 그대로. <code>static_assert</code> 로 오프셋 고정</td></tr>
+<tr><td>b0 576~655</td><td><code>rainParams</code>(세기, 젖음, 맵 있음, 시간)<br><code>rainMapXZ</code>(최소 xz, 1/한 변, 텍셀 크기)<br><code>rainMapY</code>(윗면, 범위, 여유, 해상도)<br><code>rainSurface</code>(물결 켬, 웅덩이, 물결 칸 비율, 이웃 칸 2×2)<br><code>rainRipple</code>(링 단면 배율, 최대 반지름, 주기 / 다 퍼지는 시간, 노멀 기울기 배율 0.35 × <code>rippleStrength</code>. 2026-12-09)</td><td>b0 576 → 640 B, 2026-12-09 656 B(웅덩이 파동 칸까지 672 B). D3D12 는 루트 CBV 를 256 단위로 떼므로 업로드 링 사용량은 768 B 로 그대로. <code>static_assert</code> 로 오프셋 고정</td></tr>
 <tr><td>b8 <code>RainConstants</code></td><td>144 B(2026-12-07 전 96 B, 물방울 설정까지 128 B).<br><code>fallOffset</code>, <code>boxBelow</code>, <code>boxSize</code>, <code>dropCount</code>, <code>velocity</code>, <code>streakLength</code>, <code>color</code>, <code>streakWidth</code>, <code>nearFade</code>, <code>softDistance</code>, <code>seed</code>,<br><code>splashCount</code>(튐 쿼드 수 = 물방울 + 플립북, 7.2), <code>splashGrid</code>(튐 격자 한 변의 칸 수), <code>splashRadius</code>, <code>splashPeriod</code>, <code>splashSize</code>(물방울 굵기), <code>splashNearGrid</code>, <code>splashNearRadius</code>, <code>splashFarDrops</code>, <code>splashNearDrops</code>, <code>splashSpeed</code>, <code>splashBrightness</code>,<br><code>splashMode</code>(0 물방울·1 플립북·2 둘 다), <code>splashFlipbookSize</code>, <code>splashDropsMin</code>, <code>splashScatter</code>, 빈 칸 둘</td><td>파티클 이미터 b8 과 번호를 나눠 씀(한 패스에 같이 묶이지 않음). <code>Rain.hlsli</code> 는 <code>RAIN_DRAW</code> 를 정의한 셰이더에서만 선언</td></tr>
 <tr><td>t24</td><td>차폐 맵. 프레임 셋 마지막 슬롯, VS|PS</td><td>비가 없으면 흰 텍스처(D3D12 테이블에 유효한 뷰가 필요). 프레임 셋의 SRV 테이블 가시성이 PIXEL 에서 ALL 로 바뀜(테이블 가시성 = 슬롯 스테이지의 합). 루트 파라미터 수는 그대로 16</td></tr>
 <tr><td>t0·s0</td><td>튐 플립북 아틀라스와 선형 Clamp 샘플러(<code>kSRVSlotRainSplash</code>·<code>kSamplerSlotRainSplash</code>), PS 만</td><td>2026-12-07. 재질 t0/s0·UI t0 과 번호가 같지만 비 패스는 재질·UI 셋을 묶지 않음. 플립북을 쓰지 않으면 흰 텍스처</td></tr>
@@ -404,7 +404,7 @@ albedo *= lerp(1, 0.6, puddle);  metallic = lerp(metallic, 0, puddle);  rough = 
 <section id="limits">
 <h2>11. 한계와 남은 일</h2>
 <ul>
-<li><b>반사:</b> 젖은 바닥·웅덩이의 반사는 IBL 큐브맵뿐. 주변 기둥·깃발이 비치지 않아 "젖은 느낌"이 약함. 화면 공간 반사(SSR)나 평면 반사가 있어야 함.</li>
+<li><b>반사:</b> 젖은 바닥·웅덩이의 반사는 IBL 큐브맵뿐. 주변 기둥·깃발이 비치지 않아 "젖은 느낌"이 약함. 화면 공간 반사(SSR)나 평면 반사가 있어야 함.<br>2026-12-09: 디퍼드 경로에 SSR 과 웅덩이 파동을 더함(환경 후처리의 SSR 은 기본 꺼짐). <a href="../puddle-water/puddle-water-record.html">웅덩이 물 구현 기록</a>.</li>
 <li><b>차폐 맵 범위:</b> 카메라 중심 80 m 밖은 열린 하늘로 봄. 큰 지붕이 80 m 를 넘으면 가장자리에서 비가 샘. <code>occlusionSize</code> 를 키우면 텍셀이 굵어짐.</li>
 <li><b>빗줄기 조명:</b> 환경광 세기만 곱함. 지역광·그림자에 따라 밝기가 바뀌지 않음(가로등 아래 빗줄기가 빛나지 않음).</li>
 <li><b>튐 물방울:</b> 면과 충돌하지 않음. 출발한 높이로 돌아오면 사라지므로 지붕 가장자리 밖으로 튄 물방울은 허공에서 사라지고, 벽 쪽으로 튄 물방울은 소프트 페이드로만 가려짐. 바람을 받지 않고, 면의 재질(물·흙)을 구분하지 않음.</li>

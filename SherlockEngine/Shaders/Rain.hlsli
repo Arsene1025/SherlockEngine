@@ -13,6 +13,11 @@
 #include "Common.hlsli"
 
 Texture2D<float> rainOcclusionMap : register(t24);
+// 웅덩이 파동 기울기·높이 (프레임 셋 t43, Graphics/RendererRainWaves.cpp). r·g = ∂h/∂x·∂h/∂z, b = 높이 (m). rainWave.w = 0 이면 읽지 않음.
+// 시뮬레이션 컴퓨트 셰이더는 RAIN_WAVE_SIM 을 정의하고 include 해 이 선언을 빼고 웅덩이 노이즈만 씀 (t43 은 프레임 셋 PS 슬롯).
+#ifndef RAIN_WAVE_SIM
+Texture2D<float4> rainWaveMap : register(t43);
+#endif
 
 // ---- 해시 (상태 없음. 같은 입력이면 같은 값 — 스크린샷이 결정적) ----
 uint RainHash(uint v)
@@ -124,6 +129,14 @@ float RainValueNoise(float2 x)
     return lerp(lerp(a, b, f.x), lerp(d, e, f.x), f.y);
 }
 
+// 웅덩이 노이즈 마스크 0..1 (면 방향·젖음을 보지 않는 몫). RainPuddle 과 파동 시뮬레이션 (웅덩이 벽) 이 같이 씀. amount = rainSurface.y.
+float RainPuddleNoise(float2 xz, float amount)
+{
+    const float n = 0.65f * RainValueNoise(xz * 0.35f) + 0.35f * RainValueNoise(xz * 1.1f + 17.0f);
+    const float threshold = lerp(0.85f, 0.3f, amount);   // 양 0.5 → 문턱 0.575 (평평한 바닥의 약 1/4)
+    return smoothstep(threshold, threshold + 0.08f, n);
+}
+
 // 웅덩이 마스크 0..1. 거의 수평인 면 (기울기 약 18° 이하) 에만, 젖음이 0.5 를 넘은 뒤부터 자람. rainSurface.y (웅덩이 양) 가 클수록 넓음.
 float RainPuddle(float3 p, float up, float wet)
 {
@@ -131,12 +144,48 @@ float RainPuddle(float3 p, float up, float wet)
     float puddle = 0.0f;
     if (amount > 0.0f && wet > 0.5f && up > 0.95f)
     {
-        const float n = 0.65f * RainValueNoise(p.xz * 0.35f) + 0.35f * RainValueNoise(p.xz * 1.1f + 17.0f);
-        const float threshold = lerp(0.85f, 0.3f, amount);   // 양 0.5 → 문턱 0.575 (평평한 바닥의 약 1/4)
-        puddle = smoothstep(threshold, threshold + 0.08f, n) * saturate((wet - 0.5f) / 0.3f) * saturate((up - 0.95f) / 0.04f);
+        puddle = RainPuddleNoise(p.xz, amount) * saturate((wet - 0.5f) / 0.3f) * saturate((up - 0.95f) / 0.04f);
     }
     return puddle;
 }
+
+#ifndef RAIN_WAVE_SIM
+// 웅덩이 파동 기울기·높이 (t43) 를 xz 에서 쌍선형으로 읽음 (Load 네 번 — 샘플러 없음). 격자 밖이면 0.
+// 반환: xy = 높이 기울기 (∂h/∂x, ∂h/∂z), z = 높이 (m), w = 가장자리 페이드 (격자 가장자리 10 % 에서 1 → 0).
+float4 RainWaveSample(float2 xz)
+{
+    float4 result = 0.0f;
+    if (rainWave.w > 0.0f)
+    {
+        uint width;
+        uint height;
+        rainWaveMap.GetDimensions(width, height);
+        const float2 uv = (xz - rainWave.xy) * rainWave.z;   // 0..1 (격자 안)
+        if (all(uv > 0.0f) && all(uv < 1.0f))
+        {
+            const float2 texel = uv * float(width) - 0.5f;
+            const int2 base = int2(floor(texel));
+            const float2 f = texel - float2(base);
+            const int2 hi = int2(width, height) - 1;
+            const float4 a = rainWaveMap.Load(int3(clamp(base, 0, hi), 0));
+            const float4 b = rainWaveMap.Load(int3(clamp(base + int2(1, 0), 0, hi), 0));
+            const float4 c = rainWaveMap.Load(int3(clamp(base + int2(0, 1), 0, hi), 0));
+            const float4 d = rainWaveMap.Load(int3(clamp(base + int2(1, 1), 0, hi), 0));
+            const float4 value = lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+            const float2 edge = min(uv, 1.0f - uv);
+            result = float4(value.xy, value.z, saturate(min(edge.x, edge.y) / 0.1f));
+        }
+    }
+    return result;
+}
+
+// 웅덩이 파동이 노멀에 더할 월드 xz 기울기 (높이장 노멀 ∝ (−∂h/∂x, 1, −∂h/∂z)). 배율·가장자리 페이드 포함.
+float2 RainWaveSlope(float2 xz)
+{
+    const float4 wave = RainWaveSample(xz);
+    return -wave.xy * (rainWave.w * wave.w);
+}
+#endif
 
 // ---- 빗방울이 닿는 자리 (물결 RainRipple 과 튐 RainSplashVertexShader 가 같이 씀) ----
 // 위를 보는 면을 0.35 m 칸으로 나누고 칸 두 겹을 엇갈려 겹침. 칸마다 1.3 Hz 로 빗방울이 하나씩 떨어지고, 떨어질 때마다 (주기 번호를

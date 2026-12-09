@@ -1,0 +1,7 @@
+백엔드 (파동 시점)      px 39 max 4
+백엔드 (메인 시점)      px 11 max 8
+재현성 frame 120        px 0 max 0
+SSR 켬/끔 전체          px 112646 max 120
+  대상 밖 (G = 0)       px 0 max 0  픽셀 수 120371
+  신뢰도 0 (R = 0)      px 0 max 0  픽셀 수 163782
+포워드 SSR 켬/끔        px 0 max 0

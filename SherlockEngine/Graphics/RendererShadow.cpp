@@ -658,6 +658,8 @@ void Renderer::DrawDepthView(RHI::CommandList& cmd, const XMFLOAT4X4& viewProj, 
 	{
 		const PipelineHandle pipeline = occluder ? item.occluderPipeline : item.shadowPipeline;
 		if (!pipeline.IsValid()) continue;   // unlit 재질 (BuildDrawList 가 빈 핸들로 둠)
+		// 비 차폐 맵은 스키닝 메시(캐릭터·몬스터)를 그리지 않음: 그리면 발밑이 지붕 아래처럼 마른 바닥이 되어 맵 텍셀 모양의 흰 자국이 따라다님.
+		if (occluder && m_objects[item.object].skinned) continue;
 
 		const XMFLOAT4& sphere = m_objects[item.object].sphere;
 		// 지역광(cullSphere.w > 0): 광원 범위 구와 겹치지 않는 물체는 이 뷰에 그림자를 드리울 수 없음.

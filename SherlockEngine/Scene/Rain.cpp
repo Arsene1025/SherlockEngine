@@ -40,6 +40,12 @@ void Rain::Reflect(PropertyVisitor& v)
 	v.Float("rippleRadius", rippleRadius, 0.001f);
 	v.Float("rippleSpeed", rippleSpeed, 0.001f);
 	v.Float("rippleStrength", rippleStrength, 0.01f);
+	v.Bool("waves", waves);
+	v.Float("waveSize", waveSize, 0.1f);
+	v.Int("waveResolution", waveResolution);
+	v.Float("waveSpeed", waveSpeed, 0.01f);
+	v.Float("waveHalfLife", waveHalfLife, 0.01f);
+	v.Float("waveStrength", waveStrength, 0.01f);
 }
 
 SHERLOCK_BEHAVIOUR(Rain)

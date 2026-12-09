@@ -150,15 +150,32 @@ struct RenderSettings
 	int dofFitOverride = -1;
 	int dofRingsOverride = -1;
 	float dofSpeedOverride = -1.0f;
+	// 화면 공간 반사 덮어쓰기 (docs/features/puddle-water/puddle-water-plan.html, 저장하지 않음). 음수 = 씬 값 (environment.post.ssr*).
+	//   --ssr=0|1, --ssr-steps=N, --ssr-roughness=거칠기 상한, --ssr-thickness=m
+	int ssrOverride = -1;
+	int ssrStepsOverride = -1;
+	float ssrRoughnessOverride = -1.0f;
+	float ssrThicknessOverride = -1.0f;
 	// 바다 파도 시간 고정 (초, 음수 = 실제 시간). 스크린샷이 실행마다 같아지고 바다 속도가 카메라 속도만 남음 (뷰 17 검정) — --ocean-time=.
 	float oceanTimeOverride = -1.0f;
 	// 비 시간 고정 (초, 음수 = 실제 시간). 빗줄기·튐·물결이 실행마다 같고 젖음은 바로 목표값 — --rain-time= (docs/features/rain/rain-plan.html).
 	float rainTimeOverride = -1.0f;
+	// 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 4.5, 저장하지 않음).
+	//   --rain-waves=0|1 (음수 = 씬 값 Rain::waves), --rain-wave-step=1 (프레임마다 정확히 한 걸음 — --rain-time 이 있어도 같음),
+	//   --rain-wave-test=circle|pulse (시험용 발: 1 = 반지름 1.5 m 원을 1.2 m/s 로 도는 발, 2 = 첫 걸음에 한 번만 누르는 발),
+	//   --rain-wave-test-at=x,z (시험용 발 위치, 기본 0,0), --rain-wave-halflife=초 (음수 = 씬 값)
+	int rainWavesOverride = -1;
+	bool rainWaveFixedStep = false;
+	int rainWaveTest = 0;
+	float rainWaveTestX = 0.0f;
+	float rainWaveTestZ = 0.0f;
+	float rainWaveHalfLifeOverride = -1.0f;
 
 	// 디버그 뷰 (0 조명, 1 알베도, 2 월드 노멀, 3 깊이, 4 그림자 계수, 5 UV, 6 금속성/거칠기, 7 AO, 8 캐스케이드, 9 F0,
 	// 10 클리어코트, 11 월드 위치, 12 기하 노멀, 13 SSAO, 14 클러스터 조명 수, 15 클러스터 슬라이스, 16 속도, 17 속도 오차,
 	// 18 비: R = 비를 맞음, G = 젖음, B = 웅덩이, 19~22 캐릭터 재질, 23 피사계 심도 CoC: R = 앞 반경 / 64, B = 뒤 반경 / 64,
-	// G = 허용 착란원 안이면 0.5 아니면 원래 밝기 × 0.2 — DOF 가 켜진 뷰만) 와 깊이 뷰의 범위(월드 단위)
+	// G = 허용 착란원 안이면 0.5 아니면 원래 밝기 × 0.2 — DOF 가 켜진 뷰만, 24 SSR: R = 신뢰도, G = 대상 픽셀, B = 맞은 거리 / 최대 거리
+	// — SSR 이 켜진 디퍼드 뷰만, 25 웅덩이 파동: R = 높이 (+) × 100, B = 높이 (−) × 100, G = 시뮬레이션 물 칸 0.5 / 벽 0) 와 깊이 뷰의 범위(월드 단위)
 	int debugView = 0;
 	float debugDepthRange = 60.0f;
 
@@ -272,6 +289,14 @@ public:
 		float dofFarLimit = 0.0f;
 		float dofHyperfocal = 0.0f;          // 과초점 거리 (m)
 		float dofMaxRadius = 0.0f;           // 반경 상한 (전체 해상도 픽셀)
+		// ---- 화면 공간 반사 (메인 뷰, docs/features/puddle-water/puddle-water-plan.html) ----
+		bool ssr = false;                    // 이번 프레임 메인 뷰에 SSR 을 돌렸는가
+		uint32_t ssrSteps = 0;               // 쓴 걸음 수
+		float ssrMaxRoughness = 0.0f;        // 쓴 거칠기 상한
+		bool rainWaves = false;              // 이번 프레임 웅덩이 파동 텍스처가 유효함 (b0 rainWave.w > 0)
+		uint32_t rainWaveSteps = 0;          // 이번 프레임에 돈 파동 걸음 수 (0~4)
+		uint32_t rainWaveFeet = 0;           // 이번 프레임 파동 상수버퍼에 올린 발 수 (닿은 발만)
+		uint64_t rainWaveStepTotal = 0;      // 마지막 초기화 뒤 지금까지 돈 걸음 수 (이번 프레임 포함). 시간 = 걸음 수 / 60 초
 		// ---- 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html) ----
 		bool drawListReused = false;            // 이번 프레임에 목록을 다시 만들지 않고 자세만 고쳤는가
 		uint32_t drawListTouched = 0;           // 그때 다시 계산한 오브젝트 수 (움직인 것 + 컴포넌트가 붙은 것)
@@ -360,6 +385,14 @@ public:
 	RenderSettings& GetSettings() { return m_settings; }
 	const RenderSettings& GetSettings() const { return m_settings; }
 	const Stats& GetStats() const { return m_stats; }
+	// 웅덩이 파동의 발 (지난 PrepareRainWaves 가 본 것 — WaterInteractor 의 발과 시험용 발). 에디터가 디버그 뷰 25 에서 원으로 그림
+	struct WaveFootDebug
+	{
+		DirectX::XMFLOAT3 position = {};
+		float radius = 0.0f;
+		bool contact = false;   // 바닥에 닿음 (파동을 누름)
+	};
+	const std::vector<WaveFootDebug>& GetWaveFeetDebug() const { return m_waveFeetDebug; }
 	size_t GetPipelineCount() const;
 	size_t GetGpuMeshCount() const { return m_gpuMeshes.size(); }
 	size_t GetGpuMaterialCount() const { return m_gpuMaterials.size(); }
@@ -668,6 +701,12 @@ private:
 		Shader_DofTileCS,        // 16 px 타일 최대 CoC (모드 0 줄이기, 1 넓히기)
 		Shader_DofGatherCS,      // 앞·뒤 필드 모으기 (scatter-as-gather)
 		Shader_DofCompositeCS,   // 전체 해상도 합성 (디버그 뷰 23 = CoC 색)
+		// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, RendererSsr.cpp, Shaders/Ssr.hlsli)
+		Shader_SsrTraceCS,       // 반사 광선 추적 → ssrColor (색 + 신뢰도)
+		Shader_SsrCompositePS,   // 큐브맵 반사를 SSR 색으로 바꿔치기 (hdr 에 가산)
+		// 웅덩이 파동 (같은 계획 3.4, RendererRainWaves.cpp): 컴퓨트 둘
+		Shader_RainWaveSimCS,    // 파동 방정식 한 걸음 (h[n−1], h[n] → h[n+1]) + 발이 깎음
+		Shader_RainWaveSlopeCS,  // 최신 높이 → 기울기·높이 (프레임 셋 t43)
 		Shader_Count
 	};
 	enum LayoutId : uint32_t
@@ -702,6 +741,11 @@ private:
 		Layout_DofTile,        // { b4, t38, u0 } — 줄이기·넓히기 두 셋
 		Layout_DofGather,      // { b4, t38, t39, u0, u1 }
 		Layout_DofComposite,   // { b0, b4, t13, t23, t40, t41, t42, u0 }
+		// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html)
+		Layout_SsrTrace,       // { b0, b4, t23, t26, t27, t28, t32, t13, u0 } 컴퓨트
+		Layout_SsrComposite,   // { b4, t44 } 합성 PS 의 셋 2 (셋 0 = 프레임, 1 = G-buffer)
+		Layout_RainWaveSim,    // { b0, b4, t45, t46, u0 } 웅덩이 파동 한 걸음 (컴퓨트)
+		Layout_RainWaveSlope,  // { b4, t45, u0 } 웅덩이 파동 기울기 (컴퓨트)
 		Layout_Count
 	};
 	// 패스 = (VS, PS, 레이아웃 목록). PSO Desc 의 셰이더·bindingLayouts 가 이 표에서 나오고, 바인딩 대조도 패스
@@ -753,6 +797,7 @@ private:
 		Pass_SssBlurV,                // ScreenVS + SssBlurPS { SSS } — sssTemp → hdr 가산 (× 알베도)
 		Pass_DeferredLightHair,       // ScreenVS + DeferredLightHairPS { 프레임, G-buffer } — Pass_DeferredLight 와 같은 상태, 머리카락 픽셀도 셰이딩 (3.7)
 		Pass_DeferredLightSssHair,    // ScreenVS + DeferredLightSssHairPS — Pass_DeferredLightSss 와 같은 상태 (피부 + 머리카락)
+		Pass_SsrComposite,            // ScreenVS + SsrCompositePS { 프레임, G-buffer, SSR } — hdr 가산, 깊이 없음 (디버그 뷰 24 는 덮어쓰기 변형)
 		Pass_Count
 	};
 	// 셋 인덱스 = 그 패스의 PipelineStateDesc::bindingLayouts 인덱스 (CommandList::SetResourceSet 의 첫 인자).
@@ -770,6 +815,7 @@ private:
 	static constexpr uint32_t kSetUICommon = 0;                       // 게임 UI { UI 공통, UI 텍스처 }
 	static constexpr uint32_t kSetUITexture = 1;
 	static constexpr uint32_t kSetOutline = 2;                        // 외곽선 { 프레임, 오브젝트, 외곽선 }
+	static constexpr uint32_t kSetSsr = 2;                            // SSR 합성 { 프레임, G-buffer, SSR }
 	static constexpr Format kVelocityFormat = Format::R16G16_FLOAT;   // 속도 RT. uv(이번) − uv(지난), Shaders/Velocity.hlsli
 	// 컴퓨트 패스 = (CS, 레이아웃 목록). 그래픽스 패스 표와 따로 둠 — PSO Desc 가 다르고 (ComputePipelineDesc),
 	// 바인딩 대조의 스테이지가 Compute 임.
@@ -795,6 +841,9 @@ private:
 		ComputePass_DofTile,
 		ComputePass_DofGather,
 		ComputePass_DofComposite,
+		ComputePass_SsrTrace,       // 화면 공간 반사 (RendererSsr.cpp)
+		ComputePass_RainWaveSim,    // 웅덩이 파동 (RendererRainWaves.cpp)
+		ComputePass_RainWaveSlope,
 		ComputePass_Count
 	};
 	static constexpr uint32_t kSetBlurCompute = 0;
@@ -805,6 +854,8 @@ private:
 	static constexpr uint32_t kSetClusterBin = 0;         // GPU 클러스터 비닝 { 비닝 } (뷰마다 한 벌)
 	static constexpr uint32_t kSetInstanceCull = 0;       // GPU 컬링 { 컬링 } (리셋·컬링 두 패스)
 	static constexpr uint32_t kSetDof = 0;                // 피사계 심도 다섯 패스 { 그 패스의 셋 }
+	static constexpr uint32_t kSetSsrTrace = 0;           // SSR 추적 { 추적 }
+	static constexpr uint32_t kSetRainWave = 0;           // 웅덩이 파동 { 시뮬레이션 또는 기울기 }
 	static constexpr uint32_t kMaxParticleViews = 2;      // 알파 이미터의 정렬 결과를 따로 두는 뷰: 0 메인, 1 카메라 미리보기
 	struct ShaderInfo;                                    // 파일·진입점·스테이지·이름
 	struct PassInfo;                                      // 이름·VS·PS·레이아웃 목록
@@ -1023,6 +1074,25 @@ private:
 	bool CreateDofCompositeSet(ViewTarget& view);
 	void UploadDofConstants(const DofViewState& state, float passMode);
 	void ReadDofFocus();   // 리드백 링에서 다 된 복사를 읽음 (Render 처음)
+
+	// ---- 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, RendererSsr.cpp) ----
+	// 이 뷰에 SSR 을 돌리는가: 설정 켬 + 디퍼드 + 디버그 뷰 0·24 + 컴퓨트·PSO·타깃 (타깃은 여기서 처음 만듦).
+	bool UseSsr(ViewTarget& view);
+	// 디퍼드 라이팅·SSS 뒤, 포워드 앞 (RenderDeferredScene). 들어올 때 hdr 는 RenderTarget, 깊이는 DepthRead, G-buffer 는 ShaderResource.
+	// 추적 (컴퓨트, hdr → ssrColor) → 합성 (PS, hdr 에 가산). 나갈 때 hdr 는 RenderTarget.
+	void RenderSsr(RHI::CommandList& cmd, ViewTarget& view, bool mainView);
+	bool EnsureSsrTargets(ViewTarget& view);
+	void DestroySsrTargets(ViewTarget& view);
+	PipelineHandle GetSsrCompositePipeline(bool debug);
+
+	// ---- 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 3.4~3.6·4.3, RendererRainWaves.cpp) ----
+	// PrepareRain 다음 (업로드 구간 안): 격자 중심·이동 칸, 걸음 수, 발 목록 → m_frameWave, b0 rainWave 값. 텍스처도 여기서 맞춤.
+	void PrepareRainWaves(const Scene& scene, const Camera& camera);
+	// 렌더 패스 밖, 프레임 셋을 꽂기 전: 시뮬레이션 × 걸음 수 → 기울기. 끝나면 기울기·높이 텍스처는 ShaderResource (프레임 셋 t43).
+	void DispatchRainWaves(RHI::CommandList& cmd);
+	bool EnsureRainWaveTargets(uint32_t resolution);
+	void DestroyRainWaveTargets();
+	void ClearRainWaveHeights();   // 다음 걸음이 높이 0 에서 시작하게 (텍스처를 지우는 대신 "지움" 표시 — 첫 걸음이 이전 높이를 읽지 않음)
 	PipelineHandle GetLightningPipeline();
 	void ClearLightningHistory();   // 진행 중 낙뢰를 끊고 첫 낙뢰 대기를 다시 시작 (ResetTemporalHistory)
 	void DestroyLightning();
@@ -1163,6 +1233,14 @@ private:
 		bool dofFailed = false;
 		DofViewState dof;
 		bool HasDof() const { return dofGatherSet.IsValid(); }
+		// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, RendererSsr.cpp). SSR 이 처음 켜질 때 만듦 (EnsureSsrTargets, 1080p 약 16 MB).
+		//   ssrColor   RGBA16F 뷰 크기: rgb = 반사 색 (맞은 자리의 hdr), a = 신뢰도 (0 = 큐브맵 그대로). 디버그 뷰 24 면 진단 색
+		// ssrTraceSet = Layout_SsrTrace (깊이·G-buffer·hdr 를 가리킴), ssrCompositeSet = Layout_SsrComposite { b4, t44 }.
+		TextureHandle ssrColor;
+		ResourceSetHandle ssrTraceSet;
+		ResourceSetHandle ssrCompositeSet;
+		bool ssrFailed = false;
+		bool HasSsr() const { return ssrCompositeSet.IsValid(); }
 		uint32_t width = 0;
 		uint32_t height = 0;
 		bool IsValid() const { return depth.IsValid() && hdr.IsValid() && hdrSet.IsValid(); }
@@ -1309,7 +1387,7 @@ private:
 	//   Layout_Post      b0, b4, t13, s6, t20 가중치 (모두 PS)
 	//   Layout_BlurCompute b4, t13 입력, u0 출력, t20 가중치 (모두 CS)
 	//   Layout_BlurWeights b4, u0 가중치 버퍼 (모두 CS)
-	//   나머지 (파티클·G-buffer·SSAO·시간·클러스터 비닝·UI) 는 CreateLayouts 에 적음. 모두 Layout_Count = 29 개 (Layout_Outline 은 2단계 외곽선, Layout_InstanceCull 은 4단계 GPU 컬링, Layout_Dof* 다섯은 피사계 심도).
+	//   나머지 (파티클·G-buffer·SSAO·시간·클러스터 비닝·UI) 는 CreateLayouts 에 적음. 모두 Layout_Count = 33 개 (Layout_Outline 은 2단계 외곽선, Layout_InstanceCull 은 4단계 GPU 컬링, Layout_Dof* 다섯은 피사계 심도, Layout_Ssr* 둘은 화면 공간 반사, Layout_RainWave* 둘은 웅덩이 파동).
 	BindingLayoutHandle m_layouts[Layout_Count];
 	BindingLayoutDesc m_layoutDescs[Layout_Count];
 	ResourceSetHandle m_frameSet;
@@ -1330,6 +1408,7 @@ private:
 	std::unordered_map<uint32_t, PipelineHandle> m_gbufferPipelines;   // GetGBufferPipelineFor (키는 메인과 같은 모양)
 	PipelineHandle m_deferredLightPipeline;
 	PipelineHandle m_deferredLightHairPipeline;
+	PipelineHandle m_ssrCompositePipelines[2];   // SSR 합성: [0] hdr 가산, [1] 덮어쓰기 (디버그 뷰 24)
 	PipelineHandle m_ssaoPipelines[2];   // [blur]
 	PipelineHandle m_sssPipelines[4];    // [0] 라이팅 SSS 변형, [1] 가로, [2] 세로, [3] 라이팅 SSS + 머리카락 변형
 
@@ -1384,6 +1463,8 @@ private:
 	// ---- 피부 SSS ----
 	BufferHandle m_sssCB;                          // b4 Dynamic (SssConstants). 가로·세로 패스마다 올림
 	BufferHandle m_dofCB;                          // b4 Dynamic (DofConstants). 피사계 심도 패스마다 올림 (RendererDof.cpp)
+	BufferHandle m_ssrCB;                          // b4 Dynamic (SsrConstants). SSR 뷰마다 한 번 (RendererSsr.cpp)
+	uint32_t m_ssrFrame = 0;                       // SSR 지터 씨앗 (TAA 가 켜진 프레임만 셈)
 	// 메인 뷰 초점 버퍼 리드백 (통계·자동 검증 로그 dofFocus=). 링 슬롯마다 Staging 하나 — 클러스터 통계와 같은 방식
 	static constexpr uint32_t kDofReadbackSlots = 4;
 	BufferHandle m_dofReadback[kDofReadbackSlots];
@@ -1565,6 +1646,51 @@ private:
 	FrameRain m_frameRain;
 	BufferHandle m_rainCB;                 // b8 Dynamic (RainConstants). 비가 있는 프레임에 한 번
 	ResourceSetHandle m_rainSet;           // Layout_Rain { b8, t0 튐 플립북, s0 }
+	// 웅덩이 파동 (RendererRainWaves.cpp). 높이 세 장을 돌려 씀: 걸음마다 h[n−1] = m_waveHeights[(m_waveCurrent + 2) % 3],
+	// h[n] = m_waveHeights[m_waveCurrent], h[n+1] → m_waveHeights[(m_waveCurrent + 1) % 3]. 셋은 m_waveCurrent 별로 미리 만들어 둠.
+	struct FrameWave
+	{
+		bool active = false;                 // 이번 프레임 b0 rainWave 가 유효 (기울기 텍스처를 한 번이라도 씀)
+		float strength = 0.0f;               // b0 rainWave.w (Rain::waveStrength)
+		uint32_t steps = 0;                  // 이번 프레임 걸음 수 (0~4)
+		int32_t shiftX = 0;                  // 첫 걸음에 밀어 읽을 칸
+		int32_t shiftZ = 0;
+		bool clear = false;                  // 첫 걸음이 이전 높이를 0 으로 봄 (초기화)
+		RainWaveConstants constants = {};    // b4 (첫 걸음 값. 다음 걸음은 shift = 0, 디딤 깊이 뺌)
+		uint32_t stompCount = 0;             // constants.feet 앞쪽 몇 개가 첫 걸음에만 디딤을 더 깎는가
+		float stompDepth[kMaxRainWaveFeet] = {};
+	};
+	FrameWave m_frameWave;
+	TextureHandle m_waveHeights[3];        // R32F 높이 (m), SRV + UAV
+	TextureHandle m_waveSlope;             // RGBA16F 기울기·높이 (프레임 셋 t43). 핸들은 해상도가 바뀔 때만 바뀜
+	ResourceSetHandle m_waveSimSets[3];    // Layout_RainWaveSim, m_waveCurrent = i 일 때 { b0, b4, h[i], h[(i+2)%3], u0 = h[(i+1)%3] }
+	ResourceSetHandle m_waveSlopeSets[3];  // Layout_RainWaveSlope, 최신 높이 = h[i]
+	BufferHandle m_waveCB;                 // b4 Dynamic (RainWaveConstants). 걸음마다
+	uint32_t m_waveResolution = 0;         // 지금 텍스처 해상도 (0 = 없음)
+	bool m_waveFailed = false;             // 텍스처·셋 생성 실패 (다시 시도하지 않음)
+	uint32_t m_waveCurrent = 0;            // 최신 높이 h[n] 의 번호
+	bool m_waveHasState = false;           // 높이 텍스처에 유효한 상태가 있음 (거짓이면 다음 걸음은 0 에서 시작)
+	int32_t m_wavePendingShiftX = 0;       // 지금 h[n] 텍스처가 쓰인 뒤 격자가 옮겨진 칸 — 다음 걸음이 그 텍스처를 h[n−1] 로 읽을 때 밀어 읽음
+	int32_t m_wavePendingShiftZ = 0;
+	float m_waveGridMinX = 0.0f;           // 지금 높이 텍스처의 격자 최소 모서리 (월드 xz). b0 rainWave 가 이 값을 씀
+	float m_waveGridMinZ = 0.0f;
+	float m_waveGridSize = 0.0f;           // 격자 한 변 (m)
+	double m_waveAccum = 0.0;              // 아직 걸음으로 쓰지 않은 시간 (초)
+	float m_waveIdleTime = 0.0f;           // 마지막 발이 사라진 뒤 지난 시간 (반감기 10 번이 지나면 멈추고 지움)
+	uint64_t m_waveRainObject = 0;         // 파동을 만든 Rain 오브젝트 (바뀌면 지움)
+	uint64_t m_waveStepCount = 0;          // 지금까지 돈 걸음 수 (시험용 발 pulse 는 0 번째 걸음만, circle 의 시간)
+	bool m_waveTexturesReady = false;      // 기울기 텍스처에 한 번이라도 썼음 (아니면 검은 텍스처를 꽂음)
+	TextureHandle m_frameSetRainWave;      // 프레임 셋 t43 에 지금 꽂힌 텍스처 (바뀌면 UpdateFrameSet 이 셋을 다시 만듦)
+	// 발 접촉 기억 (WaterInteractor, 4단계): 발마다 지난 월드 위치·닿았는지. 키 = 오브젝트 id × 64 + 발 번호
+	struct WaveFootHistory
+	{
+		DirectX::XMFLOAT3 position = {};
+		bool contact = false;
+		uint64_t frame = 0;
+	};
+	std::unordered_map<uint64_t, WaveFootHistory> m_waveFootHistory;
+	std::vector<WaveFootDebug> m_waveFeetDebug;   // GetWaveFeetDebug
+	uint64_t m_waveFrame = 0;
 	// 선택 외곽선
 	std::vector<uint64_t> m_outlineIds;    // SetOutlineObjects (GameObject id)
 	std::vector<uint32_t> m_outlineItems;  // 이번 프레임 외곽선을 그릴 m_drawList 인덱스 (RenderOutlinePass 가 채움, 할당 재사용)

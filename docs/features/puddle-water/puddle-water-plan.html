@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계획 · 웅덩이 물 (화면 공간 반사 + 높이장 파동 시뮬레이션) — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+ul.todo { list-style: none; padding-left: 4px; }
+ul.todo > li { margin: 7px 0; padding-left: 26px; position: relative; }
+ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
+.foot { color: var(--ink3); font-size: 13px; }
+figure { margin: 14px 0; } figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 6px; }
+svg text { fill: var(--ink); font: 13px -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+svg .ln { stroke: var(--ink2); fill: none; }
+svg .sheet { fill: var(--accent-bg); stroke: var(--accent); }
+svg .curve { stroke: var(--accent); stroke-width: 2.5; fill: none; }
+svg .ok { stroke: var(--ok); stroke-width: 2.5; fill: none; }
+svg .warn { stroke: var(--warn); stroke-width: 2; fill: none; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#overview">0. 한눈에 보기</a>
+  <a href="#now">1. 지금 엔진 (코드 확인 결과)</a>
+  <a href="#ref">2. 상용 엔진에서 쓰는 방법</a>
+  <b>개념</b>
+  <a href="#concept">3. 개념</a>
+  <a class="sub" href="#c-ssr">3.1 화면 공간 반사(SSR)</a>
+  <a class="sub" href="#c-swap">3.2 큐브맵 반사를 SSR 로 바꿔치기</a>
+  <a class="sub" href="#c-fresnel">3.3 손 계산: 웅덩이가 얼마나 비치나</a>
+  <a class="sub" href="#c-wave">3.4 높이장 파동 방정식</a>
+  <a class="sub" href="#c-cfl">3.5 손 계산: 격자·시간 간격·안정 조건</a>
+  <a class="sub" href="#c-source">3.6 캐릭터가 물을 흔드는 방식</a>
+  <b>설계</b>
+  <a href="#design">4. 설계 결정</a>
+  <a class="sub" href="#d-table">4.1 결정 표</a>
+  <a class="sub" href="#d-settings">4.2 설정 값</a>
+  <a class="sub" href="#d-flow">4.3 프레임 안 순서와 패스</a>
+  <a class="sub" href="#d-gpu">4.4 텍스처·상수·레이아웃</a>
+  <a class="sub" href="#d-repro">4.5 TAA 와 재현성</a>
+  <a class="sub" href="#d-edge">4.6 경계 사례</a>
+  <b>단계</b>
+  <a href="#s1">1단계 · SSR 추적과 합성</a>
+  <a href="#s2">2단계 · SSR 다듬기</a>
+  <a href="#s3">3단계 · 수면 파동 시뮬레이션</a>
+  <a href="#s4">4단계 · 캐릭터가 물을 흔듦</a>
+  <a href="#s5">5단계 · 선택 과제</a>
+  <b>마무리</b>
+  <a href="#verify">5. 검증과 측정</a>
+  <a href="#commits">6. 커밋 단위</a>
+  <a href="#files">7. 바뀌는 파일과 문서</a>
+  <a href="#unknown">8. 확인 결과와 미확인 사항</a>
+  <a class="sub" href="#u-checked">8.1 코드로 확인한 것</a>
+  <a class="sub" href="#u-open">8.2 남은 미확인 사항</a>
+  <a href="#refs">9. 참고</a>
+</nav>
+<main>
+<header class="top">
+  <h1>웅덩이 물 — 화면 공간 반사(SSR) + 높이장 파동 시뮬레이션</h1>
+  <p>비가 오면 생기는 웅덩이를 물처럼 보이게 하는 계획입니다. 두 가지를 더합니다.</p>
+  <ul>
+    <li><b>화면 공간 반사(SSR):</b> 지금 웅덩이에는 하늘 큐브맵만 비칩니다. 화면에 그려진 건물·기둥·캐릭터가 비치도록, 깊이 버퍼를 따라 반사 광선을 진행시켜 맞은 픽셀의 색을 가져옵니다. 비치는 세기는 이미 있는 프레넬 항이 정하므로, 비스듬히 볼수록 거울처럼 됩니다.</li>
+    <li><b>수면 파동 시뮬레이션:</b> 카메라 주변 바닥을 덮는 높이 텍스처에서 파동 방정식을 풉니다. 플레이어나 몬스터의 발이 웅덩이를 밟으면 그 자리를 눌러 파동을 만들고, 파동은 퍼지고 겹치고 웅덩이 가장자리에서 튕깁니다. 웅덩이 노멀이 파동을 따라 기울어 반사가 일렁입니다.</li>
+  </ul>
+  <div class="box"><p><b>진행 방식.</b> 1·2단계는 SSR, 3·4단계는 파동입니다. 두 갈래는 서로 기대지 않아 따로 끝낼 수 있습니다. SSR 을 먼저 하는 이유는 파동이 반사를 일렁이게 할 때 가장 잘 보이기 때문입니다. 5단계(Hi-Z, 거친 반사 흐림, 포워드 경로 SSR, 발밑 물보라 등)는 선택입니다.</p></div>
+  <p>2026-12-09 작성. 기준: 커밋 <code>c780107</code>. <span class="tag p">제안</span> 표시는 코드에 아직 없는 설계 권고입니다.</p>
+<div class="box ok"><p><b>구현됨 (2026-12-09, 1~4단계).</b> 5단계 선택 과제는 하지 않았습니다. 이 문서의 본문은 계획 당시 그대로이고, 구현하면서 바뀐 점은 아래에 모았습니다. 검증·측정 결과는 <a href="puddle-water-record.html">웅덩이 물 구현 기록</a>에 있습니다.</p>
+<p>구현하면서 바뀐 점:</p>
+<ul>
+<li>SSR 맞음 판정: 후보마다 이진 탐색으로 좁힌 자리의 깊이 차가 두께 안일 때만 맞음으로 보고, 아니면 계속 진행합니다. 처음 방식은 한 걸음에 두께를 넘어간 광선을 놓치고 얇은 물체 뒤로 지나간 광선을 맞은 것으로 봤습니다.</li>
+<li>발 모양은 가우스가 아니라 평균이 0 인 가우스 차(DoG)입니다. 가우스로 h[n+1] 을 깎으면 평균 높이가 계속 떨어졌습니다.</li>
+<li>격자가 옮겨지면 h[n] 뿐 아니라 다음 걸음의 h[n−1] 도 밀어 읽습니다(쌓인 이동). 초기화 때는 0 을 쓰는 디스패치를 먼저 합니다.</li>
+<li>파동이 없을 때 t43 에는 검은 텍스처 대신 흰 텍스처를 꽂습니다(내장 2D 에 검은 것이 없음, <code>rainWave.w</code> = 0 이라 읽지 않음).</li>
+<li>셰이더 파일 이름은 <code>*ComputeShader.hlsl</code>·<code>*PixelShader.hlsl</code> 이고, 공통 헤더 <code>RainWave.hlsli</code> 를 더했습니다.</li>
+<li><code>WaterInteractor</code> 기본값은 <code>footNames</code> "toebase", <code>contactHeight</code> 0.08 m 입니다. 발 속력의 dt 는 장면을 움직인 dt(<code>--frame-dt</code> 포함)를 씁니다. 발 조인트 캐시는 하지 않았습니다.</li>
+<li>시험용 펄스 깊이는 2 mm 입니다. 파동 속력은 링 반지름의 시간 기울기로, 안정성은 포화 픽셀 수가 늘지 않는 것으로 확인했습니다.</li>
+<li>개수: 셰이더 71 → 75개, 컴퓨트 패스 20 → 23개, 그래픽 패스 42 → 43개, 레이아웃 29 → 33개, 상수버퍼 15 → 17개, b0 656 → 672 B, 스크립트 ABI 4 → 6.</li>
+</ul>
+</div>
+  <p><b>이 문서를 쓰는 동안 엔진 코드는 고치지 않았습니다.</b></p>
+  <p>2장의 상용 엔진 사례는 기억에 의존했습니다. 9장 참고 문헌은 두 편을 빼고 제목·저자·실존 여부만 웹 검색으로 확인했으며, 내용은 다시 읽지 않았습니다. 그 두 편을 포함해 확인한 것과 확인하지 못한 것은 <a href="#unknown">8장</a>에 모았습니다.</p>
+  <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준이며, 테스트 프로젝트 파일은 저장소 루트 기준(Projects/…)입니다. 체크박스는 표시용이며 저장되지 않습니다.</p>
+</header>
+
+<section id="overview">
+<h2>0. 한눈에 보기</h2>
+<table>
+<thead><tr><th>부분</th><th>하는 일</th><th>어디서</th></tr></thead>
+<tbody>
+<tr><td>SSR 추적</td><td>G-buffer 픽셀 중 매끈한 것(거칠기 ≤ <code>ssrMaxRoughness</code>)만 골라, 깊이로 월드 위치를 되살리고 반사 방향으로 화면 위를 걸어가며 깊이 버퍼와 부딪는 곳을 찾습니다. 맞으면 그 픽셀의 hdr 색과 신뢰도를 씁니다</td><td>GPU 컴퓨트, 디퍼드 라이팅·SSS 뒤, 포워드 패스 앞</td></tr>
+<tr><td>SSR 합성</td><td>디퍼드 라이팅이 이미 더해 둔 큐브맵 반사를 빼고 SSR 색을 더합니다(<a href="#c-swap">3.2</a>). 반사 세기(프레넬)는 큐브맵 반사와 같은 BRDF 항을 씁니다</td><td>GPU 풀스크린 픽셀 셰이더, hdr 에 가산</td></tr>
+<tr><td>파동 시뮬레이션</td><td>카메라 xz 중심 16 m 사각형을 512 × 512 칸 높이 텍스처로 덮고, 고정 시간 간격(1/60 초)으로 파동 방정식을 풉니다. 웅덩이가 아닌 칸은 벽이라 파동이 튕깁니다</td><td>GPU 컴퓨트, 비 차폐 맵 뒤·메인 패스 앞, 프레임에 한 번</td></tr>
+<tr><td>파동 → 노멀</td><td>높이의 기울기를 텍스처 한 장에 쓰고, 재질 셰이더가 웅덩이 노멀에 더합니다. 빗방울 물결(<code>RainRipple</code>)과 함께 쓰입니다</td><td>GPU 컴퓨트(기울기) + 재질 PS(<code>ApplyWetNormal</code>)</td></tr>
+<tr><td>캐릭터</td><td>새 컴포넌트 <code>WaterInteractor</code> 를 단 오브젝트의 발 조인트(없으면 오브젝트 위치)가 웅덩이를 밟으면, 움직이는 속력만큼 그 자리를 눌러 파동을 만듭니다</td><td>CPU(발 위치·속력·접촉) → 파동 상수버퍼</td></tr>
+</tbody>
+</table>
+<div class="box warn"><p><b>앞 대화 정정.</b></p>
+<ul>
+<li>"SSR 은 컴퓨트 패스 1~2 개와 합성"이라고 했습니다. 합성은 컴퓨트가 아니라 풀스크린 픽셀 셰이더로 잡았습니다. 큐브맵 반사를 빼려면 프리필터 큐브를 샘플러로 읽어야 하는데, 디퍼드 라이팅이 쓰는 프레임 셋·G-buffer 셋을 그대로 꽂을 수 있는 쪽이 픽셀 셰이더이기 때문입니다(<a href="#d-table">4.1</a>).</li>
+<li>앞 대화에서 "상호작용 B"라고 부른 높이장 시뮬레이션은 "2~3단계"라고 했습니다. 이 계획에서는 시뮬레이션(3단계)과 캐릭터 연결(4단계) 두 단계입니다. 발 조인트 찾기·접촉 판정이 셰이더와 따로 검증할 일이라 나눴습니다.</li>
+</ul></div>
+</section>
+
+<section id="now">
+<h2>1. 지금 엔진 (코드 확인 결과)</h2>
+<h3>웅덩이와 반사</h3>
+<ul>
+<li><b>웅덩이 자리:</b> <code>Shaders/Rain.hlsli</code> 의 <code>RainPuddle</code> 이 월드 xz 값 노이즈 두 겹을 문턱값 <code>lerp(0.85, 0.3, puddles)</code> 와 비교해 정합니다. 거의 수평(법선 y &gt; 0.95)이고 젖음이 0.5 를 넘은 면에만 생기며, 지형이 오목한지는 보지 않습니다.</li>
+<li><b>웅덩이 재질:</b> <code>MaterialSurface.hlsli</code> 의 <code>ApplyWetness</code> 가 albedo 를 최대 0.6 배, metallic 을 0, 거칠기를 0.03 으로 만들고, <code>ApplyWetNormal</code> 이 노멀을 지오메트리 노멀 쪽으로 평평하게 한 뒤 빗방울 물결(<code>RainRipple</code>)을 더합니다. 둘 다 <code>EvaluateMaterialSurface</code> 안에서 G-buffer 에 쓰기 전에 부르므로 <b>디퍼드 G-buffer 에는 이미 웅덩이의 거칠기·노멀이 들어 있습니다.</b> 웅덩이 양 자체는 저장하지 않습니다.</li>
+<li><b>반사:</b> 환경 반사는 <code>Shading.hlsli</code> 의 <code>EnvironmentLighting</code>·<code>ShadeEnvironmentSplit</code> 이 <code>prefilteredMap</code>(t11 하늘 큐브) × (F0·A + F90·B) × 세기 × AO 로 구합니다. (A, B) 는 BRDF LUT(t12) 값이고, 여기에 프레넬이 들어 있습니다. 그래서 프레넬은 이미 있고, 비치는 대상이 하늘뿐입니다. <a href="../rain/rain-record.html">비 구현 기록</a>의 한계 목록에도 "젖은 바닥·웅덩이의 반사는 IBL 큐브맵뿐"이라고 적혀 있습니다.</li>
+<li><b>SSR·Hi-Z:</b> 엔진에 없습니다. 깊이 밉 체인도 없습니다. 바다(<code>Ocean</code>)도 같은 IBL 경로만 씁니다.</li>
+</ul>
+<h3>프레임 순서</h3>
+<ul>
+<li><code>Renderer::Render</code>: <code>PrepareRain</code> → <code>UploadPerFrameConstants</code> → <code>UpdateFrameSet</code> → <code>DispatchClusterBinning</code> → ShadowPass → <code>RenderRainOcclusionPass</code> → <code>DispatchInstanceCull</code> → <code>RenderScenePass</code>(메인) → <code>PrepareDof</code> → <code>ApplyHdrEffects</code> → 톤매핑.</li>
+<li><b>디퍼드</b>(<code>RendererDeferred.cpp</code> 의 <code>RenderDeferredScene</code>): G-buffer(MRT 7 장) → SSAO(픽셀 셰이더) → DeferredLight(hdr 에 가산) → 피부 SSS 블러 → 깊이를 DepthWrite 로 전환 → Forward.<br>Forward 에서는 <code>DrawItems(ForwardRest)</code> 한 번으로 포워드 전용 불투명 → 하늘 → 블렌딩을 순서대로 그립니다.</li>
+<li><b>포워드</b>: <code>RenderScenePass</code> 의 한 패스(hdr + velocity + 깊이)에서 불투명 → 하늘 → 블렌딩.</li>
+<li>두 경로 모두 그다음 Effects 패스(파티클 시뮬레이션·정렬, 궤적, 파티클, 비, 디버그 선)를 거쳐 <code>ApplyHdrEffects</code>(TAA → DOF → 모션 블러 → 블러 → 낙뢰 → 블룸)로 갑니다.</li>
+<li>SSS 블러 뒤, 포워드 앞에서는 깊이가 아직 DepthRead 입니다(<code>RenderDeferredScene</code> 주석 "깊이는 아직 DepthRead"). D3D12 의 DepthRead 는 NON_PIXEL_SHADER_RESOURCE 를 포함하므로(<code>D3D12Convert.cpp</code>) 컴퓨트가 읽을 수 있고, DOF 가 이미 그렇게 읽습니다.</li>
+</ul>
+<h3>G-buffer·깊이·b0</h3>
+<table>
+<thead><tr><th>타깃</th><th>포맷</th><th>내용 (<code>GBuffer.hlsli</code>, <code>GBufferPixelShader.hlsl</code>)</th></tr></thead>
+<tbody>
+<tr><td>hdr</td><td>RGBA16F (RT·SRV·UAV)</td><td>발광, a = 알파. 라이팅이 여기에 더함</td></tr>
+<tr><td>GB0 (t25)</td><td>RGBA8 sRGB</td><td>albedo, AO</td></tr>
+<tr><td>GB1 (t26)</td><td>RGBA16F</td><td>팔면체 셰이딩 노멀(xy), 지오메트리 노멀(zw)</td></tr>
+<tr><td>GB2 (t27)</td><td>RGBA8 sRGB</td><td>F0, a = 거칠기</td></tr>
+<tr><td>GB3 (t28)</td><td>RGBA8</td><td>metallic, F90, 클리어코트, 코팅 거칠기</td></tr>
+<tr><td>GB4 (t32)</td><td>RGBA8</td><td>r = 셰이딩 모델(0~3), g = SSS, b·a = 피부·머리카락용</td></tr>
+<tr><td>깊이 (t23)</td><td>D24_UNORM_S8_UINT, 밉 1</td><td>지터가 들어간 투영 기준</td></tr>
+</tbody>
+</table>
+<ul>
+<li>b0 <code>PerFrame</code>(<code>Common.hlsli</code>, C++ <code>ShaderConstants.h</code> 의 <code>PerFrameConstants</code>)은 656 B 이고 <code>static_assert</code> 로 고정돼 있습니다. <code>viewProj</code>·<code>invViewProj</code>·<code>proj</code> 는 TAA 지터가 들어간 행렬이라(<code>UploadPerFrameConstants</code>) 깊이 버퍼와 짝이 맞습니다. <code>invProj</code>·<code>invView</code> 는 없습니다. 깊이 → 뷰 거리 변환은 <code>ViewDepthFromDevice</code> 가 있습니다.</li>
+<li>포워드 경로는 hdr·velocity 만 씁니다. 노멀·거칠기 버퍼가 없어 화면 공간에서 반사 방향을 알 수 없습니다. 디버그 뷰 5 는 프레임 전체를 포워드로 그립니다(<code>UseDeferred</code>).</li>
+</ul>
+<h3>비 차폐 맵과 컴퓨트</h3>
+<ul>
+<li><b>차폐 맵</b>(<code>RendererRain.cpp</code> 의 <code>PrepareRain</code>): 메인 카메라 xz 를 텍셀 크기로 반올림한 점이 중심입니다. <code>D32_FLOAT</code> 텍스처를 해상도가 바뀔 때만 다시 만들고, 프레임 셋 t24 로 PS 에 꽂힙니다. 비가 없으면 흰 텍스처를 꽂습니다(<code>UpdateFrameSet</code>).</li>
+<li><b>프레임 셋 재생성 규칙:</b> <code>UpdateFrameSet</code> 은 환경 텍스처·클러스터 버퍼·차폐 맵 핸들이 지난번과 같으면 셋을 그대로 둡니다. 핸들이 바뀌면 셋 전체를 다시 만듭니다. 매 프레임 핸들이 바뀌는 텍스처를 프레임 셋에 꽂으면 매 프레임 셋을 다시 만들게 됩니다.</li>
+<li><b>차폐 맵 패스</b>(<code>RenderRainOcclusionPass</code>)는 <code>DrawDepthView</code> 로 그림자 투영체를 그립니다. 캐릭터도 맵에 들어가므로, 캐릭터 발밑 바닥 높이를 이 맵으로 알 수는 없습니다(<a href="#c-source">3.6</a>).</li>
+<li><b>컴퓨트 패스 틀:</b> <code>Renderer.h</code> 의 <code>ShaderId</code>·<code>LayoutId</code>·<code>ComputePassId</code> 와 <code>Renderer.cpp</code> 의 <code>kShaders</code>·<code>kComputePasses</code>·<code>CreateLayouts</code> 에 등록하고, 파이프라인은 <code>GetComputePipeline</code> 이 처음 쓸 때 만듭니다.<br>뷰마다 텍스처를 만드는 본보기는 <code>RendererDof.cpp</code> 의 <code>EnsureDofTargets</code>·<code>RenderDof</code> 이고, 메인 패스 앞에서 도는 컴퓨트의 본보기는 <code>RendererClusterBin.cpp</code> 입니다. 일반 텍스처 풀은 없습니다.</li>
+<li><b>가산 풀스크린 패스:</b> <code>RendererPost.cpp</code> 의 <code>GetPostPipeline(additive)</code> 가 블룸용 가산 파이프라인(<code>m_postAddDesc</code>)을 만듭니다.</li>
+<li><b>슬롯:</b> SRV 는 t42(<code>kSRVSlotDofFocus</code>)까지 쓰고 있습니다. t43 부터 비어 있습니다.</li>
+</ul>
+<h3>시간과 캐릭터</h3>
+<ul>
+<li><b>dt:</b> 렌더러는 <code>totalTime</code> 만 받습니다. <code>PrepareRain</code> 은 스스로 dt 를 구해 0.25 초로 자르고, 파티클은 <code>ComputeEffectDt</code>(0.1 초로 자름, <code>--particle-step</code> 이면 고정 간격)를 씁니다. 렌더러에는 고정 간격 누산기가 없습니다. 게임 쪽은 <code>Core/Time.cpp</code> 의 <code>ConsumeFixedStep</code>(기본 1/60)이 <code>Scene::FixedUpdate</code> 를 돌립니다.</li>
+<li><b>재현용 플래그:</b> 비 관련 플래그는 <code>--rain-time=</code> 하나입니다(<code>AppBase.cpp</code> → <code>rainTimeOverride</code>). 비 시계를 고정하고 젖음을 목표값으로 바로 맞춥니다.</li>
+<li><b>캐릭터:</b> 태그·레이어가 없고, <code>Animator</code> 는 헤더 없이 <code>Scene/Animator.cpp</code> 에만 있습니다.<br>조인트 월드 위치는 <code>GameObject</code> 의 <code>SkeletonPose::jointToObject[j]</code> × 오브젝트 월드 행렬입니다(<code>SkeletonDebug.cpp</code> 의 <code>DrawSkeletonDebug</code>).<br>조인트 이름은 포즈에 없으므로 모델 노드 이름(<code>model-&gt;nodes[skin-&gt;joints[j]].name</code>, <code>SkinPose.cpp</code> 와 같은 경로)으로 찾습니다.</li>
+<li><b>컴포넌트 추가:</b> <code>Behaviour</code> 를 상속하고 <code>Reflect</code> + <code>SHERLOCK_BEHAVIOUR</code> 를 쓰면 직렬화(<code>SceneSerializer</code>)와 인스펙터(<code>Editor</code>)가 저절로 붙습니다(검 궤적 <code>TrailRenderer</code> 가 본보기).</li>
+</ul>
+</section>
+
+<section id="ref">
+<h2>2. 상용 엔진에서 쓰는 방법</h2>
+<p>기억으로 쓴 표입니다. 자료 제목·저자만 확인했습니다(<a href="#refs">9장</a>).</p>
+<table>
+<thead><tr><th>주제</th><th>방법</th><th>특징</th></tr></thead>
+<tbody>
+<tr><td rowspan="4">반사</td><td>선형 진행 SSR</td><td>반사 광선을 화면에서 일정 간격으로 진행하며 깊이와 비교합니다. 단순하고, 표본 수와 두께 값에 따라 품질이 갈립니다</td></tr>
+<tr><td>원근 보정 DDA (McGuire·Mara 2014)</td><td>광선을 화면 픽셀 단위로 빠짐없이 밟습니다. 투영된 1/z 를 선형 보간해 원근을 맞춥니다</td></tr>
+<tr><td>Hi-Z 추적 (Uludag 2014), 확률적 SSR (Frostbite 2015)</td><td>깊이 밉 체인으로 빈 공간을 건너뛰어 빨라집니다. 확률적 SSR 은 거칠기마다 광선 방향을 흩고 시간·공간 필터로 잡음을 줄여 흐린 반사까지 다룹니다</td></tr>
+<tr><td>평면 반사, 반사 프로브</td><td>평면 반사는 씬을 한 번 더 그려 화면 밖도 비칩니다(높이가 제각각인 웅덩이에는 맞지 않음). 프로브는 SSR 이 못 찾을 때의 대체로 씁니다</td></tr>
+<tr><td rowspan="3">물 상호작용</td><td>링 데칼·플립북</td><td>밟은 자리에 미리 만든 물결 애니메이션을 띄웁니다. 싸지만 물결끼리 섞이지 않습니다</td></tr>
+<tr><td>높이장 파동 방정식 (Müller-Fischer 2008)</td><td>격자 높이를 이웃과의 차이로 가속해 퍼뜨립니다. 항적·간섭·반사파가 저절로 나옵니다</td></tr>
+<tr><td>iWave (Tessendorf 2004)</td><td>2D 합성곱으로 수면파의 분산(파장마다 속력이 다름)까지 흉내 냅니다. 파동 방정식보다 비쌉니다</td></tr>
+</tbody>
+</table>
+<p>이 계획은 <b>선형 진행 SSR + 이진 탐색 다듬기</b>(Hi-Z 는 5단계 선택)와 <b>파동 방정식 높이장</b>을 고릅니다. 둘 다 이 엔진에 있는 틀(깊이 SRV, 컴퓨트 패스, 카메라 중심 텍스처)로 만들 수 있고, 결과를 손 계산으로 맞춰 볼 수 있습니다(<a href="#c-fresnel">3.3</a>, <a href="#c-cfl">3.5</a>).</p>
+</section>
+
+<section id="concept">
+<h2>3. 개념</h2>
+
+<h3 id="c-ssr">3.1 화면 공간 반사(SSR)</h3>
+<p>픽셀 하나의 반사를 이렇게 찾습니다.</p>
+<ol>
+<li>깊이와 <code>invViewProj</code> 로 그 픽셀의 월드 위치 P 를 되살립니다.</li>
+<li>G-buffer 노멀 N 과 시선 V 로 반사 방향 R = reflect(−V, N) 을 구합니다.</li>
+<li>P 와 P + R·<code>ssrMaxDistance</code> 를 화면에 투영해 화면 위의 선분을 만들고, 그 선분을 일정한 걸음으로 나아갑니다. 걸음마다 광선의 깊이와 그 자리 깊이 버퍼 값을 비교합니다.</li>
+<li>광선이 처음으로 표면 뒤로 들어간 걸음에서, 들어간 깊이가 두께(<code>ssrThickness</code>)보다 얕으면 "맞음"입니다. 바로 앞 걸음과 그 걸음 사이를 이진 탐색으로 좁혀 맞은 자리를 다듬습니다.</li>
+<li>맞은 자리의 hdr 색이 반사 색입니다. 못 찾으면 지금처럼 큐브맵 반사를 씁니다.</li>
+</ol>
+<p>화면에 없는 것은 비칠 수 없습니다. 광선이 화면 밖으로 나가거나, 카메라 쪽으로 향해 물체 뒷면을 봐야 하거나, 다른 물체에 가린 경우가 그렇습니다. 그래서 맞은 자리마다 <b>신뢰도</b>(0~1)를 매겨 화면 가장자리·카메라 쪽 광선·먼 거리에서는 큐브맵으로 부드럽게 넘어가게 합니다.</p>
+<p>걸음 간격이 일정하면 얇은 물체 사이로 광선이 빠지고 반사에 띠가 생깁니다. 픽셀마다 시작 위치를 걸음 한 칸 안에서 무작위로 밀면(지터) 띠가 잡음으로 바뀌고, TAA 가 그 잡음을 프레임에 걸쳐 평균합니다.</p>
+
+<h3 id="c-swap">3.2 큐브맵 반사를 SSR 로 바꿔치기</h3>
+<p>디퍼드 라이팅(<code>ShadeEnvironmentSplit</code>)은 이미 hdr 에 큐브맵 반사를 더해 두었습니다.</p>
+<pre><code>큐브 반사 = P · W · I · ao
+  P  = 프리필터 큐브(R, 거칠기 밉) × iblTint
+  W  = F0 · A + F90 · B      <span class="c">// (A, B) = BRDF LUT(N·V, 1 − 거칠기). 프레넬이 여기 들어 있음</span>
+  I  = environmentParams.x   <span class="c">// IBL 세기</span>
+  ao = 재질 AO × SSAO</code></pre>
+<p>SSR 이 찾은 색 S 는 이미 씬의 빛(조명·발광이 끝난 hdr 값)이므로 IBL 세기 I 를 곱하지 않습니다. 신뢰도 c 로 둘을 섞으면 합성 패스가 hdr 에 더할 값은 다음과 같습니다.</p>
+<pre><code>hdr += (S · ao − P · I · ao) · W · c · ssrIntensity
+  c = 1 이면 큐브 반사가 빠지고 S · W · ao 만 남음
+  c = 0 이면 아무것도 바뀌지 않음</code></pre>
+<p>더하는 값이 음수일 수 있지만 hdr 이 RGBA16F 라 가산 블렌딩이 음수도 그대로 받을 것으로 봅니다(실행 확인은 <a href="#u-open">8.2</a>). 원래 hdr 에 들어 있던 같은 P·W·I·ao 를 빼므로 결과는 0 아래로 내려가지 않습니다. 클리어코트 픽셀은 코팅 반사가 따로 있고 기본 층에 감쇠가 걸려 이 식이 맞지 않으므로 이 계획에서는 빼고(<a href="#d-table">4.1</a>), 머리카락·피부(셰이딩 모델 1~3)도 뺍니다.</p>
+
+<h3 id="c-fresnel">3.3 손 계산: 웅덩이가 얼마나 비치나</h3>
+<p>요청한 "물처럼 프레넬 반사"는 W 에 이미 들어 있습니다. SSR 이 바꾸는 것은 <b>무엇이</b> 비치느냐이고, <b>얼마나</b> 비치느냐는 지금과 같습니다. 눈높이 1.7 m 에서 앞 d m 의 웅덩이를 볼 때 Schlick 프레넬 F = F0 + (1 − F0)(1 − N·V)<sup>5</sup>, F0 = 0.04 로 계산하면:</p>
+<table>
+<thead><tr><th>거리 d</th><th>수평선에서 내려다본 각</th><th>N·V</th><th>F (반사 몫)</th><th>보이는 모습</th></tr></thead>
+<tbody>
+<tr><td>1 m</td><td>59.5°</td><td>0.862</td><td>0.040</td><td>어두운 바닥, 반사는 거의 안 보임</td></tr>
+<tr><td>2 m</td><td>40.4°</td><td>0.648</td><td>0.045</td><td>밝은 물체만 희미하게</td></tr>
+<tr><td>5 m</td><td>18.8°</td><td>0.322</td><td>0.178</td><td>반사가 또렷이 보임</td></tr>
+<tr><td>10 m</td><td>9.7°</td><td>0.168</td><td>0.424</td><td>거울에 가까움</td></tr>
+<tr><td>20 m</td><td>4.9°</td><td>0.085</td><td>0.657</td><td>거의 거울</td></tr>
+</tbody>
+</table>
+<p>엔진은 Schlick 식 대신 거칠기 0.03 의 BRDF LUT 값을 쓰지만, 테스트 씬의 LUT 로 계산해도 0.007 안에서 같습니다(<a href="#u-checked">8.1</a>). 물의 실제 F0 는 0.02(굴절률 1.33)라 가까운 웅덩이는 실제보다 두 배 밝게 비칩니다. 웅덩이 F0 를 0.02 로 낮추는 것은 이 계획 범위 밖입니다(<a href="#s5">5단계</a>).</p>
+
+<h3 id="c-wave">3.4 높이장 파동 방정식</h3>
+<p>수면을 격자로 나누고 칸마다 높이 h 하나만 둡니다. 한 칸의 높이는 이웃 네 칸의 평균보다 낮으면 위로, 높으면 아래로 가속됩니다(2차원 파동 방정식). 시간 간격 Δt, 칸 크기 Δx, 파동 속력 c 로 한 걸음은:</p>
+<pre><code>h[n+1] = h[n] + d · (h[n] − h[n−1]) + k · (h좌 + h우 + h앞 + h뒤 − 4 · h[n])
+  k = (c · Δt / Δx)²         <span class="c">// 이웃 차이가 가속으로 바뀌는 비율</span>
+  d = 0.25 ^ (Δt / 반감기)   <span class="c">// 감쇠: 진폭은 걸음마다 √d 배라 반감기마다 절반</span></code></pre>
+<p>세 시점(n−1, n, n+1)의 높이가 필요하므로 텍스처 세 장을 돌려 씁니다. 웅덩이가 아닌 칸은 높이를 0 으로 묶어 두면 그 칸이 벽이 되어 파동이 튕겨 돌아옵니다.</p>
+<p>캐릭터는 자기 자리의 높이를 조금 눌러 파동을 만듭니다. 움직이는 동안 계속 누르면 지나간 자리마다 파동이 생겨 서로 겹치며 V 자 항적이 됩니다. 이 식은 매 걸음 이웃 칸만 보므로 칸 수만큼 스레드를 돌리는 컴퓨트 셰이더 한 번이 한 걸음입니다.</p>
+
+<h3 id="c-cfl">3.5 손 계산: 격자·시간 간격·안정 조건</h3>
+<p>위 식은 c·Δt/Δx ≤ 1/√2 ≈ 0.707 일 때만 안정합니다. 넘으면 높이가 걸음마다 커져 폭주합니다. 기본값(<a href="#d-settings">4.2</a>)으로 계산하면:</p>
+<table>
+<thead><tr><th>값</th><th>계산</th><th>결과</th></tr></thead>
+<tbody>
+<tr><td>칸 크기 Δx</td><td>16 m / 512</td><td>0.03125 m (3.1 cm)</td></tr>
+<tr><td>걸음 Δt</td><td>고정</td><td>1/60 초</td></tr>
+<tr><td>속력 c</td><td>기본값. 깊이 2.5 cm 얕은 물의 √(g·깊이) = 0.50 m/s 와 비슷</td><td>0.5 m/s</td></tr>
+<tr><td>c·Δt/Δx</td><td>0.5 × (1/60) / 0.03125</td><td>0.267 (상한 0.707 안)</td></tr>
+<tr><td>k</td><td>0.267²</td><td>0.071</td></tr>
+<tr><td>속력 상한</td><td>0.707 × 0.03125 × 60</td><td>1.33 m/s. 패널 범위는 이 값의 90 %(1.19 m/s)로 자름</td></tr>
+<tr><td>가장 짧은 파장</td><td>약 4 칸</td><td>12.5 cm. 발 크기(반지름 0.12 m ≈ 4 칸)와 맞음</td></tr>
+<tr><td>감쇠 d</td><td>반감기 1 초, 0.25 ^ (1/60)</td><td>0.977 (진폭은 걸음마다 √d = 0.9885 배)</td></tr>
+<tr><td>메모리</td><td>높이 R32F 512² × 3 + 기울기·높이 RGBA16F 512²</td><td>3 MB + 2 MB = 5 MB</td></tr>
+</tbody>
+</table>
+<p>크기나 해상도를 바꾸면 Δx 가 바뀌므로 속력 상한을 다시 계산해 자릅니다(<code>PrepareRainWaves</code>, <a href="#d-flow">4.3</a>). 짧은 파장은 격자 때문에 계산보다 조금 느리게 퍼집니다(수치 분산). 5장 측정의 허용 오차를 10 % 로 둔 이유입니다.</p>
+<p>격자는 카메라를 따라 다닙니다. 중심은 차폐 맵과 같은 방식으로 칸 크기 단위로 반올림하며, 걸음을 하는 프레임에만 옮깁니다(<a href="#d-flow">4.3</a>). 중심이 칸 몇 개만큼 옮겨진 프레임에는 첫 걸음이 이전 높이를 그만큼 밀어서 읽습니다(<a href="#d-table">4.1</a>). 그래서 카메라가 움직여도 파동은 월드에 붙어 있습니다. 새로 들어온 가장자리 칸은 0 에서 시작합니다.</p>
+
+<h3 id="c-source">3.6 캐릭터가 물을 흔드는 방식</h3>
+<ul>
+<li><b>발 찾기:</b> <code>WaterInteractor</code> 를 단 오브젝트가 스킨 메시면, 조인트 이름에 <code>footNames</code>(기본 "toe", 대소문자 무시, 부분 일치)가 들어간 조인트를 발로 씁니다. 맞는 조인트가 없거나 스킨이 아니면 오브젝트 월드 위치 하나를 씁니다. 발목 조인트는 발바닥보다 18 cm 높아 접촉 판정에 맞지 않으므로 기본값에 넣지 않았습니다(<a href="#u-checked">8.1</a>).</li>
+<li><b>접촉:</b> 발의 월드 y 가 오브젝트 원점 y 보다 <code>contactHeight</code>(0.15 m) 넘게 높으면 발을 든 것으로 보고 건너뜁니다. 캐릭터 원점이 발바닥 높이에 있다고 가정합니다. 발밑 바닥 높이를 비 차폐 맵으로 알아낼 수는 없습니다. 차폐 맵은 그림자 투영체를 위에서 그린 것이라 캐릭터 자신이 들어 있어서, 발 위치에서 읽으면 캐릭터 머리 높이가 나옵니다.</li>
+<li><b>세기:</b> 발의 속력(지난 프레임 위치와의 차 ÷ dt)이 클수록 세게 누릅니다. 속력 1.5 m/s 에서 최대이고, 발을 막 디딘 프레임(접촉 시작)에는 한 번 더 눌러 디딤 물결을 만듭니다.</li>
+<li><b>모양:</b> 반지름 <code>radius</code> 의 가우스 모양으로 높이를 깎습니다. 깎는 양은 걸음마다 최대 2 mm × <code>strength</code> 입니다. 높이 단위가 m 라서, 기울기(높이 차 ÷ 칸 크기 3.1 cm)가 0.05~0.3 정도가 되어 노멀이 눈에 띄게 기웁니다.</li>
+<li><b>개수:</b> 한 프레임 최대 32 개 발을 상수버퍼로 올립니다. 넘으면 카메라에 가까운 것부터 고릅니다. 격자 밖의 발은 버립니다.</li>
+</ul>
+<p>시뮬레이션은 xz 평면 하나뿐입니다. 다리 위를 걷는 캐릭터가 그 아래 웅덩이를 흔드는 문제가 있습니다. 1차 구현은 이를 허용하고 <a href="#d-edge">4.6</a> 에 적어 둡니다.</p>
+</section>
+
+<section id="design">
+<h2>4. 설계 결정</h2>
+
+<h3 id="d-table">4.1 결정 표</h3>
+<table>
+<thead><tr><th>결정</th><th>고른 것</th><th>이유</th><th>고르지 않은 것</th></tr></thead>
+<tbody>
+<tr><td>SSR 을 쓰는 경로</td><td>디퍼드만</td><td>포워드에는 노멀·거칠기 버퍼가 없습니다. 기본 설정(<code>RenderSettings::deferred</code> = true)이 디퍼드입니다</td><td>포워드 패스에 노멀·거칠기 MRT 추가(5단계)</td></tr>
+<tr><td>반사 색의 출처</td><td>이번 프레임 hdr(디퍼드 라이팅·SSS 뒤, 포워드 앞)</td><td>TAA 없이도 되고 재투영 오차가 없습니다</td><td>지난 프레임 TAA 히스토리 재투영(5단계). 파티클·빗줄기·투명·포워드 불투명까지 비치지만 TAA 가 켜져 있을 때만 됩니다</td></tr>
+<tr><td>SSR 대상 픽셀</td><td>셰이딩 모델 0, 클리어코트 0, 거칠기 ≤ <code>ssrMaxRoughness</code>(0.3). 거칠기 0.6 × 상한부터 상한까지 신뢰도를 1 → 0 으로 낮춤</td><td>웅덩이(0.03)는 거울, 젖은 바닥(약 0.24)은 약하게 비칩니다. 매끈한 금속·디퍼드 바다도 덤으로 비칩니다</td><td>웅덩이만(G-buffer 에 칸을 새로 써야 하고, 다른 매끈한 면을 뺄 이유가 없음)</td></tr>
+<tr><td>추적 방식</td><td>선형 진행 <code>ssrSteps</code>(48) 걸음 + 이진 탐색 5 번, 픽셀마다 지터</td><td>단순하고, 맞은 자리를 손 계산과 비교할 수 있습니다</td><td>Hi-Z(5단계), 원근 보정 DDA</td></tr>
+<tr><td>해상도</td><td>원래 해상도. 대상 아닌 픽셀은 바로 끝냄</td><td>웅덩이 가장자리가 반해상도면 계단이 집니다. 대상 픽셀이 적어 비용이 작을 것으로 봅니다</td><td>반해상도 추적(측정 뒤 5단계)</td></tr>
+<tr><td>합성</td><td>풀스크린 픽셀 셰이더, hdr 에 가산(<a href="#c-swap">3.2</a> 식)</td><td>디퍼드 라이팅의 프레임 셋(IBL·b0)·G-buffer 셋을 그대로 꽂고, 큐브를 샘플러로 읽습니다</td><td>컴퓨트로 hdr 읽고 쓰기(컴퓨트 파이프라인은 컴퓨트 전용 슬롯만 받아 프레임·G-buffer 셋을 다시 만들어야 함, <a href="#u-checked">8.1</a>)<br>디퍼드 라이팅이 큐브 반사를 빼고 쓰기(라이팅 셰이더 변형이 늘어남)</td></tr>
+<tr><td>SSR 상수</td><td>새 상수버퍼 <code>SsrConstants</code>(b4, 48 B), b0 는 그대로</td><td>SSR 값은 SSR 두 패스만 읽으므로 전용 상수버퍼에 둡니다. b0 는 모든 셰이더가 읽는 프레임 상수이고 656 B 가 <code>static_assert</code> 로 고정돼 여러 문서가 인용하므로 꼭 필요할 때만 키웁니다</td><td>b0 에 추가</td></tr>
+<tr><td>파동 격자</td><td>카메라 xz 중심 16 m, 512², 칸 단위 스냅</td><td><a href="#c-cfl">3.5</a> 계산. 차폐 맵과 같은 방식이라 코드가 익숙합니다</td><td>월드에 고정된 타일 여러 장</td></tr>
+<tr><td>파동 저장</td><td>높이 R32F 3 장 돌려쓰기 + 기울기·높이 RGBA16F 1 장(r·g = 기울기, b = 높이, a 비움, 핸들 고정, 프레임 셋 t43)</td><td>읽는 두 장은 SRV, 쓰는 한 장은 UAV 라 중심 이동 때 밀어 읽기가 쉽습니다. 기울기·높이 텍스처는 핸들이 바뀌지 않아 프레임 셋을 매 프레임 다시 만들지 않습니다(<a href="#now">1장</a>)</td><td>두 장 핑퐁(밀어 읽을 때 같은 텍스처를 읽고 써야 함)<br>재질 PS 가 높이를 직접 미분(표본 4 개)</td></tr>
+<tr><td>시간 간격</td><td>고정 1/60 초, 프레임당 최대 4 걸음, 남는 시간은 버림</td><td>안정 조건(<a href="#c-cfl">3.5</a>)과 재현성</td><td>프레임 dt 그대로(dt 가 튀면 폭주)</td></tr>
+<tr><td>파동 경계</td><td>웅덩이 노이즈 마스크 &lt; 0.5 인 칸과 격자 가장자리 한 칸은 높이 0</td><td>웅덩이 가장자리에서 반사파가 생깁니다</td><td>흡수 경계(5단계)</td></tr>
+<tr><td>재질 PS 에 넘길 맵 위치</td><td>b0 에 <code>rainWave</code> float4 하나(최소 x, 최소 z, 1/크기, 세기) → b0 656 → 672 B</td><td>파동 맵 위치는 모든 재질 PS 가 읽어야 하므로 b0 를 키우는 경우에 해당합니다. 차폐 맵 위치(<code>rainMapXZ</code>)와 같은 자리이며, 비 상수버퍼 b8 은 빗줄기 패스만 꽂습니다</td><td>재질 셋에 추가(재질마다 셋이 있음)</td></tr>
+<tr><td>흔드는 오브젝트</td><td>새 컴포넌트 <code>WaterInteractor</code></td><td>태그가 없습니다. 플레이어·몬스터 구분 없이 붙이면 됩니다</td><td>Animator 가 있는 모든 오브젝트(원치 않는 것도 흔듦)</td></tr>
+<tr><td>발 위치·접촉</td><td>조인트 이름 → 없으면 오브젝트 위치. 접촉은 발 y − 원점 y ≤ <code>contactHeight</code></td><td><a href="#c-source">3.6</a></td><td>물리 레이캐스트(엔진에 없음), 비 차폐 맵 높이(캐릭터 자신이 들어 있음)</td></tr>
+<tr><td>설정 위치</td><td>SSR 은 <code>PostProcessSettings</code>, 파동은 <code>Rain</code>, 발은 <code>WaterInteractor</code></td><td>SSR 은 비와 상관없이 쓸 수 있습니다. 파동은 웅덩이에 묶여 있습니다</td><td>새 환경 설정 묶음</td></tr>
+</tbody>
+</table>
+
+<h3 id="d-settings">4.2 설정 값 <span class="tag p">제안</span></h3>
+<p><b>SSR</b> — <code>Scene/PostProcessSettings.h</code>. 기본은 꺼짐이라 기존 씬은 그대로입니다.</p>
+<table>
+<thead><tr><th>필드</th><th>기본</th><th>범위</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><code>ssrEnabled</code></td><td>false</td><td></td><td>켜기</td></tr>
+<tr><td><code>ssrIntensity</code></td><td>1</td><td>0~1</td><td>SSR 로 바꾸는 몫(3.2 식의 배율)</td></tr>
+<tr><td><code>ssrMaxRoughness</code></td><td>0.3</td><td>0.05~0.6</td><td>이보다 거친 픽셀은 SSR 을 쓰지 않음</td></tr>
+<tr><td><code>ssrMaxDistance</code></td><td>30 m</td><td>1~100</td><td>광선의 최대 길이(월드)</td></tr>
+<tr><td><code>ssrSteps</code></td><td>48</td><td>8~128</td><td>선형 진행 걸음 수(이진 탐색 5 번은 따로)</td></tr>
+<tr><td><code>ssrThickness</code></td><td>0.3 m</td><td>0.02~2</td><td>표면 뒤로 이만큼까지 들어가면 맞은 것으로 봄</td></tr>
+<tr><td><code>ssrEdgeFade</code></td><td>0.1</td><td>0~0.5</td><td>화면 가장자리에서 이 몫(화면 크기 대비)만큼 신뢰도를 낮춤</td></tr>
+</tbody>
+</table>
+<p><b>파동</b> — <code>Scene/Rain.h</code>(<code>Reflect</code> 로 직렬화·인스펙터가 붙음).</p>
+<table>
+<thead><tr><th>필드</th><th>기본</th><th>범위</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><code>waves</code></td><td>true</td><td></td><td>파동 시뮬레이션. <code>WaterInteractor</code> 가 없으면 돌지 않음(4.6)</td></tr>
+<tr><td><code>waveSize</code></td><td>16 m</td><td>8~48</td><td>격자 한 변</td></tr>
+<tr><td><code>waveResolution</code></td><td>512</td><td>256·512·1024</td><td>격자 칸 수(한 변)</td></tr>
+<tr><td><code>waveSpeed</code></td><td>0.5 m/s</td><td>0.1~상한</td><td>파동 속력. 상한은 크기·해상도로 계산(3.5)</td></tr>
+<tr><td><code>waveHalfLife</code></td><td>1 초</td><td>0.1~5</td><td>진폭이 절반이 되는 시간</td></tr>
+<tr><td><code>waveStrength</code></td><td>1</td><td>0~4</td><td>파동 기울기가 노멀을 기울이는 배율</td></tr>
+</tbody>
+</table>
+<p><b>발</b> — 새 <code>Scene/WaterInteractor.h</code>.</p>
+<table>
+<thead><tr><th>필드</th><th>기본</th><th>범위</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><code>radius</code></td><td>0.12 m</td><td>0.02~1</td><td>누르는 가우스의 반지름</td></tr>
+<tr><td><code>strength</code></td><td>1</td><td>0~4</td><td>누르는 세기 배율</td></tr>
+<tr><td><code>useFeet</code></td><td>true</td><td></td><td>발 조인트를 찾음. 끄면 오브젝트 위치 하나</td></tr>
+<tr><td><code>footNames</code></td><td>"toe"</td><td></td><td>조인트 이름에 들어 있으면 발로 봄(쉼표로 나눔)</td></tr>
+<tr><td><code>contactHeight</code></td><td>0.15 m</td><td>0~1</td><td>발 y − 원점 y 가 이보다 크면 발을 든 것</td></tr>
+</tbody>
+</table>
+
+<h3 id="d-flow">4.3 프레임 안 순서와 패스 <span class="tag p">제안</span></h3>
+<pre><code>Renderer::Render
+  PrepareRain                <span class="c">// 차폐 맵 위치·젖음 (지금)</span>
+  PrepareRainWaves           <span class="c">// 새: 격자 중심·이동 칸, 걸음 수, 발 목록 → 파동 상수버퍼, b0 rainWave</span>
+  UploadPerFrameConstants    <span class="c">// b0 (rainWave 포함)</span>
+  UpdateFrameSet             <span class="c">// t43 = 기울기 텍스처 (없으면 검은 텍스처)</span>
+  ... ShadowPass, RainOcclusionPass
+  DispatchRainWaves          <span class="c">// 새: RainWaveSim × 걸음 수 → RainWaveSlope (메인 패스 앞, 프레임에 한 번)</span>
+  DispatchInstanceCull
+  RenderScenePass
+    디퍼드: GBuffer → SSAO → DeferredLight → SSS
+            RenderSsr        <span class="c">// 새: SsrTrace (컴퓨트, hdr → ssrColor) → SsrComposite (PS, hdr 에 가산)</span>
+            깊이 DepthWrite → Forward
+    포워드: 한 패스 (SSR 없음)
+  Effects → ApplyHdrEffects → 톤매핑</code></pre>
+<ul>
+<li><b>RenderSsr 의 상태 전이:</b> 깊이는 DepthRead 그대로 둡니다.<br>1) hdr 를 RenderTarget → ShaderResource, ssrColor 를 UnorderedAccess 로 바꾼 뒤 SsrTrace 실행.<br>2) ssrColor 를 ShaderResource, hdr 를 RenderTarget 으로 바꾼 뒤 SsrComposite 실행.</li>
+<li><b>DispatchRainWaves:</b> 걸음마다 높이 텍스처 셋(n−1, n 을 읽고 n+1 에 씀)을 돌리고, 걸음 사이에 쓴 텍스처를 ShaderResource 로 바꿉니다. 마지막에 최신 높이로 기울기를 쓰고 기울기 텍스처를 ShaderResource 로 둡니다. 걸음이 없는 프레임은 아무것도 하지 않습니다.</li>
+<li><b>걸음이 없는 프레임:</b> 걸음이 1/60 초로 고정이라 60 fps 보다 빠르면 걸음이 없는 프레임이 자주 오고, 일시정지 때도 걸음이 없습니다. 격자 중심은 걸음을 하는 프레임에만 옮기고, b0 <code>rainWave</code> 는 마지막으로 쓴 텍스처의 중심을 그대로 씁니다. 걸음이 없는 프레임에 생긴 디딤은 다음 걸음까지 모아 둡니다.</li>
+<li>프레임 셋은 <code>DispatchRainWaves</code> 전에 꽂히지만(<code>UpdateFrameSet</code>), 기울기·높이 텍스처는 디스패치가 끝난 뒤 메인 패스에서야 읽힙니다. 차폐 맵과 같은 순서입니다.</li>
+</ul>
+
+<h3 id="d-gpu">4.4 텍스처·상수·레이아웃 <span class="tag p">제안</span></h3>
+<table>
+<thead><tr><th>항목</th><th>포맷·크기</th><th>소유</th><th>슬롯</th></tr></thead>
+<tbody>
+<tr><td><code>ssrColor</code></td><td>RGBA16F, 뷰 해상도 (rgb = 반사 색, a = 신뢰도). 1922×1085 에서 15.9 MB</td><td>뷰마다(<code>ViewTarget</code>), 디퍼드일 때만 만듦</td><td>추적 u0, 합성 t44</td></tr>
+<tr><td>hdr (추적 입력)</td><td>기존</td><td>뷰</td><td>추적 t13</td></tr>
+<tr><td>높이 3 장</td><td>R32F, 512²(설정), 장마다 1 MB</td><td>렌더러 하나(메인 카메라)</td><td>시뮬레이션 t45·t46, u0</td></tr>
+<tr><td>기울기·높이</td><td>RGBA16F(r·g = 기울기, b = 높이, a 비움), 512², 2 MB, 핸들 고정</td><td>렌더러 하나</td><td>기울기 패스 u0, 프레임 셋 t43(PS)</td></tr>
+<tr><td><code>SsrConstants</code></td><td>48 B: 걸음 수·최대 거리·두께·거칠기 상한·세기·가장자리 페이드·지터 씨앗</td><td>뷰마다 프레임에 한 번</td><td>b4</td></tr>
+<tr><td><code>RainWaveConstants</code></td><td>48 B 헤더(중심·칸 크기·이동 칸·k·d·웅덩이 문턱·발 개수) + 발 32 × 16 B = 560 B</td><td>걸음마다 이동 칸만 다름(첫 걸음만 밀어 읽음)</td><td>b4</td></tr>
+<tr><td>b0 <code>rainWave</code></td><td>float4 (최소 x, 최소 z, 1/크기, 세기 — 파동이 없으면 0)</td><td>기존 b0</td><td>656 → 672 B</td></tr>
+</tbody>
+</table>
+<p><b>새로 생기는 것(예상):</b></p>
+<ul>
+<li>셰이더 71 → 75: <code>SsrTraceCS</code>, <code>SsrCompositePS</code>(정점은 기존 <code>ScreenVS</code>), <code>RainWaveSimCS</code>, <code>RainWaveSlopeCS</code></li>
+<li>컴퓨트 패스 20 → 23, 그래픽 패스 42 → 43(<code>SsrComposite</code>, 가산 블렌딩, hdr 포맷)</li>
+<li>레이아웃 29 → 33: <code>Layout_SsrTrace</code>, <code>Layout_SsrComposite</code>(프레임 셋 + G-buffer 셋 + ssr 셋), <code>Layout_RainWaveSim</code>, <code>Layout_RainWaveSlope</code>. 프레임 레이아웃에 t43 한 칸이 늘어남</li>
+<li>상수버퍼 15 → 17</li>
+</ul>
+<p>추적 셋은 b0(지터 행렬·<code>invViewProj</code>·화면 크기·<code>temporalParams</code>, <a href="#d-repro">4.5</a>), t23 깊이, t26 GB1, t27 GB2, t28 GB3, t32 GB4, t13 hdr, b4, u0 을 묶습니다. 맞은 자리 색은 <code>Load</code> 네 번으로 직접 쌍선형 보간하면 충분해 샘플러 칸을 두지 않습니다.</p>
+<p><code>Rain.hlsli</code> 에 <code>RainWaveSlope(xz)</code> 를 추가합니다. 재질 셰이더의 <code>ApplyWetNormal</code> 은 빗방울 물결 기울기에 <code>파동 기울기 × 웅덩이 × rainWave.w</code> 를 더하되, 웅덩이가 아닌 젖은 면에는 더하지 않고 격자 가장자리 10 % 에서는 기울기를 0 으로 낮춥니다.</p><p>웅덩이 노이즈는 <code>RainPuddle</code> 에서 노이즈 부분만 <code>RainPuddleNoise(xz)</code> 로 떼어 시뮬레이션 셰이더와 같이 씁니다(컴퓨트에서는 면 방향·젖음을 모르므로 노이즈만 봄).</p>
+
+<h3 id="d-repro">4.5 TAA 와 재현성</h3>
+<ul>
+<li><b>SSR 지터:</b> 시작 위치를 픽셀마다 걸음 한 칸 안에서 미는 값은 interleaved gradient noise(픽셀 좌표) + 프레임 번호(<code>temporalParams</code>)입니다. TAA 가 꺼져 있으면 프레임 번호를 쓰지 않아 매 프레임 같은 그림이 나오고, 스크린샷 비교가 됩니다. TAA 가 켜져 있으면 프레임마다 바뀌어 TAA 가 평균합니다.</li>
+<li><b>파동 재현:</b> 시뮬레이션은 상태를 가지므로 실행할 때마다 같은 그림을 얻으려면 시작 상태와 걸음 수가 같아야 합니다. <code>--rain-time=</code> 이 있거나 새 플래그 <code>--rain-wave-step=1</code> 이면 프레임마다 정확히 한 걸음씩 가고, 실행 시작 때 높이는 0 입니다. 그러면 <code>frame=N</code> 스크린샷이 실행마다 같습니다.</li>
+<li><b>시험용 발:</b> 자동 검증에서 걷는 애니메이션에 기대지 않도록 두 가지 가짜 발을 둡니다. 위치는 <code>--rain-wave-test-at=x,z</code> 로 지정합니다.<br>• <code>--rain-wave-test=circle</code>: 지정한 점을 중심으로 반지름 1.5 m 원을 1.2 m/s 로 도는 발 하나<br>• <code>--rain-wave-test=pulse</code>: 0 프레임에 한 번만 누르는 발 하나</li>
+<li><b>상태 초기화:</b> 씬을 불러올 때, 첫 번째 Rain 오브젝트가 바뀔 때, 해상도·크기가 바뀔 때, 중심이 격자 크기 넘게 한 번에 옮겨질 때(순간 이동) 높이를 0 으로 지웁니다.</li>
+</ul>
+
+<h3 id="d-edge">4.6 경계 사례</h3>
+<table>
+<thead><tr><th>경우</th><th>처리</th></tr></thead>
+<tbody>
+<tr><td>광선이 화면 밖으로 나감, 하늘(깊이 1)에 닿음</td><td>못 찾음 → 큐브맵 그대로(신뢰도 0)</td></tr>
+<tr><td>카메라 쪽으로 오는 광선</td><td>R 과 카메라 앞 방향의 내적이 −0.1 → −0.5 사이에서 신뢰도 1 → 0</td></tr>
+<tr><td>얇은 물체 뒤로 광선이 들어감</td><td>두께 판정으로 버림. 두께가 크면 물체 뒤에 꼬리(번짐)가 생기고, 작으면 구멍이 납니다. 기본 0.3 m 는 테스트 맵에서 조정</td></tr>
+<tr><td>포워드 전용 불투명(포워드 머리카락, 투과, 노멀 맵 클리어코트)</td><td>SSR 때는 아직 그려지지 않아 깊이에도 없음 → 그 뒤가 비침. 색 출처를 지난 프레임으로 바꾸는 5단계에서 풀림</td></tr>
+<tr><td>파티클·빗줄기·블렌딩 물체</td><td>비치지 않음(같은 이유)</td></tr>
+<tr><td>클리어코트·머리카락·피부 픽셀</td><td>SSR 쓰지 않음(3.2)</td></tr>
+<tr><td>디버그 뷰 5, 포워드 경로</td><td>G-buffer 가 없어 SSR 만 건너뜁니다. 파동은 재질 PS 가 쓰므로 그대로 보입니다</td></tr>
+<tr><td>컴퓨트가 없는 백엔드</td><td><code>GetComputePipeline</code> 이 무효를 돌려주면 SSR·파동을 모두 건너뜁니다. 이때 b0 <code>rainWave.w</code> = 0 이고 t43 은 검은 텍스처입니다</td></tr>
+<tr><td>뷰가 여럿(씬 뷰·카메라 미리보기)</td><td>SSR 은 뷰마다. 파동은 메인 카메라(<code>Render</code> 가 받는 카메라) 기준 하나를 프레임에 한 번 돌리고 모든 뷰가 같은 기울기·높이 텍스처를 읽음(차폐 맵과 같음). 미리보기 카메라가 씬 뷰에서 멀리 있으면 미리보기에 보이는 웅덩이에는 파동이 없음(<a href="#u-checked">8.1</a>)</td></tr>
+<tr><td><code>WaterInteractor</code> 가 하나도 없음</td><td>파동 디스패치를 하지 않고 <code>rainWave.w</code> = 0. 마지막 발이 사라진 뒤에는 반감기 10 번(진폭 1/1024)이 지나면 멈추고 높이를 지움</td></tr>
+<tr><td>지붕 밑·경사면</td><td>웅덩이가 안 생기는 곳(젖음 ≤ 0.5, 법선 y ≤ 0.95)이라 재질 PS 가 파동을 더하지 않음. 시뮬레이션은 노이즈 마스크만 보므로 그곳에서도 파동이 돌지만 보이지 않습니다</td></tr>
+<tr><td>다리·2층 위의 캐릭터</td><td>아래 웅덩이도 흔들림(3.6). 1차는 허용. 필요하면 발마다 바닥 높이를 넘겨 재질 PS 가 자기 높이와 비교(5단계)</td></tr>
+<tr><td>일시정지(dt = 0)</td><td>걸음 0, 파동이 멈춘 채 보임</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="s1">
+<h2>1단계 — SSR 추적과 합성 <span class="tag">셰이더 2개, 컴퓨트 패스 1개, 그래픽 패스 1개, 레이아웃 2개</span></h2>
+<p>지터·페이드 없이 맞은 자리부터 맞춥니다. 이 단계가 끝나면 웅덩이에 기둥이 거울처럼 비치고, 디버그 뷰 24 의 맞은 자리가 손 계산(5장)과 맞습니다. SSR 을 꺼 둔 기존 씬은 그대로입니다.</p>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>PostProcessSettings</code>: 4.2 의 SSR 필드 전체를 기본값으로 추가<br><code>Core/EngineApi.h</code> 의 <code>SHERLOCK_SCRIPT_API_VERSION</code> 4 → 5 (<code>Scene</code> 배치가 바뀜, <a href="#u-checked">8.1</a>)</li>
+<li><input type="checkbox" disabled> <code>SceneSerializer</code> 의 <code>EnvironmentToJson</code>·<code>ApplyEnvironment</code>, 환경 패널(<code>DebugUI::DrawEnvironmentPanel</code>)에 SSR 묶음</li>
+<li><input type="checkbox" disabled> <code>ShaderConstants.h</code>: <code>SsrConstants</code>(48 B, <code>static_assert</code>), 슬롯 t44(<code>kSRVSlotSsrColor</code>)·u0. <code>Shaders/Ssr.hlsli</code>: 상수, 깊이 → 월드 위치, 투영</li>
+<li><input type="checkbox" disabled> <code>Shaders/SsrTraceCS.hlsl</code>: 셰이딩 모델·클리어코트·거칠기 상한으로 대상 픽셀 자르기(페이드 없음), 선형 진행 + 이진 탐색 5 번, 맞은 자리 hdr 색(<code>Load</code> 네 번 쌍선형) → ssrColor. 못 찾으면 a = 0</li>
+<li><input type="checkbox" disabled> <code>Shaders/SsrCompositePS.hlsl</code>: G-buffer 에서 F0·F90·거칠기·노멀·AO(+SSAO)를 읽어 3.2 식을 계산해 가산 출력</li>
+<li><input type="checkbox" disabled> <code>Graphics/RendererSsr.cpp</code>(새 파일): <code>EnsureSsrTargets</code>·<code>DestroySsrTargets</code>(ssrColor·셋), <code>RenderSsr</code>(4.3 의 전이·디스패치·풀스크린 그리기), GPU 구간 "Ssr" 아래 "SsrTrace"·"SsrComposite"</li>
+<li><input type="checkbox" disabled> <code>RenderDeferredScene</code>: SSS 블러 뒤, 깊이를 DepthWrite 로 바꾸기 전에 <code>RenderSsr</code></li>
+<li><input type="checkbox" disabled> <code>Renderer.h</code>/<code>Renderer.cpp</code>:<br>• 셰이더: <code>Shader_SsrTraceCS</code>·<code>Shader_SsrCompositePS</code><br>• 패스: 컴퓨트 패스 한 줄, 그래픽 패스 <code>Pass_SsrComposite</code>(가산 블렌딩, hdr 포맷, 깊이 없음)<br>• 레이아웃·타깃: <code>Layout_SsrTrace</code>·<code>Layout_SsrComposite</code>(<code>CreateLayouts</code>), <code>ViewTarget</code> 의 SSR 칸, <code>Layout_Count</code> 주석</li>
+<li><input type="checkbox" disabled> <code>RendererTargets.cpp</code>: 뷰 해제 때 SSR 타깃 해제</li>
+<li><input type="checkbox" disabled> 디버그 뷰 24 "SSR": R = 신뢰도, G = 대상 여부(1 / 0), B = 맞은 거리 ÷ <code>ssrMaxDistance</code>. 합성 패스가 가산 대신 덮어써서 보여 줌. <code>Editor::DrawRenderSettings</code> 의 <code>views[]</code> 에 이름 추가</li>
+<li><input type="checkbox" disabled> 플래그: <code>--ssr=0|1</code>·<code>--ssr-steps=</code>·<code>--ssr-roughness=</code>·<code>--ssr-thickness=</code> — <code>RenderSettings</code> 덮어쓰기(<code>AppBase::ApplyRenderPathOptions</code> → <code>ResolveEnvironment</code>)</li>
+<li><input type="checkbox" disabled> vcxproj·filters 에 셰이더 <code>FxCompile</code> 와 새 cpp 등록</li>
+<li><input type="checkbox" disabled> 테스트 맵: <code>Projects/SherlockTestScenes/Scripts/Tests/make_puddle_water_test_scene.py</code> → <code>Projects/SherlockTestScenes/Assets/Scenes/PuddleWater.json</code>. 한 맵에 다음을 둡니다.<br>• 30 m × 30 m 평평한 바닥, Rain(웅덩이 양 0.8), 지붕 하나(지붕 밑은 마른 바닥)<br>• 웅덩이 둘레에 위치를 아는 발광 표지 기둥 6 개(색이 다름, 반사 위치 손 계산용)<br>• 창과 발광 간판이 있는 벽, 거칠기 0.05 금속 구, 마른 바닥 구역<br>• 4단계에서 걷는 캐릭터 하나(<code>WaterInteractor</code>)<br><br>시점은 <code>--cam-look</code>, 비는 <code>--rain-time=</code> 으로 고정하고, 자동 검증용 시점 목록은 생성기에 적음</li>
+</ul>
+</section>
+
+<section id="s2">
+<h2>2단계 — SSR 다듬기 <span class="tag">셰이더 수 그대로</span></h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> 지터: interleaved gradient noise + 프레임 번호(TAA 가 켜져 있을 때만), 4.5</li>
+<li><input type="checkbox" disabled> 신뢰도: 화면 가장자리(<code>ssrEdgeFade</code>), 카메라 쪽 광선, 최대 거리의 마지막 20 %, 거칠기(4.1), 맞은 자리가 하늘이면 0</li>
+<li><input type="checkbox" disabled> 두께: 테스트 맵의 기둥 뒤 꼬리·구멍을 보고 기본값 조정. 먼 곳에서 구멍이 많으면 두께를 뷰 거리에 비례해 키움(10 m 넘는 곳부터)</li>
+<li><input type="checkbox" disabled> 통계 줄(<code>DebugUI</code>·<code>Editor</code> stats)과 자동 검증 로그 <code>ssr=</code>(켜짐 여부 0/1 출력, 대상 픽셀 비율 포함 여부는 구현 때 결정)</li>
+<li><input type="checkbox" disabled> 측정: Release, 1922×1085, 테스트 맵 시점 3 개, "SsrTrace"·"SsrComposite" GPU 시간(5장)</li>
+</ul>
+</section>
+
+<section id="s3">
+<h2>3단계 — 수면 파동 시뮬레이션 <span class="tag">셰이더 2개, 컴퓨트 패스 2개, 레이아웃 2개</span></h2>
+<p>발은 아직 시험용 발(<code>--rain-wave-test</code>)뿐입니다. 이 단계가 끝나면 시험용 발이 웅덩이에 파동을 만들고, 퍼지는 속력과 감쇠가 3.5 계산과 맞습니다.</p>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>Rain</code>: 4.2 의 파동 필드를 클래스 끝에 추가(<code>Reflect</code>), <code>SHERLOCK_SCRIPT_API_VERSION</code> 5 → 6 (<a href="#u-checked">8.1</a>)</li>
+<li><input type="checkbox" disabled> <code>Graphics/RendererRainWaves.cpp</code>(새 파일):<br>• <code>PrepareRainWaves</code>: 중심 스냅·이동 칸·걸음 누산·속력 상한·초기화 규칙(4.5), 시험용 발<br>• <code>EnsureRainWaveTargets</code>: 높이 3 장·기울기·높이 1 장·셋<br>• <code>DispatchRainWaves</code>: 4.3 순서로 디스패치</li>
+<li><input type="checkbox" disabled> b0 <code>rainWave</code>: <code>PerFrameConstants</code>·<code>Common.hlsli</code>, <code>static_assert</code> 656 → 672, <code>UploadPerFrameConstants</code></li>
+<li><input type="checkbox" disabled> 프레임 레이아웃에 t43(PS), <code>UpdateFrameSet</code> 의 바인딩 순서 주석과 재생성 조건(기울기 텍스처 또는 검은 텍스처)</li>
+<li><input type="checkbox" disabled> <code>Shaders/RainWaveSimCS.hlsl</code>(3.4 식, 첫 걸음만 밀어 읽기, 웅덩이 노이즈 벽, 발 가우스), <code>Shaders/RainWaveSlopeCS.hlsl</code>(중앙 차분 기울기 r·g + 높이 b → RGBA16F)</li>
+<li><input type="checkbox" disabled> <code>Rain.hlsli</code>: <code>RainPuddleNoise</code> 분리(<code>RainPuddle</code> 결과가 비트 단위로 같아야 함), <code>RainWaveSlope</code>. <code>MaterialSurface.hlsli</code> 의 <code>ApplyWetNormal</code> 에 파동 기울기</li>
+<li><input type="checkbox" disabled> 디버그 뷰 25 "Rain wave": 기울기·높이 텍스처(t43)의 b(높이)를 읽어 R = 높이(+) × 100, B = 높이(−) × 100, G = 웅덩이 노이즈 마스크(시뮬레이션 벽 = 0)를 표시. 기존 비 디버그 뷰 18(노출·젖음·웅덩이)은 그대로</li>
+<li><input type="checkbox" disabled> 플래그: <code>--rain-waves=0|1</code>, <code>--rain-wave-step=1</code>, <code>--rain-wave-test=circle|pulse</code>, <code>--rain-wave-test-at=x,z</code>, <code>--rain-wave-halflife=</code>(5장 감쇠 측정용)</li>
+<li><input type="checkbox" disabled> 통계 줄: 이번 프레임 걸음 수, 발 개수</li>
+<li><input type="checkbox" disabled> vcxproj·filters 등록</li>
+</ul>
+</section>
+
+<section id="s4">
+<h2>4단계 — 캐릭터가 물을 흔듦 <span class="tag">셰이더 수 그대로</span></h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>Scene/WaterInteractor.h</code>·<code>.cpp</code>: <code>Behaviour</code>, 4.2 의 필드, <code>Reflect</code> + <code>SHERLOCK_BEHAVIOUR</code>(직렬화·인스펙터는 저절로)</li>
+<li><input type="checkbox" disabled> <code>PrepareRainWaves</code>: <code>WaterInteractor</code> 를 단 오브젝트를 훑어 발 위치를 구함(3.6)<br>• 발 조인트 번호는 오브젝트 ID + 모델로 캐시(모델이 바뀌면 다시 찾음). 이름은 <code>SkinPose.cpp</code> 와 같은 경로(<code>GetMeshSource</code> → <code>GetModel</code> → <code>FindMeshSkin</code>)<br>• 월드 위치 = <code>jointToObject[j]</code> × 월드 행렬, 접촉 판정, 지난 위치로 속력, 접촉 시작 프레임의 디딤<br>• 카메라에 가까운 순으로 32 개까지</li>
+<li><input type="checkbox" disabled> 디버그 뷰 25 일 때 발 자리에 원을 그림(<code>DebugDraw</code>, 접촉이면 초록·발을 들면 회색)</li>
+<li><input type="checkbox" disabled> 테스트 맵: 웅덩이 안에 <code>MasterChief_v5.5_walk</code>(제자리 걷기 클립)를 두고 <code>WaterInteractor</code> 를 붙여 접촉·디딤을 봄. 항적은 시험용 발 <code>--rain-wave-test=circle</code> 로 보며, 캐릭터가 웅덩이를 가로지르며 남기는 항적은 이동 방법을 이 단계에서 정한 뒤에 봄(<a href="#u-open">8.2</a>)</li>
+</ul>
+</section>
+
+<section id="s5">
+<h2>5단계 — 선택 과제</h2>
+<ul>
+<li><b>Hi-Z:</b> 깊이 최솟값 밉 체인을 만들어 빈 공간을 건너뜀. 걸음 수를 줄여도 먼 반사가 맞음.</li>
+<li><b>거친 반사:</b> 거칠기만큼 광선을 흩거나(확률적 SSR) 반사 결과를 거칠기에 비례해 흐림. 젖은 바닥(0.24)의 반사가 자연스러워짐.</li>
+<li><b>반해상도 추적:</b> 2단계 측정에서 비용이 크면 적용합니다.</li>
+<li><b>지난 프레임 색:</b> TAA 히스토리를 <code>prevUnjitteredViewProj</code> 로 재투영해 읽음. 파티클·빗줄기·투명·포워드 불투명이 비침. TAA 가 꺼져 있으면 이번 프레임 hdr 로 되돌아감.</li>
+<li><b>포워드 경로 SSR:</b> 포워드 패스에 노멀·거칠기 MRT 를 더함.</li>
+<li><b>물의 F0:</b> 웅덩이 F0 를 0.02 로(3.3).</li>
+<li><b>발밑 물보라:</b> 디딤 순간 기존 비 튐(<code>RainSplash</code>)이나 GPU 파티클로 물방울을 만듭니다.</li>
+<li><b>흡수 경계:</b> 격자 가장자리에서 파동을 흡수합니다.</li>
+<li><b>높이 채널:</b> 발마다 바닥 높이를 넘겨 다리 위 캐릭터가 아래 웅덩이를 흔들지 않게 합니다(4.6).</li>
+<li><b>빗방울 → 파동:</b> 빗방울 물결(<code>RainRipple</code>)이 시뮬레이션에도 작은 충격을 줌(큰 웅덩이에서 물결끼리 간섭).</li>
+</ul>
+</section>
+
+<section id="verify">
+<h2>5. 검증과 측정</h2>
+<p>모든 스크린샷은 테스트 맵 <code>PuddleWater.json</code> 에서 <code>--cam-look</code> 시점, <code>--rain-time=</code> 고정으로 찍습니다. 기준 이미지는 이 계획을 시작하기 전 빌드입니다.</p>
+<table>
+<thead><tr><th>무엇</th><th>방법</th><th>통과 기준</th></tr></thead>
+<tbody>
+<tr><td>SSR 끔 = 그대로</td><td>SSR 끔으로 기존 씬 전체(디퍼드·포워드, D3D11·D3D12)를 기준 빌드와 비교</td><td>최대 차이 0 (Sponza·Rain 처럼 실행마다 1 px 오가는 씬은 기준 빌드끼리의 차이 이하)</td></tr>
+<tr><td>대상 밖 픽셀 그대로</td><td>SSR 켬/끔 차이 이미지를 디버그 뷰 24 의 G = 0 픽셀로 거름</td><td>그 픽셀들의 차이 0</td></tr>
+<tr><td>반사 위치</td><td>빗방울 물결(<code>Rain::ripples</code>)을 끄고 찍음. 표지 기둥 꼭대기 (x, y, z) 를 바닥(y = 0)에 거울 대칭해 (x, −y, z) 를 구하고 카메라 행렬로 투영. 이 화면 좌표와 반사에 보이는 꼭대기 위치를 비교</td><td>±2 px</td></tr>
+<tr><td>반사 세기(프레넬)</td><td>거리 2·5·10 m 웅덩이에서 같은 발광 기둥의 반사 밝기 ÷ 기둥 밝기(선형)</td><td>3.3 표의 F 와 ±15 % (LUT 차이·albedo 감안)</td></tr>
+<tr><td>큐브맵으로 대체</td><td>하늘을 비추는 웅덩이 픽셀, 화면 가장자리</td><td>SSR 켬/끔 차이가 신뢰도 0 인 곳에서 0, 경계에 띠 없음</td></tr>
+<tr><td>백엔드 일치</td><td>SSR·파동 켬, D3D11 vs D3D12</td><td>최대 차이 1</td></tr>
+<tr><td>GPU 검증</td><td>D3D12 GBV 켜고 테스트 맵 300 프레임</td><td>오류 0</td></tr>
+<tr><td>SSR 비용</td><td>Release, 1922×1085, 시점 3 개, "SsrTrace"·"SsrComposite"</td><td>합 1 ms 미만(예상, 넘으면 5단계 반해상도)</td></tr>
+<tr><td>파동 속력</td><td><code>--rain-wave-test=pulse</code>, <code>--rain-wave-step=1</code>, 디버그 뷰 25 를 frame = 30·60·90 에서 찍어 링 반지름 측정</td><td>c × 시간(0.25·0.5·0.75 m)과 ±10 %</td></tr>
+<tr><td>파동 감쇠</td><td>pulse 를 반감기 1 초와 5 초로 두 번 실행하고, 같은 frame = 60(1 초)에서 링 진폭(디버그 뷰 25 의 R 최댓값)의 비를 구함. 링이 퍼지며 진폭이 줄어드는 몫은 두 실행에서 같아 나눗셈에서 지워짐</td><td>0.5<sup>1 − 1/5</sup> = 0.574 ± 10 %</td></tr>
+<tr><td>안정성</td><td><code>--rain-wave-test=circle</code>, 속력 상한, 36000 걸음(10 분)</td><td>폭주 없음(디버그 뷰 25 가 포화되지 않음)</td></tr>
+<tr><td>웅덩이 벽</td><td>pulse 를 웅덩이 가장자리 근처에 두고 디버그 뷰 25</td><td>마스크 G = 0 인 칸에 파동 없음, 반사파가 보임</td></tr>
+<tr><td>재현성</td><td>같은 플래그로 두 번 실행, frame = 120</td><td>최대 차이 0</td></tr>
+<tr><td>카메라 이동</td><td>에디터에서 circle 파동을 보며 카메라를 옆으로 이동(손 확인)</td><td>파동이 월드에 붙어 있고 튀지 않음</td></tr>
+<tr><td>파동 없음 = 그대로</td><td><code>WaterInteractor</code> 없는 Rain 씬(<code>Rain.json</code> 등)을 기준 빌드와 비교</td><td>최대 차이 0</td></tr>
+<tr><td>캐릭터</td><td>제자리 걷는 캐릭터, 디버그 뷰 25 의 발 원</td><td>발이 닿을 때만 초록이고 디딤 물결이 생김. 웅덩이 밖에서는 파동이 보이지 않음. 웅덩이를 가로지르는 항적은 이동 방법을 정한 뒤에 확인(<a href="#u-open">8.2</a>)</td></tr>
+<tr><td>파동 비용</td><td>Release, 512², 걸음 1·4 개</td><td>0.1 ms 미만(예상)</td></tr>
+</tbody>
+</table>
+<p>측정 원자료는 <code>docs/report/data/&lt;날짜&gt;-puddle-water/</code> 에 두고, 결과는 이 계획 문서와 같은 폴더(<code>docs/features/puddle-water/</code>)의 기록 문서 <code>puddle-water-record.html</code> 에 씁니다.</p>
+</section>
+
+<section id="commits">
+<h2>6. 커밋 단위</h2>
+<ol>
+<li>1단계: SSR 설정·직렬화·패널, 추적·합성 셰이더, 디버그 뷰 24, 플래그, 테스트 맵<br>문서(<a href="#files">7장</a>): 개수(셰이더 73·컴퓨트 패스 21·그래픽 패스 43·레이아웃 31·상수버퍼 16), 프레임 순서</li>
+<li>2단계: 지터·신뢰도·두께, 통계, 측정 원자료</li>
+<li>3단계: 파동 시뮬레이션, b0 672 B, 프레임 셋 t43, 디버그 뷰 25, 플래그<br>문서: 개수(셰이더 75·컴퓨트 패스 23·레이아웃 33·상수버퍼 17), b0 크기, 프레임 레이아웃 칸</li>
+<li>4단계: <code>WaterInteractor</code>, 발 찾기, 테스트 맵 캐릭터<br>문서: 이 계획의 "구현하면서 바뀐 점", 기록 문서, 용어집 행(사용자에게 묻고)</li>
+</ol>
+</section>
+
+<section id="files">
+<h2>7. 바뀌는 파일과 문서</h2>
+<table>
+<thead><tr><th>파일</th><th>변경</th></tr></thead>
+<tbody>
+<tr><td><code>Scene/PostProcessSettings.h</code>, <code>Scene/SceneSerializer.cpp</code></td><td>SSR 값, 환경 JSON</td></tr>
+<tr><td><code>Scene/Rain.h</code>, <code>Scene/Rain.cpp</code></td><td>파동 필드, <code>Reflect</code></td></tr>
+<tr><td><code>Scene/WaterInteractor.h</code>, <code>.cpp</code></td><td>새 컴포넌트</td></tr>
+<tr><td><code>Core/EngineApi.h</code></td><td><code>SHERLOCK_SCRIPT_API_VERSION</code> 4 → 5(1단계), 5 → 6(3단계, <code>Rain</code> 필드)</td></tr>
+<tr><td><code>Graphics/RendererSsr.cpp</code>, <code>Graphics/RendererRainWaves.cpp</code></td><td>새 파일</td></tr>
+<tr><td><code>Graphics/RendererDeferred.cpp</code></td><td><code>RenderSsr</code> 호출</td></tr>
+<tr><td><code>Graphics/Renderer.h</code>, <code>Renderer.cpp</code></td><td>셰이더·패스·레이아웃 표, <code>CreateLayouts</code>(프레임 레이아웃 t43)<br><code>ViewTarget</code>, <code>UpdateFrameSet</code>, <code>UploadPerFrameConstants</code>, <code>ResolveEnvironment</code><br><code>Render</code>(<code>PrepareRainWaves</code>·<code>DispatchRainWaves</code>), 통계</td></tr>
+<tr><td><code>Graphics/RendererTargets.cpp</code></td><td>뷰 해제 때 SSR 타깃 해제</td></tr>
+<tr><td><code>Graphics/ShaderConstants.h</code>, <code>Shaders/Common.hlsli</code></td><td><code>SsrConstants</code>, <code>RainWaveConstants</code>, b0 <code>rainWave</code>, 슬롯</td></tr>
+<tr><td><code>Shaders/Ssr.hlsli</code>, <code>SsrTraceCS.hlsl</code>, <code>SsrCompositePS.hlsl</code>, <code>RainWaveSimCS.hlsl</code>, <code>RainWaveSlopeCS.hlsl</code></td><td>새 셰이더</td></tr>
+<tr><td><code>Shaders/Rain.hlsli</code>, <code>Shaders/MaterialSurface.hlsli</code>, <code>Shaders/Shading.hlsli</code></td><td><code>RainPuddleNoise</code>·<code>RainWaveSlope</code>, <code>ApplyWetNormal</code>, 디버그 뷰 25</td></tr>
+<tr><td><code>App/AppBase.cpp</code>, <code>Editor/EditorAutomation.cpp</code>, <code>Editor/DebugUI.cpp</code>, <code>Editor/Editor.cpp</code></td><td>플래그, 환경 패널, 디버그 뷰 이름, 통계</td></tr>
+<tr><td><code>SherlockEngine.vcxproj(.filters)</code></td><td>새 파일 등록(셰이더 <code>FxCompile</code> 포함)</td></tr>
+<tr><td><code>Projects/SherlockTestScenes/Scripts/Tests/make_puddle_water_test_scene.py</code>,<br><code>Projects/SherlockTestScenes/Assets/Scenes/PuddleWater.json</code></td><td>테스트 맵 생성기와 결과</td></tr>
+</tbody>
+</table>
+<p>구현 뒤 고칠 문서(개수와 b0 크기는 손으로 적혀 있음):</p>
+<ul>
+<li><code>docs/overview/rendering-analysis.html</code> — 셰이더·패스·레이아웃·상수버퍼 개수, b0 656 B, 프레임 순서</li>
+<li><code>docs/study/rhi-pso-study.html</code> — 셰이더 개수</li>
+<li><code>docs/study/binding-study.html</code> — 레이아웃 개수, 프레임 레이아웃 칸, b0 크기</li>
+<li><code>docs/study/frame-structure-study.html</code> — 디퍼드 순서, b0 크기</li>
+<li><code>docs/study/velocity-buffer-study.html</code> — b0 크기</li>
+<li><code>docs/index.html</code> — 개수 갱신(기능별 묶음의 이 계획 항목은 이 문서를 만들 때 이미 넣음)</li>
+<li><code>docs/features/rain/rain-record.html</code>·<code>rain-plan.html</code> — 한계·범위 밖의 "SSR 이 없음" 문장</li>
+<li><code>docs/overview/glossary.html</code> — 화면 공간 반사, 파동 방정식·CFL 조건 행(사용자에게 묻고)</li>
+</ul>
+</section>
+
+<section id="unknown">
+<h2>8. 확인 결과와 미확인 사항</h2>
+<h3 id="u-checked">8.1 코드로 확인한 것 (2026-12-09)</h3>
+<p>처음 쓸 때 미확인이던 항목 중 코드·에셋으로 볼 수 있는 것을 확인했습니다. 계획을 바꾼 것은 발 조인트 기본값(3.6·4.2), SSR 합성을 픽셀 셰이더로 둔 이유(4.1), 뷰 구성(4.6), ABI 를 올리는 단계(1·3단계), 테스트 맵의 제자리 걷기 캐릭터(4단계)입니다.</p>
+<ul>
+<li><b>스크립트 ABI:</b> <code>Core/EngineApi.h</code> 의 규칙은 스크립트가 보는 클래스(Behaviour·Script·GameObject·Transform·Scene·Camera·Input …)의 멤버 배치를 바꾸면 버전을 올리는 것입니다.<br>• <code>PostProcessSettings</code>: <code>Scene::environment.post</code> 안에 있어 1단계에서 4 → 5 로 올립니다.<br>• <code>Rain</code>: <code>SHERLOCK_API</code> 로 내보낸 클래스라 스크립트가 <code>GetBehaviour&lt;Rain&gt;()</code> 으로 볼 수 있습니다. <code>Scene/Script.h</code> 의 자동 크기 검사 표식(Behaviour·Script·GameObject·Transform)에는 없지만, 새 필드를 클래스 끝에 붙여 기존 필드 위치를 지키되 크기가 바뀌므로 3단계에서 5 → 6 으로 한 번 더 올립니다.<br>• <code>WaterInteractor</code>: 새 클래스라 기존 배치를 바꾸지 않아 올릴 필요가 없습니다.</li>
+<li><b>그리기 목록 캐시:</b> 캐시를 다시 쓰는 길(<code>ReuseDrawList</code>)은 움직인 오브젝트의 캐시 항목에서 이미터·궤적·낙뢰·바다만 다시 모읍니다(<code>CollectEmitter</code>, <code>CollectTrail</code>, <code>CollectLightning</code>, <code>CollectOcean</code>).<br><code>WaterInteractor</code> 는 <code>PrepareRainWaves</code> 가 <code>PrepareRain</code> 처럼 씬 목록을 직접 훑어 모으므로 캐시는 고치지 않습니다.</li>
+<li><b>컴퓨트 샘플러:</b> 두 백엔드 모두 지원합니다(D3D11 <code>CSSetSamplers</code>, D3D12 컴퓨트 루트의 샘플러 테이블). 다만 <code>CreateComputePipeline</code> 은 컴퓨트 전용이 아닌 슬롯이 있는 레이아웃을 거부하고, 프레임·G-buffer 레이아웃은 PS 슬롯을 씁니다. 그래서 합성을 컴퓨트로 하려면 두 셋을 컴퓨트용으로 다시 만들어야 합니다. 합성을 픽셀 셰이더로 두는 이유는 이것입니다(4.1).</li>
+<li><b>셋 개수:</b> 파이프라인 하나가 받는 셋은 최대 4 개입니다(<code>RHI/PipelineTypes.h</code> 의 <code>kMaxBindingSets</code>). 디퍼드 라이팅은 {<code>Layout_Frame</code>, <code>Layout_GBuffer</code>} 두 개를 쓰고, 합성의 {프레임, G-buffer, SSR} 세 개는 최대 4 개 안에 들어갑니다.</li>
+<li><b>가산 블렌딩:</b> 블룸 가산(<code>m_postAddDesc</code>)과 디퍼드 라이팅은 One/One/Add 이고, RHI 블렌드 설명(<code>RenderTargetBlendDesc</code>)에는 clamp 항목이 없습니다. float 타깃에서 음수가 그대로 더해지는지는 8.2 에 남깁니다.</li>
+<li><b>3.3 의 숫자:</b> 테스트 씬 45 개(Rain.json 포함)가 쓰는 BRDF LUT <code>CubemapSampleBrdf.dds</code>(256², RGBA32F)를 읽어 W = 0.04·A + B 를 계산했습니다.<br>• LUT 있는 씬(45 개): 1·2·5·10·20 m 에서 0.040·0.045·0.177·0.422·0.650 으로, 3.3 표와 0.007 안에서 같습니다.<br>• LUT 없는 씬(15 개, <code>EnvBRDFApprox</code>): 0.047·0.058·0.165·0.373·0.605 로, 멀리서 10 % 안팎 낮습니다.</li>
+<li><b>걷는 캐릭터:</b> <code>Projects/SherlockTestScenes/Assets/Models/MasterChiefWalk/MasterChief_v5.5_walk.gltf</code> 를 확인했습니다(MasterChiefWalk.json 등에서 Animator 가 붙어 있음). 클립은 "Armature|mixamo.com|Layer0" 하나, 1.07 초입니다.<br>• 발 조인트: <code>mixamorig:LeftFoot</code>·<code>LeftToeBase</code>·<code>LeftToe_End</code>(오른쪽도 같음) 여섯 개가 "foot,toe" 에 걸립니다.<br>• 클립을 돌려 보니 <code>ToeBase</code> 의 가장 낮은 높이가 0.003 m 라 원점은 발바닥 높이입니다(3.6 의 가정이 맞음).<br>• 발목 <code>Foot</code> 은 가장 낮을 때도 0.184 m 라 <code>contactHeight</code> 0.15 m 안에 한 번도 들지 않습니다. 그래서 <code>footNames</code> 기본값을 "toe" 로 바꿨습니다.<br>• 엉덩이의 수평 이동 범위가 약 6 cm 인 제자리 걷기 클립입니다. 오브젝트를 옮기는 컴포넌트는 없습니다(<code>FollowTarget</code> 은 대상 추적). 테스트 맵에서는 제자리 걷기로 접촉·디딤을 보고, 항적은 시험용 발 <code>--rain-wave-test=circle</code> 로 봅니다. 캐릭터가 웅덩이를 가로지르며 남기는 항적은 이동 방법을 4단계에서 정한 뒤에 봅니다(8.2).</li>
+<li><b>디퍼드 바다:</b> Ocean.json 의 바다 재질은 거칠기 0.06, 셰이딩 모델 0 이고 G-buffer 로 그려집니다(<code>Pass_GBufferOcean</code>). 그래서 SSR 대상입니다. 보이는 모습은 8.2 에 남깁니다.</li>
+<li><b>에디터 뷰:</b> <code>Engine</code> 이 프레임에 한 번 <code>Renderer::Render(m_scene, m_camera, …)</code> 를 부르고, 메인 뷰는 씬 뷰입니다(편집 중에는 에디터 카메라, 재생 중에는 활성 카메라 시점). 두 번째 뷰는 선택한 <code>CameraComponent</code> 의 미리보기(<code>Editor::DrawCameraPreview</code>, PreviewPass)이며, 별도의 게임 뷰는 없습니다.<br>파동은 씬 뷰 카메라를 따르므로, 미리보기 카메라가 멀리 있으면 미리보기에 보이는 웅덩이에는 파동이 없습니다.</li>
+</ul>
+<h3 id="u-open">8.2 남은 미확인 사항</h3>
+<ul>
+<li><b>2장 상용 엔진 표:</b> 기억으로 썼습니다.</li>
+<li><b>9장 참고 문헌:</b> 제목·저자·실존 여부만 웹 검색으로 확인했습니다. 이 가운데 두 편은 실존을 직접 확인하지 못했습니다.<br>• Lagarde 연재는 비 계획의 참고 목록에서 옮겨 왔고 다시 찾지 않았습니다.<br>• Müller-Fischer 의 GDC 2008 발표는 공식 페이지를 찾지 못했고, 그 발표를 인용한 자료로만 확인했습니다.</li>
+<li><b>음수 가산:</b> RGBA16F 타깃에 One/One 가산으로 음수를 더할 때 두 백엔드에서 음수가 그대로 더해지는지 실행해 보지 않았습니다. 1단계에서 큐브 반사만 빼는 시험(S = 0)으로 확인합니다.</li>
+<li><b>기본값:</b> 걸음 48, 두께 0.3 m, 신뢰도 구간, 발 누르는 양 2 mm 는 테스트 맵에서 다시 맞춥니다.</li>
+<li><b>비용 숫자:</b> SSR 1 ms 미만, 파동 0.1 ms 미만은 예상입니다.</li>
+<li><b>디퍼드 바다의 모습:</b> 큰 파도 노멀에서 긴 광선이 어떻게 보이는지 확인하지 않았습니다. 나쁘면 바다를 셰이딩 모델이나 스텐실로 뺍니다.</li>
+<li><b>웅덩이를 지나가는 캐릭터:</b> 걷는 클립이 제자리 걷기라, 캐릭터가 웅덩이를 가로지르게 하려면 오브젝트를 옮길 방법(스크립트나 작은 이동 컴포넌트)이 필요합니다. 4단계에서 정합니다.</li>
+</ul>
+</section>
+
+<section id="refs">
+<h2>9. 참고</h2>
+<ul>
+<li><a href="../rain/rain-plan.html">비 계획</a>·<a href="../rain/rain-record.html">비 구현 기록</a> — 웅덩이·물결·차폐 맵, "반사는 큐브맵뿐" 한계</li>
+<li><a href="../dof/dof-plan.html">피사계 심도 계획</a> — 컴퓨트 패스·뷰 타깃·<code>Load</code> 쌍선형 본보기</li>
+<li><a href="../velocity-motionblur-taa/velocity-motionblur-taa-plan.html">속도 버퍼·모션 블러·TAA 계획</a> — 지터, TAA 히스토리</li>
+<li><a href="../deferred-clustered-ssao/deferred-clustered-ssao-plan.html">디퍼드·클러스터드·SSAO 계획</a> — G-buffer 배치, 디퍼드 라이팅</li>
+<li>Morgan McGuire, Michael Mara, "Efficient GPU Screen-Space Ray Tracing"(Journal of Computer Graphics Techniques, Vol. 3, No. 4, 2014) — 원근 보정 DDA 로 깊이 버퍼를 따라가는 화면 공간 광선 추적</li>
+<li>Yasin Uludag, "Hi-Z Screen-Space Cone-Traced Reflections"(GPU Pro 5, 2014) — 깊이 밉 체인으로 건너뛰기, 원뿔 추적으로 흐린 반사</li>
+<li>Tomasz Stachowiak, Yasin Uludag, "Stochastic Screen-Space Reflections"(SIGGRAPH 2015 Advances in Real-Time Rendering, Frostbite) — 거칠기마다 흩는 광선, 시간·공간 필터</li>
+<li>Matthias Müller-Fischer, "Fast Water Simulation for Games Using Height Fields"(GDC 2008) — 높이장 파동 방정식</li>
+<li>Jerry Tessendorf, "Interactive Water Surfaces"(Game Programming Gems 4, 2004) — iWave</li>
+<li>Sébastien Lagarde, "Water drop" 연재(2012~2013, 블로그) — 젖은 표면과 웅덩이(비 계획과 같은 자료)</li>
+</ul>
+</section>
+</main>
+</div>
+</body>
+</html>

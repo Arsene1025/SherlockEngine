@@ -27,6 +27,7 @@ bool Renderer::CreateViewTarget(ViewTarget& view, uint32_t width, uint32_t heigh
 	view.dofName = base;   // 피사계 심도 타깃은 DOF 가 처음 켜질 때 만듦 (EnsureDofTargets)
 	view.dofFailed = false;
 	view.dof = DofViewState{};
+	view.ssrFailed = false;   // 화면 공간 반사 타깃은 SSR 이 처음 켜질 때 만듦 (EnsureSsrTargets)
 
 	if (withColor)
 	{
@@ -132,6 +133,7 @@ void Renderer::DestroyViewTarget(ViewTarget& view)
 		DestroyGBuffer(view);      // G-buffer 셋이 깊이를 가리키므로 깊이보다 먼저 (SSAO 타깃도 함께)
 		DestroyTaaTargets(view);   // TAA 셋이 깊이·속도·hdr 를 가리킴
 		DestroyDofTargets(view);   // 피사계 심도 셋이 깊이·hdr·post.temp 를 가리킴
+		DestroySsrTargets(view);   // 화면 공간 반사 셋이 깊이·G-buffer·hdr 를 가리킴 (G-buffer 보다 먼저 지워도 됨 — 핸들만 들고 있음)
 		if (view.hdrSet.IsValid())
 		{
 			m_device->DestroyResourceSet(view.hdrSet);
