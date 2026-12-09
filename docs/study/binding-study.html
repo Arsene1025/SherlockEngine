@@ -137,7 +137,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p>크기는 <code>Graphics/ShaderConstants.h</code>의 <code>static_assert</code> 값입니다.</p>
 <table>
 <tr><th>레지스터</th><th>cbuffer (HLSL 헤더)</th><th>크기</th><th>셋</th><th>올리는 빈도</th></tr>
-<tr><td><code>b0</code></td><td><code>PerFrame</code> (<code>Common.hlsli</code>)</td><td>640 B</td><td>프레임·후처리·SSAO·시간</td><td>뷰마다 (미리보기 카메라는 다시 올림)</td></tr>
+<tr><td><code>b0</code></td><td><code>PerFrame</code> (<code>Common.hlsli</code>)</td><td>656 B</td><td>프레임·후처리·SSAO·시간</td><td>뷰마다 (미리보기 카메라는 다시 올림)</td></tr>
 <tr><td><code>b1</code></td><td><code>PerObject</code> (<code>Mesh.hlsli</code>, VS·PS)</td><td>256 B</td><td>오브젝트</td><td>드로우마다</td></tr>
 <tr><td><code>b2</code></td><td><code>Lights</code> (<code>Lighting.hlsli</code>)</td><td>32 B</td><td>프레임</td><td>프레임마다</td></tr>
 <tr><td><code>b3</code></td><td><code>Material</code> (<code>Material.hlsli</code>)</td><td>160 B</td><td>재질</td><td>재질마다 프레임에 한 번</td></tr>

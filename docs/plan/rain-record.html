@@ -125,7 +125,7 @@ Effects 패스   ─ DrawParticles → DrawRain (빗줄기 Draw(6 × 빗방울 �
 <tbody>
 <tr><td>진행</td><td>단계마다 검증 후 다음 단계, 3단계는 필요할 때만</td><td>1~3단계를 한 번에</td><td>사용자 요청("계획대로 끝까지")</td></tr>
 <tr><td>테스트 씬</td><td><code>RainRoof.json</code>, <code>RainSponza.json</code> 두 개</td><td><code>Rain.json</code> 하나(Sponza + 상자 지붕 + 잎 판)</td><td>사용자 요청. Sponza 회랑이 지붕 노릇을 해 두 씬의 검사가 한 장에 다 들어감(<a href="#tools">12장</a>)</td></tr>
-<tr><td>b0 비 칸</td><td>3개(<code>rainParams</code>, <code>rainMapXZ</code>, <code>rainMapY</code>)</td><td>4개, 640 B. 3단계용 <code>rainSurface</code>(x 물결 켬, y 웅덩이 양, z 물결 칸 비율) 추가</td><td>물결·웅덩이는 재질 PS 에서 계산하므로 b8 이 아니라 b0 에 있어야 함</td></tr>
+<tr><td>b0 비 칸</td><td>3개(<code>rainParams</code>, <code>rainMapXZ</code>, <code>rainMapY</code>)</td><td>4개, 640 B. 3단계용 <code>rainSurface</code>(x 물결 켬, y 웅덩이 양, z 물결 칸 비율) 추가<br>2026-12-09 물결 링 모양 칸 <code>rainRipple</code> 을 더해 5개, 656 B(<a href="#s3-ripple">7.3</a>)</td><td>물결·웅덩이는 재질 PS 에서 계산하므로 b8 이 아니라 b0 에 있어야 함</td></tr>
 <tr><td>b8</td><td>빗줄기 값</td><td>튐 칸까지 144 B(2026-12-07 전에는 첫 줄의 다섯 칸까지 96 B).<br><code>splashCount</code>·<code>splashGrid</code>·<code>splashRadius</code>·<code>splashPeriod</code>·<code>splashSize</code><br><code>splashNearGrid</code>·<code>splashNearRadius</code>·<code>splashFarDrops</code>·<code>splashNearDrops</code>·<code>splashSpeed</code>·<code>splashBrightness</code><br><code>splashMode</code>·<code>splashFlipbookSize</code>·<code>splashDropsMin</code>·<code>splashScatter</code> + 빈 칸 둘</td><td>빗줄기와 튐이 같은 비 셋을 씀. 비 셋에는 튐 플립북 t0·s0 도 있음(<a href="#s3-splash">7.2</a>)</td></tr>
 <tr><td>그림자 루프</td><td>"그림자 뷰 본문을 함수로 뺌"</td><td><code>Renderer::DrawDepthView</code>(<code>RendererShadow.cpp</code>)와 <code>DepthDrawState</code></td><td>계획대로. 통계 카운터는 인자로 받아 그림자(<code>shadowDraws</code>·<code>shadowCulled</code>)와 차폐 맵(<code>rainOcclusionDraws</code>·<code>rainOcclusionCulled</code>)을 따로 셈</td></tr>
 <tr><td>차폐 맵 PSO</td><td>그림자 PSO 재사용</td><td>바이어스 없는 변형(<code>GetShadowPipelineFor</code> 의 <code>noBias</code>, 키 비트 11)</td><td>그림자의 기울기 바이어스(2.0)가 위에서 본 경사 지붕을 수십 cm 아래로 밀어 지붕 위 빗방울까지 잘라냄</td></tr>
@@ -241,7 +241,7 @@ albedo *= lerp(1, 0.6, puddle);  metallic = lerp(metallic, 0, puddle);  rough = 
 <ul>
 <li>위를 보는 면을 0.35 m 칸(<code>kRainImpactCell</code>)으로 나누고, 칸 두 겹을 (0.5, 0.37) 칸만큼 엇갈려 겹칩니다. 격자 좌표 = 월드 xz / 칸 + 겹 어긋남.</li>
 <li>칸마다 1.3 Hz(<code>kRainImpactRate</code>)로 빗방울이 하나씩 떨어집니다. 시작 시각은 칸 해시라 칸끼리 엇갈립니다. 시간은 b0 <code>rainParams.w</code>(1000 초로 감음) 하나라 PS 와 VS 가 같은 값을 봅니다.</li>
-<li>주기 번호를 해시에 섞어 떨어질 때마다 칸 안의 자리(칸 가운데 절반 — 링이 칸을 넘지 않음)와 "이번에 떨어지는지"를 새로 정합니다. 떨어지는 칸의 비율은 <code>rainSurface.z</code> = 빗방울 비율 <code>min(maxDrops / 20000, 1)</code> × 세기입니다.</li>
+<li>주기 번호를 해시에 섞어 떨어질 때마다 칸 안의 자리(칸 가운데 절반, 가장자리에서 1/4 칸 안쪽)와 "이번에 떨어지는지"를 새로 정합니다. 떨어지는 칸의 비율은 <code>rainSurface.z</code> = 빗방울 비율 <code>min(maxDrops / 20000, 1)</code> × 세기입니다.</li>
 </ul>
 <div class="box"><p><b>2026-11-26 변경.</b> 처음 구현에서는 튐이 자기 해시로 카메라 주변에 따로 흩뿌려져 물결과 자리가 맞지 않았고, 물결은 칸의 중심이 고정이라 같은 점에서 1.3 Hz 로 계속 링이 생겼습니다. 지금은 둘 다 위 함수를 쓰고, 칸의 중심도 주기마다 바뀝니다.</p><p>물결 세기를 잠시 8 배로 키워 튐(초록)과 물결(빨강)을 겹쳐 보니 튐마다 발밑에 링이 있었습니다. 튐이 없는 링은 튐(0.35 s)이 끝난 뒤 계속 퍼지는 링(한 주기 0.77 s)입니다.</p></div>
 <h3 id="s3-splash">7.2 튐 (<code>RainSplashVertexShader.hlsl</code>, <code>RainSplashPixelShader.hlsl</code>)</h3>
@@ -288,6 +288,19 @@ albedo *= lerp(1, 0.6, puddle);  metallic = lerp(metallic, 0, puddle);  rough = 
 </ul>
 <h3 id="s3-ripple">7.3 물결 (<code>RainRipple</code>)</h3>
 <p>픽셀이 든 칸을 겹마다 하나씩 찾아 <code>RainImpactInCell</code> 로 그 칸의 떨어진 자리와 지난 몫(phase)을 얻습니다. 그 자리에서 반지름 phase × 0.25 칸으로 퍼지는 링 단면의 기울기를 노멀의 xz 에 더하고, <code>(1 − phase)²</code> 로 사라지게 합니다.</p><p>위를 보는 젖은 면에서 웅덩이일수록 세고, 카메라에서 25 m 밖은 0 입니다(멀면 픽셀보다 작아 반짝이기만 함). 빗방울이 적거나 비가 약하면 링이 드문드문 생기고, 링 하나의 세기는 그대로입니다. 비가 그치면(세기 0) 물결도 없습니다. <span class="foot">(<code>maxDrops</code> 20000 → 5000 에서 물결로 바뀌는 픽셀 577 → 69, 튐과 맞추기 전 측정)</span></p>
+<div class="box"><p><b>2026-12-09 링 모양 필드.</b> 링의 굵기·최대 반지름·퍼지는 속력·세기를 <code>Rain</code> 컴포넌트에서 바꿀 수 있습니다. 기본값은 이전 화면과 같습니다.</p>
+<table>
+<thead><tr><th>필드</th><th>기본</th><th>범위(CPU 가 자름)</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><code>rippleWidth</code></td><td>0.0916 m</td><td>0.01 ~ 0.2 m</td><td>링(도넛)의 굵기. 이전 상수 24 는 굵기 2π/24 칸입니다</td></tr>
+<tr><td><code>rippleRadius</code></td><td>0.0875 m</td><td>0.01 m ~ (0.26 m − 굵기 / 2)</td><td>링이 퍼지는 최대 반지름(이전 0.25 칸)</td></tr>
+<tr><td><code>rippleSpeed</code></td><td>0.11375 m/s</td><td>다 퍼지는 시간 = 반지름 / 속력을 0.05 ~ 0.77 s 로 자름</td><td>링이 퍼지는 속력. 기본값이면 다 퍼지는 시간이 한 주기(0.77 s)와 같습니다</td></tr>
+<tr><td><code>rippleStrength</code></td><td>1</td><td>0 ~ 4</td><td>노멀 기울기 배율. 1 이면 이전 상수 0.35</td></tr>
+</tbody>
+</table>
+<p>이 네 필드는 b0 <code>rainRipple</code> 로 올라갑니다. 성분은 링 단면 배율 π / 반폭(반폭 = 굵기 / 2, 칸 단위), 최대 반지름(칸 단위), 주기 / 다 퍼지는 시간, 노멀 기울기 배율(0.35 × <code>rippleStrength</code>)입니다.</p><p>셰이더는 다 퍼진 몫 <code>spread = saturate(phase × 주기 / 다 퍼지는 시간)</code> 으로 반지름은 <code>spread × 최대 반지름</code>, 사라짐은 <code>(1 − spread)²</code> 로 정합니다. <code>spread</code> 가 1 이 되면 링이 사라지고, 다음 빗방울이 떨어질 때까지 그 칸은 잠잠합니다.</p>
+<p>링의 바깥 끝(반지름 + 반폭)이 칸의 0.4(0.14 m)를 넘으면 <code>rainSurface.w</code> = 1 이 되고, 픽셀은 겹마다 가까운 칸 2×2 를 봅니다. 자기 칸만 보면 이웃 칸에서 넘어온 링이 칸 경계에서 네모나게 잘리기 때문입니다. 떨어진 자리는 칸 가장자리에서 1/4 칸 안쪽이므로, 바깥 끝을 칸의 3/4(0.26 m)으로 자르면 2×2 로 빠짐없이 볼 수 있습니다. 2×2 에서는 물결 해시 계산이 4 배가 됩니다. 기본값의 바깥 끝은 0.38 칸이라 이전처럼 자기 칸만 봅니다.</p>
+<p><b>검증.</b> 조건은 <code>Rain.json</code> 복사본에서 튐을 끄고, <code>--rain-time=12.366</code> 입니다. 카메라는 (−8, 0.5~0.9, 0.5)에서 열린 바닥을 내려다봅니다.</p><ul><li>기본값을 수정 전 빌드와 비교하면 D3D11·D3D12·노멀 디버그 뷰 모두 8 비트 채널 값 차이가 최대 1 입니다(조명 화면 400여 픽셀, 노멀 뷰 147 픽셀).<br>이 차이는 기본 굵기 0.0916 m 가 2π/24 칸(0.09163 m)을 반올림한 값이어서 링 단면 배율이 24 가 아니라 24.008 이 되기 때문입니다.</li><li><code>rippleStrength</code> 4·노멀 디버그 뷰에서 찍은 굵기 0.18 m, 반지름 0.2 m(2×2), 속력 0.4 m/s 는 각각 <code>rippleStrength</code> 4 인 기본 모양과 눈에 띄게 다릅니다.</li><li>바깥 끝을 상한까지 둔 설정에서도 링이 둥글게 남고, D3D11 과 D3D12 의 차이는 8 비트 채널 값 최대 1 입니다.</li><li>바인딩 대조는 OK 입니다.</li></ul></div>
 <h3 id="s3-puddle">7.4 웅덩이 (<code>RainPuddle</code>)</h3>
 <p>값 노이즈 두 옥타브(0.35·1.1 회/m)를 문턱 <code>lerp(0.85, 0.3, puddles)</code> 와 비교합니다(기본 0.5 → 0.575, 평평한 바닥의 약 1/4). 젖음이 0.5 를 넘은 뒤부터 자라고, 기울기 약 18° 이하인 면에만, 컷아웃 재질이 아닐 때만 생깁니다. 웅덩이는 노멀을 기하 노멀 쪽으로 평평하게 만듭니다(<code>ApplyWetNormal</code>).</p>
 </section>
@@ -297,7 +310,7 @@ albedo *= lerp(1, 0.6, puddle);  metallic = lerp(metallic, 0, puddle);  rough = 
 <table>
 <thead><tr><th>자리</th><th>내용</th><th>비고</th></tr></thead>
 <tbody>
-<tr><td>b0 576~639</td><td><code>rainParams</code>(세기, 젖음, 맵 있음, 시간), <code>rainMapXZ</code>(최소 xz, 1/한 변, 텍셀 크기), <code>rainMapY</code>(윗면, 범위, 여유, 해상도), <code>rainSurface</code>(물결 켬, 웅덩이, 물결 칸 비율)</td><td>b0 576 → 640 B. D3D12 는 루트 CBV 를 256 단위로 떼므로 업로드 링 사용량은 768 B 로 그대로. <code>static_assert</code> 로 오프셋 고정</td></tr>
+<tr><td>b0 576~655</td><td><code>rainParams</code>(세기, 젖음, 맵 있음, 시간)<br><code>rainMapXZ</code>(최소 xz, 1/한 변, 텍셀 크기)<br><code>rainMapY</code>(윗면, 범위, 여유, 해상도)<br><code>rainSurface</code>(물결 켬, 웅덩이, 물결 칸 비율, 이웃 칸 2×2)<br><code>rainRipple</code>(링 단면 배율, 최대 반지름, 주기 / 다 퍼지는 시간, 노멀 기울기 배율 0.35 × <code>rippleStrength</code>. 2026-12-09)</td><td>b0 576 → 640 B, 2026-12-09 656 B. D3D12 는 루트 CBV 를 256 단위로 떼므로 업로드 링 사용량은 768 B 로 그대로. <code>static_assert</code> 로 오프셋 고정</td></tr>
 <tr><td>b8 <code>RainConstants</code></td><td>144 B(2026-12-07 전 96 B, 물방울 설정까지 128 B).<br><code>fallOffset</code>, <code>boxBelow</code>, <code>boxSize</code>, <code>dropCount</code>, <code>velocity</code>, <code>streakLength</code>, <code>color</code>, <code>streakWidth</code>, <code>nearFade</code>, <code>softDistance</code>, <code>seed</code>,<br><code>splashCount</code>(튐 쿼드 수 = 물방울 + 플립북, 7.2), <code>splashGrid</code>(튐 격자 한 변의 칸 수), <code>splashRadius</code>, <code>splashPeriod</code>, <code>splashSize</code>(물방울 굵기), <code>splashNearGrid</code>, <code>splashNearRadius</code>, <code>splashFarDrops</code>, <code>splashNearDrops</code>, <code>splashSpeed</code>, <code>splashBrightness</code>,<br><code>splashMode</code>(0 물방울·1 플립북·2 둘 다), <code>splashFlipbookSize</code>, <code>splashDropsMin</code>, <code>splashScatter</code>, 빈 칸 둘</td><td>파티클 이미터 b8 과 번호를 나눠 씀(한 패스에 같이 묶이지 않음). <code>Rain.hlsli</code> 는 <code>RAIN_DRAW</code> 를 정의한 셰이더에서만 선언</td></tr>
 <tr><td>t24</td><td>차폐 맵. 프레임 셋 마지막 슬롯, VS|PS</td><td>비가 없으면 흰 텍스처(D3D12 테이블에 유효한 뷰가 필요). 프레임 셋의 SRV 테이블 가시성이 PIXEL 에서 ALL 로 바뀜(테이블 가시성 = 슬롯 스테이지의 합). 루트 파라미터 수는 그대로 16</td></tr>
 <tr><td>t0·s0</td><td>튐 플립북 아틀라스와 선형 Clamp 샘플러(<code>kSRVSlotRainSplash</code>·<code>kSamplerSlotRainSplash</code>), PS 만</td><td>2026-12-07. 재질 t0/s0·UI t0 과 번호가 같지만 비 패스는 재질·UI 셋을 묶지 않음. 플립북을 쓰지 않으면 흰 텍스처</td></tr>
@@ -441,7 +454,7 @@ albedo *= lerp(1, 0.6, puddle);  metallic = lerp(metallic, 0, puddle);  rough = 
 <tr><td><code>Shaders/Rain.hlsli</code> <span class="tag v">새</span></td><td>1~3</td><td>차폐 판정, 젖음, 웅덩이, 물결, 비 셋 선언</td></tr>
 <tr><td><code>Shaders/RainVertexShader.hlsl</code>, <code>RainPixelShader.hlsl</code> <span class="tag v">새</span></td><td>1</td><td>빗줄기</td></tr>
 <tr><td><code>Shaders/RainSplashVertexShader.hlsl</code>, <code>RainSplashPixelShader.hlsl</code> <span class="tag v">새</span></td><td>3</td><td>튐</td></tr>
-<tr><td><code>Graphics/ShaderConstants.h</code>, <code>Shaders/Common.hlsli</code></td><td>1~3</td><td><code>kSRVSlotRainOcclusion</code>(t24), <code>kCBSlotRain</code>(b8), b0 비 칸 넷, <code>RainConstants</code></td></tr>
+<tr><td><code>Graphics/ShaderConstants.h</code>, <code>Shaders/Common.hlsli</code></td><td>1~3</td><td><code>kSRVSlotRainOcclusion</code>(t24), <code>kCBSlotRain</code>(b8), b0 비 칸 넷(2026-12-09 물결 링 모양 칸 <code>rainRipple</code> 을 더해 다섯), <code>RainConstants</code></td></tr>
 <tr><td><code>Graphics/Renderer.h</code>, <code>Renderer.cpp</code></td><td>1~3</td><td>셰이더·패스·cbuffer 표, <code>Layout_Rain</code>, 프레임 셋 t24, 렌더 순서, <code>occluderPipeline</code>, 그림자 PSO 키 비트 11, 통계, 리셋</td></tr>
 <tr><td><code>Graphics/RendererShadow.cpp</code></td><td>1</td><td><code>DrawDepthView</code> 로 뷰 본문 분리</td></tr>
 <tr><td><code>Shaders/MaterialSurface.hlsli</code>, <code>Shading.hlsli</code></td><td>2, 3</td><td>젖음·웅덩이·물결, <code>Rain.hlsli</code> include, 디버그 뷰 18</td></tr>

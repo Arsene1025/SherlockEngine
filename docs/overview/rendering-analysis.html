@@ -4432,7 +4432,7 @@ compileFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
 <div class="tbl"><table>
 <thead><tr><th>슬롯</th><th>HLSL cbuffer</th><th>C++ 구조체</th><th>크기</th><th>갱신</th><th>읽는 스테이지</th><th>버퍼 핸들</th></tr></thead>
 <tbody>
-<tr><td class="mono">b0</td><td class="mono">PerFrame</td><td class="mono">PerFrameConstants</td><td class="n">640</td><td>뷰마다 (메인, 미리보기가 있으면 그 카메라로 한 번 더)</td><td>VS + PS</td><td class="mono">m_perFrameCB</td></tr>
+<tr><td class="mono">b0</td><td class="mono">PerFrame</td><td class="mono">PerFrameConstants</td><td class="n">656</td><td>뷰마다 (메인, 미리보기가 있으면 그 카메라로 한 번 더)</td><td>VS + PS</td><td class="mono">m_perFrameCB</td></tr>
 <tr><td class="mono">b1</td><td class="mono">PerObject</td><td class="mono">PerObjectConstants</td><td class="n">256</td><td>드로우마다 (2026-11-23 부터 지난 프레임 World, 2026-11-26 부터 강조·디졸브 포함)</td><td>VS + PS</td><td class="mono">m_perObjectCB</td></tr>
 <tr><td class="mono">b2</td><td class="mono">Lights</td><td class="mono">LightConstants</td><td class="n">32</td><td>프레임에 한 번. 조명 자체는 t15 구조체 버퍼(원소 80 바이트, 개수 제한 없음)</td><td>PS</td><td class="mono">m_lightCB</td></tr>
 <tr><td class="mono">b3</td><td class="mono">Material</td><td class="mono">MaterialConstants</td><td class="n">160</td><td>재질마다 프레임에 한 번 (2026-12-07 캐릭터 재질 칸을 더해 112 → 144, 2026-12-08 5단계 선택 과제로 144 → 160)</td><td>VS(<code>uvScale</code>) + PS</td><td class="mono">GpuMaterial::constants</td></tr>
@@ -4448,8 +4448,8 @@ compileFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
 </tbody></table></div>
 <p>아래 격자는 한 행이 16바이트 레지스터 하나, 한 칸이 4바이트입니다. 왼쪽 위 숫자는 바이트 오프셋 범위이고, 필드 이름은 C++ 와 HLSL 에서 같습니다.</p>
 
-<h4>b0 PerFrame — 640바이트</h4>
-<p class="sub">2026-10-29 에 <code>lightViewProj</code>(64B)가 빠져 352 에서 288 바이트가 됐습니다. 광원 행렬은 b6 의 뷰 배열로 옮겨 갔습니다. 그 뒤 <code>iblTint</code> 가 붙고, 2026-11-18 에 디퍼드·클러스터드·SSAO 용 다섯 칸(<code>invViewProj</code> ~ <code>aoParams</code>)이 붙어 432 바이트가 됐습니다. 2026-11-23 에 속도 버퍼·TAA 용 세 칸(<code>unjitteredViewProj</code>·<code>prevUnjitteredViewProj</code>·<code>temporalParams</code>)이 붙어 576 바이트, 2026-11-26 에 비 칸 넷(<code>rainParams</code> ~ <code>rainSurface</code>)이 붙어 640 바이트입니다.</p><p class="sub">D3D12 는 루트 CBV 를 256 단위로 올려 떼므로 576 이든 640 이든 업로드 링에서 768 바이트를 씁니다. TAA 가 켜지면 <code>proj</code>·<code>viewProj</code>·<code>invViewProj</code> 에는 지터가 들어가고, 속도는 지터 없는 두 행렬로 구합니다(<a href="#c20-28">20.28</a>).</p>
+<h4>b0 PerFrame — 656바이트</h4>
+<p class="sub">2026-10-29 에 <code>lightViewProj</code>(64B)가 빠져 352 에서 288 바이트가 됐습니다. 광원 행렬은 b6 의 뷰 배열로 옮겨 갔습니다. 그 뒤 <code>iblTint</code> 가 붙고, 2026-11-18 에 디퍼드·클러스터드·SSAO 용 다섯 칸(<code>invViewProj</code> ~ <code>aoParams</code>)이 붙어 432 바이트가 됐습니다. 2026-11-23 에 속도 버퍼·TAA 용 세 칸(<code>unjitteredViewProj</code>·<code>prevUnjitteredViewProj</code>·<code>temporalParams</code>)이 붙어 576 바이트, 2026-11-26 에 비 칸 넷(<code>rainParams</code> ~ <code>rainSurface</code>)이 붙어 640 바이트, 2026-12-09 에 물결 링 모양 칸 <code>rainRipple</code> 이 붙어 656 바이트입니다.</p><p class="sub">D3D12 는 루트 CBV 를 256 단위로 올려 떼므로 576 이든 656 이든 업로드 링에서 768 바이트를 씁니다. TAA 가 켜지면 <code>proj</code>·<code>viewProj</code>·<code>invViewProj</code> 에는 지터가 들어가고, 속도는 지터 없는 두 행렬로 구합니다(<a href="#c20-28">20.28</a>).</p>
 <div class="layout">
   <div class="row">0 ~ 63</div>
   <div class="m4">view — matrix / XMFLOAT4X4 (레지스터 4개)</div>
@@ -4494,7 +4494,9 @@ compileFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
   <div class="row">608 ~ 623 · rainMapY</div>
   <div>x: 맵 윗면 y</div><div>y: 깊이 범위 (m)</div><div>z: 높이 비교 여유 (m)</div><div>w: 해상도</div>
   <div class="row">624 ~ 639 · rainSurface</div>
-  <div>x: 물결 켬</div><div>y: 웅덩이 양</div><div>z: 물결 칸 비율 (빗방울 비율 × 세기)</div><div class="pad">w: 0</div>
+  <div>x: 물결 켬</div><div>y: 웅덩이 양</div><div>z: 물결 칸 비율 (빗방울 비율 × 세기)</div><div>w: 물결이 이웃 칸 2×2 를 봄</div>
+  <div class="row">640 ~ 655 · rainRipple</div>
+  <div>x: 링 단면 배율 π / 반폭 (1/칸)</div><div>y: 최대 반지름 (칸)</div><div>z: 주기 / 다 퍼지는 시간</div><div>w: 노멀 기울기 배율 (0.35 × <code>rippleStrength</code>)</div>
 </div>
 <p>채우는 곳은 <code>Renderer::UploadPerFrameConstants</code> 입니다. <code>shadowParams</code> 는 <code>(1 / kShadowAtlasSize, m_shadowSettings.bias, m_shadowSettings.strength, m_shadowViewCount &gt; 0 ? 1 : 0)</code> 이고 <code>debugParams</code> 는 <code>(m_settings.debugView, m_settings.debugDepthRange, 0, 0)</code> 입니다. <code>shadowExtra.x</code> 는 <code>m_shadowSettings.normalOffset</code> 입니다(2026-10-28). <code>m_shadowSettings</code> 는 <code>Renderer::Render</code> 가 맨 앞에서 씬의 <code>environment.shadow</code> 를 복사한 값입니다. 2026-10-08 에 붙은 두 줄(<code>environmentParams</code>·<code>outputParams</code>)은 <code>Renderer::ResolveEnvironment</code> 가 그 프레임에 정한 환경을 옮깁니다(<a href="#c11-6">11.6절</a>, <a href="#c12-14">12.14절</a>).</p><p>현재 셰이더는 <code>view</code>, <code>proj</code>, <code>time</code>, <code>shadowParams.x</code> 를 읽지 않습니다. 변환에는 <code>viewProj</code> 만 쓰고, PCF 의 이웃 텍셀은 정수 오프셋 인자로 지정하기 때문입니다.</p>
 
@@ -4582,7 +4584,7 @@ compileFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
 
 <div class="stage"><div class="tag">①</div><div><h4>컴파일 시점 — static_assert 와 offsetof</h4>
 <p><code>Graphics/ShaderConstants.h</code> 아래쪽에 구조체마다 크기와 필드 오프셋 단언이 있습니다. <code>sizeof</code> 만으로는 10.7절 표의 첫 줄 같은 실수를 잡지 못하므로 <strong><code>offsetof</code> 단언이 실제 검사</strong>입니다. <code>alignas(16)</code> 과 "크기가 16 의 배수"는 필요조건일 뿐입니다.</p>
-<pre><code><span class="kw">static_assert</span>(<span class="kw">sizeof</span>(PerFrameConstants) == 640, <span class="str">"PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 4 (비)"</span>);
+<pre><code><span class="kw">static_assert</span>(<span class="kw">sizeof</span>(PerFrameConstants) == 656, <span class="str">"PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 5 (비)"</span>);
 <span class="kw">static_assert</span>(offsetof(PerFrameConstants, cameraPosition) == 192, …);
 <span class="kw">static_assert</span>(offsetof(PerFrameConstants, time) == 204, …);
 <span class="kw">static_assert</span>(offsetof(PerFrameConstants, shadowParams) == 208, …);
@@ -9085,7 +9087,7 @@ SHERLOCK_SCRIPT(PlayerController)</code></pre>
 <div class="tbl"><table>
 <thead><tr><th>상수버퍼</th><th>867c380</th><th>현재 (<code>Graphics/ShaderConstants.h</code>)</th></tr></thead>
 <tbody>
-<tr><td>변환</td><td>b0 <code>ConstBuffer</code> 320바이트. world·WIT·view·proj·WVP 를 드로우마다 통째로</td><td>b0 <code>PerFrameConstants</code> 640바이트(프레임에 한 번), b1 <code>PerObjectConstants</code> 256바이트(드로우마다)</td></tr>
+<tr><td>변환</td><td>b0 <code>ConstBuffer</code> 320바이트. world·WIT·view·proj·WVP 를 드로우마다 통째로</td><td>b0 <code>PerFrameConstants</code> 656바이트(프레임에 한 번), b1 <code>PerObjectConstants</code> 256바이트(드로우마다)</td></tr>
 <tr><td>조명</td><td>b1 <code>LightBuffer</code> 688바이트. 카메라 위치·스페큘러·shininess 포함</td><td>b2 <code>LightConstants</code> 32바이트(조명 본체는 t15 구조체 버퍼)</td></tr>
 <tr><td>재질</td><td>없음. 스페큘러 색과 shininess 가 전역값</td><td>b3 <code>MaterialConstants</code> 160바이트</td></tr>
 </tbody></table></div>

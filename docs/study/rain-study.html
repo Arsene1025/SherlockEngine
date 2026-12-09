@@ -339,7 +339,7 @@ RainExposed(p) = p.y ≥ height(p.xz) − rainMapY.z      // 여유 = 텍셀 2 �
 <table>
 <tr><th>순서</th><th>어디서</th><th>무엇을</th></tr>
 <tr><td>1</td><td><code>Renderer::Render</code> → <code>Renderer::PrepareRain</code> (<code>UploadPerFrameConstants</code> 바로 앞)</td><td><code>scene.GetObjects()</code> 를 직접 훑어 켜진 첫 <code>Rain</code> 을 고름(b0 가 <code>BuildDrawList</code> 보다 먼저 올라가므로)<br>젖음 보간, 차폐 맵 위치·행렬(텍셀 스냅), 맵 텍스처(해상도가 바뀌면 다시 만듦)<br>b0 칸 넷, b8 값, 통계</td></tr>
-<tr><td>2</td><td><code>Renderer::UploadPerFrameConstants</code></td><td>b0 의 <code>rainParams</code>·<code>rainMapXZ</code>·<code>rainMapY</code>·<code>rainSurface</code>. 비가 없으면 모두 0. 미리보기 뷰도 같은 값</td></tr>
+<tr><td>2</td><td><code>Renderer::UploadPerFrameConstants</code></td><td>b0 의 <code>rainParams</code>·<code>rainMapXZ</code>·<code>rainMapY</code>·<code>rainSurface</code>·<code>rainRipple</code>. 비가 없으면 모두 0. 미리보기 뷰도 같은 값</td></tr>
 <tr><td>3</td><td><code>Renderer::BuildDrawList</code></td><td>비가 있는 프레임에만, 그림자 PSO 가 있는 항목에 <code>DrawItem::occluderPipeline</code>(바이어스 없는 변형)을 채움</td></tr>
 <tr><td>4</td><td><code>Renderer::UploadRainConstants</code></td><td>b8 <code>RainConstants</code>. 그릴 것이 있을 때만 올림(비 패스만 비 셋을 묶기 때문)</td></tr>
 <tr><td>5</td><td><code>Renderer::UpdateFrameSet</code></td><td>프레임 셋 t24 에 차폐 맵, 비가 없으면 흰 텍스처. 꽂을 텍스처가 바뀌면 셋을 다시 만듦(<code>m_frameSetRainMap</code>)</td></tr>
@@ -411,15 +411,16 @@ RainExposed(p) = p.y ≥ height(p.xz) − rainMapY.z      // 여유 = 텍셀 2 �
 
 <section id="cb">
 <h2>5. b0·b8 과 레지스터 배치</h2>
-<h3>5-1. b0 <code>PerFrameConstants</code> 의 비 칸 (576 ~ 639)</h3>
+<h3>5-1. b0 <code>PerFrameConstants</code> 의 비 칸 (576 ~ 655)</h3>
 <table>
 <tr><th>오프셋</th><th>필드</th><th>x</th><th>y</th><th>z</th><th>w</th></tr>
 <tr><td>576</td><td><code>rainParams</code></td><td>빗줄기 세기</td><td>젖음 (보간된 값)</td><td>차폐 맵 있음 1/0</td><td>비 시간 (1000 s 로 감음)</td></tr>
 <tr><td>592</td><td><code>rainMapXZ</code></td><td colspan="2">맵 최소 모서리 월드 x, z</td><td>1 / 한 변</td><td>텍셀 크기</td></tr>
 <tr><td>608</td><td><code>rainMapY</code></td><td>맵 윗면 y</td><td>깊이 범위 200</td><td>비교 여유</td><td>해상도</td></tr>
-<tr><td>624</td><td><code>rainSurface</code></td><td>물결 켬 1/0</td><td>웅덩이 양</td><td>빗방울이 떨어지는 칸 비율</td><td>미사용</td></tr>
+<tr><td>624</td><td><code>rainSurface</code></td><td>물결 켬 1/0</td><td>웅덩이 양</td><td>빗방울이 떨어지는 칸 비율</td><td>물결이 이웃 칸 2×2 를 봄 1/0</td></tr>
+<tr><td>640</td><td><code>rainRipple</code></td><td>링 단면 배율 π / 반폭 (1/칸)</td><td>최대 반지름 (칸)</td><td>주기 / 다 퍼지는 시간</td><td>노멀 기울기 배율 (0.35 × <code>rippleStrength</code>)</td></tr>
 </table>
-<p>젖음·웅덩이·물결은 모든 불투명 재질 PS 가 읽으므로 b8 이 아니라 b0 에 있어야 합니다. b0 는 576 → 640 B 가 되었고, D3D12 는 루트 CBV 를 256 B 단위로 떼므로 업로드 링 사용량은 768 B 로 같습니다(<a href="../plan/rain-record.html#binding">기록 8장</a>). <code>Graphics/ShaderConstants.h</code> 의 <code>static_assert</code> 가 <code>rainParams</code> = 576, <code>rainSurface</code> = 624 를 고정하고, HLSL 쪽은 <code>Shaders/Common.hlsli</code> 의 <code>cbuffer PerFrame</code> 끝에 있습니다(<a href="../overview/rendering-analysis.html#c10-6">rendering-analysis 10.6</a>).</p>
+<p>젖음·웅덩이·물결은 모든 불투명 재질 PS 가 읽으므로 b8 이 아니라 b0 에 있어야 합니다. b0 는 576 → 640 B 가 되었고, 2026-12-09 물결 링 모양 칸 <code>rainRipple</code> 이 붙어 656 B 입니다. D3D12 는 루트 CBV 를 256 B 단위로 떼므로 업로드 링 사용량은 768 B 로 같습니다(<a href="../plan/rain-record.html#binding">기록 8장</a>). <code>Graphics/ShaderConstants.h</code> 의 <code>static_assert</code> 가 <code>rainParams</code> = 576, <code>rainSurface</code> = 624, <code>rainRipple</code> = 640 을 고정하고, HLSL 쪽은 <code>Shaders/Common.hlsli</code> 의 <code>cbuffer PerFrame</code> 끝에 있습니다(<a href="../overview/rendering-analysis.html#c10-6">rendering-analysis 10.6</a>).</p>
 
 <h3>5-2. b8 <code>RainConstants</code> (144 B)</h3>
 <table>
@@ -582,19 +583,21 @@ active = RainHash01(hc ^ …) &lt; rainSurface.z                 // 이번 주�
   <text x="618.0" y="226">주기 번호로 다시 해시함</text>
   <text x="334" y="274" text-anchor="middle">시간 (b0 rainParams.w). 한 주기 = 1 / 1.3 Hz ≈ 0.77 s, 시작 시각은 칸마다 해시</text>
 </svg>
-<figcaption>그림 3. 칸 하나의 시간표. 빗방울이 떨어지는 순간 튐이 0.35 s 동안 그려지고, 같은 자리에서 물결 링이 한 주기(0.77 s) 동안 칸의 1/4(0.0875 m)까지 퍼지며 (1 − phase)² 로 사라집니다. 다음 주기에는 칸 안의 다른 자리에서 다시 시작합니다. <span class="tag chk">계산값</span></figcaption>
+<figcaption>그림 3. 칸 하나의 시간표(물결은 기본값). 빗방울이 떨어지는 순간 튐이 0.35 s 동안 그려지고, 같은 자리에서 물결 링이 한 주기(0.77 s) 동안 칸의 1/4(0.0875 m)까지 퍼지며 (1 − phase)² 로 사라집니다. 다음 주기에는 칸 안의 다른 자리에서 다시 시작합니다. <span class="tag chk">계산값</span></figcaption>
 </figure>
 <p>물결(재질 PS)과 튐(<code>VS_RainSplash</code>)은 같은 함수를 부릅니다. 둘이 같은 칸·같은 해시·같은 시간을 보므로 튐이 터진 자리에서 같은 순간 물결 링이 퍼지기 시작합니다. 처음 구현에서는 튐이 자기 해시로 카메라 주변에 따로 흩뿌려져 물결과 자리가 맞지 않았고, 물결은 칸 중심이 고정이라 같은 점에서 1.3 Hz 로 링이 계속 생겼습니다. 0e20f6c 에서 둘을 이 함수로 합쳤고, 물결 세기를 잠시 8 배로 키워 겹쳐 보니 튐마다 발밑에 링이 있었습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../plan/rain-record.html#s3-impact">기록 7.1</a>. 튐이 없는 링은 튐(0.35 s)이 끝난 뒤에도 계속 퍼지는 링입니다.</p>
 <p>짝을 이루는 것은 물결과 튐이고, 공중의 빗줄기는 이 칸과 무관합니다. 빗줄기 하나가 떨어진 자리에 튐이 생기는 것은 아닙니다. 대신 빈도는 비슷하게 맞습니다. 기본값에서 빗방울 2만 개가 30 × 12 × 30 m 상자에 있으면 밀도 1.85 개/m³, 낙하 9 m/s 로 바닥에 닿는 수는 약 16.7 개/m²·s 이고, 칸 격자는 두 겹 × 1.3 Hz / 0.35² ≈ 21.2 개/m²·s 입니다 <span class="tag chk">계산값</span>.</p>
 
 <h3>8-2. 물결 링 노멀 — <code>RainRipple</code></h3>
-<pre><code>// 겹마다: 이 픽셀이 든 칸의 떨어진 자리 → 칸 단위 거리 d
-radius = phase × 0.25                     // 칸의 1/4 까지 퍼짐
-x      = (d − radius) × 24                // 링 단면, −π..π 가 링 하나
-slope += (offset / d) × cos(x / 2) × sin(x) × (1 − phase)²   // |x| &lt; π, active 일 때
-slope *= 0.35 × rainSurface.x × saturate(1 − 거리 / 25 m)
+<pre><code>// 겹마다: 이 픽셀이 든 칸(링이 크면 가까운 칸 2×2)의 떨어진 자리 → 칸 단위 거리 d
+spread = saturate(phase × rainRipple.z)   // 다 퍼진 몫. 기본값이면 phase 그대로
+radius = spread × rainRipple.y            // 현재 반지름. rainRipple.y 는 최대 반지름(기본 0.25 칸)
+x      = (d − radius) × rainRipple.x      // 링 단면, −π..π 가 링 하나. rainRipple.x 기본 24
+slope += (offset / d) × cos(x / 2) × sin(x) × (1 − spread)²   // |x| &lt; π, spread &lt; 1, active 일 때
+slope *= rainRipple.w × rainSurface.x × saturate(1 − 거리 / 25 m)   // rainRipple.w 기본 0.35 (0.35 × rippleStrength)
 // ApplyWetNormal: n = normalize(n + (slope.x, 0, slope.y) × weight)</code></pre>
-<p>코드 주석은 출처로 Lagarde 연재의 2b 를 적었습니다. 이 엔진은 링을 텍스처 없이 계산합니다. 링 단면 높이장의 기울기를 해석적으로 써서 노멀의 xz 에 더하므로 텍스처도 렌더 타깃도 없습니다. 링 반폭은 π/24 칸 ≈ 4.6 cm 입니다 <span class="tag chk">계산값</span>. 두 겹이라 픽셀마다 칸 두 개만 보면 되고, 비용은 해시 몇 번과 삼각함수 두 번입니다.</p>
+<p>코드 주석은 출처로 Lagarde 연재의 2b 를 적었습니다. 이 엔진은 링을 텍스처 없이 계산합니다. 링 단면 높이장을 미분한 기울기 식을 셰이더에서 직접 계산해 노멀의 xz 에 더하므로 텍스처도 렌더 타깃도 없습니다. 기본값의 링 반폭은 π/24 칸 ≈ 4.6 cm 입니다 <span class="tag chk">계산값</span>. 기본값(링 바깥 끝이 칸의 0.4 이하)에서는 두 겹이라 픽셀마다 칸 두 개만 보면 되고, 비용은 해시 몇 번과 삼각함수 두 번입니다.</p>
+<p><b>링 모양 필드 (2026-12-09).</b> <code>rainRipple</code> 의 네 값은 <code>Renderer::PrepareRain</code> 이 <code>Rain</code> 컴포넌트의 <code>rippleWidth</code>·<code>rippleRadius</code>·<code>rippleSpeed</code>·<code>rippleStrength</code> 를 범위로 자른 뒤 셰이더가 바로 쓰는 꼴로 바꾼 것입니다. x·y 는 칸 단위, z 는 주기 / 다 퍼지는 시간, w 는 0.35 × <code>rippleStrength</code> 입니다. 링의 바깥 끝(반지름 + 반폭)이 칸의 0.4 를 넘으면 겹마다 가까운 칸 2×2 를 보므로 해시 계산이 4 배가 됩니다. 바깥 끝은 칸의 3/4 까지로 자릅니다. 범위와 검증은 <a href="../plan/rain-record.html#s3-ripple">기록 7.3</a>에 있습니다.</p>
 <p>세기 <code>weight</code> 는 <code>ApplyWetNormal</code> 이 다음 세 가지로 정합니다.</p>
 <ul>
 <li>위를 보는 정도: <code>saturate((n.y − 0.7) / 0.3)</code> — 약 46° 보다 가파르면 0</li>
@@ -673,7 +676,7 @@ rainSurface.z = dropRatio × intensity                                // 떨어�
 <table>
 <tr><th>파일</th><th>함수 / 타입</th><th>하는 일</th></tr>
 <tr><td><code>Scene/Rain.h</code>·<code>Scene/Rain.cpp</code></td><td><code>Rain</code>, <code>Rain::Reflect</code></td><td>필드 31 개와 기본값(Reflect 키 = 씬 파일 키, <code>splashMode</code> 는 Enum, <code>splashTexture</code> 는 텍스처 에셋), <code>SHERLOCK_BEHAVIOUR</code></td></tr>
-<tr><td><code>Graphics/RendererRain.cpp</code></td><td><code>Renderer::PrepareRain</code>, <code>SnapResolution</code><br>상수 <code>kMapHeightAbove</code>·<code>kMapDepthRange</code>·<code>kImpactCell</code>·<code>kReferenceDrops</code>·<code>kRainTimeWrap</code></td><td>첫 Rain 선택, 젖음 보간<br>차폐 맵 행렬·텍셀 스냅·텍스처<br>b0 칸, b8 값(fallOffset 감기, 튐 격자, 튐 방식·플립북 텍스처 읽기)</td></tr>
+<tr><td><code>Graphics/RendererRain.cpp</code></td><td><code>Renderer::PrepareRain</code>, <code>SnapResolution</code><br>상수 <code>kMapHeightAbove</code>·<code>kMapDepthRange</code>·<code>kImpactCell</code>·<code>kReferenceDrops</code>·<code>kRainTimeWrap</code>,<br><code>kRippleMaxReach</code>·<code>kRippleOwnCellReach</code>·<code>kRippleSlope</code></td><td>첫 Rain 선택, 젖음 보간<br>차폐 맵 행렬·텍셀 스냅·텍스처<br>b0 칸(물결 링 모양 자르기), b8 값(fallOffset 감기, 튐 격자, 튐 방식·플립북 텍스처 읽기)</td></tr>
 <tr><td><code>Graphics/RendererRain.cpp</code></td><td><code>Renderer::UploadRainConstants</code>, <code>RenderRainOcclusionPass</code>, <code>DrawRain</code>, <code>GetRainPipeline</code>, <code>CreateRainSet</code>, <code>UpdateRainSet</code>, <code>DestroyRainResources</code></td><td>b8 업로드, 차폐 맵 패스, 빗줄기·튐 <code>Draw</code>, 비 셋(b8, t0 플립북, s0)</td></tr>
 <tr><td><code>Graphics/RendererShadow.cpp</code></td><td><code>Renderer::DrawDepthView</code>, <code>Renderer::DepthDrawState</code>(<code>Renderer.h</code>)</td><td>그림자 뷰·차폐 맵 공용 깊이 그리기</td></tr>
 <tr><td><code>Graphics/Renderer.cpp</code></td><td><code>Renderer::Render</code>, <code>BuildDrawList</code>, <code>GetShadowPipelineFor</code>(<code>noBias</code>), <code>UpdateFrameSet</code>, <code>RenderScenePass</code>, <code>BuildPassDescs</code>, <code>ResetTemporalHistory</code></td><td>호출 순서, <code>occluderPipeline</code>, 키 비트 11, t24, 두 번째 패스, 파티클 desc 복사, 젖음 바로 목표값</td></tr>
@@ -727,7 +730,7 @@ rainSurface.z = dropRatio × intensity                                // 떨어�
 <tr><td>바람이 있으면 주기마다 비가 옆으로 뜀</td><td>시간 하나로 감음</td><td>축마다 상자 크기로 감음(2-3)</td></tr>
 <tr><td>아주 오래 켜 두면 빗줄기 움직임이 거칠어짐</td><td><code>totalTime</code> 이 float</td><td>하루에 약 8 ms 단위. double 감기로 되돌리지 못함(2-3)</td></tr>
 <tr><td>1000 s 마다 한 번 물결·튐 자리가 한꺼번에 바뀜</td><td><code>rainParams.w</code> 를 1000 s 로 감으면 phase 는 이어지지만(1000 × 1.3 이 정수) 주기 번호가 바뀌어 모든 칸의 해시가 새로 뽑힘</td><td>코드에서 읽은 것. 퍼지던 링이 한 프레임에 다른 자리로 옮겨 갈 것으로 봄 <span class="tag chk">계산값</span></td></tr>
-<tr><td>물결 링 바깥쪽이 칸 경계에서 잘림</td><td>떨어진 자리는 칸 경계에서 0.25 칸 안쪽인데 링 반지름(최대 0.25 칸) + 반폭(0.13 칸)이 그보다 큼. 픽셀은 자기 칸만 봄</td><td>잘리는 것은 phase 0.48 이후라 세기가 처음의 27% 이하 <span class="tag chk">계산값</span>. 코드 주석의 "링이 칸을 넘지 않음"은 대략적인 말</td></tr>
+<tr><td>물결 링 바깥쪽이 칸 경계에서 잘림</td><td>떨어진 자리는 칸 경계에서 0.25 칸 안쪽인데 링 반지름(최대 0.25 칸) + 반폭(0.13 칸)이 그보다 큼. 기본값에서는 픽셀이 자기 칸만 봄</td><td>기본값에서 잘리는 것은 phase 0.48 이후라 세기가 처음의 27% 이하 <span class="tag chk">계산값</span>. 바깥 끝이 칸의 0.4 를 넘는 큰 링은 가까운 칸 2×2 를 보므로 잘리지 않음(2026-12-09, 8-2)</td></tr>
 <tr><td>빗줄기가 떨어진 자리에 튐이 없음</td><td>빗줄기와 튐·물결은 서로 독립(8-1)</td><td>빈도만 비슷하게 맞춤</td></tr>
 <tr><td>상자·낙하 속력을 바꾸면 빗줄기와 튐의 양이 어긋남</td><td>칸 비율이 <code>maxDrops / 20000</code> 과 세기만 봄</td><td>상자 크기·<code>fallSpeed</code> 는 바닥 플럭스를 바꾸지만 비율에 들어가지 않음 <span class="tag chk">계산값</span></td></tr>
 <tr><td>젖은 바닥이 덜 젖어 보임</td><td>반사가 IBL 큐브맵뿐</td><td>화면 공간 반사·평면 반사 없음(<a href="../plan/rain-record.html#limits">기록 11장</a>)</td></tr>

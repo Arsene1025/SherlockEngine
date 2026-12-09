@@ -283,8 +283,12 @@ struct alignas(16) PerFrameConstants
 	DirectX::XMFLOAT4 rainMapXZ;
 	// 차폐 맵의 높이: x = 맵 윗면 y (직교 카메라 위치), y = 깊이 범위 (m, 깊이 1 = 윗면 − 범위), z = 높이 비교 여유 (m), w = 해상도 (텍셀)
 	DirectX::XMFLOAT4 rainMapY;
-	// 젖은 표면 (3단계): x = 물결 켬 (0 = 끔), y = 웅덩이 양 0..1, z = 링이 생기는 칸 비율 (min(maxDrops / 20000, 1) × 세기), w = 미사용
+	// 젖은 표면 (3단계): x = 물결 켬 (0 = 끔), y = 웅덩이 양 0..1, z = 링이 생기는 칸 비율 (min(maxDrops / 20000, 1) × 세기),
+	// w = 물결이 이웃 칸까지 봄 (1 = 칸 2×2, 0 = 자기 칸만. 링 반지름 + 반폭이 칸의 0.4 를 넘을 때 1)
 	DirectX::XMFLOAT4 rainSurface;
+	// 물결 링 모양 (Rain::ripple*, CPU 가 자르고 칸 단위로 바꿈): x = 링 단면 배율 π / 반폭 (1/칸), y = 최대 반지름 (칸),
+	// z = 주기 / 다 퍼지는 시간 (≥ 1), w = 노멀 기울기 배율 (0.35 × rippleStrength)
+	DirectX::XMFLOAT4 rainRipple;
 };
 
 // b8 Rain — 빗줄기·튐 (Shaders/Rain.hlsli 의 cbuffer Rain, Layout_Rain). 프레임에 한 번 올림 (비가 있을 때만 — 비 셋은 비 패스만
@@ -687,9 +691,10 @@ static_assert(IsValidConstantBufferSize(sizeof(ShadowConstants)), "ShadowConstan
 static_assert(sizeof(PostParamsConstants) == 80, "PostParamsConstants: 16 * 5");
 
 // lightViewProj 삭제 후: view/proj/viewProj(64*3) + 16 * 6
-static_assert(sizeof(PerFrameConstants) == 640, "PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 4 (비)");
+static_assert(sizeof(PerFrameConstants) == 656, "PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 5 (비)");
 static_assert(offsetof(PerFrameConstants, rainParams) == 576, "PerFrameConstants.rainParams");
 static_assert(offsetof(PerFrameConstants, rainSurface) == 624, "PerFrameConstants.rainSurface");
+static_assert(offsetof(PerFrameConstants, rainRipple) == 640, "PerFrameConstants.rainRipple");
 static_assert(sizeof(RainConstants) == 144, "RainConstants: 16 * 9");
 static_assert(offsetof(RainConstants, splashDropsMin) == 128, "RainConstants.splashDropsMin");
 static_assert(sizeof(OutlineConstants) == 32, "OutlineConstants: 16 * 2");

@@ -167,7 +167,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>3</td><td><code>BuildShadowViews</code>, <code>UploadShadowConstants</code></td><td>조명마다 아틀라스 타일 배정, <code>shadowIndex</code> 채움, 그림자 뷰 행렬(b6, b5)</td><td><a href="../study/shadow-atlas-study.html">그림자 아틀라스</a>, <a href="../study/csm-study.html">CSM</a></td></tr>
 <tr><td>4</td><td><code>BeginResourceUploads</code></td><td>업로드 구간 시작. 이 구간에서 새로 만드는 버퍼·텍스처의 초기 복사를 묶어 한 번에 제출</td><td></td></tr>
 <tr><td>5</td><td><code>ResolveEnvironment</code></td><td>스카이박스·IBL 텍스처, 노출·톤매핑 값, 후처리 설정(<code>m_postSettings = environment.post</code>)</td><td><a href="../study/hdr-tonemapping-study.html">HDR·톤매핑</a></td></tr>
-<tr><td>6</td><td><code>UploadPerFrameConstants</code> (메인)</td><td>b0 640 B: 카메라 행렬(TAA 지터 포함), 그림자·디버그·환경·클러스터·SSAO 파라미터, 지터 없는 이번·지난 viewProj, 비 칸 넷. 바로 앞에서 <code>PrepareRain</code> 이 비 값(차폐 맵 위치·젖음)을 정함</td><td><a href="../study/taa-study.html">TAA</a>, <a href="../study/velocity-buffer-study.html">속도 버퍼</a></td></tr>
+<tr><td>6</td><td><code>UploadPerFrameConstants</code> (메인)</td><td>b0 656 B: 카메라 행렬(TAA 지터 포함), 그림자·디버그·환경·클러스터·SSAO 파라미터, 지터 없는 이번·지난 viewProj, 비 칸 다섯. 바로 앞에서 <code>PrepareRain</code> 이 비 값(차폐 맵 위치·젖음)을 정함</td><td><a href="../study/taa-study.html">TAA</a>, <a href="../study/velocity-buffer-study.html">속도 버퍼</a></td></tr>
 <tr><td>7</td><td><code>UploadLights</code></td><td>b2와 t15 조명 배열</td><td></td></tr>
 <tr><td>8</td><td>클러스터</td><td>GPU 비닝이면 입력(경계 구, 뷰마다 b13 <code>ClusterBinConstants</code>, CS 전용 비닝 셋)만 올림. CPU 비닝이면 메인과 미리보기를 지금 둘 다 만들고 용량을 한 번에 맞춤</td><td><a href="../study/clustered-lighting-study.html">클러스터드</a></td></tr>
 <tr><td>9</td><td><code>UploadSsaoConstants</code></td><td>b12 (두 뷰가 같은 값)</td><td><a href="../study/ssao-study.html">SSAO</a></td></tr>
@@ -385,7 +385,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>비</td><td><code>Graphics/RendererRain.cpp</code> 의 <code>PrepareRain</code>, <code>UploadRainConstants</code>, <code>RenderRainOcclusionPass</code>, <code>DrawRain</code></td><td>차폐 맵 위치·젖음 값, b8, 차폐 맵 패스, Effects 패스의 빗줄기·튐</td></tr>
 <tr><td>후처리·톤</td><td><code>Graphics/RendererPost.cpp</code> 의 <code>ApplyHdrEffects</code>, <code>RenderTonemapPass</code>, <code>EnsurePostScratch</code>, <code>EnsureTaaTargets</code></td><td>TAA → 피사계 심도 → 모션 블러 → 블러 → 블룸, 톤 패스</td></tr>
 <tr><td>게임 UI</td><td><code>Graphics/RendererUI.cpp</code> 의 <code>RenderCanvasPass</code>, <code>UploadUI</code></td><td>World → Overlay 캔버스</td></tr>
-<tr><td>카메라 상수</td><td><code>Renderer::UploadPerFrameConstants</code>, <code>Graphics/ShaderConstants.h</code> 의 <code>PerFrameConstants</code></td><td>b0 640 B, 지터, <code>TemporalState</code> 갱신</td></tr>
+<tr><td>카메라 상수</td><td><code>Renderer::UploadPerFrameConstants</code>, <code>Graphics/ShaderConstants.h</code> 의 <code>PerFrameConstants</code></td><td>b0 656 B, 지터, <code>TemporalState</code> 갱신</td></tr>
 <tr><td>프로파일러</td><td><code>Core/Profiler.h</code> 의 <code>ProfileScope</code>, <code>GpuProfileScope</code>, <code>RHI/GraphicsConfig.h</code> 의 <code>kMaxTimestamps</code></td><td>CPU·GPU 구간</td></tr>
 <tr><td>자동화</td><td><code>Editor/EditorAutomation.cpp</code>, <code>AppBase::ApplyRenderPathOptions</code></td><td>10장</td></tr>
 </table>

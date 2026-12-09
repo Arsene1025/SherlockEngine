@@ -3196,6 +3196,7 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	perFrame.rainMapXZ = m_frameRain.rainMapXZ;
 	perFrame.rainMapY = m_frameRain.rainMapY;
 	perFrame.rainSurface = m_frameRain.rainSurface;
+	perFrame.rainRipple = m_frameRain.rainRipple;
 
 	// ---- 속도 버퍼·TAA: 지터 없는 이번·지난 viewProj. 이 뷰를 그린 카메라가 바뀌었으면 (미리보기 대상 변경·재생 전환)
 	// 지난 프레임이 없는 것으로 봄 → 이전 = 이번 (속도 0) ----

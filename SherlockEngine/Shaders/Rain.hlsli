@@ -166,7 +166,7 @@ RainImpact RainImpactInCell(int2 cell, int layer)
     const float cyclePosition = rainParams.w * kRainImpactRate + RainHash01(h ^ 0x27d4eb2du);   // 칸마다 시작 시각이 다름
     const float cycle = floor(cyclePosition);
     const uint hc = RainHash(h ^ RainHash((uint)(int)cycle));
-    const float2 center = float2(RainHash01(hc), RainHash01(hc ^ 0x5bd1e995u)) * 0.5f + 0.25f;   // 칸 가운데 절반 — 링이 칸을 넘지 않음
+    const float2 center = float2(RainHash01(hc), RainHash01(hc ^ 0x5bd1e995u)) * 0.5f + 0.25f;   // 칸 가운데 절반 — 가장자리에서 1/4 칸 안쪽 (RainRipple 이 볼 칸을 정하는 근거)
 
     RainImpact impact;
     impact.xz = ((float2)cell + center - RainImpactLayerOffset(layer)) * kRainImpactCell;
@@ -178,6 +178,10 @@ RainImpact RainImpactInCell(int2 cell, int layer)
 
 // 빗방울이 떨어진 자리에서 퍼지는 동심원 (Lagarde, "Water drop 2b"). 돌려주는 값 = 노멀의 xz 기울기 (높이장의 기울기).
 // 링이 생기는 칸의 비율 = rainSurface.z — 빗방울이 적을수록 드문드문. 비가 그치면 (z = 0) 0.
+// 링 모양은 rainRipple (Rain::ripple*, CPU 가 칸 단위로 바꿈): 굵기·최대 반지름·다 퍼지는 시간·세기. 다 퍼지면 링이 사라지고
+// 다음 빗방울까지 그 칸은 잠잠함. 기본값은 굵기 2π/24 칸, 반지름 1/4 칸, 시간 = 한 주기, 기울기 배율 0.35.
+// 링이 큰 설정 (바깥 끝 > 칸의 0.4, rainSurface.w = 1) 은 겹마다 가까운 칸 2×2 를 봄 — 자기 칸만 보면 이웃 칸에서 넘어온 링이 칸
+// 경계에서 네모나게 잘림.
 float2 RainRipple(float3 p)
 {
     const float strength = rainSurface.x;
@@ -186,22 +190,34 @@ float2 RainRipple(float3 p)
     float2 slope = float2(0.0f, 0.0f);
     if (strength > 0.0f && density > 0.0f && distanceFade > 0.0f)
     {
+        const bool neighbors = rainSurface.w > 0.5f;
+        const int count = neighbors ? 2 : 1;
         [unroll]
         for (int layer = 0; layer < 2; ++layer)
         {
-            const int2 cell = (int2)floor(p.xz / kRainImpactCell + RainImpactLayerOffset(layer));
-            const RainImpact impact = RainImpactInCell(cell, layer);
-            const float2 offset = (p.xz - impact.xz) / kRainImpactCell;   // 칸 단위
-            const float d = length(offset);
-            const float radius = impact.phase * 0.25f;   // 칸의 1/4 까지 퍼짐
-            const float x = (d - radius) * 24.0f;        // 링 단면 (−π..π 가 링 하나)
-            if (impact.active && abs(x) < 3.14159265f && d > 1.0e-4f)
+            const float2 grid = p.xz / kRainImpactCell + RainImpactLayerOffset(layer);
+            const int2 base = (int2)floor(neighbors ? grid - 0.5f : grid);   // 2×2 = 픽셀에서 가까운 쪽 이웃
+            [loop]
+            for (int j = 0; j < count; ++j)
             {
-                const float fade = (1.0f - impact.phase) * (1.0f - impact.phase);
-                slope += (offset / d) * cos(x * 0.5f) * sin(x) * fade;
+                [loop]
+                for (int i = 0; i < count; ++i)
+                {
+                    const RainImpact impact = RainImpactInCell(base + int2(i, j), layer);
+                    const float2 offset = (p.xz - impact.xz) / kRainImpactCell;   // 칸 단위
+                    const float d = length(offset);
+                    const float spread = saturate(impact.phase * rainRipple.z);  // 다 퍼진 몫 0..1
+                    const float radius = spread * rainRipple.y;
+                    const float x = (d - radius) * rainRipple.x;                // 링 단면 (−π..π 가 링 하나)
+                    if (impact.active && spread < 1.0f && abs(x) < 3.14159265f && d > 1.0e-4f)
+                    {
+                        const float fade = (1.0f - spread) * (1.0f - spread);
+                        slope += (offset / d) * cos(x * 0.5f) * sin(x) * fade;
+                    }
+                }
             }
         }
-        slope *= 0.35f * strength * distanceFade;
+        slope *= rainRipple.w * strength * distanceFade;
     }
     return slope;
 }

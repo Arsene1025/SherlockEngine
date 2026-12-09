@@ -32,7 +32,10 @@ namespace
 	constexpr float kImpactCycle = 1.0f / 1.3f; // 칸의 빗방울 주기 (초, Rain.hlsli 의 1 / kRainImpactRate). 튐 수명은 이보다 짧아야 함
 	constexpr uint32_t kMaxSplashDrops = 16;    // 튐 하나의 물방울 수 상한 (그리는 쿼드 = 칸 수 × 물방울 수)
 	constexpr float kImpactCell = 0.35f;        // 빗방울이 닿는 칸 크기 (m). Shaders/Rain.hlsli 의 kRainImpactCell 과 같아야 함
-	constexpr uint32_t kMaxSplashGrid = 256;    // 튐 격자 한 변의 최대 칸 수 (겹 둘 → 최대 13만 개)
+	constexpr float kRippleMaxReach = 0.75f;     // 물결 링 바깥 끝 (반지름 + 반폭) 의 상한 (칸). Rain.hlsli RainRipple 의 2×2 가 보는 거리
+	constexpr float kRippleOwnCellReach = 0.4f;  // 바깥 끝이 이 값 (칸) 이하면 셰이더가 자기 칸만 봄 (rainSurface.w = 0)
+	constexpr float kRippleSlope = 0.35f;        // rippleStrength 1 일 때 노멀 기울기 배율
+	constexpr uint32_t kMaxSplashGrid = 256;   // 튐 격자 한 변의 최대 칸 수 (겹 둘 → 최대 13만 개)
 	constexpr float kSoftDistance = 0.3f;       // 빗줄기가 장면 깊이와 만나는 곳을 흐리게 하는 거리 (m)
 	constexpr float kReferenceDrops = 20000.0f; // maxDrops 기본값. 빗방울이 닿는 칸 비율(물결·튐)은 이 수에 대한 빗방울 비율(최대 1)을 곱함
 	constexpr double kRainTimeWrap = 1000.0;    // b0 rainParams.w (물결 시간) 를 감는 주기 (초)
@@ -149,7 +152,17 @@ void Renderer::PrepareRain(const Scene& scene, const Camera& camera, float total
 	// 빗방울이 적으면 바닥을 때리는 빗방울도 적음: 튐 수와 물결이 생기는 칸의 비율을 maxDrops / 기본값 (최대 1) 만큼 줄임.
 	// 세기는 링 높이가 아니라 링 수로 반영 (빗방울 하나가 만드는 링의 크기는 같음).
 	const float dropRatio = std::clamp(static_cast<float>(rain->maxDrops) / kReferenceDrops, 0.0f, 1.0f);
-	frame.rainSurface = XMFLOAT4(rain->ripples ? 1.0f : 0.0f, std::clamp(rain->puddles, 0.0f, 1.0f), dropRatio * intensity, 0.0f);
+	// 물결 링 모양 (Rain::ripple*). 픽셀은 겹마다 자기 칸 (또는 가까운 칸 2×2) 만 보므로, 링의 바깥 끝 (반지름 + 반폭) 을
+	// 칸의 3/4 로 자름 — 떨어진 자리가 칸 가장자리에서 1/4 안쪽이라 2×2 면 그 거리까지 빠짐없이 봄.
+	// 바깥 끝이 칸의 0.4 이하면 자기 칸만 봄 (기본값 0.38 칸. 끝무렵 이미 흐려진 링이 칸 경계에서 조금 잘림).
+	const float rippleHalfWidth = 0.5f * std::clamp(rain->rippleWidth, 0.01f, 0.2f);
+	const float rippleRadius = std::clamp(rain->rippleRadius, 0.01f, kRippleMaxReach * kImpactCell - rippleHalfWidth);
+	const float rippleDuration = std::clamp(rippleRadius / (std::max)(rain->rippleSpeed, 1.0e-4f), 0.05f, kImpactCycle);
+	const bool rippleNeighbors = rippleRadius + rippleHalfWidth > kRippleOwnCellReach * kImpactCell;
+	frame.rainSurface = XMFLOAT4(rain->ripples ? 1.0f : 0.0f, std::clamp(rain->puddles, 0.0f, 1.0f), dropRatio * intensity,
+		rippleNeighbors ? 1.0f : 0.0f);
+	frame.rainRipple = XMFLOAT4(XM_PI * kImpactCell / rippleHalfWidth, rippleRadius / kImpactCell, kImpactCycle / rippleDuration,
+		kRippleSlope * std::clamp(rain->rippleStrength, 0.0f, 4.0f));
 
 	// ---- b8: 빗줄기·튐 ----
 	RainConstants& c = frame.constants;

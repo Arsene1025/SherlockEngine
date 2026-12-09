@@ -52,4 +52,11 @@ public:
 	// ---- 물방울 무작위 ----
 	int splashDropsMin = 16;        // 튐마다 물방울 수를 [splashDropsMin, 그 자리의 최대] 에서 무작위로. [1, splashDrops] 로 자름 (기본 16 = 무작위 없음)
 	float splashScatter = 0.0f;     // 물방울 방향의 무작위 정도 0..1. 0 = 고르게 퍼짐 (황금각), 1 = 물방울마다 아무 방향 (한쪽으로 몰리기도)
+	// ---- 물결 링 모양 (ripples 가 켜졌을 때) ----
+	// 링은 빗방울 칸 (0.35 m) 안에서만 계산하므로 rippleRadius + rippleWidth / 2 는 0.26 m (칸의 3/4) 로 자름.
+	// 그 합이 0.14 m 를 넘으면 이웃 칸까지 보므로 (칸 2×2) 물결 계산이 약 4 배 듦.
+	float rippleWidth = 0.0916f;    // 링 (도넛) 의 굵기 (m). [0.01, 0.2]
+	float rippleRadius = 0.0875f;   // 링이 퍼지는 최대 반지름 (m). [0.01, 0.26 − rippleWidth / 2]
+	float rippleSpeed = 0.11375f;   // 링이 퍼지는 속력 (m/s). 다 퍼지는 시간 = rippleRadius / rippleSpeed 를 [0.05, 0.77] 초로 자름 (0.77 초 = 빗방울 주기)
+	float rippleStrength = 1.0f;    // 링이 노멀을 기울이는 세기 배율. [0, 4]
 };
