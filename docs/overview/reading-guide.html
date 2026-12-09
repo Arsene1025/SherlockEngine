@@ -151,6 +151,11 @@ svg text.badge{fill:#fff;font-size:10.5px;font-weight:600;font-family:"IBM Plex 
     <li><a href="#s7">7. 스텝 13: 되돌아보기</a></li>
     <li><a href="#s8">8. 실행하며 확인하기</a></li>
     <li><a href="#s9">9. 시간별 코스</a></li>
+    <li><a href="#s10">10. 기능 문서 읽는 순서</a></li>
+    <li class="sub"><a href="#s10-1">10.1 폴더 하나를 읽는 법</a></li>
+    <li class="sub"><a href="#s10-2">10.2 렌더링 기능: 추천 순서</a></li>
+    <li class="sub"><a href="#s10-3">10.3 렌더링과 따로 읽는 갈래</a></li>
+    <li class="sub"><a href="#s10-4">10.4 기능 하나만 읽을 때</a></li>
   </ol>
 </nav>
 
@@ -863,6 +868,58 @@ SherlockEditor.exe --project=..\..\Projects\TestGame --exit-after=40 --play=1 --
 <p>S9 전에 7장의 7.1~7.4(슬롯 모델에서 디스크립터까지)와 9.10 의 개념 대응표를 먼저 읽고, 부록 E 의 Microsoft 문서("D3D12 for D3D11 programmers" 계열)를 하루 곁들이면 됩니다. 이 프로젝트는 D3D12의 개념(PSO·루트 시그니처·디스크립터 테이블·배리어·펜스)을 D3D11 위에 미리 그려 두었으므로, S3~S7을 충실히 지나왔다면 낯선 것은 API 이름뿐입니다.</p>
 <h3>이미 D3D11을 잘 아는 경우</h3>
 <p>S2·S6은 장 첫머리 요약과 확인 포인트만 보고 지나가도 됩니다. 대신 S3의 D21·D22, S5의 7장(루트 시그니처를 D3D11에 미리 그리기), S7의 배리어 설계, S8·S9 전체에 시간을 몰아 주세요. 이 프로젝트의 고유한 부분이 거기 있습니다.</p>
+
+<h2 id="s10"><span class="num">10.</span>기능 문서 읽는 순서</h2>
+<p>1~9장은 엔진 뼈대를 rendering-analysis 와 소스로 읽는 순서입니다. 그 뼈대 위에 하나씩 얹은 기능은 <code>docs/features/&lt;기능&gt;/</code> 의 계획·기록 문서에 있습니다. 이 장은 그 문서들을 읽는 순서를 다룹니다. 스텝 13(또는 하루 코스)을 마쳤다고 보고 씁니다.</p>
+
+<h3 id="s10-1">10.1 폴더 하나를 읽는 법</h3>
+<ul>
+  <li><strong>계획을 먼저, 기록을 나중에 읽습니다.</strong> 계획에는 왜 그렇게 설계했는지가, 기록에는 계획과 달라진 점과 검증 숫자가 있습니다. 기록부터 읽으면 "왜"가 빠집니다.</li>
+  <li><strong>기록만 있는 폴더는 대부분 계획 문서 없이 기록만 있습니다.</strong> 다만 컴퓨트 RHI 와 GPU 파티클은 <a href="../features/roadmap/rhi-roadmap-plan.html">RHI 확장 계획</a> 3장이 계획 역할을 합니다.</li>
+  <li><strong>계획만 있는 폴더 가운데 세 곳은 결과가 계획 안에 있습니다.</strong> 게임 UI 는 <a href="../features/ui-canvas/ui-canvas-plan.html#result">10장</a>에, 컬링 카메라 고정은 <a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#result">9장</a>에, 그리기 목록 캐시는 "구현됨" 표시가 붙은 절에 있습니다.<br>먼 풀 카드 LOD 와 그리기 목록 캐시의 측정값은 <code>report/</code> 의 비포/애프터 문서에 있습니다.</li>
+  <li><strong>개념이 낯설면 공부 문서를 먼저 봅니다.</strong> 공부 문서는 기법 자체를, 기능 문서는 그 기법을 이 엔진에 넣은 방법을 다룹니다. 10.2 표의 마지막 칸과 10.3 각 항목 끝에 짝이 되는 공부 문서를 적었습니다.</li>
+</ul>
+
+<h3 id="s10-2">10.2 렌더링 기능: 추천 순서</h3>
+<p>뒤 문서가 앞 문서를 인용하므로, 이 순서는 대체로 기능을 만든 순서와 같습니다. "먼저 읽어 둘 것" 칸은 기본적으로 그 문서가 인용하는 앞 문서와 거기서 가져오는 내용입니다. 앞 문서가 없거나 적은 행에는 뒤 문서들이 이 문서에서 무엇을 가져가는지도 함께 적어, 왜 앞쪽에 두었는지 알 수 있게 했습니다.</p>
+<div class="tbl"><table>
+  <thead><tr><th>순서</th><th>문서</th><th>먼저 읽어 둘 것</th><th>공부 문서</th></tr></thead>
+  <tbody>
+    <tr><td class="n">1</td><td><a href="../features/roadmap/rhi-roadmap-plan.html">RHI 확장 계획</a></td><td>없음. HDR(2장), 컴퓨트 RHI·GPU 파티클(3장), RHI 기능 추가(5-3)가 이 계획의 각 장을 구현합니다.</td><td><a href="../study/rhi-pso-study.html">RHI·PSO</a></td></tr>
+    <tr><td class="n">2</td><td><a href="../features/roadmap/rendering-roadmap-plan.html">렌더링 구현 순서 계획</a></td><td>없음. 맨 위 "진행 상황"에 디퍼드부터 피사계 심도(DOF)까지 각 기능을 어느 문서에서 구현했는지가 날짜순으로 있어, 이 표의 목차 역할을 합니다.</td><td><a href="../study/frame-structure-study.html">프레임 구조</a></td></tr>
+    <tr><td class="n">3</td><td><a href="../features/hdr-tonemapping/hdr-tonemapping-plan.html">HDR·톤매핑 계획</a> → <a href="../features/hdr-tonemapping/hdr-tonemapping-record.html">기록</a></td><td>RHI 확장 계획 2장(HDR 타깃과 톤매핑)입니다.</td><td><a href="../study/hdr-tonemapping-study.html">HDR·톤매핑</a> · <a href="../study/color-space-study.html">색공간</a></td></tr>
+    <tr><td class="n">4</td><td><a href="../features/post-process/post-process-record.html">후처리 기록</a></td><td>HDR 기록. 뒤 문서들이 여기서 PostProcessSettings·단계 썸네일·컴퓨트 블러를 가져옵니다.</td><td><a href="../study/post-process-study.html">후처리</a></td></tr>
+    <tr><td class="n">5</td><td><a href="../features/compute-uav/compute-uav-record.html">컴퓨트 RHI 기록</a></td><td>RHI 확장 계획 3장(컴퓨트 파이프라인과 UAV)의 나머지입니다.</td><td><a href="../study/compute-uav-study.html">컴퓨트·UAV</a> · <a href="../study/gpu-sync-study.html">GPU 동기화</a></td></tr>
+    <tr><td class="n">6</td><td><a href="../features/vfx-gpu-particles/vfx-gpu-particles-record.html">GPU 파티클 기록</a></td><td>RHI 확장 계획 3장, 컴퓨트 RHI 기록. 바다·비·검 궤적·낙뢰가 이 기록의 컴포넌트·효과 패스 구조를 인용합니다.</td><td><a href="../study/gpu-particles-study.html">GPU 파티클</a></td></tr>
+    <tr><td class="n">7</td><td><a href="../features/multi-light-shadow/multi-light-shadow-plan.html">다중 광원 그림자 계획</a></td><td>없음. 그림자 아틀라스·CSM·점광원 면을 다루며, 캐릭터 재질 5단계와 낙뢰가 다시 인용합니다.</td><td><a href="../study/shadow-map-study.html">그림자 맵</a> · <a href="../study/csm-study.html">CSM</a> · <a href="../study/pcf-study.html">PCF</a> · <a href="../study/shadow-atlas-study.html">그림자 아틀라스</a></td></tr>
+    <tr><td class="n">8</td><td><a href="../features/material-extensions/material-extensions-record.html">glTF 재질 확장 기록</a></td><td>없음. 디퍼드 계획(G-buffer 채널 결정)과 강조·디졸브·캐릭터 재질이 이 기록의 재질 구조(<code>MaterialSurface.hlsli</code>, 재질 셋 t16~)를 인용합니다.</td><td><a href="../study/material-extensions-study.html">재질 확장</a> · <a href="../study/pbr-study.html">PBR</a></td></tr>
+    <tr><td class="n">9</td><td><a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-plan.html">디퍼드·클러스터드·SSAO 계획</a> → <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html">기록</a></td><td>렌더링 구현 순서 계획 2·3·5단계, 재질 확장 기록, GPU 파티클 기록(읽기 전용 깊이).<br>이 기록은 기능 문서 가운데 가장 많이 인용됩니다. 강조·디졸브와 캐릭터 재질이 여기서 G-buffer 배치와 라이팅 패스를 가져옵니다.</td><td><a href="../study/deferred-gbuffer-study.html">G-buffer</a> · <a href="../study/clustered-lighting-study.html">클러스터드</a> · <a href="../study/ssao-study.html">SSAO</a></td></tr>
+    <tr><td class="n">10</td><td><a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html">GPU 클러스터 비닝 기록</a> → <a href="../features/deferred-clustered-ssao/gpu-cluster-binning-test.html">측정</a></td><td>디퍼드 기록, 컴퓨트 RHI 기록. 디퍼드 기록 2.7 의 CPU 비닝을 컴퓨트로 옮긴 기록입니다.</td><td><a href="../study/clustered-lighting-study.html">클러스터드</a></td></tr>
+    <tr><td class="n">11</td><td><a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html">컬링 카메라 고정 계획</a></td><td>디퍼드 기록(조명 컬링 3a), GPU 클러스터 비닝 기록. 컬링 결과를 자유 시점에서 보는 디버그 기능입니다.</td><td><a href="../study/culling-study.html">컬링</a> · <a href="../study/csm-study.html">CSM</a></td></tr>
+    <tr><td class="n">12</td><td><a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html">속도 버퍼·모션 블러·TAA 계획</a></td><td>렌더링 구현 순서 계획, 후처리 기록, 디퍼드 기록.<br>바다·캐릭터 재질·검 궤적·낙뢰·DOF 가 이 계획의 지터·히스토리·반투명 처리를 인용합니다.</td><td><a href="../study/velocity-buffer-study.html">속도 버퍼</a> · <a href="../study/motion-blur-study.html">모션 블러</a> · <a href="../study/taa-study.html">TAA</a></td></tr>
+    <tr><td class="n">13</td><td><a href="../features/object-highlight/object-highlight-record.html">강조·디졸브 기록</a></td><td>재질 확장 기록(<code>MaterialSurface.hlsli</code> 구조), 디퍼드 기록(G-buffer 발광 칸).</td><td><a href="../study/object-highlight-dissolve-study.html">강조·디졸브</a> · <a href="../study/binding-study.html">바인딩</a></td></tr>
+    <tr><td class="n">14</td><td><a href="../features/ocean-gerstner/ocean-gerstner-plan.html">Gerstner 바다 계획</a> → <a href="../features/ocean-gerstner/ocean-gerstner-record.html">기록</a></td><td>TAA 계획(이전 위치·히스토리 리셋 규칙), GPU 파티클 기록(컴포넌트를 렌더러가 모으는 방식).</td><td><a href="../study/ocean-gerstner-study.html">Gerstner 바다</a></td></tr>
+    <tr><td class="n">15</td><td><a href="../features/rain/rain-plan.html">비 계획</a> → <a href="../features/rain/rain-record.html">기록</a></td><td>GPU 파티클 기록(파티클 패스·소프트 파티클)<br>바다 계획(컴포넌트 모으기·시간 고정 플래그)<br>강조·디졸브 기록(<code>EvaluateMaterialSurface</code> 에서 알베도를 바꾸는 자리)</td><td><a href="../study/rain-study.html">비</a></td></tr>
+    <tr><td class="n">16</td><td><a href="../features/rhi-features/rhi-features-plan.html">RHI 기능 추가 계획</a></td><td>RHI 확장 계획(5-3 인스턴싱)<br>GPU 파티클 기록(간접 인자)<br>강조·디졸브 기록(b1 256 B)<br>컬링 카메라 고정 계획</td><td><a href="../study/debug-marker-study.html">디버그 마커</a> · <a href="../study/stencil-outline-study.html">스텐실 외곽선</a> · <a href="../study/instancing-study.html">인스턴싱</a> · <a href="../study/gpu-culling-study.html">GPU 컬링</a></td></tr>
+    <tr><td class="n">17</td><td><a href="../features/foliage-billboard-lod/foliage-billboard-lod-plan.html">먼 풀 카드 LOD 계획</a></td><td>RHI 기능 추가 계획(인스턴싱·GPU 컬링), 보고서 <a href="../report/foliage-shadow-before-after.html">풀 그림자 제외</a>·<a href="../report/builddrawlist-cpu-before-after.html">BuildDrawList CPU 줄이기</a>.<br>결과는 <a href="../report/foliage-lod-before-after.html">먼 풀 카드 LOD 비포/애프터</a>에 있습니다.</td><td><a href="../study/instancing-study.html">인스턴싱</a> · <a href="../study/gpu-culling-study.html">GPU 컬링</a></td></tr>
+    <tr><td class="n">18</td><td><a href="../features/draw-list-cache/draw-list-cache-plan.html">그리기 목록 캐시 계획</a></td><td>먼 풀 카드 LOD 계획(<code>m_farItems</code>·<code>lodStamp</code>), BuildDrawList CPU 줄이기 보고서.<br>결과는 <a href="../report/draw-list-cache-before-after.html">그리기 목록 캐시 비포/애프터</a>에 있습니다.</td><td><a href="../study/draw-list-cache-study.html">그리기 목록 캐시</a></td></tr>
+    <tr><td class="n">19</td><td><a href="../features/sword-trail/sword-trail-plan.html">검 궤적 계획</a></td><td>GPU 파티클 기록(효과 패스·프리멀티플라이드 블렌드)<br>비 계획(정점 버퍼 없는 Draw)<br>그리기 목록 캐시 계획(컴포넌트 있는 칸 확인·검증 대조)<br>TAA 계획(반투명 효과와 속도 버퍼)</td><td>—</td></tr>
+    <tr><td class="n">20</td><td><a href="../features/lightning/lightning-plan.html">낙뢰 계획</a> → <a href="../features/lightning/lightning-record.html">기록</a></td><td>검 궤적 계획(구조체 버퍼 + b8 셋)<br>비 계획(IBL 세기를 따르는 밝기)<br>TAA 계획(반투명 효과와 TAA)<br>GPU 파티클 기록<br>다중 광원 그림자 계획(지역광 그림자 타일)</td><td>—</td></tr>
+    <tr><td class="n">21</td><td><a href="../features/character-materials/character-materials-plan.html">캐릭터 재질 계획</a> → <a href="../features/character-materials/character-materials-record.html">기록</a></td><td>디퍼드 계획·기록(G-buffer 배치, 포워드로 빠지는 재질)<br>재질 확장 기록(재질 셋 번호)<br>먼 풀 카드 LOD 계획(IGN 디더)<br>TAA 계획(지터)</td><td><a href="../study/character-engine-study.html">캐릭터 엔진</a> · <a href="../study/deferred-gbuffer-study.html">G-buffer</a></td></tr>
+    <tr><td class="n">22</td><td><a href="../features/character-materials/character-materials-stage5-plan.html">캐릭터 재질 5단계 계획</a> → <a href="../features/character-materials/character-materials-stage5-record.html">기록</a></td><td>캐릭터 재질 계획·기록<br>다중 광원 그림자 계획(그림자 맵 깊이로 피부 투과 두께 계산)<br>디퍼드 기록</td><td><a href="../study/binding-study.html">바인딩</a> · <a href="../study/shadow-atlas-study.html">그림자 아틀라스</a></td></tr>
+    <tr><td class="n">23</td><td><a href="../features/dof/dof-plan.html">피사계 심도 계획</a> → <a href="../features/dof/dof-record.html">기록</a></td><td>TAA 계획(지터·후처리 순서)<br>후처리 기록(PostProcessSettings·단계 썸네일)<br>캐릭터 재질 5단계 계획(블러 사각형의 조인트 경계 구)<br>낙뢰 기록(뷰마다 올리는 b0)</td><td><a href="../study/post-process-study.html">후처리</a></td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="s10-3">10.3 렌더링과 따로 읽는 갈래</h3>
+<p>아래 두 갈래는 10.2 표와 거의 얽히지 않으므로 아무 때나 읽어도 됩니다. 다만 에디터·구조 갈래의 결함 수정 기록만 10.2 표 9번(디퍼드 기록) 뒤에 읽습니다.</p>
+<ul>
+  <li><strong>에셋·애니메이션</strong>: <a href="../features/skinning-bone-debug/skinning-bone-debug-record.html">스키닝·본 디버그 기록</a> → <a href="../features/texture-pipeline/texture-pipeline-record.html">텍스처 파이프라인 기록</a> → <a href="../features/animation-clip-root-motion/animation-clip-root-motion-plan.html">클립 전환·루트 모션 계획</a><br>스키닝 기록은 BC7 을 CPU 에서 풀어 올리던 시점에 쓰였고, 텍스처 파이프라인 기록이 BC7 텍스처를 압축 그대로 올리도록 바꿉니다.<br>공부 문서: <a href="../study/skinning-study.html">스키닝</a> · <a href="../study/gltf-study.html">glTF</a> · <a href="../study/texture-pipeline-study.html">텍스처 파이프라인</a>.</li>
+  <li><strong>에디터·구조</strong>: <a href="../features/undo-prefab/undo-prefab-record.html">Undo·프리팹 기록</a> → (<a href="../features/structure-review/structure-review-plan.html">구조 점검 계획</a> → <a href="../features/structure-review/structure-review-record.html">기록</a>) → <a href="../features/defect-fix/defect-fix-record.html">결함 수정 기록</a> → <a href="../features/ui-canvas/ui-canvas-plan.html">게임 UI 계획</a><br>결함 수정 기록은 구조 점검 기록, Undo·프리팹 기록, 디퍼드 기록에 남아 있던 문제(C1083 빌드 오류, GPU 기반 검증 멈춤)를 고친 기록이므로 그 문서들 뒤에 읽습니다. 게임 UI 계획은 구조 점검 기록의 Scene·Renderer 경계와 Undo·프리팹 기록을 인용합니다.<br>공부 문서: <a href="../study/ui-canvas-study.html">게임 UI</a>.</li>
+</ul>
+
+<h3 id="s10-4">10.4 기능 하나만 읽을 때</h3>
+<p>10.2 표를 처음부터 따라가지 않아도 됩니다. 대부분의 계획 문서는 끝의 "참고" 장에 이 엔진의 다른 문서마다 무엇을 볼지 한 줄씩 적어 둡니다. 읽고 싶은 기능의 참고 장에서 시작해 그 목록을 거슬러 올라가면, 10.2 표의 앞 문서 가운데 필요한 것만 읽게 됩니다.</p>
 
 <div class="footer">
   SherlockEngine 읽기 가이드 · 2026-10-02 (문서 통합 반영: phase-0 ~ phase-11f 17편이 rendering-analysis.html 최종본에 흡수되어 모든 링크를 최종본의 장·절로 바꿈) · 문서 기준: rendering-analysis.html 최종본 · 소스 기준: 커밋 646717b + 미커밋 작업 트리(2026-10-02).
