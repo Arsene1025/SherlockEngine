@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기록 · 속도 버퍼·모션 블러·TAA 구현 기록 — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+.foot { color: var(--ink3); font-size: 13px; }
+figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); } figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#summary">1. 요약</a>
+  <a href="#diff">2. 계획과 달라진 점</a>
+  <b>구조</b>
+  <a href="#flow">3. 프레임 흐름과 코드 위치</a>
+  <a href="#impl">4. 구현</a>
+  <a class="sub" href="#i-velocity">4.1 속도 버퍼</a>
+  <a class="sub" href="#i-history">4.2 지난 상태와 리셋</a>
+  <a class="sub" href="#i-debug">4.3 디버그 뷰 16·17</a>
+  <a class="sub" href="#i-mblur">4.4 모션 블러</a>
+  <a class="sub" href="#i-taa">4.5 TAA</a>
+  <a class="sub" href="#i-look">4.6 마우스 회전 고르게 (be1ef76)</a>
+  <b>검증</b>
+  <a href="#verify">5. 검증</a>
+  <a class="sub" href="#v-regress">5.1 회귀 (효과 끔)</a>
+  <a class="sub" href="#v-velocity">5.2 속도 버퍼</a>
+  <a class="sub" href="#v-mblur">5.3 모션 블러</a>
+  <a class="sub" href="#v-taa">5.4 TAA</a>
+  <a class="sub" href="#v-reset">5.5 히스토리 리셋</a>
+  <a class="sub" href="#v-backend">5.6 백엔드·GPU 검증</a>
+  <a class="sub" href="#v-none">5.7 결과 기록이 없는 것</a>
+  <a href="#perf">6. 비용</a>
+  <b>마무리</b>
+  <a href="#blocked">7. 구현 중에 막힌 것</a>
+  <a href="#limits">8. 한계와 남은 일</a>
+  <a href="#tools">9. 테스트 씬과 도구</a>
+  <a href="#files">10. 파일 목록</a>
+  <a href="#later">11. 이후 바뀐 점</a>
+</nav>
+<main>
+<header class="top">
+<h1>속도 버퍼·모션 블러·TAA 구현 기록</h1>
+<p><a href="velocity-motionblur-taa-plan.html">계획 · 속도 버퍼·모션 블러·TAA</a>의 1~3단계를 구현하고 검증한 기록입니다. 1-3(반투명을 Effects 패스로 옮기기)은 취소했고, 2-3(타일 최대 속도, 선택 과제)은 하지 않았습니다.</p>
+<p class="foot">작성: 2026-12-10. 구현 커밋 051ffc7(2026-11-23), 후속 수정 be1ef76(같은 날, 마우스 회전 때 모션 블러 번쩍임), 문서 반영 a46262a.<br>코드 위치는 HEAD c506b48 기준으로, 파일과 함수·타입 이름으로 적었습니다. 경로는 <code>SherlockEngine/</code> 기준이고, 테스트 프로젝트는 저장소 루트 기준(<code>Projects/…</code>)입니다.<br>이 기능에는 측정 원자료 폴더와 그림이 없습니다. 검증 결과는 계획 문서의 옛 "구현하면서 바뀐 점" 상자(이 기록으로 옮김)·<a href="velocity-motionblur-taa-plan.html#unknown">계획 7장</a>, 커밋 메시지, <a href="../../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28</a>에 남은 것만 옮겼습니다.</p>
+</header>
+
+<section id="summary">
+<h2>1. 요약</h2>
+<p>정점 셰이더가 같은 정점을 지터 없는 이번·지난 ViewProj 로 두 번 투영합니다. 픽셀 셰이더는 두 클립 좌표의 차를 UV 단위로 <code>R16G16_FLOAT</code> 속도 타깃에 씁니다. 지난 World(b1 <code>prevWorld</code>)와 지난 스킨 팔레트(b13 <code>PrevSkin</code>)를 쓰므로 카메라 움직임과 오브젝트 움직임이 함께 들어갑니다. 디퍼드는 G-buffer 패스가, 포워드는 포워드 패스가 속도를 씁니다. 하늘은 카메라 회전만으로 속도를 냅니다.</p>
+<p>이 속도를 HDR 구간의 두 효과가 읽습니다. TAA 는 투영을 Halton(2,3) 8 위상으로 흔들고 지난 결과와 섞습니다. 모션 블러는 속도를 따라 샘플해 McGuire 2012 가중치로 섞습니다. 기준 fps 보정이 있어 높은 fps 에서도 60 fps 와 비슷한 길이로 번집니다. 구현 당시 순서는 TAA → 모션 블러 → 블러 → 블룸이었고, 지금은 그 사이에 피사계 심도와 낙뢰가 들어갔습니다(<a href="#later">11장</a>).</p>
+<table>
+<tr><th>항목</th><th>결과</th></tr>
+<tr><td>추가된 것</td><td>셰이더 3개(<code>VelocityDebugPixelShader</code>·<code>MotionBlurPixelShader</code>·<code>TaaPixelShader</code>), 헤더 2개(<code>Velocity.hlsli</code>·<code>Temporal.hlsli</code>)<br>패스 3개(<code>Pass_VelocityDebug</code>·<code>Pass_MotionBlur</code>·<code>Pass_Taa</code>), 레이아웃 <code>Layout_Temporal</code>, 상수버퍼 b13 <code>PrevSkin</code><br>b0 432 → 576 B, b1 128 → 192 B. 디버그 뷰 16(속도)·17(속도 오차), 후처리 단계 썸네일 4 → 6칸, 테스트 씬 6개</td></tr>
+<tr><td>효과를 끈 화면</td><td>기준 화면과 같음(실행마다 바뀌던 픽셀 제외). 반투명 재질이 있는 <code>DeferredMaterials.json</code> 은 0 px(<a href="#v-regress">5.1</a>)</td></tr>
+<tr><td>속도 버퍼</td><td>뷰 17(속도 오차)이 카메라 회전·이동, 직교, 포워드·디퍼드, 스핀, 따라가기, 스킨, 미리보기, 복제·프리팹·되돌리기에서 검정(<a href="#v-velocity">5.2</a>)</td></tr>
+<tr><td>모션 블러</td><td>정지 화면에서 켬 = 끔 0 px. 같은 초당 회전을 480 fps 로 돌려도 60 fps 와 비슷한 길이로 번짐(번진 픽셀 3537 / 3782)(<a href="#v-mblur">5.3</a>)</td></tr>
+<tr><td>TAA</td><td>피드백 1 · 지터 끔 = TAA 끔 0 px(<a href="#v-taa">5.4</a>)</td></tr>
+<tr><td>히스토리 리셋</td><td>미리보기 전환·되돌리기·재생 중 카메라 컷: 사건 직후 프레임이 새로 그린 화면과 0 px(<a href="#v-reset">5.5</a>)</td></tr>
+<tr><td>백엔드·GPU 검증</td><td>D3D11 = D3D12, D3D12 GPU 기반 검증 메시지 없음(<a href="#v-backend">5.6</a>)</td></tr>
+<tr><td>비용</td><td>측정하지 않음(<a href="#perf">6장</a>)</td></tr>
+</table>
+</section>
+
+<section id="diff">
+<h2>2. 계획과 달라진 점</h2>
+<p>계획 문서 맨 위에 있던 "구현하면서 바뀐 점" 상자의 내용을 옮기고, 커밋을 대조해 상자에 없던 차이를 더했습니다.</p>
+<table>
+<tr><th>계획</th><th>구현</th><th>이유</th></tr>
+<tr><td>속도·히스토리 SRV 를 t32·t33 에</td><td>t7·t24(<code>kSRVSlotVelocity</code>·<code>kSRVSlotHistory</code>). 계획 본문의 레지스터 번호는 구현 번호로 고쳐 두었습니다</td><td>RHI 의 SRV 레지스터 상한이 t31 이라 <code>Layout_Temporal</code> 생성이 실패했습니다.<br>t7 은 그래픽 쪽 빈 자리이고, t24 는 컴퓨트 전용인 파티클 정렬 셋과 같이 씁니다. 두 셋은 한 패스에 같이 묶이지 않습니다.<br>같은 날 합친 GPU 클러스터 비닝(커밋 006dc6c)의 컴퓨트 비닝 셋도 t7(조명 경계 구)과 b13(<code>ClusterBinConstants</code>)을 씁니다. 이쪽 t7·b13(지난 스킨 팔레트)은 VS·PS 셋이라 역시 같이 묶이지 않습니다</td></tr>
+<tr><td>반투명을 Effects 패스로 옮김(1-3, <code>DrawMode::Blended</code>)</td><td>옮기지 않음. 반투명 PSO 도 RT 2장이고, <code>independentBlend</code> 와 <code>rt[1].writeMask = 0</code> 으로 속도를 쓰지 않음(<code>Renderer::GetPipelineFor</code>). 1-3 작업과 <code>DrawMode::Blended</code> 는 없어졌습니다</td><td>RHI 에 RT별 쓰기 마스크와 독립 블렌드가 이미 있었습니다(<a href="velocity-motionblur-taa-plan.html#unknown">계획 7.2</a>). 그리는 순서가 그대로라 회귀 위험이 없고, 7.1(바인딩 안 된 RT 출력 경고)도 생기지 않습니다</td></tr>
+<tr><td>뷰 17 = 오차 × 100</td><td>max(오차 − 허용치, 0) × 10, 허용치 = 1e-3·|v| + 0.01 픽셀</td><td><code>R16G16_FLOAT</code> 는 값의 2<sup>−11</sup> 단위로 반올림합니다. × 100 이면 작은 카메라 회전에서도 이 반올림 무늬가 정지 화면을 덮습니다(<a href="#i-debug">4.3</a>)</td></tr>
+<tr><td>모션 블러에 프레임 시간 정규화를 넣지 않음. 고주사율에서 짧다는 의견이 나오면 <code>motionBlurTargetFps</code> 추가</td><td><code>PostProcessSettings::motionBlurTargetFps</code>(기본 60, 0 = 끔)를 추가해 셔터에 1 / (targetFps · dt) 를 곱함. dt 는 그 프레임에 장면을 움직인 값(<code>Engine::Render</code> → <code>Renderer::SetFrameDeltaTime</code>)</td><td>속도 버퍼는 한 프레임 이동량입니다. VSync 를 끈 에디터(1600 fps 안팎)에서는 모션 블러가 1 픽셀도 안 됐습니다. 구현 뒤 요청 "모션 블러가 왜 이렇게 깔끔하지"에서 시작했습니다</td></tr>
+<tr><td>미리보기 카메라 바뀜 = <code>SetPreviewCamera</code> 의 포인터가 달라짐</td><td><code>SetPreviewCamera(camera, sourceId)</code> 로 오브젝트 id 를 함께 받아, id 가 지난 프레임과 다르면 미리보기 뷰를 리셋(<code>Renderer::Render</code> 의 <code>m_previewSourceId</code>·<code>m_previewLastSourceId</code>). 미리보기를 그리지 않은 프레임에도 미리보기 뷰의 카메라 기억(<code>TemporalState::lastCamera</code>)을 지움</td><td>에디터는 늘 같은 <code>Camera</code> 사본을 넘기므로 포인터로는 카메라 A → B 전환을 알 수 없습니다. 미리보기를 쉰 뒤 같은 카메라를 다시 골라도 히스토리가 리셋됩니다</td></tr>
+<tr><td>리셋: 에디터와 게임의 씬 전환 지점에서 <code>ResetTemporalHistory</code></td><td><code>Renderer::InvalidateScene</code>(씬 불러오기·새 씬·재생 정지가 모두 지남), <code>EditorApp::StartPlay</code>, <code>EditorApp::UndoRedo</code>, 재생 중 카메라 컷(<code>Scene::ApplyActiveCamera</code> 가 표시하고 <code>Engine::Render</code> 가 <code>Scene::ConsumeCameraCut</code> 으로 확인). <code>App/GameApp.cpp</code> 는 고치지 않았습니다</td><td>되돌리기·다시 실행은 오브젝트가 옛 자세로 순간 이동해 한 프레임 번지던 것을 막으려고 더했습니다. 카메라 컷은 보간 없는 전환(<code>blendTime</code> 0, 재생 시작)입니다</td></tr>
+<tr><td>(계획에 없음)</td><td>속도 가드: 지난 프레임에 점이 카메라 평면 뒤(w ≤ 0)였으면 <code>VelocityUV</code> 가 0 을 돌려주고, 결과를 ±2 UV 로 자름. 모션 블러의 <code>BlurVector</code> 도 무한대·NaN 을 0 으로 막음</td><td>지난 위치를 알 수 없는 점(한 프레임에 크게 뒤로 물러남, 카메라 컷)에서 FP16 무한대·NaN 이 후처리로 번지지 않게 합니다(<code>Velocity.hlsli</code> 주석)</td></tr>
+<tr><td>속도 디버그는 <code>temporalSet</code>(t13 = hdr)을 씀</td><td>따로 <code>velocityDebugSet</code>(같은 레이아웃, t13 = 흰 텍스처)</td><td>속도 디버그는 hdr 에 쓰므로, hdr 를 입력으로 꽂으면 SRV 와 RTV 가 겹칩니다(<code>Renderer.h</code> 주석)</td></tr>
+<tr><td>새 파일 <code>Graphics/RendererTemporal.cpp</code>(<code>EnsureTaaTargets</code>, <code>RenderTaaPass</code>, <code>RenderMotionBlurPass</code>, Halton·지터 행렬)</td><td>만들지 않음. <code>EnsureTaaTargets</code>·<code>GetTemporalPipeline</code>·<code>TaaActive</code> 는 <code>RendererPost.cpp</code>, TAA·모션 블러 패스는 <code>ApplyHdrEffects</code> 안, 지터는 <code>Renderer::UploadPerFrameConstants</code> 안</td><td>남은 기록 없음</td></tr>
+<tr><td>지터 행렬 <code>J</code>(단위 행렬에 <code>J[3][0]</code>·<code>J[3][1]</code>)</td><td>지터 없는 투영 × <code>XMMatrixTranslation(jx, jy, 0)</code></td><td>같은 행렬입니다(행 벡터 관례에서 clip.xy += j · clip.w)</td></tr>
+<tr><td>테스트 씬 <code>MotionBlur.json</code>(Sponza 복사본), <code>TaaEdges.json</code></td><td>6개. <code>MotionBlur.json</code> 은 DamagedHelmet 복사본(<a href="#tools">9장</a>)</td><td>하늘·바닥·움직일 물체가 한 씬에 있어서입니다. 나머지는 배관·스킨·리셋 확인과 둘러보기용입니다</td></tr>
+<tr><td>실행 인자 <code>--motion-blur</code>, <code>--taa</code>, <code>--taa-jitter</code></td><td>더해 <code>--motion-blur-fps</code>(기준 fps 덮어쓰기)와 <code>--frame-dt</code>(보정용 프레임 시간 고정)</td><td>기준 fps 보정을 검증하려고 넣었습니다(<code>AppBase.cpp</code> 주석 "검증용")</td></tr>
+<tr><td><code>--event-frame</code> 을 종료보다 몇 프레임 앞에 둘지 확인 뒤 정함(계획 7.9)</td><td><code>--event-frame = exit-after − 1</code> 이면 스크린샷이 사건 직후 첫 프레임</td><td>자동화 동작과 스크린샷 요청이 같은 <code>OnUpdate</code> 에서 렌더 전에 실행됩니다</td></tr>
+</table>
+<p>계획에서 확인하기로 한 미확인 사항 9개(7.1 ~ 7.9)의 결과는 <a href="velocity-motionblur-taa-plan.html#unknown">계획 7장</a>의 "결과" 칸에 있습니다.</p>
+</section>
+
+<section id="flow">
+<h2>3. 프레임 흐름과 코드 위치</h2>
+<p>HEAD 기준입니다. 구현 당시와 달라진 곳은 <a href="#later">11장</a>에 적었습니다.</p>
+<pre><code>Engine::Render                          <span class="c">// Core/Engine.cpp: 카메라 컷이면 ResetTemporalHistory, SetFrameDeltaTime(dt)</span>
+Renderer::Render                        <span class="c">// Graphics/Renderer.cpp: 미리보기 대상 id 가 바뀌면 미리보기 뷰 리셋</span>
+  BuildDrawList                         <span class="c">// 오브젝트 id 로 지난 World·팔레트를 찾음 (ExchangeMotion, MotionTable)</span>
+  UploadPerFrameConstants (뷰마다)      <span class="c">// b0: TAA 면 proj·viewProj·invViewProj 에 지터, unjitteredViewProj·prevUnjitteredViewProj·temporalParams</span>
+  RenderScenePass
+    디퍼드: G-buffer 패스 (속도 = MRT [5]) → … → 포워드 나머지 패스 ({hdr, 속도}, Load)
+    포워드: 한 패스 ({hdr, 속도}, Clear). 반투명 PSO 는 속도 쓰기 마스크 0
+    드로우마다 UploadObjectConstants    <span class="c">// b1 prevWorld, 스킨이면 b13 PrevSkin</span>
+  ApplyHdrEffects                       <span class="c">// Graphics/RendererPost.cpp. 깊이 → DepthRead</span>
+    뷰 16·17: VelocityDebug 만 그리고 끝
+    TaaResolve (hdr + history[1−cur] → history[cur]) → TaaCopy (history[cur] → hdr)   <span class="c">// GPU 구간 "TaaPass"</span>
+    (피사계 심도)
+    MotionBlur (hdr → scratch.temp) → 복사 (temp → hdr)                             <span class="c">// GPU 구간 "MotionBlurPass"</span>
+    블러 → (낙뢰) → 블룸
+  톤 패스</code></pre>
+<table>
+<tr><th>코드</th><th>하는 일</th></tr>
+<tr><td><code>Graphics/ShaderConstants.h</code> — <code>PerFrameConstants</code>, <code>PerObjectConstants</code>, <code>PrevSkinConstants</code>, <code>kSRVSlotVelocity</code>·<code>kSRVSlotHistory</code>·<code>kCBSlotPrevSkin</code></td><td>b0 <code>unjitteredViewProj</code>·<code>prevUnjitteredViewProj</code>·<code>temporalParams</code>(xy 지터, z 히스토리 유효, w 위상), b1 <code>prevWorld</code>, b13 지난 팔레트, 슬롯 t7·t24·b13</td></tr>
+<tr><td><code>Graphics/Renderer.h</code> — <code>ViewTarget</code>, <code>TemporalState</code>, <code>RenderSettings</code></td><td>뷰마다 <code>velocity</code>·<code>temporalSet</code>·<code>velocityDebugSet</code>·<code>history[2]</code>·<code>taaSet[2]</code>·<code>historyPostSet[2]</code>·<code>temporal</code>. <code>motionBlurOverride</code>·<code>taaOverride</code>·<code>taaJitter</code>·<code>frameDeltaOverride</code></td></tr>
+<tr><td><code>Graphics/MotionTable.h</code> — <code>MotionTable</code>; <code>Graphics/Renderer.cpp</code> — <code>ExchangeMotion</code>; <code>Graphics/RendererDrawListCache.cpp</code> — <code>BuildDrawList</code></td><td>오브젝트 id 로 지난 World 를 찾고 이번 값을 덮어씀. 팔레트는 두 벌을 맞바꿈. 처음 보는 id 는 지난 = 이번(속도 0)</td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code> — <code>UploadObjectConstants</code>, <code>UploadPerFrameConstants</code>, <code>GetPipelineFor</code>, <code>GetSkyPipeline</code>, <code>ResetTemporalHistory</code>, <code>InvalidateScene</code></td><td>b1·b13 올리기(그림자 패스는 <code>withHistory = false</code>), 지터와 지난 행렬, 포워드·하늘 PSO 의 RT 1 = <code>kVelocityFormat</code>, 반투명 쓰기 마스크 0, 리셋</td></tr>
+<tr><td><code>Graphics/RendererDeferred.cpp</code> — <code>GetGBufferPipelineFor</code></td><td>G-buffer PSO 의 <code>rtvFormats[5]</code> = 속도, 포워드 나머지 패스 {hdr, 속도}</td></tr>
+<tr><td><code>Graphics/RendererTargets.cpp</code></td><td>뷰 타깃을 만들 때 <code>velocity</code>(<code>R16G16_FLOAT</code>)와 <code>temporalSet</code>·<code>velocityDebugSet</code>. 다시 만들면 <code>TemporalState</code> 초기화</td></tr>
+<tr><td><code>Graphics/RendererPost.cpp</code> — <code>TaaActive</code>, <code>EnsureTaaTargets</code>·<code>DestroyTaaTargets</code>, <code>GetTemporalPipeline</code>, <code>ApplyHdrEffects</code></td><td>TAA 를 돌릴지(켜짐 + 디버그 뷰 아님), 히스토리 두 장과 셋, <code>Layout_Temporal</code> 풀스크린 PSO(FP16 출력 1장), 속도 디버그·TAA·모션 블러 패스</td></tr>
+<tr><td><code>Shaders/Velocity.hlsli</code> — <code>VelocityUV</code>, <code>CameraVelocityUV</code>; <code>Shaders/Temporal.hlsli</code></td><td>두 클립 좌표 → UV 속도(가드 포함), 깊이 재투영 속도. <code>Layout_Temporal</code> 선언(t23 깊이, t7 속도, t24 히스토리)과 <code>LoadVelocityPixels</code>·<code>LoadDeviceDepth</code>·<code>LinearViewDepth</code>·<code>InterleavedGradientNoise</code></td></tr>
+<tr><td><code>Shaders/Mesh.hlsli</code>, <code>BasicVertexShader.hlsl</code>, <code>BasicSkinVertexShader.hlsl</code></td><td><code>VSOutput</code> 의 <code>currClip</code>·<code>prevClip</code>, b1 <code>prevWorld</code>, b13 <code>PrevSkin</code></td></tr>
+<tr><td><code>Shaders/BasicPixelShader.hlsl</code>(<code>PS_Main</code>, <code>ShadeForward</code>), <code>GBufferPixelShader.hlsl</code>, <code>SkyboxPixelShader.hlsl</code></td><td>속도 출력(포워드 SV_Target1, G-buffer SV_Target5, 하늘 SV_Target1)</td></tr>
+<tr><td><code>Shaders/VelocityDebugPixelShader.hlsl</code>(<code>PS_VelocityDebug</code>), <code>MotionBlurPixelShader.hlsl</code>(<code>PS_MotionBlur</code>, <code>BlurVector</code>), <code>TaaPixelShader.hlsl</code>(<code>PS_Taa</code>), <code>PostPixelShader.hlsl</code></td><td>디버그 뷰 16·17, 모션 블러, TAA 리졸브, 복사(모드 0)</td></tr>
+<tr><td><code>Scene/PostProcessSettings.h</code>, <code>Scene/SceneSerializer.cpp</code>, <code>Editor/DebugUI.cpp</code> — <code>DrawEnvironmentPanel</code></td><td>필드 7개(아래 4.4·4.5), 직렬화, 환경 패널의 "TAA"·"Motion blur" 묶음</td></tr>
+<tr><td><code>Scene/Scene.h/.cpp</code> — <code>ApplyActiveCamera</code>, <code>ConsumeCameraCut</code>; <code>Editor/EditorApp.cpp</code> — <code>StartPlay</code>, <code>UndoRedo</code>, <code>UpdateCamera</code></td><td>카메라 컷 표시, 리셋 호출, 에디터 카메라의 <code>LookSmoother</code></td></tr>
+<tr><td><code>Editor/EditorAutomation.cpp/.h</code>, <code>App/AppBase.cpp</code></td><td>자동화 동작과 실행 인자(<a href="#tools">9장</a>)</td></tr>
+</table>
+</section>
+
+<section id="impl">
+<h2>4. 구현</h2>
+<h3 id="i-velocity">4.1 속도 버퍼</h3>
+<ul>
+<li>값은 uv(이번) − uv(지난)이고 UV 단위입니다(v 는 아래로 +). 받는 쪽은 uv(지난) = uv − 속도로 지난 위치를 찾습니다. 포맷은 <code>R16G16_FLOAT</code>(<code>kVelocityFormat</code>), 클리어 0 입니다.</li>
+<li>VS 가 <code>currClip = mul(월드 위치, unjitteredViewProj)</code>, <code>prevClip = mul(지난 월드 위치, prevUnjitteredViewProj)</code> 를 넘깁니다. 지난 월드 위치는 <code>prevWorld</code> 로, 스킨이면 b13 의 지난 팔레트로 스키닝한 뒤 <code>prevWorld</code> 로 구합니다. 지터는 두 행렬 어디에도 들어가지 않습니다.</li>
+<li>PS 는 <code>VelocityUV(currClip, prevClip)</code> = (NDC 차) × (0.5, −0.5) 를 씁니다. 두 w 중 하나라도 1e-4 이하면 0 이고, 결과는 ±2 UV 로 자릅니다.</li>
+<li>포워드 <code>PS_Main</code> 은 출력 구조체 {color, velocity} 를 내고, 색은 <code>ShadeForward</code> 가 구합니다(<a href="#blocked">7장</a>의 X4000). 디퍼드 <code>GBufferPixelShader</code> 는 SV_Target5 에 씁니다.</li>
+<li>하늘(<code>SkyboxPixelShader</code>)은 원근이면 방향 <code>d</code> 를 <code>mul(float4(d, 0), M)</code> 로 이번·지난 행렬에 투영합니다. w = 0 이라 이동이 빠지고 회전만 남습니다. 직교면 0 입니다.</li>
+<li>반투명 PSO 는 RT 2장이지만 RT 1 쓰기 마스크가 0 이라 속도가 버려지고 뒤 불투명 표면의 속도가 남습니다. 파티클·디버그 선은 Effects 패스에서 그리며 속도를 쓰지 않습니다.</li>
+<li>그림자 패스도 <code>UploadObjectConstants</code> 를 부르지만 <code>withHistory = false</code> 라 b13 업로드를 건너뛰고 <code>prevWorld</code> 는 <code>world</code> 로 채웁니다.</li>
+</ul>
+<h3 id="i-history">4.2 지난 상태와 리셋</h3>
+<ul>
+<li>오브젝트: 구현 당시에는 <code>MotionHistory</code> 두 벌(<code>m_motion[2]</code>, id → <code>PrevObject</code> 의 <code>unordered_map</code> + 팔레트 배열)을 <code>BuildDrawList</code> 가 프레임마다 맞바꿨습니다. 맞바꾸기만 하므로 지운 오브젝트의 항목은 한 프레임 뒤 저절로 사라집니다. 2026-12-02 에 <code>MotionTable</code> 로 바뀌었습니다(<a href="#later">11장</a>).</li>
+<li>스킨: 지난 팔레트가 없거나 조인트 수가 다르면 이번 팔레트를 b13 에도 올립니다.</li>
+<li>뷰: <code>ViewTarget::temporal</code>(<code>TemporalState</code>)이 지난 지터 없는 ViewProj, 지난 프레임에 이 뷰를 그린 카메라(<code>lastCamera</code>), 프레임 수(지터 위상), <code>hasPrev</code>, <code>historyValid</code>, <code>current</code>(0/1)를 가집니다. 메인과 미리보기는 서로 다른 카메라라 따로 가집니다. <code>UploadPerFrameConstants</code> 가 끝에서 이번 행렬을 지난 행렬로 넘깁니다.</li>
+<li>리셋(<code>Renderer::ResetTemporalHistory</code>: 메인·미리보기 두 뷰의 <code>hasPrev</code>·<code>historyValid</code> 를 끄고, 오브젝트 표와 지난 팔레트를 비움):
+  <ul>
+  <li><code>InvalidateScene</code>: 씬 불러오기·새 씬·재생 정지(스냅숏 복원)</li>
+  <li><code>EditorApp::StartPlay</code>: 재생 시작에서 스크립트가 오브젝트를 옮겨도 그 차이를 속도로 보지 않음</li>
+  <li><code>EditorApp::UndoRedo</code>: 되돌리기·다시 실행</li>
+  <li><code>Engine::Render</code>: <code>Scene::ConsumeCameraCut</code> 이 참일 때(재생 중 보간 없는 카메라 전환)</li>
+  </ul></li>
+<li>뷰 하나만 초기화하는 경우: 뷰 타깃을 새로 만듦(첫 프레임, 씬 뷰 크기 변경), 미리보기 대상 id 가 바뀜, 미리보기를 쉰 프레임.</li>
+<li>미리보기의 두 경우는 <code>Renderer::Render</code> 가 미리보기 뷰의 <code>TemporalState::lastCamera</code> 를 지우는 것으로 처리합니다. 그러면 <code>UploadPerFrameConstants</code> 가 <code>lastCamera</code> 와 이번 카메라가 다르다고 보고 <code>hasPrev</code>·<code>historyValid</code> 를 끕니다. 지난 행렬 = 이번 행렬이라 속도가 0 이고, TAA 는 이번 프레임을 그대로 씁니다.</li>
+<li>TAA 를 끈 프레임과 디버그 뷰 프레임은 <code>historyValid = false</code> 라, 다시 켠 첫 프레임은 이번 프레임을 그대로 히스토리로 씁니다.</li>
+<li>게임 코드가 카메라를 순간 이동시키는 경우는 엔진이 알 수 없으므로 게임 코드가 <code>Renderer::ResetTemporalHistory</code> 를 직접 불러야 합니다.</li>
+</ul>
+<h3 id="i-debug">4.3 디버그 뷰 16·17</h3>
+<ul>
+<li><code>ApplyHdrEffects</code> 맨 앞에서 <code>VelocityDebug</code> 패스가 hdr 를 덮어쓰고, 다른 효과는 건너뜁니다.</li>
+<li>뷰 16(속도): 방향은 색상(오른쪽 빨강 → 아래 초록 → 왼쪽 청록 → 위 보라), 크기는 밝기(16 픽셀에서 최대)입니다. 정지 화면은 검정입니다.</li>
+<li>뷰 17(속도 오차): |속도 버퍼 − <code>CameraVelocityUV</code>|(픽셀)에서 허용치 1e-3·|카메라 속도| + 0.01 픽셀을 빼고 × 10 합니다(0.1 픽셀을 넘으면 흰색). <code>CameraVelocityUV</code> 는 깊이로 복원한 월드 위치를 지터 없는 두 행렬로 투영합니다. 정지한 표면은 검정이고 움직이는 오브젝트만 밝게 나옵니다. 하늘(깊이 1)은 비교에서 빼고 어두운 파랑으로 칠합니다.</li>
+<li>허용치의 앞 항은 FP16 양자화 몫입니다. <code>VelocityDebugPixelShader</code> 주석은 두 성분을 합쳐 최대 약 7e-4·|v| 로 적고, 여유를 둬 1e-3 으로 했습니다.</li>
+</ul>
+<h3 id="i-mblur">4.4 모션 블러</h3>
+<ul>
+<li>설정(<code>PostProcessSettings</code>): <code>motionBlurEnabled</code>(false), <code>motionBlurIntensity</code>(0.5, 셔터 비율), <code>motionBlurMaxRadius</code>(32, 720p 기준 픽셀), <code>motionBlurSamples</code>(12, 4 ~ 32), <code>motionBlurTargetFps</code>(60, 0 = 보정 끔).</li>
+<li>b4 칸: <code>blur.x</code> = min(세기, 1) × 1 / (targetFps · dt), <code>blur.y</code> = 길이 상한 × 출력 높이 / 720, <code>blur.z</code> = 샘플 수. dt 는 <code>--frame-dt</code>(<code>frameDeltaOverride</code>)가 있으면 그 값, 없으면 <code>SetFrameDeltaTime</code> 값입니다. dt 가 1e-5 보다 작으면 보정하지 않습니다.</li>
+<li><code>BlurVector</code>: 속도(픽셀) × <code>blur.x</code> 를 상한으로 자르고, 무한대·NaN 이면 0 입니다. 0.5 픽셀보다 짧으면 가운데 색을 그대로 냅니다. 그래서 정지 화면은 켜도 끈 것과 같습니다.</li>
+<li>샘플: t = (i + 0.5 + 지터) / N − 0.5 로 픽셀 양쪽에 반씩 늘어놓습니다. 지터는 픽셀 좌표의 Interleaved Gradient Noise 이고 프레임과 무관합니다(스크린샷이 결정적).</li>
+<li>가중치(McGuire 2012): 가운데는 1 / |v<sub>c</sub>|. 샘플은 <code>SoftFront(z<sub>s</sub>, z<sub>c</sub>)·Cone(d, |v<sub>s</sub>|) + SoftFront(z<sub>c</sub>, z<sub>s</sub>)·Cone(d, |v<sub>c</sub>|) + Cylinder(d, |v<sub>s</sub>|)·Cylinder(d, |v<sub>c</sub>|)·2</code> 입니다. 깊이는 <code>LinearViewDepth</code> 로 바꿔 비교합니다.</li>
+<li>입력은 <code>temporalSet</code>(t13 hdr, t23 깊이, t7 속도), 출력은 <code>scratch.temp</code> 이고, 이어 <code>PS_Post</code> 모드 0 으로 hdr 에 복사합니다. 모션 블러만 켜져도 temp 를 만듭니다(<code>EnsurePostScratch</code> 의 <code>needTemp</code>).</li>
+<li>타일 최대 속도(TileMax·NeighborMax, 계획 2-3)는 하지 않았습니다. 움직이는 물체는 자기 실루엣 안에서만 번집니다.</li>
+</ul>
+<h3 id="i-taa">4.5 TAA</h3>
+<ul>
+<li>설정: <code>taaEnabled</code>(false), <code>taaFeedback</code>(0.1, 0.02 ~ 1 로 자름). <code>RenderSettings::taaJitter</code>(기본 true)는 검증용입니다.</li>
+<li>지터(<code>UploadPerFrameConstants</code>): 위상 = 그 뷰의 프레임 수 % 8, 오프셋(픽셀) = Halton(위상 + 1, 2·3) − 0.5, NDC 로 jx = 2·ox / 폭, jy = −2·oy / 높이. <code>proj</code>·<code>viewProj</code>·<code>invViewProj</code> 에만 들어가고, 카메라 행렬(컬링·그림자)과 <code>unjitteredViewProj</code> 는 그대로입니다. <code>TaaActive()</code> 이고 <code>taaJitter</code> 일 때만 흔듭니다.</li>
+<li>리졸브 <code>PS_Taa</code>:
+  <ol>
+  <li>α ≥ 1 이거나 히스토리가 없으면(<code>temporalParams.z</code> = 0) 이번 색 그대로. 배관 검증이 비트 단위로 같도록 맨 앞에서 끝냅니다.</li>
+  <li>속도 팽창: 3×3 중 깊이가 가장 가까운 픽셀의 속도.</li>
+  <li>지난 위치 = uv − 속도. 화면 밖이면 이번 색.</li>
+  <li>히스토리를 Catmull-Rom 5탭(s6 선형 샘플러)으로 읽음.</li>
+  <li>이번 프레임 3×3 이웃의 YCoCg 평균 μ·표준편차 σ 상자(γ = 1) 가운데 쪽으로 히스토리를 자름(<code>ClipTowardCenter</code>).</li>
+  <li>1 / (1 + 밝기) 가중치로 섞음(Karis 2014).</li>
+  </ol></li>
+<li>히스토리: 뷰마다 <code>R16G16B16A16_FLOAT</code> 두 장(<code>EnsureTaaTargets</code>, TAA 가 처음 켜질 때). <code>TaaResolve</code> 가 hdr + <code>history[1−cur]</code> → <code>history[cur]</code>, <code>TaaCopy</code> 가 <code>history[cur]</code> → hdr(모드 0)로 쓰고 <code>current</code> 를 뒤집습니다. 만들기에 실패하면 그 프레임은 TAA 를 건너뜁니다.</li>
+<li>디버그 뷰에서는 <code>TaaActive</code> 가 거짓이라 지터도 리졸브도 없습니다. 모션 블러도 디버그 뷰에서는 건너뜁니다.</li>
+<li>텍스처 밉 LOD 음수 바이어스와 샤프닝은 넣지 않았습니다(계획대로).</li>
+</ul>
+<h3 id="i-look">4.6 마우스 회전 고르게 (be1ef76)</h3>
+<p>구현 커밋 뒤 같은 날, VSync 를 끈 높은 fps 에서 마우스로 카메라를 돌리면 모션 블러가 번쩍이는 문제를 고쳤습니다.</p>
+<ul>
+<li>원인: 마우스 델타는 정수 픽셀이고 보고 주기마다 몰려 들어와, 프레임별 회전이 0·1·3·0 처럼 튑니다. 기준 fps 보정이 그 각속도 차이를 몇 배로 키웁니다.</li>
+<li>고침: <code>Core/LookSmoother.h</code> 의 <code>LookSmoother</code> 가 받은 회전량을 쌓아 두고, 매 프레임 1 − exp(−dt/τ) 만큼 두 단계로 내보냅니다(τ 8 ms). 총 회전량과 감도는 그대로이고 fps 와 무관합니다.</li>
+<li>적용: 에디터 카메라(<code>EditorApp::UpdateCamera</code>)와 <code>FreeCamera</code> 스크립트(<code>Projects/SherlockTestScenes/Scripts/FreeCamera.cpp/.h</code>). 버튼을 뗀 뒤 남은 몫도 마저 적용하고, 게임 카메라가 카메라를 잡으면 버립니다.</li>
+<li>효과(커밋 메시지의 시뮬레이션 값, 화면 측정 아님): 480 fps·dt 지터에서 프레임별 각속도 흔들림이 125 Hz 마우스 0 ~ 5.8배 → 0.81 ~ 1.17배, 1000 Hz 0 ~ 2.3배 → 0.93 ~ 1.08배.</li>
+<li>같은 커밋에서 <code>TaaMotionBlur.json</code> 의 카메라와 <code>motionBlurMaxRadius</code>(32), <code>engine.ini</code> 의 기본 백엔드(d3d12)도 바꿨습니다.</li>
+</ul>
+</section>
+
+<section id="verify">
+<h2>5. 검증</h2>
+<p>스크린샷 비교 방법은 <a href="velocity-motionblur-taa-plan.html#verify">계획 4장</a>을 따랐습니다. 움직임은 프레임 단위 자동화(<code>--cam-orbit</code>, <code>--cam-move</code>, <code>--spin</code>, <code>--move</code>)로 결정적으로 만들고, 한 번 일어나는 사건은 <code>--event-frame</code> 으로 종료 직전에 겁니다. 아래 결과는 머리말에 적은 출처에 남은 것뿐이고, 숫자를 다시 재지 않았습니다. 화면 해상도·씬별 픽셀 수 같은 세부 조건은 남아 있지 않습니다.</p>
+<h3 id="v-regress">5.1 회귀 (효과 끔)</h3>
+<ul>
+<li>효과를 모두 끄면 기준 화면과 같았습니다(실행마다 바뀌던 픽셀 제외)(rendering-analysis 20.28).</li>
+<li>반투명 재질 회귀 씬은 <code>DeferredMaterials.json</code>(블렌드·투과 재질)이고, 효과 끔 회귀가 0 픽셀이었습니다(계획 7.7).</li>
+</ul>
+<h3 id="v-velocity">5.2 속도 버퍼</h3>
+<ul>
+<li>뷰 17 이 카메라 회전·이동, 직교, 포워드·디퍼드, 스핀, 따라가기, 스킨, 미리보기, 복제·프리팹·되돌리기에서 검정이었습니다(20.28).</li>
+<li>런타임 인스턴스 생성은 새 id 를 줍니다. 복제·프리팹 인스턴스·되돌리기 뒤 뷰 17 이 검정이었습니다(계획 7.6).</li>
+</ul>
+<h3 id="v-mblur">5.3 모션 블러</h3>
+<ul>
+<li>정지 화면에서 모션 블러 켬 = 끔, 0 px(20.28). 0.5 픽셀 미만 조기 반환이 이것을 보장합니다.</li>
+<li>기준 fps 보정: 같은 초당 회전을 480 fps 로 돌려도 60 fps 와 비슷한 길이로 번졌습니다. 기록된 값은 "번진 픽셀 3537 / 3782" 입니다(20.28). 두 숫자 중 어느 쪽이 480 fps 인지는 기록에 없습니다.</li>
+</ul>
+<h3 id="v-taa">5.4 TAA</h3>
+<ul>
+<li>배관: 피드백 1(<code>TaaPlumbing.json</code>)·지터 끔 화면이 TAA 끈 화면과 0 px 였습니다(20.28).</li>
+</ul>
+<h3 id="v-reset">5.5 히스토리 리셋</h3>
+<ul>
+<li>미리보기 전환·되돌리기·재생 중 카메라 컷 세 경우에서, 사건 직후 프레임이 처음부터 새로 그린 화면과 0 px 였습니다(20.28). 사건은 <code>--event-frame = exit-after − 1</code> 로 겁니다(계획 7.9).</li>
+</ul>
+<h3 id="v-backend">5.6 백엔드·GPU 검증</h3>
+<ul>
+<li>D3D11 과 D3D12 결과가 같았고, D3D12 GPU 기반 검증 메시지가 없었습니다(20.28).</li>
+</ul>
+<h3 id="v-none">5.7 결과 기록이 없는 것</h3>
+<p>계획의 검증 표(<a href="velocity-motionblur-taa-plan.html#s1-verify">1단계</a>·<a href="velocity-motionblur-taa-plan.html#s2-verify">2단계</a>·<a href="velocity-motionblur-taa-plan.html#s3-verify">3단계</a>)에 있지만 항목별 결과가 남아 있지 않은 항목입니다. 계획의 작업 순서(1-5, 2-2, 3-3)는 "검증: 아래 표"와 함께 완료로 표시되어 있지만, 항목마다의 결과는 기록되지 않았습니다.</p>
+<ul>
+<li>모션 블러: 카메라 회전 때 화면 전체·하늘이 번짐, 오브젝트만 번지고 배경 가장자리가 선명함, 따라가는 카메라에서 오브젝트가 선명함, 길이 상한(<code>--cam-orbit=30</code>), 게임 모드 <code>--motion-blur=1</code>.</li>
+<li>TAA: 지터 확인(3-2, <code>--exit-after=40</code>·<code>41</code> 두 장이 1픽셀 미만으로 어긋남), 정지 화면 안티에일리어싱(<code>TaaEdges.json</code>), 고스팅(<code>--spin</code>), 카메라 이동 때 흐려짐, 직교, 스킨·파티클 잔상, 디버그 뷰를 끈 첫 프레임, 게임 모드 <code>--taa=1</code>.</li>
+<li>속도 버퍼: 정지 화면 뷰 16 검정, 뷰 16 의 시차·회전 방향 색.</li>
+<li>씬 뷰 크기 변경 때 리셋: 자동화 수단이 없어 손으로 확인하기로 했으나 결과 기록이 없습니다.</li>
+</ul>
+<p>공부 문서(<a href="../../study/velocity-buffer-study.html">속도 버퍼</a>·<a href="../../study/motion-blur-study.html">모션 블러</a>·<a href="../../study/taa-study.html">TAA</a>)의 실험 절은 이 항목들을 "예상"으로 표시해 두었습니다.</p>
+</section>
+
+<section id="perf">
+<h2>6. 비용</h2>
+<p>측정하지 않음. 계획 4장 8번은 단계마다 렌더 통계(패스 수, 배리어 수)와 GPU 구간(<code>TaaPass</code>, <code>MotionBlurPass</code>)을 기록하기로 했지만 남은 값이 없습니다. GPU 구간 이름은 지금 코드(<code>ApplyHdrEffects</code> 의 <code>GpuProfileScope</code>)에 그대로 있습니다.</p>
+<p>알려진 비용 요인(측정 아님): 스킨 드로우마다 b13(16 KB)을 하나 더 올립니다. D3D12 에서는 스킨 드로우마다 16 KB 링을 씁니다(rendering-analysis 22.4).</p>
+</section>
+
+<section id="blocked">
+<h2>7. 구현 중에 막힌 것</h2>
+<table>
+<tr><th>증상</th><th>원인</th><th>해결</th></tr>
+<tr><td><code>Layout_Temporal</code> 생성 실패</td><td>SRV 레지스터 상한이 t31 인데 계획은 t32·t33 을 씀</td><td>t7·t24 로 옮김(<a href="#diff">2장</a>)</td></tr>
+<tr><td>뷰 17 이 정지 화면에서도 무늬로 덮임</td><td><code>R16G16_FLOAT</code> 반올림 오차를 × 100 으로 키움</td><td>허용치를 빼고 × 10(<a href="#i-debug">4.3</a>)</td></tr>
+<tr><td>미리보기 카메라 A → B 전환을 알아채지 못함</td><td>에디터가 늘 같은 <code>Camera</code> 사본을 넘겨 포인터 비교가 안 됨</td><td><code>SetPreviewCamera(camera, sourceId)</code> 의 오브젝트 id 비교</td></tr>
+<tr><td>VSync 를 끈 에디터에서 모션 블러가 거의 보이지 않음</td><td>속도는 한 프레임 이동량이라 1600 fps 안팎에서는 1 픽셀도 안 됨</td><td>기준 fps 보정 <code>motionBlurTargetFps</code></td></tr>
+<tr><td>높은 fps 에서 마우스 회전 때 모션 블러가 번쩍임</td><td>마우스 델타가 몰려 들어와 프레임별 회전이 튀고, 기준 fps 보정이 키움</td><td><code>LookSmoother</code>(be1ef76, <a href="#i-look">4.6</a>)</td></tr>
+<tr><td>되돌리기 뒤 한 프레임 번짐</td><td>오브젝트가 옛 자세로 순간 이동</td><td><code>EditorApp::UndoRedo</code> 에서 리셋</td></tr>
+<tr><td>fxc X4000 경고(초기화 안 된 변수)</td><td>포워드 PS 를 {color, velocity} 출력으로 바꾸며 셰이딩을 함수로 뺐는데, 함수 중간의 return 이 여럿이었음</td><td><code>ShadeForward</code> 의 반환문을 하나로(<code>BasicPixelShader.hlsl</code> 주석)</td></tr>
+</table>
+</section>
+
+<section id="limits">
+<h2>8. 한계와 남은 일</h2>
+<ul>
+<li><b>고정 스텝 물체.</b> <code>Rigidbody</code> 처럼 고정 스텝으로만 움직이는 물체는 렌더 보간이 없습니다. 높은 fps 에서 계단처럼 움직이고, 기준 fps 보정 뒤에는 위치가 바뀐 프레임에만 길게 번집니다. 정확한 블러에는 렌더 보간이 따로 필요합니다.</li>
+<li><b>속도를 쓰지 않는 것.</b> 반투명·파티클·디버그 선(본 선)은 뒤 표면의 속도로 TAA·모션 블러를 받습니다. 빠른 파티클 뒤로 약한 잔상이 남을 수 있습니다. 반응성 마스크는 하지 않았습니다.</li>
+<li><b>게임 코드의 카메라 순간 이동.</b> 엔진이 감지하지 않으므로 게임 코드가 <code>Renderer::ResetTemporalHistory</code> 를 직접 불러야 합니다.</li>
+<li><b>TAA 타깃 생성 실패.</b> 히스토리를 못 만들면 그 프레임은 TAA 를 건너뛰지만 지터는 남습니다(rendering-analysis 22.4).</li>
+<li><b>모션 블러 실루엣.</b> 타일 최대 속도가 없어 빠른 물체가 실루엣 밖으로 번지지 않습니다(계획 2-3).</li>
+<li><b>에디터 조작 중 모션 블러.</b> 기즈모로 끌거나 카메라를 움직이면 번집니다. 실제 움직임이라 맞는 동작이고, "편집 모드에서는 끔" 옵션은 없습니다.</li>
+<li><b>TAA 흐림·샤프닝 없음.</b> 밉 LOD 바이어스와 샤프닝을 넣지 않았습니다.</li>
+<li><b>다른 입력 경로.</b> <code>LookSmoother</code> 는 에디터 카메라와 <code>FreeCamera</code> 에만 붙어 있습니다. 게임 스크립트가 카메라를 직접 돌리면 각자 붙여야 합니다.</li>
+<li><b>남은 확인.</b> <a href="#v-none">5.7</a>의 항목들과 비용 측정.</li>
+</ul>
+</section>
+
+<section id="tools">
+<h2>9. 테스트 씬과 도구</h2>
+<p>테스트 씬은 <code>Projects/SherlockTestScenes/Assets/Scenes/</code> 에 있고 모두 기존 씬의 복사본입니다. 생성 스크립트는 없습니다.</p>
+<table>
+<tr><th>씬</th><th>내용</th></tr>
+<tr><td><code>MotionBlur.json</code></td><td>DamagedHelmet 복사본(하늘·바닥·움직일 물체). 속도·모션 블러 확인</td></tr>
+<tr><td><code>TaaEdges.json</code></td><td>Sponza, 피드백 0.1. 안티에일리어싱 확인</td></tr>
+<tr><td><code>TaaPlumbing.json</code></td><td>Sponza, 피드백 1. 배관 검증</td></tr>
+<tr><td><code>TaaSkin.json</code></td><td>MasterChiefWalk 복사본, 카메라를 용에 맞춤, 재생 확인용. 2026-11-25 에 MasterChiefWalk 에 MasterChief 가 들어오기 전의 복사본이라 MasterChief 는 없고, <code>Animator</code> 가 붙은 스킨 모델은 시즈 탱크·타이커스·바이킹·흑룡 넷입니다(2026-11-26 확인)</td></tr>
+<tr><td><code>CameraSwitch.json</code></td><td>Sponza, 카메라 두 대. 미리보기 A → B 전환과 재생 중 카메라 컷의 리셋 확인</td></tr>
+<tr><td><code>TaaMotionBlur.json</code></td><td>헬멧 복사본에 TAA·모션 블러를 같이 켬. 재생하면 헬멧이 초당 360° 돌고 공이 헬멧 둘레를 공전함. 자유 카메라로 둘러보기용</td></tr>
+</table>
+<p>실행 인자(씬 값을 덮어쓰고 저장하지 않음, <code>App/AppBase.cpp</code>):</p>
+<ul>
+<li><code>--motion-blur=0|1</code>, <code>--taa=0|1</code>, <code>--taa-jitter=0|1</code>, <code>--motion-blur-fps=N</code>(0 = 보정 끔), <code>--frame-dt=초</code></li>
+</ul>
+<p>자동화(에디터만, <code>Editor/EditorAutomation.cpp</code>, 프레임 단위라 결정적):</p>
+<ul>
+<li><code>--cam-orbit=도</code>: 에디터 카메라를 프레임마다 제자리에서 yaw 로 돌림</li>
+<li><code>--cam-move=dx,dy,dz</code>: 카메라를 프레임마다 옮김</li>
+<li><code>--spin=이름,도</code>, <code>--move=이름,dx,dy,dz</code>: 편집 모드에서 오브젝트를 돌리거나 옮김</li>
+<li><code>--event-frame=N</code>: 한 번만 일어나는 동작(<code>--cam-look</code>, <code>--instantiate</code>, <code>--duplicate</code>, <code>--undo</code>, <code>--select</code>, <code>--load</code> 등)을 N 프레임째에 겁니다</li>
+</ul>
+<p>도구: 디버그 뷰 16·17(<code>--debug-view=</code>), 후처리 단계 썸네일, 환경 패널의 "TAA"·"Motion blur"(Intensity·Target FPS·길이 상한·샘플 수).</p>
+</section>
+
+<section id="files">
+<h2>10. 파일 목록</h2>
+<p>커밋 051ffc7·be1ef76 의 파일입니다.</p>
+<p><b>새 파일</b></p>
+<ul>
+<li><code>Shaders/Velocity.hlsli</code>, <code>Shaders/Temporal.hlsli</code>, <code>Shaders/VelocityDebugPixelShader.hlsl</code>, <code>Shaders/MotionBlurPixelShader.hlsl</code>, <code>Shaders/TaaPixelShader.hlsl</code></li>
+<li><code>Core/LookSmoother.h</code>(be1ef76)</li>
+<li><code>Projects/SherlockTestScenes/Assets/Scenes/</code> 의 <code>MotionBlur.json</code>, <code>TaaEdges.json</code>, <code>TaaPlumbing.json</code>, <code>TaaSkin.json</code>, <code>CameraSwitch.json</code>, <code>TaaMotionBlur.json</code></li>
+<li><code>docs/plan/velocity-motionblur-taa-plan.html</code>(지금은 <code>docs/features/velocity-motionblur-taa/</code>)</li>
+</ul>
+<p><b>고친 파일</b></p>
+<ul>
+<li><code>Graphics/ShaderConstants.h</code>, <code>Graphics/Renderer.h</code>, <code>Graphics/Renderer.cpp</code>, <code>Graphics/RendererDeferred.cpp</code>, <code>Graphics/RendererPost.cpp</code>, <code>Graphics/RendererShadow.cpp</code>, <code>Graphics/RendererTargets.cpp</code></li>
+<li><code>Shaders/Common.hlsli</code>, <code>Shaders/Mesh.hlsli</code>, <code>Shaders/BasicVertexShader.hlsl</code>, <code>Shaders/BasicSkinVertexShader.hlsl</code>, <code>Shaders/BasicPixelShader.hlsl</code>, <code>Shaders/GBufferPixelShader.hlsl</code>, <code>Shaders/SkyboxPixelShader.hlsl</code>, <code>Shaders/PostPixelShader.hlsl</code></li>
+<li><code>Scene/PostProcessSettings.h</code>, <code>Scene/SceneSerializer.cpp</code>, <code>Scene/Scene.h</code>, <code>Scene/Scene.cpp</code>, <code>Core/Engine.cpp</code></li>
+<li><code>Editor/DebugUI.cpp</code>, <code>Editor/Editor.cpp</code>, <code>Editor/EditorApp.cpp</code>, <code>Editor/EditorApp.h</code>(be1ef76), <code>Editor/EditorAutomation.cpp</code>, <code>Editor/EditorAutomation.h</code>, <code>App/AppBase.cpp</code></li>
+<li><code>SherlockEngine.vcxproj</code>, <code>SherlockEngine.vcxproj.filters</code>, <code>Assets/Config/engine.ini</code>(be1ef76)</li>
+<li><code>Projects/SherlockTestScenes/Scripts/FreeCamera.cpp</code>, <code>FreeCamera.h</code>(be1ef76)</li>
+<li><code>docs/plan/rendering-roadmap-plan.html</code>(진행 표시). 같은 커밋에 사용자가 고친 <code>ManyLights256.json</code> 도 들어 있습니다(이 기능과 무관)</li>
+<li>문서(a46262a): <code>docs/overview/rendering-analysis.html</code>(10장·14장·20.28·22장·부록 D), <code>docs/overview/glossary.html</code>(TAA 행 갱신, 속도 버퍼·서브픽셀 지터·히스토리 클리핑·모션 블러 행 추가), <code>docs/overview/reading-guide.html</code></li>
+</ul>
+<p>계획 6장에 있던 <code>Graphics/RendererTemporal.cpp</code>, <code>App/GameApp.cpp</code>, <code>Shaders/Post.hlsli</code> 는 만들거나 고치지 않았습니다.</p>
+</section>
+
+<section id="later">
+<h2>11. 이후 바뀐 점</h2>
+<p>2026-12-10 까지 이 기능을 건드린 커밋 가운데 메시지와 코드로 확인한 것만 적습니다.</p>
+<table>
+<tr><th>날짜 · 커밋</th><th>바뀐 것</th></tr>
+<tr><td>2026-11-23 · 3d19842</td><td>Gerstner 바다: <code>OceanVertexShader</code> 가 지난 위상과 <code>prevWorld</code> 로 지난 위치를 구해 속도 버퍼까지 맞춤</td></tr>
+<tr><td>2026-11-26 · 36ef141</td><td>b1 192 → 256 B(오브젝트별 강조·디졸브)</td></tr>
+<tr><td>2026-11-26 · bd837f7 이후</td><td>b0 576 → 640 B(비). 이후 656 B(물결 링), 672 B(웅덩이 파동), 688 B(지붕 밑 바닥)로 늘어 지금 688 B</td></tr>
+<tr><td>2026-12-01 · 7926aea</td><td>스텐실 외곽선(<code>Outline.hlsli</code>)은 톤 패스 뒤에 그리므로 <code>unjitteredViewProj</code> 로 투영(지터 행렬이면 선이 프레임마다 흔들림)</td></tr>
+<tr><td>2026-12-02 · de3badb</td><td>지난 프레임 오브젝트 상태를 <code>unordered_map</code> 두 벌(<code>MotionHistory</code>)에서 할당 없는 오픈 어드레싱 표 <code>MotionTable</code>(<code>Graphics/MotionTable.h</code>)로 바꿈. 팔레트는 두 벌을 맞바꿈. 보고서 <a href="../../report/builddrawlist-cpu-before-after.html">BuildDrawList CPU 전후</a></td></tr>
+<tr><td>2026-12-02 · c536d39</td><td>그리기 목록 캐시: 캐시 칸이 지난 월드를 들고 <code>prevWorld</code> 를 정함(멈춘 첫 프레임 되돌림), 스키닝만 표를 씀, 캐시 뒤 첫 다시 만들기 전에 <code>MotionTable::Refresh</code> 로 표를 채움. <code>BuildDrawList</code> 는 <code>RendererDrawListCache.cpp</code> 로 옮겨짐</td></tr>
+<tr><td>2026-12-07 · 796acbd</td><td>캐릭터 재질: G-buffer 에 GB4 가 붙어 G-buffer 패스가 RT 7장(속도는 그대로 MRT [5], GB4 는 그 뒤). 머리카락 디더 알파가 <code>temporalParams.w</code>(지터 위상)를 씨앗으로 쓰고 TAA 켠 뷰에서만 프레임마다 바뀜</td></tr>
+<tr><td>2026-12-07 · 90ddb12</td><td>낙뢰: <code>Pass_Lightning</code> 이 TAA 뒤·블룸 앞에서 띠를 가산으로 그림. <code>LightningVertexShader</code> 는 <code>unjitteredViewProj</code> 로 투영. 측정용 <code>--lightning-pre-taa=1</code> 은 TAA 앞에 그림</td></tr>
+<tr><td>2026-12-08 · 25b6b1b</td><td>피사계 심도: TAA 뒤·모션 블러 앞에 들어감. 후처리 단계 썸네일 6 → 7칸(Scene, TAA, DOF, Motion, Blur, Bloom, Final)</td></tr>
+<tr><td>2026-12-09 · fc19d05</td><td>SSR: 시작 위치 IGN 씨앗이 TAA 켠 뷰(<code>TaaActive</code>)에서만 프레임마다 바뀜</td></tr>
+</table>
+<p>지금 HDR 구간 순서는 TAA → 피사계 심도 → 모션 블러 → 블러 → (낙뢰) → 블룸입니다(<code>ApplyHdrEffects</code>). <code>frameDeltaOverride</code>(<code>--frame-dt</code>)는 피사계 심도와 웅덩이 파동도 씁니다. <code>ResetTemporalHistory</code> 는 지금 그리기 목록 캐시·피사계 심도 초점·바다 위상·비 젖음·검 궤적·낙뢰·웅덩이 파동 상태도 함께 리셋합니다.</p>
+<p>관련 문서: <a href="velocity-motionblur-taa-plan.html">계획</a>, 공부 문서 <a href="../../study/velocity-buffer-study.html">속도 버퍼</a>·<a href="../../study/motion-blur-study.html">모션 블러</a>·<a href="../../study/taa-study.html">TAA</a>, <a href="../../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28</a>, <a href="../../overview/glossary.html">용어집</a>.</p>
+</section>
+</main>
+</div>
+<script src="../../memo.js"></script>
+</body>
+</html>

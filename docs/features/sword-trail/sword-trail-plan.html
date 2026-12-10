@@ -106,21 +106,15 @@ svg .blade { stroke: var(--ink); stroke-width: 4; }
 </header>
 
 <section id="overview">
-<div class="box ok" id="impl-changes"><p><b>구현하면서 바뀐 점 (2026-12-04).</b> 사용자 요청으로 1·2단계를 나누지 않고 한 번에 구현했고, 아래 내용이 본문보다 앞섭니다. 본문은 계획 당시 그대로 둡니다. 3단계(본 소켓·텍스처 슬롯·연기 파티클 방출·TAA 반응 마스크)는 하지 않았습니다.</p>
+<div class="box ok" id="impl-changes"><p><b>구현됨 (2026-12-04, 1·2단계를 한 번에, 커밋 <code>b1f5aa1</code>).</b> 사용자 요청으로 단계를 나누지 않고 구현했고, 3단계 선택 과제(손 본 소켓·텍스처 슬롯·연기 파티클 방출·TAA 반응 마스크)는 하지 않았습니다. 이 문서의 본문은 계획 당시 그대로입니다. 검증·측정 결과는 <a href="sword-trail-record.html">검 궤적 구현 기록</a>에 있습니다.</p>
+<p>구현하면서 바뀐 점:</p>
 <ul>
-<li><b>파일.</b> 컴포넌트 <code>Scene/TrailRenderer.h/.cpp</code>, 렌더러 <code>Graphics/RendererTrails.cpp</code>(<code>CollectTrail</code>·<code>UpdateTrails</code>·<code>DrawTrails</code>·<code>ClearTrailHistory</code>·<code>DestroyTrails</code>), 셰이더 <code>Shaders/Trail.hlsli</code>·<code>TrailVertexShader.hlsl</code>·<code>TrailPixelShader.hlsl</code>. 셰이더 59개, 패스 34개(<code>Pass_Trail</code>), 레이아웃 23개(<code>Layout_Trail</code> = b8 + t21).</li>
-<li><b>소프트 가장자리를 처음부터 넣음.</b> <code>Pass_Trail</code> 의 셋을 비·파티클과 같은 { 프레임, 궤적, 파티클 깊이 } 로 두어 t23 을 그대로 씀. 값 <code>softness</code>(기본 0.1 m).</li>
-<li><b>dt 공유.</b> <code>UpdateParticleEmitters</code> 가 구한 dt 를 <code>m_effectDt</code> 에 남기고 <code>UpdateTrails</code> 가 그 값을 궤적 시계 <code>m_trailTime</code>(double)에 더함. CPU 구간 이름 <code>UpdateTrails</code>, GPU 구간 "Trail".</li>
-<li><b>기록 비우기는 <code>ResetTemporalHistory</code> 에서.</b> 씬 불러오기·재생 시작/정지·카메라 컷이 모두 지나므로 <code>InvalidateScene</code> 대신 여기서 <code>ClearTrailHistory</code>(GPU 버퍼는 둠).</li>
-<li><b>수명 끝.</b> 맨 앞(가장 오래된) 원본 단면은 다음 단면까지 수명이 지났을 때 버림 — 수명이 막 지난 단면 하나가 남아 마지막 구간이 페이드 0 까지 이어짐(바로 버리면 끝이 툭 잘림).</li>
-<li><b>보간.</b> 두 끝(밑동·끝)을 따로 centripetal Catmull-Rom(Barry–Goldman), 원본 구간 하나를 최대 64 조각. 띠 양 끝은 반대쪽으로 뻗은 점으로 접선을 외삽.</li>
-<li><b>기본값.</b><br>start (0, 0.3, 0), end (0, 1.3, 0), lifetime 0.35, minDistance 0.005, subdivLength 0.03, maxSections 512,<br>intensity 1.2, opacity 0.7, blendMode 1(알파),<br>headGlow 2.5, streaks 28, erosion 0.85, drift (0, 0.25, 0).</li>
-<li><b>플래그·UI.</b> <code>--trails=1|0</code>(<code>AppBase::ApplyRenderPathOptions</code>, 에디터·게임 공용), Render Settings "Trails" 체크박스, Stats 패널 "trails … sections …", 자동 검증 로그 <code>trails=</code>·<code>trailSections=</code>, <code>--verify-draw-list-cache</code> 대조에 궤적.</li>
-<li><b>테스트 씬 하나.</b> <code>SwordTrail.json</code>(생성기 <code>Scripts/Tests/make_sword_trail_test_scene.py</code>, 휘두르기 <code>Scripts/Tests/SwordSwing</code>). 씬 파일의 <code>parent</code> 는 오브젝트 id 가 아니라 <code>objects</code> 배열 순번이라는 점을 생성기에서 처음에 틀렸음.</li>
-<li><b>함정.</b> FXC 는 구조체에 삼항 연산자를 못 씀(<code>X3020</code>) → <code>if</code>. 이날 VS 18 MSBuild 가 <code>MSBuild.exe.config</code> 없이 시작부터 실패해 VS 2022 MSBuild(툴셋 v143 그대로)로 빌드함.</li>
-<li><b>검증 (SwordTrail, 재생 + <code>--frame-dt</code>·<code>--particle-step</code> 1/60, 22 프레임).</b><br>같은 실행 두 번 0 px, D3D11 = D3D12 0 px, 캐시 켬·끔 0 px, 캐시 비트 대조 19 프레임 불일치 0.<br>D3D12 GBV·디버그 레이어 새 경고 없음(종료 때 "Live Device" 경고는 궤적 없는 씬에서도 나옴).<br>미리보기(카메라 시점)에도 그려짐, TAA 켜면 줄무늬가 조금 부드러워질 뿐 잔상은 안 보임.<br>씬의 쉬는 시간(0.2 초)이 수명보다 짧아 두 띠가 겹치는 되돌아오는 스윙(38·42 프레임)에서 띠 사이를 잇는 면 없음.<br>재생 → 정지(<code>--stop-at</code>) 뒤 <code>trails=0</code>. Release 빌드(엔진과 스크립트 DLL 세 개) = Debug 0 px.<br><b>이 작업 전 빌드와의 픽셀 대조(궤적 없는 씬)는 하지 않았음.</b></li>
-<li><b>알려진 한계.</b> 기록 비우기가 <code>ResetTemporalHistory</code> 에 있어 휘두르는 도중 카메라 컷이 나면 궤적이 지워짐. 칼날 근처 Catmull-Rom 다시 맞춤과 알파 모드에서 띠가 자기와 겹치는 모습은 고정 스크린샷으로는 판단이 어려워 실제 재생으로 봐야 함.</li>
-<li><b>비용 (Debug, 300 프레임 평균).</b> CPU <code>UpdateTrails</code> 0.047 ms (끄면 0.001), GPU "Trail" 0.002 ms, 프레임 1.54 ms (끄면 1.47).</li>
+<li>소프트 가장자리(3단계 후보)를 처음부터 넣었습니다. <code>Pass_Trail</code> 의 셋을 { 프레임, 궤적, 파티클 깊이 } 로 두어 t23 을 씁니다(<code>softness</code> 0.1 m).</li>
+<li>기록 비우기는 <code>InvalidateScene</code> 이 아니라 <code>ResetTemporalHistory</code> 에서 합니다(씬 불러오기·재생 시작/정지·카메라 컷).</li>
+<li>수명이 막 지난 단면 하나를 남겨, 마지막 구간이 페이드 0 까지 이어지게 했습니다.</li>
+<li>dt 는 <code>UpdateParticleEmitters</code> 가 구해 <code>m_effectDt</code> 에 남긴 값을 궤적 시계 <code>m_trailTime</code> 에 더합니다.</li>
+<li>기본값이 바뀌었습니다: <code>start</code>·<code>end</code> (0, 0.3, 0)·(0, 1.3, 0), <code>lifetime</code> 0.35, <code>maxSections</code> 512 등.</li>
+<li>개수: 셰이더 57 → 59개, 패스 33 → 34개, 레이아웃 22 → 23개(<code>Layout_Trail</code>).</li>
 </ul>
 </div>
 <h2>0. 한눈에 보기</h2>

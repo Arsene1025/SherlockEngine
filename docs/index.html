@@ -73,12 +73,15 @@ li span{display:block;color:var(--ink-2);font-size:14px}
   </li>
   <li><div class="feat">그리기 목록 캐시<small>draw-list-cache/</small></div>
     <a href="features/draw-list-cache/draw-list-cache-plan.html">계획 · 그리기 목록 캐시 (바뀐 오브젝트만 다시 계산)</a><span>BuildDrawList 가 매 프레임 모든 오브젝트를 다시 만드는 것을, Transform 바뀜 번호 + 구조 바뀜 감지로 움직인 칸만 고치게 바꾸는 계획. 0단계 상한: 풀 씬 1.6 ms → 재사용 0 / 순회만 0.24 ms, frame 4.2 → 2.9 ms. static 플래그는 나중(8장). 1단계 구현됨, 2단계 보류</span>
+    <a href="features/draw-list-cache/draw-list-cache-record.html">기록 · 그리기 목록 캐시 구현 기록</a><span>계획 1단계 구현과 검증·측정: 풀 1만 개 씬 BuildDrawList 1.56 → 0.07 ms, 프레임 4.21 → 3.05 ms(GPU 병목). 같은 프레임 비트 대조 불일치 0, 켬·끔 화면 0~4 px. 계획과 달라진 점, 끈 경로 +0.13~0.16 ms(원인 미확정), 2단계 보류 판단.</span>
   </li>
   <li><div class="feat">먼 풀 카드 LOD<small>foliage-billboard-lod/</small></div>
     <a href="features/foliage-billboard-lod/foliage-billboard-lod-plan.html">계획 · 먼 풀을 카드로 바꾸는 메시 LOD</a><span>먼 풀 덤불을 같은 재질의 교차 판(카드)으로 바꾸는 범용 "거리 밖 먼 메시" 기능. 풀 텍스처에 이미 있는 덤불 그림을 UV 로 씀, 씬 패스에서 뷰마다 거리로 고름, 2단계 디더 크로스페이드. 0단계 측정: 15 m 밖이 풀의 89%, 28 삼각형 상한 222 → 304 FPS 에서 CPU 가 병목</span>
+    <a href="features/foliage-billboard-lod/foliage-billboard-lod-record.html">기록 · 먼 풀 카드 메시 LOD 구현 기록</a><span>1단계(15 m 에서 바로 바꿈)·2단계(14~16 m 디더 크로스페이드) 구현과 검증: 계획과 달라진 점, GPU 4.48 → 2.8 ms·약 222 → 266/258 FPS, 이후 그리기 목록 캐시로 바뀐 점.</span>
   </li>
   <li><div class="feat">컬링 카메라 고정<small>freeze-culling-camera/</small></div>
     <a href="features/freeze-culling-camera/freeze-culling-camera-plan.html">계획 · 컬링 카메라 고정 계획</a><span>캐스케이드 고정을 오브젝트·조명 컬링으로 넓혀 자유 시점에서 컬링 결과를 보는 디버그 기능 — 카메라 분리, 컬링된 조명 끄기, UI·오버레이 3단계.</span>
+    <a href="features/freeze-culling-camera/freeze-culling-camera-record.html">기록 · 컬링 카메라 고정 구현 기록</a><span>1~3단계 구현과 검증: CullFreezeParts·컬링된 조명 끄기·흰 절두체 오버레이, 테스트 씬 FreezeCulling.json, 검증 숫자(고정 후 이동 culled 24, 백엔드·경로 비교), 이후 GPU 컬링·메시 LOD 가 고정 카메라를 따르게 된 점.</span>
   </li>
   <li><div class="feat">HDR · 톤매핑<small>hdr-tonemapping/</small></div>
     <a href="features/hdr-tonemapping/hdr-tonemapping-plan.html">계획 · HDR 타깃 · 톤매핑 계획</a>
@@ -114,24 +117,28 @@ li span{display:block;color:var(--ink-2);font-size:14px}
   </li>
   <li><div class="feat">RHI 기능 추가<small>rhi-features/</small></div>
     <a href="features/rhi-features/rhi-features-plan.html">계획 · RHI 기능 추가 계획</a><span>쓰는 곳과 짝지은 RHI 호출 넷 — 디버그 마커(캡처 이벤트 트리), 스텐실 연산·참조값(선택 외곽선), 인스턴싱(인스턴스 단위 정점 스트림), 인덱스 간접 드로우(GPU 절두체 컬링).</span>
+    <a href="features/rhi-features/rhi-features-record.html">기록 · RHI 기능 4단계 구현 기록</a><span>디버그 마커·스텐실 외곽선·인스턴싱·GPU 컬링 구현과 검증: 켬·끔 0 px, Debug 4,096 개 CPU Render 40.5 → 16.1 ms(D3D11)·76.2 → 16.7 ms(D3D12), GPU 컬링은 이 씬에서 순이득이 없어 기본 꺼짐. 계획과 달라진 점, 이후 풀 씬·메시 LOD·그리기 목록 캐시.</span>
   </li>
   <li><div class="feat">스키닝 · 본 디버그<small>skinning-bone-debug/</small></div>
     <a href="features/skinning-bone-debug/skinning-bone-debug-record.html">기록 · 스키닝 · 본 디버그 구현 기록</a><span>스켈레톤 애니메이션, 본 표시, MasterChief 임포트와 BC7 변환.</span>
   </li>
   <li><div class="feat">검 궤적<small>sword-trail/</small></div>
     <a href="features/sword-trail/sword-trail-plan.html">계획 · 검 궤적 (두 점 띠 + 연기 줄무늬)</a><span>칼날 밑동·끝 두 점을 프레임마다 기록해 쓸고 지나간 면을 그리는 궤적 컴포넌트 TrailRenderer. CPU 가 Catmull-Rom 으로 빠른 스윙 사이를 메우고, 정점 버퍼 없는 Draw 로 효과 패스에서 그림. 2단계 셰이더 노이즈 줄무늬·침식. 본 소켓은 3단계</span>
+    <a href="features/sword-trail/sword-trail-record.html">기록 · 검 궤적 구현 기록</a><span>1·2단계를 한 커밋(b1f5aa1)에 구현한 기록: TrailRenderer, 기록·수명·띠 끊기·centripetal Catmull-Rom 보간, 연기 PS. D3D11·D3D12·캐시 켬/끔 0 px, Debug CPU 0.047 ms·GPU 0.002 ms. 계획과 달라진 점, 이후 낙뢰가 Layout_Trail 을 다시 쓰는 점.</span>
   </li>
   <li><div class="feat">텍스처 파이프라인<small>texture-pipeline/</small></div>
     <a href="features/texture-pipeline/texture-pipeline-record.html">기록 · 텍스처 파이프라인 구현 기록</a><span>BC 직접 업로드, 임포트 변환 캐시, 텍스처별 압축·밉·해상도 설정.</span>
   </li>
   <li><div class="feat">게임 UI (캔버스)<small>ui-canvas/</small></div>
-    <a href="features/ui-canvas/ui-canvas-plan.html">계획 · 게임 UI(캔버스) 구현 계획</a><span>유니티 uGUI 식 런타임 UI — Canvas·RectTransform·Image·Text(한글)·Button·위젯·레이아웃·스크롤·내비게이션·Rect 툴·World Space 8단계. 구현 결과·검증 숫자는 10장, 테스트 씬은 UiShowcase.</span>
+    <a href="features/ui-canvas/ui-canvas-plan.html">계획 · 게임 UI(캔버스) 구현 계획</a><span>유니티 uGUI 식 런타임 UI — Canvas·RectTransform·Image·Text(한글)·Button·위젯·레이아웃·스크롤·내비게이션·Rect 툴·World Space 8단계. 테스트 씬은 UiShowcase.</span>
+    <a href="features/ui-canvas/ui-canvas-record.html">기록 · 게임 UI(캔버스) 구현 기록</a><span>1~8단계 구현과 검증: 픽셀 위치 0 px, D3D11·D3D12 차 0, verify_ui_stages 32/32, UI Build 1,000요소 0.48~0.50 ms. 계획과 달라진 점, 단계별 검증을 다시 돌리는 방법.</span>
   </li>
   <li><div class="feat">Undo · 프리팹<small>undo-prefab/</small></div>
     <a href="features/undo-prefab/undo-prefab-record.html">기록 · Undo · 프리팹 구현 기록</a>
   </li>
   <li><div class="feat">속도 버퍼 · 모션 블러 · TAA<small>velocity-motionblur-taa/</small></div>
     <a href="features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html">계획 · 속도 버퍼 · 모션 블러 · TAA 구현 계획</a>
+    <a href="features/velocity-motionblur-taa/velocity-motionblur-taa-record.html">기록 · 속도 버퍼 · 모션 블러 · TAA 구현 기록</a><span>1~3단계 구현 결과: 계획과 달라진 점(t7·t24, 반투명 쓰기 마스크, 기준 fps 보정, LookSmoother), 검증 기록, 이후 바뀐 점.</span>
   </li>
   <li><div class="feat">GPU 파티클 (VFX)<small>vfx-gpu-particles/</small></div>
     <a href="features/vfx-gpu-particles/vfx-gpu-particles-record.html">기록 · GPU 파티클(VFX) 구현 기록</a><span>컴퓨트 파티클 3단계: 고정 개수 → 간접 그리기 → 정렬·깊이.</span>

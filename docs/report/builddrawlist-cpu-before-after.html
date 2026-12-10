@@ -44,7 +44,7 @@ nav.toc ol { columns:2; column-gap:28px; margin:6px 0 0; } @media (max-width:700
     <li><b>1단계 — 재질 검사를 재질마다 프레임에 한 번.</b> <code>GetOrCreateGpuMaterial</code> 이 같은 재질을 1만 번 받을 때 텍스처 이름 문자열 비교를 1만 번 하던 것을 첫 호출 한 번으로.</li>
     <li><b>2단계 — 속도 버퍼의 "지난 프레임 오브젝트" 표를 할당 없는 표로.</b> <code>std::unordered_map</code> 두 벌을 맞바꾸던 <code>MotionHistory</code> 를 오브젝트 ID 키 그대로의 오픈 어드레싱 표 <code>MotionTable</code>(<code>Graphics/MotionTable.h</code>) 하나로.</li>
   </ol>
-  <p class="foot">조건: Release 빌드, 에디터 창 1280×720, vsync 끔, 씬 파일의 기본 카메라, 인스턴싱 켬, GPU 컬링 끔. 풀 재질 <code>castShadows</code> 끔(현재 씬 파일).<br>빌드: Before = 이 작업 전 소스(풀 그림자 플래그까지 들어간 작업 트리), 1단계 = 1단계만, 2단계 = 둘 다(최종).<br>세 바이너리를 따로 두고 번갈아 실행했습니다. 아직 커밋하지 않았습니다.</p>
+  <p class="foot">조건: Release 빌드, 에디터 창 1280×720, vsync 끔, 씬 파일의 기본 카메라, 인스턴싱 켬, GPU 컬링 끔. 풀 재질 <code>castShadows</code> 끔(현재 씬 파일).<br>빌드: Before = 이 작업 전 소스(풀 그림자 플래그까지 들어간 작업 트리), 1단계 = 1단계만, 2단계 = 둘 다(최종).<br>세 바이너리를 따로 두고 번갈아 실행했습니다. 코드와 이 보고서는 커밋 de3badb 로 들어갔습니다.</p>
   <nav class="toc"><ol>
     <li><a href="#s1">한눈에 보기</a></li>
     <li><a href="#s2">출발점 — 남은 CPU</a></li>

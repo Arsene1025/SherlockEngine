@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>TAA 학습 문서</h1>
   <p>시간 누적 안티에일리어싱 — 서브픽셀 지터, 속도로 재투영, 히스토리 클리핑, 우리 엔진의 리졸브 패스와 리셋 규칙</p>
-  <p>2026-11-25 · 렌더러 공부 순서 중 "시간 축 효과" 묶음의 문서입니다. TAA 이야기는 지금까지 <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s3">속도 버퍼·모션 블러·TAA 구현 계획 3단계</a>(맨 위 "구현하면서 바뀐 점" 포함), <a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28 적용 기록</a>, <a href="../overview/glossary.html#graphics">용어집</a>의 TAA·서브픽셀 지터·히스토리 클리핑 행에 흩어져 있었습니다. 이 문서는 원리부터 다시 설명하고 현재 코드에 맞춰 정리합니다.</p>
+  <p>2026-11-25 · 렌더러 공부 순서 중 "시간 축 효과" 묶음의 문서입니다. TAA 이야기는 지금까지 <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s3">속도 버퍼·모션 블러·TAA 구현 계획 3단계</a>(맨 위 "구현하면서 바뀐 점" 포함, 2026-12-10 <a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-record.html#diff">구현 기록</a>으로 옮김), <a href="../overview/rendering-analysis.html#c20-28">rendering-analysis 20.28 적용 기록</a>, <a href="../overview/glossary.html#graphics">용어집</a>의 TAA·서브픽셀 지터·히스토리 클리핑 행에 흩어져 있었습니다. 이 문서는 원리부터 다시 설명하고 현재 코드에 맞춰 정리합니다.</p>
   <p>속도 버퍼 자체는 <a href="../study/velocity-buffer-study.html">속도 버퍼 학습</a>, 모션 블러는 <a href="../study/motion-blur-study.html">모션 블러 학습</a>, 후처리 체인 전체는 <a href="../study/post-process-study.html">후처리 학습</a>에 있으므로 여기서는 링크만 겁니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
   <p class="foot">2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 Effects 패스와 지터 표에 빗줄기·튐을 넣고(3장, 4-2, 10장), 시간 셋 t24 와 프레임 셋 t24(비 차폐 맵)의 번호 공유를 코드 지도에 적었습니다.</p>
@@ -350,7 +350,7 @@ result   = (current · wCurrent + history · wHistory) / (wCurrent + wHistory)</
 <tr><td>고정 스텝 물체 주변 잔상·번짐</td><td><code>Rigidbody</code> 는 렌더 보간이 없어 높은 fps 에서 계단처럼 움직임</td><td>속도가 스텝 프레임에만 생김(22.4). 모션 블러 쪽 영향이 더 큼</td></tr>
 <tr><td>밝은 하이라이트가 늦게 나타남</td><td>휘도 역가중이 밝은 이번 값의 비중을 줄임</td><td>5-5 표: Y 10 이면 실제 비중 0.015</td></tr>
 </table>
-<div class="box warn"><b>계획 문서와 다른 곳.</b><ul><li><a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s3-resolve">계획 3단계-2</a>는 섞기를 <code>lerp(history, current, α)</code> 로 적고 휘도 가중을 덧붙였는데, 코드는 처음부터 YCoCg 에서 휘도 가중으로 섞습니다(5-5).</li><li>계획은 히스토리 유효 검사를 화면 밖 검사와 같은 단계에 두었지만, 코드는 α ≥ 1 검사와 함께 맨 앞(1)에서 합니다.</li><li>계획 3.6 표의 "미리보기 포인터 비교"는 구현에서 오브젝트 id 비교로 바뀌었습니다(계획 문서 맨 위 "구현하면서 바뀐 점"에 기록됨).</li></ul></div>
+<div class="box warn"><b>계획 문서와 다른 곳.</b><ul><li><a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html#s3-resolve">계획 3단계-2</a>는 섞기를 <code>lerp(history, current, α)</code> 로 적고 휘도 가중을 덧붙였는데, 코드는 처음부터 YCoCg 에서 휘도 가중으로 섞습니다(5-5).</li><li>계획은 히스토리 유효 검사를 화면 밖 검사와 같은 단계에 두었지만, 코드는 α ≥ 1 검사와 함께 맨 앞(1)에서 합니다.</li><li>계획 3.6 표의 "미리보기 포인터 비교"는 구현에서 오브젝트 id 비교로 바뀌었습니다(<a href="../features/velocity-motionblur-taa/velocity-motionblur-taa-record.html#diff">구현 기록 2장</a>에 기록됨).</li></ul></div>
 </section>
 
 <section id="study">

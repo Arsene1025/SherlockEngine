@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기록 · 컬링 카메라 고정 구현 기록 — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+.foot { color: var(--ink3); font-size: 13px; }
+figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); } figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#summary">1. 요약</a>
+  <a href="#diff">2. 계획과 달라진 점</a>
+  <b>구조</b>
+  <a href="#flow">3. 프레임 흐름과 코드 위치</a>
+  <a class="sub" href="#after">3.1 커밋 뒤에 바뀐 점</a>
+  <a href="#impl">4. 구현</a>
+  <a class="sub" href="#i-camera">4.1 컬링 카메라 고르기</a>
+  <a class="sub" href="#i-lights">4.2 컬링된 조명 끄기</a>
+  <a class="sub" href="#i-editor">4.3 에디터 UI와 오버레이</a>
+  <a class="sub" href="#i-auto">4.4 고정 해제와 자동화 인자</a>
+  <b>검증</b>
+  <a href="#verify">5. 검증</a>
+  <a class="sub" href="#v-observe">5.1 화면에서 보이는 것</a>
+  <a class="sub" href="#v-table">5.2 검증 숫자</a>
+  <a class="sub" href="#v-none">5.3 확인하지 못한 것</a>
+  <a href="#perf">6. 비용</a>
+  <b>마무리</b>
+  <a href="#blocked">7. 구현 중에 막힌 것</a>
+  <a href="#limits">8. 한계와 남은 일</a>
+  <a href="#tools">9. 테스트 씬과 도구</a>
+  <a href="#files">10. 파일 목록</a>
+</nav>
+<main>
+<header class="top">
+<h1>컬링 카메라 고정 구현 기록</h1>
+<p><a href="freeze-culling-camera-plan.html">계획 · 컬링 카메라 고정 계획</a>의 1~3단계를 구현하고 검증한 기록입니다. 3단계의 선택 항목(컬링된 오브젝트 경계 구 윤곽)은 하지 않았습니다.</p>
+<p class="foot">작성 2026-12-10 · 구현·검증 2026-11-24 · 구현 커밋 f3a337e(2026-11-25, 게임 UI(캔버스) 커밋에 함께 들어감) · 계획 기준 커밋 3d19842<br>코드 위치는 파일과 함수·타입 이름으로 적었습니다. 이름은 2026-12-10 HEAD(c506b48)에서 그대로 있는지 확인했습니다.<br>측정 원자료 폴더(<code>docs/report/data/</code>)와 그림은 없습니다. 숫자는 계획 문서에 적어 두었던 2026-11-24 결과를 옮긴 것입니다.</p>
+</header>
+
+<section>
+<h2 id="summary">1. 요약</h2>
+<p>CSM 디버그의 캐스케이드 고정(<code>SetCascadeFreeze</code>, <code>--freeze-cascades</code>, 52589a4 에서 들어옴)을 컬링 전체로 넓혔습니다. 고정하는 순간 에디터 카메라의 사본을 잡고, 고른 항목만 그 사본으로 계산합니다. 항목은 캐스케이드·오브젝트 절두체 컬링·조명 컬링 셋입니다. 그리는 일(b0, 클러스터 상자, 반투명 정렬, 파티클, TAA)은 늘 지금 카메라로 합니다. 그래서 에디터 카메라를 옮기면 "고정한 시점에서 무엇이 버려졌는지"가 바깥에서 보입니다.</p>
+<p>조명 항목을 켜면 고정 시점에서 컬링된 지역광의 경계 구 반지름을 0 으로 만들어 클러스터에서 뺍니다. 그래서 그 조명의 빛이 자유 시점 화면에서도 꺼집니다. 에디터는 고정 카메라 절두체를 흰 선으로, 컬링된 조명 아이콘을 회색 X 로 그립니다. 고정은 씬 교체·재생 시작·재생 정지 때 저절로 풀립니다.</p>
+<table>
+<tr><th>항목</th><th>결과 (2026-11-24)</th></tr>
+<tr><td>추가된 것</td><td><code>Renderer::CullFreezeParts</code>, <code>SetCullFreeze</code>·<code>SetCullFreezeParts</code>·<code>IsCullFrozen</code>·<code>IsLightCulledByFreeze</code><br>에디터 <code>DrawFreezeOverlay</code>·<code>ProjectSegmentToView</code>, <code>EditorApp::ReleaseCullFreeze</code><br>인자 <code>--freeze-culling=N</code>·<code>--freeze-parts=col</code>, 렌더 통계 로그의 <code>culled=</code><br>테스트 씬 <code>FreezeCulling.json</code> 과 생성기</td></tr>
+<tr><td>RHI·셰이더</td><td>바뀐 것 없음</td></tr>
+<tr><td>고정하지 않으면 그대로</td><td>네 씬에서 옛 바이너리와의 차이가 잡음 수준, 통계 같음(<a href="#v-table">5.2</a>)</td></tr>
+<tr><td>고정만, 이동 없음</td><td>다른 픽셀은 흰 절두체 선이 얹힌 화면 맨 위 줄·맨 왼쪽 열뿐. <code>culled 24</code>·<code>lightsCulled 18</code> 같음</td></tr>
+<tr><td>고정 후 이동</td><td>이동 뒤에도 <code>culled 24</code>(고정 없이 같은 자리 0). 절두체 밖 기둥이 빠짐</td></tr>
+<tr><td>조명 끄기</td><td>컬링된 조명 12 개가 모인 쪽을 보는 시점에서 8 넘게 다른 픽셀 1885 개(최대 113). CPU·GPU 비닝 0 픽셀 차이</td></tr>
+<tr><td>백엔드·경로</td><td>D3D11·D3D12, 디퍼드·포워드 차이가 몇 픽셀(<a href="#v-table">5.2</a>)</td></tr>
+<tr><td>비용</td><td>측정하지 않음(<a href="#perf">6장</a>)</td></tr>
+</table>
+</section>
+
+<section>
+<h2 id="diff">2. 계획과 달라진 점</h2>
+<table>
+<tr><th>계획</th><th>구현</th><th>이유</th></tr>
+<tr><td>테스트 씬은 CascadeBigScene·ManyLights64·Ocean. 새 씬은 만들지 않음</td><td>CascadeBigScene 의 카메라만 기둥 길 안쪽 (0, 3, 20) 으로 옮긴 복사본 <code>FreezeCulling.json</code> 을 생성기로 만듦(기본 시점 <code>culled = 24</code>)</td><td>CascadeBigScene 은 전체를 내려다보는 기본 시점이라 <code>culled = 0</code> 이었습니다. 고정해도 빠지는 메시가 없습니다</td></tr>
+<tr><td><code>--freeze-culling=N</code> 은 모든 항목을 고정. 항목 지정이 없으면 미리보기 검사만 코드에서 항목을 바꿔 확인</td><td><code>--freeze-parts=col</code> 추가. 글자 c·o·l 로 캐스케이드·오브젝트·조명을 고름(없으면 셋 다). <code>--freeze-culling</code> 과 <code>--freeze-cascades</code> 를 둘 다 주면 <code>--freeze-culling</code> 을 따름</td><td>미리보기 검증(Objects 만)과 조명만 고정한 비교를 명령줄로 하려고</td></tr>
+<tr><td>오버레이: 기존 캐스케이드 와이어처럼 꼭짓점을 하나씩 투영(끝점이 카메라 뒤면 그 변을 건너뜀)</td><td><code>Editor.cpp</code> <code>ProjectSegmentToView</code> 가 변을 클립 공간에서 w = 0.001 근처로 잘라 앞쪽 몫을 그림. 캐스케이드 색 와이어도 같은 함수를 씀</td><td>고정 카메라의 먼 변은 에디터 카메라 뒤로 지나가는 일이 흔합니다. 예전 방식으로는 실내 시점에서 흰 절두체가 하나도 안 보였습니다. <code>csm-study.html</code> 명령의 스크린샷은 그대로입니다(<a href="#v-table">5.2</a>)</td></tr>
+<tr><td>고정 해제: <code>ResetTemporalHistory</code> 를 부르는 자리(<code>EditorApp::ResetHistory</code>, 재생 시작). 재생 정지가 그 함수를 거치는지는 구현 때 확인</td><td>씬 교체는 <code>EditorApp::ResetHistory</code> 안에서 함께 풂. 재생은 <code>StartPlay</code>·<code>StopPlay</code> 에서 풂. 풀 때 로그 <code>컬링 고정 해제: 씬 교체 / 재생 시작 / 재생 정지</code>. 항목 선택은 풀어도 그대로 둠</td><td><code>ResetHistory</code> 는 새 씬·불러오기·프로젝트 전환 때마다 불립니다</td></tr>
+<tr><td>내부 함수 <code>CullCamera(drawCamera, part)</code> 하나로 항목별 카메라를 고름</td><td>오브젝트용 <code>ObjectCullCamera(camera, viewIndex)</code> 하나만 둠. 캐스케이드는 <code>IsCascadeFrozen()</code>, 조명은 <code>Render</code> 에서 직접 고름</td><td>이유는 기록에 없습니다. 코드에서 뷰 번호(메인 뷰만 고정)를 보는 것은 오브젝트 항목뿐입니다</td></tr>
+<tr><td>UI 통계 줄의 <code>culled</code></td><td>"culled draws" 로 적음</td><td><code>culled</code> 는 메인·미리보기 패스에서 건너뛴 드로우(서브메시) 수의 합입니다</td></tr>
+<tr><td>선택: 컬링된 오브젝트의 경계 구 윤곽</td><td>하지 않음</td><td>흰 절두체와 남은 그림자(<a href="#v-observe">5.1</a>)로 빠진 자리를 충분히 알아볼 수 있었습니다</td></tr>
+</table>
+</section>
+
+<section>
+<h2 id="flow">3. 프레임 흐름과 코드 위치</h2>
+<pre><code>Renderer::Render                         <span class="c">// Graphics/Renderer.cpp</span>
+  CullLights(고정·lights ? m_cullFreezeCamera : camera)
+                                         <span class="c">// RendererClusters.cpp: 절두체·그림자 점수. 고정 중 컬링된 지역광은 m_lightBounds[i].w = 0</span>
+  BuildShadowViews(camera, …)            <span class="c">// RendererShadow.cpp: IsCascadeFrozen() 이면 캐스케이드는 m_cullFreezeCamera</span>
+  클러스터 (메인, 있으면 미리보기)         <span class="c">// 그리는 카메라. w = 0 인 조명은 CPU BuildClusters·GPU 비닝이 건너뜀</span>
+  뷰마다 RenderScenePass(…, viewIndex)
+    포워드: DrawItems(camera, ObjectCullCamera(camera, viewIndex), All)
+    디퍼드: RenderDeferredScene          <span class="c">// RendererDeferred.cpp</span>
+            DrawItems(…, ObjectCullCamera(camera, viewIndex), GBuffer)
+            DrawItems(…, ObjectCullCamera(camera, viewIndex), ForwardRest)
+
+Editor 씬 뷰                             <span class="c">// Editor/Editor.cpp (편집 모드에서만)</span>
+  DrawFreezeOverlay                      <span class="c">// 흰 절두체 + 캐스케이드 색 와이어, 변은 ProjectSegmentToView 로 자름</span>
+  DrawLightIcons                         <span class="c">// IsLightCulledByFreeze 이면 회색 + X</span></code></pre>
+<table>
+<tr><th>코드</th><th>하는 일</th></tr>
+<tr><td><code>Graphics/Renderer.h</code> — <code>Renderer::CullFreezeParts</code>, <code>SetCullFreeze</code>, <code>SetCullFreezeParts</code>, <code>IsCullFrozen</code>, <code>GetCullFreezeParts</code>, <code>GetCullFreezeCamera</code>, <code>IsCascadeFrozen</code>, <code>IsLightCulledByFreeze</code>, <code>ObjectCullCamera</code></td><td>고정 상태(<code>m_cullFrozen</code>·<code>m_cullFreezeParts</code>·<code>m_cullFreezeCamera</code>)와 질의 함수. <code>DrawItems</code> 시그니처에 <code>cullCamera</code></td></tr>
+<tr><td><code>Graphics/RendererShadow.cpp</code> — <code>Renderer::SetCullFreeze</code>, <code>BuildShadowViews</code></td><td>고정할 때 카메라 사본과 항목을 잡음. 캐스케이드 카메라 선택</td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code> — <code>Render</code>, <code>RenderScenePass</code>, <code>DrawItems</code></td><td><code>CullLights</code> 에 넘길 카메라 선택. 절두체는 <code>cullCamera</code>, 반투명 정렬의 눈은 <code>camera</code></td></tr>
+<tr><td><code>Graphics/RendererDeferred.cpp</code> — <code>RenderDeferredScene</code></td><td><code>DrawItems</code> 두 호출(G-buffer, 포워드 나머지)에 같은 컬링 카메라</td></tr>
+<tr><td><code>Graphics/RendererClusters.cpp</code> — <code>CullLights</code>, <code>IsLightCulledByFreeze</code></td><td>컬링된 지역광의 <code>w = 0</code>. 씬 조명 번호로 컬링 여부를 거꾸로 찾음</td></tr>
+<tr><td><code>Editor/Editor.cpp</code> — <code>Editor::DrawRenderSettings</code>, <code>DrawFreezeOverlay</code>, <code>DrawLightIcons</code>, 익명 이름공간의 <code>ProjectSegmentToView</code></td><td>체크박스 묶음, 흰 절두체·캐스케이드 와이어, 회색 아이콘</td></tr>
+<tr><td><code>Editor/EditorApp.cpp</code> — <code>EditorApp::ReleaseCullFreeze</code>, <code>ResetHistory</code>, <code>StartPlay</code>, <code>StopPlay</code></td><td>씬 교체·재생 시작·정지에서 고정 해제</td></tr>
+<tr><td><code>Editor/EditorAutomation.h/.cpp</code> — <code>EditorAutomation::freezeCullingAt</code>·<code>freezeParts</code>·<code>freezeCascadesAt</code>, <code>EditorApp::ParseAutomation</code>, <code>RunAutomation</code></td><td>인자 파싱, N 프레임째 고정, 렌더 통계 줄의 <code>culled=</code></td></tr>
+</table>
+
+<h3 id="after">3.1 커밋 뒤에 바뀐 점</h3>
+<p>f3a337e 뒤에 다른 기능이 이 경로를 건드렸습니다. 아래 둘은 코드에서 확인한 것이고, 이 기록의 숫자(5장)는 그 전에 잰 것입니다.</p>
+<ul>
+<li><b>GPU 컬링도 고정 카메라를 따름</b>(7926aea, RHI 기능 4단계). <code>DrawItems</code> 에 <code>gpuCulled</code> 인자가 붙었습니다. <code>Render</code> 가 <code>BuildInstanceCull(ObjectCullCamera(camera, 0))</code> 을 불러 메인 뷰 GPU 컬링(<code>--gpu-culling</code>, 기본 꺼짐)도 고정한 절두체로 합니다. <a href="../../study/gpu-culling-study.html#lab">GPU 컬링 공부 문서 7장</a>에 <code>--gpu-culling=1 --freeze-culling=5 --freeze-parts=o</code> 화면이 CPU 경로와 0 px 차이였다는 기록이 있습니다.</li>
+<li><b>메시 LOD 거리도 컬링 카메라 기준</b>(ca55476, 먼 풀 카드 메시 LOD). <code>DrawItems</code> 가 <code>cullCamera.GetPosition()</code> 에서 경계 구 중심까지의 거리로 LOD 를 고릅니다. Objects 를 고정하면 메인 뷰의 LOD 는 고정 카메라 위치를 따릅니다. 이 동작은 이 기록에서 확인하지 않았습니다.</li>
+<li><b><code>--cam-fov=도</code></b>(25b6b1b, 피사계 심도)가 <code>--cam-look</code> 과 같은 프레임(고정 N 의 다음 프레임)에 적용됩니다.</li>
+<li>인스턴싱(7926aea, 기본 켬)이 들어온 뒤로 5장의 드로우 수(메인 102 + 미리보기 122 등)가 그대로 나오는지는 다시 재지 않았습니다.</li>
+<li>코드 주석의 문서 경로가 <code>docs/plan/…</code> 에서 <code>docs/features/freeze-culling-camera/…</code> 로 바뀌었습니다(63393f4).</li>
+</ul>
+</section>
+
+<section>
+<h2 id="impl">4. 구현</h2>
+<h3 id="i-camera">4.1 컬링 카메라 고르기</h3>
+<p><code>SetCullFreeze(freeze, camera, parts)</code> 는 고정할 때 넘겨받은 카메라를 <code>m_cullFreezeCamera</code> 로 복사하고 항목(<code>CullFreezeParts</code>)을 저장합니다. 항목은 기본값이 모두 켜짐이고, 고정 중에는 <code>SetCullFreezeParts</code> 로 항목만 바꿀 수 있습니다(카메라 사본은 그대로).</p>
+<ul>
+<li><b>캐스케이드</b>: <code>IsCascadeFrozen()</code>(고정 중이고 cascades 켬)이면 <code>BuildShadowViews</code> 가 캐스케이드 분할과 광원 뷰를 사본으로 계산합니다. 프레임에 한 번이라 미리보기 그림자에도 걸립니다.</li>
+<li><b>오브젝트</b>: <code>ObjectCullCamera(drawCamera, viewIndex)</code> 는 고정 중이고 objects 가 켜져 있으며 <code>viewIndex == 0</code> 일 때만 사본을 돌려줍니다. 카메라 미리보기(뷰 1)는 자기 카메라로 컬링합니다. <code>DrawItems</code> 는 절두체를 <code>cullCamera</code> 로 만들고, 반투명 정렬의 눈 위치는 그리는 <code>camera</code> 를 씁니다. 포워드 한 곳과 디퍼드 두 곳에서 같은 값을 넘깁니다.</li>
+<li><b>조명</b>: <code>Render</code> 가 고정 중이고 lights 가 켜져 있으면 <code>CullLights</code> 에 사본을 넘깁니다. 절두체 컬링과 그림자 점수의 눈 위치가 사본 기준이 됩니다.</li>
+</ul>
+<p>b0, 클러스터 상자, 반투명 정렬, 파티클, SSAO·TAA·모션 블러는 그리는 카메라를 그대로 씁니다. 사본은 고정한 순간의 화면비를 가지므로, 고정 뒤 창 크기를 바꿔도 컬링 절두체는 옛 화면비입니다(계획에서 의도한 동작으로 둠).</p>
+
+<h3 id="i-lights">4.2 컬링된 조명 끄기</h3>
+<p><code>CullLights</code> 의 <code>m_lightVisible</code> 은 그림자 타일 배정에만 쓰이고, 클러스터 비닝은 <code>m_lightBounds</code> 를 직접 봅니다. 그래서 카메라만 바꾸면 그림자 타일만 바뀌고 빛은 그대로입니다. 고정 중이고 lights 가 켜져 있으면 컬링된 지역광의 <code>m_lightBounds[i].w</code> 를 0 으로 둡니다. CPU <code>BuildClusters</code> 와 GPU 비닝이 둘 다 <code>w ≤ 0</code> 을 건너뛰므로 셰이더는 고치지 않았습니다.</p>
+<ul>
+<li>경계 배열이 두 뷰 공용이라 미리보기 뷰의 조명에도 걸립니다(계획 결정 표에서 받아들임).</li>
+<li>클러스터드를 끈 <code>ShadeAllLights</code> 경로(t15 전부)는 경계 구를 보지 않아 빛이 꺼지지 않습니다. 비교용 정답 경로라 게이트를 넣지 않았습니다.</li>
+<li>고정이 아니면 손대지 않습니다. 화면 밖 조명은 원래 그리는 카메라의 클러스터에 걸리지 않습니다.</li>
+</ul>
+<p><code>IsLightCulledByFreeze(sceneLightIndex)</code> 는 고정 중이고 lights 가 켜져 있을 때만 참을 낼 수 있습니다. GPU 배열은 방향광을 앞으로 모아 정렬해서 번호가 씬과 다르므로, <code>m_lightSceneIndex</code> 를 선형으로 훑어 씬 번호를 거꾸로 찾습니다.</p>
+
+<h3 id="i-editor">4.3 에디터 UI와 오버레이</h3>
+<ul>
+<li><b>체크박스</b>(<code>Editor::DrawRenderSettings</code>): 그림자 패널 뒤에 조건 없이 <code>Freeze culling camera</code> 를 둡니다. 예전에는 캐스케이드가 켜져 있거나 고정 중일 때만 보였습니다. 켜면 지난번에 고른 항목을 이어 씁니다. 고정 중에는 <code>Cascades</code>·<code>Objects</code>·<code>Lights</code> 체크박스와 툴팁, 통계 줄 <code>frozen view: culled draws N, lights visible N / culled N</code> 을 보여 줍니다. Lights 툴팁에는 미리보기에도 걸린다는 것과 Clustered 를 끄면 빛에 효과가 없다는 것을 적었습니다.</li>
+<li><b>흰 절두체</b>(<code>DrawFreezeOverlay</code>): 편집 모드에서 고정 중일 때만 그립니다. objects 나 lights 가 켜져 있으면, 고정 카메라 <code>View·Proj</code> 의 역행렬로 NDC 상자(x, y = ±1, z = 0·1) 여덟 꼭짓점을 월드로 되돌려 흰 선으로 그립니다. 캐스케이드만 고정한 경우(<code>--freeze-cascades</code>)는 흰 선 없이 예전 화면 그대로입니다.</li>
+<li><b>캐스케이드 와이어</b>: cascades 가 켜져 있으면 조각마다 색 와이어(0 빨강, 1 초록, 2 파랑, 3 노랑 — 디버그 뷰 8 의 색)를 덧그립니다.</li>
+<li><b>변 자르기</b>(<code>ProjectSegmentToView</code>): 양 끝이 모두 카메라 뒤(w ≤ 0.001)면 버리고, 한 끝만 뒤면 클립 공간에서 w = 0.001 자리로 잘라 앞쪽 몫을 그립니다.</li>
+<li><b>조명 아이콘</b>(<code>DrawLightIcons</code>): <code>IsLightCulledByFreeze</code> 가 참인 지역광은 회색으로 칠하고 X 를 겹쳐 그립니다.</li>
+</ul>
+
+<h3 id="i-auto">4.4 고정 해제와 자동화 인자</h3>
+<ul>
+<li><code>EditorApp::ReleaseCullFreeze(reason)</code> 는 고정 중일 때만 <code>SetCullFreeze(false, …)</code> 를 부르고 로그를 남깁니다. 항목 선택은 남깁니다. <code>ResetHistory</code>(씬 교체), <code>StartPlay</code>, <code>StopPlay</code> 에서 부릅니다.</li>
+<li><code>--freeze-culling=N</code>: N 프레임째 에디터 카메라로 고정합니다. 항목은 <code>--freeze-parts=col</code>(없으면 셋 다). 로그 <code>자동 검증: 컬링 고정 (cascades N, objects N, lights N)</code>.</li>
+<li><code>--freeze-cascades=N</code>: 캐스케이드만 고정하는 예전 동작입니다. <code>csm-study.html</code> 의 명령이 같은 스크린샷을 내야 해서 남겼습니다. 둘 다 주면 <code>--freeze-culling</code> 을 따릅니다.</li>
+<li><code>--cam-look</code> 은 고정 다음 프레임(N+1)에 카메라를 옮깁니다.</li>
+<li>"자동 검증: 렌더 통계" 로그 줄의 <code>draws=</code> 뒤에 <code>culled=</code> 를 넣었습니다.</li>
+</ul>
+</section>
+
+<section>
+<h2 id="verify">5. 검증</h2>
+<p>2026-11-24 에 Debug 빌드로 확인했습니다. 비교 영역은 씬 뷰 (233,72)–(963,515)이고, 실행마다 달라지는 세로 띠(전체 화면 x 270~300)는 가렸습니다. 같은 바이너리를 두 번 찍은 잡음은 CascadeBigScene 에서 8 픽셀(최대 17)입니다.</p>
+<div class="box warn"><p><b>씬 판에 대해.</b> 숫자는 오브젝트 120 개인 그때의 <code>FreezeCulling.json</code> 에서 잰 것입니다. 2026-11-25 에 사용자가 CascadeBigScene 을 고쳐 지금은 119 개입니다(<code>Building 1 L</code> 빠짐, 카메라 (−77.22, 61.54, −48.78)). 저장된 <code>FreezeCulling.json</code> 은 다시 만들지 않아 120 개 그대로입니다(두 JSON 은 2026-12-10 에 열어 확인). 생성기를 지금 다시 돌리면 119 개 판을 따라갑니다.</p></div>
+
+<h3 id="v-observe">5.1 화면에서 보이는 것</h3>
+<ul>
+<li><b>Objects 만 고정하고 옮기면</b> 흰 절두체 밖 기둥·건물이 사라지지만 <b>그림자는 남습니다</b>. 그림자 패스는 광원 뷰로 따로 컬링하기 때문입니다. 카메라 밖 물체도 화면 안에 그림자를 드리울 수 있으니 맞는 동작입니다.</li>
+<li><b>Lights 만 고정하면</b> 고정 시점 뒤쪽 조명 아이콘이 회색 X 로 바뀌고, 그 조명이 비추던 면이 어두워집니다. 통계는 이동 뒤에도 고정 시점 값 <code>lightsVisible 46 / lightsCulled 18</code> 에 머뭅니다.</li>
+<li>빛만의 차이를 재려고 아이콘을 끄고(<code>--light-icons=selected</code>) Objects 만 고정한 실행과 비교했습니다. 흰 절두체는 양쪽에 다 있고 Sponza 는 오브젝트 하나라 컬링되지 않으므로, 남는 차이는 조명뿐입니다.
+  <ul>
+  <li>컬링된 조명 12 개가 모인 동쪽 끝(x 10~13)을 보는 <code>--cam-look=1,3,0;12,1.5,0</code>: 8 넘는 픽셀 1885 개(최대 113). 빨간 휘장·사자 머리 주변이 어두워집니다.</li>
+  <li>컬링된 조명이 거의 안 보이는 위층 회랑 시점 <code>-6,7,0;12,0,0</code>: 204 개(최대 13).</li>
+  </ul></li>
+</ul>
+
+<h3 id="v-table">5.2 검증 숫자</h3>
+<table>
+<tr><th>검사</th><th>조건</th><th>결과</th></tr>
+<tr><td>고정 없음 = 바뀌기 전</td><td>CascadeBigScene·ManyLights64·FreezeCulling·Ocean(<code>--ocean-time=5</code>), 옛 바이너리와 비교</td><td>CascadeBigScene 은 옛 바이너리 두 장과 각각 16 픽셀(최대 23)·8 픽셀(최대 23)<br>ManyLights64·FreezeCulling·Ocean 은 1·1·0 픽셀 — 잡음 수준(옛 바이너리끼리 8 픽셀, 최대 17)<br>통계 같음</td></tr>
+<tr><td>고정만, 이동 없음</td><td>FreezeCulling·ManyLights64 <code>--freeze-culling=10</code></td><td>다른 픽셀은 화면 맨 위 줄·맨 왼쪽 열(흰 절두체 선)뿐. <code>culled 24</code>, <code>lightsCulled 18</code> 같음</td></tr>
+<tr><td>고정 후 이동</td><td>FreezeCulling, 원본 카메라 자리로 <code>--cam-look</code></td><td>이동 뒤에도 <code>culled 24</code>(고정 없이 같은 자리 <code>culled 0</code>), 절두체 밖 기둥이 빠짐</td></tr>
+<tr><td>조명 게이트 CPU·GPU 비닝</td><td>ManyLights64 Lights 고정 + 이동, <code>--cluster-gpu=0</code> 과 비교</td><td>0 픽셀</td></tr>
+<tr><td>D3D11·D3D12</td><td>FreezeCulling 모든 항목, ManyLights64 Lights</td><td>2 픽셀(최대 10) · 0 픽셀</td></tr>
+<tr><td>디퍼드·포워드</td><td>같은 두 경우 <code>--deferred=0</code></td><td>8 넘는 픽셀 9 개(최대 16) · 0 개(최대 3)</td></tr>
+<tr><td>미리보기 메시 그대로</td><td>FreezeCulling, Objects 만 2 프레임째 고정 → 3 이동 → 4 <code>--add=4</code> 로 그 자리에 카메라 추가(선택되어 미리보기 켜짐)</td><td>미리보기 사각형 0 픽셀 차이. 드로우 수: 메인 102 + 미리보기 122</td></tr>
+<tr><td><code>--freeze-cascades</code> 회귀</td><td><code>csm-study.html</code> 5-3 명령(D3D11, 디버그 뷰 8)</td><td>옛 바이너리와 6 픽셀 차이 — 잡음 수준</td></tr>
+<tr><td>고정 해제</td><td><code>--load</code>, <code>--play=1</code>, <code>--play=1 --stop-at=20</code></td><td>각각 "컬링 고정 해제: 씬 교체 / 재생 시작 / 재생 정지" 로그</td></tr>
+</table>
+<p>표의 숫자와 단위는 계획 문서에 적힌 그대로 옮겼습니다.</p>
+
+<h3 id="v-none">5.3 확인하지 못한 것</h3>
+<ul>
+<li>에디터 체크박스 UI 경로. 자동화는 <code>SetCullFreeze</code> 를 직접 부르므로 <code>SetCullFreezeParts</code>·툴팁·캐스케이드 1 개 씬의 표시는 보지 않았습니다.</li>
+<li>클러스터드를 끈 경로(<code>--clustered=0</code>). 게이트가 효과 없어야 합니다.</li>
+<li>TAA 를 켠 채 고정 후 이동했을 때의 잔상(계획 7장).</li>
+<li>Release 빌드.</li>
+<li>게임 모드. <code>SherlockGame</code> 은 고정을 부르지 않으므로 바뀐 경로가 없습니다. Debug 빌드만 확인했습니다.</li>
+<li>계획의 단계별 검증 가운데 2단계 <code>clusterRefs</code> 감소, 3단계 항목 하나씩 끄기는 결과가 남아 있지 않습니다.</li>
+</ul>
+<p>렌더 통계 로그 줄은 <code>draws=</code> 뒤에 <code>culled=</code> 가 끼었습니다. 저장소에 이 줄을 순서대로 읽는 스크립트는 없습니다(문서에는 인용만 있음).</p>
+</section>
+
+<section>
+<h2 id="perf">6. 비용</h2>
+<p>측정하지 않았습니다. 디버그 기능이라 계획에도 비용 목표가 없습니다.</p>
+</section>
+
+<section>
+<h2 id="blocked">7. 구현 중에 막힌 것</h2>
+<table>
+<tr><th>증상</th><th>원인</th><th>해결</th></tr>
+<tr><td>CascadeBigScene 에서 고정해도 빠지는 메시가 없음</td><td>기본 시점이 전체를 내려다봐서 <code>culled = 0</code></td><td>카메라만 옮긴 <code>FreezeCulling.json</code> 을 생성기로 만듦</td></tr>
+<tr><td>실내 시점에서 흰 절두체가 하나도 안 보임</td><td>먼 변의 끝점 하나가 에디터 카메라 뒤면 변을 통째로 버림</td><td><code>ProjectSegmentToView</code> 로 앞쪽 몫만 잘라 그림</td></tr>
+<tr><td>조명만 고정한 차이를 아이콘을 켠 채 처음 잼(3121 픽셀)</td><td>그 차이의 대부분이 회색 X 아이콘이었음</td><td>아이콘을 끄고(<code>--light-icons=selected</code>) Objects 만 고정한 실행과 비교</td></tr>
+<tr><td>Ocean 을 비교해야 함</td><td>파도가 실제 시간으로 움직임</td><td><code>--ocean-time=5</code> 로 비교</td></tr>
+</table>
+</section>
+
+<section>
+<h2 id="limits">8. 한계와 남은 일</h2>
+<ul>
+<li><b>클러스터드 끔.</b> <code>ShadeAllLights</code> 경로에서는 Lights 를 고정해도 빛이 꺼지지 않습니다(툴팁에 적음).</li>
+<li><b>미리보기에도 걸리는 것.</b> 캐스케이드와 조명 게이트는 프레임 공용이라 미리보기 뷰의 그림자·조명에도 걸립니다. 오브젝트 컬링만 메인 뷰 전용입니다.</li>
+<li><b>그림자는 남음.</b> Objects 를 고정해도 그림자 패스는 광원 뷰로 따로 컬링하므로 빠진 물체의 그림자가 보입니다. 맞는 동작입니다.</li>
+<li><b>화면비.</b> 사본은 고정한 순간의 화면비를 씁니다.</li>
+<li><b><code>culled</code> 의 뜻.</b> 메인·미리보기 패스에서 건너뛴 서브메시 드로우 수의 합입니다. 오브젝트 수가 아닙니다.</li>
+<li><b>계획 7장에서 남은 것.</b>
+  <ul>
+  <li>먼 far 의 와이어: OceanHorizon 처럼 far 5000 인 카메라에서 흰 절두체가 화면을 가로지르는지 보지 않았습니다. 표시용 far 를 줄이는 처리는 없습니다.</li>
+  <li>재생 중 고정: 지금 코드는 재생 중에도 체크박스를 막지 않습니다. 오버레이(<code>DrawFreezeOverlay</code>)는 편집 모드에서만 그립니다. 재생 시작·정지 때 고정이 풀립니다.</li>
+  <li>고정 시 TAA 잔상: 확인하지 않았습니다.</li>
+  </ul></li>
+<li><b>하지 않은 선택 항목.</b> 컬링된 오브젝트의 경계 구 윤곽.</li>
+<li>남은 확인: <a href="#v-none">5.3</a>, 커밋 뒤 바뀐 LOD 거리(<a href="#after">3.1</a>).</li>
+</ul>
+</section>
+
+<section>
+<h2 id="tools">9. 테스트 씬과 도구</h2>
+<p>테스트 씬은 <code>Projects/SherlockTestScenes/Assets/Scenes/FreezeCulling.json</code> 하나이고, 생성기는 <code>Projects/SherlockTestScenes/Scripts/Tests/make_freeze_culling_test_scene.py</code> 입니다. 조명 확인에는 기존 ManyLights64 를 썼습니다.</p>
+<ul>
+<li>구성: <code>CascadeBigScene.json</code> 복사본에서 씬 카메라만 바꿈. 기둥 길 안쪽 낮은 자리 (0, 3, 20) 에서 오른쪽 앞 (25, 2, 80) 을 봅니다. 왼쪽·뒤의 기둥이 절두체 밖이라 기본 시점에서 컬링되는 오브젝트가 생깁니다.</li>
+<li>시점(<code>--cam-look</code>): FreezeCulling <code>-81.49,76.35,-27.92;-21.5,26.9,34.8</code>(2026-11-24 의 CascadeBigScene 카메라 자리, 내려다보는 시점).<br>ManyLights64 <code>-6,7,0;12,0,0</code>(위층 회랑에서 고정 카메라 쪽을 봄), <code>1,3,0;12,1.5,0</code>(컬링된 조명이 모인 동쪽 끝).</li>
+</ul>
+<table>
+<tr><th>인자</th><th>하는 일</th></tr>
+<tr><td><code>--freeze-culling=N</code></td><td>N 프레임째 에디터 카메라로 컬링 고정</td></tr>
+<tr><td><code>--freeze-parts=col</code></td><td>고정할 항목. c 캐스케이드, o 오브젝트, l 조명(없으면 셋 다)</td></tr>
+<tr><td><code>--freeze-cascades=N</code></td><td>캐스케이드만 고정(예전 동작)</td></tr>
+<tr><td><code>"--cam-look=ex,ey,ez;tx,ty,tz"</code></td><td>고정 다음 프레임에 에디터 카메라 이동(PowerShell 은 따옴표)</td></tr>
+<tr><td><code>--light-icons=selected</code></td><td>선택한 조명 아이콘만 그림(빛만의 차이를 잴 때)</td></tr>
+<tr><td><code>--deferred=0|1</code>, <code>--cluster-gpu=0</code>, <code>--backend=d3d11|d3d12</code>, <code>--ocean-time=5</code></td><td>경로·비닝·백엔드 비교, 바다 시간 고정</td></tr>
+<tr><td><code>--add=4</code>, <code>--load</code>, <code>--play=1</code>, <code>--stop-at=20</code></td><td>미리보기 켜기, 고정 해제 확인</td></tr>
+</table>
+<p>예(고정 후 이동). 기록된 인자로 짜 맞춘 명령이고, 이 줄 그대로 돌린 기록은 없습니다:</p>
+<pre><code>x64\Debug\SherlockEditor.exe --project=Projects\SherlockTestScenes\SherlockTestScenes.sherlock `
+  --scene=FreezeCulling.json --freeze-culling=10 `
+  "--cam-look=-81.49,76.35,-27.92;-21.5,26.9,34.8" `
+  --exit-after=40 --screenshot=C:\temp\freeze.png</code></pre>
+<p>관련 문서: <a href="../../study/culling-study.html#freeze">컬링 공부 문서 8장</a>(컬링 카메라 고정 설명과 실험), <a href="../../study/csm-study.html#debug">CSM 공부 문서 5장</a>(캐스케이드 고정·<code>--freeze-cascades</code>), <a href="../deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-priority">디퍼드·클러스터드·SSAO 구현 기록 2.8</a>(3a 조명 컬링·그림자 점수), <a href="../deferred-clustered-ssao/gpu-cluster-binning-record.html">GPU 클러스터 비닝 구현 기록</a>.</p>
+<p>원자료 폴더는 없고, 이 측정에 쓴 스크립트·스크린샷도 저장소에서 찾지 못했습니다.</p>
+</section>
+
+<section>
+<h2 id="files">10. 파일 목록</h2>
+<p><b>새 파일</b></p>
+<ul>
+<li><code>Projects/SherlockTestScenes/Assets/Scenes/FreezeCulling.json</code>, <code>Projects/SherlockTestScenes/Scripts/Tests/make_freeze_culling_test_scene.py</code></li>
+<li>문서: <code>docs/plan/freeze-culling-camera-plan.html</code>(지금 <code>docs/features/freeze-culling-camera/freeze-culling-camera-plan.html</code>)</li>
+</ul>
+<p><b>고친 파일</b> (같은 커밋의 게임 UI 변경과 섞여 있음)</p>
+<ul>
+<li><code>Graphics/Renderer.h</code>, <code>Graphics/Renderer.cpp</code>, <code>Graphics/RendererDeferred.cpp</code>, <code>Graphics/RendererShadow.cpp</code>, <code>Graphics/RendererClusters.cpp</code></li>
+<li><code>Editor/Editor.cpp</code>, <code>Editor/Editor.h</code>, <code>Editor/EditorApp.cpp</code>, <code>Editor/EditorApp.h</code>, <code>Editor/EditorAutomation.cpp</code>, <code>Editor/EditorAutomation.h</code></li>
+<li>문서: <code>docs/index.html</code>, <code>docs/overview/rendering-analysis.html</code>, <code>docs/study/csm-study.html</code></li>
+</ul>
+</section>
+</main>
+</div>
+<script src="../../memo.js"></script>
+</body>
+</html>

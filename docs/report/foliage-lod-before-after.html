@@ -36,7 +36,7 @@ figure { margin:14px 0; } figure img { width:100%; height:auto; border:1px solid
 <header>
   <h1>먼 풀 카드 LOD 비포/애프터</h1>
   <p>2026-12-02 · 풀 1만 개 씬 <code>InstancingFoliage.json</code> 에서 15 m 보다 먼 풀 덤불을 교차 판 카드(덤불당 8 삼각형)로 바꿔 그리는 <b>메시 LOD</b>를 구현했습니다. <a href="../features/foliage-billboard-lod/foliage-billboard-lod-plan.html">계획</a>의 1단계(거리에서 바로 바꿈)와 2단계(14~16 m 구간을 디더로 섞는 크로스페이드)를 구현했고, 이 보고서는 둘을 Before 와 비교한 기록입니다.</p>
-  <p class="foot">조건: Release x64, 에디터 창 1280×720(씬 뷰 732×445), vsync 끔, 씬 파일의 기본 카메라, 디퍼드, 인스턴싱 켬, GPU 컬링 끔, 풀 그림자 끔 — 앞 보고서(풀 그림자 제외) 그대로.<br>같은 바이너리에서 <code>--mesh-lod=0</code>(Off) · <code>--lod-fade=0</code>(1단계) · 기본(2단계)을 번갈아 실행했습니다.<br>원자료는 <code>docs/report/data/2026-12-02-foliage-lod/</code>. 아직 커밋하지 않았습니다.</p>
+  <p class="foot">조건: Release x64, 에디터 창 1280×720(씬 뷰 732×445), vsync 끔, 씬 파일의 기본 카메라, 디퍼드, 인스턴싱 켬, GPU 컬링 끔, 풀 그림자 끔 — 앞 보고서(풀 그림자 제외) 그대로.<br>같은 바이너리에서 <code>--mesh-lod=0</code>(Off) · <code>--lod-fade=0</code>(1단계) · 기본(2단계)을 번갈아 실행했습니다.<br>원자료는 <code>docs/report/data/2026-12-02-foliage-lod/</code>. 코드와 이 보고서는 커밋 ca55476 으로 들어갔습니다.</p>
 </header>
 
 <section>

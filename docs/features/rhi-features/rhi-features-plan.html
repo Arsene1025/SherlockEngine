@@ -97,44 +97,14 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 </header>
 
 <section id="overview">
-<div class="box ok" id="impl-changes"><p><b>구현하면서 바뀐 점.</b> 아래 본문은 계획 당시 그대로 두고, 단계를 구현하면서 달라진 것을 여기에 적습니다. 이 상자가 본문보다 앞섭니다.</p>
+<div class="box ok" id="impl-changes"><p><b>구현됨 (2026-12-01, 1~4단계, 커밋 <code>7926aea</code>).</b> 이 문서의 본문은 계획 당시 그대로입니다. 구현하면서 바뀐 점의 요약은 아래와 같고, 검증·측정 결과는 <a href="rhi-features-record.html">RHI 기능 4단계 구현 기록</a>에 있습니다.</p>
 <ul>
-<li><b>1단계 (2026-12-01 구현).</b> 계획대로 <code>BeginEvent</code>/<code>EndEvent</code>, <code>GpuEventScope</code>, 프로파일 구간·렌더 패스 마커를 넣었습니다.<br>
-더한 것:<br>
-(1) 검증용 <code>CommandList::SetEventLog</code> 와 자동 검증 인자 <code>--log-markers=1</code>. 이 컴퓨터에 RenderDoc·PIX 가 없어 캡처 대신 이 로그로 두 백엔드의 트리가 같은 것을 확인했습니다.<br>
-(2) <code>Stats::events</code> 와 에디터 통계 줄 <code>markers</code>, 자동 검증 로그 <code>passes=</code>·<code>markers=</code>.<br>
-렌더 패스 밖 컴퓨트에 따로 <code>GpuEventScope</code> 를 더할 곳은 없었습니다(비닝·파티클·블러가 이미 프로파일 구간 안). 공부 문서: <a href="../../study/debug-marker-study.html">디버그 마커</a>.</li>
-<li><b>2단계 (2026-12-01 구현).</b> RHI 쪽(<code>StencilOp</code>·<code>StencilFaceDesc</code>, <code>SetStencilRef</code>, D3D11 <code>PipelineState::Bind(ctx, ref)</code>)은 계획대로입니다.<br>
-달라진 것:<br>
-(1) <code>SetOutlineObjects(ids)</code> 는 id 만 받고 색·두께는 <code>Renderer</code> 멤버(<code>m_outlineColor</code> 선형 주황, <code>m_outlineWidth</code> 2 px)로 둠.<br>
-(2) 외곽선 상수는 새 셋 <code>Layout_Outline</code> 의 b4 <code>OutlineConstants</code>(32 B) — D3D11 상수 버퍼 슬롯이 꽉 차서 패스 파라미터 자리 b4 를 다시 씀. 패스 레이아웃은 바인딩 셋 세 개(프레임·오브젝트·외곽선).<br>
-(3) 깊이를 <code>DepthRead</code> 로 되돌리는 일은 다음 캔버스 패스가 아니라 외곽선 패스가 끝에서 함.<br>
-(4) 서브메시·자식이 여럿이면 전부 찍은 뒤 전부 외곽선 (번갈아 그리면 안쪽에 선이 생김). 컬링은 두 PSO 모두 끔.<br>
-(5) 테스트 씬 <code>Outline.json</code> 은 만들지 않고 기존 DeferredMaterials·MasterChiefWalk 에 <code>--select</code> 로 확인 (정적·스킨 계층·가려진 오브젝트·컷아웃이 다 있음). 자동 검증 로그에 <code>outline=</code>, <code>Stats::outlineDraws</code>.<br>
-(6) 계획의 실패 화면 예상("오브젝트 전체를 덮음")은 실제로는 "선이 아예 없음" — 우리 코드가 참조값을 찍기 PSO 보다 먼저 정하기 때문 (공부 문서 4장).<br>
-(7) 구현 중 D3D11 커맨드 리스트가 쥔 COM 참조(1단계의 주석 인터페이스, 2단계의 깊이·스텐실 상태)가 장치 정리 때 Live 객체로 보고되는 것을 찾아 <code>D3D11CommandList::Release</code> 로 고침.<br>
-RenderDoc 이 없어 스텐실 버퍼를 직접 보는 확인은 하지 못함. 공부 문서: <a href="../../study/stencil-outline-study.html">스텐실과 선택 외곽선</a>.</li>
-<li><b>3단계 (2026-12-01 구현).</b> RHI(<code>DrawIndexedInstanced</code>, <code>VertexAttribute::perInstance</code>), 인스턴스 스트림(슬롯 1, <code>R32_UINT</code> 오브젝트 번호), 192 B <code>InstanceData</code>, 배치 키·대상, PSO 키 비트(메인·G-buffer 13, 그림자 12)는 계획대로입니다.<br>
-정한 것·달라진 것:<br>
-(1) 행렬 버퍼 자리는 <b>t21</b>, <code>Layout_Object</code>(VS) — 오브젝트 셋이 b1·b7·b13·b9 와 함께 묶음. 버퍼가 커지면 오브젝트 셋을 다시 만듦(<code>CreateObjectSet</code>). D3D12 메인 루트 시그니처 28 → 30 DWORD.<br>
-(2) 셰이더 변형은 표에 매크로 칸이 없어 <code>#define INSTANCED</code> + 원본 include 래퍼 세 파일(<code>BasicInstanced</code>·<code>ShadowInstanced</code>·<code>ShadowAlphaInstanced</code> VS)로 만들고, 원본 VS 는 <code>Mesh.hlsli</code> 의 <code>LoadObjectMatrices</code> 로 행렬을 읽게 바꿈. 셰이더 52 개, 패스 넷 추가.<br>
-(3) 미러(음수 스케일)는 배치에서 빼지 않고 미러 PSO 의 인스턴스 배치로 묶음(<code>DrawItem::mirrored</code>).<br>
-(4) 인스턴싱을 꺼도 t21 에 원소 하나를 올림(D3D12 Dynamic 규칙). 정렬의 마지막 기준에 <code>instanceable</code> 을 더해, 강조·디졸브 항목이 키가 같은 이웃 사이에 끼어 배치를 끊던 문제를 없앰(카메라 뷰 배치 14 → 10). 스트림 용량은 프레임 시작에 맞춰 패스 도중에 버퍼를 바꾸지 않음.<br>
-(5) 통계는 카메라 뷰와 깊이 전용 뷰를 나눠 셈(<code>instancedBatches</code>·<code>instancedItems</code>, <code>instancedDepthBatches</code>·<code>instancedDepthItems</code>), 에디터 렌더 설정에 <b>Instancing</b> 체크박스.<br>
-(6) 테스트 씬은 <code>Instancing.json</code>(재질 넷 × 메시 둘, 빠지는 오브젝트·미러 묶음·Rotator 섞음)과 비를 더한 <code>InstancingRain.json</code>.<br>
-(7) 속도 버퍼 비교는 <code>--play</code> 가 실제 프레임 시간으로 돌아 픽셀 비교가 안 되므로, 움직이는 영역이 Rotator 둘뿐인지 세는 것으로 대신함.<br>
-(8) 무거운 프레임(드로우 3천여 개) 뒤 D3D12 종료 때 가끔(2~9 번에 한 번) 죽던 옛 버그: <code>D3D12Device::ShutdownImGui</code> 가 GPU 를 기다리지 않고 ImGui DX12 자원을 놓는 것이 원인으로 보여 <code>WaitForGpu</code> 를 넣음. 그 뒤 40 번 연속 정상 종료 (콜 스택은 못 잡음).<br>
-측정(Debug, 4,096 개): CPU <code>Renderer::Render</code> D3D11 40.5 → 16.1 ms, D3D12 76.2 → 16.7 ms. 남은 큰 비용은 <code>BuildDrawList</code>(약 13 ms). 공부 문서: <a href="../../study/instancing-study.html">인스턴싱</a>.</li>
-<li><b>4단계 (2026-12-01 구현).</b> RHI(<code>DrawIndexedInstancedIndirect</code>, D3D12 <code>DRAW_INDEXED</code> 시그니처 20 B, 버퍼 상태 <code>VertexBuffer</code>), 리셋 CS·컬링 CS, 메인 뷰의 G-buffer·포워드만, <code>--gpu-culling</code>(기본 0), 프로파일 구간 <code>InstanceCull</code>, <code>--verify-gpu-culling</code> 은 계획대로입니다.<br>
-정한 것·달라진 것:<br>
-(1) Raw 버퍼가 정점 버퍼를 겸할 수 있게 <code>ValidateBufferDesc</code> 를 고침(그때 stride = 정점 크기, IndirectArgs 와는 겸하지 않음). D3D11 은 <code>BIND_VERTEX_BUFFER | BIND_UNORDERED_ACCESS</code> + <code>ALLOW_RAW_VIEWS</code>, D3D12 는 <code>VERTEX_AND_CONSTANT_BUFFER</code> 상태. D3D11 커맨드 리스트가 슬롯 0·1 의 정점 버퍼를 기억해 <code>UnorderedAccess</code> 전이 때 풂.<br>
-(2) 배치는 <code>BuildInstanceCull</code> 이 프레임에 한 번, 정렬된 <b>전체</b> 목록(컬링 전)에서 만듦 — 배치마다 스트림 구간을 고정으로 주고 GPU 는 <code>InstanceCount</code> 만 씀. 디퍼드 프레임의 <code>DrawItems</code> 두 번(G-buffer·포워드)이 같은 배치 표를 보고 자기 몫만 그림.<br>
-(3) 경계 구는 후보 원소(<code>CullCandidate</code> 32 B)에 넣음 — <code>InstanceData</code> 192 B 는 그대로. 평면은 CPU <code>Frustum</code> 값을 그대로 올리고 같은 식으로 검사.<br>
-(4) 셋 <code>Layout_InstanceCull</code> { b0, t0, t1, u0, u1 }, 셰이더 54 개, 레이아웃 22 개, 컴퓨트 패스 둘. 새 파일 <code>Graphics/RendererInstanceCull.cpp</code>, <code>Shaders/InstanceCull.hlsli</code>.<br>
-(5) 통계 <code>gpuCullBatches</code>·<code>gpuCullCandidates</code>·<code>gpuCullDraws</code>, 검증 리드백 <code>gpuCullVisible</code>·<code>gpuCullExpected</code>. GPU 경로 항목은 <code>culled</code>·<code>instancedItems</code>·<code>triangles</code> 에 들어가지 않음. 에디터 렌더 설정에 <b>GPU culling</b> 체크박스.<br>
-(6) 테스트 씬 변형 <code>InstancingPreview.json</code>(카메라 오브젝트 하나) — 이 씬에서는 미리보기 뷰(CPU 경로)가 메인 뷰와 한 프레임에 함께 그려짐.<br>
-결과: 세 카메라 위치 × 두 백엔드 × 디퍼드·포워드에서 켬·끔 0 px, GPU·CPU 보인 수 같음(배치가 통째로 컬링되는 자리 포함), GBV 깨끗.<br>
-측정(Debug): CPU <code>MainPass</code> 는 0.57 → 0.26 ms(D3D11), 0.61 → 0.30 ms(D3D12)이지만, 배치·후보 만들기 0.30 ms 가 더해져 <code>Renderer::Render</code> 는 그대로임. GPU <code>InstanceCull</code> 은 0.015~0.020 ms. 이 씬에서는 이득이 없어 기본값은 0 으로 둠. 공부 문서: <a href="../../study/gpu-culling-study.html">GPU 컬링</a>.</li>
+<li>1단계: RenderDoc·PIX 가 없어 캡처 대신 <code>CommandList::SetEventLog</code> 와 <code>--log-markers=1</code> 로 두 백엔드의 마커 트리를 비교했습니다.</li>
+<li>2단계: 외곽선 상수는 새 셋 <code>Layout_Outline</code> 의 b4 <code>OutlineConstants</code> 입니다. 색·두께는 <code>Renderer</code> 멤버이고, 테스트 씬 <code>Outline.json</code> 대신 기존 씬에 <code>--select</code> 로 확인했습니다.</li>
+<li>3단계: 행렬 버퍼는 t21(<code>Layout_Object</code>), 셰이더 변형은 <code>#define INSTANCED</code> 래퍼 세 파일입니다. 정렬 마지막 기준에 <code>instanceable</code> 을 더해 배치가 끊기지 않게 했습니다. 기본으로 켭니다.</li>
+<li>4단계: 경계 구는 <code>InstanceData</code> 가 아니라 후보 원소 <code>CullCandidate</code> 에 넣었습니다. 배치 표는 <code>BuildInstanceCull</code> 이 프레임에 한 번 만들고, 코드는 새 파일 <code>Graphics/RendererInstanceCull.cpp</code> 에 있습니다.</li>
+<li>4단계: 이 씬에서 순이득이 없어 <code>--gpu-culling</code> 기본값은 0 입니다.</li>
+<li>구현 중 D3D11 커맨드 리스트의 COM 참조 정리와 D3D12 종료 때의 <code>ShutdownImGui</code> 대기를 함께 고쳤습니다.</li>
 </ul></div>
 <h2>0. 한눈에 보기</h2>
 <table>

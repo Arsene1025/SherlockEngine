@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기록 · 먼 풀 카드 메시 LOD 구현 기록 — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+.foot { color: var(--ink3); font-size: 13px; }
+figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); } figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#summary">1. 요약</a>
+  <a class="sub" href="#later">1.1 이후 바뀐 점</a>
+  <a href="#diff">2. 계획과 달라진 점</a>
+  <b>구조</b>
+  <a href="#flow">3. 프레임 흐름과 코드 위치</a>
+  <a href="#impl">4. 구현</a>
+  <a class="sub" href="#i-link">4.1 씬의 메시 LOD 연결</a>
+  <a class="sub" href="#i-build">4.2 먼 항목 만들기</a>
+  <a class="sub" href="#i-choose">4.3 뷰마다 고르기</a>
+  <a class="sub" href="#i-fade">4.4 디더 크로스페이드</a>
+  <a class="sub" href="#i-card">4.5 카드 메시</a>
+  <b>검증</b>
+  <a href="#verify">5. 검증</a>
+  <a class="sub" href="#v-screen">5.1 화면 비교</a>
+  <a class="sub" href="#v-path">5.2 경로·백엔드·뷰</a>
+  <a class="sub" href="#v-misc">5.3 저장 왕복·디버그 레이어</a>
+  <a class="sub" href="#v-none">5.4 확인하지 못한 것</a>
+  <a href="#perf">6. 비용</a>
+  <b>마무리</b>
+  <a href="#blocked">7. 구현 중에 막힌 것</a>
+  <a href="#limits">8. 한계와 남은 일</a>
+  <a href="#tools">9. 테스트 씬과 도구</a>
+  <a href="#files">10. 파일 목록</a>
+</nav>
+<main>
+<header class="top">
+<h1>먼 풀 카드 메시 LOD 구현 기록</h1>
+<p><a href="foliage-billboard-lod-plan.html">계획 · 먼 풀을 카드로 바꾸는 메시 LOD</a>의 1단계(거리에서 바로 바꿈)와 2단계(디더 크로스페이드)를 구현하고 검증한 기록입니다. 3단계(선택 과제)는 하지 않았습니다.</p>
+<p>전후 측정과 화면 비교는 <a href="../../report/foliage-lod-before-after.html">보고서 · 먼 풀 카드 LOD 비포/애프터</a>에 있습니다. 이 기록은 그 보고서와 계획의 "구현하면서 바뀐 점" 상자, 커밋 메시지를 한곳에 모은 것입니다.</p>
+<p class="foot">2026-12-10 작성. 구현 커밋 <code>ca55476</code>(2026-12-02). 코드 위치는 지금 HEAD(<code>c506b48</code>) 기준의 파일과 함수·타입 이름입니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다.<br>측정 원자료와 스크립트: <code>docs/report/data/2026-12-02-foliage-lod/</code></p>
+</header>
+
+<section id="summary">
+<h2>1. 요약</h2>
+<p>씬 파일의 메시 항목에 "이 거리부터는 다른 메시를 그림"이라는 연결(<code>farMesh</code>·<code>farDistance</code>·<code>farFadeBand</code>)을 둘 수 있습니다. 렌더러는 씬 패스에서 뷰마다 컬링 카메라에서 오브젝트 경계 구 중심까지의 거리를 재고, 가까운 메시와 먼 메시 중 하나를 그립니다. 엔진에는 이 일반 기능만 넣었고, 카드는 생성기가 만든 보통 glTF 메시입니다.</p>
+<p>풀 1만 개 씬 <code>InstancingFoliage.json</code> 에서는 풀 메시 여덟 종마다 같은 종류의 카드(판 2장 × 앞·뒷면, 덤불당 8 삼각형)를 15 m 에 이었습니다. 2단계에서는 14~16 m 구간의 덤불을 두 메시로 다 그리고, 화면 픽셀마다 잡음으로 한쪽만 남겨 경계를 섞습니다.</p>
+<figure><img src="../../images/2026-12-02-foliage-lod-band-zoom.png" alt="15 m 경계 띠 확대, Off·1단계·2단계"><figcaption>그림 1. 15 m 경계 띠를 3 배 확대한 것(씬 뷰 x 200~460, y 175~235). 위부터 Off · 1단계 · 2단계. 1단계는 15 m 를 넘는 덤불이 통째로 카드가 되고, 2단계는 14~16 m 덤불을 두 메시가 픽셀 단위로 나눠 그립니다(디더 점무늬).</figcaption></figure>
+<table>
+<tr><th>항목</th><th>결과 (2026-12-02 측정)</th></tr>
+<tr><td>추가된 것</td><td>셰이더 3개(54 → 57), 패스 2개(31 → 33), 메인·G-buffer PSO 키 비트 14. 개수는 이 커밋 시점 값입니다<br>플래그 <code>--mesh-lod</code>·<code>--lod-fade</code>, 에디터 Render Settings 체크박스 둘, 통계 <code>lodFarItems</code>·<code>lodFadeItems</code></td></tr>
+<tr><td>끄면 그대로</td><td><code>--mesh-lod=0</code> 이 Before(커밋 <code>de3badb</code> 빌드)와 1 px. Before 를 두 번 찍은 잡음과 같습니다(<a href="#v-screen">5.1</a>)</td></tr>
+<tr><td>GPU 프레임</td><td>4.482 → 2.762 ms(1단계) / 2.815 ms(2단계). 그중 G-buffer 2.730 → 0.999 / 1.053 ms(<a href="#perf">6장</a>)</td></tr>
+<tr><td>프레임 간격·FPS</td><td>4.500 → 3.761 / 3.886 ms, 약 222 → 266 / 258 FPS</td></tr>
+<tr><td>그린 삼각형</td><td>8,187,309 → 1,661,023 / 1,797,211</td></tr>
+<tr><td>병목</td><td>Off 는 GPU 가 프레임을 정했고, LOD 를 켜면 CPU 가 정합니다. LOD 를 고르는 CPU 비용 <code>Renderer::Render</code> +0.185 / +0.273 ms 가 그대로 프레임에 얹힙니다</td></tr>
+<tr><td>백엔드·경로</td><td>2단계 D3D11 vs D3D12 2 px, 디퍼드 vs 포워드 2 px(밝기 8 단계 기준), 두 경로의 통계가 같음(<a href="#v-path">5.2</a>)</td></tr>
+<tr><td>크로스페이드 효과</td><td>움직일 때 튐이 덜 보이는지는 숫자로 보이지 못했습니다(<a href="#v-none">5.4</a>)</td></tr>
+</table>
+
+<h3 id="later">1.1 이후 바뀐 점</h3>
+<div class="box warn">
+<p><b>그리기 목록 캐시(커밋 <code>c536d39</code>, 같은 날) 뒤로 바뀐 것.</b> 이 기록의 숫자와 "CPU 가 프레임을 정함"은 <code>ca55476</code> 시점의 측정입니다.</p>
+<ul>
+<li>이 커밋의 <code>BuildDrawList</code> 본문은 이제 <code>Renderer::RebuildDrawList</code>(<code>Graphics/Renderer.cpp</code>)입니다. <code>Renderer::BuildDrawList</code>(<code>Graphics/RendererDrawListCache.cpp</code>)는 캐시를 다시 쓸지(<code>ReuseDrawList</code>) 다시 만들지만 고릅니다.</li>
+<li>캐시를 다시 쓰는 프레임은 <code>m_drawList</code>·<code>m_farItems</code> 를 손대지 않습니다. 그래서 연결 적기(<code>lodStamp</code>)와 먼 항목 만들기는 목록을 다시 만드는 프레임(구조나 렌더 설정이 바뀐 프레임, 캐시를 끈 경우)에만 돕니다. <code>DrawItems</code> 의 거리 판정은 지금도 매 프레임 돕니다.</li>
+<li><code>Scene::SetMeshLod</code> 가 구조 번호(<code>RenderRevision::BumpStructure</code>)를 올립니다. <code>RenderSettings::meshLod</code>·<code>lodFade</code> 가 바뀌면 캐시를 다시 만듭니다.</li>
+<li><a href="../../report/draw-list-cache-before-after.html">그리기 목록 캐시 보고서</a>(메시 LOD 켬 조건)에서 풀 씬 <code>BuildDrawList</code> 는 1.557 → 0.068 ms, 프레임 간격은 4.212 → 3.046 ms 였고, 그 측정에서는 GPU 가 프레임을 정했습니다. 캐시 뒤 LOD 만의 CPU 비용은 따로 재지 않았습니다.</li>
+<li>메인 PSO 키 비트 15 는 나중에 머리카락 PS(<code>796acbd</code>)가 씁니다. 비트 14 는 그대로 LOD 크로스페이드입니다. 셰이더·패스 개수는 이후 기능들로 늘었습니다.</li>
+<li>계획 문서는 <code>docs/plan/</code> 에서 이 폴더로 옮겨졌습니다(<code>63393f4</code>).</li>
+</ul>
+</div>
+</section>
+
+<section id="diff">
+<h2>2. 계획과 달라진 점</h2>
+<table>
+<tr><th>계획</th><th>구현</th><th>이유</th></tr>
+<tr><td>연결 위치: <code>MeshSource</code> 에 <code>farMesh</code>(메시 항목 번호)·<code>farDistance</code> 두 칸(4.3)</td><td>씬의 <code>MeshLod</code> 목록 { <code>nearMesh</code>, <code>farMesh</code>, <code>distance</code>, <code>fadeBand</code> }, <code>Scene::SetMeshLod</code>·<code>GetMeshLods</code>. 씬 파일 키는 계획대로 <code>farMesh</code>·<code>farDistance</code> 이고 <code>farFadeBand</code>(기본 2 m)를 더함. 프리팹 파일에는 쓰지 않음</td><td>모델 메시는 <code>Scene::FindModelMesh</code> 로 중복을 합쳐 씬 안에서 공유됩니다. 그래서 메시 항목 번호가 아니라 메시 포인터 쌍으로 들고 있습니다. 같은 모델 메시를 쓰는 프리팹은 씬의 연결을 그대로 따릅니다</td></tr>
+<tr><td>오브젝트 루프에서 연결 찾기(정하지 않음)</td><td>프레임 처음에 연결(메시 종류 수만큼)을 가까운 메시의 <code>GpuMesh</code> 에 적어 두고(<code>lodStamp</code>), 오브젝트 루프는 이미 구한 <code>GpuMesh</code> 에서 바로 읽음</td><td>오브젝트 1만 개가 표를 찾지 않게 합니다</td></tr>
+<tr><td>먼 항목: <code>m_drawList</code> 정렬 뒤 먼 메시가 있는 항목을 복사해 <code>m_farItems</code> 를 만들고(정렬 순서를 따라 같은 키가 붙음), 항목마다 <code>DrawItem::farItem</code>·<code>farDistanceSq</code>. 루프는 먼 항목을 <code>m_farVisibleScratch</code> 에 모아 가까운 목록 뒤에 붙임(4.4)</td><td>첫 구현은 <code>m_farItems</code> 를 <code>m_drawList</code> 와 같은 비교 함수로 정렬했습니다. 최종은 정렬하지 않음. 가까운 항목이 먼 항목 구간(<code>farFirst</code>·<code>farCount</code>)을 들고, 오브젝트의 첫 항목(<code>lodLead</code>)이 정렬된 <code>m_drawList</code> 순서대로 먼 항목을 냄. 먼 항목이 들어가는 패스는 <code>DrawItem::lodFarPasses</code> 비트(<a href="#i-choose">4.3</a>)</td><td>정렬만 풀 씬에서 약 0.13 ms 였습니다(측정 4회). 정렬을 없앤 뒤에는 디퍼드의 포워드 패스가 풀의 거리를 다시 재는 비용이 생겨 <code>lodFarPasses</code> 로 막았습니다(<a href="#blocked">7장</a>)</td></tr>
+<tr><td>거리 기준: 그 뷰의 카메라 위치(4.4)</td><td>그 뷰의 컬링 카메라 위치. 컬링 고정(<code>ObjectCullCamera</code>) 중에는 LOD 도 고정됨. 거리는 계획대로 경계 구 중심까지</td><td>프러스텀 컬링과 같은 카메라로 고릅니다</td></tr>
+<tr><td>카드: 교차 판 2~3장(덤불당 4~6 삼각형), 노멀은 판 노멀과 +Y 를 반씩(제안)(4.2)</td><td>판 2장 × 앞·뒷면 = 덤불당 8 삼각형. 앞면 판과 뒷면 판(감기 반대)을 1 mm 띄우고 각각 노멀을 위로 기울임(<code>TILT</code> 0.4). 판 폭 = 덤불 폭 × 0.7</td><td>판에 수직인 노멀은 카드가 메시보다 어두웠습니다. 풀 메시 노멀은 평균 y 0.2~0.5 로 위를 봅니다. 양면 재질의 PS 는 뒷면에서 노멀을 뒤집으므로 판 하나로는 뒤에서 볼 때 노멀이 아래를 봅니다. 두 값은 먼 풀 띠의 평균 색을 메시와 맞춰 골랐습니다</td></tr>
+<tr><td>그림: 가로세로 비가 가장 가까운 덤불 그림(4.2)</td><td>그대로 짝짓고, 판 비와 다르면 그림을 늘이거나 누름(<code>CARD_FIT=stretch</code>)</td><td>다섯 장이 모두 메시보다 가로로 길어 여덟 종 중 일곱 종이 가장 좁은 그림에 짝지어집니다. 판 비로 잘라 쓰기(<code>crop</code>)는 더 어두워 버렸습니다(<a href="#blocked">7장</a>)</td></tr>
+<tr><td>크로스페이드 구간 [<code>farDistance</code>, <code>farDistance</code> + 띠)(4.6)</td><td>[<code>farDistance</code> − 띠/2, <code>farDistance</code> + 띠/2). 띠/2 는 <code>farDistance</code> 를 넘지 않음</td><td>크로스페이드를 꺼도(<code>--lod-fade=0</code>) 평균 전환 거리가 같습니다</td></tr>
+<tr><td>진행도: VS 가 인스턴스 World 위치와 b0 카메라 위치로 거리를 다시 계산. 방향은 셰이더 매크로 둘 또는 인스턴스와 무관한 값(구현 때 정함)(4.6, 2단계)</td><td>CPU 가 진행도를 계산해 인스턴스 스트림 번호의 위 비트에 실음. 비트 0~22 = 오브젝트, 비트 23 = 나타나는 쪽, 비트 24~31 = 진행도 × 255(1~254)(<code>Shaders/LodFade.hlsli</code>)</td><td>b1 오브젝트 상수(256 B)는 꽉 차 칸이 없습니다. VS 가 거리를 다시 재면 CPU 의 구간 판정과 어긋날 수 있습니다</td></tr>
+<tr><td>경계 구간 항목만 페이드 PSO(4.6)</td><td>그대로. 다만 크로스페이드는 배치로만 그리고(하나뿐이어도 스트림 사용), 오브젝트의 가까운·먼 항목이 모두 배치에 들 수 있을 때만 함(<code>DrawItem::lodFade</code>). 강조·디졸브·블렌딩이 걸린 오브젝트와 인스턴싱 끔은 <code>farDistance</code> 에서 바로 바꿈</td><td>진행도가 인스턴스 스트림에 있기 때문입니다</td></tr>
+<tr><td>통계 <code>farDraws</code>, 띠 폭 <code>MeshSource::fadeBand</code>(1·2단계 작업 목록)</td><td>통계 <code>Renderer::Stats::lodFarItems</code>(먼 메시로 그린 항목)·<code>lodFadeItems</code>(그중 크로스페이드). 띠 폭은 <code>MeshLod::fadeBand</code>, 씬 키 <code>farFadeBand</code></td><td>—</td></tr>
+<tr><td>측정: 200·800 프레임 실행의 종료 시각 차 / 600(5장)</td><td>실행 하나 1500 프레임, 마지막 1200 프레임의 Profiler 평균과 같은 창의 실제 시계 프레임 간격(<code>--avg-frames</code> 줄의 <code>frame=</code>, 새로 더함)</td><td>두 프로세스의 시작 시간 차이(±0.1 s)가 섞여 2단계 − 1단계가 +0.27 ms 로 부풀었고, Profiler 구간 값과 방향이 맞지 않았습니다</td></tr>
+<tr><td>2단계 검증: <code>--frame-dt</code> 고정으로 카메라가 경계를 지나가는 연속 프레임 차이가 튀지 않음</td><td>정지 화면 두 가지(카메라 25 cm 이동, <code>farDistance</code> 15 → 15.25 m)로 시도</td><td>두 방법 모두 1단계와 2단계의 차이를 보이지 못했습니다(<a href="#v-none">5.4</a>)</td></tr>
+<tr><td>커밋 셋: 카드 생성기 / 1단계 / 2단계(6장)</td><td>커밋 하나 <code>ca55476</code></td><td>—</td></tr>
+</table>
+</section>
+
+<section id="flow">
+<h2>3. 프레임 흐름과 코드 위치</h2>
+<pre><code>씬 불러오기
+  ApplyMeshLods                        <span class="c">// Scene/SceneSerializer.cpp: meshes 항목의 farMesh·farDistance·farFadeBand → Scene::SetMeshLod</span>
+
+Renderer::Render                       <span class="c">// Graphics/Renderer.cpp</span>
+  BuildDrawList                        <span class="c">// RendererDrawListCache.cpp: 캐시 재사용(ReuseDrawList) 또는 RebuildDrawList (c536d39 뒤)</span>
+    RebuildDrawList                    <span class="c">// ++m_lodStamp, 연결을 가까운 GpuMesh 에 적음 → 오브젝트마다 먼 항목을 m_farItems 에</span>
+  ... ShadowPass, 비 차폐              <span class="c">// m_drawList 만 봄 — 가까운 메시 그대로</span>
+  씬 패스 (메인 뷰·미리보기 뷰)
+    DrawItems(…, cullCamera, mode, gpuCulled)
+      항목 루프                        <span class="c">// 거리로 가까운·먼·경계 구간을 고름, lodLead 가 먼 항목을 냄 (emitFar)</span>
+      이어 붙이기                      <span class="c">// 가까운 · 먼 · 경계의 가까운 · 경계의 먼</span>
+      PrepareInstanceRuns(cmd, anyFade) <span class="c">// 크로스페이드 여부가 다르면 배치를 끊음 (InstanceRun::fade)</span>
+      drawItem / drawRun               <span class="c">// 페이드 배치는 Pass_MainLodFade · Pass_GBufferLodFade PSO</span></code></pre>
+<p><code>ca55476</code> 시점에는 <code>RebuildDrawList</code> 의 내용이 <code>BuildDrawList</code> 안에 있었습니다(<a href="#later">1.1</a>).</p>
+<table>
+<tr><th>코드</th><th>하는 일</th></tr>
+<tr><td><code>Scene/Scene.h</code> — <code>MeshLod</code>, <code>Scene::GetMeshLods</code>; <code>Scene/Scene.cpp</code> — <code>Scene::SetMeshLod</code></td><td>가까운 메시 → 먼 메시 연결 목록. 같은 가까운 메시는 한 번만(다시 부르면 덮어씀, 잘못된 값이면 연결을 지움). 구조 번호를 올림</td></tr>
+<tr><td><code>Scene/SceneSerializer.cpp</code> — <code>ApplyMeshLods</code>, 메시 항목 쓰기</td><td>메시를 다 읽은 뒤 연결을 걺. 범위 밖·자기 자신·같은 메시·거리 0 이하는 경고 한 줄 뒤 무시. 저장할 때 연결을 씀(프리팹 제외)</td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code> — <code>Renderer::RebuildDrawList</code></td><td><code>GpuMesh</code> 의 <code>lodFarMesh</code>·<code>lodFarGpu</code>·<code>lodStart</code>·<code>lodStartSq</code>·<code>lodEndSq</code>·<code>lodSwitchSq</code>·<code>lodInvBand</code>·<code>lodStamp</code> 를 채우고, 오브젝트마다 먼 항목을 만들어 가까운 항목에 <code>lod</code>·<code>lodLead</code>·<code>lodFade</code>·<code>lodFarPasses</code>·<code>farFirst</code>·<code>farCount</code> 를 적음</td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code> — <code>Renderer::DrawItems</code></td><td>패스(뷰)마다 거리로 고르고 컬링, 크로스페이드 진행도 계산, 목록 이어 붙이기. GPU 컬링 패스에서는 LOD 끔</td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code> — <code>Renderer::PrepareInstanceRuns</code>, <code>UploadInstanceData</code>; <code>Graphics/Renderer.h</code> — <code>InstanceRun::fade</code></td><td>크로스페이드 배치는 개수가 1 이어도 스트림으로 그림. 스트림 번호 = 오브젝트 번호 | 진행도 비트. 인스턴스 스트림 용량은 먼 항목까지 합쳐 잡음</td></tr>
+<tr><td><code>Graphics/Renderer.cpp</code> — <code>Renderer::GetPipelineFor</code>; <code>Graphics/RendererDeferred.cpp</code> — <code>Renderer::GetGBufferPipelineFor</code></td><td>인스턴스 변형이고 <code>lodFade</code> 면 키 비트 14, 패스 <code>Pass_MainLodFade</code>·<code>Pass_GBufferLodFade</code></td></tr>
+<tr><td><code>Shaders/LodFade.hlsli</code> — <code>LodFadeFromInstance</code>, <code>LodFadeNoise</code>, <code>LodFadeClip</code>; <code>Shaders/Mesh.hlsli</code></td><td>스트림 값 → 부호 있는 진행도, 화면 픽셀 IGN 잡음, <code>clip</code></td></tr>
+<tr><td><code>Shaders/BasicLodFadeVertexShader.hlsl</code>, <code>BasicLodFadePixelShader.hlsl</code>, <code>GBufferLodFadePixelShader.hlsl</code></td><td><code>LOD_FADE</code> 를 정의하고 기존 셰이더를 포함하는 변형(VS 는 <code>INSTANCED</code> 도 정의)</td></tr>
+<tr><td><code>Graphics/Renderer.h</code> — <code>RenderSettings::meshLod</code>·<code>lodFade</code>, <code>Renderer::Stats::lodFarItems</code>·<code>lodFadeItems</code></td><td>설정(둘 다 기본 켬)과 통계</td></tr>
+<tr><td><code>App/AppBase.cpp</code>, <code>Editor/DebugUI.cpp</code>, <code>Editor/EditorAutomation.cpp</code></td><td>플래그, Render Settings 의 "Mesh LOD"·"LOD fade" 체크박스와 통계 줄 "lod far N items (M fading)", 자동 검증 로그 <code>lodFar=</code>·<code>lodFade=</code>·<code>triangles=</code>, <code>--avg-frames</code> 줄의 <code>frame=</code></td></tr>
+</table>
+<p>플래그(렌더 설정, 둘 다 기본 켬):</p>
+<ul>
+<li><code>--mesh-lod=0|1</code>: 0 이면 씬의 연결을 무시(비교용).</li>
+<li><code>--lod-fade=0|1</code>: 0 이면 크로스페이드 없이 <code>farDistance</code> 에서 바로 바꿈(1단계 동작).</li>
+</ul>
+</section>
+
+<section id="impl">
+<h2>4. 구현</h2>
+<h3 id="i-link">4.1 씬의 메시 LOD 연결</h3>
+<ul>
+<li>씬 파일 <code>meshes</code> 항목에 <code>farMesh</code>(메시 항목 번호), <code>farDistance</code>(m), <code>farFadeBand</code>(m, 기본 2)를 둡니다. 값이 있을 때만 씁니다.</li>
+<li><code>ApplyMeshLods</code> 는 메시를 모두 읽은 뒤 연결을 겁니다. 번호가 잘못됐거나 거리가 0 이하면 경고를 남기고 LOD 없이 씁니다.</li>
+<li>연결은 메시 포인터 쌍이라, 같은 모델 메시를 쓰는 오브젝트 1만 개가 연결 하나로 바뀝니다.</li>
+<li>에디터에서 연결을 편집하는 UI 는 없습니다. 씬 파일과 생성기로만 설정합니다.</li>
+</ul>
+<h3 id="i-build">4.2 먼 항목 만들기</h3>
+<ul>
+<li>프레임 처음(<code>RebuildDrawList</code>)에 <code>m_lodStamp</code> 를 올리고, 연결마다 두 메시의 <code>GpuMesh</code> 를 구해 가까운 쪽에 먼 메시·구간 경계(제곱)·<code>lodStamp</code> 를 적습니다. 스키닝 메시는 잇지 않습니다(팔레트·경계가 오브젝트마다 다름). <code>RenderSettings::meshLod</code> 가 꺼져 있으면 적지 않습니다.</li>
+<li>오브젝트 루프는 가까운 항목을 만든 뒤 <code>gpuMesh-&gt;lodStamp == m_lodStamp</code> 이면 먼 메시의 서브메시마다 먼 항목을 <code>m_farItems</code> 에 붙입니다. 같은 재질의 가까운 항목이 있으면 PSO·GPU 재질을 그대로 복사합니다(정점 형식이 같을 때). 바다는 뺍니다(파도 VS).</li>
+<li>먼 항목이 하나라도 생긴 오브젝트만 가까운 항목에 <code>lod</code> 를 켜고 <code>farFirst</code>·<code>farCount</code>·<code>lodFarPasses</code> 를 적습니다. 첫 가까운 항목이 <code>lodLead</code> 입니다.</li>
+<li><code>lodFade</code> 는 오브젝트 번호가 23 비트 안이고 가까운·먼 항목이 모두 <code>instanceable</code> 일 때만 켭니다.</li>
+<li><code>m_drawList</code> 는 지금처럼 정렬합니다. <code>farFirst</code> 는 <code>m_farItems</code> 안의 번호라 정렬해도 그대로입니다. 그림자·비 차폐·외곽선·GPU 컬링 배치·통계는 <code>m_drawList</code> 만 보므로 LOD 를 모릅니다.</li>
+</ul>
+<h3 id="i-choose">4.3 뷰마다 고르기</h3>
+<p><code>DrawItems</code> 의 항목 루프에서 <code>lod</code> 가 켜진 항목은 컬링 카메라에서 경계 구 중심까지의 거리 제곱 d² 를 봅니다.</p>
+<ul>
+<li>d² ≥ 구간 끝²: 먼 메시만.</li>
+<li>구간 시작² ≤ d² &lt; 구간 끝²: 인스턴싱이 켜져 있고(오브젝트 수가 인스턴스 용량 안) <code>lodFade</code> 면 두 메시 + 진행도. 아니면 <code>farDistance</code> 를 기준으로 한쪽만.</li>
+<li>그 밖: 가까운 메시만.</li>
+</ul>
+<p>먼 항목은 <code>lodLead</code> 항목만 냅니다(<code>emitFar</code>). 먼 항목마다 이 패스 몫인지 보고, 몫인 것이 있을 때만 프러스텀 검사를 한 번 합니다. 이 패스 몫이 아닌 가까운 항목은 <code>lodLead</code> 이면서 <code>lodFarPasses</code> 에 이 패스 비트(G-buffer 1, 나머지 2)가 있을 때만 거리를 봅니다. 그래서 디퍼드의 포워드 패스는 풀 카드의 거리를 재지 않습니다.</p>
+<p>모은 항목은 가까운 항목 · 먼 항목 · 경계의 가까운 항목 · 경계의 먼 항목 순으로 이어 붙입니다. 각 묶음 안은 <code>m_drawList</code> 의 정렬 순서라 같은 카드가 붙어 있고, <code>m_farItems</code> 를 정렬하지 않아도 배치로 묶입니다.</p>
+<p>GPU 컬링 패스(<code>gpuCulled</code>)는 배치를 거리와 무관하게 그리므로 LOD 를 끕니다. 먼 항목까지 더하면 두 번 그리게 됩니다.</p>
+<h3 id="i-fade">4.4 디더 크로스페이드</h3>
+<ul>
+<li>진행도 f = (거리 − 구간 시작) / 띠 를 255 배해 1~254 로 자릅니다. 먼 메시(나타나는 쪽)는 <code>(f &lt;&lt; 24) | 비트 23</code>, 가까운 메시(사라지는 쪽)는 <code>f &lt;&lt; 24</code> 를 스트림 번호 위에 얹습니다.</li>
+<li><code>PrepareInstanceRuns(cmd, withFade)</code> 는 크로스페이드 여부가 다르면 배치를 끊고, 크로스페이드 배치(<code>InstanceRun::fade</code>)는 하나뿐이어도 스트림으로 그립니다.</li>
+<li>VS 는 <code>LodFadeFromInstance</code> 로 부호 있는 진행도(나타나는 쪽 +f, 사라지는 쪽 −f)를 풀어 nointerpolation 으로 넘깁니다.</li>
+<li>PS 는 <code>LodFadeClip</code> 으로 화면 픽셀 좌표의 Interleaved Gradient Noise 와 비교해 버립니다. 나타나는 쪽은 잡음 &lt; f 인 픽셀, 사라지는 쪽은 잡음 ≥ f 인 픽셀만 남겨 두 메시가 정확히 나눠 가집니다. 잡음 함수는 <code>Temporal.hlsli</code> 와 같은 식이지만, 그 파일이 후처리 텍스처 레지스터를 선언해서 <code>LodFade.hlsli</code> 에 따로 두었습니다.</li>
+<li><code>--lod-fade=0</code> 이면 구간 폭이 0 이라 <code>farDistance</code> 에서 바로 바뀝니다.</li>
+</ul>
+<h3 id="i-card">4.5 카드 메시</h3>
+<p>생성기 <code>Projects/SherlockTestScenes/Scripts/Tests/make_grass_cards.py</code> 가 풀 glTF 의 메시 여덟 종마다 카드를 만들어 <code>Models/GrassCards01/grass_cards.gltf</code>·<code>.bin</code> 에 씁니다.</p>
+<ul>
+<li>크기: 덤불 메시의 정점 경계 상자. 가로 = x·z 폭 중 큰 쪽 × <code>WIDTH_SCALE</code>(0.7), 세로 = y 범위, 가운데 = 상자 중심의 x·z, 바닥 = 최소 y.</li>
+<li>판 2장을 교차해 세우고, 판마다 앞면·뒷면(감기 반대) 두 장을 1 mm 띄웁니다. 덤불당 8 삼각형입니다.</li>
+<li>노멀 = normalize(판 노멀 + 위 × <code>TILT</code>), <code>TILT</code> 0.4. 탄젠트는 엔진 로더가 UV 로 계산합니다.</li>
+<li>UV: 풀 텍스처 아래쪽의 덤불 그림 다섯 장 중 가로세로 비가 가장 가까운 것. <code>CARD_FIT</code> 기본 <code>stretch</code> 는 그림 전체를 판에 늘이거나 누릅니다. 키 큰 풀 셋(tall_a·b·c)은 그림이 가로로 3.4~4.5 배, 중간 셋은 1.6~2.2 배 눌립니다.</li>
+<li>재질은 새로 만들지 않습니다. 카드도 오브젝트의 풀 재질(같은 텍스처, 알파 컷아웃, 양면)로 그립니다.</li>
+<li><code>WIDTH_SCALE</code>·<code>TILT</code>·<code>CARD_FIT</code> 은 환경 변수 <code>CARD_WIDTH</code>·<code>CARD_TILT</code>·<code>CARD_FIT</code> 로 바꿀 수 있습니다.</li>
+</ul>
+<figure><img src="../../images/2026-12-02-foliage-lod-mesh-vs-card.png" alt="메시와 카드 나란히"><figcaption>그림 2. 같은 덤불 여덟 종을 15 m 에서 메시·카드 쌍으로 세운 임시 씬, LOD 끔, 2 배 확대. 위: −z 쪽에서 본 모습(쌍마다 왼쪽 메시·오른쪽 카드). 아래: 반대편(+z)에서 본 모습(좌우가 뒤집혀 왼쪽 카드·오른쪽 메시). 카드는 그림을 판 크기에 맞게 늘이거나 누른 것이라 실루엣이 메시와 다릅니다.</figcaption></figure>
+</section>
+
+<section id="verify">
+<h2>5. 검증</h2>
+<p>스크린샷은 Release, 에디터 창 1280×720(씬 뷰 732×445 = 325,740 px), <code>--frame-dt=0.0166667</code>, 씬 파일의 기본 카메라입니다. 따로 적지 않으면 D3D11 이고, 씬 뷰 영역(x 233~963, y 72~515)만 비교했습니다.</p>
+<h3 id="v-screen">5.1 화면 비교</h3>
+<table>
+<tr><th>비교</th><th>다른 픽셀</th></tr>
+<tr><td>Off(<code>--mesh-lod=0</code>) vs Before</td><td class="n">1</td></tr>
+<tr><td>1단계 vs Off</td><td class="n">27,095 (8.3%, 15 m 보다 먼 띠)</td></tr>
+<tr><td>2단계 vs 1단계</td><td class="n">2,302 (14~16 m 띠)</td></tr>
+</table>
+<ul>
+<li>Off vs Before 1 px 는 Before 를 두 번 찍은 잡음과 같습니다.</li>
+<li>LOD 연결이 없는 Instancing·MasterChiefWalk·Rain(<code>--rain-time=10</code>)은 최종 빌드 기본값(LOD 켬)으로 D3D11 에서 Before 와 0 px 입니다. 1단계 때는 두 백엔드 모두 0 px 였습니다.</li>
+<li>먼 띠의 평균 색(RGB)은 메시 0.595 / 0.588 / 0.455, 카드 0.579 / 0.587 / 0.459 입니다. 표준편차는 0.22 → 0.19 로 작아 카드 띠가 덜 얼룩덜룩합니다.</li>
+</ul>
+<h3 id="v-path">5.2 경로·백엔드·뷰</h3>
+<table>
+<tr><th>비교</th><th>결과</th></tr>
+<tr><td>2단계 D3D11 vs D3D12</td><td>2 px</td></tr>
+<tr><td>2단계 디퍼드 vs 포워드(<code>--deferred=0</code>)</td><td>밝기 8 단계 넘게 다른 픽셀 2. 작은 차이는 LOD 를 꺼도 있습니다. 두 경로의 통계(먼 항목 7,190, 크로스페이드 266)가 같음</td></tr>
+<tr><td>1단계 vs 인스턴싱 끔(<code>--instancing=0</code>)</td><td>5 px. 크로스페이드 0 개, 먼 항목 7,067 개로 1단계와 같음(바로 바꾸기로 전환됨)</td></tr>
+<tr><td>GPU 컬링(<code>--gpu-culling=1 --verify-gpu-culling=1</code>)</td><td>LOD 꺼짐(먼 항목 0), Off 와 1 px. GPU·CPU 보이는 개수 8,360 = 8,360</td></tr>
+<tr><td>미리보기 카메라(기본 카메라와 다른 자리의 카메라 오브젝트를 <code>--select</code>)</td><td>미리보기가 자기 카메라 거리로 따로 고름. 먼 항목 7,190 → 11,509, 크로스페이드 266 → 552(두 뷰 합계). 오류 0, D3D11 vs D3D12 2 px. 두 뷰가 같은 인스턴스 스트림의 서로 다른 구간에 진행도를 써서 섞이지 않음</td></tr>
+</table>
+<h3 id="v-misc">5.3 저장 왕복·디버그 레이어</h3>
+<ul>
+<li>저장 왕복: 에디터 자동 검증 <code>--save</code> → <code>--load</code> 로 저장한 씬에 연결 8 개(<code>farMesh</code>·<code>farDistance</code> 15·<code>farFadeBand</code> 2)가 남고, 다시 불러온 화면이 원래와 3 px 입니다. 플레이 시작·정지의 스냅숏도 같은 <code>SaveToString</code>·<code>LoadFromString</code> 경로입니다.</li>
+<li>Debug 빌드: D3D11 디버그 레이어, D3D12 디버그 레이어 + GPU 기반 검증(<code>--gpu-validation=1</code>)으로 각각 20 프레임을 돌려 레이어 메시지 0. 종료 때의 "Live ID3D11Device/ID3D12Device" 경고 한 줄은 LOD 없는 Instancing 씬에서도 나오는 기존 것입니다.</li>
+</ul>
+<h3 id="v-none">5.4 확인하지 못한 것</h3>
+<ul>
+<li><b>크로스페이드가 튐을 줄였는지.</b> D3D11·TAA 끔으로 두 가지를 시도했습니다.<br>카메라를 25 cm 앞으로 옮기면 먼 띠에서 밝기 32 단계 넘게 바뀐 픽셀이 1단계 28,270, 2단계 28,207 입니다. 모든 풀의 시차가 같이 바뀌어 LOD 차이가 묻힙니다(Off 도 28,558).<br><code>farDistance</code> 를 15 → 15.25 m 로 바꾸면 바뀐 픽셀이 1단계 1,325(32 단계 초과 945), 2단계 1,361(944)로 같았습니다.<br>움직이는 화면에서 튐이 덜 보이는지는 사람이 실제로 움직여 봐야 합니다.</li>
+<li><b>TAA 를 켠 디더의 화질.</b> 위 두 시도는 TAA 끔이었고, TAA 를 켜고 경계를 따로 본 기록은 없습니다.</li>
+<li><b>2단계 − 1단계의 프레임 비용.</b> 잡음에 가까워 확정하지 못했습니다(<a href="#perf">6장</a>).</li>
+</ul>
+</section>
+
+<section id="perf">
+<h2>6. 비용</h2>
+<p>Release x64, 에디터 창 1280×720, vsync 끔, 디퍼드, 인스턴싱 켬, GPU 컬링 끔, 풀 그림자 끔입니다. 조건은 앞 보고서 <a href="../../report/foliage-shadow-before-after.html">풀 그림자 제외 비포/애프터</a>와 같습니다. <code>steady.sh</code> 로 실행 하나 = 1500 프레임, 마지막 1200 프레임의 Profiler 평균과 <code>frame=</code> 을 쟀습니다. 6 라운드(홀수 D3D11, 짝수 D3D12), 라운드마다 변형 순서를 돌렸습니다(<code>S-steady.csv</code>, <code>stats.py</code> 로 다시 계산해 보고서와 같음을 확인).</p>
+<table>
+<tr><th>항목 (ms, 6 라운드 평균)</th><th>Off</th><th>1단계</th><th>2단계</th><th>1단계 − Off</th><th>2단계 − Off</th><th>2단계 − 1단계</th></tr>
+<tr><td>프레임 간격</td><td class="n">4.500</td><td class="n">3.761</td><td class="n">3.886</td><td class="n">−0.739 ± 0.067</td><td class="n">−0.614 ± 0.082</td><td class="n">+0.125 ± 0.057</td></tr>
+<tr><td>GPU 프레임</td><td class="n">4.482</td><td class="n">2.762</td><td class="n">2.815</td><td class="n">−1.720 ± 0.029</td><td class="n">−1.666 ± 0.025</td><td class="n">+0.053 ± 0.006</td></tr>
+<tr><td>└ GPU G-buffer</td><td class="n">2.730</td><td class="n">0.999</td><td class="n">1.053</td><td class="n">−1.730 ± 0.010</td><td class="n">−1.676 ± 0.009</td><td class="n">+0.054 ± 0.003</td></tr>
+<tr><td>CPU <code>Engine::Render</code></td><td class="n">2.874</td><td class="n">2.135</td><td class="n">2.234</td><td class="n">−0.738 ± 0.058</td><td class="n">−0.640 ± 0.068</td><td class="n">+0.098 ± 0.047</td></tr>
+<tr><td>└ CPU <code>Renderer::Render</code></td><td class="n">1.828</td><td class="n">2.013</td><td class="n">2.101</td><td class="n">+0.185 ± 0.050</td><td class="n">+0.273 ± 0.048</td><td class="n">+0.088 ± 0.041</td></tr>
+<tr><td>&nbsp;&nbsp;└ <code>BuildDrawList</code></td><td class="n">1.266</td><td class="n">1.374</td><td class="n">1.415</td><td class="n">+0.108 ± 0.032</td><td class="n">+0.149 ± 0.033</td><td class="n">+0.041 ± 0.026</td></tr>
+<tr><td>&nbsp;&nbsp;└ <code>MainPass</code></td><td class="n">0.207</td><td class="n">0.276</td><td class="n">0.303</td><td class="n">+0.068 ± 0.008</td><td class="n">+0.096 ± 0.007</td><td class="n">+0.028 ± 0.006</td></tr>
+<tr><td>└ CPU <code>Present</code> (GPU 대기)</td><td class="n">0.584</td><td class="n">0.096</td><td class="n">0.105</td><td class="n">−0.488</td><td class="n">−0.479</td><td class="n">+0.009</td></tr>
+</table>
+<p class="foot">차이 칸은 같은 라운드의 짝 차이 평균 ± 표준오차입니다. 드로우는 Off 18 / 1단계 26 / 2단계 42 입니다.</p>
+<ul>
+<li><b>왜 FPS 는 GPU 만큼 오르지 않나.</b> Off 는 GPU 4.48 ms 가 프레임을 정했고 CPU 는 <code>Present</code> 에서 기다렸습니다(D3D11 1.0 ms). LOD 를 켜면 GPU 가 2.8 ms 로 줄고, CPU(GUI 1.6 + <code>Engine::Render</code> 2.1~2.2 ≈ 3.8 ms)가 프레임을 정합니다. 그래서 GPU 는 1.7 ms 줄었어도 프레임 간격은 0.6~0.7 ms 만 줄었습니다.</li>
+<li><b>LOD 의 CPU 비용.</b> <code>BuildDrawList</code> +0.11 / +0.15 ms 는 풀 오브젝트마다 먼 항목을 거리와 무관하게 만드는 몫입니다(뷰마다 컬링 카메라가 다름). 2단계는 크로스페이드 가능 여부를 더 봅니다. <code>MainPass</code> +0.07 / +0.10 ms 는 임시 <code>ProfileScope</code> 로 나눠 보니(D3D11 2회, Off → 2단계) G-buffer 패스 항목 루프가 0.145 → 0.212 ms 로 대부분이었습니다. 배치 나누기는 0.013 → 0.017, 이어 붙이기는 0.002 ms 입니다.</li>
+<li><b>2단계 − 1단계.</b> 프레임 +0.125 ± 0.057 ms(D3D11 +0.06 ± 0.02, D3D12 +0.19 ± 0.11)입니다. 그러나 <code>lodFarPasses</code> 앞 빌드로 잰 6 라운드(<code>S2mid-steady.csv</code>)는 −0.04 ± 0.09 ms 였습니다. 확실한 몫은 경계 덤불 266 개를 두 메시로 그리는 GPU +0.05 ms 와 배치를 나누는 <code>MainPass</code> +0.03 ms 입니다. CPU 가 프레임을 정하는 상태라 실행마다 FPS 범위가 넓습니다(1단계 249~283, 2단계 242~276).</li>
+<li><b>Before 와 Off.</b> Before 빌드는 <code>frame=</code> 을 쓰지 않는 옛 빌드라, 200/800 방식 4 라운드(<code>B4-*.csv</code>)로 Off 와 같음만 확인했습니다. GPU 프레임 4.505 vs 4.516 ms, 프레임 간격 4.54 vs 4.58 ms 로 차이가 잡음 안입니다.</li>
+<li>메모리: <code>m_farItems</code> 는 먼 메시가 있는 오브젝트의 항목만큼 늡니다. 바이트 수는 재지 않았습니다.</li>
+</ul>
+</section>
+
+<section id="blocked">
+<h2>7. 구현 중에 막힌 것</h2>
+<table>
+<tr><th>증상</th><th>원인</th><th>해결</th></tr>
+<tr><td>먼 띠가 메시보다 빽빽하고 어두움</td><td>판 3장에 노멀을 판에 수직으로 둠. 풀 메시 노멀은 평균 y 0.2~0.5 로 위를 봄. 양면 재질은 뒷면에서 노멀을 뒤집어 판 하나로는 위로 기울일 수 없음</td><td>판 2장 × 앞·뒷면(1 mm 띄움), 각각 노멀을 위로 기울임(<code>TILT</code> 0.4), 판 폭 × 0.7</td></tr>
+<tr><td>판 비로 잘라 쓴 카드(<code>CARD_FIT=crop</code>)가 더 어두움</td><td>덤불 가운데의 빽빽한 부분만 남음. 먼 띠 평균 색 0.536 / 0.559 / 0.440(늘이기 0.579 / 0.587 / 0.459, 메시 0.595 / 0.588 / 0.455)</td><td>늘이기(<code>stretch</code>)를 기본으로 둠</td></tr>
+<tr><td><code>BuildDrawList</code> 가 1단계 첫 구현에서 +0.14 ms</td><td><code>m_farItems</code> 정렬이 약 0.13 ms(임시 계측)</td><td>정렬을 없애고 가까운 항목이 먼 항목을 냄. 증가분은 +0.14 → +0.11 ms 로 약 0.03 ms 만 줄었습니다. 측정 세션이 달라(재부팅 전후 포함) 정밀한 비교는 아니고, 남은 몫이 어디인지는 재지 않았습니다</td></tr>
+<tr><td>정렬을 없앤 뒤 <code>MainPass</code> +0.20 / +0.26 ms(<code>S2pre</code>)</td><td>LOD 판정이 패스 몫 검사보다 앞이라, 디퍼드의 포워드 패스도 풀 1만 개의 거리·프러스텀을 다시 셈(포워드 루프 0.010 → 0.105 ms)</td><td>몫이 아닌 항목은 <code>lodLead</code> 만 거리를 봄(<code>S2mid</code>, 그래도 리드 7천 개). 최종은 <code>lodFarPasses</code> 로 몫 없는 패스는 건너뜀(0.019 ms)</td></tr>
+<tr><td>2단계 − 1단계가 +0.27 ms 로 나옴</td><td>200·800 프레임 두 실행의 종료 시각 차이 방식에 시작 시간 차이(±0.1 s)가 섞임. Profiler 구간 값과 방향이 맞지 않음</td><td><code>--avg-frames</code> 줄에 같은 창의 실제 시계 프레임 간격 <code>frame=</code> 을 더하고 <code>steady.sh</code> 로 다시 잼</td></tr>
+<tr><td>측정 중 블루스크린 두 번(2026-12-02, 0x1E)</td><td>확정하지 못함</td><td>긴 반복 대신 짧은 라운드로 나누고 결과를 한 줄씩 바로 파일에 씀</td></tr>
+</table>
+</section>
+
+<section id="limits">
+<h2>8. 한계와 남은 일</h2>
+<ul>
+<li><b>카드 모양.</b> 텍스처의 덤불 그림이 메시보다 가로로 길어 키 큰 풀이 눌리고, 먼 띠가 메시보다 덜 얼룩덜룩합니다. 메시마다 카드 그림을 구우면 맞출 수 있습니다(계획 3단계).</li>
+<li><b>적용되지 않는 곳.</b> GPU 컬링을 켜면 LOD 가 꺼집니다. 그림자·비 차폐·선택 외곽선은 가까운 메시 그대로입니다. 스키닝 메시와 바다는 연결해도 LOD 를 하지 않습니다.</li>
+<li><b>거리만 봄.</b> 오브젝트 크기(스케일)는 거리에 반영하지 않습니다. LOD 는 한 단계(가까운 메시 → 먼 메시)뿐입니다.</li>
+<li><b>2단계의 효과.</b> 움직일 때 튐이 덜 보이는지는 숫자로 보이지 못했습니다(<a href="#v-none">5.4</a>). 크로스페이드를 끄는 것(<code>--lod-fade=0</code>, 에디터 "LOD fade")도 선택지입니다.</li>
+<li><b>CPU 비용.</b> 이 커밋 시점에는 CPU 가 프레임을 정해 LOD 의 CPU 비용이 그대로 프레임에 얹혔습니다. 이후 그리기 목록 캐시로 먼 항목 만들기는 목록을 다시 만드는 프레임에만 돕니다(<a href="#later">1.1</a>). <code>DrawItems</code> 의 거리 판정은 매 프레임 남아 있습니다.</li>
+<li><b>에디터 편집 UI 없음.</b> 연결은 씬 파일·생성기로만 설정합니다.</li>
+<li><b>하지 않은 것(계획 3단계):</b> GPU 컬링 경로(<code>CS_InstanceCull</code> 이 거리로 스트림을 나눔), 메시별로 구운 카드, 알파 밉 보정, 카드 그림자, 화면 크기 기준 LOD, 여러 단계 LOD.</li>
+</ul>
+</section>
+
+<section id="tools">
+<h2>9. 테스트 씬과 도구</h2>
+<p>테스트 씬은 <code>Projects/SherlockTestScenes/Assets/Scenes/InstancingFoliage.json</code> 하나입니다. 생성기 순서는 아래와 같습니다.</p>
+<ol>
+<li><code>python Projects/SherlockTestScenes/Scripts/Tests/make_grass_cards.py</code> → <code>Models/GrassCards01/grass_cards.gltf</code>·<code>.bin</code></li>
+<li><code>python Projects/SherlockTestScenes/Scripts/Tests/make_foliage_test_scene.py</code>: <code>GRASS_CARDS = True</code>, <code>GRASS_CARD_DISTANCE = 15.0</code> 이면 풀 메시 항목마다 같은 종류의 카드를 <code>farMesh</code> 로 이음</li>
+</ol>
+<p>나중에 같은 생성기로 만든 <code>InstancingFoliageMoving1.json</code>·<code>InstancingFoliageMoving10.json</code>(그리기 목록 캐시 측정용)에도 같은 연결 8 개가 있습니다.</p>
+<p>스크린샷: <code>x64\Release\SherlockEditor.exe --project=Projects\SherlockTestScenes\SherlockTestScenes.sherlock --scene=InstancingFoliage.json --exit-after=60 --frame-dt=0.0166667 --screenshot=out.png</code> 에 <code>--mesh-lod=0</code> / <code>--lod-fade=0</code> 을 붙입니다.</p>
+<p>원자료 <code>docs/report/data/2026-12-02-foliage-lod/</code>(스크린샷 PNG 는 넣지 않음):</p>
+<table>
+<tr><th>파일</th><th>하는 일 → 결과</th></tr>
+<tr><td><code>steady.sh</code>, <code>stats.py</code></td><td>주 결과 6 라운드 × off·hard·fade → <code>S-steady.csv</code>. <code>bash steady.sh out.csv 1 6</code> → <code>python stats.py out.csv</code></td></tr>
+<tr><td><code>bench4.sh</code></td><td>Before 를 넣은 4 라운드(200/800 방식) → <code>B4-sections.csv</code>, <code>B4-fps.csv</code></td></tr>
+<tr><td><code>bench-s1sort.sh</code></td><td>1단계 첫 구현(<code>m_farItems</code> 정렬) → <code>S1sort-sections.csv</code>, <code>S1sort-fps.csv</code></td></tr>
+<tr><td>—</td><td>2단계 첫 빌드(LOD 판정이 패스 몫 검사보다 앞) → <code>S2pre-sections.csv</code>, <code>S2pre-fps.csv</code></td></tr>
+<tr><td><code>steady.sh</code></td><td><code>lodLead</code> 만 거리를 보는 중간 빌드 → <code>S2mid-steady.csv</code></td></tr>
+<tr><td><code>README.md</code></td><td>빌드·변형 이름, 파일별 소스, 임시 <code>ProfileScope</code> 값</td></tr>
+</table>
+<p>그림: <code>docs/images/2026-12-02-foliage-lod-off.png</code>, <code>-fade.png</code>, <code>-band-zoom.png</code>, <code>-mesh-vs-card.png</code>.</p>
+</section>
+
+<section id="files">
+<h2>10. 파일 목록</h2>
+<p>커밋 <code>ca55476</code> 기준입니다. 경로는 저장소 루트 기준입니다.</p>
+<p><b>새 파일</b></p>
+<ul>
+<li><code>SherlockEngine/Shaders/LodFade.hlsli</code>, <code>BasicLodFadeVertexShader.hlsl</code>, <code>BasicLodFadePixelShader.hlsl</code>, <code>GBufferLodFadePixelShader.hlsl</code></li>
+<li><code>Projects/SherlockTestScenes/Scripts/Tests/make_grass_cards.py</code>, <code>Projects/SherlockTestScenes/Assets/Models/GrassCards01/grass_cards.gltf</code>·<code>.bin</code></li>
+<li><code>docs/report/foliage-lod-before-after.html</code>, <code>docs/report/data/2026-12-02-foliage-lod/</code>, 그림 <code>docs/images/2026-12-02-foliage-lod-*.png</code> 네 장</li>
+</ul>
+<p><b>고친 파일</b></p>
+<ul>
+<li><code>SherlockEngine/Scene/Scene.h</code>, <code>Scene.cpp</code>, <code>SceneSerializer.cpp</code></li>
+<li><code>SherlockEngine/Graphics/Renderer.h</code>, <code>Renderer.cpp</code>, <code>RendererDeferred.cpp</code></li>
+<li><code>SherlockEngine/Shaders/Mesh.hlsli</code>, <code>BasicVertexShader.hlsl</code>, <code>BasicPixelShader.hlsl</code>, <code>GBufferPixelShader.hlsl</code></li>
+<li><code>SherlockEngine/App/AppBase.cpp</code>, <code>Editor/DebugUI.cpp</code>, <code>Editor/EditorAutomation.cpp</code>, <code>SherlockEngine.vcxproj</code>, <code>SherlockEngine.vcxproj.filters</code></li>
+<li><code>Projects/SherlockTestScenes/Assets/Scenes/InstancingFoliage.json</code>, <code>Projects/SherlockTestScenes/Scripts/Tests/make_foliage_test_scene.py</code></li>
+<li>문서: 계획(당시 <code>docs/plan/foliage-billboard-lod-plan.html</code>, 구현하면서 바뀐 점 상자), <code>docs/index.html</code>, <code>docs/overview/glossary.html</code>(메시 LOD·디더 크로스페이드 행), <code>docs/overview/rendering-analysis.html</code><br>공부 문서 <code>instancing-study</code>·<code>rhi-pso-study</code>·<code>frame-structure-study</code>·<code>gpu-culling-study</code>, 보고서 <code>builddrawlist-cpu-before-after</code>·<code>foliage-shadow-before-after</code>(링크)</li>
+</ul>
+</section>
+</main>
+</div>
+<script src="../../memo.js"></script>
+</body>
+</html>
