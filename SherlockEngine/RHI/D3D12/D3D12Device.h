@@ -191,6 +191,7 @@ private:
 	D3D12DescriptorHeap m_rtvHeap;          // CPU
 	D3D12DescriptorHeap m_dsvHeap;          // CPU
 	D3D12DescriptorHeap m_srvStaging;       // CPU. 텍스처마다 SRV 하나
+	uint32_t m_nullSrv = D3D12DescriptorHeap::kInvalid;   // m_srvStaging 의 빈 SRV (힙이 가득 찼을 때 대체)
 	D3D12DescriptorHeap m_samplerStaging;   // CPU
 	D3D12DescriptorHeap m_srvHeap;          // 셰이더 가시. ResourceSet 테이블 + ImGui
 	D3D12DescriptorHeap m_samplerHeap;      // 셰이더 가시

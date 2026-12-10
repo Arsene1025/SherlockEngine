@@ -335,10 +335,23 @@ bool D3D12Device::InitFrameResources()
 	if (!m_rtvHeap.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 64, false, L"RTVHeap")) return false;
 	// DSV: 깊이 텍스처마다 쓰기용 + (읽기 전용 깊이 패스에 쓰면) 읽기 전용 한 칸. 리사이즈는 해제가 미뤄져 옛것과 새것이 잠시 겹침.
 	if (!m_dsvHeap.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 32, false, L"DSVHeap")) return false;
-	if (!m_srvStaging.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1024, false, L"SRVStaging")) return false;
+	// 스테이징 SRV: 텍스처마다 한 칸 (CPU 전용이라 크게 잡아도 GPU 메모리를 쓰지 않음). 셰이더 가시 SRV: ResourceSet 테이블을 영구로 잡음
+	// (재질 · 파티클 이미터마다 셋 7개 · 후처리). 4096 · 1024 는 큰 씬(DockToCarrier)에서 모자랐음 — 칸당 32 B 라 65536 칸 = 2 MB.
+	// 리소스 바인딩 티어 1 의 셰이더 가시 힙 한도는 1,000,000. 끝날 때 최대 사용량을 로그로 남김.
+	if (!m_srvStaging.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 16384, false, L"SRVStaging")) return false;
 	if (!m_samplerStaging.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, 64, false, L"SamplerStaging")) return false;
-	if (!m_srvHeap.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 4096, true, L"SRVHeap(GPU)")) return false;
+	if (!m_srvHeap.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 65536, true, L"SRVHeap(GPU)")) return false;
 	if (!m_samplerHeap.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, 256, true, L"SamplerHeap(GPU)")) return false;
+	// 빈 SRV 한 칸 (스테이징 힙이 가득 찼을 때 GetSRV 가 돌려주는 대체 — 셰이더가 읽으면 0)
+	{
+		m_nullSrv = m_srvStaging.Allocate(1);
+		D3D12_SHADER_RESOURCE_VIEW_DESC vd = {};
+		vd.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+		vd.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+		vd.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+		vd.Texture2D.MipLevels = 1;
+		m_device->CreateShaderResourceView(nullptr, &vd, m_srvStaging.Cpu(m_nullSrv));
+	}
 
 	Log::Info("D3D12 프레임 자원: 프레임 %u개 동시 진행, 업로드 링 %llu MB/프레임, 셰이더 가시 힙 SRV %u / 샘플러 %u", kFrameCount, kUploadRingSize / (1024 * 1024), m_srvHeap.GetCapacity(), m_samplerHeap.GetCapacity());
 	return true;
@@ -417,6 +430,11 @@ void D3D12Device::ReleaseDevice()
 	m_dispatchIndirectSignature.Reset();
 	m_rtvHeap.Release();
 	m_dsvHeap.Release();
+	if (m_srvHeap.Get() != nullptr)
+	{
+		Log::Info("D3D12 디스크립터 힙 최대 사용: 셰이더 가시 SRV %u / %u, 스테이징 SRV %u / %u, 셰이더 가시 샘플러 %u / %u",
+			m_srvHeap.GetPeak(), m_srvHeap.GetCapacity(), m_srvStaging.GetPeak(), m_srvStaging.GetCapacity(), m_samplerHeap.GetPeak(), m_samplerHeap.GetCapacity());
+	}
 	m_srvStaging.Release();
 	m_samplerStaging.Release();
 	m_srvHeap.Release();
@@ -1232,6 +1250,14 @@ D3D12_CPU_DESCRIPTOR_HANDLE D3D12Device::GetSRV(D3D12Texture& texture)
 	if (texture.srv == D3D12DescriptorHeap::kInvalid)
 	{
 		texture.srv = m_srvStaging.Allocate(1);
+		if (texture.srv == D3D12DescriptorHeap::kInvalid)
+		{
+			// 스테이징 힙이 가득 참 — 잘못된 핸들을 쓰지 않고 빈 SRV(검정)를 돌려줌. 다음에 다시 시도
+			static bool warned = false;
+			if (!warned) Log::Error("GetSRV : 스테이징 SRV 힙 부족 (%u 칸). 이 텍스처는 빈 SRV 로 읽힘.", m_srvStaging.GetCapacity());
+			warned = true;
+			return m_srvStaging.Cpu(m_nullSrv);
+		}
 		D3D12_SHADER_RESOURCE_VIEW_DESC vd = {};
 		const DXGI_FORMAT format = D3D12Convert::ToDXGI(texture.desc.format);
 		vd.Format = texture.typeless ? D3D12Convert::DepthShaderView(format) : format;   // D32 → R32_FLOAT
