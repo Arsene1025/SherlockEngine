@@ -341,7 +341,9 @@ bool D3D12Device::InitFrameResources()
 	if (!m_srvStaging.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 16384, false, L"SRVStaging")) return false;
 	if (!m_samplerStaging.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, 64, false, L"SamplerStaging")) return false;
 	if (!m_srvHeap.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 65536, true, L"SRVHeap(GPU)")) return false;
-	if (!m_samplerHeap.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, 256, true, L"SamplerHeap(GPU)")) return false;
+	// 셰이더 가시 샘플러: 셋마다 자기 샘플러를 복사해 둠 (같은 프리셋도 셋마다 따로). 256 은 DockToCarrier 에서 가득 참 — 2048 이 D3D12 한도
+	// (D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE).
+	if (!m_samplerHeap.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE, true, L"SamplerHeap(GPU)")) return false;
 	// 빈 SRV 한 칸 (스테이징 힙이 가득 찼을 때 GetSRV 가 돌려주는 대체 — 셰이더가 읽으면 0)
 	{
 		m_nullSrv = m_srvStaging.Allocate(1);
