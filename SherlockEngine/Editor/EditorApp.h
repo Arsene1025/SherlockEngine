@@ -27,6 +27,7 @@ public:
 	};
 
 	EditorApp();
+	~EditorApp() override;   // 재생 중에 에디터를 닫아도 stat 기록을 파일로 남김
 
 protected:
 	virtual bool OnInitialize() override;
@@ -80,6 +81,7 @@ private:
 		Paused
 	};
 	void StartPlay();
+	void UpdateStatCapture();   // 재생 중 stat 기록 (Editor/StatCapture.h). OnUpdate 맨 앞에서 부름
 	void StopPlay();
 	void TogglePause();
 	void StepFrame();   // Paused 에서 고정 스텝 한 번

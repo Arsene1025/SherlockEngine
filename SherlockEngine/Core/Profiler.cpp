@@ -219,6 +219,12 @@ namespace Profiler
 	{
 		return S().gpuLastFrame;
 	}
+	uint64_t GetCpuFrameNumber()
+	{
+		// BeginFrame 은 끝난 프레임(번호 frameCounter − 1)을 cpuLast 로 넘긴 뒤 frameCounter 를 올림 → 지금은 frameCounter − 2.
+		const uint64_t counter = S().frameCounter;
+		return counter >= 2 ? counter - 2 : 0;
+	}
 	float GetCpuFrameMs()
 	{
 		return S().cpuFrameMs;

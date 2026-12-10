@@ -21,6 +21,7 @@
 #include "UI/UIEvent.h"
 #include "UI/UISystem.h"
 #include "RHI/Device.h"
+#include "Editor/StatCapture.h"
 #include <imgui.h>
 #include <imgui_internal.h>   // DockBuilder (아직 내부 API)
 #include <ImGuizmo.h>
@@ -3812,6 +3813,23 @@ void Editor::DrawStats(Engine& engine, const char* sceneName, const ModelStats& 
 	const Renderer::Stats& stats = engine.GetRenderer().GetStats();
 	const Time& time = engine.GetTime();
 	ImGui::TextWrapped("%.1f FPS   %.2f ms/frame   scene view %ux%u", time.GetFps(), time.GetAverageFrameMs(), m_sceneWidth, m_sceneHeight);
+	{
+		// 재생 중 stat 기록 (Editor/StatCapture.h). 켜 두면 ▶ 부터 ■ 까지 프레임마다 모아 Stop 에서 CSV 로 씀
+		bool armed = StatCapture::IsArmed();
+		if (ImGui::Checkbox("Record stats during Play", &armed))
+		{
+			StatCapture::SetArmed(armed);
+		}
+		ImGui::SameLine();
+		if (StatCapture::IsRecording())
+		{
+			ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.3f, 1.0f), "REC %zu frames", StatCapture::GetFrameCount());
+		}
+		else if (!StatCapture::GetLastOutputDir().empty())
+		{
+			ImGui::TextDisabled("saved: %s", Log::ToUtf8(StatCapture::GetLastOutputDir().c_str()).c_str());
+		}
+	}
 	ImGui::TextWrapped("draws %u (+%u shadow, %u views)   draw items %u, culled main %u / shadow %u   triangles %u (main only)   PSO switches %u   set switches %u   mesh switches %u   PSO cache %zu", stats.draws, stats.shadowDraws, stats.shadowViews, stats.drawItems, stats.culled, stats.shadowCulled, stats.triangles, stats.pipelineSwitches, stats.resourceSetSwitches, stats.meshSwitches, engine.GetRenderer().GetPipelineCount());
 	if (stats.particleEmitters + stats.particleEmittersIdle > 0)   // 모두 쉬어도 idle 수가 보이게
 	{

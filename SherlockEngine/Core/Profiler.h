@@ -51,6 +51,7 @@ namespace Profiler
 	const std::vector<CpuSample>& GetCpuSamples();   // 직전 프레임
 	const std::vector<GpuSample>& GetGpuSamples();   // 가장 최근에 완료된 프레임
 	uint64_t GetGpuFrameNumber();                    // 그 프레임 번호
+	uint64_t GetCpuFrameNumber();                    // GetCpuSamples 가 담은 직전 프레임의 번호 (GPU 프레임 번호와 같은 기준)
 	float GetCpuFrameMs();                           // 직전 프레임의 최상위 구간 합
 	float GetGpuFrameMs();                           // GPU 최상위 구간 합
 	bool IsEnabled();

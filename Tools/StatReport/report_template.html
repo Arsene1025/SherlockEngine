@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface-1: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11,11,11,0.10);
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  --bar: #84b9f3;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface-1: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255,255,255,0.10);
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --bar: #1b64be;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface-1: #191919;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255,255,255,0.10);
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --bar: #1b64be;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--text-primary);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+  padding: 32px 24px 64px;
+}
+main { max-width: 1120px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; }
+h2 { font-size: 16px; margin: 40px 0 4px; font-weight: 650; }
+.sub { color: var(--text-secondary); margin: 0 0 12px; }
+.note { color: var(--text-secondary); font-size: 13px; margin: 6px 0 0; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 20px; }
+.tile .label { color: var(--text-secondary); font-size: 12px; }
+.tile .value { font-size: 26px; font-weight: 650; line-height: 1.2; margin-top: 2px; }
+.tile .unit { font-size: 13px; color: var(--text-secondary); font-weight: 400; margin-left: 2px; }
+.tile .hint { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+.verdict { margin-top: 16px; display: flex; gap: 12px; align-items: flex-start; }
+.verdict .badge { flex: none; font-weight: 650; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
+.verdict .badge::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--dot); }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--text-secondary); font-size: 12px; margin-bottom: 6px; }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 2px; margin-right: 6px; vertical-align: 3px; background: var(--c); border-radius: 1px; }
+.tooltip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); white-space: nowrap; display: none; z-index: 2; }
+.tooltip .row { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
+.tooltip .key::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--c); }
+.tooltip .head { color: var(--text-secondary); margin-bottom: 4px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--grid); }
+th { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+th:first-child, td:first-child { text-align: left; }
+td.name { white-space: nowrap; }
+td.barcell { width: 26%; }
+.barwrap { height: 8px; background: transparent; }
+.bar { height: 8px; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 1px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+details summary { cursor: pointer; color: var(--text-secondary); margin-top: 8px; }
+.muted { color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+  <h1 id="title"></h1>
+  <p class="sub" id="metaLine"></p>
+  <p class="note">에디터 안에서 잰 값입니다. GPU "Frame"에는 에디터 ImGui 를 그리는 UIPass 가 들어 있고, 게임 화면은 창 전체가 아니라 씬 뷰 크기로 그립니다. 일시정지 프레임은 뺐습니다.</p>
+
+  <div class="tiles" id="tiles"></div>
+  <div class="card verdict" id="verdict"></div>
+
+  <h2>초당 평균 시간</h2>
+  <p class="sub">1초 구간마다의 평균. 프레임 간격은 Present 대기까지 포함한 실제 간격이고, CPU 일은 Profiler 구간 합에서 Present 를 뺀 값입니다.</p>
+  <div class="card">
+    <div class="legend" id="legend1"></div>
+    <div class="chart" id="chart1"></div>
+  </div>
+
+  <h2>프레임마다의 간격</h2>
+  <p class="sub" id="chart2Sub">모든 프레임. 솟은 곳이 끊김입니다.</p>
+  <div class="card">
+    <div class="chart" id="chart2"></div>
+  </div>
+
+  <h2>분포</h2>
+  <div class="card"><table id="pctTable"></table></div>
+
+  <h2>끊김</h2>
+  <p class="sub" id="hitchSub"></p>
+  <div class="card" id="hitchCard"><table id="hitchTable"></table></div>
+
+  <h2>구간별 시간</h2>
+  <p class="sub">프레임당 평균(그 구간이 없던 프레임은 0). 막대는 평균 프레임 간격 대비 비율입니다.</p>
+  <div class="cols">
+    <div class="card"><table id="cpuTable"></table></div>
+    <div class="card"><table id="gpuTable"></table></div>
+  </div>
+
+  <h2>렌더 통계</h2>
+  <div class="card"><table id="renderTable"></table></div>
+
+  <details>
+    <summary>초당 값 표 보기</summary>
+    <div class="card" style="margin-top:8px"><table id="secTable"></table></div>
+  </details>
+</main>
+</div>
+<script>
+const D = __DATA__;
+const S = D.summary;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const f = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v)) ? "—" : Number(v).toFixed(d);
+const intf = (v) => (v === null || v === undefined) ? "—" : Math.round(v).toLocaleString("ko-KR");
+const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const css = (name) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim();
+
+// ---- 머리 ----
+const M = D.meta;
+$("title").textContent = `${M.scene || "Scene"} 재생 stat`;
+$("metaLine").textContent = [
+  `${M.start} ~ ${(M.end || "").slice(11)}`,
+  `${M.backend} · ${M.config}`,
+  `씬 뷰 ${S.viewSize}${S.viewSizes > 1 ? ` 외 ${S.viewSizes - 1}가지` : ""}`,
+  `재생 ${mmss(S.playSeconds)} (${S.frames.toLocaleString("ko-KR")} 프레임)`,
+  S.pausedFrames ? `일시정지 ${S.pausedFrames.toLocaleString("ko-KR")} 프레임 제외` : null,
+  `VSync ${S.vsyncFrames === 0 ? "꺼짐" : S.vsyncFrames === S.frames ? "켜짐" : "중간에 바뀜"}`,
+  D.scenes.length > 1 ? `씬 ${D.scenes.length}개` : null,
+].filter(Boolean).join("  ·  ");
+
+const tiles = [
+  ["평균 FPS", f(S.avgFps, 1), "", `${f(S.avgDt)} ms / 프레임`],
+  ["1% low FPS", f(S.low1Fps, 1), "", "가장 느린 1% 프레임의 평균"],
+  ["p99 프레임", f(S.p99), "ms", `p95 ${f(S.p95)} · 최대 ${f(S.max, 1)}`],
+  ["CPU 일", f(S.cpuWorkAvg), "ms", `p95 ${f(S.cpuWorkP95)} · Present 대기 ${f(S.presentAvg)}`],
+  ["GPU", f(S.gpuAvg), "ms", `p95 ${f(S.gpuP95)} · 최대 ${f(S.gpuMax, 1)}`],
+  ["끊김", intf(S.hitchCount), "회", `${f(S.hitchThreshold, 1)} ms 이상인 프레임`],
+];
+$("tiles").innerHTML = tiles.map(([l, v, u, h]) => `<div class="card tile"><div class="label">${l}</div><div class="value">${v}<span class="unit">${u}</span></div><div class="hint">${h}</div></div>`).join("");
+
+const V = S.verdict;
+const dot = { gpu: "var(--serious)", cpu: "var(--serious)", vsync: "var(--good)", mixed: "var(--warning)" }[V.kind];
+$("verdict").innerHTML = `<span class="badge" style="--dot:${dot}">${esc(V.title)}</span><div>${esc(V.detail)}<div class="muted" style="font-size:12px;margin-top:2px">프레임 간격 대비 GPU ${f(V.gpuRatio * 100, 0)}% · CPU 일 ${f(V.cpuRatio * 100, 0)}% · 16.7 ms(60 FPS) 넘은 프레임 ${S.over16.toLocaleString("ko-KR")}개 · 33.3 ms(30 FPS) 넘은 프레임 ${S.over33.toLocaleString("ko-KR")}개</div></div>`;
+
+// ---- 선 차트 ----
+function niceMax(v) {
+  const steps = [1, 2, 2.5, 5, 10];
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const s of steps) if (s * p >= v) return s * p;
+  return 10 * p;
+}
+
+function lineChart(el, opts) {
+  const { x, series, height = 260, yMax, refs = [], tip } = opts;
+  const W = el.clientWidth, H = height, L = 44, R = 70, T = 24, B = 26;
+  const pw = W - L - R, ph = H - T - B;
+  const x0 = x[0], x1 = x[x.length - 1] || 1;
+  const sx = (v) => L + (x1 > x0 ? (v - x0) / (x1 - x0) : 0) * pw;
+  const sy = (v) => T + ph - Math.min(v, yMax) / yMax * ph;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img">`;
+  const tickCount = 5;
+  for (let i = 0; i <= tickCount; i++) {
+    const v = yMax * i / tickCount, y = sy(v);
+    svg += `<line x1="${L}" x2="${L + pw}" y1="${y}" y2="${y}" stroke="${i === 0 ? css("--axis") : css("--grid")}" stroke-width="1"/>`;
+    svg += `<text x="${L - 6}" y="${y + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
+  }
+  for (const r of refs) {
+    if (r.y > yMax) continue;
+    const y = sy(r.y);
+    svg += `<line x1="${L}" x2="${L + pw}" y1="${y}" y2="${y}" stroke="${css("--axis")}" stroke-dasharray="4 4"/>`;
+    svg += `<text x="${L + pw + 6}" y="${y + 4}">${r.label}</text>`;
+  }
+  const xt = Math.max(1, Math.round((x1 - x0) / 8 / 30) * 30) || 30;
+  for (let v = Math.ceil(x0 / xt) * xt; v <= x1; v += xt) {
+    svg += `<text x="${sx(v)}" y="${H - 6}" text-anchor="middle">${mmss(v)}</text>`;
+  }
+  svg += `<text x="${L - 6}" y="${T - 12}" text-anchor="end">ms</text>`;
+  // 선: 픽셀 열마다 최소·최대만 남겨 스파이크가 사라지지 않게 줄임
+  const ends = [];
+  for (const s of series) {
+    let d = "", last = null;
+    const cols = new Map();
+    s.values.forEach((v, i) => {
+      if (v === null || v === undefined) return;
+      const px = Math.round(sx(x[i]));
+      const c = cols.get(px);
+      if (!c) cols.set(px, { min: v, max: v, first: v, lastv: v });
+      else { c.min = Math.min(c.min, v); c.max = Math.max(c.max, v); c.lastv = v; }
+    });
+    for (const [px, c] of cols) {
+      const pts = c.min === c.max ? [c.first] : [c.first, c.max, c.min, c.lastv];
+      for (const v of pts) { d += `${d ? "L" : "M"}${px},${sy(v).toFixed(1)}`; }
+      last = [px, sy(c.lastv), c.lastv];
+    }
+    svg += `<path d="${d}" fill="none" stroke="${css(s.color)}" stroke-width="${s.width || 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (s.label && last) ends.push({ y: last[1], label: s.label });
+  }
+  // 선 끝 라벨: 겹치지 않게 위아래로 최소 13px 벌림
+  ends.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 13);
+  for (const e of ends) svg += `<text x="${L + pw + 6}" y="${e.y + 4}" style="fill:var(--text-primary)">${e.label}</text>`;
+  if (opts.clipped) {
+    for (const px of opts.clipped) svg += `<circle cx="${sx(px)}" cy="${T + 2}" r="3" fill="${css("--critical")}"/>`;
+  }
+  svg += `<line class="cross" x1="0" x2="0" y1="${T}" y2="${T + ph}" stroke="${css("--axis")}" visibility="hidden"/>`;
+  for (const s of series) svg += `<circle class="hdot" r="4" fill="${css(s.color)}" stroke="${css("--surface-1")}" stroke-width="2" visibility="hidden"/>`;
+  svg += `<rect x="${L}" y="${T}" width="${pw}" height="${ph}" fill="transparent" class="hit"/>`;
+  svg += `</svg><div class="tooltip"></div>`;
+  el.innerHTML = svg;
+
+  const hit = el.querySelector(".hit"), cross = el.querySelector(".cross"), dots = el.querySelectorAll(".hdot"), tt = el.querySelector(".tooltip");
+  const nearest = (xv) => { let lo = 0, hi = x.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (x[m] < xv) lo = m + 1; else hi = m; } if (lo > 0 && Math.abs(x[lo - 1] - xv) < Math.abs(x[lo] - xv)) lo--; return lo; };
+  hit.addEventListener("mousemove", (e) => {
+    const rect = el.querySelector("svg").getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (W / rect.width);
+    const i = nearest(x0 + (mx - L) / pw * (x1 - x0));
+    const px = sx(x[i]);
+    cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible");
+    series.forEach((s, k) => {
+      const v = s.values[i];
+      if (v === null || v === undefined) { dots[k].setAttribute("visibility", "hidden"); return; }
+      dots[k].setAttribute("cx", px); dots[k].setAttribute("cy", sy(v)); dots[k].setAttribute("visibility", "visible");
+    });
+    tt.innerHTML = tip(i);
+    tt.style.display = "block";
+    const left = px / W * rect.width;
+    tt.style.left = (left + 14 + tt.offsetWidth > rect.width ? left - tt.offsetWidth - 14 : left + 14) + "px";
+    tt.style.top = "8px";
+  });
+  hit.addEventListener("mouseleave", () => { tt.style.display = "none"; cross.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); });
+}
+
+const sec = D.seconds;
+const series1 = [
+  { name: "프레임 간격", label: "프레임", color: "--series-1", values: sec.map((s) => s.dt) },
+  { name: "CPU 일", label: "CPU", color: "--series-2", values: sec.map((s) => s.cpu) },
+  { name: "GPU", label: "GPU", color: "--series-3", values: sec.map((s) => s.gpu) },
+];
+$("legend1").innerHTML = series1.map((s) => `<span style="--c:var(${s.color})">${s.name}</span>`).join("");
+const row = (c, k, v) => `<div class="row"><span class="key" style="--c:var(${c})">${k}</span><span>${v}</span></div>`;
+
+function drawCharts() {
+  const max1 = Math.max(...sec.map((s) => Math.max(s.dt, s.cpu, s.gpu || 0)));
+  lineChart($("chart1"), {
+    x: sec.map((s) => s.t), series: series1, yMax: niceMax(Math.max(max1 * 1.1, 1)),
+    refs: [{ y: 1000 / 60, label: "60 FPS" }, { y: 1000 / 30, label: "30 FPS" }],
+    tip: (i) => `<div class="head">${mmss(sec[i].t)} · ${f(sec[i].fps, 1)} FPS</div>` +
+      row("--series-1", "프레임 간격", `${f(sec[i].dt)} ms`) + row("--series-2", "CPU 일", `${f(sec[i].cpu)} ms`) +
+      row("--series-3", "GPU", `${f(sec[i].gpu)} ms`) + `<div class="row muted"><span>가장 긴 프레임</span><span>${f(sec[i].dtMax, 1)} ms</span></div>`,
+  });
+  const pf = D.perFrame;
+  const cap = niceMax(Math.max(S.p99 * 2, 1000 / 30 * 1.2));
+  const clipped = [];
+  pf.dt.forEach((v, i) => { if (v > cap) clipped.push(pf.t[i]); });
+  $("chart2Sub").textContent = `모든 프레임. 솟은 곳이 끊김입니다.` + (clipped.length ? ` 세로축은 ${cap} ms 에서 잘랐고, 그 위로 넘친 ${clipped.length}개 프레임은 위쪽 빨간 점으로 표시했습니다 (값은 마우스를 올리면 보입니다).` : "");
+  lineChart($("chart2"), {
+    x: pf.t, series: [{ name: "프레임 간격", color: "--series-1", values: pf.dt, width: 1 }], yMax: cap, height: 200, clipped,
+    refs: [{ y: 1000 / 60, label: "60 FPS" }, { y: 1000 / 30, label: "30 FPS" }],
+    tip: (i) => `<div class="head">${mmss(pf.t[i])} (${f(pf.t[i], 2)} s)</div>` + row("--series-1", "프레임 간격", `${f(pf.dt[i])} ms`),
+  });
+}
+drawCharts();
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawCharts, 150); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawCharts);
+
+// ---- 표 ----
+$("pctTable").innerHTML = `<tr><th></th><th>평균</th><th>중앙값</th><th>p95</th><th>p99</th><th>최대</th></tr>` +
+  `<tr><td>프레임 간격 (ms)</td><td>${f(S.avgDt)}</td><td>${f(S.p50)}</td><td>${f(S.p95)}</td><td>${f(S.p99)}</td><td>${f(S.max)}</td></tr>` +
+  `<tr><td>FPS (1000 / 간격)</td><td>${f(S.avgFps, 1)}</td><td>${f(1000 / S.p50, 1)}</td><td>${f(1000 / S.p95, 1)}</td><td>${f(1000 / S.p99, 1)}</td><td>${f(1000 / S.max, 1)}</td></tr>`;
+
+$("hitchSub").textContent = S.hitchCount
+  ? `프레임 간격이 ${f(S.hitchThreshold, 1)} ms(중앙값의 2배 또는 중앙값 + 8 ms 중 큰 값) 이상인 프레임 ${S.hitchCount}개 중 긴 순서로 ${D.hitches.length}개. "늘어난 구간"은 그 프레임에서 중앙값보다 크게 늘어난 CPU 구간(ms)입니다.`
+  : "기준을 넘는 끊김이 없었습니다.";
+if (!D.hitches.length) $("hitchCard").style.display = "none";
+$("hitchTable").innerHTML = D.hitches.length ? `<tr><th>시각</th><th>간격 ms</th><th>CPU 합 ms</th><th>GPU ms</th><th style="text-align:left">늘어난 구간</th></tr>` +
+  D.hitches.map((h) => `<tr><td>${mmss(h.t)} <span class="muted">(${f(h.t, 1)} s)</span></td><td>${f(h.dt, 1)}</td><td>${f(h.cpu, 1)}</td><td>${f(h.gpu, 1)}</td><td style="text-align:left">${esc(h.culprits)}</td></tr>`).join("") : "";
+
+function sectionTable(el, title, list) {
+  if (!list.length) { el.innerHTML = `<tr><th>${title}</th></tr><tr><td class="muted">값 없음</td></tr>`; return; }
+  el.innerHTML = `<tr><th>${title}</th><th>평균</th><th>p95</th><th>최대</th><th></th></tr>` + list.map((s) =>
+    `<tr><td class="name" style="padding-left:${8 + s.depth * 14}px" title="${s.presence < 0.999 ? `${f(s.presence * 100, 0)}% 프레임에 나옴` : ""}">${esc(s.name)}${s.presence < 0.999 ? ` <span class="muted">(${f(s.presence * 100, 0)}%)</span>` : ""}</td>` +
+    `<td>${f(s.avg, 3)}</td><td>${f(s.p95, 3)}</td><td>${f(s.max, 2)}</td>` +
+    `<td class="barcell"><div class="barwrap"><div class="bar" style="width:${Math.min(100, s.share * 100).toFixed(1)}%" title="${f(s.share * 100, 1)}%"></div></div></td></tr>`).join("");
+}
+sectionTable($("cpuTable"), "CPU 구간 (ms)", D.cpuSections);
+sectionTable($("gpuTable"), "GPU 구간 (ms)", D.gpuSections);
+
+$("renderTable").innerHTML = `<tr><th>항목 (프레임당)</th><th>평균</th><th>최소</th><th>최대</th></tr>` +
+  D.render.map((r) => `<tr><td>${r.label}</td><td>${intf(r.avg)}</td><td>${intf(r.min)}</td><td>${intf(r.max)}</td></tr>`).join("");
+
+$("secTable").innerHTML = `<tr><th>시각</th><th>FPS</th><th>프레임 ms</th><th>가장 긴 프레임 ms</th><th>CPU 일 ms</th><th>GPU ms</th></tr>` +
+  sec.map((s) => `<tr><td>${mmss(s.t)}</td><td>${f(s.fps, 1)}</td><td>${f(s.dt)}</td><td>${f(s.dtMax, 1)}</td><td>${f(s.cpu)}</td><td>${f(s.gpu)}</td></tr>`).join("");
+</script>
+</body>
+</html>

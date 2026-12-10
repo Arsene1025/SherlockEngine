@@ -62,6 +62,9 @@
     <ClCompile Include="Editor\EditorAutomation.cpp">
       <Filter>Editor</Filter>
     </ClCompile>
+    <ClCompile Include="Editor\StatCapture.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
     <ClCompile Include="Editor\EditorHistory.cpp">
       <Filter>Editor</Filter>
     </ClCompile>
@@ -354,6 +357,9 @@
       <Filter>Editor</Filter>
     </ClInclude>
     <ClInclude Include="Editor\EditorAutomation.h">
+      <Filter>Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Editor\StatCapture.h">
       <Filter>Editor</Filter>
     </ClInclude>
     <ClInclude Include="Editor\EditorHistory.h">

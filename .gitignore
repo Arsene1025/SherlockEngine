@@ -113,3 +113,6 @@ Projects/*/.vs/
 
 # understand-anything 플러그인 작업 캐시
 /.ua/
+
+# 에디터 재생 중 stat 기록 (Editor/StatCapture)
+logs/stat-capture/

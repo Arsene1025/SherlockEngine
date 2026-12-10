@@ -18,6 +18,8 @@
 #include "Editor/GameBuilder.h"
 #include "Editor/ProjectGenerator.h"
 #include "Editor/ProjectLauncher.h"
+#include "Editor/StatCapture.h"
+#include <filesystem>
 #include <imgui.h>
 #include <imgui_internal.h>   // 호버 중인 창 이름 (되돌리기 단계의 이름)
 #include <cmath>
@@ -47,9 +49,18 @@ EditorApp::EditorApp()
 {
 }
 
+EditorApp::~EditorApp()
+{
+	StatCapture::End();   // 재생 중에 창을 닫으면 StopPlay 를 거치지 않으므로 여기서 씀 (모은 값만 씀 — 엔진에 닿지 않음)
+}
+
 bool EditorApp::OnInitialize()
 {
 	ParseAutomation();
+	if (GetCommandLineOption(L"stat-capture") == L"1")
+	{
+		StatCapture::SetArmed(true);
+	}
 	TextureImporter::SetBuildEnabled(true);   // 에디터만 텍스처 변환 캐시를 만듦 (게임 빌드는 있으면 쓰기만 함)
 
 	// 씬은 설정 engine.scene 으로 정함 (실행 인자 --scene= 이 덮어씀). 기본은 데모 씬.
@@ -742,6 +753,7 @@ void EditorApp::OnUpdate(float dt)
 	Input& input = engine.GetInput();
 	const float totalTime = engine.GetTime().GetTotalTime();
 
+	UpdateStatCapture();   // 맨 앞: Profiler·dt·렌더 통계가 모두 직전 프레임 값인 시점
 	if (m_auto.active)
 	{
 		RunAutomation();
@@ -1015,9 +1027,51 @@ void EditorApp::StartPlay()
 	Log::Info("재생 시작: 오브젝트 %zu, 컴포넌트 %zu, 스냅샷 %zu 바이트", scene.GetObjects().size(), behaviours, m_playSnapshot.size());
 }
 
+void EditorApp::UpdateStatCapture()
+{
+	// 켜 둔 상태로 재생 중이면 기록. 재생 중에 체크를 켜면 그때부터, 끄면 그때까지 기록하고 파일을 씀.
+	const bool want = StatCapture::IsArmed() && m_playState != PlayState::Editing;
+	if (!want)
+	{
+		StatCapture::End();
+		return;
+	}
+	Engine& engine = GetEngine();
+	if (!StatCapture::IsRecording())
+	{
+		const std::string scene = m_editor.scenePath.empty() ? std::string(GetSceneName()) : Log::ToUtf8(std::filesystem::path(m_editor.scenePath).stem().c_str());
+		StatCapture::Begin(scene, engine.GetDevice().GetBackendName());
+		return;   // 이번 프레임의 Profiler 값은 재생을 누른 프레임 (스냅샷 저장 비용) — 다음 프레임부터 기록
+	}
+	const Renderer& renderer = engine.GetRenderer();
+	const Renderer::Stats& stats = renderer.GetStats();
+	StatCapture::FrameInput in;
+	in.state = m_playState == PlayState::Playing ? 'P' : 'Z';
+	in.vsync = engine.GetDevice().IsVSync();
+	in.rawDtMs = engine.GetTime().GetRawDeltaTime() * 1000.0f;
+	in.viewWidth = renderer.GetMainViewWidth();
+	in.viewHeight = renderer.GetMainViewHeight();
+	in.objects = static_cast<uint32_t>(engine.GetScene().GetObjects().size());
+	in.draws = stats.draws;
+	in.shadowDraws = stats.shadowDraws;
+	in.shadowViews = stats.shadowViews;
+	in.triangles = stats.triangles;
+	in.drawItems = stats.drawItems;
+	in.culled = stats.culled;
+	in.shadowCulled = stats.shadowCulled;
+	in.pipelineSwitches = stats.pipelineSwitches;
+	in.instancedBatches = stats.instancedBatches;
+	in.particleEmitters = stats.particleEmitters;
+	in.particlesSpawned = stats.particlesSpawned;
+	in.particleEmittersIdle = stats.particleEmittersIdle;
+	in.trails = stats.trails;
+	StatCapture::Sample(in);
+}
+
 void EditorApp::StopPlay()
 {
 	if (m_playState == PlayState::Editing) return;
+	StatCapture::End();   // 스냅샷 복원(씬 로드) 전에 닫음 — 복원 비용이 기록에 들어가지 않게
 	Engine& engine = GetEngine();
 	Scene& scene = engine.GetScene();
 	scene.EndPlay();
