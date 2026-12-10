@@ -3301,7 +3301,9 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	// 낙뢰 전역 번쩍임 (2단계, AdvanceLightning): IBL 세기 × (1 + flashAmbient × f), w 칸 = 하늘 배율에서 1 을 뺀 값 (PS_Sky 가 1 + w 를 곱함). 없으면 1·0.
 	perFrame.environmentParams = XMFLOAT4(m_environment.iblIntensity * m_lightningFlashAmbient, static_cast<float>(m_environment.specularMips), m_environment.irradianceLod, m_environment.hasEnvironment ? 1.0f : 0.0f);
 	perFrame.outputParams = XMFLOAT4(m_environment.exposure, m_environment.toneMapping ? 1.0f : 0.0f, m_environment.hasBrdfLut ? 1.0f : 0.0f, m_lightningFlashSky);
-	perFrame.shadowExtra = XMFLOAT4(m_shadowSettings.normalOffset, 0.0f, 0.0f, 0.0f);
+	// y·z = 스페큘러 AA (MaterialSurface.hlsli SpecularAntiAliasing, docs/features/taa-adaptive/taa-flicker-detection-plan.html 12장)
+	perFrame.shadowExtra = XMFLOAT4(m_shadowSettings.normalOffset, m_settings.specularAA ? (std::max)(m_settings.specularAAVariance, 0.0f) : 0.0f,
+									(std::max)(m_settings.specularAAMax, 0.0f), 0.0f);
 	perFrame.iblTint = XMFLOAT4(m_environment.iblTint.x, m_environment.iblTint.y, m_environment.iblTint.z, 0.0f);
 	// 디퍼드: 깊이 → 월드 위치 복원용 viewProj⁻¹, 픽셀 → UV 용 타깃 크기.
 	XMStoreFloat4x4(&perFrame.invViewProj, XMMatrixTranspose(XMMatrixInverse(nullptr, view * proj)));

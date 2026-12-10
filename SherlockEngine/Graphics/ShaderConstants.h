@@ -285,7 +285,7 @@ struct alignas(16) PerFrameConstants
 	// w = 미사용 HDR: x, y 는 톤 패스(TonemapPixelShader)가 읽음. 톤 패스의 Layout_Post 가 이 b0 를 그대로
 	// 다시 씀.
 	DirectX::XMFLOAT4 outputParams;
-	// 노말 섀도. x = 노말맵이 그림자 UV 를 미는 배율 (에디터의 Normal offset), yzw = 미사용
+	// 노말 섀도. x = 노말맵이 그림자 UV 를 미는 배율 (에디터의 Normal offset). y = 스페큘러 AA 분산 σ² (0 = 끔), z = 스페큘러 AA 상한 κ, w = 미사용
 	DirectX::XMFLOAT4 shadowExtra;
 	// IBL 색 배율. xyz = 확산 조도·반사 프리필터에 곱할 RGB (기본 1,1,1), w = 미사용
 	DirectX::XMFLOAT4 iblTint;

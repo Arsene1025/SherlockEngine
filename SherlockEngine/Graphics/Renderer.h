@@ -122,6 +122,11 @@ struct RenderSettings
 	// 머리카락 디더 알파 (docs/features/character-materials/character-materials-plan.html 3.4): TAA 가 켜진 뷰에서 머리카락 재질의 알파 문턱값을 픽셀·프레임마다
 	// 바뀌는 잡음으로. 끄거나 TAA 가 꺼지면 알파 컷아웃 그대로. --hair-dither=1|0.
 	bool hairDither = true;
+	// 스페큘러 AA (docs/features/taa-adaptive/taa-flicker-detection-plan.html 12장, Tokuyoshi·Kaplanyan 2019): 노멀이 픽셀 안에서 많이 바뀌는 곳의
+	// GGX α² 에 min(2σ²(|∂n/∂x|² + |∂n/∂y|²), κ) 를 더해 좁은 하이라이트가 픽셀 사이에서 깜빡이지 않게. --specular-aa=0|1, --specular-aa-variance=, --specular-aa-max=
+	bool specularAA = true;
+	float specularAAVariance = 0.15915494f;   // 1 / 2π (논문 값)
+	float specularAAMax = 0.18f;
 	// 낙뢰 (docs/features/lightning/lightning-plan.html): Lightning 컴포넌트의 번개 띠를 그림. 끄면 시간·그리기·번쩍임 모두 안 함 (이 기능 전과 같은 화면). --lightning=1|0.
 	bool lightning = true;
 	// 낙뢰 조명 번쩍임 (2단계): 임시 점광원과 IBL·앰비언트·하늘 배율. 끄면 띠만 그림. --lightning-flash=1|0.

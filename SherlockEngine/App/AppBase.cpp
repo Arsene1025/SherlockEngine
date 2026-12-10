@@ -136,6 +136,7 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 		settings.taaFlickerOverride = taaFlicker != L"0" ? 1 : 0;
 	}
 	flag(L"taa-flicker-debug", settings.taaFlickerDebug);   // TAA 결과 대신 깜빡임 값 표시
+	flag(L"specular-aa", settings.specularAA);   // 스페큘러 AA (좁은 하이라이트의 깜빡임)
 	// 피사계 심도 (docs/features/dof/dof-plan.html) — 씬 값 덮어쓰기 (저장하지 않음)
 	const std::wstring dof = GetCommandLineOption(L"dof");
 	if (!dof.empty())
@@ -154,6 +155,8 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	number(L"taa-feedback-still", settings.taaFeedbackStillOverride);     // TAA 정지 픽셀 비중
 	number(L"taa-feedback-moving", settings.taaFeedbackMovingOverride);   // TAA 빠른 픽셀 비중
 	number(L"taa-feedback-speed", settings.taaFeedbackSpeedOverride);     // TAA 빠른 비중에 닿는 속도 (픽셀/프레임)
+	number(L"specular-aa-variance", settings.specularAAVariance);         // 스페큘러 AA 분산 σ²
+	number(L"specular-aa-max", settings.specularAAMax);                   // 스페큘러 AA 상한 κ (α² 에 더하는 최대)
 	number(L"taa-filter", settings.taaFilterOverride);                    // TAA 이번 프레임 재구성 필터 폭 (픽셀, 0 = 끔)
 	number(L"taa-flicker-gamma", settings.taaFlickerGammaOverride);      // TAA 깜빡이는 픽셀의 클립 상자 최대 배율
 	number(L"dof-fstop", settings.dofFStopOverride);   // 조리개 값 N

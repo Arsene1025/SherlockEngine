@@ -166,6 +166,15 @@ float3 ApplyWetNormal(float3 normal, float3 geometricNormal, float3 worldPositio
 }
 #endif
 
+// 스페큘러 AA (Tokuyoshi·Kaplanyan 2019 "Improved Geometric Specular Antialiasing", docs/features/taa-adaptive/taa-flicker-detection-plan.html 12장).
+// 픽셀 안에서 노멀이 바뀌는 만큼(화면 미분) 하이라이트 로브를 넓힘: α² += min(2σ²(|∂n/∂x|² + |∂n/∂y|²), κ). du·dv 는 호출하는 쪽이 균일한 흐름에서 구함.
+float SpecularAntiAliasing(float roughness, float3 du, float3 dv, float scale)
+{
+    const float kernel = min(2.0f * shadowExtra.y * (dot(du, du) + dot(dv, dv)), shadowExtra.z) * scale;
+    const float a = roughness * roughness;   // GGX α
+    return sqrt(sqrt(saturate(a * a + kernel)));
+}
+
 // baseColorAlpha = MaterialBaseColor 의 결과. isFrontFace = SV_IsFrontFace (양면 재질의 뒷면 노멀을 뒤집음).
 SurfaceData EvaluateMaterialSurface(VSOutput input, bool isFrontFace, float4 baseColorAlpha)
 {
@@ -216,6 +225,9 @@ SurfaceData EvaluateMaterialSurface(VSOutput input, bool isFrontFace, float4 bas
     const float3 blendedNormal = BlendNormalsRnm(SafeNormalize(tangentNormal, float3(0.0f, 0.0f, 1.0f)), SafeNormalize(detailNormal, float3(0.0f, 0.0f, 1.0f)));
     tangentNormal = detailNormalStrength > 0.0f ? blendedNormal : tangentNormal;
     s.normal = SafeNormalize(tangentNormal.x * T + tangentNormal.y * B + tangentNormal.z * s.geometricNormal, s.geometricNormal);
+    // 스페큘러 AA 의 노멀 미분: 젖음 물결을 얹기 전 노멀 (물결은 시간에 따라 움직이는 무늬라 거칠기로 뭉개지 않음). 함수 최상위에서 구함
+    const float3 normalDdx = ddx(s.normal);
+    const float3 normalDdy = ddy(s.normal);
 #ifndef RAIN_NO_WETNESS
     // 웅덩이는 물이 표면 요철을 덮어 평평 (기하 노멀 쪽으로), 젖은 위쪽 면에는 빗방울 물결.
     s.normal = ApplyWetNormal(s.normal, s.geometricNormal, input.worldPosition, rainWet, rainPuddle);
@@ -229,6 +241,18 @@ SurfaceData EvaluateMaterialSurface(VSOutput input, bool isFrontFace, float4 bas
     float3 coatTangentNormal = clearcoatNormalTexture.Sample(albedoSampler, input.uv).xyz * 2.0f - 1.0f;
     coatTangentNormal.xy *= clearcoatNormalScale;
     s.clearcoatNormal = SafeNormalize(coatTangentNormal.x * T + coatTangentNormal.y * B + coatTangentNormal.z * s.geometricNormal, s.geometricNormal);
+    const float3 coatDdx = ddx(s.clearcoatNormal);
+    const float3 coatDdy = ddy(s.clearcoatNormal);
+    if (shadowExtra.y > 0.0f)   // 끄면 거칠기를 건드리지 않음 (상수 분기 — 예전과 같은 값)
+    {
+#ifndef RAIN_NO_WETNESS
+        const float puddleScale = 1.0f - rainPuddle;   // 웅덩이는 평평한 물 (노멀이 기하 노멀 쪽으로 감)
+#else
+        const float puddleScale = 1.0f;
+#endif
+        s.roughness = SpecularAntiAliasing(s.roughness, normalDdx, normalDdy, puddleScale);
+        s.clearcoatRoughness = SpecularAntiAliasing(s.clearcoatRoughness, coatDdx, coatDdy, 1.0f);
+    }
 
     // 투과 (KHR_materials_transmission): 비금속의 확산을 transmission 만큼 줄이고, 블렌딩 재질은 그만큼 뒤가 비치게
     // 알파를 낮춤 (BasicPS 끝). 반사(스페큘러)는 줄이지 않음. 굴절·틴트는 없음 — 뒤의 색이 그대로 비침.
