@@ -509,6 +509,8 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 		}
 		// w = 깜빡임 감지 γmax (0 = 끔, docs/features/taa-adaptive/taa-flicker-detection-plan.html)
 		params.blur.w = post.taaFlickerDetection ? std::clamp(post.taaFlickerGammaMax, 1.0f, 16.0f) : 0.0f;
+		// bloom.x = 이번 프레임 재구성 필터 폭 (픽셀, 0 = 끔). TAA 셰이더는 bloom 칸을 다른 데 쓰지 않음
+		params.bloom.x = std::clamp(post.taaFilterWidth, 0.0f, 4.0f);
 		params.view = XMFLOAT4(w, h, w, h);
 		UploadPostParams(params);
 		RenderPostPass(cmd, PostPassDesc{

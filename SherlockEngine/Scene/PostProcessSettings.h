@@ -54,6 +54,9 @@ struct PostProcessSettings
 	float taaFeedbackStill = 0.06f;
 	float taaFeedbackMoving = 0.2f;
 	float taaFeedbackSpeed = 2.0f;
+	//   filterWidth       이번 프레임 재구성 필터 폭 (픽셀, 0 = 끔): 깜빡이는 픽셀의 이번 색을 3×3 이웃에서 지터만큼 옮긴 가우시안으로 다시 모음.
+	//                     깜빡임 감지가 켜져 있어야 동작 (같은 계획 11장)
+	float taaFilterWidth = 1.0f;
 	bool taaFlickerDetection = true;
 	float taaFlickerGammaMax = 2.5f;
 

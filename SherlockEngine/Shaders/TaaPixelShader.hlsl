@@ -15,9 +15,13 @@
 //       한쪽으로 바뀌고 머무는 변화는 f 를 내림.
 //       f 와 지난 차의 부호(위 +, 아래 −)를 히스토리 알파에 ±f 로 저장 (히스토리 → hdr 복사는 알파를 1 로 덮어 뒤 효과에 새지 않음).
 //       감지를 끄거나 히스토리가 없는 프레임은 알파 0.
+//   재구성 필터 (taa-flicker-detection-plan.html 11장): 3×3 이웃을 지터만큼 옮긴 자리에서 가우시안(Blackman-Harris 근사
+//       exp(−2.29 d² / 폭²))과 1 / (1 + Y) 무게로 다시 모은 색 — 픽셀보다 가는 선이 지터 위상마다 들어왔다 빠졌다 하는 흔들림을 줄임
+//       (UE4 TAA 의 필터와 같은 생각). 깜빡임 f 만큼만 섞음: 모든 픽셀에 걸면 빗줄기 같은 가는 움직이는 것이 흐려짐 (11장 측정).
+//       클립 통계와 깜빡임 판정은 원본 그대로.
 //
 // b4 PostParams 칸: blur.x = 고정 α 또는 정지 α, blur.y = 0 이면 고정 / 아니면 빠른 α 에 닿는 속도 (픽셀/프레임), blur.z = 빠른 α,
-//                   blur.w = 깜빡임 감지 γmax (0 = 끔).
+//                   blur.w = 깜빡임 감지 γmax (0 = 끔), bloom.x = 재구성 필터 폭 (픽셀, 0 = 끔).
 
 static const float kClipGamma = 1.0f;
 // 깜빡임 감지 상수 (계획 4.3 의 시작값)
@@ -105,8 +109,14 @@ float4 PS_Taa(float4 position : SV_POSITION) : SV_TARGET
     const float2 prevUv = position.xy * screenParams.zw - velocity;
     if (any(prevUv < 0.0f) || any(prevUv > 1.0f)) return float4(current, 0.0f);
 
-    // (5) 이웃 통계 (YCoCg: 밝기와 색을 나눠 상자가 덜 길쭉함)
+    // (5) 이웃 통계 (YCoCg: 밝기와 색을 나눠 상자가 덜 길쭉함) + 재구성 필터.
+    // 지터는 투영을 NDC 에서 (jx, jy) 옮기므로 화면의 내용이 픽셀 단위 (jx · W / 2, −jy · H / 2) 만큼 밀림. 이웃 (x, y) 의 표본은
+    // 지터 없는 화면에서 이 픽셀 중심으로부터 (x, y) − 밀림 거리에 있음.
+    const float filterWidth = postBloom.x;
+    const float2 jitterShift = float2(temporalParams.x, -temporalParams.y) * 0.5f * screenParams.xy;   // 부호를 뒤집으면 깜빡임이 늘어남 (11장)
     float3 m1 = 0.0f, m2 = 0.0f;
+    float3 filtered = 0.0f;
+    float filterWeight = 0.0f;
     [unroll] for (int y = -1; y <= 1; ++y)
     {
         [unroll] for (int x = -1; x <= 1; ++x)
@@ -114,6 +124,10 @@ float4 PS_Taa(float4 position : SV_POSITION) : SV_TARGET
             const float3 c = RgbToYCoCg(LoadCurrent(pixel + int2(x, y)));
             m1 += c;
             m2 += c * c;
+            const float2 d = float2(x, y) - jitterShift;
+            const float w = exp(-2.29f * dot(d, d) / max(filterWidth * filterWidth, 1e-4f)) / (1.0f + max(c.x, 0.0f));
+            filtered += c * w;
+            filterWeight += w;
         }
     }
     const float3 mean = m1 / 9.0f;
@@ -121,7 +135,8 @@ float4 PS_Taa(float4 position : SV_POSITION) : SV_TARGET
 
     // (4) 히스토리 (자르기 전)
     const float3 historyRaw = RgbToYCoCg(SampleHistoryCatmullRom(prevUv));
-    const float3 currentYCoCg = RgbToYCoCg(current);
+    const float3 rawYCoCg = RgbToYCoCg(current);
+    float3 currentYCoCg = rawYCoCg;
     const float speedPixels = length(velocity * screenParams.xy);
 
     // 깜빡임 감지: 지난 값 ±f 는 걸러지면 부호가 섞이므로 가장 가까운 픽셀을 Load (정지 픽셀만 쓰므로 어긋나도 반 픽셀 안)
@@ -133,7 +148,7 @@ float4 PS_Taa(float4 position : SV_POSITION) : SV_TARGET
         const float prev = historyTexture.Load(int3(historyPixel, 0)).a;
         float f = saturate(abs(prev));
         float side = prev >= 0.0f ? 1.0f : -1.0f;
-        const float d = log2(1.0f + max(currentYCoCg.x, 0.0f)) - log2(1.0f + max(historyRaw.x, 0.0f));
+        const float d = log2(1.0f + max(rawYCoCg.x, 0.0f)) - log2(1.0f + max(historyRaw.x, 0.0f));
         if (speedPixels > kFlickerStillSpeed)
         {
             f *= 0.5f;   // 움직이는 픽셀: 재투영 오차가 오르내림처럼 보일 수 있어 빠르게 잊음 (속도 비중이 맡음)
@@ -150,6 +165,8 @@ float4 PS_Taa(float4 position : SV_POSITION) : SV_TARGET
         }
         gamma = lerp(kClipGamma, postBlur.w, f);
         flickerOut = side * f;
+        if (filterWidth > 0.0f)
+            currentYCoCg = lerp(rawYCoCg, filtered / max(filterWeight, 1e-6f), f);
     }
 
     // (5) 클립 (깜빡이는 정지 픽셀은 상자가 넓음)

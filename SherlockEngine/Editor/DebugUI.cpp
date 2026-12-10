@@ -521,6 +521,8 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene, const Renderer& renderer, int s
 			{
 				SliderFloatR("TAA feedback (current weight)", &post.taaFeedback, kEnvironmentDefaults.post.taaFeedback, 0.02f, 1.0f, "%.2f");
 			}
+			// 이번 프레임 재구성 필터 (같은 계획 11장): 0 = 끔
+			SliderFloatR("TAA current filter width (px)", &post.taaFilterWidth, kEnvironmentDefaults.post.taaFilterWidth, 0.0f, 2.0f, "%.2f");
 			// 깜빡임 감지 (docs/features/taa-adaptive/taa-flicker-detection-plan.html): 오르내리는 정지 픽셀의 클립 상자를 넓힘
 			ImGui::Checkbox("TAA flicker detection", &post.taaFlickerDetection);
 			if (post.taaFlickerDetection)

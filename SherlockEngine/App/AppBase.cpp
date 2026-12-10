@@ -154,6 +154,7 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	number(L"taa-feedback-still", settings.taaFeedbackStillOverride);     // TAA 정지 픽셀 비중
 	number(L"taa-feedback-moving", settings.taaFeedbackMovingOverride);   // TAA 빠른 픽셀 비중
 	number(L"taa-feedback-speed", settings.taaFeedbackSpeedOverride);     // TAA 빠른 비중에 닿는 속도 (픽셀/프레임)
+	number(L"taa-filter", settings.taaFilterOverride);                    // TAA 이번 프레임 재구성 필터 폭 (픽셀, 0 = 끔)
 	number(L"taa-flicker-gamma", settings.taaFlickerGammaOverride);      // TAA 깜빡이는 픽셀의 클립 상자 최대 배율
 	number(L"dof-fstop", settings.dofFStopOverride);   // 조리개 값 N
 	number(L"dof-focus", settings.dofFocusOverride);   // 수동 초점 거리 (m)
