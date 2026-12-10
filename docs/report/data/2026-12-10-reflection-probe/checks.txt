@@ -1,0 +1,17 @@
+1) SSR 실패 경계의 밝기 차 (녹색 쪽 − 노랑 쪽, 0..1)
+  main    before green-edge  6409 px 0.539  yellow-edge  9806 px 0.522  step +0.017
+  main    after  green-edge  6409 px 0.494  yellow-edge  9806 px 0.505  step -0.011
+  celeste before green-edge  9601 px 0.518  yellow-edge  5431 px 0.460  step +0.057
+  celeste after  green-edge  9601 px 0.427  yellow-edge  5431 px 0.426  step +0.002
+2) 간판 반사 범위 (장면 뷰 좌표, x 150..300, y 130 아래)
+  main_on_d3d11.png           720 px  x 205..273  y 175..248
+  main_on_nossr_d3d11.png     679 px  x 211..273  y 175..248
+2b) 간판 반사 띠 (열·행마다 주황 5 px 이상인 범위 — 흩어진 주황 빗방울 점을 뺌)
+  main_on_d3d11.png          띠 x 205..266  y 202..222
+  main_on_nossr_d3d11.png    띠 x 208..260  y 200..222
+3) 하늘 몫 바닥 픽셀의 변화 (프로브 전 대비, 8 비트)
+  덮임 경계에서  0 px 밖:  9707 px, 바뀐 것 (>1)  3226, 최대 28
+  덮임 경계에서  2 px 밖:  5161 px, 바뀐 것 (>1)  1392, 최대 10
+  덮임 경계에서  5 px 밖:  1729 px, 바뀐 것 (>1)   307, 최대 3
+  덮임 경계에서 10 px 밖:    56 px, 바뀐 것 (>1)     3, 최대 2
+  덮임 경계에서 20 px 밖:     0 px, 바뀐 것 (>1)     0, 최대 0

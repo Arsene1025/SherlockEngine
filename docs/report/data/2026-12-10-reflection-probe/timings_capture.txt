@@ -1,0 +1,5 @@
+r1 gpu:Frame=4.918 gpu:MainPass=2.219 gpu:ProbeCapture=2.422 gpu:ProbeCopy=0.061 gpu:ProbeCopy=0.067 gpu:ProbeCopy=0.047 gpu:ProbeCopy=1.928 gpu:ProbeCopy=0.070 gpu:ProbeCopy=0.061 gpu:ProbePrefilter=0.049 
+r2 gpu:Frame=4.920 gpu:MainPass=1.616 gpu:ProbeCapture=1.793 gpu:ProbeCopy=0.062 gpu:ProbeCopy=0.066 gpu:ProbeCopy=0.049 gpu:ProbeCopy=1.305 gpu:ProbeCopy=0.065 gpu:ProbeCopy=0.062 gpu:ProbePrefilter=0.050 
+r3 gpu:Frame=6.210 gpu:MainPass=2.257 gpu:ProbeCapture=2.430 gpu:ProbeCopy=0.061 gpu:ProbeCopy=0.063 gpu:ProbeCopy=0.046 gpu:ProbeCopy=0.066 gpu:ProbeCopy=0.062 gpu:ProbeCopy=0.061 gpu:ProbePrefilter=0.049 
+r4 gpu:Frame=6.866 gpu:MainPass=0.382 gpu:ProbeCapture=4.920 gpu:ProbeCopy=0.062 gpu:ProbeCopy=0.065 gpu:ProbeCopy=0.047 gpu:ProbeCopy=0.068 gpu:ProbeCopy=0.063 gpu:ProbeCopy=0.068 gpu:ProbePrefilter=0.050 
+r5 gpu:Frame=4.952 gpu:MainPass=1.623 gpu:ProbeCapture=1.804 gpu:ProbeCopy=0.063 gpu:ProbeCopy=0.065 gpu:ProbeCopy=0.048 gpu:ProbeCopy=0.066 gpu:ProbeCopy=1.307 gpu:ProbeCopy=0.065 gpu:ProbePrefilter=0.049 

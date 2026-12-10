@@ -1,0 +1,3 @@
+cpu:Renderer::Render=1.009 cpu:ProbeCapture=0.400 
+cpu:Renderer::Render=1.360 cpu:ProbeCapture=0.344 
+cpu:Renderer::Render=0.416 cpu:ProbeCapture=0.128 

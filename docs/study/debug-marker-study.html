@@ -66,7 +66,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>목적</td><td>캡처 도구에서 명령을 이름으로 묶어 읽기</td><td>구간의 GPU 시간을 재기 (프로파일러 창, <code>--avg-frames</code>)</td></tr>
 <tr><td>GPU 가 하는 일</td><td>없음</td><td>그 지점에서 GPU 시계 값을 쿼리 힙에 씀 (<code>EndQuery</code> / D3D12 타임스탬프 쿼리)</td></tr>
 <tr><td>결과를 읽는 때</td><td>캡처 도구가 캡처할 때</td><td>몇 프레임 뒤 CPU 가 리드백 (<code>Device::GetTimestampResults</code>)</td></tr>
-<tr><td>개수 제한</td><td>없음</td><td>슬롯 <code>kMaxTimestamps</code> = 64, 구간 32 개.<br>모자라면 <code>BeginGpu</code> 가 구간을 건너뜀</td></tr>
+<tr><td>개수 제한</td><td>없음</td><td>슬롯 <code>kMaxTimestamps</code> = 128, 구간 64 개(2026-12-10 에 64 에서 늘림).<br>모자라면 <code>BeginGpu</code> 가 구간을 건너뜀</td></tr>
 <tr><td>비용</td><td>도구가 없으면 거의 0</td><td>쿼리 쓰기·리졸브·리드백</td></tr>
 </table>
 <p>그래서 이 엔진은 둘을 한 호출에 묶었습니다. <code>GpuProfileScope</code> 를 쓰면 마커도 같이 열립니다. 마커는 제한이 없으므로 타임스탬프 슬롯이 모자라 구간을 건너뛰는 프레임에도 빠지지 않습니다(4장 규칙 3).</p>

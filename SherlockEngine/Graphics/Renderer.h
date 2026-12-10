@@ -1419,7 +1419,7 @@ private:
 	//   Layout_Post      b0, b4, t13, s6, t20 가중치 (모두 PS)
 	//   Layout_BlurCompute b4, t13 입력, u0 출력, t20 가중치 (모두 CS)
 	//   Layout_BlurWeights b4, u0 가중치 버퍼 (모두 CS)
-	//   나머지 (파티클·G-buffer·SSAO·시간·클러스터 비닝·UI) 는 CreateLayouts 에 적음. 모두 Layout_Count = 33 개 (Layout_Outline 은 2단계 외곽선, Layout_InstanceCull 은 4단계 GPU 컬링, Layout_Dof* 다섯은 피사계 심도, Layout_Ssr* 둘은 화면 공간 반사, Layout_RainWave* 둘은 웅덩이 파동).
+	//   나머지 (파티클·G-buffer·SSAO·시간·클러스터 비닝·UI) 는 CreateLayouts 에 적음. 모두 Layout_Count = 35 개 (Layout_Outline 은 2단계 외곽선, Layout_InstanceCull 은 4단계 GPU 컬링, Layout_Dof* 다섯은 피사계 심도, Layout_Ssr* 둘은 화면 공간 반사, Layout_RainWave* 둘은 웅덩이 파동, Layout_Probe* 둘은 반사 프로브).
 	BindingLayoutHandle m_layouts[Layout_Count];
 	BindingLayoutDesc m_layoutDescs[Layout_Count];
 	ResourceSetHandle m_frameSet;
