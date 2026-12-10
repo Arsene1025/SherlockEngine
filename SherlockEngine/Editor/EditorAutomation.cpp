@@ -42,6 +42,11 @@ void EditorApp::ParseAutomation()
 	{
 		GetEngine().GetRenderer().GetSettings().particleSort = particleSort != L"0";
 	}
+	const std::wstring particleIdleSkip = GetCommandLineOption(L"particle-idle-skip");   // --particle-idle-skip=0: 쉬는 이미터도 매 프레임 돌림 (RenderSettings::particleIdleSkip)
+	if (!particleIdleSkip.empty())
+	{
+		GetEngine().GetRenderer().GetSettings().particleIdleSkip = particleIdleSkip != L"0";
+	}
 	const std::wstring exitAfter = GetCommandLineOption(L"exit-after");
 	if (exitAfter.empty()) return;
 	m_auto.active = true;
@@ -1008,6 +1013,8 @@ void EditorApp::RunAutomation()
 		const Renderer::Stats& s = engine.GetRenderer().GetStats();
 		Log::Info("자동 검증: 렌더 통계 path=%s ssao=%d sss=%d passes=%u markers=%u draws=%u outline=%u instancedBatches=%u instancedItems=%u instancedDepthBatches=%u instancedDepthItems=%u gpuCullBatches=%u gpuCullCandidates=%u gpuCullDraws=%u gpuCullVisible=%u gpuCullExpected=%u culled=%u lodFar=%u lodFade=%u trails=%u trailSections=%u lightning=%u lightningPoints=%u lightningLights=%u lightningFlash=%.3f drawListReused=%d drawListTouched=%u drawListRebuilds=%llu drawListVerify=%llu/%llu triangles=%u gbuffer=%u forwardOpaque=%u lightsVisible=%u lightsCulled=%u clusterRefs=%u clusterMax=%u overflow=%u clusterGpu=%d tileRefs=%u tileMax=%u shadowViews=%u offscreenShadowViews=%u skippedShadowLights=%u sssRectPixels=%u dof=%d dofFocus=%.3f dofTarget=%.3f dofFStop=%.3f dofNear=%.3f dofFar=%.3f ssr=%d ssrSteps=%u waves=%d waveSteps=%u waveFeet=%u waveStepTotal=%llu", s.deferredPath ? "deferred" : "forward", s.ssao ? 1 : 0, s.sss ? 1 : 0, s.renderPasses, s.events, s.draws, s.outlineDraws, s.instancedBatches, s.instancedItems, s.instancedDepthBatches, s.instancedDepthItems, s.gpuCullBatches, s.gpuCullCandidates, s.gpuCullDraws, s.gpuCullVisible, s.gpuCullExpected, s.culled, s.lodFarItems, s.lodFadeItems, s.trails, s.trailSections, s.lightning, s.lightningPoints, s.lightningLights, static_cast<double>(s.lightningFlash), s.drawListReused ? 1 : 0, s.drawListTouched, static_cast<unsigned long long>(engine.GetRenderer().GetDrawListRebuilds()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyMismatchFrames()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyFrames()), s.triangles, s.gbufferDraws, s.forwardOpaqueDraws, s.lightsVisible, s.lightsCulled, s.clusterLightRefs, s.clusterMaxLights, s.clusterOverflow, s.clusterGpu ? 1 : 0, s.clusterTileRefs, s.clusterTileMaxLights, s.shadowViews, s.shadowViewsOffscreen, engine.GetRenderer().GetSkippedShadowLights(), s.sssRectPixels, s.dof ? 1 : 0, static_cast<double>(s.dofFocusGpu), static_cast<double>(s.dofFocusTarget), static_cast<double>(s.dofFStop), static_cast<double>(s.dofNearLimit), static_cast<double>(s.dofFarLimit), s.ssr ? 1 : 0, s.ssrSteps, s.rainWaves ? 1 : 0, s.rainWaveSteps, s.rainWaveFeet, static_cast<unsigned long long>(s.rainWaveStepTotal));
 		Log::Info("자동 검증: 그리기 목록 캐시 %s", engine.GetRenderer().GetDrawListCacheSummary().c_str());
+		// 쉬는 이미터 건너뛰기의 직접 증거 (docs/features/vfx-gpu-particles/particle-idle-skip-plan.html 2.5). emitters = 시뮬레이션한 수
+		Log::Info("자동 검증: 파티클 emitters=%u idle=%u capacity=%u spawned=%u", s.particleEmitters, s.particleEmittersIdle, s.particleCapacity, s.particlesSpawned);
 		std::string timings;
 		for (const Profiler::CpuSample& sample : Profiler::GetCpuSamples())
 		{

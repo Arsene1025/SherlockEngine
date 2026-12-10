@@ -1,0 +1,2450 @@
+{
+  "ambientColor": [
+    0.18000000715255737,
+    0.18000000715255737,
+    0.20000000298023224
+  ],
+  "camera": {
+    "pitch": -0.019998466596007347,
+    "position": [
+      0.5849698185920715,
+      1.7251970767974854,
+      -10.733037948608398
+    ],
+    "yaw": 0.04182930290699005
+  },
+  "clearColor": [
+    0.019999999552965164,
+    0.019999999552965164,
+    0.029999999329447746,
+    1.0
+  ],
+  "environment": {
+    "brdfLut": "asset:Cubemap\\CubemapSampleBrdf.dds",
+    "exposure": 1.0,
+    "iblIntensity": 0.5,
+    "iblTint": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "irradiance": "asset:Cubemap\\CubemapSampleDiffuseHDR.dds",
+    "postProcess": {
+      "bloomEnabled": true,
+      "bloomIntensity": 0.5,
+      "bloomKnee": 0.5,
+      "bloomThreshold": 1.0,
+      "blurEnabled": false,
+      "blurRadius": 4.0,
+      "greyscale": 0.0
+    },
+    "shadow": {
+      "bias": 0.0007999999797903001,
+      "cascadeBlend": 0.15000000596046448,
+      "cascadeCount": 4,
+      "cascadeDistance": 200.0,
+      "cascadeEnabled": true,
+      "cascadeLambda": 0.699999988079071,
+      "distance": 12.0,
+      "localNormalBias": 1.0,
+      "normalOffset": 0.30000001192092896,
+      "orthoSize": 10.0,
+      "strength": 1.0
+    },
+    "skybox": "",
+    "specular": "asset:Cubemap\\CubemapSampleSpecularHDR.dds",
+    "toneMapping": true
+  },
+  "lights": [
+    {
+      "attenuation": [
+        1.0,
+        0.04500000178813934,
+        0.007499999832361937
+      ],
+      "castShadows": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "direction": [
+        0.44999998807907104,
+        -0.800000011920929,
+        0.4000000059604645
+      ],
+      "innerConeCos": 0.9238795042037964,
+      "intensity": 1.600000023841858,
+      "outerConeCos": 0.8660253882408142,
+      "position": [
+        0.0,
+        10.0,
+        -10.0
+      ],
+      "range": 50.0,
+      "type": 0
+    },
+    {
+      "attenuation": [
+        1.0,
+        0.04500000178813934,
+        0.007499999832361937
+      ],
+      "castShadows": false,
+      "color": [
+        1.0,
+        0.699999988079071,
+        0.5
+      ],
+      "direction": [
+        0.0,
+        -0.4472135901451111,
+        0.8944271802902222
+      ],
+      "innerConeCos": 0.9238795042037964,
+      "intensity": 1.5,
+      "outerConeCos": 0.8660253882408142,
+      "position": [
+        -3.0,
+        2.5,
+        -2.0
+      ],
+      "range": 12.0,
+      "type": 1
+    }
+  ],
+  "materials": [
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "DamagedHelmet/0",
+      "alphaBlend": false,
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
+      "doubleSided": false,
+      "emissive": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "emissiveTexture": "DamagedHelmet/2",
+      "ior": 1.5,
+      "metallic": 1.0,
+      "metallicRoughnessTexture": "DamagedHelmet/1",
+      "modelMaterial": 0,
+      "modelPath": "Models\\DamagedHelmet\\DamagedHelmet.glb",
+      "name": "Material_MR",
+      "normalStrength": 1.0,
+      "normalTexture": "DamagedHelmet/4",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "DamagedHelmet/3",
+      "roughness": 1.0,
+      "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaBlend": false,
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "ior": 1.5,
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "modelMaterial": 1,
+      "modelPath": "Models\\DamagedHelmet\\DamagedHelmet.glb",
+      "name": "DamagedHelmet/material1",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.5,
+      "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "builtin:checker",
+      "alphaBlend": false,
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.11999999731779099,
+        0.11999999731779099,
+        0.14000000059604645,
+        1.0
+      ],
+      "clearcoatFactor": 0.0,
+      "clearcoatNormalScale": 1.0,
+      "clearcoatNormalTexture": "",
+      "clearcoatRoughness": 0.0,
+      "clearcoatRoughnessTexture": "",
+      "clearcoatTexture": "",
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "ior": 1.5,
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Floor",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.75,
+      "sampler": 2,
+      "specularColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "specularColorTexture": "",
+      "specularFactor": 1.0,
+      "specularTexture": "",
+      "transmissionFactor": 0.0,
+      "transmissionTexture": "",
+      "unlit": false,
+      "uvScale": [
+        3.0,
+        3.0
+      ],
+      "wireframe": false
+    }
+  ],
+  "meshes": [
+    {
+      "meshIndex": 0,
+      "path": "Models\\DamagedHelmet\\DamagedHelmet.glb",
+      "type": "model"
+    },
+    {
+      "a": 7,
+      "b": 7,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "params": [
+        12.0,
+        12.0,
+        0.0,
+        0.0
+      ],
+      "type": "plane"
+    }
+  ],
+  "objects": [
+    {
+      "id": 2,
+      "material": 2,
+      "mesh": 1,
+      "name": "Floor",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "components": [
+        {
+          "blendTime": 0.5,
+          "enabled": true,
+          "farZ": 1000.0,
+          "fovY": 45.0,
+          "nearZ": 0.10000000149011612,
+          "orthoSize": 25.0,
+          "orthographic": false,
+          "priority": 0,
+          "type": "CameraComponent"
+        },
+        {
+          "boost": 3.0,
+          "enabled": true,
+          "lookSpeed": 0.0024999999441206455,
+          "speed": 4.0,
+          "type": "FreeCamera"
+        }
+      ],
+      "id": 3,
+      "material": -1,
+      "mesh": -1,
+      "name": "Main Camera",
+      "position": [
+        0.6225904822349548,
+        0.529252290725708,
+        -3.200000047683716
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "scale": [
+        0.9999999403953552,
+        1.0,
+        0.9999999403953552
+      ]
+    },
+    {
+      "id": 4,
+      "name": "IdleAlpha0",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -3.5,
+        0.5,
+        4.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 1,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            0.8,
+            0.8,
+            0.85
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.6,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 1.0,
+          "lifetime": 0.9,
+          "maxParticles": 128,
+          "opacity": 0.8,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.3,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "IdleAlpha1",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -2.5,
+        0.5,
+        4.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 1,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            0.8,
+            0.8,
+            0.85
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.6,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 1.0,
+          "lifetime": 0.9,
+          "maxParticles": 128,
+          "opacity": 0.8,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.3,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "IdleAlpha2",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -1.5,
+        0.5,
+        4.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 1,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            0.8,
+            0.8,
+            0.85
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.6,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 1.0,
+          "lifetime": 0.9,
+          "maxParticles": 128,
+          "opacity": 0.8,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.3,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "IdleAlpha3",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -0.5,
+        0.5,
+        4.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 1,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            0.8,
+            0.8,
+            0.85
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.6,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 1.0,
+          "lifetime": 0.9,
+          "maxParticles": 256,
+          "opacity": 0.8,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.3,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "IdleAlpha4",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        0.5,
+        0.5,
+        4.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 1,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            0.8,
+            0.8,
+            0.85
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.6,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 1.0,
+          "lifetime": 0.9,
+          "maxParticles": 256,
+          "opacity": 0.8,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.3,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "IdleAlpha5",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        1.5,
+        0.5,
+        4.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 1,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            0.8,
+            0.8,
+            0.85
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.6,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 1.0,
+          "lifetime": 0.9,
+          "maxParticles": 256,
+          "opacity": 0.8,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.3,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "IdleAlpha6",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        2.5,
+        0.5,
+        4.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 1,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            0.8,
+            0.8,
+            0.85
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.6,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 1.0,
+          "lifetime": 0.9,
+          "maxParticles": 256,
+          "opacity": 0.8,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.3,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "name": "IdleAlpha7",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        3.5,
+        0.5,
+        4.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 1,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            0.8,
+            0.8,
+            0.85
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.6,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 1.0,
+          "lifetime": 0.9,
+          "maxParticles": 256,
+          "opacity": 0.8,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.3,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "name": "IdleAdd0",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -4.75,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 8,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "name": "IdleAdd1",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -4.25,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 8,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "name": "IdleAdd2",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -3.75,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 16,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "name": "IdleAdd3",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -3.25,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 16,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "name": "IdleAdd4",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -2.75,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 64,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "name": "IdleAdd5",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -2.25,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 64,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "name": "IdleAdd6",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -1.75,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 256,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "name": "IdleAdd7",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -1.25,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 256,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "name": "IdleAdd8",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -0.75,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 384,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "name": "IdleAdd9",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -0.25,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 384,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "name": "IdleAdd10",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        0.25,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 384,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "name": "IdleAdd11",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        0.75,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 384,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "name": "IdleAdd12",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        1.25,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 384,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "name": "IdleAdd13",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        1.75,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 512,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "name": "IdleAdd14",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        2.25,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 512,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "name": "IdleAdd15",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        2.75,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 1024,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "name": "IdleAdd16",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        3.25,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 1024,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "name": "IdleAdd17",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        3.75,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 1024,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "name": "IdleAdd18",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        4.25,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 1024,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "name": "IdleAdd19",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        4.75,
+        0.2,
+        5.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.7,
+            0.3
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.02,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.5,
+          "maxParticles": 128,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.05,
+          "startSpeed": 1.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "name": "PulseSparks",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        2.8,
+        0.3,
+        1.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.75,
+            0.35
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.01,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            -9.8,
+            0.0
+          ],
+          "intensity": 4.0,
+          "lifetime": 0.6,
+          "maxParticles": 512,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 0.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 40.0,
+          "startSize": 0.03,
+          "startSpeed": 5.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "type": "PulseEmitter",
+          "enabled": true,
+          "interval": 1.0,
+          "burstSeconds": 0.08,
+          "burstRate": 2500.0
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "name": "SmokeAlpha",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -1.8,
+        0.05,
+        0.8
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 1,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.9,
+            0.75
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.7,
+          "endTint": [
+            0.15,
+            0.15,
+            0.18
+          ],
+          "gravity": [
+            0.0,
+            0.3,
+            0.0
+          ],
+          "intensity": 1.5,
+          "lifetime": 2.0,
+          "maxParticles": 1024,
+          "opacity": 0.8,
+          "softness": 0.0,
+          "spawnRate": 40.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 25.0,
+          "startSize": 0.25,
+          "startSpeed": 0.4,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "name": "SparksAdd",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        1.8,
+        0.4,
+        0.8
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.6,
+            0.2
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.1,
+          "endSize": 0.01,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            -6.0,
+            0.0
+          ],
+          "intensity": 6.0,
+          "lifetime": 1.0,
+          "maxParticles": 1024,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 200.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 180.0,
+          "startSize": 0.04,
+          "startSpeed": 2.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "name": "BlinkAlpha",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        -0.5,
+        1.2,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 1,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            0.3,
+            0.9,
+            1.0
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.0,
+          "endSize": 0.7,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 6.0,
+          "lifetime": 0.4,
+          "maxParticles": 128,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 1.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.7,
+          "startSpeed": 0.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "name": "BlinkAdd",
+      "material": -1,
+      "mesh": -1,
+      "position": [
+        0.6,
+        1.2,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "components": [
+        {
+          "type": "ParticleEmitter",
+          "enabled": true,
+          "blendMode": 0,
+          "bounce": 0.5,
+          "collide": false,
+          "color": [
+            1.0,
+            0.3,
+            0.8
+          ],
+          "drag": 0.0,
+          "emitRadius": 0.0,
+          "endSize": 0.7,
+          "endTint": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "gravity": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "intensity": 8.0,
+          "lifetime": 0.4,
+          "maxParticles": 64,
+          "opacity": 1.0,
+          "softness": 0.0,
+          "spawnRate": 1.0,
+          "speedVariation": 0.3,
+          "spreadAngle": 30.0,
+          "startSize": 0.7,
+          "startSpeed": 0.0,
+          "wind": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    }
+  ],
+  "version": 5
+}

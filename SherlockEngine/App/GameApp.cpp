@@ -77,6 +77,11 @@ bool GameApp::OnInitialize()
 	{
 		engine.GetRenderer().GetSettings().particleSort = particleSort != L"0";
 	}
+	const std::wstring particleIdleSkip = GetCommandLineOption(L"particle-idle-skip");   // --particle-idle-skip=0 (RenderSettings::particleIdleSkip)
+	if (!particleIdleSkip.empty())
+	{
+		engine.GetRenderer().GetSettings().particleIdleSkip = particleIdleSkip != L"0";
+	}
 	m_screenshotPath = GetCommandLineOption(L"screenshot");
 	m_dumpObjects = !GetCommandLineOption(L"dump-objects").empty();
 

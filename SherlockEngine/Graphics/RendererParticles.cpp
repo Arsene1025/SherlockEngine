@@ -28,6 +28,7 @@ namespace
 	constexpr uint32_t kParticleGroupSize = 64;   // 파티클 CS 의 [numthreads(64, 1, 1)] (Args 만 1)
 	constexpr float kMaxParticleStep = 0.1f;      // 실제 시간 모드에서 한 프레임에 진행하는 최대 시간 (멈췄다 돌아올 때 튀지 않게)
 	constexpr uint64_t kEmittersPerObject = 16;   // 키 = 오브젝트 ID × 16 + 순번
+	constexpr float kParticleIdleMargin = 0.05f;  // 쉬는 이미터 판정의 여유 (초). CPU 의 drainLeft 빼기와 GPU 의 float 나이 더하기 사이 반올림 오차를 덮음 (particle-idle-skip-plan 2.1)
 	constexpr float kCollisionThickness = 0.3f;   // 깊이 표면의 접평면 뒤 법선 방향으로 이 거리(m) 안이면 충돌 (뷰 z 차이는 × kGrazingDepthScale 까지). 이보다 얇은 물체 바로 뒤를 지나는 파티클도 부딪히고, 한 스텝에 이 거리를 넘게 들어가면 뚫고 지나감
 }
 
@@ -183,6 +184,8 @@ void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
 			//30개 × 0.016초 = 0.48개라면 이번 프레임엔 0개를 만들고 0.48을 넘김
 			//낮은 생성률에서도 평균을 맞추기 위함.
 			gpu.spawnCarry = 0.0f;
+			//새 버퍼에는 입자가 없음 (쉬는 이미터 판정의 남은 시간)
+			gpu.drainLeft = 0.0f;
 			//이번 프레임에 Reset으로 버퍼를 비워야 한다는 표시
 			//모든 칸을 죽은 상태로 만들고 사망 리스트에 번호를 다 넣어.
 			gpu.needsReset = true;
@@ -203,9 +206,35 @@ void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
 				continue;
 			}
 		}
-		else if (!gpu.needsReset)
+
+		// 원하는 생성 수: 초당 spawnRate × dt. 소수 부분은 다음 프레임으로 넘겨 낮은 생성률도 평균이 맞게. 새 버퍼를
+		// 지우는 프레임에는 생성하지 않음 (1단계와 같은 순서 — 고정 스텝에서 1단계와 같은 파티클이 나오게).
+		uint32_t spawnCount = 0;
+		if (!gpu.needsReset)
 		{
-			gpu.parity ^= 1u;   // 지난 프레임의 출력 목록이 이번 프레임의 입력
+			//원하는 수 = 초당 생성 수 × dt + 지난 프레임에 남은 소수 부분
+			const float wanted = (std::max)(e.spawnRate, 0.0f) * dt + gpu.spawnCarry;
+			//정수 부분만 이번 프레임에 만듦
+			const float whole = std::floor(wanted);
+			//남은 소수 부분은 다음 프레임으로 넘김
+			gpu.spawnCarry = wanted - whole;
+			//한 프레임에 capacity보다 많이 만들 수는 없음
+			spawnCount = static_cast<uint32_t>((std::min)(whole, static_cast<float>(capacity)));
+		}
+
+		// 쉬는 이미터 (docs/features/vfx-gpu-particles/particle-idle-skip-plan.html 2.1·2.2): 지난번 Sim 뒤로 살아 있을 수 있는 입자가
+		// 없고 (drainLeft 0) 이번 프레임에 낼 입자도 없으면 활성 목록에 넣지 않음 → 시뮬레이션·정렬·그리기를 모두 건너뜀.
+		// parity 를 뒤집지 않으므로 버퍼는 마지막 Sim 직후 그대로 (생존 0, 다음 Sim 디스패치 0 그룹) — 깨어나는 프레임은 그 바로 다음 프레임과 같음.
+		// lastSeenFrame 은 위에서 갱신했으므로 GPU 리소스는 남음. 씨앗은 늘려서 깨어난 뒤 난수열이 건너뛰지 않았을 때와 같게.
+		if (m_settings.particleIdleSkip && !gpu.needsReset && spawnCount == 0 && gpu.drainLeft <= 0.0f)
+		{
+			++gpu.seed;
+			++m_stats.particleEmittersIdle;
+			continue;
+		}
+		if (!gpu.needsReset)
+		{
+			gpu.parity ^= 1u;   // 지난 프레임의 출력 목록이 이번 프레임의 입력 (새 버퍼는 needsReset 이라 뒤집지 않음)
 		}
 
 
@@ -281,20 +310,6 @@ void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
 			}
 		}
 
-		// 원하는 생성 수: 초당 spawnRate × dt. 소수 부분은 다음 프레임으로 넘겨 낮은 생성률도 평균이 맞게. 새 버퍼를
-		// 지우는 프레임에는 생성하지 않음 (1단계와 같은 순서 — 고정 스텝에서 1단계와 같은 파티클이 나오게).
-		uint32_t spawnCount = 0;
-		if (!gpu.needsReset)
-		{
-			//원하는 수 = 초당 생성 수 × dt + 지난 프레임에 남은 소수 부분
-			const float wanted = (std::max)(e.spawnRate, 0.0f) * dt + gpu.spawnCarry;
-			//정수 부분만 이번 프레임에 만듦
-			const float whole = std::floor(wanted);
-			//남은 소수 부분은 다음 프레임으로 넘김
-			gpu.spawnCarry = wanted - whole;
-			//한 프레임에 capacity보다 많이 만들 수는 없음
-			spawnCount = static_cast<uint32_t>((std::min)(whole, static_cast<float>(capacity)));
-		}
 		//Emit 디스패치 크기로 씀 (0이면 Emit을 안 돌림)
 		gpu.spawnCount = spawnCount;
 
@@ -332,6 +347,9 @@ void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
 		c.drag = (std::max)(e.drag, 0.0f);
 		//GPU로 올림
 		m_device->UpdateBuffer(gpu.constants, &c, sizeof(c));   // 프레임에 한 번 (D3D12 Dynamic CB 규칙)
+		//쉬는 이미터 판정용: SimulateParticles 가 Sim 을 기록하면서 drainLeft 를 이 값으로 줄이고 채움
+		gpu.stepDt = dt;
+		gpu.spawnLifetime = c.lifetime;
 
 		//여기까지 왔으면 이번 프레임에 시뮬레이션·그리기 할 이미터
 		m_activeEmitterKeys.push_back(frame.key);
@@ -449,6 +467,7 @@ void Renderer::SimulateParticles(RHI::CommandList& cmd, const ViewTarget& view)
 		//모든 칸을 죽은 상태로, 사망 목록에 칸 번호 전부, 카운터·인자 초기화
 		if (gpu.needsReset)
 		{
+			gpu.drainLeft = 0.0f;   // 버퍼가 비워짐
 			run(resetPipeline, simSet);
 			//칸 하나에 스레드 하나. 64로 나눠 올림 (마지막 그룹의 남는 스레드는 셰이더가 return)
 			cmd.Dispatch((gpu.capacity + kParticleGroupSize - 1) / kParticleGroupSize, 1, 1);
@@ -482,6 +501,14 @@ void Renderer::SimulateParticles(RHI::CommandList& cmd, const ViewTarget& view)
 			run(emitPipeline, simSet);
 			//원하는 생성 수만큼 스레드. 넘치는 스레드는 셰이더가 return
 			cmd.Dispatch((gpu.spawnCount + kParticleGroupSize - 1) / kParticleGroupSize, 1, 1);
+		}
+
+		// 쉬는 이미터 판정 (particle-idle-skip-plan 2.1). 여기서 줄이는 이유: 입자 나이는 Sim 이 실제로 돈 프레임에만 늘어남. 위에서
+		// 일찍 돌아간 프레임에 CPU 쪽에서 줄이면 입자가 남은 이미터를 재울 수 있음. 설정을 꺼도 늘 갱신 (실행 중에 켜도 맞는 값).
+		gpu.drainLeft = (std::max)(gpu.drainLeft - gpu.stepDt, 0.0f);   // 이번 Sim 이 모든 입자 나이에 stepDt 를 더함
+		if (gpu.spawnCount > 0)
+		{
+			gpu.drainLeft = (std::max)(gpu.drainLeft, gpu.spawnLifetime + kParticleIdleMargin);   // 이번에 태어난 입자의 수명 상한 (Emit 의 나이는 0 이상)
 		}
 
 		// 메인·미리보기 패스의 VS 가 t21 (파티클) · t22 (출력 생존 목록) 로 읽고, 그리기가 인자 버퍼를 읽음. 정렬은

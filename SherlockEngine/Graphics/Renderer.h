@@ -59,6 +59,9 @@ struct RenderSettings
 	float particleFixedStep = 0.0f;
 	// 알파 이미터를 뷰마다 정렬함. 끄면 생존 목록 순서로 그림 — 정렬 효과를 비교하는 검증용 (--particle-sort=0).
 	bool particleSort = true;
+	// 쉬는 이미터 건너뛰기 (docs/features/vfx-gpu-particles/particle-idle-skip-plan.html): 살아 있는 입자가 없고 이번 프레임에 낼
+	// 입자도 없는 이미터를 활성 목록에서 뺌 (시뮬레이션·정렬·그리기를 안 함). 끄면 모든 이미터를 매 프레임 돌림 — 비교용 (--particle-idle-skip=0).
+	bool particleIdleSkip = true;
 
 	// 그림자 (켜고 끄는 스위치. 조명마다는 Light::castShadows) 와 노멀 매핑. 그림자 값(바이어스·세기·노말
 	// 오프셋·직교 크기·거리)은 씬 파일에 들어가도록 SceneEnvironment::shadow 에 둠. 여기에는 켜고 끄는
@@ -260,6 +263,7 @@ public:
 		uint32_t lodFadeItems = 0;       // 그중 경계 구간이라 가까운 메시와 함께 디더로 그린 먼 항목 수 (가까운 쪽도 같은 수만큼 더 그림)
 		uint32_t drawItems = 0;          // 이번 프레임 드로우 목록 크기 (서브메시 단위, 컬링 전). draws·culled 는 미리보기 뷰와 풀스크린·파티클·UI 드로우까지 세므로 draws + culled 와 같지 않음
 		uint32_t particleEmitters = 0;   // 이번 프레임에 시뮬레이션한 이미터 수
+		uint32_t particleEmittersIdle = 0;   // 입자가 없어 이번 프레임에 건너뛴 이미터 수 (RenderSettings::particleIdleSkip)
 		uint32_t particleCapacity = 0;   // 그 이미터들의 버퍼 원소 합 (용량. 그리는 쿼드는 간접 드로우라 생존 수만큼)
 		uint32_t trails = 0;            // 이번 프레임에 그린 궤적 수 (단면이 둘 이상인 TrailRenderer)
 		uint32_t trailSections = 0;     // 그 궤적들의 단면 합 (보간한 뒤. 구간 = 단면 − 궤적 수)
@@ -1554,6 +1558,11 @@ private:
 		uint32_t spawnCount = 0;   // 이번 프레임에 원하는 생성 수 (Emit 디스패치 크기)
 		uint32_t seed = 0;         // 프레임마다 1 씩
 		float spawnCarry = 0.0f;   // 정수로 떨어지지 않은 생성 수 (다음 프레임으로 넘김)
+		// 쉬는 이미터 판정 (particle-idle-skip-plan 2.1). drainLeft = 버퍼에 있을 수 있는 입자가 모두 죽기까지 남은 시간의 상한 (초).
+		// SimulateParticles 가 Sim 을 기록한 프레임에만 줄이고 채움 (GPU 나이가 실제로 는 프레임). 0 이고 낼 입자가 없으면 쉼.
+		float drainLeft = 0.0f;
+		float stepDt = 0.0f;          // 이번 프레임 b8 의 deltaTime (UpdateParticleEmitters 가 적음)
+		float spawnLifetime = 0.0f;   // 이번 프레임 b8 의 lifetime — 이번에 태어나는 입자의 수명 상한
 		bool needsReset = true;
 		uint64_t lastSeenFrame = 0;
 	};
