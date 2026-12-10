@@ -158,6 +158,7 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	number(L"specular-aa-variance", settings.specularAAVariance);         // 스페큘러 AA 분산 σ²
 	number(L"specular-aa-max", settings.specularAAMax);                   // 스페큘러 AA 상한 κ (α² 에 더하는 최대)
 	number(L"taa-filter", settings.taaFilterOverride);                    // TAA 이번 프레임 재구성 필터 폭 (픽셀, 0 = 끔)
+	number(L"taa-filter-min", settings.taaFilterMinBlendOverride);        // TAA 재구성 필터 최소 섞기 (0 = 깜빡이는 픽셀에만, 1 = 모든 픽셀)
 	number(L"taa-flicker-gamma", settings.taaFlickerGammaOverride);      // TAA 깜빡이는 픽셀의 클립 상자 최대 배율
 	number(L"dof-fstop", settings.dofFStopOverride);   // 조리개 값 N
 	number(L"dof-focus", settings.dofFocusOverride);   // 수동 초점 거리 (m)

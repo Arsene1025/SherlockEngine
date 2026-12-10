@@ -17,11 +17,11 @@
 //       감지를 끄거나 히스토리가 없는 프레임은 알파 0.
 //   재구성 필터 (taa-flicker-detection-plan.html 11장): 3×3 이웃을 지터만큼 옮긴 자리에서 가우시안(Blackman-Harris 근사
 //       exp(−2.29 d² / 폭²))과 1 / (1 + Y) 무게로 다시 모은 색 — 픽셀보다 가는 선이 지터 위상마다 들어왔다 빠졌다 하는 흔들림을 줄임
-//       (UE4 TAA 의 필터와 같은 생각). 깜빡임 f 만큼만 섞음: 모든 픽셀에 걸면 빗줄기 같은 가는 움직이는 것이 흐려짐 (11장 측정).
+//       (UE4 TAA 의 필터와 같은 생각). max(깜빡임 f, 최소 섞기) 만큼 섞음 — 기본 최소 0 은 깜빡이는 픽셀에만, 1 은 모든 픽셀에 (11장).
 //       클립 통계와 깜빡임 판정은 원본 그대로.
 //
 // b4 PostParams 칸: blur.x = 고정 α 또는 정지 α, blur.y = 0 이면 고정 / 아니면 빠른 α 에 닿는 속도 (픽셀/프레임), blur.z = 빠른 α,
-//                   blur.w = 깜빡임 감지 γmax (0 = 끔), bloom.x = 재구성 필터 폭 (픽셀, 0 = 끔).
+//                   blur.w = 깜빡임 감지 γmax (0 = 끔), bloom.x = 재구성 필터 폭 (픽셀, 0 = 끔), bloom.y = 필터 최소 섞기 (0~1).
 
 static const float kClipGamma = 1.0f;
 // 깜빡임 감지 상수 (계획 4.3 의 시작값)
@@ -165,8 +165,10 @@ float4 PS_Taa(float4 position : SV_POSITION) : SV_TARGET
         }
         gamma = lerp(kClipGamma, postBlur.w, f);
         flickerOut = side * f;
-        if (filterWidth > 0.0f)
-            currentYCoCg = lerp(rawYCoCg, filtered / max(filterWeight, 1e-6f), f);
+    }
+    if (filterWidth > 0.0f)
+    {
+        currentYCoCg = lerp(rawYCoCg, filtered / max(filterWeight, 1e-6f), max(abs(flickerOut), postBloom.y));
     }
 
     // (5) 클립 (깜빡이는 정지 픽셀은 상자가 넓음)

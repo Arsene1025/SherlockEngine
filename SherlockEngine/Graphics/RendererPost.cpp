@@ -511,6 +511,7 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 		params.blur.w = post.taaFlickerDetection ? std::clamp(post.taaFlickerGammaMax, 1.0f, 16.0f) : 0.0f;
 		// bloom.x = 이번 프레임 재구성 필터 폭 (픽셀, 0 = 끔). TAA 셰이더는 bloom 칸을 다른 데 쓰지 않음
 		params.bloom.x = std::clamp(post.taaFilterWidth, 0.0f, 4.0f);
+		params.bloom.y = std::clamp(post.taaFilterMinBlend, 0.0f, 1.0f);   // 필터 최소 섞기: 0 = 깜빡이는 픽셀에만, 1 = 모든 픽셀
 		params.view = XMFLOAT4(w, h, w, h);
 		UploadPostParams(params);
 		RenderPostPass(cmd, PostPassDesc{
