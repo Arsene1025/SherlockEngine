@@ -301,10 +301,12 @@ if (gpu.spawnCount &gt; 0) gpu.drainLeft = max(gpu.drainLeft, gpu.spawnLifetime 
   <tr><td>일그러짐 · 마스크</td><td><code>m_particleDistort</code> 와 마스크 셋 갱신은 판정 뒤에 있어 활성 이미터만 다룸. 따로 고치지 않음</td></tr>
   <tr><td>StatCapture</td><td>Nereides 2e812a3: <code>frames.csv</code> 에 <code>particle_emitters_idle</code> 열 (<code>trails</code> 앞), <code>stat_report.py</code> · <code>docktocarrier-bottleneck/analyze.py</code> 가 이 열을 세고 예전 기록에서는 건너뜀</td></tr>
   <tr><td>DockToCarrier 편집 모드 확인</td><td>Release · D3D11, 재생 아님, 기본 카메라, 300 프레임 중 뒤 200 평균. 끔: emitters 31 / idle 0, ParticleSim 0.099 · ParticleSort 0.495 · TrailSceneCopy 0.005 · GPU 2.30 ms. 켬: 31개 모두 쉼, 세 구간 없음, GPU 1.60 ms. 끔의 정렬 · 시뮬레이션 값이 보고서(0.50 · 0.10)와 같음</td></tr>
-  <tr><td>재생 모드 확인</td><td><code>--play=1 --stat-capture=1</code> 890 프레임(4.4 초): 새 열이 매 프레임 0 / 31. 처음 몇 초에는 버스트가 없었음. 보고서 생성 정상</td></tr>
+  <tr><td>재생 모드 확인</td><td><code>--play=1 --stat-capture=1</code> 890 프레임: 켬은 매 프레임 0 / 31, 끔은 31 / 0. 둘 다 생성 0 — 이 구간에는 버스트도 생성률 입자도 없음. 보고서 생성 정상</td></tr>
+  <tr><td>버스트로 깨어남</td><td>PlayTest 를 임시로 복사해 FxSparkShower(<code>Burst</code> 를 주기로 부름)를 켜고 재생. 같은 5.65 초를 비교: 끔·켬 모두 생성 프레임 37, 합 1433, 첫 생성 1.44 초. 켬은 버스트 프레임에 활성 이미터가 늘 1 이상(최대 26 / 76). 프레임 수로 끊으면 켬이 4 배 빨라 890 프레임이 1.44 초에 끝나 버스트 전에 멈춤 — 비교는 시간으로</td></tr>
+  <tr><td>생성률로 깨어남</td><td>Nereides 에서 테스트 맵(ParticleIdleSkip), <code>--particle-step=0.016</code>: 64 프레임 활성 2 · 쉼 31, 66 프레임 4 · 29, 100 프레임 2 · 31, 130 프레임 4 · 29 — SherlockEngine 과 같음</td></tr>
   <tr><td>남은 일</td><td>사람이 같은 경로(기지 → 부두 → 항모, 80 초 안팎)를 재생하며 다시 기록. 절차는 Nereides <code>docs/report/data/2026-12-10-docktocarrier-bottleneck/README.md</code> 의 "재측정" 절. <code>analyze.py</code> 는 출력 폴더 인자를 꼭 줄 것 (생략하면 기존 summary.txt 를 덮어씀)</td></tr>
 </table>
-<p>편집 모드에서는 <code>spawnRate</code> 0.75 인 두 이미터도 쉬었습니다. 300 프레임이 1 초 남짓이라 첫 입자를 내기 전이었던 것으로 보이고, 재생 기록에서는 이 둘이 늘 활성일 것으로 예상합니다.</p>
+<p><code>spawnRate</code> 0.75 인 WingHorns 의 Sparkle 두 이미터도 편집 모드와 재생 4~6 초 동안 입자를 내지 않았습니다. 끔에서도 생성 0 이라 건너뛰기 탓은 아니며, 원인은 확인하지 않았습니다. Nereides Debug 는 빌드하지 않았습니다 (재측정은 Release).</p>
 </section>
 </main>
 </div>
