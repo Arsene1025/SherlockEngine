@@ -1,0 +1,178 @@
+# 쉬는 이미터 건너뛰기 검증 원자료 (2026-12-10). 기록: docs/features/vfx-gpu-particles/particle-idle-skip-record.html 5장.
+# 바이너리: SherlockEngine main e64e0be + 미커밋 TAA 작업 + 이 변경, Debug x64. base = 고치기 전 같은 트리 바이너리.
+
+## 5.1 기존 씬 4개: base1 vs base2 (같은 바이너리 반복 잡음)
+ParticleAll_f120_d3d11.png           diff px=   146 max=1
+ParticleAll_f120_d3d12.png           diff px=   120 max=1
+ParticleAll_f40_d3d11.png            diff px=    59 max=1
+ParticleAll_f40_d3d12.png            diff px=   105 max=1
+ParticleAlphaSort_f120_d3d11.png     diff px=     0 max=0
+ParticleAlphaSort_f120_d3d12.png     diff px=     0 max=0
+ParticleAlphaSort_f40_d3d11.png      diff px=     0 max=0
+ParticleAlphaSort_f40_d3d12.png      diff px=     0 max=0
+ParticleOrtho_f120_d3d11.png         diff px=   351 max=1
+ParticleOrtho_f120_d3d12.png         diff px=   216 max=1
+ParticleOrtho_f40_d3d11.png          diff px=   275 max=1
+ParticleOrtho_f40_d3d12.png          diff px=   375 max=1
+ParticleSpawn_f120_d3d11.png         diff px=   315 max=1
+ParticleSpawn_f120_d3d12.png         diff px=   295 max=1
+ParticleSpawn_f40_d3d11.png          diff px=    71 max=1
+ParticleSpawn_f40_d3d12.png          diff px=    63 max=1
+
+## 5.1 base1 vs 고친 뒤 --particle-idle-skip=0
+ParticleAll_f120_d3d11.png           diff px=   145 max=1
+ParticleAll_f120_d3d12.png           diff px=    73 max=1
+ParticleAll_f40_d3d11.png            diff px=    37 max=1
+ParticleAll_f40_d3d12.png            diff px=    82 max=1
+ParticleAlphaSort_f120_d3d11.png     diff px=     0 max=0
+ParticleAlphaSort_f120_d3d12.png     diff px=     0 max=0
+ParticleAlphaSort_f40_d3d11.png      diff px=     0 max=0
+ParticleAlphaSort_f40_d3d12.png      diff px=     0 max=0
+ParticleOrtho_f120_d3d11.png         diff px=   454 max=1
+ParticleOrtho_f120_d3d12.png         diff px=   321 max=1
+ParticleOrtho_f40_d3d11.png          diff px=   307 max=1
+ParticleOrtho_f40_d3d12.png          diff px=   285 max=1
+ParticleSpawn_f120_d3d11.png         diff px=   271 max=1
+ParticleSpawn_f120_d3d12.png         diff px=   270 max=1
+ParticleSpawn_f40_d3d11.png          diff px=    83 max=1
+ParticleSpawn_f40_d3d12.png          diff px=    35 max=1
+
+## 5.1 base1 vs 고친 뒤 기본(켬)
+ParticleAll_f120_d3d11.png           diff px=   153 max=1
+ParticleAll_f120_d3d12.png           diff px=    95 max=1
+ParticleAll_f40_d3d11.png            diff px=    99 max=1
+ParticleAll_f40_d3d12.png            diff px=    75 max=1
+ParticleAlphaSort_f120_d3d11.png     diff px=     0 max=0
+ParticleAlphaSort_f120_d3d12.png     diff px=     0 max=0
+ParticleAlphaSort_f40_d3d11.png      diff px=     0 max=0
+ParticleAlphaSort_f40_d3d12.png      diff px=     0 max=0
+ParticleOrtho_f120_d3d11.png         diff px=   319 max=1
+ParticleOrtho_f120_d3d12.png         diff px=   286 max=1
+ParticleOrtho_f40_d3d11.png          diff px=   172 max=1
+ParticleOrtho_f40_d3d12.png          diff px=   334 max=1
+ParticleSpawn_f120_d3d11.png         diff px=   304 max=1
+ParticleSpawn_f120_d3d12.png         diff px=   253 max=1
+ParticleSpawn_f40_d3d11.png          diff px=    99 max=1
+ParticleSpawn_f40_d3d12.png          diff px=    46 max=1
+
+## 5.1 고친 뒤 켬 실행 로그
+ParticleAll        f40   d3d11 rc=0   1.5s exists=True fails=0 ��ƼŬ emitters=6 idle=1 capacity=16000 spawned=40
+ParticleAll        f120  d3d11 rc=0   1.5s exists=True fails=0 ��ƼŬ emitters=6 idle=1 capacity=16000 spawned=42
+ParticleAlphaSort  f40   d3d11 rc=0   1.4s exists=True fails=0 ��ƼŬ emitters=1 idle=0 capacity=1024 spawned=1
+ParticleAlphaSort  f120  d3d11 rc=0   1.6s exists=True fails=0 ��ƼŬ emitters=1 idle=0 capacity=1024 spawned=1
+ParticleSpawn      f40   d3d11 rc=0   1.4s exists=True fails=0 ��ƼŬ emitters=3 idle=0 capacity=14336 spawned=38
+ParticleSpawn      f120  d3d11 rc=0   1.5s exists=True fails=0 ��ƼŬ emitters=3 idle=0 capacity=14336 spawned=39
+ParticleOrtho      f40   d3d11 rc=0   1.4s exists=True fails=0 ��ƼŬ emitters=4 idle=0 capacity=13416 spawned=38
+ParticleOrtho      f120  d3d11 rc=0   1.6s exists=True fails=0 ��ƼŬ emitters=4 idle=0 capacity=13416 spawned=39
+ParticleAll        f40   d3d12 rc=0   1.5s exists=True fails=0 ��ƼŬ emitters=6 idle=1 capacity=16000 spawned=40
+ParticleAll        f120  d3d12 rc=0   1.6s exists=True fails=0 ��ƼŬ emitters=6 idle=1 capacity=16000 spawned=42
+ParticleAlphaSort  f40   d3d12 rc=0   1.5s exists=True fails=0 ��ƼŬ emitters=1 idle=0 capacity=1024 spawned=1
+ParticleAlphaSort  f120  d3d12 rc=0   1.7s exists=True fails=0 ��ƼŬ emitters=1 idle=0 capacity=1024 spawned=1
+ParticleSpawn      f40   d3d12 rc=0   1.4s exists=True fails=0 ��ƼŬ emitters=3 idle=0 capacity=14336 spawned=38
+ParticleSpawn      f120  d3d12 rc=0   1.7s exists=True fails=0 ��ƼŬ emitters=3 idle=0 capacity=14336 spawned=39
+ParticleOrtho      f40   d3d12 rc=0   1.5s exists=True fails=0 ��ƼŬ emitters=4 idle=0 capacity=13416 spawned=38
+ParticleOrtho      f120  d3d12 rc=0   1.7s exists=True fails=0 ��ƼŬ emitters=4 idle=0 capacity=13416 spawned=39
+
+## 5.2 테스트 맵 끔 vs 켬 (step 0.016)
+ParticleIdleSkip_f100_d3d11.png      diff px=     0 max=0
+ParticleIdleSkip_f100_d3d12.png      diff px=     0 max=0
+ParticleIdleSkip_f128_d3d11.png      diff px=     0 max=0
+ParticleIdleSkip_f128_d3d12.png      diff px=     0 max=0
+ParticleIdleSkip_f140_d3d11.png      diff px=     0 max=0
+ParticleIdleSkip_f140_d3d12.png      diff px=     0 max=0
+ParticleIdleSkip_f152_d3d11.png      diff px=     0 max=0
+ParticleIdleSkip_f152_d3d12.png      diff px=     0 max=0
+ParticleIdleSkip_f64_d3d11.png       diff px=     0 max=0
+ParticleIdleSkip_f64_d3d12.png       diff px=     0 max=0
+ParticleIdleSkip_f65_d3d11.png       diff px=     0 max=0
+ParticleIdleSkip_f65_d3d12.png       diff px=     0 max=0
+ParticleIdleSkip_f89_d3d11.png       diff px=     1 max=1
+ParticleIdleSkip_f89_d3d12.png       diff px=     1 max=1
+ParticleIdleSkip_f90_d3d11.png       diff px=     0 max=0
+ParticleIdleSkip_f90_d3d12.png       diff px=     0 max=0
+
+## 5.2 테스트 맵 끔 실행 로그
+ParticleIdleSkip   f64   d3d11 rc=0   1.0s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=3
+ParticleIdleSkip   f65   d3d11 rc=0   0.9s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=6
+ParticleIdleSkip   f89   d3d11 rc=0   1.0s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=3
+ParticleIdleSkip   f90   d3d11 rc=0   1.0s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=4
+ParticleIdleSkip   f100  d3d11 rc=0   1.1s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=3
+ParticleIdleSkip   f128  d3d11 rc=0   1.2s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=5
+ParticleIdleSkip   f140  d3d11 rc=0   1.2s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=4
+ParticleIdleSkip   f152  d3d11 rc=0   1.2s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=5
+ParticleIdleSkip   f64   d3d12 rc=0   1.2s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=3
+ParticleIdleSkip   f65   d3d12 rc=0   1.2s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=6
+ParticleIdleSkip   f89   d3d12 rc=0   1.4s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=3
+ParticleIdleSkip   f90   d3d12 rc=0   1.5s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=4
+ParticleIdleSkip   f100  d3d12 rc=0   1.4s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=3
+ParticleIdleSkip   f128  d3d12 rc=0   1.5s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=5
+ParticleIdleSkip   f140  d3d12 rc=0   1.6s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=4
+ParticleIdleSkip   f152  d3d12 rc=0   1.6s exists=True fails=0 파티클 emitters=33 idle=0 capacity=12272 spawned=5
+
+## 5.2 f89 반복 (켬·끔 × 3, 백엔드별). 다른 픽셀 좌표 (전체 화면 좌표)
+d3d11 on_d3d11_1.png on_d3d11_2.png 1 [(492, 248)]
+d3d11 on_d3d11_1.png on_d3d11_3.png 0 []
+d3d11 on_d3d11_1.png off_d3d11_1.png 7 [(462, 184), (497, 224), (558, 238), (486, 243), (492, 248), (480, 250), (479, 262)]
+d3d11 on_d3d11_1.png off_d3d11_2.png 1 [(492, 248)]
+d3d11 on_d3d11_1.png off_d3d11_3.png 1 [(492, 248)]
+d3d11 on_d3d11_2.png on_d3d11_3.png 1 [(492, 248)]
+d3d11 on_d3d11_2.png off_d3d11_1.png 6 [(462, 184), (497, 224), (558, 238), (486, 243), (480, 250), (479, 262)]
+d3d11 on_d3d11_2.png off_d3d11_2.png 0 []
+d3d11 on_d3d11_2.png off_d3d11_3.png 0 []
+d3d11 on_d3d11_3.png off_d3d11_1.png 7 [(462, 184), (497, 224), (558, 238), (486, 243), (492, 248), (480, 250), (479, 262)]
+d3d11 on_d3d11_3.png off_d3d11_2.png 1 [(492, 248)]
+d3d11 on_d3d11_3.png off_d3d11_3.png 1 [(492, 248)]
+d3d11 off_d3d11_1.png off_d3d11_2.png 6 [(462, 184), (497, 224), (558, 238), (486, 243), (480, 250), (479, 262)]
+d3d11 off_d3d11_1.png off_d3d11_3.png 6 [(462, 184), (497, 224), (558, 238), (486, 243), (480, 250), (479, 262)]
+d3d11 off_d3d11_2.png off_d3d11_3.png 0 []
+d3d12 on_d3d12_1.png on_d3d12_2.png 0 []
+d3d12 on_d3d12_1.png on_d3d12_3.png 1 [(492, 248)]
+d3d12 on_d3d12_1.png off_d3d12_1.png 0 []
+d3d12 on_d3d12_1.png off_d3d12_2.png 0 []
+d3d12 on_d3d12_1.png off_d3d12_3.png 0 []
+d3d12 on_d3d12_2.png on_d3d12_3.png 1 [(492, 248)]
+d3d12 on_d3d12_2.png off_d3d12_1.png 0 []
+d3d12 on_d3d12_2.png off_d3d12_2.png 0 []
+d3d12 on_d3d12_2.png off_d3d12_3.png 0 []
+d3d12 on_d3d12_3.png off_d3d12_1.png 1 [(492, 248)]
+d3d12 on_d3d12_3.png off_d3d12_2.png 1 [(492, 248)]
+d3d12 on_d3d12_3.png off_d3d12_3.png 1 [(492, 248)]
+d3d12 off_d3d12_1.png off_d3d12_2.png 0 []
+d3d12 off_d3d12_1.png off_d3d12_3.png 0 []
+d3d12 off_d3d12_2.png off_d3d12_3.png 0 []
+
+## 3 모든 이미터가 쉬는 구간 (step 0.0001): 끔 vs 켬
+ParticleIdleSkip_f30_d3d11.png       diff px=     0 max=0
+ParticleIdleSkip_f30_d3d12.png       diff px=     0 max=0
+ParticleIdleSkip_f53_d3d11.png       diff px=     0 max=0
+ParticleIdleSkip_f53_d3d12.png       diff px=     0 max=0
+ParticleIdleSkip_f60_d3d11.png       diff px=     0 max=0
+ParticleIdleSkip_f60_d3d12.png       diff px=     0 max=0
+
+## 3 켬 실행 로그
+ParticleIdleSkip   f30   d3d11 rc=0   0.9s exists=True fails=0 파티클 emitters=0 idle=33 capacity=0 spawned=0
+ParticleIdleSkip   f53   d3d11 rc=0   1.0s exists=True fails=0 파티클 emitters=1 idle=32 capacity=1024 spawned=1
+ParticleIdleSkip   f60   d3d11 rc=0   1.0s exists=True fails=0 파티클 emitters=1 idle=32 capacity=1024 spawned=0
+ParticleIdleSkip   f30   d3d12 rc=0   1.1s exists=True fails=0 파티클 emitters=0 idle=33 capacity=0 spawned=0
+ParticleIdleSkip   f53   d3d12 rc=0   1.0s exists=True fails=0 파티클 emitters=1 idle=32 capacity=1024 spawned=1
+ParticleIdleSkip   f60   d3d12 rc=0   1.1s exists=True fails=0 파티클 emitters=1 idle=32 capacity=1024 spawned=0
+
+## 5.3 GBV (step 0.016, 140 프레임) D3D12: 줄
+[정보] D3D12: Device Debug Layer Startup Options: GPU-Based Validation is enabled (disabled by default). This results in new validation not possible during AP
+[경고] D3D12: Live ID3D12Device at 0x000001BA5D3F5C50, Name: D3D12Device, Refcount: 3
+[정보] 자동 검증: 파티클 emitters=4 idle=29 capacity=2240 spawned=4
+[정보] 자동 검증: 140 프레임 뒤 종료
+
+## 5.4 재생 모드 (--play=1, D3D11) 종료 프레임 통계
+30~180 (15 간격): 모두 emitters=3 idle=30 (PulseSparks 활성: 시작 직후 첫 버스트, Debug 고프레임이라 180 프레임이 1 초 미만)
+400 emitters=2 idle=31 | 600 3/30 | 800 2/31 | 1000 5/28 | 1200 4/29 | 1400 5/28 | 1600 3/30 spawned=12 | 1800 5/28 spawned=140
+
+## 3 GBV (step 0.0001, 60 프레임: 3~52 모두 쉼, 53 첫 깨어남) D3D12: 줄
+[정보] D3D12: Device Debug Layer Startup Options: GPU-Based Validation is enabled (disabled by default). This results in new validation not possible during AP
+[경고] D3D12: Live ID3D12Device at 0x000002A37CCAB860, Name: D3D12Device, Refcount: 3
+[정보] 자동 검증: 파티클 emitters=1 idle=32 capacity=1024 spawned=0
+[정보] 자동 검증: 60 프레임 뒤 종료
+
+## 6 D3D12 켬 샘플 갱신 확인 (Release): 종료 프레임 한 프레임 값 vs 구간 평균
+exit 300 avg 200: Frame 0.273 / 0.272, ParticleSort 0.087 / 0.087, ParticleSim 0.014 / 0.014
+exit 500 avg 300: Frame 0.255 / 0.266, ParticleSort 0.081 / 0.085, ParticleSim 0.013 / 0.014

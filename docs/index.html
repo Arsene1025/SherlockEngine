@@ -153,6 +153,8 @@ li span{display:block;color:var(--ink-2);font-size:14px}
   </li>
   <li><div class="feat">GPU 파티클 (VFX)<small>vfx-gpu-particles/</small></div>
     <a href="features/vfx-gpu-particles/vfx-gpu-particles-record.html">기록 · GPU 파티클(VFX) 구현 기록</a><span>컴퓨트 파티클 3단계: 고정 개수 → 간접 그리기 → 정렬·깊이.</span>
+    <a href="features/vfx-gpu-particles/particle-idle-skip-plan.html">계획 · 쉬는 파티클 이미터 건너뛰기</a><span>DockToCarrier 에서 입자가 없는 이미터의 정렬·시뮬레이션이 GPU 0.6 ms 를 고정으로 씀. 이미터마다 "남은 입자가 다 죽기까지의 시간"을 CPU 에서 세어, 0 이고 낼 입자도 없으면 활성 목록에서 뺌.</span>
+    <a href="features/vfx-gpu-particles/particle-idle-skip-record.html">기록 · 쉬는 파티클 이미터 건너뛰기</a><span>1단계(SherlockEngine) 구현. 화면은 켬·끔이 같고, 테스트 맵 GPU 프레임 D3D11 2.27 → 0.95 ms, D3D12 1.84 → 0.32 ms. Nereides 이식·DockToCarrier 재측정은 남음.</span>
   </li>
   <li><div class="feat">구조 점검<small>structure-review/</small></div>
     <a href="features/structure-review/structure-review-plan.html">계획 · 구조 점검과 수정 제안</a><span>확장을 막는 구조와 비효율 13가지, 권장 순서.</span>

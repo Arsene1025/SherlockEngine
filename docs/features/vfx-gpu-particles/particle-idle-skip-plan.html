@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계획 · 쉬는 파티클 이미터 건너뛰기 — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+ul.todo { list-style: none; padding-left: 4px; }
+ul.todo > li { margin: 7px 0; padding-left: 26px; position: relative; }
+ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
+.foot { color: var(--ink3); font-size: 13px; }
+figure { margin: 14px 0; } figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 6px; }
+svg text { fill: var(--ink); font: 13px -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+svg .ln { stroke: var(--ink2); fill: none; }
+svg .sheet { fill: var(--accent-bg); stroke: var(--accent); }
+svg .curve { stroke: var(--accent); stroke-width: 2.5; fill: none; }
+svg .ok { stroke: var(--ok); stroke-width: 2.5; fill: none; }
+svg .warn { stroke: var(--warn); stroke-width: 2; fill: none; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#overview">0. 한눈에 보기</a>
+  <a href="#now">1. 지금 엔진 (코드 확인 결과)</a>
+  <a class="sub" href="#now-data">1.1 DockToCarrier 기록</a>
+  <a class="sub" href="#now-flow">1.2 이미터가 매 프레임 하는 일</a>
+  <a class="sub" href="#now-why">1.3 쉬는 이미터가 비싼 이유</a>
+  <b>설계</b>
+  <a href="#design">2. 설계 결정</a>
+  <a class="sub" href="#d-rule">2.1 쉬는 이미터 판정</a>
+  <a class="sub" href="#d-skip">2.2 건너뛰는 일과 남기는 일</a>
+  <a class="sub" href="#d-wake">2.3 깨어날 때 버퍼 상태</a>
+  <a class="sub" href="#d-edge">2.4 경계 사례</a>
+  <a class="sub" href="#d-settings">2.5 설정 · 플래그 · 통계</a>
+  <b>단계</b>
+  <a href="#s1">1단계 · 건너뛰기 (SherlockEngine)</a>
+  <a href="#s2">2단계 · Nereides 로 옮기기</a>
+  <a href="#s3">선택 과제</a>
+  <b>마무리</b>
+  <a href="#verify">3. 검증과 측정</a>
+  <a href="#commits">4. 커밋 단위</a>
+  <a href="#files">5. 바뀌는 파일과 문서</a>
+  <a href="#unknown">6. 미확인 사항</a>
+</nav>
+<main>
+<header class="top">
+  <h1>쉬는 파티클 이미터 건너뛰기 — 입자가 하나도 없는 이미터의 시뮬레이션 · 정렬 · 그리기를 생략</h1>
+  <p>게임 씬에는 타격 · 착지 이펙트처럼 평소에는 입자를 내지 않고 기다리는 이미터가 많습니다. 지금 엔진은 이런 이미터도 매 프레임 시뮬레이션 커널을 돌리고, 알파 이미터면 용량 기준 바이토닉 정렬까지 합니다. DockToCarrier 기록에서는 이 고정비가 GPU <b>0.6 ms</b>(정렬 0.50 + 시뮬레이션 0.10)였습니다.</p>
+  <p>이 계획은 <b>살아 있는 입자가 없고 이번 프레임에 낼 입자도 없는 이미터</b>를 그 프레임의 활성 목록에서 뺍니다. 활성 목록 하나로 시뮬레이션 · 정렬 · 그리기가 모두 갈리므로, 바꾸는 곳은 <code>Renderer::UpdateParticleEmitters</code> 한 함수입니다. 셰이더와 GPU 버퍼 배치는 그대로입니다.</p>
+  <div class="box ok"><p><b>구현됨 (2026-12-10, 1단계):</b> SherlockEngine main 에 구현했습니다(커밋 8d499e4). 기존 파티클 씬과 테스트 맵에서 화면이 같았고, 테스트 맵 GPU 프레임이 D3D11 2.27 → 0.95 ms, D3D12 1.84 → 0.32 ms 로 줄었습니다. 2단계(Nereides 이식 · DockToCarrier 재측정)는 아직입니다. 결과와 계획과 달라진 점은 <a href="particle-idle-skip-record.html">구현 기록</a>에 있습니다. 아래 본문은 계획 당시 그대로입니다.</p></div>
+  <p class="foot">기준: SherlockEngine main e64e0be (2026-12-10). 측정 근거: Nereides-Engine <code>docs/report/docktocarrier-frame-bottleneck.html</code>(Renderer 브랜치 d39f2b6). 관련 문서: <a href="vfx-gpu-particles-record.html">GPU 파티클 구현 기록</a> — 시뮬레이션 <a href="vfx-gpu-particles-record.html#arch-sim">구조</a>, 정렬 <a href="vfx-gpu-particles-record.html#arch-sort">구조</a>.</p>
+</header>
+
+<section id="overview">
+<h2>0. 한눈에 보기</h2>
+<table>
+  <tr><th>항목</th><th>내용</th></tr>
+  <tr><td>문제</td><td>입자가 0개인 이미터도 매 프레임 Sim · Args 디스패치를 돌리고, 알파 이미터는 용량 기준 길이로 정렬함. DockToCarrier 에서 GPU 0.6 ms 고정</td></tr>
+  <tr><td>해법</td><td>이미터마다 "마지막으로 낸 입자가 다 죽을 때까지 남은 시간"을 CPU 에서 셈. 0 이 되었고 이번 프레임 생성 수도 0 이면 활성 목록에 넣지 않음</td></tr>
+  <tr><td>바뀌는 곳</td><td><code>RendererParticles.cpp</code> 의 <code>UpdateParticleEmitters</code> · <code>SimulateParticles</code>, <code>Renderer.h</code> 의 <code>GpuEmitter</code> · <code>RenderSettings</code> · 통계, 플래그 두 곳, 에디터 통계 한 줄</td></tr>
+  <tr><td>바뀌지 않는 곳</td><td>셰이더, 버퍼 · 셋 배치, 정렬 알고리즘, 그리기 순서</td></tr>
+  <tr><td>기대 효과</td><td>DockToCarrier: ParticleSort 0.50 → 이펙트가 터지는 프레임에만, ParticleSim 0.10 → 계속 내는 이미터 몫만 (추정)</td></tr>
+  <tr><td>화면</td><td>같아야 함. 고정 스텝(<code>--particle-step</code>)에서 켬 · 끔 스크린샷이 픽셀 단위로 같아야 통과</td></tr>
+  <tr><td>단계</td><td>1단계 SherlockEngine main 구현 · 검증 → 2단계 Nereides Renderer 로 cherry-pick, Burst 요청을 깨우는 조건에 더하고 DockToCarrier 로 다시 측정</td></tr>
+</table>
+</section>
+
+<section id="now">
+<h2>1. 지금 엔진 (코드 확인 결과)</h2>
+
+<h3 id="now-data">1.1 DockToCarrier 기록</h3>
+<p>에디터 재생 80초, D3D11 Release, 씬 뷰 1939×853. 파티클 관련 GPU 구간은 씬 위치와 상관없이 거의 같습니다.</p>
+<table>
+  <tr><th>GPU 구간</th><th>평균</th><th>p50</th><th>p95</th><th>뒤 구간(50 s~) 비중</th></tr>
+  <tr><td>ParticleSort</td><td>0.502 ms</td><td>0.489</td><td>0.506</td><td>16.6 %</td></tr>
+  <tr><td>ParticleSim</td><td>0.100 ms</td><td>0.098</td><td>0.103</td><td>3.4 %</td></tr>
+</table>
+<p>이미터 31개가 매 프레임 활성 목록에 들어갔고(<code>particle_emitters</code> 31 고정), 입자 생성 요청은 평균 0.1개였습니다. 씬 파일의 켜진 이미터 31개 중 29개는 <code>spawnRate</code> 0 이고 스크립트의 <code>Burst</code> 로만 입자를 냅니다. 나머지 둘은 <code>spawnRate</code> 0.75 · 수명 2 s 라 늘 입자가 있습니다. 알파 이미터(blendMode 1)는 8개로, 용량 128 셋과 256 다섯입니다.</p>
+
+<h3 id="now-flow">1.2 이미터가 매 프레임 하는 일</h3>
+<table>
+  <tr><th>위치</th><th>하는 일</th></tr>
+  <tr><td><code>UpdateParticleEmitters</code> (CPU)</td><td>버퍼가 없거나 용량이 바뀌면 만들고 <code>needsReset</code>. 아니면 <code>parity</code> 를 뒤집음. 알파면 정렬 리소스를 준비하고 <code>sorted = true</code>. 생성 수 = <code>spawnRate × dt + spawnCarry</code> 의 정수 부분. 상수 b8 을 올리고 키를 <code>m_activeEmitterKeys</code> 에 넣음</td></tr>
+  <tr><td><code>SimulateParticles</code> (GPU, 메인 뷰에서 한 번)</td><td>이미터마다 버퍼 6개를 UAV 로 전이 → (Reset) → Sim 간접 디스패치 → Args 디스패치(스레드 1개) → 생성 수가 있으면 Emit. 사이마다 UAV 배리어 6개, 끝에 SRV · 간접 인자로 전이</td></tr>
+  <tr><td><code>SortParticles</code> (GPU, 씬 패스를 그리는 뷰마다)</td><td><code>sorted</code> 이미터마다 SortInit 1번 + 바이토닉 단계 m(m+1)/2 번. 길이 = <code>ParticleSortCount(capacity)</code>, 단계마다 UAV 배리어 2개</td></tr>
+  <tr><td><code>DrawParticles</code></td><td>활성 이미터마다 <code>DrawInstancedIndirect</code> (인스턴스 수 = GPU 가 센 생존 수)</td></tr>
+  <tr><td><code>Renderer.cpp</code> 씬 패스</td><td><code>drawParticles = !m_activeEmitterKeys.empty()</code> 가 거짓이면 Sim · Sort 를 부르지 않음 (빗줄기 · 궤적 · 디버그 선이 없으면 두 번째 패스도 열지 않음)</td></tr>
+</table>
+
+<h3 id="now-why">1.3 쉬는 이미터가 비싼 이유</h3>
+<ul>
+  <li><b>정렬 길이가 용량 기준입니다.</b> 생존 수는 GPU 만 알고 CPU 는 모르므로, 정렬은 용량에 맞춘 길이로 모든 단계를 돕니다. 입자가 0개여도 용량 256 이미터는 디스패치 37번(준비 1 + 단계 36)입니다.</li>
+  <li><b>DockToCarrier 합계:</b> 128 × 3 → 29 × 3 = 87, 256 × 5 → 37 × 5 = 185, 합 272 디스패치 · UAV 배리어 약 528개입니다. 일감이 거의 없어 디스패치 사이의 직렬화가 시간을 정합니다. 0.50 ms ÷ 272 ≈ 1.8 µs/디스패치입니다(계산값).</li>
+  <li><b>시뮬레이션도 고정비입니다.</b> 이미터마다 Sim(0 그룹 간접 디스패치) + Args 와 전이 · 배리어가 듭니다. 31개면 0.10 ms 입니다.</li>
+</ul>
+<div class="box">
+  <p>정렬 길이를 생존 수에 맞추는 방법(간접 디스패치로 단계 수를 GPU 가 정함)도 있지만, 바이토닉 단계 수는 CPU 가 기록하는 명령 수라 간접으로 줄이기 어렵습니다. 쉬는 이미터를 아예 빼는 쪽이 간단하고 효과도 큽니다. 입자가 있는 이미터의 정렬 비용은 <a href="#s3">선택 과제</a>로 남깁니다.</p>
+</div>
+</section>
+
+<section id="design">
+<h2>2. 설계 결정</h2>
+
+<h3 id="d-rule">2.1 쉬는 이미터 판정</h3>
+<p>GPU 의 생존 수를 CPU 로 읽어 오면 한두 프레임 늦고 동기화가 생깁니다. 대신 CPU 가 이미 아는 값으로 "입자가 모두 죽었다"를 보수적으로 셉니다.</p>
+<ul>
+  <li>입자는 Emit 에서 나이 0 이상(부분 dt)으로 태어나고, Sim 이 프레임마다 나이에 dt 를 더해 <code>age ≥ lifetime</code> 이면 죽입니다. 입자의 수명은 태어날 때의 상수 <code>lifetime</code> (b8) 이하입니다. 나이를 되돌리는 코드는 없습니다.</li>
+  <li>그래서 이미터마다 <b><code>drainLeft</code></b>(초)를 둡니다. "지금 버퍼에 있을 수 있는 입자가 모두 죽기까지 남은 시간의 상한"입니다.</li>
+</ul>
+<pre><code><span class="c">// SimulateParticles: 이미터의 Sim · Args · Emit 디스패치를 기록한 직후 (GPU 나이가 실제로 dt 만큼 는 프레임만)</span>
+if (Reset 을 돌림) drainLeft = 0                       <span class="c">// 버퍼가 비워짐</span>
+drainLeft = max(drainLeft - dt, 0)
+if (spawnCount &gt; 0) drainLeft = max(drainLeft, spawnLifetime + kParticleIdleMargin)
+
+<span class="c">// UpdateParticleEmitters: 다음 프레임 판정 (parity 를 뒤집기 전)</span>
+idle = particleIdleSkip &amp;&amp; !needsReset &amp;&amp; drainLeft &lt;= 0 &amp;&amp; spawnCount == 0</code></pre>
+<ul>
+  <li><b>갱신은 <code>SimulateParticles</code> 에서 합니다.</b> 입자 나이는 Sim 이 실제로 돈 프레임에만 늘어납니다. CPU 쪽(<code>UpdateParticleEmitters</code>)에서 dt 를 빼면, 컴퓨트 PSO 나 충돌 셋이 없어 <code>SimulateParticles</code> 가 일찍 돌아간 프레임에 CPU 만 앞서가 입자가 남은 이미터를 재울 수 있습니다. dt 는 최대 0.1 s 라 여유 0.05 s 로는 한 프레임도 덮지 못합니다.</li>
+  <li>그 프레임의 수명 값(<code>spawnLifetime</code>)과 dt 는 <code>UpdateParticleEmitters</code> 가 <code>GpuEmitter</code> 에 적어 둡니다. b8 의 <code>lifetime</code> · <code>deltaTime</code> 과 같은 값입니다.</li>
+  <li>설정을 끈 상태에서도 <code>drainLeft</code> 는 늘 갱신합니다. 실행 중에 켜도 바로 맞는 값입니다.</li>
+</ul>
+<ul>
+  <li><code>drainLeft</code> 가 0 이 된 프레임의 Sim 이 마지막 입자를 죽입니다. 그래서 건너뛰기는 <b>그다음 프레임부터</b>입니다.</li>
+  <li><code>kParticleIdleMargin</code> = 0.05 s. CPU 의 float 빼기와 GPU 의 float 나이 더하기 사이 반올림 오차를 덮는 여유입니다. 쉬는 이미터가 0.05 s(몇 프레임) 늦게 쉬는 것 말고는 비용이 없습니다.</li>
+  <li><code>spawnRate × dt + spawnCarry</code> 계산은 판정보다 앞으로 옮깁니다. 계산식은 그대로라 생성 수도 그대로입니다.</li>
+</ul>
+
+<h3 id="d-skip">2.2 건너뛰는 일과 남기는 일</h3>
+<table>
+  <tr><th>쉬는 프레임에</th><th>처리</th><th>이유</th></tr>
+  <tr><td><code>lastSeenFrame</code> 갱신</td><td>남김</td><td>안 하면 프레임 끝 정리 루프가 GPU 리소스를 지움</td></tr>
+  <tr><td><code>parity</code> 뒤집기</td><td>건너뜀</td><td>Sim 을 안 돌리므로 입력 · 출력 목록도 그대로여야 함 (<a href="#d-wake">2.3</a>)</td></tr>
+  <tr><td>정렬 리소스 준비 · <code>sorted</code></td><td>건너뜀</td><td>활성 목록에 없으면 Sort · Draw 가 보지 않음. 깨어나는 프레임에 다시 정함</td></tr>
+  <tr><td>상수 b8 올리기</td><td>건너뜀</td><td>바인딩하지 않으므로 D3D12 Dynamic 규칙(묶기 전에 그 프레임에 한 번 씀)과 충돌하지 않음</td></tr>
+  <tr><td><code>seed++</code></td><td><b>남김</b></td><td>깨어난 뒤의 난수열이 건너뛰지 않았을 때와 같아짐 → 켬 · 끔 스크린샷이 픽셀 단위로 같아야 함 (<a href="#verify">3장</a>)</td></tr>
+  <tr><td>통계</td><td><code>particleEmittersIdle</code> 에 셈</td><td><code>particleEmitters</code> 는 이제 "시뮬레이션한 이미터 수"만 셈 (주석 뜻과 같아짐). 에디터 통계 줄은 둘의 합이 0 보다 클 때 표시 (모두 쉬어도 idle 수가 보이게)</td></tr>
+</table>
+
+<h3 id="d-wake">2.3 깨어날 때 버퍼 상태</h3>
+<p>쉬기 직전 프레임의 Sim 은 생존 0 을 출력했고, Args 는 다음과 같이 써 두었습니다.</p>
+<ul>
+  <li><code>kCounterSimCount</code> = 0, 다음 Sim 의 간접 디스패치 인자 = 0 그룹, 그리기 인자 인스턴스 = 0</li>
+  <li><code>kCounterDead</code> = 용량 (모든 칸이 사망 목록에 있음), <code>kCounterAlive</code> = 0</li>
+</ul>
+<p>쉬는 동안 아무것도 바꾸지 않았으므로 깨어나는 프레임은 "직전 프레임 바로 다음 프레임"과 똑같습니다. <code>parity</code> 를 한 번 뒤집고, Sim 은 0 그룹 디스패치, Args 가 생성 수를 확정하고, Emit 이 새 입자를 씁니다. 버퍼 상태는 프레임 끝에 Common 으로 돌아가고 <code>SimulateParticles</code> 가 매번 UAV 로 전이하므로, 여러 프레임 쉬었다가 돌아와도 전이가 맞습니다.</p>
+
+<h3 id="d-edge">2.4 경계 사례</h3>
+<table>
+  <tr><th>경우</th><th>동작</th></tr>
+  <tr><td>새 이미터 · 용량 변경</td><td><code>needsReset</code> 프레임은 쉬지 않음. Reset 뒤 <code>drainLeft</code> = 0 이고 생성이 없으면 다음 프레임부터 쉼</td></tr>
+  <tr><td><code>spawnRate</code> &gt; 0 인 이미터</td><td>생성이 있는 프레임마다 <code>drainLeft</code> 가 수명으로 다시 차므로, 생성 간격이 수명보다 짧으면 쉬지 않음. 간격이 더 길면(예: 0.5/s · 수명 0.6 s) 생성 사이에 쉬었다가 생성 프레임에 깨어남</td></tr>
+  <tr><td>스크립트가 <code>spawnRate</code> 를 0 → 양수로</td><td>그 프레임 생성 수가 1 이상이 되는 순간 깨어남. 소수 몫은 <code>spawnCarry</code> 로 쌓이므로 쉬는 동안에도 계산은 계속함</td></tr>
+  <tr><td>수명을 줄임</td><td>이미 태어난 입자는 옛 수명을 가짐. <code>drainLeft</code> 는 <code>max</code> 로만 늘리므로 옛 수명이 끝날 때까지 쉬지 않음 (보수적)</td></tr>
+  <tr><td>dt = 0 (일시정지, <code>timeScale</code> 0)</td><td><code>drainLeft</code> 가 줄지 않음. 입자가 남아 있으면 계속 그리고, 이미 쉬던 이미터는 계속 쉼</td></tr>
+  <tr><td>이미터를 끔 · 오브젝트 삭제</td><td>지금과 같음 (프레임 목록에서 빠져 GPU 리소스를 지움)</td></tr>
+  <tr><td>카메라 미리보기 뷰</td><td>같은 활성 목록을 쓰므로 함께 빠짐</td></tr>
+  <tr><td>모든 이미터가 쉼</td><td><code>m_activeEmitterKeys</code> 가 비어 <code>drawParticles</code> 가 거짓. Sim · Sort 구간 자체가 열리지 않고, 다른 효과가 없으면 두 번째 씬 패스도 열지 않음. 충돌 상수 b9 도 올리지 않음 (지금도 비면 안 올림)</td></tr>
+  <tr><td>Nereides 의 <code>Burst</code></td><td>2단계. <code>GetBurstTotal()</code> 이 <code>burstSeen</code> 보다 크면 생성 수에 더해지므로, 버스트 계산도 판정 앞으로 옮기면 같은 규칙으로 깨어남 (<a href="#s2">2단계</a>)</td></tr>
+  <tr><td>Nereides 의 일그러짐 (blendMode 2)</td><td><code>m_particleDistort</code> 를 활성 이미터로만 세면, 쉬는 일그러짐 이미터 때문에 열리던 화면 사본(TrailSceneCopy 0.04 ms)도 빠짐 (2단계에서 확인)</td></tr>
+</table>
+
+<h3 id="d-settings">2.5 설정 · 플래그 · 통계</h3>
+<table>
+  <tr><th>이름</th><th>기본</th><th>뜻</th></tr>
+  <tr><td><code>RenderSettings::particleIdleSkip</code></td><td><code>true</code></td><td>끄면 지금과 같이 모든 이미터를 매 프레임 돌림 (비교 측정 · 문제 확인용, 저장하지 않음)</td></tr>
+  <tr><td><code>--particle-idle-skip=0|1</code></td><td>—</td><td>에디터(<code>EditorAutomation.cpp</code>) · 게임(<code>GameApp.cpp</code>) 둘 다. <code>--particle-sort</code> 와 같은 자리</td></tr>
+  <tr><td><code>Renderer::Stats::particleEmittersIdle</code></td><td>—</td><td>이번 프레임에 쉬어서 건너뛴 이미터 수. 에디터 통계 줄에 <code>idle N</code> 으로 표시</td></tr>
+  <tr><td><code>kParticleIdleMargin</code></td><td>0.05 s</td><td><a href="#d-rule">2.1</a> 의 여유</td></tr>
+  <tr><td>자동 검증 로그 줄</td><td>—</td><td><code>자동 검증: 파티클 emitters=N idle=N capacity=N spawned=N</code>. 종료 프레임의 렌더 통계 줄 다음에 따로 남김. 건너뛰었다는 직접 증거 (구간 타이밍은 잡음이 큼)</td></tr>
+</table>
+</section>
+
+<section id="s1">
+<h2>1단계 — 건너뛰기 (SherlockEngine main) <span class="tag">셰이더 수 그대로</span></h2>
+<ul class="todo">
+  <li><input type="checkbox"> <b>코드를 고치기 전에</b> 지금 바이너리로 기준 스크린샷: <code>ParticleAll</code> · <code>ParticleAlphaSort</code> · <code>ParticleSpawn</code> · <code>ParticleOrtho</code>, <code>--particle-step</code> 고정 (<a href="#verify">3.2</a>)</li>
+  <li><input type="checkbox"> <code>GpuEmitter</code> 에 <code>drainLeft</code> · <code>spawnLifetime</code> · <code>stepDt</code> 추가. 버퍼를 새로 만들 때 0</li>
+  <li><input type="checkbox"> <code>UpdateParticleEmitters</code>: 버퍼 준비(<code>needsReset</code> 결정) 뒤, <code>parity</code> 를 뒤집기 전에 생성 수 계산을 옮기고 쉬는지 판정. 쉬면 <code>seed++</code> · 통계만 하고 <code>continue</code></li>
+  <li><input type="checkbox"> <code>SimulateParticles</code> 에서 이미터 디스패치 직후 <code>drainLeft</code> 를 <a href="#d-rule">2.1</a> 대로 갱신</li>
+  <li><input type="checkbox"> <code>RenderSettings::particleIdleSkip</code>, 플래그 <code>--particle-idle-skip</code> (에디터 · 게임)</li>
+  <li><input type="checkbox"> <code>Renderer::Stats::particleEmittersIdle</code>, 에디터 통계 줄(표시 조건을 합으로), 자동 검증 로그 줄</li>
+  <li><input type="checkbox"> 테스트 맵 <code>ParticleIdleSkip.json</code> 과 생성기 <code>Scripts/Tests/make_particle_idle_test_scene.py</code> (<a href="#verify">3장</a>)</li>
+</ul>
+</section>
+
+<section id="s2">
+<h2>2단계 — Nereides Renderer 로 옮기기 <span class="tag p">cherry-pick + 충돌 해결</span></h2>
+<div class="box warn"><p>2단계는 1단계 커밋이 있어야 하고, DockToCarrier 재측정은 사람이 플레이한 기록이 필요합니다. 이번 작업 범위는 1단계와 기록 문서까지이고, 2단계는 커밋 · 이식 요청을 받은 뒤 합니다.</p></div>
+<p>Nereides 의 <code>UpdateParticleEmitters</code> 에는 SherlockEngine 에 없는 버스트 · 일그러짐 · 마스크 코드가 있습니다. 1단계 커밋을 cherry-pick 하고 충돌을 풀 때 다음을 맞춥니다.</p>
+<ul class="todo">
+  <li><input type="checkbox"> 버스트 계산(<code>burstSynced</code> · <code>burstSeen</code>)을 판정 앞으로 옮겨 생성 수에 포함. 쉬는 프레임에도 버스트 동기화(처음 본 이미터 · 합이 줄어든 이미터)는 그대로 함</li>
+  <li><input type="checkbox"> <code>m_particleDistort</code> 는 활성 이미터로만 셈</li>
+  <li><input type="checkbox"> 마스크 셋 갱신(<code>maskSet</code>)은 깨어나는 프레임에 함. 쉬는 동안은 그리지 않으므로 필요 없음</li>
+  <li><input type="checkbox"> 수명 변동(<code>lifetimeVariation</code>)은 수명을 줄이기만 하고, 끌어당김(<code>attract</code>)은 일찍 죽이기만 하므로 판정은 그대로</li>
+  <li><input type="checkbox"> DockToCarrier 를 같은 조건으로 다시 기록해 전후 비교 (StatCapture, D3D11 Release)</li>
+</ul>
+</section>
+
+<section id="s3">
+<h2>선택 과제 (이번에는 하지 않음)</h2>
+<ul>
+  <li><b>정렬 길이를 생존 수에 맞추기:</b> 생존 수를 1~2 프레임 늦게 읽어 와서(readback) 정렬 길이의 상한으로 씁니다. 큰 알파 이미터가 계속 켜진 씬에서만 이득입니다.</li>
+  <li><b>여러 이미터를 한 번에 정렬:</b> 이미터마다 따로 정렬하는 대신 키에 이미터 번호를 섞어 한 번에 정렬하면 디스패치 수가 단계 수 하나로 줄어듭니다. 이미터 사이 순서도 맞아지지만 그리기 구조를 바꿔야 합니다.</li>
+</ul>
+</section>
+
+<section id="verify">
+<h2>3. 검증과 측정</h2>
+<h3>3.1 테스트 맵 ParticleIdleSkip.json</h3>
+<p>맵 하나에 다음을 둡니다. 시점은 <code>--cam-look</code> 하나로 모두 보이게 합니다.</p>
+<table>
+  <tr><th>그룹</th><th>구성</th><th>확인할 것</th></tr>
+  <tr><td>쉬는 알파 풀</td><td><code>spawnRate</code> 0, 알파, 용량 128 × 3 · 256 × 5 (DockToCarrier 와 같은 구성)</td><td>정렬 비용이 사라지는지</td></tr>
+  <tr><td>쉬는 가산 풀</td><td><code>spawnRate</code> 0, 가산, 용량 8~1024 섞어 20개</td><td>시뮬레이션 비용이 사라지는지</td></tr>
+  <tr><td>계속 내는 이미터</td><td>알파 연기 1개(<code>spawnRate</code> 40), 가산 불꽃 1개</td><td>늘 활성이고 화면이 그대로인지</td></tr>
+  <tr><td>깜빡이는 이미터</td><td>알파 · 가산 각 1개, <code>spawnRate</code> 0.5 · 수명 0.6 s. 셰이더 페이드(1 − t)가 고정이라 <code>intensity</code> 를 크게, <code>endSize</code> = <code>startSize</code> 로 두어 죽기 직전 프레임까지 화면에 보이게 함</td><td>생성 사이에 쉬었다가 깨어날 때 버퍼 상태가 맞는지 (입자가 나타나고 사라짐)</td></tr>
+</table>
+
+<h3>3.2 화면 같음</h3>
+<ul>
+  <li><b>기준 대조:</b> 코드를 고치기 전에 찍은 기존 파티클 씬 4개(<code>ParticleAll</code> · <code>ParticleAlphaSort</code> · <code>ParticleSpawn</code> · <code>ParticleOrtho</code>)와, 고친 뒤 <code>--particle-idle-skip=0</code> 으로 찍은 것이 같아야 합니다. 켬 · 끔 비교는 둘 다 새 코드라서, 생성 수 계산을 옮기다 생긴 회귀는 이 대조로만 잡힙니다.</li>
+  <li><code>--particle-step=0.016</code> 고정 스텝, <code>--play=1</code> 없이 편집 모드, 여러 프레임 시점(<code>--exit-after</code>)에서 <code>--particle-idle-skip=0</code> 과 <code>=1</code> 스크린샷이 씬 뷰 영역에서 픽셀 단위로 같아야 합니다. 깜빡이는 이미터의 마지막 생존 프레임, 사라진 뒤 쉬는 프레임, 두 번째로 깨어난 뒤 프레임을 고릅니다.</li>
+  <li>D3D11 · D3D12 둘 다. D3D12 는 GPU 기반 검증(<code>--gpu-validation=1</code>)을 켠 실행을 한 번 돌려 <code>D3D12:</code> 오류 줄이 없는지 봅니다.</li>
+  <li>자동 검증 로그의 파티클 줄에서 쉬는 이미터 수를 확인합니다 (쉬는 풀 28개 + 깜빡이는 이미터는 생성 사이에만).</li>
+</ul>
+
+<h3>3.3 비용</h3>
+<ul>
+  <li>Release · D3D11 · D3D12, <code>--exit-after=300 --avg-frames=200</code> 구간 평균, 켬 · 끔 × 3회. ParticleSim · ParticleSort · Frame 을 비교합니다. 구간 값이 가끔 1 ms 씩 튀므로(반사 프로브 측정) 중앙값으로 봅니다.</li>
+  <li>CPU 쪽은 <code>UpdateParticleEmitters</code> 가 할 일이 줄어 빨라질 수만 있으므로 따로 재지 않습니다.</li>
+  <li>2단계 뒤 Nereides 에서 DockToCarrier 를 에디터 재생 StatCapture 로 다시 기록해, 보고서의 0.50 · 0.10 ms 와 비교합니다.</li>
+</ul>
+</section>
+
+<section id="commits">
+<h2>4. 커밋 단위</h2>
+<ul>
+  <li>SherlockEngine main: 1단계 코드 + 테스트 맵 · 생성기 한 커밋, 계획 · 기록 문서와 색인 한 커밋.</li>
+  <li>Nereides Renderer: 1단계 커밋을 같은 메시지로 cherry-pick, 버스트 · 일그러짐 맞춤은 충돌 해결에 포함.</li>
+</ul>
+</section>
+
+<section id="files">
+<h2>5. 바뀌는 파일과 문서</h2>
+<table>
+  <tr><th>파일</th><th>바뀌는 것</th></tr>
+  <tr><td><code>SherlockEngine/Graphics/RendererParticles.cpp</code></td><td><code>UpdateParticleEmitters</code> 판정 · 건너뛰기, <code>SimulateParticles</code> 의 <code>drainLeft</code> 갱신, 상수 <code>kParticleIdleMargin</code></td></tr>
+  <tr><td><code>SherlockEngine/Graphics/Renderer.h</code></td><td><code>GpuEmitter::drainLeft</code> · <code>spawnLifetime</code> · <code>stepDt</code>, <code>RenderSettings::particleIdleSkip</code>, <code>Renderer::Stats::particleEmittersIdle</code></td></tr>
+  <tr><td><code>SherlockEngine/Editor/EditorAutomation.cpp</code>, <code>SherlockEngine/App/GameApp.cpp</code></td><td><code>--particle-idle-skip</code>, 자동 검증 파티클 로그 줄 (에디터만)</td></tr>
+  <tr><td><code>SherlockEngine/Editor/Editor.cpp</code></td><td>통계 줄에 <code>idle N</code></td></tr>
+  <tr><td><code>Projects/SherlockTestScenes/Assets/Scenes/ParticleIdleSkip.json</code>, <code>Scripts/Tests/make_particle_idle_test_scene.py</code></td><td>테스트 맵과 생성기</td></tr>
+  <tr><td><code>docs/features/vfx-gpu-particles/particle-idle-skip-plan.html</code> · <code>-record.html</code></td><td>이 계획과 구현 기록</td></tr>
+  <tr><td><code>docs/index.html</code></td><td>GPU 파티클 묶음에 계획 · 기록 줄</td></tr>
+  <tr><td><code>docs/overview/reading-guide.html</code></td><td>10.1 · 10.2 의 기능 문서 목록</td></tr>
+</table>
+</section>
+
+<section id="unknown">
+<h2>6. 미확인 사항</h2>
+<ul>
+  <li>정렬 0.50 ms 를 "디스패치 수 × 단가"로 나눈 것은 계산값입니다. GPU 캡처로 확인하지 않았습니다. 테스트 맵의 켬 · 끔 비교가 이 추정을 직접 확인합니다.</li>
+  <li>SherlockEngine 에는 버스트가 없어서, 실제 게임처럼 "쉬다가 갑자기 많이 내는" 경우는 2단계의 Nereides 에서만 확인할 수 있습니다. 1단계에서는 깜빡이는 이미터(낮은 <code>spawnRate</code>)로 깨어나는 경로를 대신 확인합니다.</li>
+  <li>에디터 바깥 게임 실행(<code>SherlockGame.exe</code>)의 측정은 이번 범위가 아닙니다.</li>
+</ul>
+</section>
+</main>
+</div>
+<script src="../../memo.js"></script>
+</body>
+</html>

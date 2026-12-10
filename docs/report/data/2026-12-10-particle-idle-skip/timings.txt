@@ -1,0 +1,12 @@
+d3d11 off r1 emitters=33 idle=0 capacity=12272 spawned=1 · gpu:Frame=2.248 gpu:MainPass=2.010 gpu:ParticleSim=0.230 gpu:ParticleSort=1.667 frame=2.3089 
+d3d11 on r1 emitters=2 idle=31 capacity=2048 spawned=0 · gpu:Frame=0.956 gpu:MainPass=0.522 gpu:ParticleSim=0.073 gpu:ParticleSort=0.341 frame=0.9671 
+d3d11 off r2 emitters=33 idle=0 capacity=12272 spawned=1 · gpu:Frame=2.270 gpu:MainPass=2.046 gpu:ParticleSim=0.212 gpu:ParticleSort=1.711 frame=2.3207 
+d3d11 on r2 emitters=2 idle=31 capacity=2048 spawned=1 · gpu:Frame=0.948 gpu:MainPass=0.550 gpu:ParticleSim=0.112 gpu:ParticleSort=0.339 frame=0.9651 
+d3d11 off r3 emitters=33 idle=0 capacity=12272 spawned=1 · gpu:Frame=2.282 gpu:MainPass=2.045 gpu:ParticleSim=0.245 gpu:ParticleSort=1.678 frame=2.3309 
+d3d11 on r3 emitters=2 idle=31 capacity=2048 spawned=0 · gpu:Frame=0.943 gpu:MainPass=0.540 gpu:ParticleSim=0.099 gpu:ParticleSort=0.332 frame=0.9711 
+d3d12 off r1 emitters=33 idle=0 capacity=12272 spawned=0 · gpu:Frame=1.847 gpu:MainPass=1.549 gpu:ParticleSim=0.373 gpu:ParticleSort=1.041 frame=1.9646 
+d3d12 on r1 emitters=2 idle=31 capacity=2048 spawned=1 · gpu:Frame=0.319 gpu:MainPass=0.196 gpu:ParticleSim=0.014 gpu:ParticleSort=0.081 frame=1.1242 
+d3d12 off r2 emitters=33 idle=0 capacity=12272 spawned=0 · gpu:Frame=1.780 gpu:MainPass=1.487 gpu:ParticleSim=0.376 gpu:ParticleSort=1.004 frame=1.9650 
+d3d12 on r2 emitters=2 idle=31 capacity=2048 spawned=1 · gpu:Frame=0.319 gpu:MainPass=0.196 gpu:ParticleSim=0.014 gpu:ParticleSort=0.081 frame=1.1938 
+d3d12 off r3 emitters=33 idle=0 capacity=12272 spawned=0 · gpu:Frame=1.843 gpu:MainPass=1.497 gpu:ParticleSim=0.374 gpu:ParticleSort=1.001 frame=1.9953 
+d3d12 on r3 emitters=2 idle=31 capacity=2048 spawned=0 · gpu:Frame=0.319 gpu:MainPass=0.196 gpu:ParticleSim=0.014 gpu:ParticleSort=0.081 frame=1.1990 
