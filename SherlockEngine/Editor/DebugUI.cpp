@@ -236,6 +236,8 @@ void DebugUI::DrawRenderSettingsPanel(Renderer& renderer, RHI::Device& device)
 	}
 	SameLineIfFits(CheckboxWidth("Hair dither"));
 	ImGui::Checkbox("Hair dither", &settings.hairDither);   // 머리카락 알파를 TAA 디더로 (끄거나 TAA 가 꺼지면 알파 컷아웃)
+	SameLineIfFits(CheckboxWidth("TAA flicker view"));
+	ImGui::Checkbox("TAA flicker view", &settings.taaFlickerDebug);   // TAA 결과 대신 깜빡임 값 f (빨강). 감지가 켜졌을 때만 값이 섬
 	SameLineIfFits(CheckboxWidth("Lightning"));
 	ImGui::Checkbox("Lightning", &settings.lightning);   // Lightning 낙뢰 (끄면 시간·그리기·번쩍임 안 함 — 비교용)
 	SameLineIfFits(CheckboxWidth("Lightning flash"));
@@ -518,6 +520,12 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene, const Renderer& renderer, int s
 			else
 			{
 				SliderFloatR("TAA feedback (current weight)", &post.taaFeedback, kEnvironmentDefaults.post.taaFeedback, 0.02f, 1.0f, "%.2f");
+			}
+			// 깜빡임 감지 (docs/features/taa-adaptive/taa-flicker-detection-plan.html): 오르내리는 정지 픽셀의 클립 상자를 넓힘
+			ImGui::Checkbox("TAA flicker detection", &post.taaFlickerDetection);
+			if (post.taaFlickerDetection)
+			{
+				SliderFloatR("TAA flicker clip gamma max", &post.taaFlickerGammaMax, kEnvironmentDefaults.post.taaFlickerGammaMax, 1.0f, 6.0f, "%.2f");
 			}
 		}
 		// 피사계 심도 (docs/features/dof/dof-plan.html). 렌즈 초점 거리 f 는 카메라 fovY 와 센서 높이로 정해짐. 아래 줄의 값은 지난 프레임 메인 뷰 것

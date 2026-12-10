@@ -45,12 +45,17 @@ struct PostProcessSettings
 	//                     속도 0 → feedbackStill, feedbackSpeed (픽셀/프레임) 이상 → feedbackMoving, 사이는 선형. 정지 화면은 오래 평균해 먼 곳 반짝임을
 	//                     줄이고, 움직이는 곳은 이번 프레임을 많이 써서 잔상·흐림을 줄임. 정지 0.06 은 속도를 쓰지 않는 비 줄기·튐이 너무 옅어지지 않게
 	//                     0.04 에서 올린 값 (docs/features/taa-adaptive/taa-velocity-feedback-record.html)
+	//   flickerDetection  켜면 정지 픽셀의 밝기가 히스토리 위아래로 오르내리는지(지터 깜빡임) 픽셀마다 기억하고, 깜빡이는 만큼 클립 상자를
+	//                     1 → flickerGammaMax 배로 넓히고 이번 프레임 비중을 최대 절반으로 줄여 히스토리를 지킴
+	//                     (docs/features/taa-adaptive/taa-flicker-detection-plan.html). 정지 픽셀만 — 움직이는 픽셀은 속도 비중이 맡음
 	bool taaEnabled = false;
 	float taaFeedback = 0.1f;
 	bool taaVelocityFeedback = true;
 	float taaFeedbackStill = 0.06f;
 	float taaFeedbackMoving = 0.2f;
 	float taaFeedbackSpeed = 2.0f;
+	bool taaFlickerDetection = true;
+	float taaFlickerGammaMax = 2.5f;
 
 	// 피사계 심도 (docs/features/dof/dof-plan.html, Graphics/RendererDof.cpp). 얇은 렌즈 모형: 카메라 fovY 와 센서 높이로 초점 거리 f 를
 	// 구하고 (f = 0.5 · 센서 높이 / tan(fovY / 2)), 조리개 지름 A = f / N. 초점 거리 S 에서 벗어난 깊이일수록 착란원(CoC)이 커져 흐려짐.

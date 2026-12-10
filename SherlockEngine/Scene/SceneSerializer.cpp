@@ -780,6 +780,8 @@ namespace
 								 { "taaFeedbackStill", env.post.taaFeedbackStill },
 								 { "taaFeedbackMoving", env.post.taaFeedbackMoving },
 								 { "taaFeedbackSpeed", env.post.taaFeedbackSpeed },
+								 { "taaFlickerDetection", env.post.taaFlickerDetection },
+								 { "taaFlickerGammaMax", env.post.taaFlickerGammaMax },
 								 { "dofEnabled", env.post.dofEnabled },
 								 { "dofFStop", env.post.dofFStop },
 								 { "dofSensorHeight", env.post.dofSensorHeight },
@@ -858,6 +860,9 @@ namespace
 		e.post.taaFeedbackStill = post.value("taaFeedbackStill", defaults.taaFeedbackStill);
 		e.post.taaFeedbackMoving = post.value("taaFeedbackMoving", defaults.taaFeedbackMoving);
 		e.post.taaFeedbackSpeed = post.value("taaFeedbackSpeed", defaults.taaFeedbackSpeed);
+		// 깜빡임 감지 (docs/features/taa-adaptive/taa-flicker-detection-plan.html). 키가 없으면(이전 씬 파일) 기본값
+		e.post.taaFlickerDetection = post.value("taaFlickerDetection", defaults.taaFlickerDetection);
+		e.post.taaFlickerGammaMax = post.value("taaFlickerGammaMax", defaults.taaFlickerGammaMax);
 		// 피사계 심도 (docs/features/dof/dof-plan.html). 키가 없으면(이전 씬 파일) 꺼진 기본값
 		e.post.dofEnabled = post.value("dofEnabled", defaults.dofEnabled);
 		e.post.dofFStop = post.value("dofFStop", defaults.dofFStop);

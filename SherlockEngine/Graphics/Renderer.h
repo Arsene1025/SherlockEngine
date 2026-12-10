@@ -147,6 +147,11 @@ struct RenderSettings
 	float taaFeedbackStillOverride = -1.0f;
 	float taaFeedbackMovingOverride = -1.0f;
 	float taaFeedbackSpeedOverride = -1.0f;
+	// TAA 깜빡임 감지 덮어쓰기 (docs/features/taa-adaptive/taa-flicker-detection-plan.html, 저장하지 않음). 음수 = 씬 값.
+	//   --taa-flicker=0|1, --taa-flicker-gamma=γmax. 표시 (--taa-flicker-debug=1): TAA 결과 대신 깜빡임 값 f 를 빨강으로 (TAA 는 그대로 돎)
+	int taaFlickerOverride = -1;
+	float taaFlickerGammaOverride = -1.0f;
+	bool taaFlickerDebug = false;
 	// 피사계 심도 덮어쓰기 (docs/features/dof/dof-plan.html, 저장하지 않음). 음수 = 씬 값 (environment.post.dof*).
 	//   --dof=0|1, --dof-fstop=N, --dof-focus=m (수동 거리), --dof-focus-mode=manual|point|object, --dof-focus-point=u,v,
 	//   --dof-focus-object=이름 (씬에서 이 이름의 첫 오브젝트, 오브젝트 방식으로), --dof-fit=0|1, --dof-rings=2..4, --dof-speed=1/초

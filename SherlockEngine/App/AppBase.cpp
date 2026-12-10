@@ -130,6 +130,12 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	{
 		settings.taaVelocityFeedbackOverride = taaVelocityFeedback != L"0" ? 1 : 0;
 	}
+	const std::wstring taaFlicker = GetCommandLineOption(L"taa-flicker");   // TAA 깜빡임 감지 — 씬 값 덮어쓰기
+	if (!taaFlicker.empty())
+	{
+		settings.taaFlickerOverride = taaFlicker != L"0" ? 1 : 0;
+	}
+	flag(L"taa-flicker-debug", settings.taaFlickerDebug);   // TAA 결과 대신 깜빡임 값 표시
 	// 피사계 심도 (docs/features/dof/dof-plan.html) — 씬 값 덮어쓰기 (저장하지 않음)
 	const std::wstring dof = GetCommandLineOption(L"dof");
 	if (!dof.empty())
@@ -148,6 +154,7 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	number(L"taa-feedback-still", settings.taaFeedbackStillOverride);     // TAA 정지 픽셀 비중
 	number(L"taa-feedback-moving", settings.taaFeedbackMovingOverride);   // TAA 빠른 픽셀 비중
 	number(L"taa-feedback-speed", settings.taaFeedbackSpeedOverride);     // TAA 빠른 비중에 닿는 속도 (픽셀/프레임)
+	number(L"taa-flicker-gamma", settings.taaFlickerGammaOverride);      // TAA 깜빡이는 픽셀의 클립 상자 최대 배율
 	number(L"dof-fstop", settings.dofFStopOverride);   // 조리개 값 N
 	number(L"dof-focus", settings.dofFocusOverride);   // 수동 초점 거리 (m)
 	number(L"dof-speed", settings.dofSpeedOverride);   // 초점이 다가가는 빠르기 (1/초, 0 = 바로)

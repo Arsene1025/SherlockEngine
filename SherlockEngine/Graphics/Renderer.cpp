@@ -1191,6 +1191,9 @@ void Renderer::ResolveEnvironment(const SceneEnvironment& environment)
 	if (m_settings.taaFeedbackStillOverride > 0.0f) m_postSettings.taaFeedbackStill = m_settings.taaFeedbackStillOverride;
 	if (m_settings.taaFeedbackMovingOverride > 0.0f) m_postSettings.taaFeedbackMoving = m_settings.taaFeedbackMovingOverride;
 	if (m_settings.taaFeedbackSpeedOverride > 0.0f) m_postSettings.taaFeedbackSpeed = m_settings.taaFeedbackSpeedOverride;
+	// TAA 깜빡임 감지 (--taa-flicker= · --taa-flicker-gamma= 실행 인자)
+	if (m_settings.taaFlickerOverride >= 0) m_postSettings.taaFlickerDetection = m_settings.taaFlickerOverride != 0;
+	if (m_settings.taaFlickerGammaOverride > 0.0f) m_postSettings.taaFlickerGammaMax = m_settings.taaFlickerGammaOverride;
 	// 피사계 심도 (--dof*= 실행 인자). 오브젝트 이름 (--dof-focus-object=) 은 씬이 필요해 PrepareDof 가 풂
 	if (m_settings.dofOverride >= 0) m_postSettings.dofEnabled = m_settings.dofOverride != 0;
 	if (m_settings.dofFStopOverride > 0.0f) m_postSettings.dofFStop = m_settings.dofFStopOverride;

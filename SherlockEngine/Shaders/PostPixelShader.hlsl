@@ -10,6 +10,8 @@
 //   모드 3 : 블룸 축소 (레벨 i-1 → 레벨 i). 선형 샘플러로 4x4 박스.
 //   모드 4 : 블룸 확대 (레벨 i+1 → 레벨 i, 또는 레벨 0 → hdr). 3x3 텐트 필터에 postBloom.z 를 곱함.
 //            출력 PSO 가 가산 블렌드(One/One)라 기존 값에 더해짐 — 입력과 출력이 같은 텍스처가 되지 않음.
+//   모드 5 : TAA 깜빡임 표시 (TAA 히스토리 → hdr). 알파의 |f| 를 빨강으로, 장면은 어두운 회색으로 깔아 자리를 알 수 있게
+//            (docs/features/taa-adaptive/taa-flicker-detection-plan.html 4.5).
 
 // 밝기(채널 최댓값)가 임계값을 넘는 만큼만 남김. knee 구간에서는 2차 곡선으로 부드럽게 올라감 (경계에서 튀지 않게).
 float3 BrightPass(float3 c)
@@ -90,6 +92,14 @@ float4 PS_Post(float4 position : SV_POSITION) : SV_TARGET
         sum += SampleInput(uv + texel * float2( 0.0f,  1.0f)) * 2.0f;
         sum += SampleInput(uv + texel * float2( 1.0f,  1.0f));
         return float4(sum * (postBloom.z / 16.0f), 0.0f);   // 알파 0: 가산 블렌드가 알파는 기존 값을 유지함
+    }
+
+    if (mode == 5)
+    {
+        const float4 s = postInput.Load(int3((int2)position.xy, 0));
+        const float y = dot(s.rgb, float3(0.2126f, 0.7152f, 0.0722f));
+        const float grey = 0.25f * y / (1.0f + y);
+        return float4(float3(grey, grey, grey) + float3(4.0f, 0.0f, 0.0f) * saturate(abs(s.a)), 1.0f);
     }
 
     return float4(postInput.Load(int3((int2)position.xy, 0)).rgb, 1.0f);   // 알 수 없는 모드: 복사

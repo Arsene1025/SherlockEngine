@@ -507,6 +507,8 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 		{
 			params.blur = XMFLOAT4(std::clamp(post.taaFeedback, 0.02f, 1.0f), 0.0f, 0.0f, 0.0f);
 		}
+		// w = 깜빡임 감지 γmax (0 = 끔, docs/features/taa-adaptive/taa-flicker-detection-plan.html)
+		params.blur.w = post.taaFlickerDetection ? std::clamp(post.taaFlickerGammaMax, 1.0f, 16.0f) : 0.0f;
 		params.view = XMFLOAT4(w, h, w, h);
 		UploadPostParams(params);
 		RenderPostPass(cmd, PostPassDesc{
@@ -517,7 +519,7 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 								.load = LoadOp::DontCare,
 								.debugName = "TaaResolve",
 							});
-		params.pass = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);   // 모드 0: 복사
+		params.pass = XMFLOAT4(m_settings.taaFlickerDebug ? 5.0f : 0.0f, 0.0f, 0.0f, 0.0f);   // 모드 0: 복사, 5: 깜빡임 값 표시 (PostPixelShader.hlsl)
 		UploadPostParams(params);
 		RenderPostPass(cmd, PostPassDesc{
 								.pipeline = GetPostPipeline(false),
