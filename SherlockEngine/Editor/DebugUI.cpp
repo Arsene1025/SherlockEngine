@@ -507,7 +507,18 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene, const Renderer& renderer, int s
 		ImGui::Checkbox("TAA", &post.taaEnabled);
 		if (post.taaEnabled)
 		{
-			SliderFloatR("TAA feedback (current weight)", &post.taaFeedback, kEnvironmentDefaults.post.taaFeedback, 0.02f, 1.0f, "%.2f");
+			// 속도 비중 (docs/features/taa-adaptive/taa-velocity-feedback-plan.html): 정지 픽셀은 still, speed 픽셀/프레임 이상은 moving
+			ImGui::Checkbox("TAA velocity feedback", &post.taaVelocityFeedback);
+			if (post.taaVelocityFeedback)
+			{
+				SliderFloatR("TAA feedback still", &post.taaFeedbackStill, kEnvironmentDefaults.post.taaFeedbackStill, 0.02f, 1.0f, "%.2f");
+				SliderFloatR("TAA feedback moving", &post.taaFeedbackMoving, kEnvironmentDefaults.post.taaFeedbackMoving, 0.02f, 1.0f, "%.2f");
+				SliderFloatR("TAA moving speed (px/frame)", &post.taaFeedbackSpeed, kEnvironmentDefaults.post.taaFeedbackSpeed, 0.5f, 64.0f, "%.1f");
+			}
+			else
+			{
+				SliderFloatR("TAA feedback (current weight)", &post.taaFeedback, kEnvironmentDefaults.post.taaFeedback, 0.02f, 1.0f, "%.2f");
+			}
 		}
 		// 피사계 심도 (docs/features/dof/dof-plan.html). 렌즈 초점 거리 f 는 카메라 fovY 와 센서 높이로 정해짐. 아래 줄의 값은 지난 프레임 메인 뷰 것
 		ImGui::Checkbox("Depth of field", &post.dofEnabled);

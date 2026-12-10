@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계획 · TAA 속도 비중 (픽셀 속도로 이번 프레임 비중 고르기) — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+ul.todo { list-style: none; padding-left: 4px; }
+ul.todo > li { margin: 7px 0; padding-left: 26px; position: relative; }
+ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
+.foot { color: var(--ink3); font-size: 13px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#overview">0. 한눈에 보기</a>
+  <a href="#now">1. 지금 엔진 (코드 확인 결과)</a>
+  <a href="#cause">2. 먼 곳이 깜빡이는 이유</a>
+  <a href="#others">3. 다른 엔진은 어떻게 하나</a>
+  <b>설계</b>
+  <a href="#design">4. 설계 결정</a>
+  <a class="sub" href="#d-table">4.1 결정 표</a>
+  <a class="sub" href="#d-shader">4.2 셰이더</a>
+  <a class="sub" href="#d-defaults">4.3 기본값</a>
+  <a class="sub" href="#d-settings">4.4 설정·저장·실행 인자</a>
+  <a href="#risk">5. 위험</a>
+  <b>단계</b>
+  <a href="#s1">1단계 · 구현</a>
+  <a href="#s2">2단계 · 측정·검증</a>
+  <a href="#s3">3단계 · 기록</a>
+  <b>마무리</b>
+  <a href="#verify">6. 검증 방법</a>
+  <a href="#files">7. 바뀌는 파일</a>
+  <a href="#unknown">8. 미확인 사항</a>
+  <a href="#refs">9. 참고</a>
+</nav>
+<main>
+<header class="top">
+  <h1>TAA 속도 비중 — 픽셀 속도로 이번 프레임 비중 고르기</h1>
+  <p>TAA 를 켜면 먼 곳에 반짝이는 노이즈가 남습니다. 이번 프레임 비중(<code>taaFeedback</code>)을 줄이면 반짝임은 줄지만, 카메라가 움직일 때 잔상과 흐림이 늘어납니다. 이 계획은 비중을 픽셀마다 화면 속도로 고르게 합니다. 정지한 픽셀은 오래 평균하고(작은 비중), 움직이는 픽셀은 이번 프레임을 많이 씁니다(큰 비중).</p>
+  <div class="box"><p><b>정해진 것.</b> 속도 비중만 먼저 넣습니다. 깜빡임 감지는 따로 계획하고(<a href="taa-flicker-detection-plan.html">계획 · TAA 깜빡임 감지</a>), 이 계획의 결과를 본 뒤에 넣습니다. 계획 문서는 둘 다 새 문서로 씁니다(2026-12-10 사용자 결정).</p></div>
+  <div class="box ok" id="impl-done"><p><b>구현됨 (2026-12-10, 1·2단계, 미커밋) → <a href="taa-velocity-feedback-record.html">기록 · TAA 속도 비중 구현 기록</a>.</b> 이 문서의 본문은 계획 당시 그대로입니다. <b>최종 기본값은 정지 α 0.06(사용자 결정, 비 줄기 손실을 줄이려고 0.04 에서 올림)·기준 속도 2 px</b> 이고, 아래 목록은 정지 α 0.04 로 처음 잰 결과입니다. 0.06 의 결과는 기록 문서에 있습니다. 원자료는 <code>docs/report/data/2026-12-10-taa-velocity-feedback/</code>(스크립트·<code>results.txt</code>)에 있습니다.</p>
+  <ul>
+  <li><b>기준 속도 기본값 4 → 2 px/프레임.</b> 느린 이동(약 0.3 px/프레임) 선명도가 고정 0.1 은 5.52, 기준 속도 4 px 는 5.31, 2 px 는 5.44, 1 px 는 5.67 이었습니다. 2 px 가 고정 0.1 과 거의 같습니다. 비교로 비중만 0.04 로 낮춘 고정 모드는 느림 5.17·빠름 5.03 으로, 속도 비중(5.44·5.75)보다 흐렸습니다.</li>
+  <li><b>정지 반짝임(먼 곳, 150~158 프레임 이웃 차 평균):</b> SSR 끔 0.425 → 0.222, SSR 켬 0.434 → 0.228. 4 단계 넘게 바뀐 픽셀은 1.95 % → 0.49 %, 2.00 % → 0.54 %. 선명도는 6.69 → 6.55 로 거의 같습니다.</li>
+  <li><b>회귀:</b> 속도 비중을 끈 화면이 구현 전 바이너리와 같습니다(씬 뷰 차 0 px). 같은 바이너리 반복도 차 0 px.</li>
+  <li><b>비 줄기·바닥 튐(<a href="#risk">5장</a> 첫 위험이 실제로 나타남):</b> 비 시간을 고정하지 않고 설정마다 4번 찍어, 네 장의 픽셀별 최솟값(기준선)을 뺀 성분만 셌습니다. 하늘의 줄기 대비는 TAA 끔 2.15, 고정 0.1 0.88, 속도 비중 0.63 으로 고정보다 약 29 % 옅어졌습니다. 바닥 물결·튐의 세부 대비는 1.09 · 0.52 · 0.35 로 약 34 % 옅어졌습니다. TAA 가 원래 이들을 절반 넘게 지우던 것이 더 지워진 것입니다. 정지 α 0.06 의 반짝임은 0.293 이었습니다.</li>
+  <li><b>배관 검증 씬:</b> <code>TaaPlumbing.json</code> 은 <code>taaFeedback</code> 1 로 "섞지 않음"을 확인하는 씬인데, 속도 비중이 기본으로 켜지면 섞이게 됩니다. 이 씬에 <code>"taaVelocityFeedback": false</code> 를 넣었습니다. 저장된 <code>taaFeedback</code> 은 이제 속도 비중을 끈 경우에만 쓰입니다.</li>
+  <li><b>D3D12:</b> 오류·경고 줄 없음. D3D11 과의 차는 평균 0.014(다른 픽셀 1961 개, 최대 14). 구현 전에도 같은 차였는지는 확인하지 않았습니다.</li>
+  <li><b>확인 못 한 것:</b> 이동 화면의 잔상(멈춘 수렴 화면과 비교하려 했으나 카메라 끝 자리를 맞추지 못해 선명도만 비교), 인스펙터 체크·슬라이더를 눈으로 확인, 큰 창.</li>
+  </ul></div>
+  <p>2026-12-10 작성. 기준: 커밋 <code>e64e0be</code>. <span class="tag p">제안</span> 표시는 쓸 당시 코드에 없던 설계입니다. 확인하지 못한 것은 <a href="#unknown">8장</a>에 모았습니다.</p>
+  <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다. 체크박스는 표시용이며 저장되지 않습니다.</p>
+</header>
+
+<section id="overview">
+<h2>0. 한눈에 보기</h2>
+<h3>목표와 범위</h3>
+<ul>
+<li><b>목표:</b> 정지 화면에서는 먼 곳의 반짝임을 지금보다 줄이고, 카메라가 움직일 때는 잔상·흐림이 지금보다 늘지 않게 한다.</li>
+<li><b>범위:</b> TAA 리졸브의 섞기 단계에서 비중 α 를 속도로 고르기, 설정 네 개(켬·정지 비중·빠른 비중·기준 속도), 씬 저장, 인스펙터, 실행 인자.</li>
+<li><b>범위 밖:</b> 깜빡임 감지(<a href="taa-flicker-detection-plan.html">별도 계획</a>), 클립 상자(γ) 조정, 이번 프레임 재구성 필터, 스페큘러 AA, SSR 전용 시간 누적, 반응성 마스크(속도를 쓰지 않는 파티클용).</li>
+</ul>
+<h3>단계</h3>
+<table>
+<thead><tr><th>단계</th><th>내용</th><th>끝났다는 기준</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>셰이더 섞기 단계에 속도 비중,<br>설정·저장·인스펙터·실행 인자</td><td>속도 비중을 끈 화면이 지금과 비트 단위로 같음</td></tr>
+<tr><td>2</td><td>정지 반짝임·이동 잔상 측정, 비·튐 눈 확인, 두 백엔드</td><td>정지 반짝임이 줄고, 이동 화면이 고정 0.1 보다 나쁘지 않음</td></tr>
+<tr><td>3</td><td>구현 기록, 기존 TAA 문서의 "고정 α" 서술 갱신</td><td>사용자가 고른 방식(새 문서 또는 기존 문서)으로 기록</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="now">
+<h2>1. 지금 엔진 (코드 확인 결과)</h2>
+<table>
+<thead><tr><th>항목</th><th>지금</th><th>코드</th></tr></thead>
+<tbody>
+<tr><td>리졸브 순서</td><td>(1) α ≥ 1 이거나 히스토리가 없으면 이번 색 → (2) 3×3 에서 가장 가까운 깊이의 속도(속도 팽창) → (3) 지난 위치 = uv − 속도 → (4) 히스토리를 Catmull-Rom 5탭으로 읽음 → (5) 이번 프레임 3×3 YCoCg 평균 ± 1·σ 상자로 히스토리를 자름 → (6) 1 / (1 + 밝기) 가중치로 섞음</td><td><code>Shaders/TaaPixelShader.hlsl</code> 의 <code>PS_Taa</code></td></tr>
+<tr><td>섞는 비중</td><td>고정 하나. <code>taaFeedback</code> 기본 0.1 (이번 프레임 10 %). b4 <code>postBlur.x</code> 로 넘김. y·z·w 칸은 TAA 에서 쓰지 않음</td><td><code>Scene/PostProcessSettings.h</code>, <code>Graphics/RendererPost.cpp</code> 의 TAA 패스</td></tr>
+<tr><td>지터</td><td>Halton(2, 3) 8위상. b0 의 proj·viewProj 에만 들어가고, 속도는 지터 없는 행렬로 만듦</td><td><code>Graphics/Renderer.cpp</code> 의 <code>UploadPerFrameConstants</code>, <code>Shaders/Velocity.hlsli</code></td></tr>
+<tr><td>속도를 쓰지 않는 것</td><td>반투명 PSO 는 속도 RT 쓰기 마스크가 0. 파티클(비 줄기·튐 포함)·디버그 선은 Effects 패스에서 그리며 속도를 쓰지 않음 → 뒤 불투명 표면의 속도를 받음</td><td><code>Graphics/Renderer.cpp</code> 의 <code>GetPipelineFor</code>, <a href="../velocity-motionblur-taa/velocity-motionblur-taa-record.html">속도·TAA 기록</a></td></tr>
+<tr><td>디버그 뷰</td><td>디버그 뷰가 0 이 아니면 TAA 가 꺼짐</td><td><code>Graphics/RendererPost.cpp</code> 의 <code>Renderer::TaaActive</code></td></tr>
+<tr><td>설정이 나오는 곳</td><td><code>taaFeedback</code> 은 네 곳: 설정 구조체, TAA 패스, 인스펙터 슬라이더, 씬 저장·읽기</td><td><code>PostProcessSettings.h</code>, <code>RendererPost.cpp</code>, <code>Editor/DebugUI.cpp</code>, <code>Scene/SceneSerializer.cpp</code></td></tr>
+<tr><td>테스트 맵</td><td><code>PuddleWater.json</code> 은 <code>taaEnabled: false</code>. 시험할 때 <code>--taa=1</code> 로 켬</td><td><code>Projects/SherlockTestScenes/Assets/Scenes/PuddleWater.json</code></td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="cause">
+<h2>2. 먼 곳이 깜빡이는 이유</h2>
+<p>먼 곳에는 한 픽셀보다 가는 것(난간, 창틀, 젖은 바닥의 하이라이트)이 많습니다. 지터가 프레임마다 표본 위치를 옮기면, 이런 것은 위상에 따라 픽셀에 들어왔다 빠졌다 합니다. TAA 는 8위상을 평균해서 이것을 지우는데, 지금 설정에서는 그 평균이 고르지 않습니다.</p>
+<h3>위상별 무게가 고르지 않음</h3>
+<p>지수 이동 평균에서 k 프레임 전 표본의 무게는 α(1 − α)<sup>k</sup> 입니다. 지터는 8 프레임마다 같은 위상으로 돌아오므로, 위상 하나가 받는 무게는 그 위상이 나온 모든 프레임의 합입니다. 가장 최근 위상과 7 프레임 전 위상의 무게 비는 (1 − α)<sup>−7</sup> 입니다.</p>
+<table>
+<thead><tr><th>α</th><th>최근 위상 : 7 프레임 전 위상</th><th>최근 8 프레임이 가진 무게</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td>0.2</td><td>4.77 : 1</td><td>83 %</td><td>위상마다 무게가 크게 달라 반짝임이 거의 남음</td></tr>
+<tr><td>0.1 (지금)</td><td>2.09 : 1</td><td>57 %</td><td>최근 위상이 두 배 무거움 → 8 프레임 주기의 흔들림이 남음</td></tr>
+<tr><td>0.04</td><td>1.33 : 1</td><td>28 %</td><td>여러 바퀴가 겹쳐 위상 무게가 고름</td></tr>
+</tbody>
+</table>
+<p>α 를 줄이면 반짝임이 줄어드는 이유가 이것입니다. 이 표는 클립과 밝기 가중치를 뺀 계산이고, 실제 크기는 2단계에서 잽니다.</p>
+<h3>클립 상자도 같이 흔들림</h3>
+<p>3×3 이웃의 평균·σ 도 위상마다 달라집니다. 가는 것이 이웃에 들어온 프레임과 빠진 프레임의 상자가 다르면, 히스토리가 매번 다르게 잘립니다. 이 부분은 α 로 다 풀리지 않습니다. <a href="taa-flicker-detection-plan.html">깜빡임 감지</a>가 맡을 몫입니다.</p>
+<h3>α 하나로는 맞교환이 생김</h3>
+<p>움직이는 픽셀은 히스토리를 매 프레임 다른 자리에서 다시 읽습니다(재표본). 재표본은 조금씩 흐리게 하고, α 가 작을수록 그 흐림이 오래 쌓입니다. 가려졌다 드러난 곳은 클립이 잡지 못한 만큼 잔상이 됩니다. 그래서 정지 화면에 맞춘 작은 α 는 움직일 때 나쁘고, 움직임에 맞춘 큰 α 는 정지 화면에서 나쁩니다. 속도로 α 를 고르면 둘을 나눌 수 있습니다.</p>
+</section>
+
+<section id="others">
+<h2>3. 다른 엔진은 어떻게 하나</h2>
+<table>
+<thead><tr><th>엔진·자료</th><th>방식</th></tr></thead>
+<tbody>
+<tr><td>Unreal Engine 4 TAA</td><td>기본 이번 프레임 비중이 약 0.04 이고, 픽셀 속도가 클수록 약 0.2 쪽으로 올림. 이번 프레임 색은 지터 위치 기준 필터로 재구성</td></tr>
+<tr><td>Playdead INSIDE (Pedersen 2016)</td><td>히스토리 비중 0.88~0.97 사이를 이번 색과 히스토리의 밝기 차로 고름(차가 작으면 히스토리를 많이)</td></tr>
+<tr><td>Unreal Engine 5 TSR</td><td>속도 외에 깜빡임을 따로 감지해, 깜빡이는 픽셀은 히스토리를 덜 버림 → <a href="taa-flicker-detection-plan.html">깜빡임 감지 계획</a></td></tr>
+</tbody>
+</table>
+<p>이 표는 기억에 의존했고, 원문·소스로 다시 확인하지 않았습니다. 특히 UE4 의 정확한 값과 속도를 비중으로 바꾸는 식은 확인이 필요합니다(<a href="#unknown">8장</a>). 이 계획의 기본값은 이 표를 출발점으로 삼고 2단계 측정으로 정합니다.</p>
+</section>
+
+<section id="design">
+<h2>4. 설계 결정</h2>
+<h3 id="d-table">4.1 결정 표</h3>
+<table>
+<thead><tr><th>질문</th><th>결정</th><th>이유</th></tr></thead>
+<tbody>
+<tr><td>어느 속도를 쓰나</td><td>(2) 에서 이미 읽은 팽창 속도(3×3 중 가장 가까운 깊이의 속도)를 픽셀 길이로</td><td>새 텍스처 읽기가 없음. 물체 가장자리가 배경 속도로 판정되지 않음</td></tr>
+<tr><td>속도 → α</td><td>α = lerp(정지 α, 빠른 α, saturate(속도 / 기준 속도))</td><td>설정 셋으로 모양을 다 정할 수 있고 측정으로 맞추기 쉬움</td></tr>
+<tr><td>끄는 방법</td><td><code>taaVelocityFeedback</code> 끔 → 예전처럼 <code>taaFeedback</code> 하나</td><td>비교 측정과 회귀 확인. 끈 경로는 셰이더에서 별도 분기라 계산이 예전과 같음</td></tr>
+<tr><td>(1) 의 "섞지 않음" 판정</td><td>고정이면 α ≥ 1, 속도 비중이면 정지 α·빠른 α 둘 다 ≥ 1</td><td>배관 검증(α = 1 이면 이번 색 그대로)을 두 모드에서 그대로 쓸 수 있음</td></tr>
+<tr><td>클립·밝기 가중치</td><td>그대로</td><td>바꾸는 것을 하나로 묶어 효과를 따로 잴 수 있게</td></tr>
+<tr><td>기본으로 켤까</td><td>켬. 키가 없는 옛 씬 파일도 켜진 기본값으로 읽음</td><td>먼 곳 반짝임은 모든 씬의 문제. 예전 동작이 필요하면 체크를 끄면 됨</td></tr>
+</tbody>
+</table>
+
+<h3 id="d-shader">4.2 셰이더</h3>
+<pre><code><span class="c">// Shaders/TaaPixelShader.hlsl — PS_Taa (6)</span>
+<span class="c">// b4: postBlur.x = 고정 α 또는 정지 α, postBlur.y = 0 이면 고정 / 아니면 기준 속도 (픽셀/프레임), postBlur.z = 빠른 α</span>
+float alpha = postBlur.x;
+if (velocityFeedback)                                       <span class="c">// postBlur.y > 0</span>
+{
+    const float speedPixels = length(velocity * screenParams.xy);   <span class="c">// (2) 의 팽창 속도, UV → 픽셀</span>
+    alpha = lerp(postBlur.x, postBlur.z, saturate(speedPixels / postBlur.y));
+}
+<span class="c">// 이 뒤는 지금과 같음: 1 / (1 + 밝기) 가중치로 섞기</span></code></pre>
+<p>α 가 정해지는 자리만 (1) 에서 (6) 으로 옮깁니다. 속도를 알아야 하기 때문입니다. 고정 모드에서는 <code>alpha = postBlur.x</code> 이고 그 뒤 계산이 같아서, 화면이 예전과 같아야 합니다(2단계에서 비트 대조).</p>
+
+<h3 id="d-defaults">4.3 기본값</h3>
+<table>
+<thead><tr><th>설정</th><th>기본</th><th>이유</th></tr></thead>
+<tbody>
+<tr><td>정지 α <code>taaFeedbackStill</code></td><td>0.04</td><td>위상 무게 비 1.33 : 1(<a href="#cause">2장</a>). UE4 의 기본값으로 기억하는 값. 반감기 ln 0.5 / ln 0.96 ≈ 17 프레임(60 fps 에서 약 0.28 초)</td></tr>
+<tr><td>빠른 α <code>taaFeedbackMoving</code></td><td>0.2</td><td>빠르게 움직일 때는 히스토리가 대부분 클립되므로 이번 프레임을 많이 씀. UE4 의 상한으로 기억하는 값</td></tr>
+<tr><td>기준 속도 <code>taaFeedbackSpeed</code></td><td>4 픽셀/프레임</td><td>느린 이동(픽셀 이하)에서도 α 가 조금은 오르게 몇 픽셀로 둠. 수십 픽셀로 두면 천천히 돌 때 정지 α 가 그대로 남아 흐려짐. 2단계에서 조정</td></tr>
+<tr><td>고정 α <code>taaFeedback</code></td><td>0.1 (그대로)</td><td>속도 비중을 끌 때만 씀</td></tr>
+</tbody>
+</table>
+<p>기본값에서 속도별 α: 0 px → 0.04, 0.3 px → 0.052, 1 px → 0.08, 2 px → 0.12, 4 px 이상 → 0.2.</p>
+
+<h3 id="d-settings">4.4 설정·저장·실행 인자</h3>
+<table>
+<thead><tr><th>곳</th><th>추가</th></tr></thead>
+<tbody>
+<tr><td><code>PostProcessSettings</code></td><td><code>taaVelocityFeedback</code> (true), <code>taaFeedbackStill</code> (0.04), <code>taaFeedbackMoving</code> (0.2), <code>taaFeedbackSpeed</code> (4)</td></tr>
+<tr><td>씬 JSON <code>environment.postProcess</code></td><td>같은 이름의 키 넷. 없으면 기본값</td></tr>
+<tr><td>인스펙터 (Render Settings → Post process)</td><td>TAA 아래 "TAA velocity feedback" 체크. 켜면 still·moving·speed 슬라이더, 끄면 예전 feedback 슬라이더</td></tr>
+<tr><td>실행 인자 (저장하지 않음)</td><td><code>--taa-velocity-feedback=0|1</code>, <code>--taa-feedback=</code>, <code>--taa-feedback-still=</code>, <code>--taa-feedback-moving=</code>, <code>--taa-feedback-speed=</code></td></tr>
+<tr><td>TAA 패스 b4</td><td>속도 비중이면 (정지 α, 기준 속도, 빠른 α, 0), 아니면 (고정 α, 0, 0, 0). α 는 0.02~1, 기준 속도는 0.1~256 으로 자름</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="risk">
+<h2>5. 위험</h2>
+<table>
+<thead><tr><th>위험</th><th>왜</th><th>대응</th></tr></thead>
+<tbody>
+<tr><td>속도 0 인데 실제로 변하는 것</td><td>비 줄기·튐·파티클·반투명은 속도를 쓰지 않고, 물결 링·SSR 반사·번개 번쩍임은 표면이 정지해 있음 → 정지 α 0.04 를 받아 끌릴 수 있음</td><td>클립 상자가 큰 잔상은 막음. 2단계에서 비 줄기를 눈으로 확인하고, 흐려지면 정지 α 를 올림(마스크를 따로 만들기 전에)</td></tr>
+<tr><td>느린 이동</td><td>픽셀 이하 속도에서 α 가 작으면 재표본 흐림이 오래 쌓임</td><td>기준 속도를 몇 픽셀로 둠. 느린 이동 장면을 따로 잼</td></tr>
+<tr><td>움직이다 멈춤</td><td>멈추는 순간 α 가 정지 값으로 떨어져, 움직이는 동안 흐려진 히스토리가 다시 선명해지는 데 반감기 약 17 프레임이 걸림</td><td>자동 검증으로 잡기 어려우면 한계로 적음</td></tr>
+<tr><td>번개 번쩍임</td><td>조명이 화면 전체에서 갑자기 바뀜</td><td>이웃 전체가 밝아져 상자가 함께 옮겨가므로 클립이 히스토리를 바로 끌어올림. 눈으로 확인</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="s1">
+<h2>1단계 · 구현</h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>PostProcessSettings</code> 에 설정 넷, <code>SceneSerializer</code> 저장·읽기</li>
+<li><input type="checkbox" disabled> <code>RenderSettings</code> 덮어쓰기 칸, <code>AppBase::ApplyRenderPathOptions</code> 실행 인자, <code>Renderer</code> 의 덮어쓰기 적용(<code>--taa=</code> 옆)</li>
+<li><input type="checkbox" disabled> TAA 패스 b4 채우기(<code>RendererPost.cpp</code>)</li>
+<li><input type="checkbox" disabled> <code>PS_Taa</code>: (1) 판정, (6) α 고르기, 머리말 주석</li>
+<li><input type="checkbox" disabled> 인스펙터 체크·슬라이더(<code>DebugUI.cpp</code>)</li>
+</ul>
+</section>
+
+<section id="s2">
+<h2>2단계 · 측정·검증</h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> 속도 비중을 끈 화면 = 구현 전 바이너리 화면(비트 대조)</li>
+<li><input type="checkbox" disabled> 정지 반짝임: 끔·고정 0.1·속도 비중 × SSR 끔·켬</li>
+<li><input type="checkbox" disabled> 이동: 느림·빠름에서 고정 0.1 과 비교</li>
+<li><input type="checkbox" disabled> 비 줄기·튐을 비 시간을 고정하지 않고 눈으로 확인</li>
+<li><input type="checkbox" disabled> D3D11·D3D12, 오류·경고 줄 없음</li>
+</ul>
+</section>
+
+<section id="s3">
+<h2>3단계 · 기록</h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> 구현 기록(새 문서 또는 기존 문서 — 사용자에게 물음)</li>
+<li><input type="checkbox" disabled> "α 고정"이라고 적힌 곳 갱신: <code>study/taa-study.html</code>, 속도·TAA 기록, <code>overview/rendering-analysis.html</code> 의 b4 PostParams 설명</li>
+<li><input type="checkbox" disabled> 용어집은 사용자가 원할 때만</li>
+</ul>
+</section>
+
+<section id="verify">
+<h2>6. 검증 방법</h2>
+<p>에디터 자동 검증으로 찍습니다. 공통 인자: <code>--scene=PuddleWater.json --rain-time=12 --frame-dt=0.0166667</code>, 시점 <code>--cam-look=0,1.7,-4;0,0.6,8</code>.</p>
+<table>
+<thead><tr><th>검사</th><th>방법</th><th>통과 기준</th></tr></thead>
+<tbody>
+<tr><td>회귀</td><td>구현 전 바이너리와 <code>--taa-velocity-feedback=0</code> 의 150 프레임째 화면</td><td>씬 뷰가 픽셀 단위로 같음(같은 바이너리 반복의 잡음 범위 안)</td></tr>
+<tr><td>정지 반짝임</td><td>150~158 프레임을 한 번씩 따로 실행해 찍음(8위상 한 바퀴 + 1). 이웃 프레임 사이 밝기 차의 평균과 4 단계 넘게 바뀐 픽셀 비율을, 먼 곳 영역과 씬 뷰 전체에서 셈. α 0.04 는 40 프레임으로는 덜 수렴하므로 150 프레임부터</td><td>속도 비중이 고정 0.1 보다 작음</td></tr>
+<tr><td>이동</td><td><code>--cam-move</code> 로 옆 이동. 12 m 앞 물체 기준 약 0.3 px/프레임(느림)·약 4 px/프레임(빠름), 60 프레임째. TAA 끔 화면과의 차, 선명도(이웃 픽셀 차 평균)</td><td>고정 0.1 보다 흐리거나 끌리지 않음</td></tr>
+<tr><td>비 줄기</td><td><code>--rain-time</code> 없이 실행해 눈으로</td><td>줄기가 눈에 띄게 흐려지거나 길게 끌리지 않음</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="files">
+<h2>7. 바뀌는 파일</h2>
+<table>
+<thead><tr><th>파일</th><th>바뀌는 것</th></tr></thead>
+<tbody>
+<tr><td><code>Shaders/TaaPixelShader.hlsl</code></td><td><code>PS_Taa</code> (1) 판정, (6) α 고르기, 머리말</td></tr>
+<tr><td><code>Scene/PostProcessSettings.h</code></td><td>설정 넷과 주석</td></tr>
+<tr><td><code>Scene/SceneSerializer.cpp</code></td><td>키 넷 저장·읽기</td></tr>
+<tr><td><code>Graphics/RendererPost.cpp</code></td><td>TAA 패스 b4</td></tr>
+<tr><td><code>Graphics/Renderer.h</code>, <code>Graphics/Renderer.cpp</code></td><td>덮어쓰기 칸과 적용</td></tr>
+<tr><td><code>App/AppBase.cpp</code></td><td>실행 인자 다섯</td></tr>
+<tr><td><code>Editor/DebugUI.cpp</code></td><td>체크·슬라이더</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="unknown">
+<h2>8. 미확인 사항</h2>
+<ul>
+<li>UE4 TAA 의 실제 값(0.04·0.2)과 속도를 비중으로 바꾸는 식. 기억에 의존했습니다.</li>
+<li>Playdead INSIDE 의 히스토리 비중 범위(0.88~0.97)와 밝기 차 식. 기억에 의존했습니다.</li>
+<li>사용자가 본 장면의 창 크기. 자동 검증의 씬 뷰는 395×272 로 작아서, 큰 창에서는 같은 물체가 더 많은 픽셀을 덮고 속도(픽셀/프레임)도 커집니다.</li>
+</ul>
+</section>
+
+<section id="refs">
+<h2>9. 참고</h2>
+<ul>
+<li>Brian Karis, "High Quality Temporal Supersampling", SIGGRAPH 2014 Advances in Real-Time Rendering.</li>
+<li>Lasse Jon Fuglsang Pedersen, "Temporal Reprojection Anti-Aliasing in INSIDE", GDC 2016.</li>
+<li>Unreal Engine 4 <code>PostProcessTemporalAA.usf</code> (소스를 다시 확인하지 않음).</li>
+<li>이 엔진: <a href="../velocity-motionblur-taa/velocity-motionblur-taa-plan.html">계획 · 속도 버퍼·모션 블러·TAA</a>, <a href="../velocity-motionblur-taa/velocity-motionblur-taa-record.html">기록</a>, <a href="../../study/taa-study.html">공부 · TAA</a>.</li>
+</ul>
+</section>
+</main>
+</div>
+</body>
+</html>

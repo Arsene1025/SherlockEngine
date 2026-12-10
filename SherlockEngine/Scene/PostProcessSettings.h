@@ -40,9 +40,17 @@ struct PostProcessSettings
 	float motionBlurTargetFps = 60.0f;
 
 	// TAA (Shaders/TaaPixelShader.hlsl): 투영을 프레임마다 픽셀 아래로 조금씩 흔들고(지터) 지난 결과와 섞어 계단·깜빡임을 줄임.
-	//   feedback  이번 프레임의 비중 (0.1 = 약 10 프레임 평균). 1 이면 섞지 않음 (배관 검증용). 0.02~1
+	//   feedback          이번 프레임의 비중 (0.1 = 약 10 프레임 평균). 1 이면 섞지 않음 (배관 검증용). 0.02~1. velocityFeedback 를 끄면 이 값 하나를 씀
+	//   velocityFeedback  켜면 이번 프레임 비중을 픽셀마다 화면 속도로 고름 (docs/features/taa-adaptive/taa-velocity-feedback-plan.html):
+	//                     속도 0 → feedbackStill, feedbackSpeed (픽셀/프레임) 이상 → feedbackMoving, 사이는 선형. 정지 화면은 오래 평균해 먼 곳 반짝임을
+	//                     줄이고, 움직이는 곳은 이번 프레임을 많이 써서 잔상·흐림을 줄임. 정지 0.06 은 속도를 쓰지 않는 비 줄기·튐이 너무 옅어지지 않게
+	//                     0.04 에서 올린 값 (docs/features/taa-adaptive/taa-velocity-feedback-record.html)
 	bool taaEnabled = false;
 	float taaFeedback = 0.1f;
+	bool taaVelocityFeedback = true;
+	float taaFeedbackStill = 0.06f;
+	float taaFeedbackMoving = 0.2f;
+	float taaFeedbackSpeed = 2.0f;
 
 	// 피사계 심도 (docs/features/dof/dof-plan.html, Graphics/RendererDof.cpp). 얇은 렌즈 모형: 카메라 fovY 와 센서 높이로 초점 거리 f 를
 	// 구하고 (f = 0.5 · 센서 높이 / tan(fovY / 2)), 조리개 지름 A = f / N. 초점 거리 S 에서 벗어난 깊이일수록 착란원(CoC)이 커져 흐려짐.

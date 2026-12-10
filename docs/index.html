@@ -146,6 +146,11 @@ li span{display:block;color:var(--ink-2);font-size:14px}
     <a href="features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html">계획 · 속도 버퍼 · 모션 블러 · TAA 구현 계획</a>
     <a href="features/velocity-motionblur-taa/velocity-motionblur-taa-record.html">기록 · 속도 버퍼 · 모션 블러 · TAA 구현 기록</a><span>1~3단계 구현 결과: 계획과 달라진 점(t7·t24, 반투명 쓰기 마스크, 기준 fps 보정, LookSmoother), 검증 기록, 이후 바뀐 점.</span>
   </li>
+  <li><div class="feat">TAA 적응 (속도 비중 · 깜빡임 감지)<small>taa-adaptive/</small></div>
+    <a href="features/taa-adaptive/taa-velocity-feedback-plan.html">계획 · TAA 속도 비중</a><span>먼 곳 반짝임과 이동 잔상의 맞교환을 풀려고, 이번 프레임 비중을 픽셀의 팽창 속도로 고름(계획 당시 정지 0.04 → 4 px/프레임 이상 0.2). α 0.1 에서 8위상 무게가 2.09 : 1 로 고르지 않은 것이 반짝임의 한 원인이라는 계산. 1~3단계.</span>
+    <a href="features/taa-adaptive/taa-velocity-feedback-record.html">기록 · TAA 속도 비중 구현 기록</a><span>최종 기본값 정지 0.06·2 px/프레임 이상 0.2. 정지 먼 곳 반짝임 0.425 → 0.293, 이동 선명도는 고정 0.1 이상, 끈 화면은 구현 전과 비트 동일. 비 줄기 19 %·바닥 튐 10 % 옅어짐(속도를 쓰지 않는 파티클). 원자료 report/data/2026-12-10-taa-velocity-feedback</span>
+    <a href="features/taa-adaptive/taa-flicker-detection-plan.html">계획 · TAA 깜빡임 감지</a><span>정지 픽셀의 밝기가 히스토리 위아래로 오르내리는 정도를 히스토리 알파 칸에 기억하고, 그만큼 클립 상자를 넓혀 히스토리를 덜 버림. 디버그 뷰 27 제안. 구현 안 됨.</span>
+  </li>
   <li><div class="feat">GPU 파티클 (VFX)<small>vfx-gpu-particles/</small></div>
     <a href="features/vfx-gpu-particles/vfx-gpu-particles-record.html">기록 · GPU 파티클(VFX) 구현 기록</a><span>컴퓨트 파티클 3단계: 고정 개수 → 간접 그리기 → 정렬·깊이.</span>
   </li>

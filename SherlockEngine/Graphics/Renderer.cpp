@@ -1185,6 +1185,12 @@ void Renderer::ResolveEnvironment(const SceneEnvironment& environment)
 	{
 		m_postSettings.taaEnabled = m_settings.taaOverride != 0;   // --taa= 실행 인자
 	}
+	// TAA 속도 비중 (--taa-velocity-feedback= · --taa-feedback*= 실행 인자)
+	if (m_settings.taaVelocityFeedbackOverride >= 0) m_postSettings.taaVelocityFeedback = m_settings.taaVelocityFeedbackOverride != 0;
+	if (m_settings.taaFeedbackOverride > 0.0f) m_postSettings.taaFeedback = m_settings.taaFeedbackOverride;
+	if (m_settings.taaFeedbackStillOverride > 0.0f) m_postSettings.taaFeedbackStill = m_settings.taaFeedbackStillOverride;
+	if (m_settings.taaFeedbackMovingOverride > 0.0f) m_postSettings.taaFeedbackMoving = m_settings.taaFeedbackMovingOverride;
+	if (m_settings.taaFeedbackSpeedOverride > 0.0f) m_postSettings.taaFeedbackSpeed = m_settings.taaFeedbackSpeedOverride;
 	// 피사계 심도 (--dof*= 실행 인자). 오브젝트 이름 (--dof-focus-object=) 은 씬이 필요해 PrepareDof 가 풂
 	if (m_settings.dofOverride >= 0) m_postSettings.dofEnabled = m_settings.dofOverride != 0;
 	if (m_settings.dofFStopOverride > 0.0f) m_postSettings.dofFStop = m_settings.dofFStopOverride;

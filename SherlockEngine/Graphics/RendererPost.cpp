@@ -496,7 +496,17 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 		const uint32_t current = view.temporal.current;
 		cmd.Barrier(view.history[current ^ 1u], ResourceState::ShaderResource);   // 처음 만든 직후에는 한 번도 쓰지 않은 상태
 		PostParamsConstants params = {};
-		params.blur = XMFLOAT4(std::clamp(post.taaFeedback, 0.02f, 1.0f), 0.0f, 0.0f, 0.0f);   // 이번 프레임 비중
+		// 이번 프레임 비중 (TaaPixelShader.hlsl 머리말): x = 고정 비중 또는 정지 비중, y = 0 이면 고정 / 아니면 빠른 비중에 닿는 속도 (픽셀/프레임),
+		// z = 빠른 비중 (docs/features/taa-adaptive/taa-velocity-feedback-plan.html)
+		if (post.taaVelocityFeedback)
+		{
+			params.blur = XMFLOAT4(std::clamp(post.taaFeedbackStill, 0.02f, 1.0f), std::clamp(post.taaFeedbackSpeed, 0.1f, 256.0f),
+								   std::clamp(post.taaFeedbackMoving, 0.02f, 1.0f), 0.0f);
+		}
+		else
+		{
+			params.blur = XMFLOAT4(std::clamp(post.taaFeedback, 0.02f, 1.0f), 0.0f, 0.0f, 0.0f);
+		}
 		params.view = XMFLOAT4(w, h, w, h);
 		UploadPostParams(params);
 		RenderPostPass(cmd, PostPassDesc{

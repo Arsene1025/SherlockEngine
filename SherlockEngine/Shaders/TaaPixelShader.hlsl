@@ -7,9 +7,11 @@
 //   (3) 지난 위치 = uv − 속도. 화면 밖이면 이번 색
 //   (4) 히스토리를 Catmull-Rom 5탭으로 읽음 (쌍선형보다 덜 흐림)
 //   (5) 이번 프레임 3×3 이웃의 YCoCg 평균 μ·표준편차 σ 상자 [μ − γσ, μ + γσ] 쪽으로 히스토리를 자름 (가려졌다 드러난 곳의 잔상 제거)
-//   (6) 1 / (1 + 밝기) 가중치로 섞음 (Karis 2014) — 아주 밝은 픽셀 하나가 평균을 끌어올려 깜빡이는 것을 막음
+//   (6) 이번 프레임 비중 α 를 정하고 1 / (1 + 밝기) 가중치로 섞음 (Karis 2014) — 아주 밝은 픽셀 하나가 평균을 끌어올려 깜빡이는 것을 막음.
+//       α 는 고정이거나, 속도 비중이 켜졌으면 (2) 의 팽창 속도 (픽셀/프레임) 로 정지 비중 → 빠른 비중 사이를 선형으로 고름
+//       (docs/features/taa-adaptive/taa-velocity-feedback-plan.html). 정지 화면은 오래 평균해 먼 곳 반짝임을 줄이고 움직이는 곳은 잔상을 줄임.
 //
-// b4 PostParams 칸: blur.x = 피드백 α (이번 프레임 비중).
+// b4 PostParams 칸: blur.x = 고정 α 또는 정지 α, blur.y = 0 이면 고정 / 아니면 빠른 α 에 닿는 속도 (픽셀/프레임), blur.z = 빠른 α.
 
 static const float kClipGamma = 1.0f;
 
@@ -67,8 +69,9 @@ float4 PS_Taa(float4 position : SV_POSITION) : SV_TARGET
 {
     const int2 pixel = int2(position.xy);
     const float3 current = LoadCurrent(pixel);
-    const float alpha = postBlur.x;
-    if (alpha >= 1.0f || temporalParams.z < 0.5f) return float4(current, 1.0f);   // (1)
+    const bool velocityFeedback = postBlur.y > 0.0f;
+    const bool noBlend = postBlur.x >= 1.0f && (!velocityFeedback || postBlur.z >= 1.0f);
+    if (noBlend || temporalParams.z < 0.5f) return float4(current, 1.0f);   // (1)
 
     // (2) 속도 팽창 (표준 Z: 작은 깊이가 가까움)
     float closestDepth = 1.0f;
@@ -107,7 +110,15 @@ float4 PS_Taa(float4 position : SV_POSITION) : SV_TARGET
     const float3 history = ClipTowardCenter(RgbToYCoCg(SampleHistoryCatmullRom(prevUv)), mean, sigma * kClipGamma);
     const float3 currentYCoCg = RgbToYCoCg(current);
 
-    // (6) 밝기 역가중 섞기
+    // (6) 이번 프레임 비중: 고정, 또는 팽창 속도의 픽셀 길이로 정지 → 빠른 비중
+    float alpha = postBlur.x;
+    if (velocityFeedback)
+    {
+        const float speedPixels = length(velocity * screenParams.xy);
+        alpha = lerp(postBlur.x, postBlur.z, saturate(speedPixels / postBlur.y));
+    }
+
+    // 밝기 역가중 섞기
     const float wCurrent = alpha / (1.0f + max(currentYCoCg.x, 0.0f));
     const float wHistory = (1.0f - alpha) / (1.0f + max(history.x, 0.0f));
     const float3 result = (currentYCoCg * wCurrent + history * wHistory) / (wCurrent + wHistory);

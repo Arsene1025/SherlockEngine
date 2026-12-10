@@ -776,6 +776,10 @@ namespace
 								 { "motionBlurTargetFps", env.post.motionBlurTargetFps },
 								 { "taaEnabled", env.post.taaEnabled },
 								 { "taaFeedback", env.post.taaFeedback },
+								 { "taaVelocityFeedback", env.post.taaVelocityFeedback },
+								 { "taaFeedbackStill", env.post.taaFeedbackStill },
+								 { "taaFeedbackMoving", env.post.taaFeedbackMoving },
+								 { "taaFeedbackSpeed", env.post.taaFeedbackSpeed },
 								 { "dofEnabled", env.post.dofEnabled },
 								 { "dofFStop", env.post.dofFStop },
 								 { "dofSensorHeight", env.post.dofSensorHeight },
@@ -849,6 +853,11 @@ namespace
 		e.post.motionBlurTargetFps = post.value("motionBlurTargetFps", defaults.motionBlurTargetFps);
 		e.post.taaEnabled = post.value("taaEnabled", defaults.taaEnabled);
 		e.post.taaFeedback = post.value("taaFeedback", defaults.taaFeedback);
+		// 속도 비중 (docs/features/taa-adaptive/taa-velocity-feedback-plan.html). 키가 없으면(이전 씬 파일) 켜진 기본값
+		e.post.taaVelocityFeedback = post.value("taaVelocityFeedback", defaults.taaVelocityFeedback);
+		e.post.taaFeedbackStill = post.value("taaFeedbackStill", defaults.taaFeedbackStill);
+		e.post.taaFeedbackMoving = post.value("taaFeedbackMoving", defaults.taaFeedbackMoving);
+		e.post.taaFeedbackSpeed = post.value("taaFeedbackSpeed", defaults.taaFeedbackSpeed);
 		// 피사계 심도 (docs/features/dof/dof-plan.html). 키가 없으면(이전 씬 파일) 꺼진 기본값
 		e.post.dofEnabled = post.value("dofEnabled", defaults.dofEnabled);
 		e.post.dofFStop = post.value("dofFStop", defaults.dofFStop);

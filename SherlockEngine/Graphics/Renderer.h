@@ -137,6 +137,13 @@ struct RenderSettings
 	// TAA 켜짐 덮어쓰기 (−1 = 씬 값, --taa=) 와 지터 (끄면 TAA 가 같은 위치를 계속 섞음 — 배관 검증용, --taa-jitter=0).
 	int taaOverride = -1;
 	bool taaJitter = true;
+	// TAA 속도 비중 덮어쓰기 (docs/features/taa-adaptive/taa-velocity-feedback-plan.html, 저장하지 않음). 음수 = 씬 값 (environment.post.taa*).
+	//   --taa-velocity-feedback=0|1, --taa-feedback=고정 비중, --taa-feedback-still=, --taa-feedback-moving=, --taa-feedback-speed=픽셀/프레임
+	int taaVelocityFeedbackOverride = -1;
+	float taaFeedbackOverride = -1.0f;
+	float taaFeedbackStillOverride = -1.0f;
+	float taaFeedbackMovingOverride = -1.0f;
+	float taaFeedbackSpeedOverride = -1.0f;
 	// 피사계 심도 덮어쓰기 (docs/features/dof/dof-plan.html, 저장하지 않음). 음수 = 씬 값 (environment.post.dof*).
 	//   --dof=0|1, --dof-fstop=N, --dof-focus=m (수동 거리), --dof-focus-mode=manual|point|object, --dof-focus-point=u,v,
 	//   --dof-focus-object=이름 (씬에서 이 이름의 첫 오브젝트, 오브젝트 방식으로), --dof-fit=0|1, --dof-rings=2..4, --dof-speed=1/초

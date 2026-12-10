@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기록 · TAA 속도 비중 구현 기록 — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+ul.todo { list-style: none; padding-left: 4px; }
+ul.todo > li { margin: 7px 0; padding-left: 26px; position: relative; }
+ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
+.foot { color: var(--ink3); font-size: 13px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+figure { margin: 14px 0; } figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; } figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#summary">1. 요약</a>
+  <a href="#changes">2. 계획과 달라진 점</a>
+  <a href="#flow">3. 흐름과 코드 위치</a>
+  <b>구현</b>
+  <a href="#impl">4. 구현</a>
+  <a class="sub" href="#i-shader">4.1 셰이더</a>
+  <a class="sub" href="#i-settings">4.2 설정·저장·인자·인스펙터</a>
+  <a class="sub" href="#i-plumbing">4.3 배관 검증 씬</a>
+  <b>검증</b>
+  <a href="#verify">5. 검증</a>
+  <a class="sub" href="#v-regress">5.1 회귀</a>
+  <a class="sub" href="#v-still">5.2 정지 반짝임</a>
+  <a class="sub" href="#v-motion">5.3 이동 선명도</a>
+  <a class="sub" href="#v-rain">5.4 비 줄기·바닥 튐</a>
+  <a class="sub" href="#v-backend">5.5 빌드·백엔드</a>
+  <a class="sub" href="#v-none">5.6 확인하지 못한 것</a>
+  <b>마무리</b>
+  <a href="#limits">6. 한계와 남은 일</a>
+  <a href="#scene">7. 테스트 맵과 도구</a>
+  <a href="#files">8. 파일 목록</a>
+</nav>
+<main>
+<header class="top">
+<h1>TAA 속도 비중 구현 기록</h1>
+<p><a href="taa-velocity-feedback-plan.html">계획 · TAA 속도 비중</a>의 1·2단계를 구현하고 검증한 기록입니다. 짝이 되는 <a href="taa-flicker-detection-plan.html">깜빡임 감지</a>는 아직 구현하지 않았습니다.</p>
+<p class="foot">작성 2026-12-10. 기준: 커밋 <code>e64e0be</code> + 작업 트리(미커밋). 코드 위치는 <code>SherlockEngine/</code> 기준 파일과 함수·타입 이름으로 적었습니다.<br>측정 원자료와 스크립트: <code>docs/report/data/2026-12-10-taa-velocity-feedback/</code> (<code>run.py</code>·<code>analyze.py</code>·<code>motion.py</code>·<code>results.txt</code>).</p>
+</header>
+
+<section id="summary">
+<h2>1. 요약</h2>
+<ul>
+<li>TAA 리졸브가 이번 프레임 비중 α 를 픽셀마다 고릅니다. 팽창 속도가 0 이면 0.06, 2 px/프레임 이상이면 0.2, 그 사이는 선형입니다. 체크를 끄면 예전처럼 <code>taaFeedback</code> 하나(기본 0.1)를 씁니다.</li>
+<li>정지 화면의 먼 곳 반짝임(이웃 프레임 밝기 차 평균)이 고정 0.1 의 0.425 에서 0.293 으로 줄었습니다(SSR 끔). 4 단계 넘게 바뀐 픽셀은 1.95 % → 0.76 % 입니다. SSR 을 켜도 0.434 → 0.300 으로 같은 경향입니다.</li>
+<li>이동 선명도는 느린 이동에서 고정 0.1 과 같고(5.52), 빠른 이동에서는 더 선명합니다(5.30 → 5.75).</li>
+<li>비 줄기와 바닥 물결·튐은 속도를 쓰지 않아 정지 픽셀로 판정됩니다. 그래서 고정 0.1 보다 줄기 대비가 19 %, 바닥 세부가 10 % 옅어졌습니다. 정지 α 를 0.04 에서 0.06 으로 올린 것은 이 손실을 줄이기 위한 사용자 결정입니다.</li>
+<li>속도 비중을 끈 화면은 구현 전 바이너리와 픽셀 단위로 같습니다.</li>
+</ul>
+</section>
+
+<section id="changes">
+<h2>2. 계획과 달라진 점</h2>
+<table>
+<thead><tr><th>항목</th><th>계획</th><th>구현</th><th>이유</th></tr></thead>
+<tbody>
+<tr><td>기준 속도 기본값</td><td>4 px/프레임</td><td>2 px/프레임</td><td>느린 이동(약 0.3 px/프레임) 선명도가 4 px 에서 5.31 로 고정 0.1(5.52)보다 흐렸습니다. 2 px 는 5.44, 1 px 는 5.67 이었습니다(정지 α 0.04 로 잰 값)</td></tr>
+<tr><td>정지 α 기본값</td><td>0.04</td><td>0.06</td><td>0.04 에서 비 줄기가 고정 0.1 보다 29 %, 바닥 물결·튐이 34 % 옅어졌습니다. 0.06 은 19 %·10 % 이고 반짝임은 0.222 → 0.293 으로 조금 늘었습니다. 사용자가 0.06 을 골랐습니다(2026-12-10)</td></tr>
+<tr><td>배관 검증 씬</td><td>언급 없음</td><td><code>TaaPlumbing.json</code> 에 <code>"taaVelocityFeedback": false</code></td><td>이 씬은 <code>taaFeedback</code> 1 로 "섞지 않음"을 확인합니다. 속도 비중이 기본으로 켜지면 섞이게 되어 검증 뜻이 깨집니다(<a href="#i-plumbing">4.3</a>)</td></tr>
+<tr><td>이동 잔상 측정</td><td>TAA 끔 화면과의 차</td><td>선명도(이웃 픽셀 차 평균)만</td><td>TAA 끔 화면은 계단이 그대로라 기준이 되지 못합니다. 멈춘 상태로 수렴한 TAA 화면을 기준으로 쓰려 했지만, <code>--cam-move</code> 의 끝 자리를 <code>--cam-look</code> 으로 재현하지 못했습니다(57~59 걸음 후보 모두 불일치, 원인 미확인)</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="flow">
+<h2>3. 흐름과 코드 위치</h2>
+<pre><code>씬 JSON environment.postProcess ── SceneSerializer ──▶ PostProcessSettings (taaVelocityFeedback, taaFeedbackStill/Moving/Speed)
+실행 인자 --taa-velocity-feedback= · --taa-feedback*= ── AppBase::ApplyRenderPathOptions ──▶ RenderSettings (…Override)
+                                                       Renderer (--taa= 옆에서 덮어씀) ──▶ m_postSettings
+TAA 패스 (RendererPost.cpp) ── b4 PostParams.blur ──▶ PS_Taa
+    속도 비중: (정지 α, 기준 속도, 빠른 α, 0)    고정: (고정 α, 0, 0, 0)
+PS_Taa: (1) 섞지 않음 판정 → (2) 팽창 속도 → (3) 지난 위치 → (4) Catmull-Rom → (5) 클립 → (6) α 고르기 + 밝기 역가중 섞기</code></pre>
+<table>
+<thead><tr><th>곳</th><th>코드</th></tr></thead>
+<tbody>
+<tr><td>α 고르기</td><td><code>Shaders/TaaPixelShader.hlsl</code> 의 <code>PS_Taa</code> (1)·(6)</td></tr>
+<tr><td>b4 채우기</td><td><code>Graphics/RendererPost.cpp</code> 의 TAA 패스(<code>TaaPass</code> GPU 구간)</td></tr>
+<tr><td>설정</td><td><code>Scene/PostProcessSettings.h</code> 의 <code>PostProcessSettings</code></td></tr>
+<tr><td>저장·읽기</td><td><code>Scene/SceneSerializer.cpp</code> 의 환경 저장·읽기</td></tr>
+<tr><td>실행 인자</td><td><code>App/AppBase.cpp</code> 의 <code>AppBase::ApplyRenderPathOptions</code>, <code>Graphics/Renderer.h</code> 의 <code>RenderSettings</code>, <code>Graphics/Renderer.cpp</code> 의 덮어쓰기 적용</td></tr>
+<tr><td>인스펙터</td><td><code>Editor/DebugUI.cpp</code> 의 Post process 묶음</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="impl">
+<h2>4. 구현</h2>
+<h3 id="i-shader">4.1 셰이더</h3>
+<pre><code><span class="c">// (1) 속도 비중이면 정지 α·빠른 α 가 둘 다 1 이상일 때만 섞지 않음 (배관 검증)</span>
+const bool velocityFeedback = postBlur.y &gt; 0.0f;
+const bool noBlend = postBlur.x &gt;= 1.0f &amp;&amp; (!velocityFeedback || postBlur.z &gt;= 1.0f);
+if (noBlend || temporalParams.z &lt; 0.5f) return float4(current, 1.0f);
+…
+<span class="c">// (6) 고정, 또는 팽창 속도의 픽셀 길이로 정지 → 빠른 비중</span>
+float alpha = postBlur.x;
+if (velocityFeedback)
+{
+    const float speedPixels = length(velocity * screenParams.xy);
+    alpha = lerp(postBlur.x, postBlur.z, saturate(speedPixels / postBlur.y));
+}
+<span class="c">// 이 뒤 밝기 역가중 섞기는 예전과 같음</span></code></pre>
+<p><code>velocity</code> 는 (2) 에서 3×3 중 가장 가까운 깊이 픽셀에서 읽은 값이라, 새로 읽는 텍스처가 없습니다. 고정 모드에서는 <code>alpha = postBlur.x</code> 이고 나머지 계산이 같아서 화면이 예전과 같습니다(<a href="#v-regress">5.1</a>).</p>
+
+<h3 id="i-settings">4.2 설정·저장·인자·인스펙터</h3>
+<table>
+<thead><tr><th>설정</th><th>기본</th><th>씬 JSON 키</th><th>실행 인자</th><th>인스펙터</th></tr></thead>
+<tbody>
+<tr><td>속도 비중 켬</td><td>true</td><td><code>taaVelocityFeedback</code></td><td><code>--taa-velocity-feedback=0|1</code></td><td>TAA velocity feedback</td></tr>
+<tr><td>정지 α</td><td>0.06</td><td><code>taaFeedbackStill</code></td><td><code>--taa-feedback-still=</code></td><td>TAA feedback still</td></tr>
+<tr><td>빠른 α</td><td>0.2</td><td><code>taaFeedbackMoving</code></td><td><code>--taa-feedback-moving=</code></td><td>TAA feedback moving</td></tr>
+<tr><td>기준 속도</td><td>2 px/프레임</td><td><code>taaFeedbackSpeed</code></td><td><code>--taa-feedback-speed=</code></td><td>TAA moving speed (px/frame)</td></tr>
+<tr><td>고정 α (끔일 때)</td><td>0.1</td><td><code>taaFeedback</code></td><td><code>--taa-feedback=</code></td><td>TAA feedback (current weight)</td></tr>
+</tbody>
+</table>
+<ul>
+<li>키가 없는 옛 씬 파일은 켜진 기본값으로 읽습니다. 그래서 TAA 를 켠 기존 씬 13개(<code>TaaEdges</code>·<code>MotionBlur</code>·<code>Lightning*</code> 등, 모두 <code>taaFeedback</code> 0.1)는 이제 속도 비중으로 그려집니다. 저장된 <code>taaFeedback</code> 은 체크를 끈 경우에만 쓰입니다.</li>
+<li>b4 에 넣을 때 α 는 0.02~1, 기준 속도는 0.1~256 으로 자릅니다. 실행 인자는 저장하지 않습니다.</li>
+<li>인스펙터는 체크를 켜면 still·moving·speed 슬라이더를, 끄면 예전 feedback 슬라이더를 보여 줍니다.</li>
+</ul>
+
+<h3 id="i-plumbing">4.3 배관 검증 씬</h3>
+<p><code>TaaPlumbing.json</code> 은 TAA 를 켜고 <code>taaFeedback</code> 1 을 주어, <code>--taa-jitter=0</code> 화면이 TAA 를 끈 화면과 같은지 보는 씬입니다(<a href="../velocity-motionblur-taa/velocity-motionblur-taa-record.html">속도·TAA 기록</a>). 속도 비중이 켜지면 정지 α 0.06 으로 섞여 이 검증이 뜻을 잃으므로, 씬에 <code>"taaVelocityFeedback": false</code> 를 넣었습니다. 고친 뒤 <code>--taa-jitter=0</code> 과 <code>--taa=0</code> 의 씬 뷰는 15 px 만 다릅니다. 다른 곳은 오른쪽 끝 원의 가장자리입니다. 고정 모드는 구현 전과 계산이 같으므로 원래 있던 차이로 보지만, 구현 전 바이너리로 이 씬을 찍어 확인하지는 않았습니다.</p>
+</section>
+
+<section id="verify">
+<h2>5. 검증</h2>
+<p>모두 에디터 자동 검증으로 찍었습니다. 공통 인자는 <code>--scene=PuddleWater.json --frame-dt=0.0166667 --cam-look=0,1.7,-4;0,0.6,8</code> 이고, 결정적인 화면이 필요한 측정에는 <code>--rain-time=12</code> 를 더했습니다. 씬 뷰는 395×272 px 입니다. 같은 바이너리로 같은 인자를 두 번 찍으면 차이가 0 px 이었습니다.</p>
+
+<h3 id="v-regress">5.1 회귀</h3>
+<p>코드 변경만 잠시 되돌려 구현 전 바이너리를 빌드하고, 150 프레임째를 찍었습니다. 구현 뒤 바이너리의 <code>--taa-velocity-feedback=0</code> 화면과 씬 뷰가 0 px 달랐습니다. 같은 자리의 속도 비중 화면은 41,312 px 가 달라, 새 셰이더가 실제로 실렸음도 확인했습니다. 기본값 0.06 은 <code>--taa-feedback-still=0.06</code> 을 명시한 화면과 0 px 달랐습니다.</p>
+
+<h3 id="v-still">5.2 정지 반짝임</h3>
+<p>150~158 프레임(Halton 8위상 한 바퀴 + 1)을 한 번씩 따로 실행해 찍고, 이웃 프레임 사이 밝기(Rec.709 Y, 8비트) 차의 평균과 4 단계 넘게 바뀐 픽셀 비율을 셌습니다. 먼 곳은 씬 뷰 위쪽 벽·창·지평선 영역입니다. α 0.04 는 40 프레임으로는 덜 수렴하므로 150 프레임부터 셌습니다. TAA 를 끈 화면은 이웃 프레임 차가 0 이어서, 아래 차는 모두 TAA 지터에서 나온 것입니다.</p>
+<table>
+<thead><tr><th>설정</th><th>먼 곳 평균 |ΔY|</th><th>먼 곳 &gt; 4</th><th>씬 뷰 평균 |ΔY|</th><th>먼 곳 선명도</th></tr></thead>
+<tbody>
+<tr><td>고정 0.1, SSR 끔</td><td>0.425</td><td>1.95 %</td><td>0.405</td><td>6.69</td></tr>
+<tr><td>속도 비중 정지 0.04, SSR 끔</td><td>0.222</td><td>0.49 %</td><td>0.204</td><td>6.55</td></tr>
+<tr><td><b>속도 비중 정지 0.06 (기본), SSR 끔</b></td><td><b>0.293</b></td><td><b>0.76 %</b></td><td>0.273</td><td>—</td></tr>
+<tr><td>고정 0.1, SSR 켬</td><td>0.434</td><td>2.00 %</td><td>0.462</td><td>6.67</td></tr>
+<tr><td>속도 비중 정지 0.04, SSR 켬</td><td>0.228</td><td>0.54 %</td><td>0.231</td><td>6.52</td></tr>
+<tr><td><b>속도 비중 정지 0.06 (기본), SSR 켬</b></td><td><b>0.300</b></td><td><b>0.79 %</b></td><td>0.310</td><td>—</td></tr>
+</tbody>
+</table>
+<figure><img src="../../images/2026-12-10-taa-velocity-flicker.png" alt="정지 화면과 이웃 프레임 차 지도: 고정 0.1 은 가장자리와 바닥이 밝게 남고, 속도 비중은 어둡다"><figcaption>왼쪽: 기본값 화면. 가운데·오른쪽: 150~158 프레임 이웃 차 평균을 12 배로 키운 지도(밝을수록 깜빡임). 고정 0.1 과 속도 비중(정지 0.06), SSR 끔, 비 시간 고정.</figcaption></figure>
+<p>계획 2장의 계산(위상 무게 비 α 0.1 에서 2.09 : 1, 0.06 에서 1.54 : 1, 0.04 에서 1.33 : 1)과 순서가 맞습니다. 클립 상자가 흔들리는 몫은 α 로 다 지워지지 않고 남습니다. 지도에서 물체 가장자리가 여전히 보이는 것이 그 몫이고, <a href="taa-flicker-detection-plan.html">깜빡임 감지</a>가 다룰 부분입니다.</p>
+
+<h3 id="v-motion">5.3 이동 선명도</h3>
+<p><code>--cam-move</code> 로 카메라를 옆으로 옮겼습니다. 12 m 앞 물체 기준으로 느림 약 0.3 px/프레임(0.011 m), 빠름 약 4 px/프레임(0.146 m)입니다. 60 프레임째 씬 뷰의 선명도(세로·가로 이웃 픽셀 밝기 차 평균의 합)를 비교했습니다. 클수록 덜 흐립니다. TAA 를 끈 화면은 계단 때문에 약 9.1 로 높아 기준이 되지 못합니다.</p>
+<table>
+<thead><tr><th>설정</th><th>느림</th><th>빠름</th></tr></thead>
+<tbody>
+<tr><td>고정 0.1</td><td>5.52</td><td>5.30</td></tr>
+<tr><td>고정 0.04 (비중만 낮춤)</td><td>5.17</td><td>5.03</td></tr>
+<tr><td>속도 비중 정지 0.04, 기준 4 px</td><td>5.31</td><td>5.69</td></tr>
+<tr><td>속도 비중 정지 0.04, 기준 2 px</td><td>5.44</td><td>5.75</td></tr>
+<tr><td>속도 비중 정지 0.04, 기준 1 px</td><td>5.67</td><td>5.75</td></tr>
+<tr><td><b>속도 비중 정지 0.06, 기준 2 px (기본)</b></td><td><b>5.52</b></td><td><b>5.75</b></td></tr>
+</tbody>
+</table>
+<p>비중만 0.04 로 낮추면 정지 반짝임은 줄지만 이동에서 흐려집니다(사용자가 처음 겪은 맞교환). 속도 비중은 이동에서 고정 0.1 보다 흐리지 않습니다. 이 지표는 흐림만 보고 잔상(가려졌다 드러난 곳의 옛 색)은 따로 보지 못합니다(<a href="#v-none">5.6</a>).</p>
+
+<h3 id="v-rain">5.4 비 줄기·바닥 튐</h3>
+<p>비 시간을 고정하지 않으면 실행마다 빗줄기 위치가 달라서, 같은 설정을 두 번 찍어도 지표가 1.58 과 1.34 로 갈렸습니다. 그래서 설정마다 4번 찍고, 네 장의 픽셀별 최솟값을 기준선(움직이지 않는 장면)으로 삼았습니다. 각 장의 가로 이웃 차 평균에서 기준선의 값을 뺀 것을 "줄기·튐 대비"로 셌습니다. 하늘 영역은 벽 앞 위쪽, 바닥 영역은 씬 뷰 아래쪽입니다.</p>
+<table>
+<thead><tr><th>설정</th><th>하늘 줄기 대비</th><th>고정 대비</th><th>바닥 물결·튐 대비</th><th>고정 대비</th></tr></thead>
+<tbody>
+<tr><td>TAA 끔</td><td>2.154</td><td>2.44</td><td>1.091</td><td>2.08</td></tr>
+<tr><td>고정 0.1</td><td>0.884</td><td>1.00</td><td>0.524</td><td>1.00</td></tr>
+<tr><td>속도 비중 정지 0.04</td><td>0.626</td><td>0.71</td><td>0.345</td><td>0.66</td></tr>
+<tr><td><b>속도 비중 정지 0.06 (기본)</b></td><td><b>0.713</b></td><td><b>0.81</b></td><td><b>0.472</b></td><td><b>0.90</b></td></tr>
+</tbody>
+</table>
+<figure><img src="../../images/2026-12-10-taa-velocity-rain.png" alt="TAA 끔·고정 0.1·속도 비중의 비 줄기 비교"><figcaption>비 시간을 고정하지 않은 한 번의 실행(150 프레임째). 실행마다 비 위치가 다르므로 눈으로 보는 참고용이고, 숫자는 위 표의 4회 평균을 봅니다.</figcaption></figure>
+<p>TAA 는 원래(고정 0.1)도 비 줄기 대비를 TAA 끔의 약 41 % 로 줄이고 있었습니다. 속도 비중은 여기서 줄기 19 %, 바닥 10 % 를 더 줄입니다. 파티클·반투명이 속도 버퍼에 쓰지 않아 정지 픽셀로 판정되기 때문입니다(<a href="#limits">6장</a>).</p>
+
+<h3 id="v-backend">5.5 빌드·백엔드</h3>
+<ul>
+<li><code>SherlockEngine.sln</code> Debug x64 전체 빌드, 오류 없음.</li>
+<li>D3D12(정지 0.04, SSR 켬, 150 프레임): 로그에 <code>[실패]</code>·<code>[오류]</code>·<code>D3D12:</code> 줄 없음. D3D11 과의 차는 평균 0.014(다른 픽셀 1,961 개, 최대 14). 구현 전에도 같은 차였는지는 확인하지 않았습니다.</li>
+<li>측정 도중(20:08 쯤) 같은 작업 트리의 다른 작업(파티클 idle skip)이 엔진 DLL 을 다시 빌드했습니다. 비 4회 측정, 고정 0.04 이동, 배관 검증 씬은 그 뒤에 찍었고, 서로 비교하는 설정끼리는 같은 바이너리입니다. 정지 반짝임·회귀·D3D12·첫 이동 측정은 그 전 바이너리입니다. 정지 0.06 의 SSR 끔 반짝임은 다른 작업의 빌드 뒤에, SSR 켬 반짝임·기본값 이동·기본값 비트 대조는 정지 α 를 0.06 으로 바꾼 마지막 빌드로 찍었습니다.</li>
+</ul>
+
+<h3 id="v-none">5.6 확인하지 못한 것</h3>
+<ul>
+<li>이동 잔상: 멈춘 수렴 화면과 비교하려 했지만 카메라 끝 자리를 맞추지 못했습니다(<a href="#changes">2장</a>).</li>
+<li>움직이다 멈춘 직후 다시 선명해지는 시간(정지 α 0.06 의 반감기는 약 11 프레임).</li>
+<li>인스펙터 체크·슬라이더를 눈으로 확인하지 않았습니다. 게임 모드, 큰 창, 번개 번쩍임도 보지 않았습니다.</li>
+<li>배관 검증 씬의 남은 15 px 가 구현 전에도 있었는지(<a href="#i-plumbing">4.3</a>).</li>
+</ul>
+</section>
+
+<section id="limits">
+<h2>6. 한계와 남은 일</h2>
+<table>
+<thead><tr><th>한계</th><th>내용</th><th>남은 일</th></tr></thead>
+<tbody>
+<tr><td>속도를 쓰지 않는 것</td><td>비 줄기·튐·파티클·반투명은 뒤 표면의 속도(정지면 0)를 받아 정지 α 로 섞임. 줄기 19 %·바닥 10 % 옅어짐</td><td>반응성 마스크: 이런 픽셀이 TAA 비중을 높이도록 표시(계획 없음)</td></tr>
+<tr><td>클립 상자 흔들림</td><td>3×3 상자가 위상마다 달라져 가장자리 반짝임이 남음</td><td><a href="taa-flicker-detection-plan.html">깜빡임 감지</a></td></tr>
+<tr><td>표면 속도만 봄</td><td>SSR 반사·물결 링처럼 표면은 정지했는데 내용이 바뀌는 곳은 정지로 판정</td><td>SSR 전용 시간 누적(계획 없음)</td></tr>
+<tr><td>기존 문서의 "α 고정" 서술</td><td><code>study/taa-study.html</code>, <a href="../velocity-motionblur-taa/velocity-motionblur-taa-record.html">속도·TAA 기록</a>, <code>overview/rendering-analysis.html</code> 의 b4 PostParams(TAA 는 <code>blur.x</code> 만) 설명이 이 변경 전 그대로</td><td>사용자가 원할 때 갱신</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="scene">
+<h2>7. 테스트 맵과 도구</h2>
+<ul>
+<li>테스트 맵: <code>PuddleWater.json</code>(TAA 꺼짐 저장, <code>--taa=1</code> 로 켬). 새 맵은 만들지 않았습니다.</li>
+<li><code>run.py &lt;출력폴더&gt; still|motion|repeat|base|ref|tune</code>: 위 측정의 스크린샷을 찍습니다. <code>analyze.py</code> 는 정지 반짝임과 이동 선명도, <code>motion.py</code> 는 기준 속도별 이동 결과를 셉니다. 비 4회 측정과 정지 0.06 측정은 같은 방식의 짧은 스크립트로 했고, 결과는 <code>results.txt</code> 에 있습니다.</li>
+<li>다시 재기: <code>python run.py shots still</code>(약 7 분) 뒤 <code>python analyze.py shots</code>.</li>
+</ul>
+</section>
+
+<section id="files">
+<h2>8. 파일 목록</h2>
+<table>
+<thead><tr><th>파일</th><th>바뀐 것</th></tr></thead>
+<tbody>
+<tr><td><code>Shaders/TaaPixelShader.hlsl</code></td><td><code>PS_Taa</code> (1) 판정, (6) α 고르기, 머리말</td></tr>
+<tr><td><code>Scene/PostProcessSettings.h</code></td><td>설정 넷과 주석</td></tr>
+<tr><td><code>Scene/SceneSerializer.cpp</code></td><td>키 넷 저장·읽기</td></tr>
+<tr><td><code>Graphics/RendererPost.cpp</code></td><td>TAA 패스 b4</td></tr>
+<tr><td><code>Graphics/Renderer.h</code>, <code>Graphics/Renderer.cpp</code></td><td>덮어쓰기 칸 다섯과 적용</td></tr>
+<tr><td><code>App/AppBase.cpp</code></td><td>실행 인자 다섯</td></tr>
+<tr><td><code>Editor/DebugUI.cpp</code></td><td>체크·슬라이더</td></tr>
+<tr><td><code>Projects/SherlockTestScenes/Assets/Scenes/TaaPlumbing.json</code></td><td><code>taaVelocityFeedback</code> false</td></tr>
+<tr><td><code>docs/features/taa-adaptive/</code></td><td>계획 둘, 이 기록</td></tr>
+<tr><td><code>docs/images/2026-12-10-taa-velocity-{flicker,rain}.png</code></td><td>그림 둘</td></tr>
+<tr><td><code>docs/report/data/2026-12-10-taa-velocity-feedback/</code></td><td>측정 스크립트·결과</td></tr>
+</tbody>
+</table>
+</section>
+</main>
+</div>
+</body>
+</html>

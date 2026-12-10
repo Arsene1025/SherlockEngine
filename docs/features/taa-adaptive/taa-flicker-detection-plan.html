@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계획 · TAA 깜빡임 감지 (오르내리는 픽셀의 히스토리를 덜 버리기) — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+ul.todo { list-style: none; padding-left: 4px; }
+ul.todo > li { margin: 7px 0; padding-left: 26px; position: relative; }
+ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
+.foot { color: var(--ink3); font-size: 13px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#overview">0. 한눈에 보기</a>
+  <a href="#now">1. 지금 엔진 (코드 확인 결과)</a>
+  <a href="#why">2. 속도 비중으로 남는 것</a>
+  <a href="#others">3. 다른 엔진은 어떻게 하나</a>
+  <b>설계</b>
+  <a href="#design">4. 설계 결정</a>
+  <a class="sub" href="#d-table">4.1 결정 표</a>
+  <a class="sub" href="#d-store">4.2 깜빡임 값을 어디에 두나</a>
+  <a class="sub" href="#d-detect">4.3 감지</a>
+  <a class="sub" href="#d-apply">4.4 쓰는 곳 (클립 완화)</a>
+  <a class="sub" href="#d-debug">4.5 디버그 표시</a>
+  <a href="#risk">5. 위험</a>
+  <b>단계</b>
+  <a href="#s1">1단계 · 감지와 표시</a>
+  <a href="#s2">2단계 · 클립 완화</a>
+  <a href="#s3">3단계 · 측정·기록</a>
+  <b>마무리</b>
+  <a href="#verify">6. 검증 방법</a>
+  <a href="#files">7. 바뀌는 파일</a>
+  <a href="#unknown">8. 미확인 사항</a>
+  <a href="#refs">9. 참고</a>
+</nav>
+<main>
+<header class="top">
+  <h1>TAA 깜빡임 감지 — 오르내리는 픽셀의 히스토리를 덜 버리기</h1>
+  <p>정지한 화면에서 어떤 픽셀의 밝기가 프레임마다 오르내리면, 그것은 대개 장면이 바뀐 게 아니라 지터 때문입니다. 지금 TAA 는 이런 픽셀의 히스토리를 3×3 클립 상자로 매번 다르게 잘라 내서, 평균이 쌓이지 못하고 반짝임이 남습니다. 이 계획은 픽셀마다 "얼마나 깜빡이는가"를 히스토리에 기억해 두고, 깜빡이는 정지 픽셀은 클립을 느슨하게 해서 히스토리를 지킵니다.</p>
+  <div class="box"><p><b>정해진 것.</b> <a href="taa-velocity-feedback-plan.html">속도 비중</a>을 먼저 넣고, 이 계획은 그 결과를 본 뒤에 시작합니다. 계획 문서는 따로 씁니다(2026-12-10 사용자 결정). <b>이 계획은 아직 구현하지 않았습니다.</b></p></div>
+  <p>2026-12-10 작성. 기준: 커밋 <code>e64e0be</code> + 속도 비중(미커밋). <span class="tag p">제안</span> 표시는 코드에 없는 설계입니다. 확인하지 못한 것은 <a href="#unknown">8장</a>에 모았습니다.</p>
+  <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다. 체크박스는 표시용이며 저장되지 않습니다.</p>
+</header>
+
+<section id="overview">
+<h2>0. 한눈에 보기</h2>
+<h3>목표와 범위</h3>
+<ul>
+<li><b>목표:</b> 속도 비중을 넣은 뒤에도 남는 정지 화면의 반짝임(먼 곳의 가는 물체, 젖은 바닥 하이라이트, SSR 지터 노이즈)을 더 줄인다. 실제로 바뀌는 것(물결, 비, 번개)은 뭉개지 않는다.</li>
+<li><b>범위:</b> 픽셀별 깜빡임 값(히스토리 알파 칸), 감지 규칙, 깜빡임에 따른 클립 완화, 디버그 표시, 설정·실행 인자.</li>
+<li><b>범위 밖:</b> 움직이는 픽셀의 깜빡임(속도가 크면 감지를 끔), 이번 프레임 재구성 필터, 스페큘러 AA, SSR 전용 시간 누적.</li>
+</ul>
+<h3>단계</h3>
+<table>
+<thead><tr><th>단계</th><th>내용</th><th>끝났다는 기준</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>깜빡임 값 계산·저장, 디버그 표시. 화면에는 아직 쓰지 않음</td><td>정지 화면에서 먼 가는 물체·SSR 살 위에 값이 서고, 물결·비 줄기 위에는 낮음. 표시를 끈 화면은 지금과 같음</td></tr>
+<tr><td>2</td><td>깜빡임 값만큼 클립 상자를 넓힘</td><td>정지 반짝임이 속도 비중만 넣은 상태보다 줄고, 물결·비가 끌리지 않음</td></tr>
+<tr><td>3</td><td>측정, 기록, 기존 TAA 문서 갱신</td><td>사용자가 고른 방식으로 기록</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="now">
+<h2>1. 지금 엔진 (코드 확인 결과)</h2>
+<table>
+<thead><tr><th>항목</th><th>지금</th><th>코드</th></tr></thead>
+<tbody>
+<tr><td>클립</td><td>이번 프레임 3×3 YCoCg 평균 μ·표준편차 σ 로 상자 [μ − γσ, μ + γσ] 를 만들고, 히스토리를 상자 가운데 쪽으로 끌어당겨 넣음. γ = 1 고정(<code>kClipGamma</code>)</td><td><code>Shaders/TaaPixelShader.hlsl</code> 의 <code>ClipTowardCenter</code>, <code>PS_Taa</code> (5)</td></tr>
+<tr><td>히스토리</td><td>뷰마다 <code>R16G16B16A16_FLOAT</code> 두 장 핑퐁. TAA 는 알파에 항상 1 을 씀</td><td><code>Graphics/RendererPost.cpp</code> 의 <code>EnsureTaaTargets</code>, <code>PS_Taa</code></td></tr>
+<tr><td>히스토리 → hdr 복사</td><td>모드 0 복사가 rgb 만 옮기고 알파는 1 을 씀. 뒤 후처리(DOF·모션 블러·블러·블룸·톤)는 hdr 의 rgb 만 읽음</td><td><code>Shaders/PostPixelShader.hlsl</code>, <code>BlurComputeShader.hlsl</code>, <code>MotionBlurPixelShader.hlsl</code>, <code>TonemapPixelShader.hlsl</code></td></tr>
+<tr><td>히스토리 읽기</td><td>Catmull-Rom 5탭(쌍선형 샘플 5번). 알파도 같이 걸러짐</td><td><code>SampleHistoryCatmullRom</code></td></tr>
+<tr><td>속도 비중</td><td>(6) 에서 팽창 속도의 픽셀 길이로 α 를 고름</td><td><a href="taa-velocity-feedback-plan.html">속도 비중 계획</a></td></tr>
+<tr><td>디버그 뷰</td><td>0~26 사용 중(26 = 반사 프로브). 디버그 뷰가 0 이 아니면 TAA 가 꺼짐</td><td><code>Editor/Editor.cpp</code> 의 <code>Editor::DrawRenderSettings</code>, <code>Renderer::TaaActive</code></td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="why">
+<h2>2. 속도 비중으로 남는 것</h2>
+<p>속도 비중은 정지 픽셀의 α 를 낮춰 위상별 무게를 고르게 합니다. 그런데 히스토리가 섞이기 전에 클립됩니다. 가는 물체가 3×3 이웃에서 빠진 위상에서는 상자가 배경색 쪽으로 좁아지고, 히스토리(물체와 배경의 평균)가 배경색 쪽으로 잘려 나갑니다. 다음 위상에서 물체가 들어오면 상자가 다시 넓어지지만, 이미 잘린 히스토리는 돌아오지 않습니다. α 를 아무리 낮춰도 이 "매번 다른 자르기"는 남습니다.</p>
+<p>이 경우 이번 밝기는 히스토리 평균의 위아래를 짧은 주기로 오갑니다. 진짜 변화(물체가 지나감, 조명이 켜짐)는 한쪽으로 바뀌고 그대로 있습니다. 이 차이로 둘을 가릅니다.</p>
+</section>
+
+<section id="others">
+<h2>3. 다른 엔진은 어떻게 하나</h2>
+<table>
+<thead><tr><th>엔진·자료</th><th>방식</th></tr></thead>
+<tbody>
+<tr><td>Unreal Engine 5 TSR</td><td>픽셀의 밝기가 히스토리 위아래로 오르내리는지를 따로 추적해, 깜빡이는 픽셀은 화면이 거의 움직이지 않을 때 히스토리를 덜 버림(셰이딩 거부 완화). 콘솔 변수 이름에 "Flickering" 이 들어감</td></tr>
+<tr><td>Playdead INSIDE (Pedersen 2016)</td><td>깜빡임을 따로 추적하지 않음. 이번 색과 히스토리의 밝기 차가 작을수록 히스토리 비중을 키움</td></tr>
+<tr><td>분산 클립 일반 (Salvi 2016)</td><td>γ 를 키우면 잔상이 늘고 깜빡임이 줄어드는 맞교환. 이 계획은 γ 를 픽셀마다 고르는 셈</td></tr>
+</tbody>
+</table>
+<p>이 표는 기억에 의존했고, 원문·소스로 다시 확인하지 않았습니다. TSR 의 실제 감지 식은 이 계획의 식과 다를 수 있습니다.</p>
+</section>
+
+<section id="design">
+<h2>4. 설계 결정</h2>
+<h3 id="d-table">4.1 결정 표</h3>
+<table>
+<thead><tr><th>질문</th><th>결정</th><th>이유</th></tr></thead>
+<tbody>
+<tr><td>깜빡임 값을 어디에</td><td>히스토리 알파 칸 <span class="tag p">제안</span></td><td>지금 1 로만 채우는 빈 칸이고, 뒤 후처리가 hdr 알파를 읽지 않음. 텍스처·대역폭이 늘지 않음(<a href="#d-store">4.2</a>)</td></tr>
+<tr><td>무엇을 쓰나</td><td>깜빡임 크기와 지난 차의 부호를 한 값에: ±(0~1)</td><td>"오르내림"을 보려면 지난 프레임에 위였는지 아래였는지가 필요함</td></tr>
+<tr><td>어떻게 읽나</td><td>Catmull-Rom 이 아니라 가장 가까운 픽셀을 <code>Load</code></td><td>부호 있는 값이 걸러지면 0 근처에서 섞여 부호가 깨짐. 정지 픽셀만 쓰므로 가까운 픽셀로 충분</td></tr>
+<tr><td>언제 감지하나</td><td>팽창 속도가 문턱(기본 0.25 px/프레임) 아래일 때만. 넘으면 값을 빠르게 줄임</td><td>움직이는 픽셀은 재투영 오차가 오르내림처럼 보일 수 있음. 움직일 때는 속도 비중이 맡음</td></tr>
+<tr><td>어디에 쓰나</td><td>클립 상자 γ 를 1 → γ<sub>max</sub> 로 넓힘. α 는 건드리지 않음</td><td>문제는 "자르기"이므로 자르기를 완화함. α 까지 바꾸면 효과를 따로 잴 수 없음</td></tr>
+<tr><td>끄는 방법</td><td>설정 <code>taaFlickerDetection</code> 끔 → 지금과 같은 화면</td><td>회귀 확인과 비교 측정</td></tr>
+</tbody>
+</table>
+
+<h3 id="d-store">4.2 깜빡임 값을 어디에 두나</h3>
+<p>히스토리 알파에 s · f 를 씁니다. f ∈ [0, 1] 은 깜빡임 크기, s 는 지난 프레임에 이번 밝기가 히스토리보다 컸는지(+1) 작았는지(−1)입니다. FP16 이라 부호와 0~1 범위를 그대로 담습니다.</p>
+<ul>
+<li>히스토리 → hdr 복사는 알파를 1 로 덮으므로 뒤 후처리에 새지 않습니다(<a href="#now">1장</a>).</li>
+<li>첫 프레임·리사이즈·리셋 뒤에는 히스토리가 없어 (1) 에서 끝나고, 알파는 1 이 됩니다. 1 을 "깜빡임 1, 부호 +" 로 읽으면 안 되므로, 히스토리가 막 생긴 프레임은 f = 0 으로 시작합니다. <span class="tag p">제안</span> (1) 의 출력 알파를 0 으로 바꿈.</li>
+</ul>
+
+<h3 id="d-detect">4.3 감지</h3>
+<pre><code><span class="c">// PS_Taa 안, (5) 클립 전에. 밝기는 YCoCg 의 Y, 큰 밝기에 끌리지 않게 log 쪽으로 누름 (제안)</span>
+const float yCurrent = log2(1 + currentYCoCg.x);
+const float yHistory = log2(1 + historyUnclipped.x);    <span class="c">// 자르기 전 히스토리</span>
+const float d = yCurrent - yHistory;
+const float prev = historyAlphaNearest;                <span class="c">// ±f, 가장 가까운 픽셀 Load</span>
+float f = abs(prev);
+float sign = prev >= 0 ? 1 : -1;
+if (speedPixels > kStillSpeed)                          <span class="c">// 움직이는 픽셀: 빠르게 잊음</span>
+    f *= 0.5;
+else if (abs(d) > kFlickerThreshold)                    <span class="c">// 눈에 띄게 다름</span>
+{
+    const float s = d >= 0 ? 1 : -1;
+    f = (s != sign) ? min(f + kRise, 1) : f * kDecay;  <span class="c">// 방향이 바뀌면 올리고, 같은 방향이면 진짜 변화로 보고 내림</span>
+    sign = s;
+}
+else
+    f *= kDecay;                                        <span class="c">// 조용하면 천천히 잊음</span>
+<span class="c">// 출력 알파 = sign * f</span></code></pre>
+<table>
+<thead><tr><th>상수</th><th>시작값 <span class="tag p">제안</span></th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><code>kStillSpeed</code></td><td>0.25 px/프레임</td><td>이 아래만 정지로 봄</td></tr>
+<tr><td><code>kFlickerThreshold</code></td><td>log 밝기 0.02</td><td>이보다 작은 차는 잡음으로 보고 무시</td></tr>
+<tr><td><code>kRise</code></td><td>0.25</td><td>방향이 네 번 바뀌면 f = 1</td></tr>
+<tr><td><code>kDecay</code></td><td>0.9</td><td>약 7 프레임에 반으로</td></tr>
+</tbody>
+</table>
+<p>지터 깜빡임은 8 프레임 주기 안에서 방향이 여러 번 바뀝니다. 물결 링이 지나가는 픽셀은 한두 번 오르내리고 멈추므로 f 가 조금 올랐다 내려갑니다. 이 차이가 실제로 갈리는지는 1단계 디버그 표시로 확인합니다.</p>
+
+<h3 id="d-apply">4.4 쓰는 곳 (클립 완화)</h3>
+<pre><code>const float gamma = lerp(kClipGamma, flickerGammaMax, f);   <span class="c">// 1 → 기본 2.5 (제안)</span>
+const float3 history = ClipTowardCenter(historyUnclipped, mean, sigma * gamma);</code></pre>
+<p>상자를 넓히는 것이지 끄는 것이 아니므로, 깜빡이는 픽셀이라도 큰 변화(번개, 물체가 가림)는 여전히 잘립니다. 속도 비중의 정지 α 와 합쳐지면, 깜빡이는 정지 픽셀은 넓은 상자 안에서 오래 평균됩니다.</p>
+
+<h3 id="d-debug">4.5 디버그 표시</h3>
+<p>디버그 뷰를 켜면 TAA 가 꺼지므로(<code>Renderer::TaaActive</code>), 일반 디버그 뷰 번호로는 볼 수 없습니다. <span class="tag p">제안</span> 디버그 뷰 27 "TAA flicker" 를 추가하고 <code>TaaActive</code> 가 27 에서는 TAA 를 켜 두게 합니다. TAA 는 평소처럼 돌고, 마지막에 hdr 를 f 의 색(검정 0 → 빨강 1)으로 덮어 씁니다.</p>
+</section>
+
+<section id="risk">
+<h2>5. 위험</h2>
+<table>
+<thead><tr><th>위험</th><th>왜</th><th>대응</th></tr></thead>
+<tbody>
+<tr><td>진짜로 깜빡여야 하는 것을 뭉갬</td><td>프레임마다 켜졌다 꺼지는 조명, 빠른 스트로브, 물결이 빽빽한 곳</td><td>정지 픽셀만, 상자를 넓히기만(끄지 않음). 1단계 표시로 물결·비 위의 f 를 먼저 봄</td></tr>
+<tr><td>비 줄기·튐</td><td>속도를 쓰지 않아 정지 픽셀로 판정됨. 줄기가 지나가는 픽셀은 한 번 밝아졌다 돌아옴</td><td>방향이 한 번 바뀌는 것만으로는 f 가 0.25 까지만 오름. 비를 켜고 눈으로 확인</td></tr>
+<tr><td>잔상</td><td>상자가 넓으면 가려졌다 드러난 곳의 옛 색이 더 오래 남음</td><td>정지 픽셀만 적용, γ<sub>max</sub> 를 측정으로 정함</td></tr>
+<tr><td>값 읽기가 어긋남</td><td>정지 판정 문턱 근처에서 가까운 픽셀 Load 가 이웃 픽셀 값을 읽을 수 있음</td><td>문턱이 0.25 px 라 반 픽셀을 넘지 않음</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="s1">
+<h2>1단계 · 감지와 표시</h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>PS_Taa</code>: 자르기 전 히스토리 보관, 가까운 픽셀 알파 Load, 감지, 출력 알파. (1) 의 출력 알파 0</li>
+<li><input type="checkbox" disabled> 설정 <code>taaFlickerDetection</code>(끔이 기본, 2단계 측정 뒤 결정)·실행 인자 <code>--taa-flicker=0|1</code></li>
+<li><input type="checkbox" disabled> 디버그 뷰 27, <code>TaaActive</code> 예외</li>
+<li><input type="checkbox" disabled> 감지를 켜도 화면(rgb)은 지금과 같음 확인</li>
+</ul>
+</section>
+
+<section id="s2">
+<h2>2단계 · 클립 완화</h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> γ = lerp(1, γ<sub>max</sub>, f), 설정 <code>taaFlickerGammaMax</code></li>
+<li><input type="checkbox" disabled> 인스펙터 체크·슬라이더, 씬 저장</li>
+</ul>
+</section>
+
+<section id="s3">
+<h2>3단계 · 측정·기록</h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> 속도 비중 계획의 측정 스크립트로 정지 반짝임·이동·비 비교</li>
+<li><input type="checkbox" disabled> 기본으로 켤지 결정</li>
+<li><input type="checkbox" disabled> 구현 기록, TAA 문서 갱신</li>
+</ul>
+</section>
+
+<section id="verify">
+<h2>6. 검증 방법</h2>
+<table>
+<thead><tr><th>검사</th><th>방법</th><th>통과 기준</th></tr></thead>
+<tbody>
+<tr><td>회귀</td><td>감지를 끈 화면과 속도 비중만 넣은 바이너리 화면</td><td>같음</td></tr>
+<tr><td>감지 위치</td><td>디버그 뷰 27, 정지 카메라, SSR 켬·끔</td><td>먼 가는 물체·SSR 살 위에 f 가 서고, 바닥 물결·비 줄기 위는 낮음</td></tr>
+<tr><td>정지 반짝임</td><td><a href="taa-velocity-feedback-plan.html#verify">속도 비중 계획 6장</a>과 같은 150~158 프레임 측정</td><td>속도 비중만 넣은 상태보다 작음</td></tr>
+<tr><td>잔상·끌림</td><td>이동 장면, 비 시간을 고정하지 않은 실행, 번개(<code>--lightning=1</code>)</td><td>눈에 띄는 잔상·끌림 없음</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="files">
+<h2>7. 바뀌는 파일</h2>
+<table>
+<thead><tr><th>파일</th><th>바뀌는 것</th></tr></thead>
+<tbody>
+<tr><td><code>Shaders/TaaPixelShader.hlsl</code></td><td>감지, γ 완화, 출력 알파, 디버그 덮어쓰기</td></tr>
+<tr><td><code>Scene/PostProcessSettings.h</code>, <code>Scene/SceneSerializer.cpp</code></td><td>설정 둘</td></tr>
+<tr><td><code>Graphics/RendererPost.cpp</code></td><td>b4 의 남은 칸(<code>postBlur.w</code> 등)에 감지 켬·γ<sub>max</sub>, <code>TaaActive</code> 예외</td></tr>
+<tr><td><code>Graphics/Renderer.h</code>, <code>Graphics/Renderer.cpp</code>, <code>App/AppBase.cpp</code></td><td>실행 인자</td></tr>
+<tr><td><code>Editor/DebugUI.cpp</code>, <code>Editor/Editor.cpp</code></td><td>체크·슬라이더, 디버그 뷰 이름</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="unknown">
+<h2>8. 미확인 사항</h2>
+<ul>
+<li>UE5 TSR 의 실제 깜빡임 감지 식과 콘솔 변수 이름. 기억에 의존했습니다.</li>
+<li>b4 의 남은 칸으로 충분한지. 속도 비중이 <code>postBlur</code> x·y·z 를 쓰므로 w 하나가 남습니다. 모자라면 <code>postBloom</code> 등 TAA 가 쓰지 않는 칸을 빌립니다.</li>
+<li>상수 시작값(<a href="#d-detect">4.3</a>)은 손으로 정한 값입니다. 1단계 표시를 보고 고칩니다.</li>
+<li>D3D11·D3D12 에서 FP16 알파에 음수를 써도 블렌드·복사가 그대로 두는지(TAA 패스는 블렌드를 쓰지 않는 것으로 압니다).</li>
+</ul>
+</section>
+
+<section id="refs">
+<h2>9. 참고</h2>
+<ul>
+<li>Brian Karis, "High Quality Temporal Supersampling", SIGGRAPH 2014.</li>
+<li>Marco Salvi, "An Excursion in Temporal Supersampling", GDC 2016.</li>
+<li>Lasse Jon Fuglsang Pedersen, "Temporal Reprojection Anti-Aliasing in INSIDE", GDC 2016.</li>
+<li>Unreal Engine 5 Temporal Super Resolution 문서·소스(다시 확인하지 않음).</li>
+<li>이 엔진: <a href="taa-velocity-feedback-plan.html">계획 · TAA 속도 비중</a>, <a href="../velocity-motionblur-taa/velocity-motionblur-taa-record.html">기록 · 속도 버퍼·모션 블러·TAA</a>, <a href="../../study/taa-study.html">공부 · TAA</a>.</li>
+</ul>
+</section>
+</main>
+</div>
+</body>
+</html>

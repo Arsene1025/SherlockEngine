@@ -125,6 +125,11 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 		settings.taaOverride = taa != L"0" ? 1 : 0;
 	}
 	flag(L"taa-jitter", settings.taaJitter);                              // TAA 지터 (검증용으로 끔)
+	const std::wstring taaVelocityFeedback = GetCommandLineOption(L"taa-velocity-feedback");   // TAA 비중을 속도로 고름 — 씬 값 덮어쓰기
+	if (!taaVelocityFeedback.empty())
+	{
+		settings.taaVelocityFeedbackOverride = taaVelocityFeedback != L"0" ? 1 : 0;
+	}
 	// 피사계 심도 (docs/features/dof/dof-plan.html) — 씬 값 덮어쓰기 (저장하지 않음)
 	const std::wstring dof = GetCommandLineOption(L"dof");
 	if (!dof.empty())
@@ -139,6 +144,10 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 			value = static_cast<float>(_wtof(option.c_str()));
 		}
 	};
+	number(L"taa-feedback", settings.taaFeedbackOverride);                 // TAA 고정 비중 (속도 비중을 끈 경우)
+	number(L"taa-feedback-still", settings.taaFeedbackStillOverride);     // TAA 정지 픽셀 비중
+	number(L"taa-feedback-moving", settings.taaFeedbackMovingOverride);   // TAA 빠른 픽셀 비중
+	number(L"taa-feedback-speed", settings.taaFeedbackSpeedOverride);     // TAA 빠른 비중에 닿는 속도 (픽셀/프레임)
 	number(L"dof-fstop", settings.dofFStopOverride);   // 조리개 값 N
 	number(L"dof-focus", settings.dofFocusOverride);   // 수동 초점 거리 (m)
 	number(L"dof-speed", settings.dofSpeedOverride);   // 초점이 다가가는 빠르기 (1/초, 0 = 바로)

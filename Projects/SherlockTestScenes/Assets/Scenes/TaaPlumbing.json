@@ -33,7 +33,8 @@
             "blurRadius": 4.0,
             "greyscale": 0.0,
             "taaEnabled": true,
-            "taaFeedback": 1.0
+            "taaFeedback": 1.0,
+            "taaVelocityFeedback": false
         },
         "shadow": {
             "bias": 0.0006000000284984708,
