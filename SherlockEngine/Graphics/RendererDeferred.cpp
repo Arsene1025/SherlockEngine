@@ -179,7 +179,7 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 	cmd.Barrier(view.depth, ResourceState::DepthRead);
 
 	// ---- 3. SSAO (5단계). 꺼져 있어도 G-buffer 셋이 t29 에 ssaoBlur 를 꽂고 있으므로 SRV 상태는 맞춰 둠 ----
-	const bool ssao = m_ssaoSettings.enabled && view.HasSsao();
+	const bool ssao = m_ssaoSettings.enabled && view.HasSsao() && !view.probeCapture;   // 반사 프로브 캡처 뷰는 SSAO·SSS·SSR 없음 (reflection-probe-plan 4.4)
 	if (ssao)
 	{
 		GpuProfileScope gpuScope(cmd, "Ssao");
@@ -193,7 +193,7 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 	// ---- 4. 디퍼드 라이팅: 풀스크린 삼각형, 깊이 없음, view.hdr 에 가산 ----
 	// 피부 SSS (docs/features/character-materials/character-materials-plan.html 4.5): 그리기 목록에 디퍼드 피부가 있으면 SSS 변형 — 피부 픽셀의 확산 조도를
 	// sssDiffuse 에 따로 씀 (하늘 픽셀은 라이팅이 버리므로 0 으로 지우고 시작). 없으면 원래 PSO 그대로.
-	const bool sss = UseSss(view);
+	const bool sss = !view.probeCapture && UseSss(view);
 	{
 		const std::string name = base + "DeferredLight";
 		if (sss)
@@ -238,7 +238,7 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 
 	// ---- 4c. 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html): 추적 (컴퓨트) → 합성 (hdr 가산). 포워드 앞이라 포워드 불투명·하늘·
 	// 블렌딩은 비치지 않음 (하늘 자리는 큐브맵 반사 그대로). 깊이는 아직 DepthRead, 나갈 때 hdr 는 RenderTarget.
-	if (UseSsr(view))
+	if (!view.probeCapture && UseSsr(view))
 	{
 		GpuProfileScope gpuScope(cmd, "Ssr");
 		RenderSsr(cmd, view, viewIndex == 0);

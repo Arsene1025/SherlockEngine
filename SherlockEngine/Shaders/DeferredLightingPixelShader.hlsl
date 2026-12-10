@@ -92,7 +92,7 @@ LIGHTING_OUTPUT PS_DeferredLighting(float4 position : SV_POSITION) LIGHTING_SEMA
     if (skin)
     {
         float3 irradiance;
-        const float3 environment = ShadeEnvironmentSplit(s, viewDirection, ao, irradiance);
+        const float3 environment = ShadeEnvironmentSplit(s, viewDirection, ao, worldPosition, irradiance);
         // 피부 투과 (stage5-plan 3.2): GB4.b × 4 = 세기, b0 aoParams.w = 두께 mm 배율 (0 = 설정에서 끔). 조도에 더해 블러·알베도를 같이 받음.
         const float transmission = aoParams.w > 0.0f ? character.b * 4.0f : 0.0f;
         float3 transmitted = float3(0.0f, 0.0f, 0.0f);
@@ -110,16 +110,16 @@ LIGHTING_OUTPUT PS_DeferredLighting(float4 position : SV_POSITION) LIGHTING_SEMA
         [branch]
         if (hair)
         {
-            const float3 environment = ShadeEnvironment(HairEnvironmentSurface(s), viewDirection, ao);
+            const float3 environment = ShadeEnvironment(HairEnvironmentSurface(s), viewDirection, ao, worldPosition);
             color = ShadeHairLights(s, hairData, worldPosition, viewDirection, position.xy, viewZ, environment);
         }
         else
         {
-            const float3 environment = ShadeEnvironment(s, viewDirection, ao);
+            const float3 environment = ShadeEnvironment(s, viewDirection, ao, worldPosition);
             color = ShadeLights(s, worldPosition, viewDirection, position.xy, viewZ, environment);
         }
 #else
-        const float3 environment = ShadeEnvironment(s, viewDirection, ao);
+        const float3 environment = ShadeEnvironment(s, viewDirection, ao, worldPosition);
         const float3 color = ShadeLights(s, worldPosition, viewDirection, position.xy, viewZ, environment);
 #endif
         const int debugView = (int)debugParams.x;
@@ -145,12 +145,12 @@ LIGHTING_OUTPUT PS_DeferredLighting(float4 position : SV_POSITION) LIGHTING_SEMA
     if (hair)
     {
         // 포워드 머리카락과 같은 셰이딩 (Hair.hlsli). 환경광은 거칠기를 올린 표면, AO 는 재질 AO 와 SSAO 를 합친 값 (포워드는 재질 AO 만)
-        const float3 environment = ShadeEnvironment(HairEnvironmentSurface(s), viewDirection, ao);
+        const float3 environment = ShadeEnvironment(HairEnvironmentSurface(s), viewDirection, ao, worldPosition);
         color = ShadeHairLights(s, hairData, worldPosition, viewDirection, position.xy, viewZ, environment);
     }
     else
     {
-        const float3 environment = ShadeEnvironment(s, viewDirection, ao);
+        const float3 environment = ShadeEnvironment(s, viewDirection, ao, worldPosition);
         color = ShadeLights(s, worldPosition, viewDirection, position.xy, viewZ, environment);
     }
     return float4(color, 0.0f);
@@ -158,7 +158,7 @@ LIGHTING_OUTPUT PS_DeferredLighting(float4 position : SV_POSITION) LIGHTING_SEMA
     if (debugView == 22) return float4(0.0f, 0.0f, 0.0f, 0.0f);   // 가닥 방향 — 이 PSO 면 디퍼드 머리카락이 없는 프레임
 
     // 환경광은 AO 를 받고 (가려진 곳에 하늘빛이 덜 듦), 직접광은 받지 않음 (그림자가 그 역할을 함).
-    const float3 environment = ShadeEnvironment(s, viewDirection, ao);
+    const float3 environment = ShadeEnvironment(s, viewDirection, ao, worldPosition);
     const float3 color = ShadeLights(s, worldPosition, viewDirection, position.xy, viewZ, environment);
     return float4(color, 0.0f);
 #endif

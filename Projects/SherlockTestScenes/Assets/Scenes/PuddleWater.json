@@ -2234,6 +2234,45 @@
           ]
         }
       ]
+    },
+    {
+      "components": [
+        {
+          "type": "ReflectionProbe",
+          "enabled": true,
+          "boxSize": [
+            30.0,
+            6.0,
+            28.75
+          ],
+          "boxOffset": [
+            0.0,
+            -1.0,
+            -6.625
+          ],
+          "blendDistance": 1.0,
+          "intensity": 1.0
+        }
+      ],
+      "id": 26,
+      "material": -1,
+      "mesh": -1,
+      "name": "ReflectionProbe",
+      "position": [
+        0.0,
+        4.0,
+        6.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
     }
   ],
   "version": 5

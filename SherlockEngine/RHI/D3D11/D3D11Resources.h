@@ -245,6 +245,18 @@ struct D3D11Texture
 				viewDesc.TextureCube.MipLevels = desc.mipLevels;
 				hr = device->CreateShaderResourceView(texture.Get(), &viewDesc, srv.GetAddressOf());
 			}
+			else if (desc.dimension == TextureDimension::TextureCubeArray)
+			{
+				// 큐브 배열 (HLSL TextureCubeArray). 면 6 × 큐브 수 장을 전부.
+				D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc = {};
+				viewDesc.Format = D3D11Convert::ToDXGI(desc.format);
+				viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURECUBEARRAY;
+				viewDesc.TextureCubeArray.MostDetailedMip = 0;
+				viewDesc.TextureCubeArray.MipLevels = desc.mipLevels;
+				viewDesc.TextureCubeArray.First2DArrayFace = 0;
+				viewDesc.TextureCubeArray.NumCubes = GetArraySize(desc) / 6;
+				hr = device->CreateShaderResourceView(texture.Get(), &viewDesc, srv.GetAddressOf());
+			}
 			else
 			{
 				// nullptr desc = 텍스처 포맷 그대로, 모든 밉 레벨. sRGB 포맷이면 샘플링할 때 선형으로 변환됨.
@@ -258,7 +270,8 @@ struct D3D11Texture
 		return srv.Get();
 	}
 
-	// 밉 레벨 하나를 가리키는 UAV (RWTexture2D). 2D 전용 — CreateTexture 가 큐브·깊이·MSAA·sRGB 의 UAV 를 거부함.
+	// 밉 레벨 하나를 가리키는 UAV. 2D 는 RWTexture2D, 큐브·큐브 배열은 그 밉의 모든 면을 가리키는 RWTexture2DArray
+	// (z = 장 번호 6 × 큐브 + 면). CreateTexture 가 깊이·MSAA·sRGB 의 UAV 를 거부함.
 	// TYPELESS 색상 리소스(RT + SRV 인 R8G8B8A8_UNORM)는 뷰 포맷을 원래 포맷(UNORM)으로 명시함.
 	ID3D11UnorderedAccessView* GetUAV(ID3D11Device* device, uint32_t mip)
 	{
@@ -272,8 +285,18 @@ struct D3D11Texture
 		{
 			D3D11_UNORDERED_ACCESS_VIEW_DESC viewDesc = {};
 			viewDesc.Format = D3D11Convert::ToDXGI(desc.format);
-			viewDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
-			viewDesc.Texture2D.MipSlice = mip;
+			if (IsCubeDimension(desc.dimension))
+			{
+				viewDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
+				viewDesc.Texture2DArray.MipSlice = mip;
+				viewDesc.Texture2DArray.FirstArraySlice = 0;
+				viewDesc.Texture2DArray.ArraySize = GetArraySize(desc);
+			}
+			else
+			{
+				viewDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
+				viewDesc.Texture2D.MipSlice = mip;
+			}
 			const HRESULT hr = device->CreateUnorderedAccessView(texture.Get(), &viewDesc, target.GetAddressOf());
 			if (FAILED(hr))
 			{

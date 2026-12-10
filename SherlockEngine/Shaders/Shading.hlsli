@@ -14,6 +14,7 @@
 #include "Lighting.hlsli"
 #include "Clusters.hlsli"
 #include "Rain.hlsli"      // 비: 차폐 맵 t24·젖음 (재질 PS 의 ApplyWetness, 디버그 뷰 18)
+#include "ReflectionProbe.hlsli"   // 로컬 리플렉션 프로브 t47 (환경 반사의 하늘 몫을 프로브로, 디버그 뷰 26)
 
 // 재질 입력을 조명에 필요한 형태로 푼 것. 모든 벡터는 월드 공간, 색은 선형.
 struct SurfaceData
@@ -275,7 +276,9 @@ float2 EnvBRDFApprox(float roughness, float NdotV)
 // 환경광(IBL, split-sum). 확산 = (1 − F) · (1 − metallic) · albedo · 확산 조도(N),
 // 반사 = 프리필터(R, 거칠기 밉) · (F0 · A + F90 · B), (A, B) = BRDF LUT(N·V, 1 − roughness).
 // 환경 큐브가 없으면 두 조도를 ambientColor 하나로 대신함 — PBR 이전의 albedo · ambientColor 와 거의 같은 밝기.
-float3 EnvironmentLighting(float3 albedo, float3 F0, float F90, float metallic, float roughness, float3 N, float3 V, float ao)
+// 반사는 로컬 리플렉션 프로브가 있으면 하늘 몫을 프로브로 바꿈 (ReflectionProbe.hlsli, worldPosition = 박스 투영의 시작점).
+// 프로브가 없으면 그 항을 더하지 않아 예전 식과 비트 단위로 같음.
+float3 EnvironmentLighting(float3 albedo, float3 F0, float F90, float metallic, float roughness, float3 N, float3 V, float ao, float3 worldPosition)
 {
     const float NdotV = max(dot(N, V), 0.0f);
     const float3 F = FresnelSchlickRoughness(F0, F90, NdotV, roughness);
@@ -295,12 +298,17 @@ float3 EnvironmentLighting(float3 albedo, float3 F0, float F90, float metallic, 
         ? brdfLut.SampleLevel(environmentSampler, float2(NdotV, 1.0f - roughness), 0.0f).rg
         : EnvBRDFApprox(roughness, NdotV);
 
-    return (kd * albedo * irradiance + prefiltered * (F0 * brdf.x + F90 * brdf.y)) * intensity * ao;
+    float3 result = (kd * albedo * irradiance + prefiltered * (F0 * brdf.x + F90 * brdf.y)) * intensity * ao;
+    if (ReflectionProbesActive())
+    {
+        result += ReflectionProbeDelta(worldPosition, reflect(-V, N), roughness, prefiltered * intensity) * (F0 * brdf.x + F90 * brdf.y) * ao;
+    }
+    return result;
 }
 
 // 클리어코트의 환경 반사. 코팅은 F0 0.04 의 유전체 층이라 기본 층의 IBL 과 같은 split-sum 을 코팅 노멀·코팅 거칠기로 한 번 더
 // 계산함. fresnel 은 기본 층이 코팅 아래에서 줄어드는 비율(1 − clearcoat · fresnel)을 호출 쪽이 쓰도록 돌려줌.
-float3 EnvironmentClearcoat(float3 N, float3 V, float roughness, float ao, out float fresnel)
+float3 EnvironmentClearcoat(float3 N, float3 V, float roughness, float ao, float3 worldPosition, out float fresnel)
 {
     const float NdotV = max(dot(N, V), 0.0f);
     fresnel = 0.04f + 0.96f * pow(1.0f - saturate(NdotV), 5.0f);
@@ -316,7 +324,12 @@ float3 EnvironmentClearcoat(float3 N, float3 V, float roughness, float ao, out f
     const float2 brdf = outputParams.z > 0.5f
         ? brdfLut.SampleLevel(environmentSampler, float2(NdotV, 1.0f - roughness), 0.0f).rg
         : EnvBRDFApprox(roughness, NdotV);
-    return prefiltered * (0.04f * brdf.x + brdf.y) * intensity * ao;
+    float3 result = prefiltered * (0.04f * brdf.x + brdf.y) * intensity * ao;
+    if (ReflectionProbesActive())
+    {
+        result += ReflectionProbeDelta(worldPosition, reflect(-V, N), roughness, prefiltered * intensity) * (0.04f * brdf.x + brdf.y) * ao;
+    }
+    return result;
 }
 
 // 확산에 쓰는 albedo. 투과는 비금속의 확산을 transmission 만큼 줄임 (반사는 줄이지 않음).
@@ -326,13 +339,14 @@ float3 DiffuseAlbedo(SurfaceData s)
 }
 
 // 환경광 전체 (기본 층 IBL + 클리어코트 IBL). ao = 재질 AO 에 SSAO 를 합친 값 (호출 쪽이 정함). 발광은 넣지 않음.
-float3 ShadeEnvironment(SurfaceData s, float3 viewDirection, float ao)
+// worldPosition = 셰이딩 점 (반사 프로브의 박스 투영).
+float3 ShadeEnvironment(SurfaceData s, float3 viewDirection, float ao, float3 worldPosition)
 {
-    float3 environment = EnvironmentLighting(DiffuseAlbedo(s), s.F0, s.F90, s.metallic, s.roughness, s.normal, viewDirection, ao);
+    float3 environment = EnvironmentLighting(DiffuseAlbedo(s), s.F0, s.F90, s.metallic, s.roughness, s.normal, viewDirection, ao, worldPosition);
     if (s.clearcoat > 0.0f)
     {
         float coatFresnel;
-        const float3 coatSpecular = EnvironmentClearcoat(s.clearcoatNormal, viewDirection, s.clearcoatRoughness, ao, coatFresnel);
+        const float3 coatSpecular = EnvironmentClearcoat(s.clearcoatNormal, viewDirection, s.clearcoatRoughness, ao, worldPosition, coatFresnel);
         environment = environment * (1.0f - s.clearcoat * coatFresnel) + s.clearcoat * coatSpecular;
     }
     return environment;
@@ -501,6 +515,20 @@ bool SurfaceDebugColor(int debugView, SurfaceData s, float3 worldPosition, out f
         const float water = (rainSurface.y > 0.0f && RainPuddleNoise(worldPosition.xz, rainSurface.y) >= 0.5f) ? 0.5f : 0.0f;
         color = float3(saturate(h * 100.0f), water, saturate(-h * 100.0f));
     }
+    // 26: 반사 프로브 (ReflectionProbe.hlsli). R = 프로브 무게 합 (영향 범위), G = 덮임 (프로브의 물체 마스크 × 무게, 거울 방향·거칠기 0).
+    // 프로브가 없거나 찍히기 전이면 검정.
+    else if (debugView == 26)
+    {
+        float3 probeColor;
+        float coverage = 0.0f;
+        float weight = 0.0f;
+        if (ReflectionProbesActive())
+        {
+            const float3 V = SafeNormalize(cameraPosition - worldPosition, float3(0.0f, 0.0f, -1.0f));
+            SampleReflectionProbes(worldPosition, reflect(-V, s.normal), 0.0f, probeColor, coverage, weight);
+        }
+        color = float3(weight, coverage, 0.0f);
+    }
     else handled = false;
     return handled;
 }
@@ -541,7 +569,7 @@ float3 ShadeLights(SurfaceData s, float3 worldPosition, float3 viewDirection, fl
 // 블러가 조도만 흐리고 뒤에 알베도를 곱함 (post-scatter — 피부 결이 뭉개지지 않음). kd 의 (1 − metallic)·(1 − F) 와 코팅 감쇠도
 // 조도에 남김.
 
-float3 ShadeEnvironmentSplit(SurfaceData s, float3 viewDirection, float ao, out float3 diffuseIrradiance)
+float3 ShadeEnvironmentSplit(SurfaceData s, float3 viewDirection, float ao, float3 worldPosition, out float3 diffuseIrradiance)
 {
     const float3 N = s.normal;
     const float NdotV = max(dot(N, viewDirection), 0.0f);
@@ -562,10 +590,14 @@ float3 ShadeEnvironmentSplit(SurfaceData s, float3 viewDirection, float ao, out 
         : EnvBRDFApprox(s.roughness, NdotV);
     diffuseIrradiance = kd * irradiance * intensity * ao;
     float3 specular = prefiltered * (s.F0 * brdf.x + s.F90 * brdf.y) * intensity * ao;
+    if (ReflectionProbesActive())
+    {
+        specular += ReflectionProbeDelta(worldPosition, reflect(-viewDirection, N), s.roughness, prefiltered * intensity) * (s.F0 * brdf.x + s.F90 * brdf.y) * ao;
+    }
     if (s.clearcoat > 0.0f)
     {
         float coatFresnel;
-        const float3 coatSpecular = EnvironmentClearcoat(s.clearcoatNormal, viewDirection, s.clearcoatRoughness, ao, coatFresnel);
+        const float3 coatSpecular = EnvironmentClearcoat(s.clearcoatNormal, viewDirection, s.clearcoatRoughness, ao, worldPosition, coatFresnel);
         const float baseScale = 1.0f - s.clearcoat * coatFresnel;
         diffuseIrradiance *= baseScale;
         specular = specular * baseScale + s.clearcoat * coatSpecular;

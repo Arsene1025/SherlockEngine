@@ -15,6 +15,7 @@
 #include "Scene/CameraComponent.h"
 #include "Scene/JointPoint.h"
 #include "Scene/SkinPose.h"
+#include "Scene/ReflectionProbe.h"
 #include "Scene/WaterInteractor.h"
 #include "UI/UIComponents.h"
 #include "UI/UIEvent.h"
@@ -641,6 +642,41 @@ void Editor::DrawSceneView(Engine& engine, const Callbacks& callbacks)
 		}
 		g_jointPointHover = JointPointHover{};
 	}
+	// 반사 프로브 (docs/features/puddle-water/reflection-probe-plan.html 2단계): 고른 오브젝트에 ReflectionProbe 가 있으면 투영 상자
+	// (하늘색), 영향 상자 (투영 상자 + 섞임 거리, 옅은 색), 찍는 자리 십자를 그림.
+	{
+		const auto& objects = engine.GetScene().GetObjects();
+		if (m_selected >= 0 && m_selected < static_cast<int>(objects.size()))
+		{
+			const GameObject& selected = *objects[m_selected];
+			const ReflectionProbe* probe = selected.GetBehaviour<ReflectionProbe>();
+			if (probe != nullptr)
+			{
+				const ReflectionProbe::Volume volume = probe->ComputeVolume(selected);
+				DebugDraw& debug = engine.GetDebugDraw();
+				auto drawBox = [&debug](const XMFLOAT3& lo, const XMFLOAT3& hi, uint32_t color)
+				{
+					const XMFLOAT3 c[8] = { { lo.x, lo.y, lo.z }, { hi.x, lo.y, lo.z }, { hi.x, lo.y, hi.z }, { lo.x, lo.y, hi.z },
+											{ lo.x, hi.y, lo.z }, { hi.x, hi.y, lo.z }, { hi.x, hi.y, hi.z }, { lo.x, hi.y, hi.z } };
+					for (int i = 0; i < 4; ++i)
+					{
+						debug.Line(c[i], c[(i + 1) % 4], color);            // 아랫면
+						debug.Line(c[4 + i], c[4 + (i + 1) % 4], color);    // 윗면
+						debug.Line(c[i], c[4 + i], color);                  // 기둥
+					}
+				};
+				const uint32_t color = probe->enabled ? PackLineColor(0.3f, 0.85f, 1.0f) : PackLineColor(0.5f, 0.5f, 0.5f);
+				drawBox(volume.boxMin, volume.boxMax, color);
+				if (volume.blendDistance > 0.0f)
+				{
+					const float b = volume.blendDistance;
+					drawBox(XMFLOAT3(volume.boxMin.x - b, volume.boxMin.y - b, volume.boxMin.z - b), XMFLOAT3(volume.boxMax.x + b, volume.boxMax.y + b, volume.boxMax.z + b),
+							PackLineColor(0.2f, 0.4f, 0.5f));
+				}
+				debug.Cross(volume.capture, 0.25f, color);
+			}
+		}
+	}
 	// 선택 외곽선 (Renderer::RenderOutlinePass, 스텐실 두 번 그리기). 편집 중에만 — 고른 오브젝트와 그 자식을 다음 Render 가 그림.
 	{
 		const auto& objects = engine.GetScene().GetObjects();
@@ -790,6 +826,12 @@ int Editor::Pick(Scene& scene, const Camera& camera, float u, float v, float* ou
 			// 메시 없는 카메라 오브젝트는 1 단위 상자로 판정함 (씬 뷰의 카메라 아이콘과 같은 자리)
 			boxMin = XMFLOAT3(-0.5f, -0.5f, -0.5f);
 			boxMax = XMFLOAT3(0.5f, 0.5f, 0.5f);
+		}
+		else if (objects[i]->GetBehaviour<ReflectionProbe>() != nullptr)
+		{
+			// 메시 없는 반사 프로브는 찍는 자리의 0.5 단위 상자로 판정함 (투영 상자 전체로 잡으면 방 안 어디를 눌러도 프로브가 골라짐)
+			boxMin = XMFLOAT3(-0.25f, -0.25f, -0.25f);
+			boxMax = XMFLOAT3(0.25f, 0.25f, 0.25f);
 		}
 		else
 		{
@@ -3480,6 +3522,18 @@ void Editor::DrawComponents(Engine& engine, GameObject& object)
 				DrawDrivenNote(engine.GetUI(), object);
 			}
 			behaviour.Reflect(visitor);
+			if (ReflectionProbe* probe = dynamic_cast<ReflectionProbe*>(&behaviour))
+			{
+				// 저장하지 않는 버튼: 렌더러가 다음 프레임에 다시 찍음 (조명·물체를 바꾼 뒤 누름. 위치를 옮기면 저절로 다시 찍음)
+				if (ImGui::Button("Recapture"))
+				{
+					++probe->captureRequest;
+				}
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("render the cubemap again (needed after changing lights or static objects; moving the probe recaptures by itself)");
+				}
+			}
 			ImGui::TreePop();
 		}
 		ImGui::PopID();
@@ -3705,7 +3759,8 @@ void Editor::DrawRenderSettings(Engine& engine)
 	const char* views[] = { "Lit", "Albedo", "World normal", "Depth", "Shadow factor", "UV", "Metal(B)/Rough(G)", "Occlusion", "Shadow cascade", "Specular F0", "Clearcoat",
 							"World position (frac)", "Geometric normal", "SSAO", "Cluster light count", "Cluster depth slice",
 							"Velocity", "Velocity error", "Rain exposure/wet/puddle", "Shading model (R skin, G SSS, B hair)", "SSS diffuse (before blur)", "Skin transmission", "Hair strand direction", "DOF CoC (R near, B far, G in focus)",
-							"SSR (R confidence, G target, B hit distance)", "Rain wave (R up, B down x100, G water)" };
+							"SSR (R confidence, G target, B hit distance)", "Rain wave (R up, B down x100, G water)",
+							"Reflection probe (R weight, G coverage)" };
 	ImGui::Combo("Debug view", &settings.debugView, views, IM_ARRAYSIZE(views));
 	if (settings.debugView == 3)
 	{
@@ -3796,6 +3851,11 @@ void Editor::DrawStats(Engine& engine, const char* sceneName, const ModelStats& 
 	if (stats.rainWaves)
 	{
 		ImGui::TextWrapped("rain waves: steps %u   feet %u", stats.rainWaveSteps, stats.rainWaveFeet);   // 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html)
+	}
+	if (stats.probes > 0 || stats.probeCaptureTotal > 0)
+	{
+		// 반사 프로브 (docs/features/puddle-water/reflection-probe-plan.html): 이번 프레임 b0 에 올린 수, 지금까지 찍은 횟수
+		ImGui::TextWrapped("reflection probes: %u   captures %llu%s", stats.probes, static_cast<unsigned long long>(stats.probeCaptureTotal), stats.probeCaptured ? "   (captured)" : "");
 	}
 	DebugUI::DrawModelPanel(sceneName, modelStats, engine.GetScene().GetImageCount(), engine.GetScene().GetObjects().size());
 	DebugUI::DrawProfilerPanel();

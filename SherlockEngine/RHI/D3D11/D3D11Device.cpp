@@ -472,12 +472,12 @@ TextureHandle D3D11Device::CreateTexture(const TextureDesc& descIn, std::span<co
 	const bool colorRtAndSrv = (descIn.bindFlags & TextureBind_RenderTarget) && (descIn.bindFlags & TextureBind_ShaderResource) && format == DXGI_FORMAT_R8G8B8A8_UNORM;
 	texture.typeless = (depthAndSrv && D3D11DepthFormat::IsDepth(format)) || colorRtAndSrv;
 
-	// 큐브는 정사각형 + ShaderResource 전용 (ResourceDesc.h). RTV/DSV 는 2D 뷰만 만들 줄 알기 때문.
-	const bool isCube = descIn.dimension == TextureDimension::TextureCube;
+	// 큐브·큐브 배열은 정사각형이고 렌더 타깃·깊이가 될 수 없음 (ResourceDesc.h). RTV/DSV 는 2D 뷰만 만들 줄 알기 때문.
+	const bool isCube = IsCubeDimension(descIn.dimension);
 	const uint32_t arraySize = GetArraySize(descIn);
 	if (isCube && (descIn.width != descIn.height || (descIn.bindFlags & (TextureBind_RenderTarget | TextureBind_DepthStencil))))
 	{
-		Log::Error("CreateTexture : 큐브 텍스처는 정사각형 ShaderResource 전용임 (%s, %ux%u).", texture.name.c_str(), descIn.width, descIn.height);
+		Log::Error("CreateTexture : 큐브 텍스처는 정사각형이고 렌더 타깃·깊이가 될 수 없음 (%s, %ux%u).", texture.name.c_str(), descIn.width, descIn.height);
 		return TextureHandle{};
 	}
 
@@ -486,7 +486,7 @@ TextureHandle D3D11Device::CreateTexture(const TextureDesc& descIn, std::span<co
 	{
 		if (!CanBeUnorderedAccess(descIn))
 		{
-			Log::Error("CreateTexture : UAV 텍스처는 2D · 비깊이 · MSAA 없음 · 비 sRGB · 비압축이어야 함 (%s).", texture.name.c_str());
+			Log::Error("CreateTexture : UAV 텍스처는 비깊이 · MSAA 없음 · 비 sRGB · 비압축이어야 함 (%s).", texture.name.c_str());
 			return TextureHandle{};
 		}
 		// FL11_0 에서 이 포맷에 typed UAV 쓰기가 되는지 장치에 물음 (R16G16B16A16_FLOAT·R8G8B8A8_UNORM 등은 필수 지원).
@@ -525,7 +525,7 @@ TextureHandle D3D11Device::CreateTexture(const TextureDesc& descIn, std::span<co
 	}
 	if (isCube)
 	{
-		td.MiscFlags |= D3D11_RESOURCE_MISC_TEXTURECUBE;   // 이 플래그가 있어야 TEXTURECUBE SRV 를 만들 수 있음
+		td.MiscFlags |= D3D11_RESOURCE_MISC_TEXTURECUBE;   // 이 플래그가 있어야 TEXTURECUBE(ARRAY) SRV 를 만들 수 있음
 	}
 
 

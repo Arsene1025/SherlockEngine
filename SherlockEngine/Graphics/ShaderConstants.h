@@ -32,9 +32,9 @@
 // D3D12 에서는 이 구간이 그대로 디스크립터 테이블 범위가 됨.
 //   재질 셋:   t0..t6, t16..t20   s0   (알베도 t0, 노멀 t1, 금속성/거칠기 t2, AO t3, 발광 t4, 반사 t5·t6,
 //                                       클리어코트 t16~t18, 투과 t19, 디졸브 노이즈 t20, 재질 샘플러 s0)
-//   프레임 셋: t8..t12, t14, t15, t24, t30, t31   s4, s5   (그림자 맵 t8, 비교 샘플러 s4, 스카이박스 t9, 환경 샘플러 s5,
+//   프레임 셋: t8..t12, t14, t15, t24, t30, t31, t43, t47   s4, s5   (그림자 맵 t8, 비교 샘플러 s4, 스카이박스 t9, 환경 샘플러 s5,
 //                                 IBL 확산 조도 t10, IBL 반사 프리필터 t11, BRDF LUT t12, CSM t14, 조명 t15, 비 차폐 맵 t24,
-//                                 클러스터 t30·t31)
+//                                 클러스터 t30·t31, 웅덩이 파동 t43, 반사 프로브 배열 t47)
 //   그 밖의 셋(후처리 t13·s6·t20, 파티클, G-buffer, SSAO, 시간 셋·비닝 셋의 t7 등)은 아래 상수마다 적음. 한 패스에 같이
 //   묶이지 않는 셋끼리는 번호를 같이 씀 (t7·t20·t23·t24, b4·b9·b13).
 
@@ -172,6 +172,23 @@ constexpr uint32_t kSRVSlotRainWaveCurrent = 45;
 constexpr uint32_t kSRVSlotRainWavePrevious = 46;
 constexpr uint32_t kUAVSlotRainWave = 0;
 constexpr uint32_t kMaxRainWaveFeet = 32;   // 한 걸음에 올리는 발 수 상한 (넘으면 카메라에 가까운 것부터)
+
+// ---- 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, Graphics/RendererReflectionProbe.cpp) ----
+// t47 (프레임 셋, PS): 프로브 큐브 배열 TextureCubeArray (큐브 kMaxReflectionProbes 개, kProbeResolution², 밉 kProbeMips, RGBA16F).
+//   rgb = 장면 색 × 하늘 마스크, a = 하늘 마스크 (1 = 물체, 0 = 하늘). 환경 샘플러 s5 로 읽음. 프로브가 없으면 1² 검은 배열.
+// 복사 셋 (Layout_ProbeCopy, 컴퓨트): b4 ProbeConstants, t0 캡처 hdr, t1 캡처 깊이, u0 원본 큐브의 밉 하나 (RWTexture2DArray, 면 6).
+// 프리필터 셋 (Layout_ProbePrefilter, 컴퓨트): b4, t0 원본 큐브 (TextureCube), s0 선형 Clamp, u0 배열의 밉 하나 (모든 면).
+// b4 는 피사계 심도·SSR·파동과 같은 번호, t0·t1·s0 은 재질 셋과 같은 번호지만 같은 패스에 묶이지 않음.
+constexpr uint32_t kSRVSlotReflectionProbes = 47;
+constexpr uint32_t kCBSlotProbe = 4;
+constexpr uint32_t kSRVSlotProbeSource = 0;
+constexpr uint32_t kSRVSlotProbeDepth = 1;
+constexpr uint32_t kSamplerSlotProbe = 0;
+constexpr uint32_t kUAVSlotProbe = 0;
+constexpr uint32_t kMaxReflectionProbes = 8;   // b0 에 올리는 프로브 수 상한 = 배열의 큐브 수. ReflectionProbe.hlsli 의 같은 이름과 같아야 함
+constexpr uint32_t kProbeResolution = 128;     // 면 한 변 (텍셀)
+constexpr uint32_t kProbeMips = 8;             // 128 → 1. 밉 m 의 거칠기 = m / (kProbeMips − 1)
+constexpr uint32_t kProbeSamples = 64;         // 프리필터 GGX 표본 수 (밉 1 이상)
 
 // ---- 검 궤적 (docs/features/sword-trail/sword-trail-plan.html, Shaders/Trail.hlsli) ----
 // b8 (궤적 셋 Layout_Trail, VS·PS): 궤적 하나의 상수. 파티클·비 b8 과 같은 번호지만 같은 패스에 묶이지 않음.
@@ -311,6 +328,25 @@ struct alignas(16) PerFrameConstants
 	// 지붕 밑 바닥 (Rain::shelter*): x = 경계 상자 평균의 격자 간격 s (m, 0 = 딱 끊김), y = 1 / s, z = 최소 비 맞음 (shelterDamp),
 	// w = 경계 노이즈 주파수 (1/m)
 	DirectX::XMFLOAT4 rainShelter;
+	// ---- 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, Shaders/ReflectionProbe.hlsli) ----
+	// x = 프로브 수 (0 = 없음 → 셰이더가 t47 을 읽지 않음. 캡처 뷰도 0), y = 최대 밉 (kProbeMips − 1), zw = 미사용
+	DirectX::XMFLOAT4 probeParams;
+	// 프로브마다 float4 셋 (상자 부피가 작은 순): [3i] = 투영 상자 최소 xyz + 섞임 거리, [3i+1] = 상자 최대 xyz + 세기,
+	// [3i+2] = 찍은 자리 xyz + 배열의 큐브 번호
+	DirectX::XMFLOAT4 probeData[3 * kMaxReflectionProbes];
+};
+
+// b4 ProbeConstants — 프로브 복사·프리필터 컴퓨트 (Shaders/ProbeCopyComputeShader.hlsl, ProbePrefilterComputeShader.hlsl). 디스패치마다 올림.
+struct alignas(16) ProbeConstants
+{
+	uint32_t face;         // 복사: 쓰는 면 0..5
+	uint32_t mip;          // 쓰는 밉
+	uint32_t size;         // 쓰는 밉의 한 변 (텍셀)
+	uint32_t firstSlice;   // 복사: 원본 블록 한 변 (2^mip). 프리필터: 배열에서 이 프로브의 첫 장 (6 × 큐브 번호)
+	float roughness;       // 프리필터: 이 밉의 거칠기 (mip / (kProbeMips − 1))
+	float sampleCount;     // 프리필터: GGX 표본 수
+	float sourceTexelSolidAngle;   // 프리필터: 원본 밉 0 텍셀 하나의 입체각 4π / (6 · 한 변²)
+	float sourceMaxLod;            // 프리필터: 원본 큐브의 최대 밉
 };
 
 // b8 Rain — 빗줄기·튐 (Shaders/Rain.hlsli 의 cbuffer Rain, Layout_Rain). 프레임에 한 번 올림 (비가 있을 때만 — 비 셋은 비 패스만
@@ -733,12 +769,15 @@ static_assert(IsValidConstantBufferSize(sizeof(ShadowConstants)), "ShadowConstan
 static_assert(sizeof(PostParamsConstants) == 80, "PostParamsConstants: 16 * 5");
 
 // lightViewProj 삭제 후: view/proj/viewProj(64*3) + 16 * 6
-static_assert(sizeof(PerFrameConstants) == 688, "PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 7 (비·파동·지붕 밑)");
+static_assert(sizeof(PerFrameConstants) == 1088, "PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 7 (비·파동·지붕 밑) + 16 + 16 * 24 (반사 프로브)");
 static_assert(offsetof(PerFrameConstants, rainParams) == 576, "PerFrameConstants.rainParams");
 static_assert(offsetof(PerFrameConstants, rainSurface) == 624, "PerFrameConstants.rainSurface");
 static_assert(offsetof(PerFrameConstants, rainRipple) == 640, "PerFrameConstants.rainRipple");
 static_assert(offsetof(PerFrameConstants, rainWave) == 656, "PerFrameConstants.rainWave");
 static_assert(offsetof(PerFrameConstants, rainShelter) == 672, "PerFrameConstants.rainShelter");
+static_assert(offsetof(PerFrameConstants, probeParams) == 688, "PerFrameConstants.probeParams");
+static_assert(offsetof(PerFrameConstants, probeData) == 704, "PerFrameConstants.probeData");
+static_assert(sizeof(ProbeConstants) == 32, "ProbeConstants: 16 * 2");
 static_assert(sizeof(RainConstants) == 144, "RainConstants: 16 * 9");
 static_assert(offsetof(RainConstants, splashDropsMin) == 128, "RainConstants.splashDropsMin");
 static_assert(sizeof(OutlineConstants) == 32, "OutlineConstants: 16 * 2");

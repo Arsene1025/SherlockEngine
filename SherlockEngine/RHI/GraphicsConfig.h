@@ -14,4 +14,6 @@ constexpr uint32_t kFrameCount = 2;
 
 // 프레임마다 기록할 수 있는 GPU 타임스탬프 슬롯 수 (Profiler). 슬롯은 0 부터 순서대로 씀. 구간 하나가 두 칸 —
 // GPU 클러스터 비닝의 단계별 구간(Bin*) 5 개가 더해져 32 → 64 (디퍼드·SSAO·블룸·파티클·미리보기를 모두 켜도 남게).
-constexpr uint32_t kMaxTimestamps = 64;
+// 반사 프로브 캡처 프레임은 장면 패스를 6 번 더 그려 (면마다 G-buffer·라이팅·포워드 구간) 64 → 128
+// (docs/features/puddle-water/reflection-probe-record.html).
+constexpr uint32_t kMaxTimestamps = 128;

@@ -170,12 +170,18 @@ struct RenderSettings
 	float rainWaveTestX = 0.0f;
 	float rainWaveTestZ = 0.0f;
 	float rainWaveHalfLifeOverride = -1.0f;
+	// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, 저장하지 않음). 끄면 b0 프로브 수 0 — 반사가 하늘 큐브로
+	// 돌아감 (비교·검증용, --reflection-probes=0|1). 찍기도 하지 않음.
+	bool reflectionProbes = true;
+	// 측정용: 매 프레임 프로브 하나를 다시 찍음 (캡처 GPU 시간을 --avg-frames 구간에 잡기 위해, --reflection-probe-recapture=1). 저장하지 않음
+	bool probeRecaptureEveryFrame = false;
 
 	// 디버그 뷰 (0 조명, 1 알베도, 2 월드 노멀, 3 깊이, 4 그림자 계수, 5 UV, 6 금속성/거칠기, 7 AO, 8 캐스케이드, 9 F0,
 	// 10 클리어코트, 11 월드 위치, 12 기하 노멀, 13 SSAO, 14 클러스터 조명 수, 15 클러스터 슬라이스, 16 속도, 17 속도 오차,
 	// 18 비: R = 비를 맞음, G = 젖음, B = 웅덩이, 19~22 캐릭터 재질, 23 피사계 심도 CoC: R = 앞 반경 / 64, B = 뒤 반경 / 64,
 	// G = 허용 착란원 안이면 0.5 아니면 원래 밝기 × 0.2 — DOF 가 켜진 뷰만, 24 SSR: R = 신뢰도, G = 대상 픽셀, B = 맞은 거리 / 최대 거리
-	// — SSR 이 켜진 디퍼드 뷰만, 25 웅덩이 파동: R = 높이 (+) × 100, B = 높이 (−) × 100, G = 시뮬레이션 물 칸 0.5 / 벽 0) 와 깊이 뷰의 범위(월드 단위)
+	// — SSR 이 켜진 디퍼드 뷰만, 25 웅덩이 파동: R = 높이 (+) × 100, B = 높이 (−) × 100, G = 시뮬레이션 물 칸 0.5 / 벽 0,
+	// 26 반사 프로브: R = 프로브 무게 합, G = 덮임 (프로브 알파 × 무게), B = 0) 와 깊이 뷰의 범위(월드 단위)
 	int debugView = 0;
 	float debugDepthRange = 60.0f;
 
@@ -297,6 +303,10 @@ public:
 		uint32_t rainWaveSteps = 0;          // 이번 프레임에 돈 파동 걸음 수 (0~4)
 		uint32_t rainWaveFeet = 0;           // 이번 프레임 파동 상수버퍼에 올린 발 수 (닿은 발만)
 		uint64_t rainWaveStepTotal = 0;      // 마지막 초기화 뒤 지금까지 돈 걸음 수 (이번 프레임 포함). 시간 = 걸음 수 / 60 초
+		// ---- 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html) ----
+		uint32_t probes = 0;                 // 이번 프레임 b0 에 올린 프로브 수 (찍힌 것만)
+		bool probeCaptured = false;          // 이번 프레임에 프로브 하나를 찍었는가
+		uint64_t probeCaptureTotal = 0;      // 지금까지 찍은 횟수
 		// ---- 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html) ----
 		bool drawListReused = false;            // 이번 프레임에 목록을 다시 만들지 않고 자세만 고쳤는가
 		uint32_t drawListTouched = 0;           // 그때 다시 계산한 오브젝트 수 (움직인 것 + 컴포넌트가 붙은 것)
@@ -707,6 +717,9 @@ private:
 		// 웅덩이 파동 (같은 계획 3.4, RendererRainWaves.cpp): 컴퓨트 둘
 		Shader_RainWaveSimCS,    // 파동 방정식 한 걸음 (h[n−1], h[n] → h[n+1]) + 발이 깎음
 		Shader_RainWaveSlopeCS,  // 최신 높이 → 기울기·높이 (프레임 셋 t43)
+		// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, RendererReflectionProbe.cpp): 컴퓨트 둘
+		Shader_ProbeCopyCS,       // 캡처 hdr·깊이 → 원본 큐브 면 하나의 밉 하나 (상자 평균 + 하늘 마스크)
+		Shader_ProbePrefilterCS,  // 원본 큐브 → 프로브 배열의 밉 하나 (GGX 중요도 샘플링)
 		Shader_Count
 	};
 	enum LayoutId : uint32_t
@@ -746,6 +759,8 @@ private:
 		Layout_SsrComposite,   // { b4, t44 } 합성 PS 의 셋 2 (셋 0 = 프레임, 1 = G-buffer)
 		Layout_RainWaveSim,    // { b0, b4, t45, t46, u0 } 웅덩이 파동 한 걸음 (컴퓨트)
 		Layout_RainWaveSlope,  // { b4, t45, u0 } 웅덩이 파동 기울기 (컴퓨트)
+		Layout_ProbeCopy,      // { b4, t0, t1, u0 } 반사 프로브 복사 (컴퓨트, 밉마다 셋 하나)
+		Layout_ProbePrefilter, // { b4, t0, s0, u0 } 반사 프로브 프리필터 (컴퓨트, 밉마다 셋 하나)
 		Layout_Count
 	};
 	// 패스 = (VS, PS, 레이아웃 목록). PSO Desc 의 셰이더·bindingLayouts 가 이 표에서 나오고, 바인딩 대조도 패스
@@ -844,6 +859,8 @@ private:
 		ComputePass_SsrTrace,       // 화면 공간 반사 (RendererSsr.cpp)
 		ComputePass_RainWaveSim,    // 웅덩이 파동 (RendererRainWaves.cpp)
 		ComputePass_RainWaveSlope,
+		ComputePass_ProbeCopy,      // 반사 프로브 (RendererReflectionProbe.cpp)
+		ComputePass_ProbePrefilter,
 		ComputePass_Count
 	};
 	static constexpr uint32_t kSetBlurCompute = 0;
@@ -856,6 +873,7 @@ private:
 	static constexpr uint32_t kSetDof = 0;                // 피사계 심도 다섯 패스 { 그 패스의 셋 }
 	static constexpr uint32_t kSetSsrTrace = 0;           // SSR 추적 { 추적 }
 	static constexpr uint32_t kSetRainWave = 0;           // 웅덩이 파동 { 시뮬레이션 또는 기울기 }
+	static constexpr uint32_t kSetProbe = 0;              // 반사 프로브 { 복사 또는 프리필터 }
 	static constexpr uint32_t kMaxParticleViews = 2;      // 알파 이미터의 정렬 결과를 따로 두는 뷰: 0 메인, 1 카메라 미리보기
 	struct ShaderInfo;                                    // 파일·진입점·스테이지·이름
 	struct PassInfo;                                      // 이름·VS·PS·레이아웃 목록
@@ -1093,6 +1111,17 @@ private:
 	bool EnsureRainWaveTargets(uint32_t resolution);
 	void DestroyRainWaveTargets();
 	void ClearRainWaveHeights();   // 다음 걸음이 높이 0 에서 시작하게 (텍스처를 지우는 대신 "지움" 표시 — 첫 걸음이 이전 높이를 읽지 않음)
+
+	// ---- 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, RendererReflectionProbe.cpp) ----
+	// Prepare (UploadPerFrameConstants 앞): 씬의 ReflectionProbe 를 모아 정렬하고 배열 번호를 배정, 다시 찍을 프로브 하나를 고름.
+	// 찍힌 적 있는 프로브만 m_frameProbes (b0 probeParams·probeData) 에 들어감.
+	void PrepareReflectionProbes(const Scene& scene);
+	// 프레임 끝 (메인·미리보기 패스 뒤): 고른 프로브의 6 면을 캡처 뷰에 그리고 복사·프리필터. 결과는 다음 프레임부터 보임.
+	void CaptureReflectionProbe(RHI::CommandList& cmd, const Scene& scene, float totalTime);
+	bool EnsureProbeTargets();
+	void DestroyProbeTargets();
+	TextureHandle ProbeArrayForFrameSet() const;   // t47: 배열이 있으면 배열, 없으면 1² 검은 배열
+	bool CreateProbeEmptyArray();                  // 1² 검은 큐브 배열 (Initialize)
 	PipelineHandle GetLightningPipeline();
 	void ClearLightningHistory();   // 진행 중 낙뢰를 끊고 첫 낙뢰 대기를 다시 시작 (ResetTemporalHistory)
 	void DestroyLightning();
@@ -1241,6 +1270,9 @@ private:
 		ResourceSetHandle ssrCompositeSet;
 		bool ssrFailed = false;
 		bool HasSsr() const { return ssrCompositeSet.IsValid(); }
+		// 반사 프로브 캡처 뷰 (RendererReflectionProbe.cpp). 참이면 지터·클러스터·프로브·SSAO·SSS·SSR·효과 패스·스키닝 메시를 뺌
+		// (docs/features/puddle-water/reflection-probe-plan.html 4.4).
+		bool probeCapture = false;
 		uint32_t width = 0;
 		uint32_t height = 0;
 		bool IsValid() const { return depth.IsValid() && hdr.IsValid() && hdrSet.IsValid(); }
@@ -1676,12 +1708,47 @@ private:
 	float m_waveGridMinX = 0.0f;           // 지금 높이 텍스처의 격자 최소 모서리 (월드 xz). b0 rainWave 가 이 값을 씀
 	float m_waveGridMinZ = 0.0f;
 	float m_waveGridSize = 0.0f;           // 격자 한 변 (m)
+
+	// ---- 로컬 리플렉션 프로브 (RendererReflectionProbe.cpp) ----
+	struct ProbeState
+	{
+		const void* component = nullptr;          // 이 프로브의 ReflectionProbe (씬을 다시 열면 바뀜 → 다시 찍음)
+		uint32_t slot = 0;                        // 배열의 큐브 번호
+		DirectX::XMFLOAT3 capturedPosition = {};  // 찍은 자리 (옮기면 다시 찍음)
+		uint32_t capturedRequest = 0;             // 찍을 때의 captureRequest (Recapture 버튼)
+		bool captured = false;
+		uint64_t seenFrame = 0;                   // 마지막으로 씬에서 본 프레임 (사라진 프로브의 칸을 돌려받음)
+	};
+	std::unordered_map<uint64_t, ProbeState> m_probeStates;   // 오브젝트 ID → 상태
+	struct FrameProbes
+	{
+		uint32_t count = 0;                                              // b0 에 올린 프로브 수 (찍힌 것만)
+		DirectX::XMFLOAT4 data[3 * kMaxReflectionProbes] = {};           // b0 probeData
+		uint64_t captureId = 0;                                          // 이번 프레임에 찍을 프로브 (0 = 없음)
+		DirectX::XMFLOAT3 capturePosition = {};
+		uint32_t captureSlot = 0;
+		uint32_t captureRequest = 0;
+		const void* captureComponent = nullptr;
+	};
+	FrameProbes m_frameProbes;
+	ViewTarget m_probeView;                         // 캡처 뷰 (kProbeResolution², 처음 찍을 때 만듦, probeCapture = 참)
+	TextureHandle m_probeRadiance;                  // 원본 큐브 (RGBA16F, 밉 kProbeMips, SRV + UAV)
+	TextureHandle m_probeArray;                     // 프로브 큐브 배열 (프레임 셋 t47, SRV + UAV)
+	TextureHandle m_probeEmptyArray;                // 1² 검은 큐브 배열 (프로브가 없을 때 t47)
+	ResourceSetHandle m_probeCopySets[kProbeMips];       // Layout_ProbeCopy, 밉마다 (u0 = 원본 큐브의 그 밉)
+	ResourceSetHandle m_probePrefilterSets[kProbeMips];  // Layout_ProbePrefilter, 밉마다 (u0 = 배열의 그 밉)
+	BufferHandle m_probeCB;                         // b4 Dynamic (ProbeConstants). 디스패치마다
+	bool m_probeFailed = false;                     // 텍스처·셋 생성 실패 (다시 시도하지 않음)
+	bool m_probeCaptureActive = false;              // 캡처 패스 중 (DrawItems 가 스키닝 메시를 건너뜀)
+	uint64_t m_probeCaptureCount = 0;               // 지금까지 찍은 횟수 (통계·로그)
+	uint64_t m_probeFrame = 0;                      // PrepareReflectionProbes 를 부른 횟수 (ProbeState::seenFrame)
 	double m_waveAccum = 0.0;              // 아직 걸음으로 쓰지 않은 시간 (초)
 	float m_waveIdleTime = 0.0f;           // 마지막 발이 사라진 뒤 지난 시간 (반감기 10 번이 지나면 멈추고 지움)
 	uint64_t m_waveRainObject = 0;         // 파동을 만든 Rain 오브젝트 (바뀌면 지움)
 	uint64_t m_waveStepCount = 0;          // 지금까지 돈 걸음 수 (시험용 발 pulse 는 0 번째 걸음만, circle 의 시간)
 	bool m_waveTexturesReady = false;      // 기울기 텍스처에 한 번이라도 썼음 (아니면 검은 텍스처를 꽂음)
 	TextureHandle m_frameSetRainWave;      // 프레임 셋 t43 에 지금 꽂힌 텍스처 (바뀌면 UpdateFrameSet 이 셋을 다시 만듦)
+	TextureHandle m_frameSetProbes;        // 프레임 셋 t47 에 지금 꽂힌 프로브 배열
 	// 발 접촉 기억 (WaterInteractor, 4단계): 발마다 지난 월드 위치·닿았는지. 키 = 오브젝트 id × 64 + 발 번호
 	struct WaveFootHistory
 	{

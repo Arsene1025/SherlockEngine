@@ -332,10 +332,16 @@
     <ClCompile Include="Graphics\RendererRainWaves.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\RendererReflectionProbe.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="Scene\JointPoint.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
     <ClCompile Include="Scene\WaterInteractor.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\ReflectionProbe.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
   </ItemGroup>
@@ -641,6 +647,9 @@
     <ClInclude Include="Scene\WaterInteractor.h">
       <Filter>Scene</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\ReflectionProbe.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Shaders\BasicVertexShader.hlsl">
@@ -868,6 +877,12 @@
     <FxCompile Include="Shaders\RainWaveSlopeComputeShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Shaders\ProbeCopyComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\ProbePrefilterComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="Shaders\Velocity.hlsli">
@@ -970,6 +985,9 @@
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\RainWave.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\ReflectionProbe.hlsli">
       <Filter>Shaders</Filter>
     </None>
   </ItemGroup>

@@ -64,6 +64,9 @@ cbuffer PerFrame : register(b0)
     float4 rainRipple;    // x = 링 단면 배율 π / 반폭 (1/칸), y = 최대 반지름 (칸), z = 주기 / 다 퍼지는 시간, w = 노멀 기울기 배율 (0.35 × rippleStrength)
     float4 rainWave;      // 웅덩이 파동: xy = 파동 격자 최소 모서리 월드 xz, z = 1 / 한 변, w = 기울기 배율 (0 = 파동 없음, t43 을 읽지 않음)
     float4 rainShelter;   // 지붕 밑 바닥: x = 경계 격자 간격 s (m, 0 = 딱 끊김), y = 1 / s, z = 최소 비 맞음, w = 경계 노이즈 주파수
+    // 로컬 리플렉션 프로브 (ReflectionProbe.hlsli, docs/features/puddle-water/reflection-probe-plan.html)
+    float4 probeParams;     // x = 프로브 수 (0 = 없음, t47 을 읽지 않음), y = 최대 밉 (거칠기 1 의 밉)
+    float4 probeData[24];   // 프로브마다 셋: (상자 최소, 섞임 거리), (상자 최대, 세기), (찍은 자리, 큐브 번호). 24 = 3 × kMaxReflectionProbes
 }
 
 // 깊이 버퍼 값(0..1) → 뷰 공간 z (카메라 앞쪽 거리). LH 투영: 원근 d = (P22 · z + P32) / z, 직교 d = P22 · z + P32.

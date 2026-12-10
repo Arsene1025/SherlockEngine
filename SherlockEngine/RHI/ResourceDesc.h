@@ -93,12 +93,15 @@ enum TextureBind : uint8_t
 
 // 큐브맵. 큐브는 "면 6장짜리 2D 텍스처 배열 + 큐브로 읽는 뷰"임 — D3D11 은 ArraySize 6 + MISC_TEXTURECUBE,
 // D3D12 는 DepthOrArraySize 6 + SRV_DIMENSION_TEXTURECUBE. 면 순서는 D3D 관례 +X, −X, +Y, −Y, +Z, −Z (DDS
-// 파일 순서와 같음). 지금 큐브는 ShaderResource 전용임 (렌더 타깃으로 그리는 큐브 — 반사 프로브 — 는 면별 RTV
-// 가 필요해 아직 없음).
+// 파일 순서와 같음). 큐브 배열은 큐브 arraySize 개를 잇댄 것 (면 6 × arraySize 장, 큐브 i 의 면 f = 장 6i + f),
+// SRV 는 TextureCubeArray. 큐브·큐브 배열은 렌더 타깃·깊이가 될 수 없음 (면별 RTV 가 없음). UAV 는 됨 — 밉 하나의
+// 모든 면을 가리키는 2D 배열 뷰 (RWTexture2DArray, z = 장 번호). 반사 프로브가 컴퓨트로 면을 씀
+// (docs/features/puddle-water/reflection-probe-plan.html 1단계).
 enum class TextureDimension : uint8_t
 {
-	Texture2D,     // 배열 크기 1
-	TextureCube,   // 배열 크기 6. width == height 여야 함
+	Texture2D,          // 배열 크기 1
+	TextureCube,        // 배열 크기 6. width == height 여야 함
+	TextureCubeArray,   // 배열 크기 6 × TextureDesc::arraySize. width == height 여야 함
 };
 
 struct TextureDesc
@@ -111,22 +114,31 @@ struct TextureDesc
 	uint8_t bindFlags = 0;   // TextureBind_* 조합
 	uint32_t sampleCount = 1;
 	const char* debugName = nullptr;
+	uint32_t arraySize = 1;   // TextureCubeArray 의 큐브 수 (1 이상). 다른 차원은 읽지 않음
 };
 
-// 배열 크기(면 수). 큐브 = 6, 그 외 = 1. 백엔드의 ArraySize / DepthOrArraySize 와 초기 데이터 개수가 이 값을 씀.
+// 큐브·큐브 배열인가 (면 배열 + 큐브로 읽는 뷰).
+constexpr bool IsCubeDimension(TextureDimension dimension)
+{
+	return dimension == TextureDimension::TextureCube || dimension == TextureDimension::TextureCubeArray;
+}
+
+// 배열 크기(면 수). 큐브 = 6, 큐브 배열 = 6 × 큐브 수, 그 외 = 1. 백엔드의 ArraySize / DepthOrArraySize 와 초기 데이터 개수가
+// 이 값을 씀.
 constexpr uint32_t GetArraySize(const TextureDesc& desc)
 {
-	return desc.dimension == TextureDimension::TextureCube ? 6u : 1u;
+	return desc.dimension == TextureDimension::TextureCube        ? 6u
+		: desc.dimension == TextureDimension::TextureCubeArray ? 6u * (desc.arraySize > 0 ? desc.arraySize : 1u)
+		                                                          : 1u;
 }
 
 // TextureBind_UnorderedAccess 를 받을 수 있는 Desc 인가. 두 백엔드의 CreateTexture 가 같은 규칙으로 쓰도록 여기 둠.
-// 2D 만 (큐브 UAV 는 2D 배열 뷰가 필요해 아직 없음), 깊이·MSAA·sRGB·블록 압축은 UAV 가 될 수 없음.
+// 2D·큐브·큐브 배열 (큐브는 밉 하나의 모든 면을 가리키는 2D 배열 뷰). 깊이·MSAA·sRGB·블록 압축은 UAV 가 될 수 없음.
 // 포맷별 typed UAV 쓰기 지원은 장치마다 다르므로 백엔드가 따로 물어봄.
 constexpr bool CanBeUnorderedAccess(const TextureDesc& desc)
 {
 	const bool srgb = desc.format == Format::R8G8B8A8_UNORM_SRGB;
-	return desc.dimension == TextureDimension::Texture2D && !(desc.bindFlags & TextureBind_DepthStencil) &&
-		desc.sampleCount == 1 && !srgb && !IsBlockCompressed(desc.format);
+	return !(desc.bindFlags & TextureBind_DepthStencil) && desc.sampleCount == 1 && !srgb && !IsBlockCompressed(desc.format);
 }
 
 // 텍스처 초기 데이터. 서브리소스(면 × 밉)마다 하나. 밉맵은 CPU에서 만들어 함께 올림.

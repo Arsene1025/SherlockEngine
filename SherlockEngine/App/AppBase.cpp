@@ -213,6 +213,14 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 		}
 	}
 	number(L"rain-wave-halflife", settings.rainWaveHalfLifeOverride);   // 반감기 (초)
+	// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html) — 0 = 끔 (b0 프로브 수 0, 찍지 않음). 비교·검증용, 저장하지 않음
+	const std::wstring probes = GetCommandLineOption(L"reflection-probes");
+	if (!probes.empty())
+	{
+		settings.reflectionProbes = probes != L"0";
+	}
+	const std::wstring recapture = GetCommandLineOption(L"reflection-probe-recapture");   // 1 = 매 프레임 다시 찍음 (비용 측정)
+	settings.probeRecaptureEveryFrame = !recapture.empty() && recapture != L"0";
 }
 
 std::wstring AppBase::GetCommandLineOption(const wchar_t* name)

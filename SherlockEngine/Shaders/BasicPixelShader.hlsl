@@ -105,10 +105,10 @@ float4 ShadeForward(VSOutput input, bool isFrontFace)
 #ifdef SHERLOCK_HAIR
             // 머리카락: 두 갈래 Kajiya-Kay + 감싸는 확산 + 투과, 환경광은 거칠기를 올린 표면으로 (Hair.hlsli)
             const HairData hair = EvaluateHair(input, s);
-            const float3 environment = ShadeEnvironment(HairEnvironmentSurface(s), viewDirection, s.ao);
+            const float3 environment = ShadeEnvironment(HairEnvironmentSurface(s), viewDirection, s.ao, input.worldPosition);
             const float3 finalColor = ShadeHairLights(s, hair, input.worldPosition, viewDirection, input.position.xy, viewZ, environment + s.emission);
 #else
-            const float3 environment = ShadeEnvironment(s, viewDirection, s.ao);
+            const float3 environment = ShadeEnvironment(s, viewDirection, s.ao, input.worldPosition);
             const float3 finalColor = ShadeLights(s, input.worldPosition, viewDirection, input.position.xy, viewZ, environment + s.emission);
 #endif
 

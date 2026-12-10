@@ -874,14 +874,14 @@ TextureHandle D3D12Device::CreateTexture(const TextureDesc& descIn, std::span<co
 	const bool colorRtAndSrv = isRt && isSrv && format == DXGI_FORMAT_R8G8B8A8_UNORM;
 	texture.typeless = (isDepth && isSrv && D3D12Convert::IsDepthFormat(format)) || colorRtAndSrv;
 
-	// 큐브는 정사각형 + ShaderResource 전용 (ResourceDesc.h). D3D12 에는 "큐브 리소스"가 따로 없고 면 6장짜리
-	// 2D 배열임 — 큐브라는 해석은 SRV(TEXTURECUBE) 가 붙임. D3D11 처럼 리소스에 MISC 플래그를 다는 단계가
-	// 없음.
-	const bool isCube = descIn.dimension == TextureDimension::TextureCube;
+	// 큐브·큐브 배열은 정사각형이고 렌더 타깃·깊이가 될 수 없음 (ResourceDesc.h). D3D12 에는 "큐브 리소스"가 따로 없고
+	// 면 6장(× 큐브 수)짜리 2D 배열임 — 큐브라는 해석은 SRV(TEXTURECUBE / TEXTURECUBEARRAY) 가 붙임. D3D11 처럼 리소스에
+	// MISC 플래그를 다는 단계가 없음.
+	const bool isCube = IsCubeDimension(descIn.dimension);
 	const uint32_t arraySize = GetArraySize(descIn);
 	if (isCube && (descIn.width != descIn.height || isRt || isDepth))
 	{
-		Log::Error("CreateTexture : 큐브 텍스처는 정사각형 ShaderResource 전용임 (%s, %ux%u).", texture.name.c_str(), descIn.width, descIn.height);
+		Log::Error("CreateTexture : 큐브 텍스처는 정사각형이고 렌더 타깃·깊이가 될 수 없음 (%s, %ux%u).", texture.name.c_str(), descIn.width, descIn.height);
 		return TextureHandle{};
 	}
 
@@ -914,7 +914,7 @@ TextureHandle D3D12Device::CreateTexture(const TextureDesc& descIn, std::span<co
 		// D3D11 백엔드와 같은 규칙 (ResourceDesc.h 의 CanBeUnorderedAccess).
 		if (!CanBeUnorderedAccess(descIn))
 		{
-			Log::Error("CreateTexture : UAV 텍스처는 2D · 비깊이 · MSAA 없음 · 비 sRGB · 비압축이어야 함 (%s).", texture.name.c_str());
+			Log::Error("CreateTexture : UAV 텍스처는 비깊이 · MSAA 없음 · 비 sRGB · 비압축이어야 함 (%s).", texture.name.c_str());
 			return TextureHandle{};
 		}
 		// 포맷별 typed UAV 지원은 장치마다 다름 (D3D11 백엔드의 CheckFormatSupport 와 같은 검사).
@@ -1243,6 +1243,16 @@ D3D12_CPU_DESCRIPTOR_HANDLE D3D12Device::GetSRV(D3D12Texture& texture)
 			vd.TextureCube.MostDetailedMip = 0;
 			vd.TextureCube.MipLevels = texture.desc.mipLevels;
 			vd.TextureCube.ResourceMinLODClamp = 0.0f;
+		}
+		else if (texture.desc.dimension == TextureDimension::TextureCubeArray)
+		{
+			// 큐브 배열 (HLSL TextureCubeArray). 면 6 × 큐브 수 장을 전부.
+			vd.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBEARRAY;
+			vd.TextureCubeArray.MostDetailedMip = 0;
+			vd.TextureCubeArray.MipLevels = texture.desc.mipLevels;
+			vd.TextureCubeArray.First2DArrayFace = 0;
+			vd.TextureCubeArray.NumCubes = GetArraySize(texture.desc) / 6;
+			vd.TextureCubeArray.ResourceMinLODClamp = 0.0f;
 		}
 		else
 		{
@@ -1765,13 +1775,25 @@ ResourceSetHandle D3D12Device::CreateResourceSet(const ResourceSetDesc& descIn)
 		else if (slot.type == BindingType::UnorderedAccess)
 		{
 			// UAV 는 스테이징 사본 없이 셰이더 가시 힙에 바로 만듦 (CPU 가 읽을 일이 없으므로 복사 원본이 필요 없음).
-			// 포맷은 typed 포맷 그대로 (sRGB·깊이는 CreateTexture 가 이미 거부함). 밉 하나만 봄.
+			// 포맷은 typed 포맷 그대로 (sRGB·깊이는 CreateTexture 가 이미 거부함). 밉 하나만 봄. 큐브·큐브 배열은 그 밉의
+			// 모든 면을 가리키는 2D 배열 뷰 (RWTexture2DArray).
 			D3D12Texture* texture = m_textures.Get(binding.texture);
 			D3D12_UNORDERED_ACCESS_VIEW_DESC vd = {};
 			vd.Format = D3D12Convert::ToDXGI(texture->desc.format);
-			vd.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-			vd.Texture2D.MipSlice = binding.mip;
-			vd.Texture2D.PlaneSlice = 0;
+			if (IsCubeDimension(texture->desc.dimension))
+			{
+				vd.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
+				vd.Texture2DArray.MipSlice = binding.mip;
+				vd.Texture2DArray.FirstArraySlice = 0;
+				vd.Texture2DArray.ArraySize = GetArraySize(texture->desc);
+				vd.Texture2DArray.PlaneSlice = 0;
+			}
+			else
+			{
+				vd.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+				vd.Texture2D.MipSlice = binding.mip;
+				vd.Texture2D.PlaneSlice = 0;
+			}
 			m_device->CreateUnorderedAccessView(texture->resource.Get(), nullptr, &vd, m_srvHeap.Cpu(set.srvTableStart + srvOffset++));
 		}
 		else if (slot.type == BindingType::BufferUnorderedAccess)

@@ -7,6 +7,8 @@
 //   P = 프리필터 큐브 (R, 거칠기 밉) × iblTint (환경이 없으면 ambientColor), W = F0 · A + F90 · B (BRDF LUT 또는 근사 — 프레넬이 여기 들어 있음),
 //   I = IBL 세기 (환경이 없으면 1), ao = 라이팅과 같은 재질 AO·SSAO 합. S 는 이미 씬의 빛이라 I 를 곱하지 않음.
 // 위 값은 모두 라이팅과 같은 G-buffer 값·같은 함수 순서로 구해 c = 0 이면 아무것도 바뀌지 않음. 더하는 값이 음수일 수 있음 (hdr 는 RGBA16F).
+// 반사 프로브가 있으면 라이팅이 더한 반사가 P · I 가 아니라 P · I + 델타 (ReflectionProbe.hlsli) 라 빼는 항도 같게 함
+// (docs/features/puddle-water/reflection-probe-plan.html 4단계). 프로브가 없으면 예전 식 그대로.
 // 대상이 아닌 픽셀 (셰이딩 모델 1~3, 클리어코트, 거친 면, 하늘) 은 추적이 a = 0 을 써 두어 버림.
 // 디버그 뷰 24: 추적이 쓴 진단 색을 그대로 덮어씀 (블렌드를 끈 PSO).
 
@@ -48,6 +50,11 @@ float4 PS_SsrComposite(float4 position : SV_POSITION) : SV_TARGET
         : EnvBRDFApprox(s.roughness, NdotV);
     const float3 W = s.F0 * brdf.x + s.F90 * brdf.y;
 
-    const float3 delta = (ssr.rgb - prefiltered * intensity) * W * ao * (ssr.a * ssrFade.x);
+    float3 environmentSpecular = prefiltered * intensity;
+    if (ReflectionProbesActive())
+    {
+        environmentSpecular += ReflectionProbeDelta(worldPosition, reflect(-V, s.normal), s.roughness, prefiltered * intensity);
+    }
+    const float3 delta = (ssr.rgb - environmentSpecular) * W * ao * (ssr.a * ssrFade.x);
     return float4(delta, 0.0f);   // 알파는 블렌드가 기존 값을 유지 (Zero, One)
 }

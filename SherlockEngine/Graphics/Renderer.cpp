@@ -134,6 +134,9 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	{ L"SsrCompositePixelShader.hlsl", "PS_SsrComposite", ShaderStage::Pixel, "SsrCompositePS" },       // 큐브맵 반사 → SSR 색 (hdr 가산)
 	{ L"RainWaveSimComputeShader.hlsl", "CS_RainWaveSim", ShaderStage::Compute, "RainWaveSimCS" },       // 웅덩이 파동 한 걸음
 	{ L"RainWaveSlopeComputeShader.hlsl", "CS_RainWaveSlope", ShaderStage::Compute, "RainWaveSlopeCS" }, // 웅덩이 파동 기울기 → t43
+	// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, RendererReflectionProbe.cpp)
+	{ L"ProbeCopyComputeShader.hlsl", "CS_ProbeCopy", ShaderStage::Compute, "ProbeCopyCS" },                // 캡처 hdr·깊이 → 원본 큐브 밉
+	{ L"ProbePrefilterComputeShader.hlsl", "CS_ProbePrefilter", ShaderStage::Compute, "ProbePrefilterCS" }, // 원본 큐브 → 프로브 배열 밉 (GGX)
 };
 
 struct Renderer::PassInfo
@@ -231,6 +234,8 @@ const Renderer::ComputePassInfo Renderer::kComputePasses[Renderer::ComputePass_C
 	{ "SsrTrace", Shader_SsrTraceCS, { Layout_SsrTrace }, 1 },   // 화면 공간 반사 추적
 	{ "RainWaveSim", Shader_RainWaveSimCS, { Layout_RainWaveSim }, 1 },       // 웅덩이 파동 (RendererRainWaves.cpp)
 	{ "RainWaveSlope", Shader_RainWaveSlopeCS, { Layout_RainWaveSlope }, 1 },
+	{ "ProbeCopy", Shader_ProbeCopyCS, { Layout_ProbeCopy }, 1 },               // 반사 프로브 (RendererReflectionProbe.cpp)
+	{ "ProbePrefilter", Shader_ProbePrefilterCS, { Layout_ProbePrefilter }, 1 },
 };
 
 namespace
@@ -284,6 +289,7 @@ namespace
 		{ "DofConstants", sizeof(DofConstants) },
 		{ "SsrConstants", sizeof(SsrConstants) },
 		{ "RainWaveConstants", sizeof(RainWaveConstants) },
+		{ "ProbeConstants", sizeof(ProbeConstants) },
 	};
 
 	// 레지스터 문자. 텍스처와 구조체 버퍼는 같은 t# 공간을 씀.
@@ -357,6 +363,7 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_dofCB = makeCB(sizeof(DofConstants), "CB_Dof");                        // b4 (피사계 심도 셋, 패스마다)
 	m_ssrCB = makeCB(sizeof(SsrConstants), "CB_Ssr");                        // b4 (SSR 추적·합성 셋, 뷰마다)
 	m_waveCB = makeCB(sizeof(RainWaveConstants), "CB_RainWave");             // b4 (웅덩이 파동 셋, 걸음마다)
+	m_probeCB = makeCB(sizeof(ProbeConstants), "CB_Probe");                  // b4 (반사 프로브 복사·프리필터 셋, 디스패치마다)
 	m_uiCB = makeCB(sizeof(UIConstants), "CB_UI");                           // b4 (게임 UI 셋. 캔버스 행렬, 프레임에 한 번)
 	// 클러스터 (3b): 상자마다 (시작, 개수) 와 조명 번호 목록. 둘 다 프레임 셋(t30, t31)에 꽂히고 뷰마다 다시 올림 (Dynamic).
 	// 번호 목록은 모자라면 EnsureClusterCapacity 가 두 배로 다시 만듦.
@@ -364,7 +371,7 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_clusterIndexCapacity = kInitialClusterLightRefs;
 	m_clusterIndexBuffer = m_device->CreateBuffer(BufferDesc{ .size = m_clusterIndexCapacity * static_cast<uint32_t>(sizeof(uint32_t)), .usage = BufferUsage::Dynamic, .bindFlags = BufferBind_ShaderResource, .stride = sizeof(uint32_t), .debugName = "SB_ClusterLights" });
 	if (!m_perFrameCB.IsValid() || !m_perObjectCB.IsValid() || !m_skinCB.IsValid() || !m_prevSkinCB.IsValid() || !m_oceanCB.IsValid() || !m_debugLineVB.IsValid() || !m_lightCB.IsValid() || !m_lightBuffer.IsValid() || !m_postParamsCB.IsValid() ||
-		!m_shadowPassCB.IsValid() || !m_shadowsCB.IsValid() || !m_blurWeights.IsValid() || !m_ssaoCB.IsValid() || !m_sssCB.IsValid() || !m_dofCB.IsValid() || !m_ssrCB.IsValid() || !m_waveCB.IsValid() || !m_clusterGridBuffer.IsValid() || !m_clusterIndexBuffer.IsValid() || !m_uiCB.IsValid() || !m_rainCB.IsValid() || !m_outlineCB.IsValid() || !m_instanceBuffer.IsValid() || !m_instanceStream.IsValid())
+		!m_shadowPassCB.IsValid() || !m_shadowsCB.IsValid() || !m_blurWeights.IsValid() || !m_ssaoCB.IsValid() || !m_sssCB.IsValid() || !m_dofCB.IsValid() || !m_ssrCB.IsValid() || !m_waveCB.IsValid() || !m_probeCB.IsValid() || !m_clusterGridBuffer.IsValid() || !m_clusterIndexBuffer.IsValid() || !m_uiCB.IsValid() || !m_rainCB.IsValid() || !m_outlineCB.IsValid() || !m_instanceBuffer.IsValid() || !m_instanceStream.IsValid())
 	{
 		Log::Error("Renderer::Initialize : 상수버퍼 생성 실패.");
 		return false;
@@ -379,6 +386,10 @@ bool Renderer::Initialize(RHI::Device* device)
 	// 프레임 셋은 씬의 환경(스카이박스·IBL)이 바뀔 때 다시 만들어야 하므로 UpdateFrameSet 이 만듦. 처음에는
 	// 빈 환경(검은 큐브·흰 LUT)을 꽂음.
 	ResolveEnvironment(SceneEnvironment{});
+	if (!CreateProbeEmptyArray())   // 프레임 셋 t47 의 기본값 (프로브가 없을 때)
+	{
+		return false;
+	}
 	UpdateFrameSet();
 
 	m_objectSet = CreateObjectSet(m_instanceBuffer);
@@ -472,6 +483,9 @@ bool Renderer::CreateLayouts()
 	frameLayout.Add(BindingType::ShaderResource, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kSRVSlotRainOcclusion);
 	// 웅덩이 파동 기울기·높이 t43 (docs/features/puddle-water/puddle-water-plan.html 4.4). 재질 PS 의 ApplyWetNormal·디버그 뷰 25. 파동이 없으면 흰 텍스처 (rainWave.w = 0 이라 읽지 않음).
 	frameLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotRainWave);
+	// 반사 프로브 큐브 배열 t47 (docs/features/puddle-water/reflection-probe-plan.html 4.5). 환경 반사를 읽는 PS 가 박스 투영으로 읽음. 프로브가 없으면
+	// 1² 검은 배열 (probeParams.x = 0 이라 읽지 않음).
+	frameLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotReflectionProbes);
 
 	BindingLayoutDesc& objectLayout = m_layoutDescs[Layout_Object];
 	objectLayout = BindingLayoutDesc{};
@@ -774,6 +788,17 @@ bool Renderer::CreateLayouts()
 	waveSlopeLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotRainWave);
 	waveSlopeLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotRainWaveCurrent);
 	waveSlopeLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotRainWave);
+	// 반사 프로브 (docs/features/puddle-water/reflection-probe-plan.html 4.5, RendererReflectionProbe.cpp). 순서 = 그 파일의 bindings 순서.
+	BindingLayoutDesc& probeCopyLayout = dofLayout(Layout_ProbeCopy, "Layout_ProbeCopy");   // b4, t0 캡처 hdr, t1 캡처 깊이, u0 원본 큐브 밉
+	probeCopyLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotProbe);
+	probeCopyLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotProbeSource);
+	probeCopyLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotProbeDepth);
+	probeCopyLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotProbe);
+	BindingLayoutDesc& probePrefilterLayout = dofLayout(Layout_ProbePrefilter, "Layout_ProbePrefilter");   // b4, t0 원본 큐브, s0, u0 배열 밉
+	probePrefilterLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotProbe);
+	probePrefilterLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotProbeSource);
+	probePrefilterLayout.Add(BindingType::Sampler, ShaderStageMask_Compute, kSamplerSlotProbe);
+	probePrefilterLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotProbe);
 
 	for (uint32_t i = 0; i < Layout_Count; ++i)
 	{
@@ -1183,15 +1208,17 @@ bool Renderer::UpdateFrameSet()
 	const TextureHandle rainMap = (m_frameRain.active && m_rainMap.IsValid()) ? m_rainMap : m_textures.GetWhite();
 	// t43 웅덩이 파동: 기울기 텍스처에 한 번이라도 썼으면 그 텍스처 (핸들은 해상도가 바뀔 때만 바뀜), 아니면 흰 텍스처 (rainWave.w = 0 이라 읽지 않음)
 	const TextureHandle rainWave = (m_waveTexturesReady && m_waveSlope.IsValid()) ? m_waveSlope : m_textures.GetWhite();
+	// t47 반사 프로브 배열: 프로브 텍스처를 만들었으면 그 배열 (찍힌 프로브가 없어도 — b0 probeParams.x = 0 이라 읽지 않음), 아니면 1² 검은 배열
+	const TextureHandle probes = ProbeArrayForFrameSet();
 	if (m_frameSet.IsValid() && m_environment.SameTextures(m_boundEnvironment) && m_frameSetClusterGpu == m_clusterGpuThisFrame && m_frameSetRainMap == rainMap
-		&& m_frameSetRainWave == rainWave) return true;
+		&& m_frameSetRainWave == rainWave && m_frameSetProbes == probes) return true;
 
 	// ResourceSet 은 값 객체라 슬롯 하나만 바꾸는 기능이 없음 — 재질 셋과 같이 통째로 다시 만듦 (D3D12
 	// 디스크립터 테이블도 다시 씀). 이전 셋은 D3D12 에서 지연 해제되므로, 이미 기록된 드로우가 그 테이블을
 	// 읽어도 안전함.
 	m_device->DestroyResourceSet(m_frameSet);
 	// bindings[i] 는 CreateLayouts 의 frameLayout.Add(...) i 번째 슬롯과 짝임: b0, b2, t8, s4, t9, s5, t10, t11,
-	// t12, b5, b6, t14, t15, t30, t31, t24, t43. 환경 샘플러는 재질 프리셋의 LinearClamp 를 함께 씀 (큐브 샘플은 면 경계를 하드웨어가
+	// t12, b5, b6, t14, t15, t30, t31, t24, t43, t47. 환경 샘플러는 재질 프리셋의 LinearClamp 를 함께 씀 (큐브 샘플은 면 경계를 하드웨어가
 	// 이어 주고, LUT 는 가장자리에서 반복되면 안 됨).
 	const ResourceSetDesc frameSet{
 		.layout = m_layouts[Layout_Frame],
@@ -1214,6 +1241,7 @@ bool Renderer::UpdateFrameSet()
 			{ .buffer = m_clusterGpuThisFrame ? m_clusterIndexGpu : m_clusterIndexBuffer },
 			{ .texture = rainMap },   // t24 비 차폐 맵
 			{ .texture = rainWave },  // t43 웅덩이 파동 기울기·높이
+			{ .texture = probes },    // t47 반사 프로브 큐브 배열
 		},
 		.debugName = "Set_Frame",
 	};
@@ -1222,6 +1250,7 @@ bool Renderer::UpdateFrameSet()
 	m_frameSetClusterGpu = m_clusterGpuThisFrame;
 	m_frameSetRainMap = rainMap;
 	m_frameSetRainWave = rainWave;
+	m_frameSetProbes = probes;
 	if (!m_frameSet.IsValid())
 	{
 		Log::Error("Renderer : 프레임 ResourceSet 생성 실패.");
@@ -1578,6 +1607,9 @@ void Renderer::Shutdown()
 	DestroyLightning();   // 낙뢰 버퍼·셋 (RendererLightning.cpp)
 	DestroyGpuClusterResources();
 	DestroyRainWaveTargets();
+	DestroyProbeTargets();
+	m_device->DestroyTexture(m_probeEmptyArray);
+	m_probeEmptyArray = TextureHandle{};
 	m_device->DestroyResourceSet(m_blurWeightsSet);
 	m_device->DestroyResourceSet(m_outlineSet);
 	m_frameSet = m_objectSet = m_blurWeightsSet = m_outlineSet = ResourceSetHandle{};
@@ -1587,7 +1619,7 @@ void Renderer::Shutdown()
 		layout = BindingLayoutHandle{};
 	}
 	for (BufferHandle* buffer : { &m_perFrameCB, &m_perObjectCB, &m_skinCB, &m_prevSkinCB, &m_oceanCB, &m_rainCB, &m_outlineCB, &m_instanceBuffer, &m_instanceStream, &m_debugLineVB, &m_lightCB, &m_lightBuffer, &m_postParamsCB, &m_shadowPassCB, &m_shadowsCB, &m_blurWeights,
-								  &m_ssaoCB, &m_sssCB, &m_dofCB, &m_ssrCB, &m_waveCB, &m_clusterGridBuffer, &m_clusterIndexBuffer, &m_dofReadback[0], &m_dofReadback[1], &m_dofReadback[2], &m_dofReadback[3] })
+								  &m_ssaoCB, &m_sssCB, &m_dofCB, &m_ssrCB, &m_waveCB, &m_probeCB, &m_clusterGridBuffer, &m_clusterIndexBuffer, &m_dofReadback[0], &m_dofReadback[1], &m_dofReadback[2], &m_dofReadback[3] })
 	{
 		m_device->DestroyBuffer(*buffer);
 		*buffer = BufferHandle{};
@@ -1659,6 +1691,7 @@ void Renderer::ResetTemporalHistory()
 
 void Renderer::InvalidateScene(const Scene& scene, bool releaseTextures)
 {
+	m_probeStates.clear();   // 반사 프로브: 씬을 다시 열면 모두 다시 찍음 (reflection-probe-plan 4.1)
 	ResetTemporalHistory();   // 씬 불러오기·새 씬·재생 정지(스냅샷 복원)는 모두 여기를 지남
 	for (const auto& mesh : scene.GetMeshes())
 	{
@@ -1767,6 +1800,8 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	PrepareRain(scene, camera, totalTime);
 	// 웅덩이 파동: 격자 중심·걸음 수·발 → b0 rainWave 와 걸음마다의 b4 (디스패치는 아래 DispatchRainWaves). 텍스처도 여기서 맞춤
 	PrepareRainWaves(scene, camera);
+	// 반사 프로브: 모으기·정렬·배열 번호 → b0 probeParams·probeData, 이번 프레임 끝에 찍을 프로브 하나. 텍스처도 여기서 맞춤 (업로드 구간 안)
+	PrepareReflectionProbes(scene);
 	UploadPerFrameConstants(camera, m_mainView, totalTime, mainSsao);
 
 	// ---- b2 Lights + t15 조명 배열 ----
@@ -1874,6 +1909,7 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	{
 		cmd.Barrier(m_rainMap, ResourceState::ShaderResource);   // 프레임 셋 t24 (새로 만든 맵·지난 프레임 끝 상태 그대로면 아무 일도 없음)
 	}
+	cmd.Barrier(ProbeArrayForFrameSet(), ResourceState::ShaderResource);   // 프레임 셋 t47 (새로 만든 배열은 Common, 캡처 뒤에는 이미 ShaderResource)
 	cmd.SetResourceSet(kSetFrame, m_frameSet);
 	cmd.SetResourceSet(kSetObject, m_objectSet);
 
@@ -1962,6 +1998,14 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 		ApplyHdrEffects(cmd, m_previewView, false);
 		RenderTonemapPass(cmd, m_previewView.hdrSet, m_previewView.color, ResourceState::ShaderResource, "PreviewTonemapPass", m_previewView.width, m_previewView.height, m_previewView.width, m_previewView.height);
 		RenderCanvasPass(cmd, 1, m_previewView.color, m_previewView.depth, ResourceState::ShaderResource, m_previewView.width, m_previewView.height);
+	}
+	if (m_frameProbes.captureId != 0)
+	{
+		// 반사 프로브 캡처 (docs/features/puddle-water/reflection-probe-plan.html 4.3): 프레임 끝, b0 를 면 카메라로 여섯 번 다시 올려 캡처 뷰에 그림.
+		// 결과 (프레임 셋 t47) 는 다음 프레임부터 보임.
+		GpuProfileScope gpuScope(cmd, "ProbeCapture");
+		ProfileScope cpuScope("ProbeCapture");
+		CaptureReflectionProbe(cmd, scene, totalTime);
 	}
 }
 
@@ -2745,7 +2789,8 @@ void Renderer::RenderScenePass(RHI::CommandList& cmd, const Scene& scene, ViewTa
 	const bool drawParticles = !m_activeEmitterKeys.empty();
 	const bool drawRain = m_frameRain.drawRain;
 	const bool drawTrails = !m_activeTrailKeys.empty();
-	if (drawParticles || drawRain || drawTrails || m_debugLineCount > 0)
+	// 반사 프로브 캡처 뷰는 이 패스를 열지 않음: 찍는 순간의 빗줄기·파티클·궤적·디버그 선이 반사에 박힘 (reflection-probe-plan 4.4)
+	if (!view.probeCapture && (drawParticles || drawRain || drawTrails || m_debugLineCount > 0))
 	{
 		cmd.Barrier(view.depth, ResourceState::DepthRead);
 		if (viewIndex == 0 && drawParticles)
@@ -2998,6 +3043,8 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 	for (uint32_t index = 0; index < drawCount; ++index)
 	{
 		const DrawItem& item = m_drawList[index];
+		// 반사 프로브 캡처는 스키닝 메시 (캐릭터·몬스터) 를 그리지 않음 — 움직여도 반사에 남음 (reflection-probe-plan 4.4, 비 차폐 맵과 같은 이유)
+		if (m_probeCaptureActive && m_objects[item.object].skinned) continue;
 		// 이 패스가 맡은 항목만 (컬링 통계도 맡은 항목만 세어 디퍼드 프레임에서 두 번 세지 않음).
 		// G-buffer 패스 = deferred 불투명, 디퍼드의 포워드 패스 = 나머지 (deferred 아닌 불투명 + 블렌딩), All = 전부.
 		const bool mine = mode == DrawMode::All || (gbufferPass ? (item.deferred && !item.blended) : (!item.deferred || item.blended));
@@ -3215,7 +3262,7 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	// 위상 k = 이 뷰의 프레임 수 % 8, 오프셋 = Halton(k+1, 2·3) − 0.5 (픽셀). 같은 프레임 번호면 실행마다 같은 지터 (스크린샷 결정적).
 	// b0 의 proj·viewProj·invViewProj 에만 들어가고 카메라 행렬(컬링·그림자)과 unjitteredViewProj(속도)는 그대로.
 	XMFLOAT2 jitter(0.0f, 0.0f);
-	if (TaaActive() && m_settings.taaJitter && width > 0 && height > 0)
+	if (TaaActive() && m_settings.taaJitter && width > 0 && height > 0 && !target.probeCapture)   // 캡처 뷰는 지터 없음 (면마다 반 텍셀씩 어긋남)
 	{
 		const auto halton = [](uint32_t index, uint32_t base)
 		{
@@ -3271,6 +3318,21 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	perFrame.rainWave = m_frameWave.active && m_waveGridSize > 0.0f
 		? DirectX::XMFLOAT4(m_waveGridMinX, m_waveGridMinZ, 1.0f / m_waveGridSize, m_frameWave.strength)
 		: DirectX::XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
+	// 반사 프로브 (PrepareReflectionProbes 가 이번 프레임에 정함). 캡처 뷰는 0 개 — 쓰는 중인 배열을 읽지 않고 되먹임 반사도 없음.
+	const uint32_t probeCount = target.probeCapture ? 0u : m_frameProbes.count;
+	perFrame.probeParams = XMFLOAT4(static_cast<float>(probeCount), static_cast<float>(kProbeMips - 1), 0.0f, 0.0f);
+	for (uint32_t i = 0; i < 3 * probeCount; ++i)
+	{
+		perFrame.probeData[i] = m_frameProbes.data[i];
+	}
+	if (target.probeCapture)
+	{
+		// 캡처 뷰 (reflection-probe-plan 4.4): 클러스터는 메인·미리보기 카메라로만 만들어지므로 전체 조명 순회, SSAO 없음,
+		// 디버그 뷰 0 (진단 색이 찍히지 않게)
+		perFrame.clusterParams.x = 0.0f;
+		perFrame.aoParams.x = 0.0f;
+		perFrame.debugParams.x = 0.0f;
+	}
 
 	// ---- 속도 버퍼·TAA: 지터 없는 이번·지난 viewProj. 이 뷰를 그린 카메라가 바뀌었으면 (미리보기 대상 변경·재생 전환)
 	// 지난 프레임이 없는 것으로 봄 → 이전 = 이번 (속도 0) ----

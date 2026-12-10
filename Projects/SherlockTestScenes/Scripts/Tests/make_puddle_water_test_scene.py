@@ -26,6 +26,10 @@
 #       python make_puddle_water_test_scene.py --add-celeste  지금 PuddleWater.json (에디터 저장본 — 2026-12-09 금속 구를 빼고 카메라를 옮김)
 #                                                             을 그대로 두고 Celeste 만 맨 뒤에 덧붙임. 이미 있으면 바꾸지 않음
 #       (2026-12-10 의 PuddleWater.json 은 --add-celeste 로 만듦. 전체 생성은 금속 구가 다시 생기고 카메라가 처음 값으로 돌아감)
+#       python make_puddle_water_test_scene.py --add-probe    같은 방식으로 반사 프로브 "ReflectionProbe" 오브젝트 하나만 맨 뒤에 덧붙임
+#                                                             (docs/features/puddle-water/reflection-probe-plan.html 4단계). 이미 있으면 바꾸지 않음.
+#                                                             찍는 자리 (0, 4, 6), 투영 상자 x −15 … 15, y 0 … 6, z −15 … 13.75 (벽 앞면), 섞임 1 m.
+#                                                             전체 생성 (main) 에도 들어감
 import json
 import math
 import os
@@ -59,6 +63,23 @@ def look(position, target):
     yaw = math.atan2(dx, dz)
     pitch = -math.atan2(dy, math.hypot(dx, dz))
     return yaw, pitch
+
+
+PROBE_POS = (0.0, 4.0, 6.0)          # 찍는 자리. 기둥 (높이 2 m) 보다 높게 — 1.5 m 에서 찍으면 수평 3.2 m 옆의 노란 기둥 Marker3 이 바닥 반사가 읽는
+                                     # 방향 (벽 아래쪽) 을 가려 벽 크기로 펼쳐짐 (reflection-probe-record). 4 m 면 기둥은 아래 32° 밖, 벽 밑동은 아래 27° 안
+PROBE_BOX_MIN = (-15.0, 0.0, -15.0)
+PROBE_BOX_MAX = (15.0, 6.0, 13.75)   # 벽 (z 14, 두께 0.5) 의 앞면
+
+
+def add_probe(scene):
+    """반사 프로브 오브젝트 하나 (메시 없음) 를 scene 의 맨 뒤에 덧붙임. 상자는 boxSize·boxOffset (상자 중심 − 오브젝트 위치) 로 적음."""
+    size = [hi - lo for lo, hi in zip(PROBE_BOX_MIN, PROBE_BOX_MAX)]
+    offset = [(lo + hi) * 0.5 - p for lo, hi, p in zip(PROBE_BOX_MIN, PROBE_BOX_MAX, PROBE_POS)]
+    objects = scene["objects"]
+    objects.append({"components": [{"type": "ReflectionProbe", "enabled": True, "boxSize": size, "boxOffset": offset,
+                                    "blendDistance": 1.0, "intensity": 1.0}],
+                    "id": max(o["id"] for o in objects) + 1, "material": -1, "mesh": -1, "name": "ReflectionProbe",
+                    "position": list(PROBE_POS), "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0]})
 
 
 def add_celeste(scene, source):
@@ -181,6 +202,7 @@ def main():
     scene["meshes"] = meshes
     scene["objects"] = objects
     add_celeste(scene, base)
+    add_probe(scene)
 
     env = dict(rain_scene["environment"])   # 하늘 큐브·IBL·BRDF LUT (CubemapSampleBrdf.dds — 계획 8.1 의 숫자와 같은 LUT)
     env["iblIntensity"] = 0.35   # 흐린 비 오는 날 (반사가 눈에 띄게 어둡게)
@@ -208,6 +230,13 @@ if __name__ == "__main__":
             print("PuddleWater.json already has Celeste")
         else:
             add_celeste(current, load("CharacterMaterials.json"))
+            save("PuddleWater.json", current)
+    elif "--add-probe" in sys.argv:
+        current = load("PuddleWater.json")
+        if any(o["name"] == "ReflectionProbe" for o in current["objects"]):
+            print("PuddleWater.json already has ReflectionProbe")
+        else:
+            add_probe(current)
             save("PuddleWater.json", current)
     else:
         main()
