@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <string>
 #include <vector>
 #include <DirectXMath.h>
 #include "Scene/GameObject.h"   // GameObject::SkeletonPose
@@ -31,3 +32,16 @@ void ComputeSkinPose(const std::vector<ModelNode>& nodes, const ModelSkin& skin,
 // 팔레트가 이미 있으면 건드리지 않으므로 Animator 의 값이 우선함. 로드·Undo·Stop 으로 오브젝트가 새로 만들어져도 다음 호출이 다시 채움.
 // 매 프레임 불러도 되도록 대상이 아닌 오브젝트는 바로 건너뜀 (로그 없음).
 void ApplyRestSkinPoses(Scene& scene);
+
+// ---- 조인트 찾기 (WaterInteractor 의 발, 인스펙터 조인트 드롭다운, 씬 뷰 점 표시가 같이 씀) ----
+// docs/features/water-contact-points/water-contact-points-plan.html 3.3·3.6
+
+// 이 오브젝트나 자손 중 스켈레톤 포즈가 있는 첫 스킨 메시 오브젝트 (모델은 루트 아래 자식 메시로 들어옴). 없으면 nullptr.
+const GameObject* FindSkinnedDescendant(const GameObject& object);
+// 스킨 메시 오브젝트의 모델과 스킨 (FindMeshSkin 과 같은 인스턴스). 모델이 아니거나 못 찾으면 nullptr (model 도 nullptr).
+const ModelSkin* FindObjectSkin(const Scene& scene, const GameObject& skinned, const Model*& model);
+// 스킨 안에서 이름이 정확히 같은 조인트의 번호 (skin.joints 기준). 같은 이름이 둘이면 첫 번째, 없거나 이름이 비면 −1.
+int FindJointIndex(const Model& model, const ModelSkin& skin, const std::string& name);
+// 조인트 j 의 월드 위치 + 조인트 회전 축 기준 offset (미터). 축은 정규화해서 모델·오브젝트 스케일을 뺌
+// (MasterChief 는 Armature 노드 scale 0.01 이 조인트 행렬에 들어 있음). 포즈에 j 가 없으면 false.
+bool JointPointWorld(const GameObject& skinned, int joint, const DirectX::XMFLOAT3& offset, DirectX::XMFLOAT3& world);

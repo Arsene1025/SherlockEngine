@@ -263,6 +263,7 @@
     <ClInclude Include="Scene\Rigidbody.h" />
     <ClInclude Include="Scene\SceneSerializer.h" />
     <ClInclude Include="Scene\Transform.h" />
+    <ClInclude Include="Scene\JointPoint.h" />
     <ClInclude Include="Scene\WaterInteractor.h" />
   </ItemGroup>
   <ItemGroup>
@@ -362,6 +363,7 @@
     <ClCompile Include="Scene\Transform.cpp" />
     <ClCompile Include="Graphics\RendererSsr.cpp" />
     <ClCompile Include="Graphics\RendererRainWaves.cpp" />
+    <ClCompile Include="Scene\JointPoint.cpp" />
     <ClCompile Include="Scene\WaterInteractor.cpp" />
   </ItemGroup>
   <ItemGroup>

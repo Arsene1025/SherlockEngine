@@ -332,6 +332,9 @@
     <ClCompile Include="Graphics\RendererRainWaves.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\JointPoint.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Scene\WaterInteractor.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
@@ -630,6 +633,9 @@
       <Filter>Scene</Filter>
     </ClInclude>
     <ClInclude Include="Scene\Transform.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\JointPoint.h">
       <Filter>Scene</Filter>
     </ClInclude>
     <ClInclude Include="Scene\WaterInteractor.h">

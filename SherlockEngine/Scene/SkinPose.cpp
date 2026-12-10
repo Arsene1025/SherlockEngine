@@ -106,6 +106,62 @@ void ComputeSkinPose(const std::vector<ModelNode>& nodes, const ModelSkin& skin,
 	BuildSkinPalette(skin, global, meshRest, palette, pose);
 }
 
+const GameObject* FindSkinnedDescendant(const GameObject& object)
+{
+	const Mesh* mesh = object.GetMesh();
+	if (mesh != nullptr && mesh->IsSkinned() && !object.GetSkeletonPose().jointToObject.empty()) return &object;
+	for (const GameObject* child : object.GetChildren())
+	{
+		if (const GameObject* found = FindSkinnedDescendant(*child)) return found;
+	}
+	return nullptr;
+}
+
+const ModelSkin* FindObjectSkin(const Scene& scene, const GameObject& skinned, const Model*& model)
+{
+	model = nullptr;
+	AssetManager* assets = scene.GetAssets();
+	if (assets == nullptr) return nullptr;
+	const MeshSource* source = scene.GetMeshSource(skinned.GetMesh());
+	if (source == nullptr || source->type != MeshSource::Type::Model) return nullptr;
+	const Model* found = assets->GetModel(source->modelPath);
+	if (found == nullptr) return nullptr;
+	int meshNode = -1;
+	const ModelSkin* skin = FindMeshSkin(*found, source->meshIndex, meshNode);
+	if (skin != nullptr)
+	{
+		model = found;
+	}
+	return skin;
+}
+
+int FindJointIndex(const Model& model, const ModelSkin& skin, const std::string& name)
+{
+	if (name.empty()) return -1;
+	for (size_t j = 0; j < skin.joints.size(); ++j)
+	{
+		const uint32_t node = skin.joints[j];
+		if (node < model.nodes.size() && model.nodes[node].name == name) return static_cast<int>(j);
+	}
+	return -1;
+}
+
+bool JointPointWorld(const GameObject& skinned, int joint, const XMFLOAT3& offset, XMFLOAT3& world)
+{
+	const GameObject::SkeletonPose& pose = skinned.GetSkeletonPose();
+	if (joint < 0 || static_cast<size_t>(joint) >= pose.jointToObject.size()) return false;
+	const XMMATRIX m = XMLoadFloat4x4(&pose.jointToObject[static_cast<size_t>(joint)]) * skinned.GetWorldMatrix();
+	XMVECTOR p = m.r[3];
+	if (offset.x != 0.0f || offset.y != 0.0f || offset.z != 0.0f)
+	{
+		p = XMVectorAdd(p, XMVectorScale(XMVector3Normalize(m.r[0]), offset.x));
+		p = XMVectorAdd(p, XMVectorScale(XMVector3Normalize(m.r[1]), offset.y));
+		p = XMVectorAdd(p, XMVectorScale(XMVector3Normalize(m.r[2]), offset.z));
+	}
+	XMStoreFloat3(&world, p);
+	return true;
+}
+
 void ApplyRestSkinPoses(Scene& scene)
 {
 	AssetManager* assets = scene.GetAssets();

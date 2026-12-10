@@ -13,10 +13,14 @@ class Input;
 class Camera;
 class UISystem;
 class UIEventBase;
+struct JointPoint;
 
 // UI 이벤트의 저장되는 연결 ↔ JSON 배열 텍스트 (UI/UIEvent.cpp). PropertyVisitor::Event 의 기본 구현이 씀.
 SHERLOCK_API std::string UIEventEncode(const UIEventBase& e);
 SHERLOCK_API void UIEventDecode(UIEventBase& e, const std::string& text);
+// 조인트 점 목록 ↔ JSON 배열 텍스트 (Scene/JointPoint.cpp). PropertyVisitor::JointPoints 의 기본 구현이 씀.
+SHERLOCK_API std::string JointPointsEncode(const std::vector<JointPoint>& points);
+SHERLOCK_API void JointPointsDecode(std::vector<JointPoint>& points, const std::string& text);
 
 // 모든 컴포넌트의 기반 클래스. 유니티의 Component 에 해당함.
 //
@@ -110,6 +114,18 @@ public:
 		if (text != before)
 		{
 			UIEventDecode(value, text);
+		}
+	}
+	// 조인트 점 목록 (WaterInteractor::points, docs/features/water-contact-points/water-contact-points-plan.html 3.5).
+	// Event 처럼 기본 구현은 JSON 배열 텍스트 문자열 하나로 풀어 씀. 인스펙터는 조인트 드롭다운, 씬 파일은 JSON 배열로 재정의함
+	virtual void JointPoints(const char* name, std::vector<JointPoint>& value)
+	{
+		std::string text = JointPointsEncode(value);
+		const std::string before = text;
+		String(name, text);
+		if (text != before)
+		{
+			JointPointsDecode(value, text);
 		}
 	}
 };

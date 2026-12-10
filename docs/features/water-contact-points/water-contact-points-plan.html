@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계획 · WaterInteractor 접촉점 목록 (조인트 직접 지정) — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+ul.todo { list-style: none; padding-left: 4px; }
+ul.todo > li { margin: 7px 0; padding-left: 26px; position: relative; }
+ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
+.foot { color: var(--ink3); font-size: 13px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#overview">0. 한눈에 보기</a>
+  <a href="#now">1. 지금 엔진 (코드 확인 결과)</a>
+  <a href="#others">2. 다른 엔진은 어떻게 하나</a>
+  <b>설계</b>
+  <a href="#design">3. 설계 결정</a>
+  <a class="sub" href="#d-table">3.1 결정 표</a>
+  <a class="sub" href="#d-data">3.2 데이터</a>
+  <a class="sub" href="#d-pos">3.3 점의 월드 위치</a>
+  <a class="sub" href="#d-order">3.4 발을 고르는 순서</a>
+  <a class="sub" href="#d-visitor">3.5 목록 저장 (PropertyVisitor)</a>
+  <a class="sub" href="#d-inspector">3.6 인스펙터</a>
+  <a class="sub" href="#d-gizmo">3.7 씬 뷰 표시</a>
+  <b>단계</b>
+  <a href="#s1">1단계 · 데이터·저장·파동</a>
+  <a href="#s2">2단계 · 인스펙터·씬 뷰</a>
+  <a href="#s3">3단계 · 테스트 맵·문서</a>
+  <b>마무리</b>
+  <a href="#verify">4. 검증</a>
+  <a href="#commits">5. 커밋 단위</a>
+  <a href="#files">6. 바뀌는 파일</a>
+  <a href="#unknown">7. 미확인 사항</a>
+  <a href="#refs">8. 참고</a>
+</nav>
+<main>
+<header class="top">
+  <h1>WaterInteractor 접촉점 목록 — 조인트 직접 지정</h1>
+  <p>지금 <code>WaterInteractor</code> 는 조인트 이름에 <code>footNames</code> 문자열이 들어 있는지로 발을 찾습니다. 기본값 <code>"toebase"</code> 는 Mixamo 이름이라, 언리얼 마네킹식 이름(<code>foot_l</code>·<code>ball_l</code>)을 쓰는 Celeste 에서는 발을 하나도 찾지 못하고 오브젝트 위치 한 점으로 물결을 냅니다. 이 계획은 컴포넌트 안에 <b>접촉점 목록</b>을 두어, 점마다 조인트를 정확히 하나 고르고 오프셋과 반지름을 주게 합니다. 발이 두 개보다 많은 캐릭터도 목록에 점을 더하면 됩니다.</p>
+  <div class="box"><p><b>정해진 것.</b> 부착점을 따로 오브젝트·컴포넌트(<code>BoneAttachment</code> 같은 것)로 만들지 않습니다. 관리할 것이 늘어나기 때문입니다. 대신 <code>WaterInteractor</code> 가 접촉점 목록을 직접 들고 있고, 렌더러가 스켈레톤 포즈에서 점 위치를 바로 계산합니다(2026-12-10 사용자 결정).</p></div>
+  <div class="box ok" id="impl-done"><p><b>구현됨 (2026-12-10, 1~3단계, 미커밋).</b> 이 문서의 본문은 계획 당시 그대로입니다. 달라진 점(스크립트 API 8 로 올림, Celeste 는 <code>ball_l</code>·<code>ball_r</code> 대신 <code>foot_l</code>·<code>foot_r</code> + <code>contactHeight</code> 0.10, 발 고르기를 <code>WaterInteractor::CollectFeet</code> 하나로, 맵은 <code>--add-celeste</code> 로 덧붙임)과 검증 결과는 <a href="water-contact-points-record.html">WaterInteractor 접촉점 목록 구현 기록</a>에 있습니다.</p></div>
+  <p>2026-12-10 작성. 기준: 커밋 <code>01c8143</code>. <span class="tag p">제안</span> 표시는 코드에 아직 없는 설계 권고입니다. <b>이 문서를 쓰는 동안 엔진 코드는 고치지 않았습니다.</b> 확인하지 못한 것은 <a href="#unknown">7장</a>에 모았습니다.</p>
+  <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다. 체크박스는 표시용이며 저장되지 않습니다.</p>
+</header>
+
+<section id="overview">
+<h2>0. 한눈에 보기</h2>
+<h3>목표와 범위</h3>
+<ul>
+<li><b>목표:</b> 스켈레톤 이름 규칙과 상관없이, 인스펙터에서 조인트를 골라 발(접촉점)을 지정한다. 발 개수에 제한이 없다.</li>
+<li><b>범위:</b> <code>WaterInteractor::points</code> 목록, 목록을 저장하는 <code>PropertyVisitor</code> 의 새 종류, 파동 쪽 발 모으기 변경, 인스펙터의 조인트 고르기 UI, 고른 오브젝트의 점을 씬 뷰에 표시, 테스트 맵에 Celeste 추가.</li>
+<li><b>범위 밖:</b> 별도 부착점 컴포넌트, 애니메이션 이벤트(닿는 프레임 표시), 점마다 다른 <code>contactHeight</code>, <code>footNames</code> 제거(옮긴 뒤 따로 결정).</li>
+</ul>
+<h3>단계</h3>
+<table>
+<thead><tr><th>단계</th><th>내용</th><th>끝났다는 기준</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>접촉점 타입,<br><code>PropertyVisitor</code> 새 종류와 JSON 저장,<br><code>PrepareRainWaves</code> 가 점 목록을 씀,<br>스킨 찾기를 <code>SkinPose</code> 로 옮김</td><td><code>points</code> 가 빈 기존 맵이 지금과 같은 결과,<br>씬 파일에 손으로 적은 점이 <code>footNames</code> 와 같은 위치</td></tr>
+<tr><td>2</td><td>인스펙터: 점마다 조인트 드롭다운·오프셋·반지름·삭제, +버튼,<br>씬 뷰: 고른 오브젝트의 점 표시</td><td>에디터에서 점을 추가·수정·되돌리기·저장할 수 있음</td></tr>
+<tr><td>3</td><td><code>PuddleWater.json</code> 에 Celeste(걷기 클립 + 점 <code>ball_l</code>·<code>ball_r</code>),<br>기록 문서·용어집</td><td>Celeste 두 발이 따로 디딤 물결을 냄</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="now">
+<h2>1. 지금 엔진 (코드 확인 결과)</h2>
+<table>
+<thead><tr><th>항목</th><th>지금</th><th>코드</th></tr></thead>
+<tbody>
+<tr><td>컴포넌트 값</td><td><code>radius</code> 0.12, <code>strength</code> 1, <code>useFeet</code>, <code>footNames</code> <code>"toebase"</code>, <code>contactHeight</code> 0.08. 값만 들고 <code>Update</code> 는 없음</td><td><code>Scene/WaterInteractor.h</code>, <code>WaterInteractor::Reflect</code></td></tr>
+<tr><td>발 찾기</td><td>오브젝트나 자손 중 첫 스킨 메시를 찾고, 조인트 이름(소문자)에 <code>footNames</code> 의 낱말(쉼표로 나눔)이 들어 있으면 발. 위치 = <code>jointToObject[j] × 스킨 오브젝트 월드</code> 의 이동 성분. 하나도 없으면 오브젝트 위치 하나</td><td><code>Graphics/RendererRainWaves.cpp</code> 의 <code>Renderer::PrepareRainWaves</code>, 파일 안 <code>FindSkinnedDescendant</code>·<code>SplitNames</code></td></tr>
+<tr><td>접촉·세기</td><td>발 y − 오브젝트 y ≤ <code>contactHeight</code> 면 닿음. 속력은 지난 프레임 위치와의 차. 발 기억의 키 = 오브젝트 ID × 64 + 발 순번(최대 64개)</td><td>같은 함수, <code>m_waveFootHistory</code></td></tr>
+<tr><td>발 표시</td><td>디버그 뷰 25 일 때만, 렌더러가 모은 <code>m_waveFeetDebug</code> 로 원을 그림(닿음 초록·듦 회색). 비·웅덩이가 꺼져 있으면 <code>PrepareRainWaves</code> 가 발을 모으기 전에 돌아가 목록이 빔</td><td><code>Editor/Editor.cpp</code> 씬 뷰 그리기, <code>Renderer::GetWaveFeetDebug</code></td></tr>
+<tr><td>스켈레톤 포즈</td><td>조인트는 GameObject 가 아님. 스킨 오브젝트의 <code>SkeletonPose::jointToObject</code> 에 조인트 → 오브젝트 행렬이 있음. 재생 중엔 Animator, 편집 모드엔 <code>ApplyRestSkinPoses</code> 가 기본 자세로 채움</td><td><code>Scene/GameObject.h</code>, <code>Scene/SkinPose.h</code></td></tr>
+<tr><td>컴포넌트 필드 종류</td><td>Float·Int·Bool·Float3·String 에 더해 Float2·Color·Enum·Asset·ObjectRef·MultilineString·Event 를 vtable 끝에 붙여 둠. 목록 필드는 Event(버튼 연결 목록) 하나뿐이고, 기본 구현은 JSON 배열 문자열로 풀어 씀</td><td><code>Scene/Behaviour.h</code> 의 <code>PropertyVisitor</code></td></tr>
+<tr><td>방문자 구현</td><td>셋: 인스펙터 <code>ImGuiPropertyVisitor</code>, 씬 파일 <code>JsonWriteVisitor</code>·<code>JsonReadVisitor</code></td><td><code>Editor/Editor.cpp</code>, <code>Scene/SceneSerializer.cpp</code></td></tr>
+<tr><td>되돌리기</td><td>씬 전체를 <code>SceneSerializer::SaveEditState</code> 로 찍어 두는 방식. 컴포넌트 값이 씬 파일에 저장되면 되돌리기도 따라옴</td><td><code>Editor/EditorHistory.cpp</code> 의 <code>EditorHistory::Commit</code></td></tr>
+<tr><td>Animator 클립</td><td><code>clip</code> 이름으로 고르고, 비우면 첫 클립</td><td><code>Scene/Animator.cpp</code> 의 <code>Animator</code></td></tr>
+</tbody>
+</table>
+<h3>두 모델의 발 조인트</h3>
+<table>
+<thead><tr><th>모델</th><th>발 쪽 조인트</th><th>단위</th></tr></thead>
+<tbody>
+<tr><td>MasterChief_v5.5_walk (Mixamo)</td><td><code>mixamorig:LeftFoot</code>·<code>LeftToeBase</code>·<code>LeftToe_End</code>, 오른쪽도 같음</td><td><code>Armature</code> 노드 scale 0.01 (조인트 행렬에 0.01 배가 들어감)</td></tr>
+<tr><td>Celeste (언리얼 마네킹식, 조인트 149개)</td><td><code>foot_l</code>·<code>ball_l</code>, <code>foot_r</code>·<code>ball_r</code>, <code>ik_foot_root</code>·<code>ik_foot_l</code>·<code>ik_foot_r</code></td><td>스케일 없음. 기본 자세 높이 <code>ball_l</code> 0.035 m, <code>foot_l</code> 0.085 m</td></tr>
+</tbody>
+</table>
+<p>Celeste 의 <code>Walk</code>·<code>Run</code> 클립은 <code>root</code>·<code>pelvis</code> 가 처음과 끝에서 같은 자리라 제자리 걷기입니다(glTF 키프레임에서 확인).</p>
+</section>
+
+<section id="others">
+<h2>2. 다른 엔진은 어떻게 하나</h2>
+<table>
+<thead><tr><th>엔진</th><th>방식</th></tr></thead>
+<tbody>
+<tr><td>Unity</td><td>뼈가 Hierarchy 의 Transform 이라, 빈 오브젝트나 Collider 를 발 뼈 밑에 두면 따라 움직임. Humanoid 아바타는 <code>Animator.GetBoneTransform(HumanBodyBones.LeftFoot)</code> 처럼 역할로 뼈를 찾음</td></tr>
+<tr><td>Unreal</td><td>스켈레톤에 소켓(뼈 + 오프셋)을 만들고 거기에 붙임. 발자국·물 튐은 Anim Notify(클립에 닿는 프레임 표시)를 많이 씀</td></tr>
+<tr><td>Godot</td><td><code>BoneAttachment3D</code> 노드가 고른 뼈를 따라감</td></tr>
+</tbody>
+</table>
+<p>이 표는 기억에 의존했고 각 엔진 문서로 다시 확인하지 않았습니다. 이 계획은 Unreal 소켓에 가깝습니다. "뼈 + 오프셋"을 고르는 방식이고, 다만 소켓을 스켈레톤이 아니라 컴포넌트 안에 둡니다.</p>
+</section>
+
+<section id="design">
+<h2>3. 설계 결정</h2>
+<h3 id="d-table">3.1 결정 표</h3>
+<table>
+<thead><tr><th>질문</th><th>결정</th><th>이유</th></tr></thead>
+<tbody>
+<tr><td>부착점을 어디에 두나</td><td><code>WaterInteractor</code> 안의 목록</td><td>사용자 결정. 오브젝트·컴포넌트가 늘지 않고, 렌더러가 포즈에서 바로 계산하므로 갱신 순서 문제가 없음</td></tr>
+<tr><td>조인트를 무엇으로 저장하나</td><td>이름(정확히 같은 문자열, 대소문자 구분). 같은 이름이 둘이면 첫 번째</td><td>번호는 다시 임포트하면 바뀔 수 있음. 드롭다운으로 고르므로 부분 일치가 필요 없음</td></tr>
+<tr><td>오프셋 단위</td><td>미터, 축은 조인트의 회전만(스케일 뺌)</td><td>MasterChief 는 조인트 행렬에 0.01 배가 들어 있어, 그대로 곱하면 같은 값이 모델마다 cm·m 로 달라짐(<a href="#d-pos">3.3</a>)</td></tr>
+<tr><td>반지름</td><td>점마다. 0 이면 컴포넌트 <code>radius</code></td><td>네 발 몬스터의 앞발·뒷발 크기가 다를 수 있음</td></tr>
+<tr><td>접촉 높이</td><td>컴포넌트 하나(<code>contactHeight</code>) 그대로</td><td>오프셋으로 점을 발바닥에 맞추면 기준이 같아짐. 점마다 둘 필요가 생기면 그때 추가</td></tr>
+<tr><td>타입 이름</td><td><code>JointPoint</code>, <code>Scene/JointPoint.h</code> <span class="tag p">제안</span></td><td><code>PropertyVisitor</code>(<code>Scene/Behaviour.h</code>)가 이 타입을 알아야 해서 물 전용 이름보다 일반 이름이 맞음. 나중에 검 궤적 손 부착 등에도 쓸 수 있음. 앞서 대화에서 쓴 이름은 <code>WaterContactPoint</code></td></tr>
+<tr><td>목록 저장</td><td><code>PropertyVisitor::JointPoints</code> 를 vtable 끝에 추가, 기본 구현은 JSON 배열 문자열</td><td>Event 와 같은 방식. 이미 빌드된 스크립트 DLL 이 그대로 동작함(<a href="#d-visitor">3.5</a>)</td></tr>
+<tr><td><code>footNames</code></td><td>남겨 둠. 점 목록이 비었을 때만 씀</td><td>기존 맵이 그대로 동작. 지울지는 옮긴 뒤 결정</td></tr>
+</tbody>
+</table>
+
+<h3 id="d-data">3.2 데이터</h3>
+<pre><code><span class="c">// Scene/JointPoint.h (제안)</span>
+struct JointPoint
+{
+    std::string joint;                  <span class="c">// 조인트 이름 그대로 (예: "ball_l", "mixamorig:LeftToeBase")</span>
+    DirectX::XMFLOAT3 offset{ 0, 0, 0 }; <span class="c">// 조인트 회전 축 기준, 미터</span>
+    float radius = 0.0f;                <span class="c">// 0 = 컴포넌트 값</span>
+};
+
+<span class="c">// Scene/WaterInteractor.h</span>
+std::vector&lt;JointPoint&gt; points;       <span class="c">// 비면 footNames 로 찾음</span></code></pre>
+<p>씬 파일에는 이렇게 들어갑니다.</p>
+<pre><code>"points": [
+  { "joint": "ball_l", "offset": [0.0, 0.0, 0.0], "radius": 0.0 },
+  { "joint": "ball_r", "offset": [0.0, 0.0, 0.0], "radius": 0.0 }
+]</code></pre>
+<p><code>points</code> 키가 없는 옛 씬 파일은 빈 목록으로 읽힙니다. 새 파일을 옛 빌드로 열면 모르는 키라 무시됩니다(<code>JsonReadVisitor</code> 는 Reflect 가 묻는 키만 읽음).</p>
+
+<h3 id="d-pos">3.3 점의 월드 위치</h3>
+<pre><code>M = jointToObject[j] × 스킨 오브젝트 월드
+p = M 의 이동 성분 + normalize(M.r[0])·offset.x + normalize(M.r[1])·offset.y + normalize(M.r[2])·offset.z</code></pre>
+<ul>
+<li>축을 정규화하므로 모델 스케일(MasterChief 0.01)과 오브젝트 스케일이 오프셋에 들어가지 않습니다. 오프셋 0.05 는 어느 모델이든 5 cm 입니다.</li>
+<li>조인트 축 방향은 리그마다 다릅니다(Mixamo 는 대개 뼈 방향이 y, 언리얼 마네킹은 x). 그래서 "아래로 3 cm" 의 축은 모델마다 다를 수 있고, 씬 뷰 표시(<a href="#d-gizmo">3.7</a>)를 보며 맞춥니다.</li>
+<li>오프셋이 0 이면 지금 <code>footNames</code> 경로와 같은 위치입니다. 이것을 1단계 검증에 씁니다.</li>
+</ul>
+
+<h3 id="d-order">3.4 발을 고르는 순서</h3>
+<ol>
+<li><code>useFeet</code> 가 꺼져 있으면 오브젝트 위치 하나. (지금과 같음)</li>
+<li><code>points</code> 가 비어 있지 않으면 목록의 점들. 조인트를 찾지 못한 점은 <b>건너뜁니다</b>. 오브젝트 위치로 대신하지 않습니다. 원점은 발이 아닌 자리이고, 늘 접촉 판정을 통과해 디딤 물결이 없으며(발을 드는 일이 없음), 대신 쓰면 설정이 틀렸다는 것이 화면에서 드러나지 않습니다. 인스펙터에 빨간 "missing" 을 띄웁니다.</li>
+<li><code>points</code> 가 비어 있으면 지금처럼 <code>footNames</code> 로 찾고, 없으면 오브젝트 위치 하나.</li>
+</ol>
+<p>발 기억의 키는 그대로 오브젝트 ID × 64 + f 이고, f 는 <b>목록 순번</b>입니다(찾은 점 중 몇 번째가 아님). 그래야 가운데 점 하나가 missing 이어도 뒤 점들의 속력·디딤 기억이 바뀌지 않습니다. 점은 64개까지 씁니다.</p>
+<p>조인트 이름 → 번호 찾기는 매 프레임 문자열 비교입니다(점 × 조인트 수, Celeste 2 × 149). 캐시는 측정해 보고 필요하면 넣습니다.</p>
+
+<h3 id="d-visitor">3.5 목록 저장 (PropertyVisitor)</h3>
+<ul>
+<li><code>PropertyVisitor</code> 의 마지막(<code>Event</code> 뒤)에 <code>virtual void JointPoints(const char* name, std::vector&lt;JointPoint&gt;&amp; value)</code> 를 붙입니다. 끝에 붙이면 이미 빌드된 스크립트 DLL 이 부르는 함수 순서가 그대로입니다.</li>
+<li>기본 구현은 Event 처럼 목록을 JSON 배열 문자열로 바꿔 <code>String</code> 으로 넘기고, 바뀌었으면 다시 읽습니다. 새 방문자가 이 함수를 구현하지 않아도 값이 사라지지 않습니다.</li>
+<li>재정의는 셋입니다. <code>JsonWriteVisitor</code> 는 JSON 배열, <code>JsonReadVisitor</code> 는 배열을 읽되 칸이 틀린 항목은 버림, <code>ImGuiPropertyVisitor</code> 는 <a href="#d-inspector">3.6</a>의 UI.</li>
+<li>되돌리기(<code>EditorHistory::Commit</code> → <code>SceneSerializer::SaveEditState</code>)와 재생 시작/정지(<code>EditorApp::StartPlay</code> → <code>SceneSerializer::SaveToString</code>)는 씬 직렬화를 거치므로 따로 할 일이 없습니다.</li>
+</ul>
+
+<h3 id="d-inspector">3.6 인스펙터</h3>
+<pre><code>points  [+]
+  [x] [ball_l          ▼]  offset [0.000 0.000 0.000]  radius [0.00]
+  [x] [ball_r          ▼]  offset [0.000 0.000 0.000]  radius [0.00]
+  [x] [toe_l           ▼]  missing</code></pre>
+<ul>
+<li>드롭다운은 이 오브젝트의 스킨 메시 조인트 목록입니다. 조인트가 149개라 위에 거르기 칸을 둡니다.</li>
+<li>스킨 메시가 없거나 모델을 못 찾으면 드롭다운 대신 이름을 직접 적는 칸을 보여 줍니다.</li>
+<li>조인트 목록은 렌더러와 같은 함수로 찾습니다. 지금 <code>RendererRainWaves.cpp</code> 안에만 있는 <code>FindSkinnedDescendant</code> 를 <code>Scene/SkinPose</code> 로 옮기고, "오브젝트 → 스킨 오브젝트·모델·스킨" 을 한 번에 돌려주는 함수를 둡니다 <span class="tag p">제안</span>. 인스펙터·씬 뷰·렌더러가 다른 스킨을 고르는 일이 없게 하려는 것입니다.</li>
+</ul>
+
+<h3 id="d-gizmo">3.7 씬 뷰 표시</h3>
+<ul>
+<li>지금 발 원은 디버그 뷰 25 에서만, 그리고 비·웅덩이·파동이 켜져 있을 때만 보입니다. 점을 맞추는 데는 이것만으로 부족합니다.</li>
+<li>그래서 <b>고른 오브젝트에 WaterInteractor 가 있으면</b> 에디터가 직접 점 위치를 계산해 그립니다. 렌더러 상태와 상관없습니다. 점마다 작은 십자와 반지름 원을 그리고, 인스펙터에서 마우스를 올린 줄의 점은 색을 바꿉니다.</li>
+<li>편집 모드에서는 <code>ApplyRestSkinPoses</code> 가 채운 기본 자세 위에 그려지고, 재생 중에는 걷는 발을 따라갑니다.</li>
+<li>디버그 뷰 25 의 접촉 원(초록·회색)은 그대로 둡니다.</li>
+</ul>
+</section>
+
+<section id="s1">
+<h2>1단계 — 데이터·저장·파동 <span class="tag">에디터 UI 없음</span></h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>Scene/JointPoint.h</code>: 타입, JSON 변환 함수 둘(인코드·디코드)</li>
+<li><input type="checkbox" disabled> <code>Scene/Behaviour.h</code>: <code>PropertyVisitor::JointPoints</code> 를 <code>Event</code> 뒤에, 기본 구현 = JSON 문자열</li>
+<li><input type="checkbox" disabled> <code>Scene/SceneSerializer.cpp</code>: <code>JsonWriteVisitor</code>·<code>JsonReadVisitor</code> 재정의</li>
+<li><input type="checkbox" disabled> <code>Scene/SkinPose</code>: <code>FindSkinnedDescendant</code> 이동, 스킨 찾기 함수, 점 월드 위치 함수(3.3 식)</li>
+<li><input type="checkbox" disabled> <code>Scene/WaterInteractor</code>: <code>points</code> 필드, <code>Reflect</code> 에 <code>JointPoints("points", points)</code>, 머리 주석에 3.4 순서</li>
+<li><input type="checkbox" disabled> <code>Graphics/RendererRainWaves.cpp</code>: <code>PrepareRainWaves</code> 발 모으기를 3.4 순서로. 키는 목록 순번</li>
+</ul>
+<p>이 단계에서는 씬 파일에 <code>points</code> 를 손으로 적어 시험합니다.</p>
+</section>
+
+<section id="s2">
+<h2>2단계 — 인스펙터·씬 뷰</h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>ImGuiPropertyVisitor::JointPoints</code>: +/x, 거르기 칸이 있는 조인트 드롭다운, 오프셋 DragFloat3(0.001 m), 반지름, missing 표시, 마우스 올린 줄 번호를 에디터에 남김</li>
+<li><input type="checkbox" disabled> 씬 뷰: 고른 오브젝트의 WaterInteractor 점을 십자 + 원으로(<code>DebugDraw::Line</code>)</li>
+</ul>
+</section>
+
+<section id="s3">
+<h2>3단계 — 테스트 맵·문서</h2>
+<ul class="todo">
+<li><input type="checkbox" disabled> <code>make_puddle_water_test_scene.py</code>: <code>CharacterMaterials.json</code> 의 Celeste 오브젝트·재질을 MasterChief 와 같은 방식으로 옮겨 오고, Animator <code>clip</code> <code>"Walk"</code>, WaterInteractor <code>points</code> = <code>ball_l</code>·<code>ball_r</code>. MasterChief 와 떨어진 웅덩이 자리에 둠. 테스트 맵은 <code>PuddleWater.json</code> 하나 그대로</li>
+<li><input type="checkbox" disabled> 웅덩이 기록이 이 맵으로 낸 숫자(<code>waveFeet</code>, 시간 측정, Celeste 가 보이는 SSR 캡처)가 바뀜. 웅덩이 기록의 맵 구성 줄(지금 MasterChief 만)에 "2026-12-10 뒤 Celeste 추가, 기록의 숫자는 추가 전 맵" 을 적음</li>
+<li><input type="checkbox" disabled> <code>water-contact-points-record.html</code>, 이 계획 머리에 "구현됨" 상자</li>
+<li><input type="checkbox" disabled> 용어집 <code>WaterInteractor</code> 행 고침(<code>points</code>, 발 고르는 순서), 필요하면 <code>JointPoint</code> 행</li>
+</ul>
+</section>
+
+<section id="verify">
+<h2>4. 검증</h2>
+<table>
+<thead><tr><th>무엇</th><th>어떻게</th><th>통과</th></tr></thead>
+<tbody>
+<tr><td>회귀</td><td>Celeste 를 넣기 전, 지금 <code>PuddleWater.json</code>(<code>points</code> 없음)을 고정 걸음으로 돌려 자동 검증 로그와 캡처를 바꾸기 전과 비교</td><td><code>waveFeet</code>·<code>waveStepTotal</code> 같음, 이미지 0 px 차이</td></tr>
+<tr><td>같은 위치 (오프셋 0)</td><td>MasterChief: <code>points</code> = <code>mixamorig:LeftToeBase</code>·<code>mixamorig:RightToeBase</code> vs <code>footNames</code> <code>"toebase"</code>. Celeste: <code>ball_l</code>·<code>ball_r</code> vs <code>"ball"</code></td><td>같은 프레임의 발 위치·접촉·이미지가 같음</td></tr>
+<tr><td>스케일 빠짐</td><td>MasterChief ToeBase 점에 오프셋 0.05 를 한 축에 줌</td><td>원이 5 cm 옮겨짐(0.05 cm 아님). Celeste 도 같은 값에 5 cm</td></tr>
+<tr><td>missing</td><td>없는 조인트 이름 하나를 가운데에 넣음</td><td>그 점만 빠지고 원점 발이 생기지 않음, 나머지 점 기억이 그대로</td></tr>
+<tr><td>Celeste 걷기</td><td>디버그 뷰 25 + 걷기 클립, 한 주기 캡처</td><td>두 원이 번갈아 초록·회색, 디딤 물결 둘</td></tr>
+<tr><td>저장·되돌리기</td><td>점 추가·수정 → 저장 → 다시 열기, Ctrl+Z / Ctrl+Y, 재생 시작/정지</td><td>값이 그대로 돌아옴</td></tr>
+<tr><td>스크립트 DLL</td><td>다시 빌드하지 않은 테스트 프로젝트 스크립트 DLL 로 씬 열기</td><td>스크립트 컴포넌트가 그대로 만들어지고 값이 유지됨</td></tr>
+<tr><td>빌드</td><td>솔루션 전체 빌드, D3D11·D3D12 로 한 번씩 실행</td><td>경고·디버그 레이어 새 메시지 없음</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="commits">
+<h2>5. 커밋 단위</h2>
+<ol>
+<li>1단계: 타입·방문자·저장·파동 (기존 맵 결과 그대로)</li>
+<li>2단계: 인스펙터·씬 뷰</li>
+<li>3단계: 테스트 맵 생성기·<code>PuddleWater.json</code>, 기록 문서·용어집·색인</li>
+</ol>
+</section>
+
+<section id="files">
+<h2>6. 바뀌는 파일</h2>
+<table>
+<thead><tr><th>파일</th><th>바뀜</th></tr></thead>
+<tbody>
+<tr><td><code>Scene/JointPoint.h</code>(+ <code>.cpp</code>) <span class="tag p">새 파일</span></td><td>타입, JSON 변환</td></tr>
+<tr><td><code>Scene/Behaviour.h</code></td><td><code>PropertyVisitor::JointPoints</code></td></tr>
+<tr><td><code>Scene/SceneSerializer.cpp</code></td><td>쓰기·읽기 방문자 재정의</td></tr>
+<tr><td><code>Scene/SkinPose.h</code>, <code>Scene/SkinPose.cpp</code></td><td><code>FindSkinnedDescendant</code> 이동, 스킨 찾기·점 위치 함수</td></tr>
+<tr><td><code>Scene/WaterInteractor.h</code>, <code>.cpp</code></td><td><code>points</code>, Reflect, 주석</td></tr>
+<tr><td><code>Graphics/RendererRainWaves.cpp</code></td><td><code>PrepareRainWaves</code> 발 모으기</td></tr>
+<tr><td><code>Editor/Editor.cpp</code></td><td>인스펙터 UI, 씬 뷰 표시</td></tr>
+<tr><td><code>SherlockEngine.vcxproj</code>(+ filters)</td><td>새 파일 등록</td></tr>
+<tr><td><code>Projects/SherlockTestScenes/Scripts/Tests/make_puddle_water_test_scene.py</code>, <code>Assets/Scenes/PuddleWater.json</code></td><td>Celeste 추가</td></tr>
+<tr><td><code>docs/</code></td><td>기록 문서, 용어집 행, <code>index.html</code></td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="unknown">
+<h2>7. 미확인 사항</h2>
+<ul>
+<li><b>Celeste 걸을 때 <code>ball</code> 높이:</b> 기본 자세는 0.035 m 지만 걷는 동안 디딘 발·든 발 높이는 재지 않았습니다. <code>contactHeight</code> 0.08 로 맞는지 3단계에서 잽니다.</li>
+<li><b>Celeste 를 웅덩이 맵으로 옮기는 일:</b> 생성기는 MasterChief 를 <code>MasterChiefWalk.json</code> 에서 오브젝트·재질 번호를 바꿔 옮깁니다. Celeste 는 재질이 많고(머리·눈·피부 등) 특수 재질 값이 있어 같은 방식으로 되는지 확인해야 합니다.</li>
+<li><b>Celeste 루트 방향:</b> 언리얼식 모델은 앞 방향이 다를 수 있습니다. 걷는 방향이 화면과 맞는지 배치할 때 봅니다.</li>
+<li><b>조인트 축 방향:</b> 3.3 대로 오프셋 축이 리그마다 다릅니다. 사용자가 헷갈리면 "캐릭터 축 기준" 오프셋을 선택으로 더할지 정합니다.</li>
+<li><b>인스펙터 드롭다운 비용:</b> 펼칠 때만 조인트 이름을 모으면 문제없을 것으로 보지만 확인하지 않았습니다.</li>
+</ul>
+</section>
+
+<section id="refs">
+<h2>8. 참고</h2>
+<ul>
+<li><a href="../puddle-water/puddle-water-plan.html#c-source">웅덩이 물 계획 3.6</a> — WaterInteractor 의 처음 설계</li>
+<li><a href="../puddle-water/puddle-water-record.html#i-feet">웅덩이 물 기록 4.5</a> — 지금 발 찾기·접촉·세기, <a href="../puddle-water/puddle-water-record.html#v-char">5.6</a> 캐릭터 발 검증과 <code>"toebase"</code>·0.08 m 로 바꾼 이유</li>
+<li><a href="../skinning-bone-debug/skinning-bone-debug-record.html">스키닝·본 디버그 기록</a> — <code>SkeletonPose</code>·본 디버그 표시</li>
+<li><a href="../ui-canvas/ui-canvas-plan.html#d-rules">게임 UI 계획 3.1</a> — <code>PropertyVisitor</code> 에 가상 함수를 끝에 붙이는 규칙(ABI)</li>
+<li>Unreal 스켈레탈 메시 소켓, Unity <code>HumanBodyBones</code>, Godot <code>BoneAttachment3D</code></li>
+</ul>
+</section>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,22 @@
+frames 240 Celeste id 25 MasterChief id 19
+map      rows=928  slots(Celeste)=[0, 1] slots(MasterChief)=[0, 1]  last waveFeet/stepTotal=('2', '231')
+names    rows=928  slots(Celeste)=[0, 1] slots(MasterChief)=[0, 1]  last waveFeet/stepTotal=('3', '231')
+points   rows=928  slots(Celeste)=[0, 1] slots(MasterChief)=[0, 1]  last waveFeet/stepTotal=('3', '231')
+offset   rows=928  slots(Celeste)=[0, 1] slots(MasterChief)=[0, 1]  last waveFeet/stepTotal=('3', '231')
+missing  rows=928  slots(Celeste)=[0, 2] slots(MasterChief)=[0, 1]  last waveFeet/stepTotal=('3', '231')
+names vs points: keys 928 / 928, identical rows 928
+offset Celeste     slot 0: |dp| min 0.049999 max 0.050001 m (n=232)
+offset Celeste     slot 1: |dp| min 0.049999 max 0.050001 m (n=232)
+offset MasterChief slot 0: |dp| min 0.049999 max 0.050001 m (n=232)
+offset MasterChief slot 1: |dp| min 0.049999 max 0.050001 m (n=232)
+missing: Celeste slots [0, 2], slot2 == points slot1: 232 / 232, slot0 == points slot0: 232
+[points]
+  Celeste     slot 0: h min 0.029 max 0.172, contact frames 150 / 232, landings 8 at [29, 44, 85, 102, 141, 157, 198, 215], contact speed median 2.43 m/s, h(contact) max 0.077
+  Celeste     slot 1: h min 0.032 max 0.154, contact frames 151 / 232, landings 9 at [1, 17, 57, 74, 114, 130, 170, 187, 227], contact speed median 2.43 m/s, h(contact) max 0.079
+  MasterChief slot 0: h min 0.003 max 0.221, contact frames 171 / 232, landings 7 at [17, 61, 81, 125, 145, 189, 209], contact speed median 1.90 m/s, h(contact) max 0.076
+  MasterChief slot 1: h min 0.003 max 0.163, contact frames 144 / 232, landings 3 at [48, 112, 176], contact speed median 1.90 m/s, h(contact) max 0.071
+[map]
+  Celeste     slot 0: h min 0.087 max 0.227, contact frames 88 / 232, landings 4 at [46, 104, 159, 217], contact speed median 2.42 m/s, h(contact) max 0.099
+  Celeste     slot 1: h min 0.084 max 0.236, contact frames 78 / 232, landings 4 at [21, 77, 134, 190], contact speed median 2.44 m/s, h(contact) max 0.100
+  MasterChief slot 0: h min 0.003 max 0.221, contact frames 171 / 232, landings 7 at [17, 61, 81, 125, 145, 189, 209], contact speed median 1.90 m/s, h(contact) max 0.076
+  MasterChief slot 1: h min 0.003 max 0.163, contact frames 144 / 232, landings 3 at [48, 112, 176], contact speed median 1.90 m/s, h(contact) max 0.071

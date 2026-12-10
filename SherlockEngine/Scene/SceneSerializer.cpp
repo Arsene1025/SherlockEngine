@@ -2,6 +2,7 @@
 #include "Scene/SceneSerializer.h"
 #include "Scene/Scene.h"
 #include "Scene/Camera.h"
+#include "Scene/JointPoint.h"
 #include "Graphics/Mesh.h"
 #include "Graphics/Model.h"
 #include "Core/AssetManager.h"
@@ -305,6 +306,7 @@ namespace
 		void Asset(const char* name, std::string& value, AssetKind) override { m_j[name] = value; }
 		void ObjectRef(const char* name, std::string& value) override { m_j[name] = value; }
 		void Event(const char* name, UIEventBase& value) override { m_j[name] = json::parse(UIEventEncode(value)); }
+		void JointPoints(const char* name, std::vector<JointPoint>& value) override { m_j[name] = json::parse(JointPointsEncode(value)); }
 	private:
 		json& m_j;
 	};
@@ -386,6 +388,13 @@ namespace
 			if (m_j.contains(name) && m_j[name].is_array())
 			{
 				UIEventDecode(value, m_j[name].dump());
+			}
+		}
+		void JointPoints(const char* name, std::vector<JointPoint>& value) override
+		{
+			if (m_j.contains(name) && m_j[name].is_array())
+			{
+				JointPointsDecode(value, m_j[name].dump());
 			}
 		}
 	private:

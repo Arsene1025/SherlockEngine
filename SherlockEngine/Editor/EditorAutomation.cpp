@@ -130,6 +130,10 @@ void EditorApp::ParseAutomation()
 	{
 		m_editor.SetShowUI(false);
 	}
+	if (const std::wstring scroll = GetCommandLineOption(L"inspector-scroll"); !scroll.empty())   // --inspector-scroll=<px> 또는 max (맨 아래)
+	{
+		m_editor.SetInspectorScroll(scroll == L"max" ? -1.0f : static_cast<float>(_wtof(scroll.c_str())));
+	}
 	m_auto.newScript = Log::ToUtf8(GetCommandLineOption(L"new-script").c_str());
 	m_auto.buildGame = Log::ToUtf8(GetCommandLineOption(L"build-game").c_str());
 	m_auto.buildScene = Log::ToUtf8(GetCommandLineOption(L"build-scene").c_str());

@@ -13,6 +13,9 @@
 #include "Graphics/Mesh.h"
 #include "Graphics/Model.h"
 #include "Scene/CameraComponent.h"
+#include "Scene/JointPoint.h"
+#include "Scene/SkinPose.h"
+#include "Scene/WaterInteractor.h"
 #include "UI/UIComponents.h"
 #include "UI/UIEvent.h"
 #include "UI/UISystem.h"
@@ -21,6 +24,7 @@
 #include <imgui_internal.h>   // DockBuilder (아직 내부 API)
 #include <ImGuizmo.h>
 #include <algorithm>
+#include <cctype>
 #include <cfloat>
 #include <cmath>
 #include <format>   // C++20: 드롭 라벨 서식
@@ -28,6 +32,18 @@
 #include <unordered_map>
 
 using namespace DirectX;   // 이 파일 안에서만
+
+namespace
+{
+	// 인스펙터에서 마우스를 올린 조인트 점 (ImGuiPropertyVisitor::JointPoints 가 쓰고, 씬 뷰의 WaterInteractor 점 표시가 읽고 비움).
+	// 패널 그리는 순서에 따라 한 프레임 늦을 수 있음 — 강조 표시라 상관없음.
+	struct JointPointHover
+	{
+		const std::vector<JointPoint>* list = nullptr;
+		int index = -1;
+	};
+	JointPointHover g_jointPointHover;
+}
 
 namespace
 {
@@ -591,6 +607,39 @@ void Editor::DrawSceneView(Engine& engine, const Callbacks& callbacks)
 						   XMFLOAT3(foot.position.x + foot.radius * std::cos(a1), foot.position.y, foot.position.z + foot.radius * std::sin(a1)), color);
 			}
 		}
+	}
+	// WaterInteractor 의 발 (docs/features/water-contact-points/water-contact-points-plan.html 3.7): 고른 오브젝트에 WaterInteractor 가
+	// 있으면 CollectFeet 의 발을 그림 — 비·웅덩이·디버그 뷰와 상관없이 (점을 맞출 때 봄). 노랑 십자 + 반지름 원,
+	// 인스펙터에서 마우스를 올린 접촉점은 하늘색. 편집 모드는 기본 자세, 재생 중에는 걷는 발을 따라감.
+	{
+		const auto& objects = engine.GetScene().GetObjects();
+		if (m_selected >= 0 && m_selected < static_cast<int>(objects.size()))
+		{
+			const GameObject& selected = *objects[m_selected];
+			const WaterInteractor* interactor = selected.GetBehaviour<WaterInteractor>();
+			if (interactor != nullptr && interactor->enabled)
+			{
+				std::vector<WaterInteractor::Foot> feet;
+				interactor->CollectFeet(engine.GetScene(), selected, feet);
+				const bool hoverList = !interactor->points.empty() && g_jointPointHover.list == &interactor->points;
+				DebugDraw& debug = engine.GetDebugDraw();
+				for (const WaterInteractor::Foot& foot : feet)
+				{
+					const bool hovered = hoverList && static_cast<int>(foot.slot) == g_jointPointHover.index;
+					const uint32_t color = hovered ? PackLineColor(0.3f, 0.9f, 1.0f) : PackLineColor(1.0f, 0.85f, 0.2f);
+					debug.Cross(foot.position, 0.03f, color);
+					constexpr int kSegments = 24;
+					for (int i = 0; i < kSegments; ++i)
+					{
+						const float a0 = XM_2PI * static_cast<float>(i) / kSegments;
+						const float a1 = XM_2PI * static_cast<float>(i + 1) / kSegments;
+						debug.Line(XMFLOAT3(foot.position.x + foot.radius * std::cos(a0), foot.position.y, foot.position.z + foot.radius * std::sin(a0)),
+								   XMFLOAT3(foot.position.x + foot.radius * std::cos(a1), foot.position.y, foot.position.z + foot.radius * std::sin(a1)), color);
+					}
+				}
+			}
+		}
+		g_jointPointHover = JointPointHover{};
 	}
 	// 선택 외곽선 (Renderer::RenderOutlinePass, 스텐실 두 번 그리기). 편집 중에만 — 고른 오브젝트와 그 자식을 다음 Render 가 그림.
 	{
@@ -1849,6 +1898,10 @@ namespace
 void Editor::DrawInspector(Engine& engine, const Callbacks& callbacks)
 {
 	DebugUI::BeginPanel("Inspector");
+	if (m_inspectorScroll > -1.0e8f)
+	{
+		ImGui::SetScrollY(m_inspectorScroll < 0.0f ? ImGui::GetScrollMaxY() : m_inspectorScroll);
+	}
 	Scene& scene = engine.GetScene();
 	if (m_selected < 0 || m_selected >= static_cast<int>(scene.GetObjects().size()))
 	{
@@ -2214,6 +2267,123 @@ namespace
 			if (removeAt >= 0)
 			{
 				value.calls.erase(value.calls.begin() + removeAt);
+			}
+			ImGui::PopID();
+		}
+		// 조인트 점 목록 (WaterInteractor::points, water-contact-points-plan 3.6): 점마다 조인트 드롭다운 (이 오브젝트의 스킨 메시 조인트,
+		// 거르기 칸) · 오프셋 · 반지름 · 삭제. 스킨 메시가 없으면 이름 칸. 조인트를 못 찾으면 빨간 missing
+		void JointPoints(const char* name, std::vector<JointPoint>& value) override
+		{
+			ImGui::PushID(name);
+			const Model* model = nullptr;
+			const ModelSkin* skin = nullptr;
+			if (m_owner != nullptr && m_scene != nullptr)
+			{
+				if (const GameObject* skinned = FindSkinnedDescendant(*m_owner))
+				{
+					skin = FindObjectSkin(*m_scene, *skinned, model);
+				}
+			}
+			ImGui::TextUnformatted(name);
+			ImGui::SameLine();
+			if (skin != nullptr)
+			{
+				ImGui::TextDisabled("(%zu, skeleton %zu joints)", value.size(), skin->joints.size());
+			}
+			else
+			{
+				ImGui::TextDisabled("(%zu, no skinned mesh)", value.size());
+			}
+			ImGui::SameLine();
+			if (ImGui::SmallButton("+"))
+			{
+				value.push_back(JointPoint{});
+			}
+			if (ImGui::IsItemHovered())
+			{
+				ImGui::SetTooltip("add a point and pick its joint (empty list = find joints by footNames)");
+			}
+			int removeAt = -1;
+			for (int i = 0; i < static_cast<int>(value.size()); ++i)
+			{
+				JointPoint& point = value[i];
+				ImGui::PushID(i);
+				ImGui::BeginGroup();
+				ImGui::Indent();
+				if (ImGui::SmallButton("x"))
+				{
+					removeAt = i;
+				}
+				ImGui::SameLine();
+				if (skin != nullptr)
+				{
+					ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.65f);
+					if (ImGui::BeginCombo("##joint", point.joint.empty() ? "(pick a joint)" : point.joint.c_str(), ImGuiComboFlags_HeightLarge))
+					{
+						static char filter[64] = "";
+						if (ImGui::IsWindowAppearing())
+						{
+							filter[0] = '\0';
+							ImGui::SetKeyboardFocusHere();
+						}
+						ImGui::SetNextItemWidth(-FLT_MIN);
+						ImGui::InputTextWithHint("##filter", "filter", filter, sizeof(filter));
+						std::string lowered = filter;
+						std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+						for (const uint32_t node : skin->joints)
+						{
+							if (node >= model->nodes.size()) continue;
+							const std::string& jointName = model->nodes[node].name;
+							if (!lowered.empty())
+							{
+								std::string candidate = jointName;
+								std::transform(candidate.begin(), candidate.end(), candidate.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+								if (candidate.find(lowered) == std::string::npos) continue;
+							}
+							if (ImGui::Selectable(jointName.c_str(), jointName == point.joint))
+							{
+								point.joint = jointName;
+							}
+						}
+						ImGui::EndCombo();
+					}
+					if (!point.joint.empty() && FindJointIndex(*model, *skin, point.joint) < 0)
+					{
+						ImGui::SameLine();
+						ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.3f, 1.0f), "missing");
+					}
+				}
+				else
+				{
+					char buffer[128];
+					strncpy_s(buffer, point.joint.c_str(), _TRUNCATE);
+					ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.65f);
+					if (ImGui::InputTextWithHint("##joint", "joint name, Enter", buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue))
+					{
+						point.joint = buffer;
+					}
+				}
+				ImGui::DragFloat3("offset", &point.offset.x, 0.001f, -1.0f, 1.0f, "%.3f");
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("metres along the joint's own axes (model scale is ignored)");
+				}
+				ImGui::DragFloat("radius", &point.radius, 0.005f, 0.0f, 1.0f, "%.3f");
+				if (ImGui::IsItemHovered())
+				{
+					ImGui::SetTooltip("0 = the component's radius");
+				}
+				ImGui::Unindent();
+				ImGui::EndGroup();
+				if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))
+				{
+					g_jointPointHover = JointPointHover{ &value, i };
+				}
+				ImGui::PopID();
+			}
+			if (removeAt >= 0)
+			{
+				value.erase(value.begin() + removeAt);
 			}
 			ImGui::PopID();
 		}

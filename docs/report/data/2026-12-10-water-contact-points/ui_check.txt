@@ -1,0 +1,11 @@
+ui_celeste  errors 0
+ui_chief    errors 0
+ui_play     errors 0
+ui_missing  errors 0
+roundtrip   errors 0
+roundtrip: points equal True, contactHeight 0.1 -> 0.10000000149011612
+  saved points: [{"joint": "foot_l", "offset": [0.0, 0.0, 0.0], "radius": 0.0}, {"joint": "foot_r", "offset": [0.0, 0.0, 0.0], "radius": 0.0}]
+undo        errors 0
+  log: [정보] 자동 검증: 'Celeste' 의 WaterInteractor enabled → 0
+  log: [정보] 되돌리기: 'Edit' (이력 위치 0/1)
+undo: enabled True, points equal True

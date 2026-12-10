@@ -154,6 +154,7 @@ public:
 	};
 	void SetLightIconMode(LightIconMode mode) { m_lightIconMode = mode; }
 	void SetShowUI(bool show) { m_showUI = show; }   // 씬 뷰 툴바 "UI" (자동 검증 --show-ui=0)
+	void SetInspectorScroll(float y) { m_inspectorScroll = y; }   // 자동 검증 --inspector-scroll: 인스펙터를 y px 로 (음수 = 맨 아래) 매 프레임 스크롤 — 긴 인스펙터 아래쪽 컴포넌트 스크린샷용
 	void SetMessage(const std::string& message) { m_lastMessage = message; }   // 메뉴 바의 상태 문구. 명령 큐에서 실행된 명령이 결과를 알릴 때 씀
 	// 자동 검증용: 클릭과 같은 코드 경로로 (u, v) 픽셀의 오브젝트를 고름.
 	int PickAt(Scene& scene, const Camera& camera, float u, float v) const { return Pick(scene, camera, u, v); }
@@ -294,6 +295,7 @@ private:
 	float m_lastUIPickX = -1000.0f, m_lastUIPickY = -1000.0f;
 	UISystem* m_hierarchyUI = nullptr;   // DrawHierarchy 동안 (UI 오브젝트 재부모화 때 화면 사각형 유지)
 	bool m_gizmoWorld = false;   // 기본 로컬(오브젝트 축). 툴바의 Local/World 로 고름
+	float m_inspectorScroll = -1.0e9f;   // SetInspectorScroll. −1e9 = 쓰지 않음
 	bool m_showUI = true;        // 편집 중 씬 뷰에 화면 공간 UI 를 그릴지 (툴바 "UI"). 재생 중에는 늘 그림
 	bool m_layoutBuilt = false;
 	char m_pathBuffer[260] = {};

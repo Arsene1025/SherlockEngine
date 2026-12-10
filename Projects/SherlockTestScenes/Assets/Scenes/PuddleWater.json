@@ -1048,6 +1048,360 @@
         1.0
       ],
       "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Celeste/material9",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.5,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/0 T_CELESTE_HEAD_BaseColor.jpg",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "Celeste/13 T_CELESTE_HEAD_Roughness.jpg",
+      "name": "MI_CELESTE_HEAD_01",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/12 T_CELESTE_HEAD_Normal.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 1.0,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "shadingModel": "skin",
+      "skinTransmission": 1.0,
+      "detailNormalTexture": "asset:Textures\\CharacterTest\\PoreNormal.png",
+      "detailNormalStrength": 0.3,
+      "detailUvScale": 40.0
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/1 T_CELESTE_LASHES_BASECOLOR.png",
+      "alphaCutoff": 0.3,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0,
+      "metallicRoughnessTexture": "",
+      "name": "M_CELESTE_LASHES",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.550000011920929,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.41145798563957214,
+        0.15001100301742554,
+        0.15625,
+        1
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0,
+      "metallicRoughnessTexture": "",
+      "name": "MI_CELESTE_CARUNCLE_01",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.550000011920929,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "shadingModel": "skin",
+      "skinTransmission": 1.0
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/3 T_EYES_BaseColor_ALTERNATIVE_01.jpg",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        1,
+        1,
+        1
+      ],
+      "emissiveTexture": "Celeste/2 T_EYES_EMISSIVE.jpg",
+      "metallic": 0,
+      "metallicRoughnessTexture": "",
+      "name": "MI_CELESTE_EYES_Alternative_01",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/14 T_EYES_NORMAL.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "Celeste/15 T_EYES_AO.jpg",
+      "roughness": 0.1,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "heightTexture": "asset:Textures\\CharacterTest\\CelesteEyeHeight.png",
+      "parallaxScale": 0.04,
+      "parallaxRefPlane": 1.0
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/3 T_EYES_BaseColor_ALTERNATIVE_01.jpg",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        1,
+        1,
+        1
+      ],
+      "emissiveTexture": "Celeste/2 T_EYES_EMISSIVE.jpg",
+      "metallic": 0,
+      "metallicRoughnessTexture": "",
+      "name": "MI_CELESTE_EYES_Alternative_01_4",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/14 T_EYES_NORMAL.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "Celeste/15 T_EYES_AO.jpg",
+      "roughness": 0.1,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "heightTexture": "asset:Textures\\CharacterTest\\CelesteEyeHeight.png",
+      "parallaxScale": 0.04,
+      "parallaxRefPlane": 1.0
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/5 T_CELESTE_Teeth_BASECOLOR.jpg",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0,
+      "metallicRoughnessTexture": "Celeste/6 T_CELESTE_Teeth_ROUGHNESS.jpg",
+      "name": "M_CELESTE_Teeth",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/4 T_CELESTE_TEETH_NORMAL.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "Celeste/16 T_CELESTE_Teeth_AO.jpg",
+      "roughness": 1.0,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/7 T_CELESTE_BODY_BaseColor.jpg",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "Celeste/18 T_CELESTE_BODY_Roughness.jpg",
+      "name": "MI_CELESTE_BODY_01",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/17 T_CELESTE_BODY_Normal.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 1.0,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "shadingModel": "skin",
+      "skinTransmission": 1.0,
+      "detailNormalTexture": "asset:Textures\\CharacterTest\\PoreNormal.png",
+      "detailNormalStrength": 0.3,
+      "detailUvScale": 40.0
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/9 T_CELESTE_SUIT_BaseColor_01.jpg",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 1.0,
+      "metallicRoughnessTexture": "Celeste/10 T_CELESTE_SUIT_OcclusionRoughnessMetallic.jpg",
+      "name": "MI_CELESTE_SUIT_01",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/8 T_CELESTE_SUIT_Normal.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "Celeste/10 T_CELESTE_SUIT_OcclusionRoughnessMetallic.jpg",
+      "roughness": 1.0,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/11 T_HAIR_WAVY_alpha_rgba.png",
+      "alphaCutoff": 0.4,
+      "baseColor": [
+        0.05851,
+        0.0397,
+        0.02508,
+        1
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0,
+      "metallicRoughnessTexture": "",
+      "name": "MI_CELESTE_Hair_06",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/19 T_HAIR_WAVY_normal.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.3799999952316284,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "shadingModel": "hair",
+      "hairShift": [
+        0.06,
+        -0.06
+      ],
+      "hairTransmission": 1.0
     }
   ],
   "meshes": [
@@ -1138,6 +1492,11 @@
         0.0
       ],
       "type": "sphere"
+    },
+    {
+      "meshIndex": 0,
+      "path": "Models\\Celeste\\Celeste.gltf",
+      "type": "model"
     }
   ],
   "objects": [
@@ -1803,6 +2162,77 @@
         1.0,
         1.0,
         1.0
+      ]
+    },
+    {
+      "id": 25,
+      "material": 18,
+      "mesh": 8,
+      "name": "Celeste",
+      "position": [
+        4.5,
+        0.0338591,
+        5.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slotMaterials": [
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        18
+      ],
+      "components": [
+        {
+          "type": "Animator",
+          "enabled": true,
+          "clip": "Walk",
+          "loop": true,
+          "speed": 1.0
+        },
+        {
+          "type": "WaterInteractor",
+          "enabled": true,
+          "radius": 0.12,
+          "strength": 1.0,
+          "useFeet": true,
+          "footNames": "toebase",
+          "contactHeight": 0.1,
+          "points": [
+            {
+              "joint": "foot_l",
+              "offset": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "radius": 0.0
+            },
+            {
+              "joint": "foot_r",
+              "offset": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "radius": 0.0
+            }
+          ]
+        }
       ]
     }
   ],

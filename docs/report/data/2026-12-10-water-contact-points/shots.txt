@@ -1,0 +1,9 @@
+front_60 rc=0 0 errors  waves=1 waveSteps=1 waveFeet=3 waveStepTotal=51
+top_60 rc=0 0 errors  waves=1 waveSteps=1 waveFeet=3 waveStepTotal=51
+front_84 rc=0 0 errors  waves=1 waveSteps=1 waveFeet=1 waveStepTotal=75
+top_84 rc=0 0 errors  waves=1 waveSteps=1 waveFeet=1 waveStepTotal=75
+front_112 rc=0 0 errors  waves=1 waveSteps=1 waveFeet=1 waveStepTotal=103
+top_112 rc=0 0 errors  waves=1 waveSteps=1 waveFeet=1 waveStepTotal=103
+d3d11 rc=0 0 errors  waves=1 waveSteps=1 waveFeet=2 waveStepTotal=81
+d3d12 rc=0 0 errors  waves=1 waveSteps=1 waveFeet=2 waveStepTotal=81
+gbv rc=0 0 errors  waves=1 waveSteps=1 waveFeet=3 waveStepTotal=51

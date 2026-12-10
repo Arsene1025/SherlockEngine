@@ -7,14 +7,25 @@
 #     지붕: (−9, 3, 3) 에 6 × 0.2 × 6 m — 그 아래는 마른 바닥 (차폐 맵).
 #     캐릭터: MasterChief_v5.5_walk (제자리 걷기 클립) 를 (1.5, 0, 3) 에 둠 (MasterChiefWalk.json 에서 오브젝트·재질을 가져옴).
 #             WaterInteractor 를 붙임 (4단계).
+#     Celeste: CharacterMaterials.json 의 캐릭터 설정 Celeste 를 CELESTE_POS 에 둠 (docs/features/water-contact-points/water-contact-points-plan.html
+#             3단계). Animator 클립 Walk (제자리 걷기 1.88 초, 한 걸음 약 57 프레임) + WaterInteractor 접촉점 foot_l·foot_r (발목, 조인트 직접
+#             지정, footNames 안 씀), contactHeight 0.10. 발볼 ball_l·ball_r 은 이 클립에서 발을 휘두르는 도중 4.1 cm 까지 내려와 디딘 발의
+#             높이 (최대 7.7 cm) 와 겹침 → 0.08 이면 걸음마다 디딤이 두 번. 발목은 디딤 8.5 ~ 10 cm, 휘두를 때 최저 10.5 cm 라 0.10 으로 갈림
+#             (docs/features/water-contact-points/water-contact-points-record.html).
+#             모델은 Nereides-Engine 의 애니메이션 118 개 판 (2026-12-10 교체).
 #   시점 (--cam-look):
 #     main   0,1.7,−4;0,0.6,8      웅덩이·기둥·벽·구가 한 화면 (스크린샷·디버그 뷰 24)
 #     low    0,0.6,−4;0,0.4,8      낮은 시점 (스치는 각 — 거울에 가까운 반사)
 #     top    1.5,6,−1;1.5,0,3      위에서 내려다봄 (파동·발 원, 디버그 뷰 25)
+#     celeste 4.5,1.4,2.5;4.5,0.3,5    Celeste 앞에서 (발과 물결)
+#     ctop   4.5,4,3.5;4.5,0,5        Celeste 위에서 (디버그 뷰 25, 발 원)
 # 검증 실행 예:
 #   SherlockEditor.exe --project=<SherlockTestScenes.sherlock> --scene=PuddleWater.json --cam-look=0,1.7,-4;0,0.6,8 --rain-time=12
 #                      --frame-dt=0.0166667 --exit-after=40 --screenshot=<png>   (--ssr=0 이면 끔, --debug-view=24 이면 SSR 진단 색)
 # 실행: python make_puddle_water_test_scene.py  (이 파일 기준으로 ../../Assets/Scenes 에 씀)
+#       python make_puddle_water_test_scene.py --add-celeste  지금 PuddleWater.json (에디터 저장본 — 2026-12-09 금속 구를 빼고 카메라를 옮김)
+#                                                             을 그대로 두고 Celeste 만 맨 뒤에 덧붙임. 이미 있으면 바꾸지 않음
+#       (2026-12-10 의 PuddleWater.json 은 --add-celeste 로 만듦. 전체 생성은 금속 구가 다시 생기고 카메라가 처음 값으로 돌아감)
 import json
 import math
 import os
@@ -25,6 +36,7 @@ SCENES = os.path.normpath(os.path.join(HERE, "..", "..", "Assets", "Scenes"))
 EYE = (0.0, 1.7, -4.0)
 TARGET = (0.0, 0.6, 8.0)
 # 표지 기둥 (x, z) 와 발광 색. 꼭대기 y = 2
+CELESTE_POS = (4.5, 5.0)    # (x, z). 웅덩이 안, 기둥·MasterChief 와 떨어진 자리. y 는 CharacterMaterials.json 의 값 그대로 (발바닥을 바닥에 맞춘 높이)
 PILLARS = [((-2.0, 1.0), (6.0, 1.2, 1.0)), ((2.0, 3.0), (1.0, 5.0, 1.5)), ((-2.5, 6.0), (1.2, 2.0, 6.0)),
            ((2.5, 8.0), (5.0, 4.5, 0.8)), ((-3.0, 11.0), (4.0, 1.0, 5.0)), ((3.0, 12.0), (1.0, 4.5, 4.5))]
 
@@ -47,6 +59,35 @@ def look(position, target):
     yaw = math.atan2(dx, dz)
     pitch = -math.atan2(dy, math.hypot(dx, dz))
     return yaw, pitch
+
+
+def add_celeste(scene, source):
+    """source (CharacterMaterials.json) 의 캐릭터 설정 Celeste 를 scene 의 맨 뒤에 덧붙임. 오브젝트 하나가 스킨 메시 (자식 없음).
+    Animator 는 자기 메시도 구동함 (Animator::CollectSkinTargets). 재질·메시는 scene 의 표 끝에 붙이고 번호를 바꿈."""
+    celeste = dict(next(o for o in source["objects"] if o["name"] == "Celeste"))
+    meshes, materials = scene["meshes"], scene["materials"]
+    mesh_map, material_map = {}, {}
+
+    def remap(table, src, index, target):
+        if index < 0:
+            return index
+        if index not in table:
+            target.append(src[index])
+            table[index] = len(target) - 1
+        return table[index]
+
+    celeste["mesh"] = remap(mesh_map, source["meshes"], celeste["mesh"], meshes)
+    celeste["material"] = remap(material_map, source["materials"], celeste["material"], materials)
+    celeste["slotMaterials"] = [remap(material_map, source["materials"], m, materials) for m in celeste.get("slotMaterials", [])]
+    celeste["position"] = [CELESTE_POS[0], celeste["position"][1], CELESTE_POS[1]]
+    celeste["rotation"] = [0.0, 0.0, 0.0]   # 바인드 자세에서 −Z (카메라 쪽) 를 봄
+    celeste["components"] = [
+        {"type": "Animator", "enabled": True, "clip": "Walk", "loop": True, "speed": 1.0},
+        {"type": "WaterInteractor", "enabled": True, "radius": 0.12, "strength": 1.0, "useFeet": True, "footNames": "toebase",
+         "contactHeight": 0.10, "points": [{"joint": "foot_l", "offset": [0.0, 0.0, 0.0], "radius": 0.0},
+                                           {"joint": "foot_r", "offset": [0.0, 0.0, 0.0], "radius": 0.0}]}]
+    celeste["id"] = max(o["id"] for o in scene["objects"]) + 1
+    scene["objects"].append(celeste)
 
 
 def main():
@@ -139,6 +180,7 @@ def main():
     scene["materials"] = materials
     scene["meshes"] = meshes
     scene["objects"] = objects
+    add_celeste(scene, base)
 
     env = dict(rain_scene["environment"])   # 하늘 큐브·IBL·BRDF LUT (CubemapSampleBrdf.dds — 계획 8.1 의 숫자와 같은 LUT)
     env["iblIntensity"] = 0.35   # 흐린 비 오는 날 (반사가 눈에 띄게 어둡게)
@@ -159,4 +201,13 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--add-celeste" in sys.argv:
+        current = load("PuddleWater.json")
+        if any(o["name"] == "Celeste" for o in current["objects"]):
+            print("PuddleWater.json already has Celeste")
+        else:
+            add_celeste(current, load("CharacterMaterials.json"))
+            save("PuddleWater.json", current)
+    else:
+        main()

@@ -6,18 +6,14 @@
 #include "RHI/BindingTypes.h"
 #include "Graphics/ShaderConstants.h"
 #include "Graphics/Mesh.h"
-#include "Graphics/Model.h"
-#include "Core/AssetManager.h"
 #include "Core/Log.h"
 #include "Core/Profiler.h"
 #include "Scene/Scene.h"
 #include "Scene/Camera.h"
 #include "Scene/GameObject.h"
 #include "Scene/Rain.h"
-#include "Scene/SkinPose.h"
 #include "Scene/WaterInteractor.h"
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <string>
 
@@ -25,7 +21,7 @@
 //
 // 카메라 xz 중심 Rain::waveSize 사각형을 waveResolution² 칸 높이장으로 덮고 1/60 초 고정 걸음으로 파동 방정식을 풂. 프레임 안에서:
 //   Prepare            PrepareRainWaves: 걸음 수 (시간 누산, 최대 4), 격자 중심 (칸 단위 스냅, 걸음을 하는 프레임에만 옮김), 발 목록
-//                      (WaterInteractor 의 발 조인트·시험용 발) → m_frameWave (b4 값), b0 rainWave
+//                      (WaterInteractor::CollectFeet 의 발·시험용 발) → m_frameWave (b4 값), b0 rainWave
 //   렌더 패스 밖       DispatchRainWaves: RainWaveSim × 걸음 수 (높이 세 장을 돌려 씀) → RainWaveSlope (기울기·높이 → 프레임 셋 t43)
 //   G-buffer / 포워드  재질 PS 의 ApplyWetNormal (MaterialSurface.hlsli) 이 웅덩이 노멀에 파동 기울기를 더함
 // 흔드는 것 (WaterInteractor·시험용 발) 이 없으면 텍스처도 만들지 않고 아무것도 하지 않음 (b0 rainWave = 0).
@@ -53,45 +49,6 @@ namespace
 		if (value <= 384) return 256;
 		if (value <= 768) return 512;
 		return 1024;
-	}
-
-	std::string ToLower(std::string text)
-	{
-		std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-		return text;
-	}
-
-	// "toe, foot" → { "toe", "foot" } (소문자, 앞뒤 공백 뺌, 빈 칸 버림)
-	std::vector<std::string> SplitNames(const std::string& names)
-	{
-		std::vector<std::string> result;
-		size_t start = 0;
-		while (start <= names.size())
-		{
-			size_t end = names.find(',', start);
-			if (end == std::string::npos) end = names.size();
-			std::string token = names.substr(start, end - start);
-			const size_t first = token.find_first_not_of(" \t");
-			const size_t last = token.find_last_not_of(" \t");
-			if (first != std::string::npos)
-			{
-				result.push_back(ToLower(token.substr(first, last - first + 1)));
-			}
-			start = end + 1;
-		}
-		return result;
-	}
-
-	// 이 오브젝트나 자손 중 스켈레톤 포즈가 있는 첫 스킨 메시 오브젝트 (모델은 루트 아래 자식 메시로 들어옴).
-	const GameObject* FindSkinnedDescendant(const GameObject& object)
-	{
-		const Mesh* mesh = object.GetMesh();
-		if (mesh != nullptr && mesh->IsSkinned() && !object.GetSkeletonPose().jointToObject.empty()) return &object;
-		for (const GameObject* child : object.GetChildren())
-		{
-			if (const GameObject* found = FindSkinnedDescendant(*child)) return found;
-		}
-		return nullptr;
 	}
 
 	struct WaveFoot
@@ -285,7 +242,7 @@ void Renderer::PrepareRainWaves(const Scene& scene, const Camera& camera)
 		}
 	}
 	// WaterInteractor (계획 3.6, 4단계)
-	AssetManager* assets = scene.GetAssets();
+	std::vector<WaterInteractor::Foot> feetOfObject;
 	for (const auto& objectPtr : scene.GetObjects())
 	{
 		const WaterInteractor* interactor = objectPtr->GetBehaviour<WaterInteractor>();
@@ -293,48 +250,16 @@ void Renderer::PrepareRainWaves(const Scene& scene, const Camera& camera)
 		sources = true;
 		const GameObject& object = *objectPtr;
 		const XMFLOAT3 origin = object.GetWorldPosition();
-		const float radius = std::clamp(interactor->radius, 0.02f, 1.0f);
 		const float strength = std::clamp(interactor->strength, 0.0f, 4.0f);
 		const float contactHeight = std::clamp(interactor->contactHeight, 0.0f, 1.0f);
 
-		// 발 위치: 스킨 메시 자손의 조인트 중 이름이 맞는 것. 없으면 오브젝트 위치 하나
-		std::vector<XMFLOAT3> positions;
-		if (interactor->useFeet && assets != nullptr)
+		// 발 위치: 접촉점 목록 → footNames 이름 찾기 → 오브젝트 위치 (WaterInteractor::CollectFeet, water-contact-points-plan 3.4)
+		interactor->CollectFeet(scene, object, feetOfObject);
+		for (const WaterInteractor::Foot& foot : feetOfObject)
 		{
-			if (const GameObject* skinned = FindSkinnedDescendant(object))
-			{
-				const MeshSource* source = scene.GetMeshSource(skinned->GetMesh());
-				const Model* model = (source != nullptr && source->type == MeshSource::Type::Model) ? assets->GetModel(source->modelPath) : nullptr;
-				int meshNode = -1;
-				const ModelSkin* skin = model != nullptr ? FindMeshSkin(*model, source->meshIndex, meshNode) : nullptr;
-				const GameObject::SkeletonPose& pose = skinned->GetSkeletonPose();
-				if (skin != nullptr && pose.jointToObject.size() == skin->joints.size())
-				{
-					const std::vector<std::string> names = SplitNames(interactor->footNames);
-					const XMMATRIX world = skinned->GetWorldMatrix();
-					for (size_t j = 0; j < skin->joints.size(); ++j)
-					{
-						const uint32_t node = skin->joints[j];
-						if (node >= model->nodes.size()) continue;
-						const std::string jointName = ToLower(model->nodes[node].name);
-						const bool match = std::any_of(names.begin(), names.end(), [&](const std::string& n) { return jointName.find(n) != std::string::npos; });
-						if (!match) continue;
-						const XMMATRIX jointWorld = XMLoadFloat4x4(&pose.jointToObject[j]) * world;
-						XMFLOAT3 p;
-						XMStoreFloat3(&p, jointWorld.r[3]);
-						positions.push_back(p);
-					}
-				}
-			}
-		}
-		if (positions.empty())
-		{
-			positions.push_back(origin);
-		}
-		for (size_t f = 0; f < positions.size() && f < 64; ++f)
-		{
-			const XMFLOAT3& p = positions[f];
-			const uint64_t key = object.GetId() * 64ull + f;
+			const XMFLOAT3& p = foot.position;
+			const float radius = foot.radius;
+			const uint64_t key = object.GetId() * 64ull + foot.slot;
 			WaveFootHistory& history = m_waveFootHistory[key];   // 처음 보는 발이면 frame = 0 (m_waveFrame 은 1 부터)
 			const bool contact = p.y - origin.y <= contactHeight;
 			const bool known = history.frame != 0 && history.frame + 1 == m_waveFrame;   // 지난 프레임에도 있었음

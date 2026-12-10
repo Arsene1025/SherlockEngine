@@ -1,0 +1,8 @@
+edit_main rc=0 0 errors  waves=1 waveSteps=1 waveFeet=0 waveStepTotal=19
+play_main rc=0 0 errors  waves=1 waveSteps=1 waveFeet=1 waveStepTotal=81
+play_top_v25 rc=0 0 errors  waves=1 waveSteps=1 waveFeet=1 waveStepTotal=81
+play_chief rc=0 0 errors  waves=1 waveSteps=1 waveFeet=1 waveStepTotal=81
+edit_main.png                    px=      0 max=0
+play_chief.png                   px=      0 max=0
+play_main.png                    px=      0 max=0
+play_top_v25.png                 px=      0 max=0

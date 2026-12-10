@@ -93,6 +93,7 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <header class="top">
 <h1>웅덩이 물 (화면 공간 반사 + 높이장 파동) 구현 기록</h1>
 <p><a href="puddle-water-plan.html">계획 · 웅덩이 물 (SSR + 높이장 파동)</a>의 1~4단계를 구현하고 검증한 기록입니다. 5단계(선택 과제)는 하지 않았습니다.</p>
+<p>발을 조인트로 직접 지정하는 후속 작업: <a href="../water-contact-points/water-contact-points-plan.html">WaterInteractor 접촉점 목록 계획</a>·<a href="../water-contact-points/water-contact-points-record.html">구현 기록</a>(2026-12-10).</p>
 <p class="foot">기준: 커밋 c780107 + 작업 트리(2026-12-09). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.<br>측정 원자료와 스크립트: <code>docs/report/data/2026-12-09-puddle-water/</code></p>
 </header>
 
@@ -352,6 +353,7 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <p>테스트 맵은 <code>Projects/SherlockTestScenes/Assets/Scenes/PuddleWater.json</code> 하나이고, 생성기는 <code>Projects/SherlockTestScenes/Scripts/Tests/make_puddle_water_test_scene.py</code> 입니다.</p>
 <ul>
 <li>구성: 30 m 바닥, 발광 표지 기둥 6개(0.2 × 2 × 0.2 m), z = 14 벽과 창 셋·간판,<br>거칠기 0.05 금속 구, 지붕(밑은 마른 바닥), <code>MasterChief_v5.5_walk</code> + <code>WaterInteractor</code>.</li>
+<li>2026-12-10 이후 맵: 금속 구를 빼고 카메라를 옮긴 에디터 저장본(커밋 <code>dddb304</code>)에 Celeste 를 더했습니다(<a href="../water-contact-points/water-contact-points-record.html#scene">접촉점 기록 7장</a>). 이 기록의 숫자는 그 전 맵에서 쟀습니다.</li>
 <li>비: <code>Rain.json</code> 에서 가져옴(웅덩이 0.8, 튐 끔, 바람 0). SSR 켬, TAA·블룸·블러·모션 블러 끔.</li>
 <li>시점(<code>--cam-look</code>): main <code>0,1.7,-4;0,0.6,8</code>, low <code>0,0.6,-4;0,0.4,8</code>, top <code>1.5,6,-1;1.5,0,3</code>.</li>
 </ul>
