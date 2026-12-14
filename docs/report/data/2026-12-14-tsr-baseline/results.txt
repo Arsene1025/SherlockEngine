@@ -1,0 +1,51 @@
+== 2026-12-14 TSR 계획 전 기준 측정 (Nereides BaseTutorial_KJW, 재생 정지) ==
+장면: Projects/SherlockTestScenes/Assets/Scenes/JSH/BaseTutorial_KJW.json 사본 두 개 (스크래치)
+  KJW_EmisOn  = SciFiBase 발광 11개를 git HEAD(449fe76e 이후) 값으로 되살림 (작업 트리에서는 사용자가 0 으로 꺼 둠)
+  KJW_EmisOff = 작업 트리 그대로
+실행: run.py — 프레임마다 SherlockEditor.exe 를 따로 띄움
+  --scene=<사본> --play=1 --particle-step=0.0166667 --gizmos=0 --maximize-on-play=1 --exit-after=N --screenshot=...
+  화면 1280x720 전체가 씬 뷰. 캐릭터(500~790, 200~720)·HUD·안내 글은 측정에서 뺌
+발광 마스크: TAA 끔 평균 화면에서 발광 켬 - 끔 > 12 단계인 픽셀 875 px, 둘레 2 px 포함 5,085 px
+
+발광 텍스처·샘플러 확인
+  emission = emissive x emissiveTexture (MaterialSurface.hlsli EvaluateMaterialSurface)
+  SciFiBase 재질 sampler 2 = AnisotropicWrap (비등방 16, MipLODBias 0), 밉 끝까지 (TextureSettings.json 에 항목 없음 = 기본)
+  텍스처 안 가는 띠: Box_square 세로 4 텍셀, Barels1 · use.jpg 2 텍셀, Philar01 가로 8 텍셀
+
+== 1차 (옛 빌드 10:00, 300~308, 9 프레임) ==
+                 나머지 |dY|    발광+둘레 |dY| / >16
+발광 켬 + TAA    0.316          1.083 / 1.64 %
+발광 끔 + TAA    0.305          0.514 / 0.04 %
+발광 켬 TAA 끔   0.046          0.078 / 0.02 %
+가장 심한 곳: 화면 위 벽 패널 아래 1 px 높이 흰 가로선 (y 144~160 줄). hot_zoom.png
+  TAA 끔은 또렷, TAA 켬은 거의 사라졌다가 4 프레임 중 한 번 희미하게 나타남
+
+== 2차 (같은 바이너리, .cso 만 바꿈, 300~316, 17 프레임) == ana2_out.txt
+B = 기준 셰이더, Y = 클립 우회 (TaaPixelShader_clip_bypass.hlsl: 클립 결과와 원래 히스토리를 smoothstep(0.5, 0.9, |f|) 로 섞음)
+                 나머지 |dY|   발광+둘레 |dY| >4 >16       선 밝기 (TAA 끔 122.3)
+B_on             0.392         1.670 5.53 % 2.12 %         67.7
+B_on2 (반복)     0.435         1.922 6.02 % 2.32 %         67.6
+B_off            0.423         0.592 1.81 % 0.04 %         38.6
+Y_on             0.412         1.690 3.96 % 0.91 %         87.3
+Y_off            0.400         0.590 1.82 % 0.04 %         38.7
+byp_zoom.png: 왼쪽 4 칸 기준, 가운데 4 칸 우회, 오른쪽 TAA 끔. 우회는 흰 선이 4 프레임 내내 남음
+
+== 측정 방법의 한계 ==
+같은 셰이더·같은 프레임을 두 번 찍은 차 (B_on vs B_on2): 평균 0.305 (0.17~0.40). TAA 끔은 0.05.
+→ 프레임마다 프로세스를 새로 띄우면 TAA 히스토리가 실행마다 달라서, 화면 전체 |dY| (0.3~0.4) 는 대부분 이 잡음.
+→ 1차의 옛 빌드 0.316 과 2차의 0.39~0.44 차이도 회귀인지 판단할 수 없음.
+→ 선 밝기와 >16 단계 비율은 잡음보다 차이가 커서 믿을 만함.
+주의: 이 씬은 마우스로 카메라를 돌림. 찍는 동안 창 위에서 마우스가 움직이면 카메라가 돎 (1차 on_noaa 306 프레임)
+
+== 3차: 지금 빌드 TAA 끔 (N_on, 300~316) ==
+N_on  나머지 0.179 / >16 0.14 %   선 둘레 1.220 / >16 0.42 %   선 밝기 117.0
+옛 빌드 TAA 끔 (300~308) 은 나머지 0.046. 지금 빌드는 TAA 를 꺼도(지터도 꺼짐) 모든 형상 가장자리가 고르게 바뀜
+→ 실행마다 카메라가 조금씩 다른 자리로 보임 (추정). --particle-step 은 파티클, --frame-dt 는 모션 블러 보정만 고정
+→ 계획 0단계에 게임 업데이트 dt 고정 실행 인자 추가
+
+== FSR2 lock 원문 확인 (raw.githubusercontent.com/GPUOpen-Effects/FidelityFX-FSR2 master, shaders/) ==
+ffx_fsr2_lock.h ComputeThinFeatureConfidence: 비 max/min < 1.05 = 비슷함, 중심이 다른 이웃 min/max 밖 = 능선, 2x2 넷 중 하나라도 다 비슷하면 기각
+ffx_fsr2_postprocess_lock_status.h UpdateLockStatus: 새 lock 수명 1 (이미 있었으면 2), 수명 > 1 에서 휘도 차 (1 - min/max) > 0.1 이면 kill,
+  수명 *= (1 - reactive), *= (depthClip < 0.1), lock 항 = sat(sat((수명 - 1) * 4) * min/max(lock 휘도, 이번 휘도))
+ffx_fsr2_accumulate.h RectifyHistory: 상자 밖일 때 lerp(clamp, history, sat(max(불안정, lock 항) * (1 - sqrt(reactive))))
+  FinalizeLockStatus: 다음 UV 화면 밖이면 kill, 수명 -= 업샘플 무게 / (지터 길이 * 프레임당 평균 Lanczos 무게)

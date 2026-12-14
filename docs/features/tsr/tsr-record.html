@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기록 · TSR식 시간 업스케일러 구현 — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+.tag.u { background: var(--err-bg); color: var(--err); }
+ul.todo { list-style: none; padding-left: 4px; }
+ul.todo > li { margin: 7px 0; padding-left: 26px; position: relative; }
+ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
+figure { margin: 12px 0; }
+figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; display: block; }
+figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
+.foot { color: var(--ink3); font-size: 13px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#overview">0. 한눈에 보기</a>
+  <b>구현</b>
+  <a href="#built">1. 만든 것</a>
+  <a class="sub" href="#b-pass">1.1 패스와 프레임 순서</a>
+  <a class="sub" href="#b-accum">1.2 누적 패스가 하는 일</a>
+  <a class="sub" href="#b-size">1.3 렌더 크기와 출력 크기</a>
+  <a class="sub" href="#b-ui">1.4 설정 · 실행 인자 · 에디터</a>
+  <a href="#diff">2. 계획과 달라진 것</a>
+  <b>측정</b>
+  <a href="#measure">3. 측정</a>
+  <a class="sub" href="#m-lines">3.1 가는 선 (Tsr 맵, 배율 1)</a>
+  <a class="sub" href="#m-scenes">3.2 PuddleWater · Sponza</a>
+  <a class="sub" href="#m-rain">3.3 비 줄기</a>
+  <a class="sub" href="#m-move">3.4 카메라 이동</a>
+  <a class="sub" href="#m-scale">3.5 렌더 배율</a>
+  <a class="sub" href="#m-perf">3.6 GPU 시간</a>
+  <a class="sub" href="#m-check">3.7 회귀 · 백엔드 · 검증 레이어</a>
+  <a href="#gates">4. 계획의 단계 기준과 대조</a>
+  <b>마무리</b>
+  <a href="#issues">5. 풀리지 않은 문제</a>
+  <a href="#todo">6. 사용자가 정할 일</a>
+  <a href="#files">7. 바뀐 파일</a>
+  <a href="#data">8. 원자료</a>
+</nav>
+<main>
+<header class="top">
+  <h1>TSR식 시간 업스케일러 — 구현 기록</h1>
+  <p><a href="tsr-plan.html">TSR식 시간 업스케일러 계획</a>을 구현하고 잰 결과입니다. 옛 TAA(<code>PS_Taa</code>) 옆에 컴퓨트 패스 두 개(준비·누적)로 된 TSR 모드를 새로 만들었습니다. 가는 선은 FSR2 식 lock 으로 지키고, 비·파티클·궤적은 자동으로 만든 반응 마스크로 다루며, 렌더 크기와 출력 크기를 나눴습니다.</p>
+  <div class="box warn"><p><b>코드 상태.</b> 코드는 메인 작업 트리가 아니라 분리된 작업 트리 <code>C:\Users\User\Desktop\SherlockEngine-tsr</code>(커밋 <code>8cf5ea6</code> 기준)에 있고 <b>커밋하지 않았습니다</b>. 메인 작업 트리에서 다른 작업(데칼)이 같은 파일 몇 개(<code>Renderer.cpp</code>·<code>Renderer.h</code>·<code>ShaderConstants.h</code>·<code>DebugUI.cpp</code> 등)를 고치고 있어서 따로 뒀습니다. 합치기와 커밋은 사용자가 정할 일입니다(<a href="#todo">6장</a>). 패치 사본은 원자료 폴더의 <code>tsr-impl.patch</code> 입니다.</p></div>
+  <p>2026-12-14 작성. 측정은 D3D11 Release, RTX 3060, 에디터 씬 뷰 732×445 입니다.</p>
+  <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다.<br>경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다.</p>
+</header>
+
+<section id="overview">
+<h2>0. 한눈에 보기</h2>
+<table>
+<thead><tr><th>항목</th><th>결과</th></tr></thead>
+<tbody>
+<tr><td>가는 선 (Tsr 맵, 배율 1)</td><td>선 밝기: TAA 끔 240, 옛 TAA 173, TSR 208.<br>가로 띠 이웃 프레임 |dY|: 옛 TAA 1.158, TSR 0.447.<br>16 단계 넘는 튐: 옛 TAA 2.39 %, TSR 0.22 %.<br>lock 을 끄면 옛 TAA 와 거의 같아지므로(173.7 / 1.204), 좋아진 몫은 lock 에서 옵니다.</td></tr>
+<tr><td>다른 장면 (배율 1, 기본값)</td><td>Sponza 정지 |dY|: 옛 TAA 0.199, TSR 0.200 (선명도 6.39 → 6.55).<br>PuddleWater: 0.150 → 0.172. 늘어난 몫은 반응 마스크가 빗줄기에 걸린 것이고, 반응 마스크를 끄면 0.144 입니다.</td></tr>
+<tr><td>비 줄기</td><td>반응 마스크 덕분에 옛 TAA 보다 벽 +20 %, 바닥 +15 % 더 또렷합니다(TAA 끔과는 아직 거리가 있음).</td></tr>
+<tr><td>정지 비중 0.04 + 필터 최소 섞기 1</td><td>비 지표가 옛 TAA 기본값 이상으로 남은 채 Sponza 정지 |dY| 0.199 → 0.077 (선명도 6.39 → 6.00). 기본값 후보입니다.</td></tr>
+<tr><td>렌더 배율 &lt; 1</td><td>0.5 에서 장면 패스 GPU 시간이 절반이 되고 뒤 패스(DoF·모션 블러·외곽선·UI·번개)도 깨지지 않습니다. 다만 가는 선이 구슬처럼 끊기고, 0.67 은 세로 띠의 깜빡임이 옛 TAA 보다 큽니다. 원인을 찾지 못해 <b>기본 배율은 1</b> 로 두었습니다(<a href="#issues">5장</a>).</td></tr>
+<tr><td>회귀·검증</td><td>TAA 끔 화면은 구현 전과 비트 동일, 옛 TAA 는 반복 잡음 안.<br>D3D11·D3D12 지표가 같고, D3D12 GPU 기반 검증 오류는 0 건입니다.</td></tr>
+</tbody>
+</table>
+<figure><img src="../../report/data/2026-12-14-tsr/lines-scale1.png" alt="TAA 끔, 옛 TAA, TSR 배율 1 의 가는 띠 확대"><figcaption>Tsr 맵 166 프레임 가는 띠 확대(3 배). 위부터 TAA 끔, 옛 TAA, TSR 배율 1. TAA 를 끄면 이 프레임에서 가장 가는 띠 몇 개가 아예 보이지 않고, 옛 TAA 는 가는 띠가 흐리며, TSR 은 모든 띠가 이어져 보입니다.</figcaption></figure>
+</section>
+
+<section id="built">
+<h2>1. 만든 것</h2>
+<h3 id="b-pass">1.1 패스와 프레임 순서</h3>
+<p>TSR 은 옛 TAA 를 대신하는 모드입니다. 씬 설정 <code>taaMode</code>(0 = 옛 TAA, 1 = TSR)로 고르고, TAA 가 켜져 있을 때만 씁니다. 렌더 배율을 1 보다 낮추면 TAA 설정과 상관없이 TSR 이 돌아 출력 크기로 올립니다.</p>
+<table>
+<thead><tr><th>순서</th><th>패스</th><th>크기</th><th>코드</th></tr></thead>
+<tbody>
+<tr><td>장면 패스 끝</td><td>불투명 사본: 이펙트 패스(파티클·비·궤적) 직전에 hdr 를 복사. 반응 마스크용이고, 이펙트가 그려지는 프레임에만 함</td><td>렌더</td><td><code>Graphics/RendererTsr.cpp</code> 의 <code>CopyOpaqueForTsr</code>, <code>Graphics/Renderer.cpp</code> 의 <code>RenderScenePass</code></td></tr>
+<tr><td>HDR 효과 처음</td><td>준비 (<code>CS_TsrPrepare</code>):<br>① 재구성 깊이 — 이번 3×3 최소 깊이를 지난 프레임 자리의 2×2 에 <code>InterlockedMin</code> 으로 흩뿌림<br>② lock 판정용 밝기<br>③ 8×8 묶음마다 로그 평균 밝기 (밝기 변화 감지)<br>④ 반응 마스크 = min(0.9, 효과 전후 톤매핑 색 차의 최대 성분 × 배율)</td><td>렌더</td><td><code>Shaders/TsrPrepareComputeShader.hlsl</code></td></tr>
+<tr><td></td><td>누적 (<code>CS_TsrAccumulate</code>): 1.2 절. 히스토리·메타데이터·후처리 hdr 를 한 번에 씀 (TaaCopy 없음)</td><td>출력</td><td><code>Shaders/TsrAccumulateComputeShader.hlsl</code></td></tr>
+<tr><td></td><td>출력 크기 깊이 (<code>PS_TsrDepth</code>): 배율 &lt; 1 일 때만. 뒤 패스(DoF·외곽선·월드 UI)가 쓸 깊이를 렌더 깊이에서 가장 가까운 픽셀로 만듦. 배율 1 은 메인 뷰 깊이를 그대로 빌려 씀</td><td>출력</td><td><code>Shaders/TsrDepthPixelShader.hlsl</code></td></tr>
+<tr><td>그 뒤</td><td>DoF → 모션 블러 → 블러 → 번개 → 블룸 → 톤매핑 → 외곽선 → 월드 UI 가 출력 크기 후처리 뷰(<code>m_mainPost</code>)에서 돎</td><td>출력</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::Render</code> (<code>finalView</code>)</td></tr>
+</tbody>
+</table>
+<p>타깃은 <code>Graphics/Renderer.h</code> 의 <code>TsrTargets</code> 에 모았습니다. 히스토리·메타데이터(RGBA16F)와 재구성 깊이(R32_UINT)는 두 장씩 번갈아 쓰고, lock 밝기·묶음 밝기·반응 마스크·불투명 사본은 한 장씩입니다. 타깃을 만들지 못하면 <code>failed</code> 를 세우고 배율 1 의 옛 경로로 돌아갑니다.</p>
+
+<h3 id="b-accum">1.2 누적 패스가 하는 일</h3>
+<p>출력 픽셀마다 지터만큼 옮긴 자리에서 가장 가까운 렌더 픽셀 <code>ri</code> 를 고르고 다음을 합니다.</p>
+<ol>
+<li><b>이번 프레임 3×3:</b> YCoCg 평균·표준편차·최소·최대, 재구성 필터(지터를 따라 옮긴 가우시안 × 1/(1+Y), 폭은 씬의 <code>taaFilterWidth</code>), 가장 가까운 깊이와 그 픽셀의 속도(팽창), 반응 마스크 최대값.</li>
+<li><b>표본 신뢰도:</b> 가장 가까운 표본까지의 출력 픽셀 거리 d 로 exp(−2.29 d²). 이번 프레임 비중 α 에 신뢰도 / 0.70(배율 1 에서 지터가 고를 때의 평균)을 곱합니다.</li>
+<li><b>깊이 거절 (FSR2 <code>ComputeDepthClip</code>):</b> <code>ri</code> 의 지난 자리에서 재구성 깊이가 이번 깊이보다 필요한 간격 이상 앞이면, 지난 프레임에 그 자리를 다른 것이 가린 것으로 봅니다. 히스토리를 그만큼 버립니다(α 를 1 쪽으로, 상자를 좁힘, lock 풀기).</li>
+<li><b>lock (FSR2):</b> <code>ri</code> 의 표본이 이 출력 픽셀 안에 떨어지고, 능선 판정(밝기 비 1.05, 2×2 네 묶음)을 통과하면 새 lock 을 겁니다. 수명은 1 이고, 이미 lock 이 있었으면 2 입니다. 수명이 1 을 넘는 lock 은 히스토리를 이웃 상자로 자르는 정도를 풉니다. 묶음 밝기가 10 % 넘게 바뀌거나, 반응 마스크나 깊이 거절이 걸리면 풉니다. 수명은 받은 표본 몫만큼 줄어서(위상 한 바퀴에 평균 1) 다시 걸리지 않으면 사라집니다.</li>
+<li><b>깜빡임 감지:</b> 옛 TAA 와 같은 규칙으로 ±f 를 메타데이터에 둡니다. f 만큼 α 를 절반까지 줄이고, 상자를 γ = lerp(1, γmax, f) 배 넓힙니다.</li>
+<li><b>히스토리 자르기:</b> 배율 1 은 옛 TAA 와 같은 mean ± σ·γ 상자로 자릅니다. 업스케일일 때는 FSR2 처럼 정지 픽셀 상자를 최대 20 배 넓히고 이웃 최소·최대로 묶습니다. 그 뒤 lock 기여 × (1 − √반응)만큼 자르기 전 값으로 되돌립니다.</li>
+<li><b>섞기:</b> α 를 반응 마스크·깊이 거절만큼 1 쪽으로 옮기고, 1/(1+Y) 무게로 섞습니다.</li>
+</ol>
+<p>메타데이터 텍스처는 (±깜빡임 f, lock 수명, lock 밝기, 0) 입니다. 디버그 표시(<code>--tsr-debug=</code>)는 1 lock 기여, 2 깊이 거절, 3 반응, 4 깜빡임을 어두운 회색 결과 위에 빨강으로 그립니다.</p>
+<figure><img src="../../report/data/2026-12-14-tsr/debug-lock.png" alt="lock 기여 디버그 표시"><figcaption>lock 기여 표시(<code>--tsr-debug=1</code>, 배율 1, 160 프레임). 가는 띠·기둥·살에만 lock 이 걸리고 벽·바닥 같은 넓은 면에는 걸리지 않습니다.</figcaption></figure>
+
+<h3 id="b-size">1.3 렌더 크기와 출력 크기</h3>
+<ul>
+<li>메인 뷰(<code>m_mainView</code>)를 출력 × 배율 크기로 그립니다. 씬 뷰 텍스처(색)만 출력 크기입니다(<code>Graphics/RendererTargets.cpp</code> 의 <code>CreateViewTarget</code>, <code>SetSceneTarget</code>, <code>EnsureGameTarget</code>; <code>Graphics/RendererTsr.cpp</code> 의 <code>UpdateMainRenderScale</code>). 배율은 0.25~1 로 묶습니다.</li>
+<li>지터 위상 수는 배율 1 에서 8, 배율 s &lt; 1 에서 ceil(8 / s²) 입니다(0.75 → 15, 0.67 → 18, 0.5 → 32). <code>Graphics/Renderer.cpp</code> 의 <code>UploadPerFrameConstants</code> 에 있습니다.</li>
+<li>재질 샘플러의 밉 바이어스는 log2(배율) + <code>tsrMipBias</code> 입니다. 이를 위해 <code>SamplerDesc</code> 에 <code>mipLodBias</code> 칸을 더했고, 바이어스별 샘플러를 캐시합니다(<code>RHI/ResourceDesc.h</code>, <code>Graphics/RendererTsr.cpp</code> 의 <code>GetMaterialSampler</code>).</li>
+<li>모션 블러가 속도를 읽을 때 같은 UV 의 속도 픽셀을 읽게 바꿨습니다(<code>Shaders/Temporal.hlsli</code> 의 <code>LoadVelocityPixels</code>). 크기가 같으면 예전과 같은 픽셀입니다. 외곽선 패스는 깊이를 인자로 받습니다(<code>Graphics/RendererOutline.cpp</code> 의 <code>RenderOutlinePass</code>).</li>
+</ul>
+
+<h3 id="b-ui">1.4 설정 · 실행 인자 · 에디터</h3>
+<table>
+<thead><tr><th>설정</th><th>자리</th><th>실행 인자</th><th>에디터</th></tr></thead>
+<tbody>
+<tr><td>TAA 모드 (0 옛 TAA / 1 TSR)</td><td>씬 <code>PostProcessSettings::taaMode</code>, JSON <code>taaMode</code> (없으면 0)</td><td><code>--tsr=0|1</code></td><td>Post process › TAA mode</td></tr>
+<tr><td>렌더 배율 (기본 1)</td><td><code>RenderSettings::renderScale</code> (저장 안 함)</td><td><code>--render-scale=</code></td><td>Render settings › Render scale</td></tr>
+<tr><td>lock · 깊이 거절 (기본 켬)</td><td><code>tsrLock</code>, <code>tsrDepthClip</code></td><td><code>--tsr-lock=</code>, <code>--tsr-depth=</code></td><td>TSR lock, TSR depth reject</td></tr>
+<tr><td>반응 마스크 배율 (기본 1, 0 = 끔)</td><td><code>tsrReactive</code></td><td><code>--tsr-reactive=</code></td><td>TSR reactive scale</td></tr>
+<tr><td>밉 바이어스 덧값 (기본 0)</td><td><code>tsrMipBias</code></td><td><code>--tsr-mip-bias=</code></td><td>TSR mip bias extra</td></tr>
+<tr><td>디버그 표시 (0~4)</td><td><code>tsrDebug</code></td><td><code>--tsr-debug=</code></td><td>TSR debug view</td></tr>
+</tbody>
+</table>
+<p>정지·이동 비중, 재구성 필터 폭·최소 섞기, 깜빡임 감지·γmax 는 옛 TAA 의 씬 설정과 실행 인자를 그대로 씁니다. 측정 도구로 <code>--fixed-dt=</code>(게임 업데이트 dt 고정), <code>--screenshot-frames=a-b</code>(한 실행 안 연속 저장)를 더했고, 자동 실행 중에는 마우스·키보드 입력을 무시합니다(<code>--real-input=1</code> 이면 받음). 테스트 맵은 <code>Assets/Scenes/Tsr.json</code> 하나이며, 생성기는 <code>Scripts/Tests/make_tsr_test_scene.py</code> 입니다.</p>
+</section>
+
+<section id="diff">
+<h2>2. 계획과 달라진 것</h2>
+<table>
+<thead><tr><th>계획</th><th>구현</th><th>이유</th></tr></thead>
+<tbody>
+<tr><td>1단계에서 옛 TAA 와 같은 알고리즘을 먼저 컴퓨트로 옮기고, 2·3단계에서 lock 등을 더함</td><td>한 번에 2·3단계 구성으로 만들고 끄개(<code>--tsr-lock=0</code> 등)로 하나씩 꺼 보며 비교</td><td>"끝까지 구현" 요청. 대신 1단계 기준(TSR 과 옛 TAA 가 같은 화면)은 확인하지 않았습니다.</td></tr>
+<tr><td>T2 깊이 거부: 지난 팽창 깊이를 보관해 비교</td><td>FSR2 처럼 이번 깊이를 지난 프레임 자리에 흩뿌려 재구성</td><td>지난 깊이를 보관하면 카메라가 멈춰 있어도 픽셀보다 가는 기둥 둘레에서 지터 때문에 거절이 생깁니다. 흩뿌리기는 정지 카메라에서 거절이 없습니다.</td></tr>
+<tr><td>4.5: TSR 쪽에서 γ 넓히기를 뺌</td><td>되살림 (배율 1 은 옛 TAA 와 같은 상자, 업스케일은 FSR2 식 상자 × γ)</td><td>빼고 쟀더니 PuddleWater 0.150 → 0.212, Sponza 0.199 → 0.214 로 옛 TAA 보다 나빠졌습니다. 되살리자 0.172(반응 끔 0.144), 0.200 이 됐습니다(<a href="#m-scenes">3.2</a>).</td></tr>
+<tr><td>3단계: 이펙트 패스의 트레일·파티클·비·비 튐 셰이더가 반응 마스크를 씀</td><td>효과 전후 hdr 차이로 자동 생성 (불투명 사본 한 번 + 준비 패스)</td><td>셰이더·PSO 를 바꾸지 않아도 되고, 새 효과가 생겨도 따로 할 일이 없습니다. 대가는 불투명 사본 한 장과 복사 한 번입니다.</td></tr>
+<tr><td>디버그 표시 1·2·5</td><td>1 lock, 2 깊이 거절, 3 반응, 4 깜빡임</td><td>번호를 4 개로 줄였습니다.</td></tr>
+<tr><td>4단계: TAA 끔 + 배율 &lt; 1 의 업샘플만 모드</td><td>TAA 를 꺼도 배율 &lt; 1 이면 TSR 이 그대로 돎</td><td>따로 모드를 두지 않았습니다. TAA 를 끈 기준 화면이 필요하면 배율 1 에서 찍습니다.</td></tr>
+<tr><td>4단계: 게임 빌드 해상도 설정에 배율 노출</td><td>하지 않음 (실행 인자 <code>--render-scale=</code> 은 게임에도 적용됨)</td><td>배율 &lt; 1 화질이 풀리지 않아 미뤘습니다.</td></tr>
+<tr><td>5단계 (촘촘한 히스토리, 거부 픽셀 AA, 선택)</td><td>하지 않음</td><td>선택 단계. 배율 1 결과로 충분한지는 사용자가 정할 일입니다.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="measure">
+<h2>3. 측정</h2>
+<p>모든 화면은 한 실행 안에서 연속 프레임으로 찍었습니다(<code>--screenshot-frames</code>, <code>--fixed-dt=0.0166667</code>). 실행은 하나씩 순서대로 했습니다. 동시에 돌리면 스크립트 DLL 이 잠겨 에디터에 배너가 뜨고 씬 뷰가 밀립니다. 이 때문에 처음 잰 값 일부가 틀려서 모두 다시 쟀습니다. |dY| 는 이웃 프레임 밝기 차(0~255)의 평균, 선명도는 마지막 프레임의 이웃 픽셀 가로 차 평균입니다.</p>
+
+<h3 id="m-lines">3.1 가는 선 (Tsr 맵, 배율 1)</h3>
+<p>시점 <code>--cam-look=0,1.6,0;0,1.6,10 --cam-fov=40</code>, 150~166 프레임. H 는 가로 발광 띠, V 는 세로 띠와 살, P 는 가는 기둥, R 은 나머지 씬 뷰입니다. 선 밝기는 TAA 끔 화면에서 벽보다 밝은 가로 띠 픽셀의 평균 밝기입니다.</p>
+<table>
+<thead><tr><th>설정</th><th>선 밝기</th><th>H |dY| / &gt;16</th><th>V |dY| / &gt;16</th><th>P |dY| / &gt;16</th><th>R |dY|</th><th>선명도</th></tr></thead>
+<tbody>
+<tr><td>TAA 끔</td><td>240.2</td><td>0 / 0 %</td><td>0 / 0 %</td><td>0 / 0 %</td><td>0</td><td>2.11</td></tr>
+<tr><td>옛 TAA</td><td>173.0</td><td>1.158 / 2.39 %</td><td>0.660 / 1.02 %</td><td>0.666 / 1.21 %</td><td>0.057</td><td>1.43</td></tr>
+<tr><td>TSR (γ 넓히기를 뺀 첫 구현)</td><td>207.9</td><td>0.871 / 0.68 %</td><td>0.239 / 0.01 %</td><td>0.528 / 0.39 %</td><td>0.056</td><td>1.97</td></tr>
+<tr><td><b>TSR (지금)</b></td><td><b>207.9</b></td><td><b>0.447 / 0.22 %</b></td><td><b>0.201 / 0.01 %</b></td><td><b>0.319 / 0.15 %</b></td><td><b>0.051</b></td><td><b>1.98</b></td></tr>
+<tr><td>TSR, lock 끔</td><td>173.7</td><td>1.204 / 2.88 %</td><td>0.683 / 1.17 %</td><td>0.688 / 1.40 %</td><td>0.058</td><td>1.45</td></tr>
+<tr><td>TSR, 깜빡임 감지 끔</td><td>218.3</td><td>0.875 / 0.91 %</td><td>0.557 / 0.10 %</td><td>0.608 / 0.61 %</td><td>0.082</td><td>2.07</td></tr>
+<tr><td>TSR, 깊이 거절 끔 (첫 구현)</td><td colspan="6">깊이 거절을 켠 첫 구현과 모든 값이 같음 (정지 카메라에서는 거절이 걸리지 않음)</td></tr>
+</tbody>
+</table>
+
+<h3 id="m-scenes">3.2 PuddleWater · Sponza (정지)</h3>
+<p>두 씬은 씬 설정에서 TAA 가 꺼져 있어 <code>--taa=1</code> 을 붙였습니다. PuddleWater 는 <code>--rain-time=12 --cam-look=0,1.7,-4;0,0.6,8</code>, Sponza 는 씬 카메라입니다. 150~166 프레임, 씬 뷰 전체입니다.</p>
+<table>
+<thead><tr><th>설정</th><th>PuddleWater |dY| / &gt;4</th><th>선명도</th><th>Sponza |dY| / &gt;4</th><th>선명도</th></tr></thead>
+<tbody>
+<tr><td>TAA 끔</td><td>0 / 0 %</td><td>4.01</td><td>0 / 0 %</td><td>8.83</td></tr>
+<tr><td>옛 TAA</td><td>0.150 / 0.33 %</td><td>2.44</td><td>0.199 / 0.12 %</td><td>6.39</td></tr>
+<tr><td>TSR (γ 넓히기를 뺀 첫 구현)</td><td>0.212 / 0.67 %</td><td>2.54</td><td>0.214 / 0.14 %</td><td>6.46</td></tr>
+<tr><td><b>TSR (지금)</b></td><td><b>0.172 / 0.34 %</b></td><td><b>2.63</b></td><td><b>0.200 / 0.08 %</b></td><td><b>6.55</b></td></tr>
+<tr><td>TSR, 반응 마스크 끔</td><td>0.144 / 0.24 %</td><td>2.56</td><td></td><td></td></tr>
+<tr><td>TSR, 정지 비중 0.04 + 필터 최소 섞기 1</td><td>0.141 / 0.29 %</td><td>2.48</td><td>0.077 / 0.03 %</td><td>6.00</td></tr>
+</tbody>
+</table>
+<p>PuddleWater 는 <code>--rain-time=12</code> 로 비를 멈췄어도 빗줄기가 지터마다 다른 픽셀에 걸리므로 반응 마스크가 섭니다. 그래서 반응 마스크를 켠 TSR 의 |dY| 는 빗줄기 픽셀에서 TAA 끔 쪽으로 갑니다. 이것은 3.3 의 비 줄기가 또렷해지는 것과 같은 현상입니다.</p>
+
+<h3 id="m-rain">3.3 비 줄기</h3>
+<p>PuddleWater 에서 비를 움직이게 두고(<code>--rain-time</code> 없음) 150~166 프레임을 찍었습니다. 벽·바닥 상자에서 가로 기울기의 프레임 평균에서 픽셀별 최솟값을 뺀 값입니다. 클수록 빗줄기가 또렷합니다. 상자가 바뀌어 깜빡임 감지 계획의 <code>rain_fixed.py</code> 값과는 직접 비교하지 않습니다(<code>rain2.py</code>).</p>
+<table>
+<thead><tr><th>설정</th><th>벽</th><th>바닥</th></tr></thead>
+<tbody>
+<tr><td>TAA 끔</td><td>2.542</td><td>2.437</td></tr>
+<tr><td>옛 TAA</td><td>0.782</td><td>1.094</td></tr>
+<tr><td>옛 TAA, 정지 비중 0.04 + 필터 최소 섞기 1</td><td>0.690</td><td>0.983</td></tr>
+<tr><td><b>TSR (지금)</b></td><td><b>0.938</b></td><td><b>1.256</b></td></tr>
+<tr><td>TSR, 반응 마스크 끔</td><td>0.790</td><td>1.134</td></tr>
+<tr><td>TSR, 정지 비중 0.04 + 필터 최소 섞기 1</td><td>0.794</td><td>1.112</td></tr>
+</tbody>
+</table>
+
+<h3 id="m-move">3.4 카메라 이동</h3>
+<p>Tsr 맵에서 <code>--cam-move=0.02,0,0</code>(프레임마다 0.02 m 옆으로)으로 찍고, 같은 프레임의 TAA 끔 화면과의 차이를 쟀습니다. 작을수록 잔상·흐림이 적습니다.</p>
+<table>
+<thead><tr><th>설정</th><th>TAA 끔과의 |dY|</th><th>&gt;16</th><th>선명도 (TAA 끔 1.54)</th></tr></thead>
+<tbody>
+<tr><td>옛 TAA</td><td>1.866</td><td>2.34 %</td><td>1.01</td></tr>
+<tr><td>TSR</td><td>1.775</td><td>2.41 %</td><td>1.12</td></tr>
+<tr><td>TSR, 깊이 거절 끔</td><td>1.792</td><td>2.43 %</td><td>1.12</td></tr>
+</tbody>
+</table>
+<p>이 이동 측정은 γ 넓히기를 되살리기 전 빌드에서 했습니다. 움직이는 픽셀은 깜빡임 f 가 빠르게 줄어 γ 의 영향이 작습니다. 프레임마다 0.15 m 는 150 프레임 전에 카메라가 장면을 벗어나서 쓰지 못했습니다.</p>
+
+<h3 id="m-scale">3.5 렌더 배율</h3>
+<p>배율 0.5 의 위상 32 개를 넘도록 150~197 프레임(48 장)을 썼습니다. 이 표에서 N+8 열은 위상 수가 8 이 아니므로 뜻이 없어 뺐습니다.</p>
+<table>
+<thead><tr><th>배율 (위상 수)</th><th>선 밝기</th><th>H |dY| / &gt;16</th><th>V |dY| / &gt;16</th><th>P |dY| / &gt;16</th><th>R |dY|</th><th>선명도</th></tr></thead>
+<tbody>
+<tr><td>1 (8)</td><td>207.9</td><td>0.459 / 0.25 %</td><td>0.203 / 0.01 %</td><td>0.331 / 0.18 %</td><td>0.051</td><td>1.97</td></tr>
+<tr><td>0.75 (15)</td><td>185.1</td><td>1.529 / 0.92 %</td><td>0.477 / 0.08 %</td><td>0.890 / 0.53 %</td><td>0.066</td><td>1.57</td></tr>
+<tr><td>0.67 (18)</td><td>179.7</td><td>1.956 / 1.70 %</td><td>2.042 / 2.32 %</td><td>1.107 / 0.88 %</td><td>0.078</td><td>1.41</td></tr>
+<tr><td>0.5 (32)</td><td>152.7</td><td>1.610 / 1.10 %</td><td>0.700 / 0.46 %</td><td>1.013 / 0.67 %</td><td>0.058</td><td>1.33</td></tr>
+<tr><td>0.5, lock 끔</td><td>75.7</td><td>2.738 / 3.76 %</td><td>0.816 / 0.99 %</td><td>1.645 / 2.17 %</td><td>0.061</td><td>0.98</td></tr>
+</tbody>
+</table>
+<figure><img src="../../report/data/2026-12-14-tsr/lines-scales.png" alt="배율 1, 0.75, 0.5 의 가는 띠 확대"><figcaption>197 프레임 가는 띠 확대. 위부터 배율 1, 0.75, 0.5. 배율이 낮을수록 띠가 점선처럼 끊기고, 세로 기둥과 만나는 자리가 밝은 덩어리가 됩니다.</figcaption></figure>
+<ul>
+<li>배율 0.5 에서 lock 을 끄면 선 밝기가 절반이 되므로, 배율이 낮을 때도 lock 이 선을 지키는 몫은 큽니다.</li>
+<li>Sponza 배율 0.5 는 정지 |dY| 0.098, 선명도 4.44 입니다(배율 1 은 0.200 · 6.55). 밉 바이어스를 0 으로 되돌리면(<code>--tsr-mip-bias=1</code>) 0.073 · 4.07 이 되어, log2(배율) 바이어스가 선명도를 조금 되살립니다.</li>
+<li>배율 0.5 에서 뒤 패스 화면을 DepthOfField·MotionBlur·Highlight·UiShowcase·Lightning 맵으로 확인했고, 깨진 패스는 없었습니다(<code>passes-scale05.png</code>).</li>
+</ul>
+
+<h3 id="m-perf">3.6 GPU 시간</h3>
+<p><code>--avg-frames=200</code>, 400 프레임 중 마지막 200 프레임 평균(ms)입니다. 씬 뷰가 732×445 로 작아 절대값보다 비율을 봅니다. γ 를 되살리기 전 빌드에서 쟀습니다(셰이더 산술 몇 줄 차이).</p>
+<table>
+<thead><tr><th>장면 · 설정</th><th>프레임</th><th>장면 패스</th><th>TAA / TSR</th><th>TSR 준비 · 누적</th></tr></thead>
+<tbody>
+<tr><td>Sponza 옛 TAA</td><td>0.726</td><td>0.321</td><td>0.052</td><td></td></tr>
+<tr><td>Sponza TSR 1</td><td>0.774</td><td>0.305</td><td>0.106</td><td>0.037 · 0.069</td></tr>
+<tr><td>Sponza TSR 0.75</td><td>0.671</td><td>0.219</td><td>0.107</td><td>0.024 · 0.072</td></tr>
+<tr><td>Sponza TSR 0.5</td><td>0.622</td><td>0.161</td><td>0.104</td><td>0.015 · 0.079</td></tr>
+<tr><td>PuddleWater 옛 TAA</td><td>0.679</td><td>0.371</td><td>0.044</td><td></td></tr>
+<tr><td>PuddleWater TSR 1</td><td>0.718</td><td>0.360</td><td>0.100</td><td>0.029 · 0.071</td></tr>
+<tr><td>PuddleWater TSR 0.5</td><td>0.606</td><td>0.226</td><td>0.099</td><td>0.014 · 0.076</td></tr>
+</tbody>
+</table>
+<p>배율 1 에서 TSR 은 옛 TAA 보다 약 0.05 ms 더 듭니다. 장면 패스는 배율 0.5 에서 Sponza 0.50 배, PuddleWater 0.61 배로 줄어 계획의 "비율² 근처" 기준에 닿습니다. PuddleWater 측정은 Tsr 맵 시점(<code>--cam-look=0,1.6,0;0,1.6,10</code>)으로 했습니다.</p>
+
+<h3 id="m-check">3.7 회귀 · 백엔드 · 검증 레이어</h3>
+<ul>
+<li><b>끈 화면:</b> 기준은 <code>8cf5ea6</code> 에 0단계 측정 도구만 더한 빌드(별도 작업 트리)입니다. TAA 끔 씬 뷰는 17 프레임 모두 비트 동일합니다.</li>
+<li><b>옛 TAA:</b> 기준과 280 px(1~수 단계) 다릅니다. 같은 기준 바이너리를 두 번 돌려도 269 px 가 다르고, 새 바이너리를 두 번 돌리면 127 px 가 다르므로 반복 잡음 안입니다. 같은 프레임 평균 |dY| 로는 0.0004~0.0011 입니다(계획 0단계 기준 0.05).</li>
+<li><b>백엔드:</b> D3D11 과 D3D12 의 166 프레임 차는 옛 TAA 1,077 px(최대 8 단계), TSR 787 px(최대 10 단계)이고, 지표는 같습니다.</li>
+<li><b>Debug 빌드:</b> D3D12 + GPU 기반 검증으로 배율 1·0.5 를 돌렸고 오류는 0 건입니다. 경고는 종료 때 <code>Live ID3D12Device ... Refcount: 3</code> 하나이며, 옛 TAA 실행에서도 똑같이 나옵니다. <code>TsrConstants</code> 크기 대조(80 바이트)는 세 셰이더 모두 통과했습니다.</li>
+</ul>
+</section>
+
+<section id="gates">
+<h2>4. 계획의 단계 기준과 대조</h2>
+<table>
+<thead><tr><th>단계</th><th>기준 (계획)</th><th>결과</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>같은 설정 두 번의 같은 프레임 차가 TAA 끔 수준(0.05)</td><td><span class="tag">통과</span> 0.0004~0.0011. TAA 끔은 비트 동일</td></tr>
+<tr><td>1</td><td>배율 1 에서 TSR 과 옛 TAA 의 화면 차가 반복 잡음 수준, 끈 화면 비트 동일, D3D11·D3D12, GBV 오류 0</td><td>끈 화면·백엔드·GBV 는 <span class="tag">통과</span>. TSR = 옛 TAA 비교는 1단계를 따로 두지 않아 하지 않음(2장)</td></tr>
+<tr><td>2</td><td>흰 선 밝기 ≥ 100, 선 둘레 &gt;16 튐 ≤ 0.3 %, 나머지 화면이 나빠지지 않음, 이동 선명도 ±2 %, 비 지표 유지</td><td>Tsr 맵 기준 선 밝기 208(옛 TAA 173), &gt;16 0.22 %, 나머지 |dY| 0.057 → 0.051, Sponza 같음, 이동 선명도 1.01 → 1.12(나빠지지 않음), 비 지표 올라감.<br>계획의 수치는 Nereides BaseTutorial_KJW 에서 정한 것인데, 이 장면은 Nereides 로 옮기지 않아 재지 못했습니다(DockToCarrier 도 같음).</td></tr>
+<tr><td>3</td><td>정지 비중을 낮추고 필터를 모든 픽셀에 걸어도 비 지표가 옛 기본값 이상</td><td><span class="tag">통과</span> 정지 비중 0.04 + 필터 최소 섞기 1: 벽 0.794 · 바닥 1.112 (옛 TAA 기본 0.782 · 1.094). 이때 Sponza 정지 |dY| 0.199 → 0.077</td></tr>
+<tr><td>4</td><td>0.67·0.5 에서 깨지는 패스 없음, 장면 패스 GPU 시간이 비율² 근처, 지표 기록</td><td>깨지는 패스 없음(0.5), GPU 시간 줄어듦, 지표 기록 — <span class="tag">통과</span>. 화질은 <span class="tag u">미해결</span>(5장)</td></tr>
+<tr><td>5</td><td>선택</td><td>하지 않음</td></tr>
+<tr><td>6</td><td>측정·기록·기본값·Nereides</td><td>측정·기록은 이 문서. 기본값·Nereides 는 <a href="#todo">6장</a></td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="issues">
+<h2>5. 풀리지 않은 문제</h2>
+<ul>
+<li><b>배율 &lt; 1 의 끊긴 선.</b> 0.75·0.5 에서 가는 띠가 점선처럼 끊기고, 세로 기둥과 만나는 자리가 밝은 덩어리가 됩니다. 0.67 에서는 세로 띠의 |dY| 가 2.04 로 옛 TAA(0.66)보다 큽니다. 진단에서 확인한 것은 다음과 같습니다.
+  <ul>
+    <li>lock 을 끄면 더 나빠지므로(선 밝기 76) lock 이 원인은 아닙니다.</li>
+    <li>깜빡임 감지를 끄면 선은 조금 밝아지고(165) 깜빡임은 늘어납니다.</li>
+    <li>업스케일일 때 상자는 mean ± 20σ 를 이웃 최소·최대로 묶은 것이라 γ 의 영향이 없습니다.</li>
+  </ul>
+  확인하지 못한 추정: 표본이 출력 픽셀 근처에 떨어지는 위상이 짝수·홀수 출력 픽셀마다 다르고, 그 위상들의 세로 지터가 고르지 않아 픽셀마다 쌓이는 선 밝기가 달라지는 것으로 보입니다. 0.67 이 0.5 보다 나쁜 것은 1.5 배 비율의 매핑 문제일 수도 있습니다. 조사를 이어 가려면 지터 부호를 축마다 뒤집어 보기, α 를 1 로 둔 한 프레임 화면, 위상별 표본 분포 기록부터 하면 됩니다.</li>
+<li><b>반응 마스크와 정지 깜빡임.</b> 반응 마스크가 걸린 빗줄기 픽셀은 TAA 끔처럼 바뀌므로, 비가 있는 장면의 정지 |dY| 는 옛 TAA 보다 커질 수 있습니다(PuddleWater 0.150 → 0.172). 비가 또렷해지는 것과 같은 현상이라 기본값을 고를 때 함께 봐야 합니다.</li>
+<li><b>엔진 루트.</b> 작업 트리에서 실행해도 엔진 루트(설정 <code>engine.ini</code>·엔진 에셋)는 메인 트리의 <code>SherlockEngine/</code> 를 가리킵니다. 셰이더(<code>.cso</code>)와 씬은 작업 트리 것을 읽는 것을 로그로 확인했습니다.</li>
+</ul>
+</section>
+
+<section id="todo">
+<h2>6. 사용자가 정할 일</h2>
+<ul class="todo">
+<li><input type="checkbox"> 작업 트리 <code>SherlockEngine-tsr</code> 의 변경을 메인 트리로 합치고 커밋할지. 메인 트리의 데칼 작업과 <code>Renderer.cpp</code>·<code>Renderer.h</code>·<code>ShaderConstants.h</code>·<code>DebugUI.cpp</code>·<code>AppBase.cpp</code>·<code>vcxproj</code> 가 겹칩니다.</li>
+<li><input type="checkbox"> 기본값: <code>taaMode</code>(지금 0 = 옛 TAA), 정지 비중 0.04 + 필터 최소 섞기 1 을 TSR 기본으로 할지, 렌더 배율(지금 1).</li>
+<li><input type="checkbox"> Nereides Renderer 로 옮겨 BaseTutorial_KJW(발광 켬 사본)·DockToCarrier 를 다시 잴지.</li>
+<li><input type="checkbox"> 배율 &lt; 1 화질 조사를 이어 갈지, 5단계(촘촘한 히스토리)를 할지.</li>
+<li><input type="checkbox"> 용어집에 lock, 반응 마스크(reactive mask), 렌더 배율을 넣을지.</li>
+</ul>
+</section>
+
+<section id="files">
+<h2>7. 바뀐 파일</h2>
+<table>
+<thead><tr><th>파일</th><th>무엇</th></tr></thead>
+<tbody>
+<tr><td><code>Graphics/RendererTsr.cpp</code> (새 파일)</td><td><code>TsrWanted</code>, <code>EffectiveRenderScale</code>, <code>UpdateMainRenderScale</code>, <code>EnsureTsrTargets</code>, <code>DestroyTsrTargets</code>, <code>CopyOpaqueForTsr</code>, <code>RunTsr</code>, <code>GetMaterialSampler</code></td></tr>
+<tr><td><code>Shaders/Tsr.hlsli</code>, <code>Shaders/TsrPrepareComputeShader.hlsl</code>, <code>Shaders/TsrAccumulateComputeShader.hlsl</code>, <code>Shaders/TsrDepthPixelShader.hlsl</code> (새 파일)</td><td>준비·누적·출력 깊이 셰이더, b4 <code>TsrConstants</code></td></tr>
+<tr><td><code>Graphics/Renderer.h</code>, <code>Graphics/Renderer.cpp</code></td><td>셰이더·패스·레이아웃 표, <code>TsrTargets</code>, 렌더 설정, 프레임 순서(<code>finalView</code>), 지터 위상 수, 재질 샘플러, <code>PresetSamplerDesc</code></td></tr>
+<tr><td><code>Graphics/ShaderConstants.h</code></td><td><code>TsrConstants</code>(80 바이트), TSR 슬롯 번호</td></tr>
+<tr><td><code>Graphics/RendererTargets.cpp</code></td><td><code>CreateViewTarget</code> 색 크기 인자, <code>SetSceneTarget</code>·<code>EnsureGameTarget</code> 렌더 배율</td></tr>
+<tr><td><code>Graphics/RendererPost.cpp</code>, <code>Graphics/RendererOutline.cpp</code>, <code>Graphics/RendererSsr.cpp</code></td><td>TSR 출력 뷰에서 옛 TAA 건너뛰기, 외곽선 깊이 인자, SSR 지터 시드</td></tr>
+<tr><td><code>Shaders/Temporal.hlsli</code></td><td><code>LoadVelocityPixels</code> 가 UV 로 속도 픽셀을 읽음</td></tr>
+<tr><td><code>RHI/ResourceDesc.h</code>, <code>RHI/D3D11/D3D11Device.cpp</code>, <code>RHI/D3D12/D3D12Device.cpp</code></td><td><code>SamplerDesc::mipLodBias</code></td></tr>
+<tr><td><code>Scene/PostProcessSettings.h</code>, <code>Scene/SceneSerializer.cpp</code>, <code>App/AppBase.cpp</code>, <code>Editor/DebugUI.cpp</code></td><td><code>taaMode</code>, TSR 설정·실행 인자·에디터 UI</td></tr>
+<tr><td><code>Core/Time.h</code>·<code>.cpp</code>, <code>Editor/EditorAutomation.h</code>·<code>.cpp</code></td><td>0단계: <code>--fixed-dt=</code>, <code>--screenshot-frames=</code>, 자동 실행 중 입력 무시</td></tr>
+<tr><td><code>SherlockEngine.vcxproj</code>·<code>.filters</code></td><td>새 소스·셰이더 등록</td></tr>
+<tr><td><code>Projects/SherlockTestScenes/Assets/Scenes/Tsr.json</code>, <code>Scripts/Tests/make_tsr_test_scene.py</code></td><td>테스트 맵과 생성기</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="data">
+<h2>8. 원자료</h2>
+<p><code>docs/report/data/2026-12-14-tsr/</code></p>
+<ul>
+<li><code>results.txt</code> — 이 문서의 모든 표의 원래 출력과 실행 인자</li>
+<li><code>runset.sh</code>·<code>cap.py</code> — 순서대로 연속 프레임 찍기, <code>ana.py</code>(Tsr 맵 영역 지표)·<code>ana2.py</code>(씬 뷰 전체)·<code>rain2.py</code>(비 줄기)·<code>err.py</code>(TAA 끔과의 차)·<code>perf.sh</code>(GPU 시간)</li>
+<li><code>lines-scale1.png</code>, <code>lines-scales.png</code>, <code>debug-lock.png</code>, <code>passes-scale05.png</code></li>
+<li><code>tsr-impl.patch</code> — 작업 트리 변경 전체(<code>8cf5ea6</code> 기준)</li>
+</ul>
+<p>계획의 기준 측정은 <code>docs/report/data/2026-12-14-tsr-baseline/</code> 에 있습니다.</p>
+</section>
+
+</main>
+</div>
+</body>
+</html>
