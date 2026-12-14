@@ -190,6 +190,19 @@ constexpr uint32_t kProbeResolution = 128;     // 면 한 변 (텍셀)
 constexpr uint32_t kProbeMips = 8;             // 128 → 1. 밉 m 의 거칠기 = m / (kProbeMips − 1)
 constexpr uint32_t kProbeSamples = 64;         // 프리필터 GGX 표본 수 (밉 1 이상)
 
+// ---- 디퍼드 데칼 (docs/features/decal/decal-plan.html, Graphics/RendererDecal.cpp, Shaders/Decal.hlsli) ----
+// 데칼 장면 셋 (Layout_DecalScene, 뷰마다, PS): t23 깊이, t26 GB1 (기하 노멀), t32 GB4 (셰이딩 모델), t33 GB2.a 복사본. G-buffer 셋과 같은 번호·같은 뜻
+// (그 셋은 데칼 패스에 꽂히지 않음). 노멀·거칠기 데칼이 보이는 뷰는 t26·t33 이 데칼 전 복사본인 셋을 씀.
+// 데칼 복사 셋 (Layout_DecalCopy, 뷰마다, PS): t26 GB1, t27 GB2.
+// 데칼 셋 (Layout_Decal, 데칼마다, VS·PS): b3 DecalConstants, t0 기본색, t1 노멀, t2 금속성-거칠기, s0 재질 샘플러. 재질 셋과 같은 번호
+// (재질 셋은 데칼 패스에 꽂히지 않음).
+constexpr uint32_t kCBSlotDecal = 3;
+constexpr uint32_t kSRVSlotDecalRoughness = 33;   // t33 데칼 장면 셋: GB2.a 복사본 (재질 셋의 디테일 노멀과 같은 번호 — 같은 패스에 묶이지 않음)
+// 스텐실 비트 0x02 = "데칼을 받지 않음" (4단계). G-buffer 패스의 모든 PSO 가 이 비트만 씀 — 스키닝 메시 (캐릭터) 는 1 (Replace, 참조값 0x02),
+// 나머지는 0 (Zero). 데칼 PSO 는 이 비트가 0 인 픽셀만 그림 (Equal, 참조값 0). 외곽선은 비트 0x01 만 씀 (RendererOutline.cpp).
+constexpr uint8_t kStencilNoDecal = 0x02;
+constexpr uint32_t kMaxDecalsPerView = 256;   // 뷰마다 그리는 데칼 수 상한 (절두체 컬링 뒤). 넘으면 경고 한 번, sortOrder 가 큰 것부터 버림
+
 // ---- 검 궤적 (docs/features/sword-trail/sword-trail-plan.html, Shaders/Trail.hlsli) ----
 // b8 (궤적 셋 Layout_Trail, VS·PS): 궤적 하나의 상수. 파티클·비 b8 과 같은 번호지만 같은 패스에 묶이지 않음.
 // t21 (궤적 셋, VS): 단면 배열 StructuredBuffer<TrailSection> (Dynamic, 궤적마다 프레임에 한 번). 파티클 t21 과 같은 규칙.
@@ -348,6 +361,20 @@ struct alignas(16) ProbeConstants
 	float sourceTexelSolidAngle;   // 프리필터: 원본 밉 0 텍셀 하나의 입체각 4π / (6 · 한 변²)
 	float sourceMaxLod;            // 프리필터: 원본 큐브의 최대 밉
 };
+
+// b3 DecalConstants — 데칼 하나 (Shaders/Decal.hlsli 의 cbuffer Decal). 데칼마다 Dynamic 버퍼 하나, 프레임에 한 번 올림 (PrepareDecals).
+struct alignas(16) DecalConstants
+{
+	DirectX::XMFLOAT4X4 worldToDecal;   // 월드 → 데칼 단위 정육면체 (−0.5 … 0.5). 전치해서 올림 (셰이더는 mul(v, M))
+	// 데칼 → 월드의 네 행 (VS 가 상자 정점을 만듦): xyz = 축 X·Y·Z × 상자 길이, 중심. w 칸은 PS 값:
+	//   [0].w = edgeFade, [1].w = cos(angleFadeStart), [2].w = cos(angleFadeEnd), [3].w = 텍셀 하나의 월드 크기 (기본색 텍스처 기준, m)
+	DirectX::XMFLOAT4 decalToWorld[4];
+	DirectX::XMFLOAT4 color;            // rgb = 기본색 배율 (선형), a = 불투명도
+	DirectX::XMFLOAT4 surface;          // x = 금속성, y = 거칠기, z = 노멀 배율, w = 노멀·거칠기 드로우 플래그 (1 = 노멀, 2 = 거칠기, 합)
+	DirectX::XMFLOAT4 uvTransform;      // xy = uvTiling, zw = uvOffset
+	DirectX::XMFLOAT4 lodOffset;        // x = 노멀 텍스처 밉 보정 log2(기본색 텍셀 / 노멀 텍셀), y = 금속성-거칠기 보정, zw = 미사용
+};
+static_assert(sizeof(DecalConstants) == 192, "DecalConstants: 192");
 
 // b8 Rain — 빗줄기·튐 (Shaders/Rain.hlsli 의 cbuffer Rain, Layout_Rain). 프레임에 한 번 올림 (비가 있을 때만 — 비 셋은 비 패스만
 // 묶음). 뷰마다 다른 값 (카메라 위치·픽셀 크기) 은 넣지 않고 셰이더가 뷰마다 다시 올라오는 b0 에서 구함.

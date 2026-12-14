@@ -43,16 +43,18 @@ PipelineHandle Renderer::GetOutlinePipeline(bool skinned, bool mark)
 	StencilFaceDesc face;
 	if (mark)
 	{
-		// 찍기: 그려지는 모든 픽셀에서 스텐실 = 참조값 (1). 색은 쓰지 않음.
+		// 찍기: 그려지는 모든 픽셀에서 스텐실 비트 0x01 = 참조값 (1). 색은 쓰지 않음. 비트 0x02 (데칼 제외, docs/features/decal/decal-plan.html 4단계) 는 건드리지 않음.
 		face.func = CompareFunc::Always;
 		face.passOp = StencilOp::Replace;
-		desc.depthStencil.stencilWriteMask = 0xFF;
+		desc.depthStencil.stencilReadMask = 0x01;
+		desc.depthStencil.stencilWriteMask = 0x01;
 		desc.blend.rt[0].writeMask = 0;
 	}
 	else
 	{
-		// 외곽선: 스텐실 ≠ 참조값 (1) 인 픽셀만 색을 씀. 스텐실은 바꾸지 않음 (Keep, 쓰기 마스크 0).
+		// 외곽선: 스텐실 비트 0x01 ≠ 참조값 (1) 인 픽셀만 색을 씀 (읽기 마스크 0x01 — 데칼 제외 비트 0x02 는 보지 않음). 스텐실은 바꾸지 않음 (Keep, 쓰기 마스크 0).
 		face.func = CompareFunc::NotEqual;
+		desc.depthStencil.stencilReadMask = 0x01;
 		desc.depthStencil.stencilWriteMask = 0;
 	}
 	desc.depthStencil.front = face;

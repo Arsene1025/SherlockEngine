@@ -16,6 +16,8 @@
 #include "Scene/JointPoint.h"
 #include "Scene/SkinPose.h"
 #include "Scene/ReflectionProbe.h"
+#include "Scene/Decal.h"
+#include "Scene/DecalPool.h"
 #include "Scene/WaterInteractor.h"
 #include "UI/UIComponents.h"
 #include "UI/UIEvent.h"
@@ -678,6 +680,67 @@ void Editor::DrawSceneView(Engine& engine, const Callbacks& callbacks)
 			}
 		}
 	}
+	// 데칼 (docs/features/decal/decal-plan.html 1단계): 고른 오브젝트에 Decal 이 있으면 상자 (주황) 와 투영 방향 화살표 (−Y, 노랑) 를 그림.
+	{
+		const auto& objects = engine.GetScene().GetObjects();
+		if (m_selected >= 0 && m_selected < static_cast<int>(objects.size()))
+		{
+			const GameObject& selected = *objects[m_selected];
+			const Decal* decal = selected.GetBehaviour<Decal>();
+			if (decal != nullptr)
+			{
+				const Decal::Box box = decal->ComputeBox(selected);
+				const XMMATRIX toWorld = XMLoadFloat4x4(&box.decalToWorld);
+				XMFLOAT3 c[8];
+				for (int i = 0; i < 8; ++i)
+				{
+					const XMVECTOR local = XMVectorSet((i & 1) ? 0.5f : -0.5f, (i & 4) ? 0.5f : -0.5f, (i & 2) ? 0.5f : -0.5f, 1.0f);
+					XMStoreFloat3(&c[i], XMVector3TransformCoord(local, toWorld));
+				}
+				DebugDraw& debug = engine.GetDebugDraw();
+				const uint32_t color = decal->enabled ? PackLineColor(1.0f, 0.55f, 0.1f) : PackLineColor(0.5f, 0.5f, 0.5f);
+				static const int kEdges[12][2] = { { 0, 1 }, { 1, 3 }, { 3, 2 }, { 2, 0 }, { 4, 5 }, { 5, 7 }, { 7, 6 }, { 6, 4 }, { 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 7 } };
+				for (const auto& edge : kEdges)
+				{
+					debug.Line(c[edge[0]], c[edge[1]], color);
+				}
+				// 투영 화살표: 윗면 중심 → 아랫면 중심, 끝에 작은 촉 (데칼 X 축 방향으로 벌림)
+				const XMVECTOR center = XMLoadFloat3(&box.center);
+				const XMVECTOR up = XMLoadFloat3(&box.axis[1]) * (box.extent.y * 0.5f);
+				const XMVECTOR side = XMLoadFloat3(&box.axis[0]) * (std::min)(box.extent.x, box.extent.z) * 0.1f;
+				XMFLOAT3 top, bottom, headA, headB;
+				XMStoreFloat3(&top, center + up);
+				XMStoreFloat3(&bottom, center - up);
+				XMStoreFloat3(&headA, center - up * 0.6f + side);
+				XMStoreFloat3(&headB, center - up * 0.6f - side);
+				const uint32_t arrow = PackLineColor(1.0f, 0.9f, 0.2f);
+				debug.Line(top, bottom, arrow);
+				debug.Line(headA, bottom, arrow);
+				debug.Line(headB, bottom, arrow);
+			}
+			// 런타임 데칼 풀 (계획 6단계): 살아 있는 칸의 상자를 회색으로 (자국은 월드 좌표라 오브젝트 위치와 상관없음)
+			const DecalPool* pool = selected.GetBehaviour<DecalPool>();
+			if (pool != nullptr)
+			{
+				DebugDraw& debug = engine.GetDebugDraw();
+				const uint32_t color = PackLineColor(0.6f, 0.6f, 0.6f);
+				static const int kEdges[12][2] = { { 0, 1 }, { 1, 3 }, { 3, 2 }, { 2, 0 }, { 4, 5 }, { 5, 7 }, { 7, 6 }, { 6, 4 }, { 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 7 } };
+				for (uint32_t a = 0; a < pool->GetAliveCount(); ++a)
+				{
+					const XMMATRIX toWorld = XMLoadFloat4x4(&pool->GetSlot(pool->GetAliveSlotIndex(a)).box.decalToWorld);
+					XMFLOAT3 c[8];
+					for (int i = 0; i < 8; ++i)
+					{
+						XMStoreFloat3(&c[i], XMVector3TransformCoord(XMVectorSet((i & 1) ? 0.5f : -0.5f, (i & 4) ? 0.5f : -0.5f, (i & 2) ? 0.5f : -0.5f, 1.0f), toWorld));
+					}
+					for (const auto& edge : kEdges)
+					{
+						debug.Line(c[edge[0]], c[edge[1]], color);
+					}
+				}
+			}
+		}
+	}
 	// 선택 외곽선 (Renderer::RenderOutlinePass, 스텐실 두 번 그리기). 편집 중에만 — 고른 오브젝트와 그 자식을 다음 Render 가 그림.
 	{
 		const auto& objects = engine.GetScene().GetObjects();
@@ -827,6 +890,12 @@ int Editor::Pick(Scene& scene, const Camera& camera, float u, float v, float* ou
 			// 메시 없는 카메라 오브젝트는 1 단위 상자로 판정함 (씬 뷰의 카메라 아이콘과 같은 자리)
 			boxMin = XMFLOAT3(-0.5f, -0.5f, -0.5f);
 			boxMax = XMFLOAT3(0.5f, 0.5f, 0.5f);
+		}
+		else if (objects[i]->GetBehaviour<Decal>() != nullptr || objects[i]->GetBehaviour<DecalPool>() != nullptr)
+		{
+			// 메시 없는 데칼은 중심의 0.5 단위 상자로 판정함 (상자 전체로 잡으면 데칼 아래 바닥을 누를 때마다 데칼이 골라짐)
+			boxMin = XMFLOAT3(-0.25f, -0.25f, -0.25f);
+			boxMax = XMFLOAT3(0.25f, 0.25f, 0.25f);
 		}
 		else if (objects[i]->GetBehaviour<ReflectionProbe>() != nullptr)
 		{
@@ -3869,6 +3938,10 @@ void Editor::DrawStats(Engine& engine, const char* sceneName, const ModelStats& 
 	if (stats.rainWaves)
 	{
 		ImGui::TextWrapped("rain waves: steps %u   feet %u", stats.rainWaveSteps, stats.rainWaveFeet);   // 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html)
+	}
+	if (stats.decals > 0)
+	{
+		ImGui::TextWrapped("decals: %u (runtime %u)   drawn %u%s", stats.decals, stats.runtimeDecals, stats.decalsDrawn, stats.decalSurface ? "   (normal/roughness copy)" : "");   // 디퍼드 데칼 (docs/features/decal/decal-plan.html): 켜진 수, 메인 뷰에 그린 수
 	}
 	if (stats.probes > 0 || stats.probeCaptureTotal > 0)
 	{

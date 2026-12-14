@@ -43,6 +43,11 @@ namespace
 	constexpr const char* kGBufferNames[kGBufferCount] = { "_GB0_AlbedoAO", "_GB1_Normals", "_GB2_F0Rough", "_GB3_MetalF90Coat", "_GB4_ShadingModel" };
 }
 
+Format Renderer::GBufferFormat(uint32_t index)
+{
+	return index < kGBufferCount ? kGBufferFormats[index] : Format::Unknown;
+}
+
 bool Renderer::CanUseDeferred(const Material& material) const
 {
 	// G-buffer 에 담지 못하는 것:
@@ -108,6 +113,20 @@ bool Renderer::CreateGBuffer(ViewTarget& view, const std::string& base)
 		DestroyGBuffer(view);
 		return false;
 	}
+
+	// 디퍼드 데칼의 장면 셋 (docs/features/decal/decal-plan.html 4.4). 순서 = CreateLayouts 의 decalSceneLayout: t23 깊이, t26 GB1, t32 GB4,
+	// t33 흰색 (색 드로우는 읽지 않음 — 노멀·거칠기 드로우는 복사본 셋을 씀). 못 만들면 이 뷰는 데칼 없이 그림 (RenderDecals 가 건너뜀).
+	view.decalCopyFailed = false;
+	const std::string decalSetName = "Set_DecalScene_" + base;
+	view.decalSceneSet = m_device->CreateResourceSet(ResourceSetDesc{
+		.layout = m_layouts[Layout_DecalScene],
+		.bindings = { { .texture = view.depth }, { .texture = view.gbuffer[1] }, { .texture = view.gbuffer[4] }, { .texture = m_textures.GetWhite() } },
+		.debugName = decalSetName.c_str(),
+	});
+	if (!view.decalSceneSet.IsValid())
+	{
+		Log::Warn("데칼 장면 셋 생성 실패 (%s). 이 뷰는 데칼 없이 그림.", decalSetName.c_str());
+	}
 	return true;
 }
 
@@ -121,6 +140,12 @@ void Renderer::DestroyGBuffer(ViewTarget& view)
 		m_device->DestroyResourceSet(view.gbufferSet);
 	}
 	view.gbufferSet = ResourceSetHandle{};
+	if (view.decalSceneSet.IsValid())
+	{
+		m_device->DestroyResourceSet(view.decalSceneSet);
+	}
+	view.decalSceneSet = ResourceSetHandle{};
+	DestroyDecalCopyTargets(view);
 	for (TextureHandle& texture : view.gbuffer)
 	{
 		if (texture.IsValid())
@@ -167,9 +192,14 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 		};
 		GpuProfileScope gpuScope(cmd, "GBuffer");
 		cmd.BeginRenderPass(pass);
+		cmd.SetStencilRef(kStencilNoDecal);   // 스키닝 PSO 의 Replace 가 쓰는 값 (데칼 제외 비트, 4단계). BeginRenderPass 가 0 으로 되돌리므로 그 뒤에 정함
 		DrawItems(cmd, scene, camera, ObjectCullCamera(camera, viewIndex), DrawMode::GBuffer, viewIndex == 0 && m_gpuCullThisFrame);
 		cmd.EndRenderPass();
 	}
+
+	// ---- 1a. 디퍼드 데칼 (docs/features/decal/decal-plan.html 4.3, RendererDecal.cpp): GB0·GB2·GB3 가 아직 렌더 타깃일 때 상자를 그려 섞음.
+	// 이 뷰에 보이는 데칼이 없으면 아무것도 하지 않음 (배리어도 없음). 그렸으면 GB1·GB4 는 ShaderResource, 깊이는 DepthRead 로 나옴 — 아래 2 가 이어받음.
+	RenderDecals(cmd, view, camera, viewIndex == 0, &view != &m_probeView);
 
 	// ---- 2. 읽기 상태로: G-buffer → SRV, 깊이 → DepthRead (DepthRead 는 픽셀 셰이더 SRV 읽기도 포함) ----
 	for (const TextureHandle& texture : view.gbuffer)
@@ -295,6 +325,19 @@ PipelineHandle Renderer::GetGBufferPipelineFor(const Material& material, VertexF
 	desc.rtvFormats[6] = kGBufferFormats[4];  // GB4 (SV_Target6)
 	desc.rtvCount = 7;
 	desc.dsvFormat = Format::D24_UNORM_S8_UINT;
+	// 데칼 제외 스텐실 (docs/features/decal/decal-plan.html 4단계): 모든 G-buffer PSO 가 비트 kStencilNoDecal 을 씀 — 스키닝 메시 (캐릭터 옷·피부·머리카락)
+	// 는 1 (Replace, 참조값 = 그 비트), 나머지는 0 (Zero). 나머지도 써야 하는 이유: 깊이 프리패스가 없고 그리는 순서도 정해져 있지 않아,
+	// 캐릭터를 먼저 그린 뒤 그 앞의 기둥을 그리면 기둥 픽셀에 캐릭터의 비트가 남음. 깊이 실패는 Keep (가려진 드로우가 비트를 바꾸지 않음).
+	desc.depthStencil.stencilEnable = true;
+	desc.depthStencil.stencilReadMask = kStencilNoDecal;
+	desc.depthStencil.stencilWriteMask = kStencilNoDecal;
+	StencilFaceDesc stencilFace;
+	stencilFace.func = CompareFunc::Always;
+	stencilFace.passOp = skinned ? StencilOp::Replace : StencilOp::Zero;
+	stencilFace.depthFailOp = StencilOp::Keep;
+	stencilFace.failOp = StencilOp::Keep;
+	desc.depthStencil.front = stencilFace;
+	desc.depthStencil.back = stencilFace;
 	const PipelineHandle handle = m_device->CreatePipeline(desc);
 	if (handle.IsValid())
 	{

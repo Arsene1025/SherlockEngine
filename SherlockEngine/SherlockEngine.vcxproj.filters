@@ -347,6 +347,15 @@
     <ClCompile Include="Scene\ReflectionProbe.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\DecalPool.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Graphics\RendererDecal.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\Decal.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -656,6 +665,12 @@
     <ClInclude Include="Scene\ReflectionProbe.h">
       <Filter>Scene</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\DecalPool.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\Decal.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Shaders\BasicVertexShader.hlsl">
@@ -889,6 +904,18 @@
     <FxCompile Include="Shaders\ProbePrefilterComputeShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Shaders\DecalCopyPixelShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\DecalSurfacePixelShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\DecalPixelShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\DecalVertexShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="Shaders\Velocity.hlsli">
@@ -994,6 +1021,12 @@
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\ReflectionProbe.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\Decal.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\Wetness.hlsli">
       <Filter>Shaders</Filter>
     </None>
   </ItemGroup>

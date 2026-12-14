@@ -137,6 +137,11 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, RendererReflectionProbe.cpp)
 	{ L"ProbeCopyComputeShader.hlsl", "CS_ProbeCopy", ShaderStage::Compute, "ProbeCopyCS" },                // 캡처 hdr·깊이 → 원본 큐브 밉
 	{ L"ProbePrefilterComputeShader.hlsl", "CS_ProbePrefilter", ShaderStage::Compute, "ProbePrefilterCS" }, // 원본 큐브 → 프로브 배열 밉 (GGX)
+	// 디퍼드 데칼 (docs/features/decal/decal-plan.html, RendererDecal.cpp, Shaders/Decal.hlsli)
+	{ L"DecalVertexShader.hlsl", "VS_Decal", ShaderStage::Vertex, "DecalVS" },          // 상자 (SV_VertexID)
+	{ L"DecalPixelShader.hlsl", "PS_DecalColor", ShaderStage::Pixel, "DecalColorPS" },  // 색 드로우 (GB0·GB2·GB3)
+	{ L"DecalSurfacePixelShader.hlsl", "PS_DecalSurface", ShaderStage::Pixel, "DecalSurfacePS" },   // 노멀·거칠기 드로우 (GB1.xy·GB2.a)
+	{ L"DecalCopyPixelShader.hlsl", "PS_DecalCopy", ShaderStage::Pixel, "DecalCopyPS" },             // GB1·GB2.a 복사
 };
 
 struct Renderer::PassInfo
@@ -200,6 +205,10 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
 	{ "DeferredLightSssHair", Shader_ScreenVS, Shader_DeferredLightSssHairPS, { Layout_Frame, Layout_GBuffer }, 2 },
 	// 화면 공간 반사 합성: 디퍼드 라이팅의 두 셋 (IBL·G-buffer) + SSR 셋 (b4, t44)
 	{ "SsrComposite", Shader_ScreenVS, Shader_SsrCompositePS, { Layout_Frame, Layout_GBuffer, Layout_SsrComposite }, 3 },
+	// 디퍼드 데칼: 프레임 셋 (b0·젖음) + 데칼 장면 셋 (뷰마다) + 데칼 셋 (데칼마다)
+	{ "Decal", Shader_DecalVS, Shader_DecalColorPS, { Layout_Frame, Layout_DecalScene, Layout_Decal }, 3 },
+	{ "DecalSurface", Shader_DecalVS, Shader_DecalSurfacePS, { Layout_Frame, Layout_DecalScene, Layout_Decal }, 3 },
+	{ "DecalCopy", Shader_ScreenVS, Shader_DecalCopyPS, { Layout_DecalCopy }, 1 },
 };
 
 struct Renderer::ComputePassInfo
@@ -290,6 +299,7 @@ namespace
 		{ "SsrConstants", sizeof(SsrConstants) },
 		{ "RainWaveConstants", sizeof(RainWaveConstants) },
 		{ "ProbeConstants", sizeof(ProbeConstants) },
+		{ "Decal", sizeof(DecalConstants) },
 	};
 
 	// 레지스터 문자. 텍스처와 구조체 버퍼는 같은 t# 공간을 씀.
@@ -799,6 +809,28 @@ bool Renderer::CreateLayouts()
 	probePrefilterLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotProbeSource);
 	probePrefilterLayout.Add(BindingType::Sampler, ShaderStageMask_Compute, kSamplerSlotProbe);
 	probePrefilterLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotProbe);
+	// 디퍼드 데칼 (docs/features/decal/decal-plan.html 4.4, RendererDecal.cpp). 장면 셋은 G-buffer 셋과 같은 번호 (그 셋은 이 패스에 꽂히지 않음),
+	// 데칼 셋은 재질 셋과 같은 번호 (재질 셋도 꽂히지 않음). 프레임 셋 (b0, t24·t43 젖음) 과 겹치는 번호 없음. 순서 = RendererDecal.cpp·CreateGBuffer 의 bindings 순서.
+	BindingLayoutDesc& decalSceneLayout = m_layoutDescs[Layout_DecalScene];
+	decalSceneLayout = BindingLayoutDesc{};
+	decalSceneLayout.debugName = "Layout_DecalScene";   // t23 깊이, t26 GB1 (또는 복사본), t32 GB4, t33 거칠기 복사본 (또는 흰색)
+	decalSceneLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotSceneDepth);
+	decalSceneLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer1);
+	decalSceneLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer4);
+	decalSceneLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotDecalRoughness);
+	BindingLayoutDesc& decalCopyLayout = m_layoutDescs[Layout_DecalCopy];
+	decalCopyLayout = BindingLayoutDesc{};
+	decalCopyLayout.debugName = "Layout_DecalCopy";   // t26 GB1, t27 GB2
+	decalCopyLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer1);
+	decalCopyLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer2);
+	BindingLayoutDesc& decalLayout = m_layoutDescs[Layout_Decal];
+	decalLayout = BindingLayoutDesc{};
+	decalLayout.debugName = "Layout_Decal";   // b3 (VS·PS), t0 기본색, t1 노멀, t2 금속성-거칠기, s0
+	decalLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kCBSlotDecal);
+	decalLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotAlbedo);
+	decalLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotNormal);
+	decalLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotMetallicRoughness);
+	decalLayout.Add(BindingType::Sampler, ShaderStageMask_Pixel, kSamplerSlotMaterial);
 
 	for (uint32_t i = 0; i < Layout_Count; ++i)
 	{
@@ -965,6 +997,61 @@ void Renderer::BuildPassDescs()
 	// SSR 합성: 라이팅과 같은 가산 (더하는 값이 음수일 수 있음 — 큐브맵 반사를 빼고 SSR 색을 더함). 디버그 뷰 24 변형은 GetSsrCompositePipeline 이 블렌드를 끔.
 	m_passDesc[Pass_SsrComposite].blend = m_passDesc[Pass_DeferredLight].blend;
 
+	// 디퍼드 데칼 (docs/features/decal/decal-plan.html 3.7·4.1): 상자의 뒷면만 (앞면 컬링 — 카메라가 상자 안이어도 그려짐), 깊이 GreaterEqual
+	// (뒷면보다 앞에 있는 장면 표면만), 깊이 쓰기 끔 (읽기 전용 DSV). 타깃 GB0·GB2·GB3 에 SrcAlpha / InvSrcAlpha, 타깃별 쓰기 마스크로
+	// 바꾸는 칸만: GB0 RGB (알베도), GB2 RGB (F0), GB3 R (금속성). 포맷은 GetDecalColorPipeline 이 채움.
+	{
+		PipelineStateDesc& decal = m_passDesc[Pass_Decal];
+		decal.rasterizer.cull = CullMode::Front;
+		decal.depthStencil.depthEnable = true;
+		decal.depthStencil.depthWrite = false;
+		decal.depthStencil.depthFunc = CompareFunc::GreaterEqual;
+		decal.blend.independentBlend = true;
+		const RenderTargetBlendDesc over{
+			.blendEnable = true,
+			.srcColor = BlendFactor::SrcAlpha,
+			.dstColor = BlendFactor::InvSrcAlpha,
+			.colorOp = BlendOp::Add,
+			.srcAlpha = BlendFactor::Zero,
+			.dstAlpha = BlendFactor::One,
+			.alphaOp = BlendOp::Add,
+		};
+		decal.blend.rt[0] = over;
+		decal.blend.rt[0].writeMask = 0x7;   // GB0 RGB (a = 재질 AO 는 바탕 값)
+		decal.blend.rt[1] = over;
+		decal.blend.rt[1].writeMask = 0x7;   // GB2 RGB (a = 거칠기는 3단계)
+		decal.blend.rt[2] = over;
+		decal.blend.rt[2].writeMask = 0x1;   // GB3 R (F90·코팅은 바탕 값)
+		// 4단계: 스텐실 비트 kStencilNoDecal 이 0 인 픽셀만 (스키닝 메시 = 캐릭터 제외). 참조값 0 (RenderDecals), 스텐실은 쓰지 않음 (읽기 전용 깊이)
+		decal.depthStencil.stencilEnable = true;
+		decal.depthStencil.stencilReadMask = kStencilNoDecal;
+		decal.depthStencil.stencilWriteMask = 0;
+		decal.depthStencil.front.func = CompareFunc::Equal;
+		decal.depthStencil.back.func = CompareFunc::Equal;
+		decal.blend.rt[3] = RenderTargetBlendDesc{};
+		decal.blend.rt[3].writeMask = 0x0;   // 3단계 4 장 패스의 GB1 — 색 드로우는 쓰지 않음
+		decal.dsvFormat = Format::D24_UNORM_S8_UINT;
+
+		// 노멀·거칠기 드로우 (3단계): 같은 래스터·깊이, 블렌딩 없음. 4 장 패스의 타깃 GB0, GB2, GB3, GB1 중 GB2 의 A (거칠기) 와 GB1 의 RG
+		// (셰이딩 노멀) 만 씀 — 셰이더가 복사본과 섞은 값으로 덮어씀.
+		PipelineStateDesc& surface = m_passDesc[Pass_DecalSurface];
+		surface.rasterizer = decal.rasterizer;
+		surface.depthStencil = decal.depthStencil;
+		surface.blend.independentBlend = true;
+		surface.blend.rt[0].writeMask = 0x0;
+		surface.blend.rt[1].writeMask = 0x8;
+		surface.blend.rt[2].writeMask = 0x0;
+		surface.blend.rt[3].writeMask = 0x3;
+		surface.dsvFormat = Format::D24_UNORM_S8_UINT;
+
+		// 복사: 풀스크린 삼각형, 깊이 없음, 덮어쓰기
+		PipelineStateDesc& copy = m_passDesc[Pass_DecalCopy];
+		copy.rasterizer.cull = CullMode::None;
+		copy.depthStencil.depthEnable = false;
+		copy.depthStencil.depthWrite = false;
+		copy.dsvFormat = Format::Unknown;
+	}
+
 	// 가산 버전은 블룸 합성용: 출력 = 셰이더 출력 + 기존 값 (알파는 기존 값 유지).
 	m_postAddDesc = m_passDesc[Pass_Post];
 	m_postAddDesc.blend.rt[0] = RenderTargetBlendDesc{
@@ -1024,6 +1111,10 @@ void Renderer::BuildPassDescs()
 	m_deferredLightHairPipeline = PipelineHandle{};
 	m_ssrCompositePipelines[0] = PipelineHandle{};
 	m_ssrCompositePipelines[1] = PipelineHandle{};
+	for (PipelineHandle& handle : m_decalPipelines)
+	{
+		handle = PipelineHandle{};
+	}
 	for (PipelineHandle& handle : m_ssaoPipelines)
 	{
 		handle = PipelineHandle{};
@@ -1619,6 +1710,7 @@ void Renderer::Shutdown()
 	DestroyGpuClusterResources();
 	DestroyRainWaveTargets();
 	DestroyProbeTargets();
+	DestroyDecals();   // 데칼 상수버퍼·셋 (RendererDecal.cpp)
 	m_device->DestroyTexture(m_probeEmptyArray);
 	m_probeEmptyArray = TextureHandle{};
 	m_device->DestroyResourceSet(m_blurWeightsSet);
@@ -1813,6 +1905,8 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	PrepareRainWaves(scene, camera);
 	// 반사 프로브: 모으기·정렬·배열 번호 → b0 probeParams·probeData, 이번 프레임 끝에 찍을 프로브 하나. 텍스처도 여기서 맞춤 (업로드 구간 안)
 	PrepareReflectionProbes(scene);
+	// 디퍼드 데칼: 모으기·정렬, 데칼마다 상수·셋 (텍스처 읽기도 여기서 — 업로드 구간 안). 그리기는 뷰마다 RenderDeferredScene 이 함
+	PrepareDecals(scene);
 	UploadPerFrameConstants(camera, m_mainView, totalTime, mainSsao);
 
 	// ---- b2 Lights + t15 조명 배열 ----

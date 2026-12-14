@@ -236,6 +236,8 @@ void DebugUI::DrawRenderSettingsPanel(Renderer& renderer, RHI::Device& device)
 	}
 	SameLineIfFits(CheckboxWidth("Hair dither"));
 	ImGui::Checkbox("Hair dither", &settings.hairDither);   // 머리카락 알파를 TAA 디더로 (끄거나 TAA 가 꺼지면 알파 컷아웃)
+	SameLineIfFits(CheckboxWidth("Decals"));
+	ImGui::Checkbox("Decals", &settings.decals);   // 디퍼드 데칼 (끄면 데칼 패스 없음 — 비교용)
 	SameLineIfFits(CheckboxWidth("Specular AA"));
 	ImGui::Checkbox("Specular AA", &settings.specularAA);   // 노멀이 픽셀 안에서 많이 바뀌는 곳의 거칠기를 키움 (좁은 하이라이트 깜빡임)
 	SameLineIfFits(CheckboxWidth("TAA flicker view"));

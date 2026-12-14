@@ -13,6 +13,7 @@
 #include "Material.hlsli"
 #include "Shading.hlsli"
 #include "Dissolve.hlsli"
+#include "Wetness.hlsli"
 
 // 패럴랙스 (offset limiting, Welsh 2004 — docs/features/character-materials/character-materials-plan.html 3.7). 높이 맵을 원래 UV 로 읽고, 탄젠트 공간 시선 방향의
 // xy 를 (높이 − 기준면) × 배율만큼 곱해 UV 에 더함. V_ts.z 로 나누지 않아 스치는 각도에서도 오프셋이 배율을 넘지 않음.
@@ -126,54 +127,7 @@ float3 HighlightEmission(float3 geometricNormal, float3 worldPosition)
     return highlightFlash.rgb + highlightRim.rgb * rim;
 }
 
-#ifndef RAIN_NO_WETNESS
-// 젖음 (Lagarde, "Water drop 2a — Dynamic rain and its effects"). 다공성 면은 물이 스며 확산이 어두워지고, 표면에 얇은 물막이 생겨
-// 거칠기가 내려감. 금속은 스며들지 않으므로 어두워지지 않음. 웅덩이는 물이 표면을 덮은 것 — 아주 매끈한 유전체 (물 F0 ≈ 0.02).
-// SurfaceData 가 다 채워지기 전에 부르므로 (F0 전) 칸을 따로 받음. wet = puddle = 0 이면 그대로.
-void ApplyWetness(inout float3 albedo, inout float metallicValue, inout float roughnessValue, float wet, float puddle)
-{
-    const float porous = 1.0f - metallicValue;
-    albedo *= lerp(1.0f, 0.45f, wet * porous);
-    roughnessValue = lerp(roughnessValue, min(roughnessValue, 0.12f), wet * 0.85f);
-    // 웅덩이: 물이 바닥색을 더 어둡게 덮고 (반사가 대부분), 금속성도 덮음
-    albedo *= lerp(1.0f, 0.6f, puddle);
-    metallicValue = lerp(metallicValue, 0.0f, puddle);
-    roughnessValue = lerp(roughnessValue, 0.03f, puddle);
-}
-
-float3 ApplyWetNormal(float3 normal, float3 geometricNormal, float3 worldPosition, float wet, float puddle)
-{
-    float3 n = normal;
-    if (wet > 0.0f)
-    {
-        n = SafeNormalize(lerp(normal, geometricNormal, puddle), geometricNormal);
-        // 물결: 위를 보는 젖은 면 (웅덩이에서 가장 셈). 기울기를 월드 xz 에 더함
-        const float up = saturate((geometricNormal.y - 0.7f) / 0.3f);
-        const float weight = up * saturate(wet * 2.0f - 1.0f) * lerp(0.4f, 1.0f, puddle);
-        if (weight > 0.0f)
-        {
-            const float2 slope = RainRipple(worldPosition) * weight;
-            n = SafeNormalize(n + float3(slope.x, 0.0f, slope.y), geometricNormal);
-        }
-        // 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 4.4): 웅덩이에만 (젖은 면은 더하지 않음)
-        if (puddle > 0.0f && rainWave.w > 0.0f)
-        {
-            const float2 slope = RainWaveSlope(worldPosition.xz) * puddle;
-            n = SafeNormalize(n + float3(slope.x, 0.0f, slope.y), geometricNormal);
-        }
-    }
-    return n;
-}
-#endif
-
-// 스페큘러 AA (Tokuyoshi·Kaplanyan 2019 "Improved Geometric Specular Antialiasing", docs/features/taa-adaptive/taa-flicker-detection-plan.html 12장).
-// 픽셀 안에서 노멀이 바뀌는 만큼(화면 미분) 하이라이트 로브를 넓힘: α² += min(2σ²(|∂n/∂x|² + |∂n/∂y|²), κ). du·dv 는 호출하는 쪽이 균일한 흐름에서 구함.
-float SpecularAntiAliasing(float roughness, float3 du, float3 dv, float scale)
-{
-    const float kernel = min(2.0f * shadowExtra.y * (dot(du, du) + dot(dv, dv)), shadowExtra.z) * scale;
-    const float a = roughness * roughness;   // GGX α
-    return sqrt(sqrt(saturate(a * a + kernel)));
-}
+// 젖음 (ApplyWetness·ApplyWetNormal) 과 스페큘러 AA (SpecularAntiAliasing) 는 Wetness.hlsli — 데칼 PS 도 씀.
 
 // baseColorAlpha = MaterialBaseColor 의 결과. isFrontFace = SV_IsFrontFace (양면 재질의 뒷면 노멀을 뒤집음).
 SurfaceData EvaluateMaterialSurface(VSOutput input, bool isFrontFace, float4 baseColorAlpha)

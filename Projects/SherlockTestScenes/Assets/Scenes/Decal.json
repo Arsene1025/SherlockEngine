@@ -1,0 +1,1585 @@
+{
+  "version": 5,
+  "ambientColor": [
+    0.03,
+    0.03,
+    0.03
+  ],
+  "clearColor": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+  ],
+  "objects": [
+    {
+      "id": 1,
+      "material": 0,
+      "mesh": 0,
+      "name": "Floor",
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": 2,
+      "material": 2,
+      "mesh": 2,
+      "name": "PinP",
+      "position": [
+        2.5,
+        0.4,
+        2.6
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.03,
+        0.8,
+        0.03
+      ]
+    },
+    {
+      "id": 3,
+      "material": 1,
+      "mesh": 2,
+      "name": "WallB1",
+      "position": [
+        -6.0,
+        1.0,
+        3.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.3,
+        2.0,
+        3.0
+      ]
+    },
+    {
+      "id": 4,
+      "material": 1,
+      "mesh": 2,
+      "name": "WallB2",
+      "position": [
+        -4.75,
+        1.0,
+        4.35
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        2.2,
+        2.0,
+        0.3
+      ]
+    },
+    {
+      "id": 5,
+      "material": 3,
+      "mesh": 2,
+      "name": "GoldPlate",
+      "position": [
+        2.0,
+        0.05,
+        -2.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        2.0,
+        0.1,
+        2.0
+      ]
+    },
+    {
+      "id": 6,
+      "material": 4,
+      "mesh": 1,
+      "name": "Sphere",
+      "position": [
+        -2.0,
+        0.7,
+        -2.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": 7,
+      "material": 5,
+      "mesh": 2,
+      "name": "PillarE",
+      "position": [
+        -1.5,
+        1.0,
+        6.2
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        0.3,
+        2.0,
+        0.3
+      ]
+    },
+    {
+      "id": 8,
+      "material": 1,
+      "mesh": 2,
+      "name": "WallF",
+      "position": [
+        2.0,
+        1.5,
+        9.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        4.0,
+        3.0,
+        0.3
+      ]
+    },
+    {
+      "id": 9,
+      "material": 1,
+      "mesh": 2,
+      "name": "WallG",
+      "position": [
+        6.5,
+        1.5,
+        9.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        4.0,
+        3.0,
+        0.3
+      ]
+    },
+    {
+      "id": 10,
+      "material": 6,
+      "mesh": 3,
+      "name": "Celeste",
+      "position": [
+        -2.0,
+        0.0338591,
+        7.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "slotMaterials": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        6
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "Decal",
+          "enabled": true,
+          "baseColorTexture": "asset:Textures\\Decal\\DecalGrid.png",
+          "normalTexture": "",
+          "metallicRoughnessTexture": "",
+          "size": [
+            2.0,
+            1.0,
+            2.0
+          ],
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "normalStrength": 1.0,
+          "affectColor": true,
+          "affectNormal": true,
+          "affectRoughness": true,
+          "angleFadeStart": 60.0,
+          "angleFadeEnd": 80.0,
+          "edgeFade": 0.1,
+          "uvTiling": [
+            1.0,
+            1.0
+          ],
+          "uvOffset": [
+            0.0,
+            0.0
+          ],
+          "sortOrder": 0
+        }
+      ],
+      "id": 11,
+      "material": -1,
+      "mesh": -1,
+      "name": "DecalA_Grid",
+      "position": [
+        2.0,
+        0.0,
+        3.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "Decal",
+          "enabled": true,
+          "baseColorTexture": "asset:Textures\\Decal\\DecalStain.png",
+          "normalTexture": "",
+          "metallicRoughnessTexture": "",
+          "size": [
+            1.5,
+            1.0,
+            1.5
+          ],
+          "color": [
+            0.8,
+            0.1,
+            0.08,
+            1.0
+          ],
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "normalStrength": 1.0,
+          "affectColor": true,
+          "affectNormal": true,
+          "affectRoughness": true,
+          "angleFadeStart": 60.0,
+          "angleFadeEnd": 80.0,
+          "edgeFade": 0.1,
+          "uvTiling": [
+            1.0,
+            1.0
+          ],
+          "uvOffset": [
+            0.0,
+            0.0
+          ],
+          "sortOrder": 0
+        }
+      ],
+      "id": 12,
+      "material": -1,
+      "mesh": -1,
+      "name": "DecalA_Red",
+      "position": [
+        5.0,
+        0.0,
+        3.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "Decal",
+          "enabled": true,
+          "baseColorTexture": "asset:Textures\\Decal\\DecalStain.png",
+          "normalTexture": "",
+          "metallicRoughnessTexture": "",
+          "size": [
+            1.5,
+            1.0,
+            1.5
+          ],
+          "color": [
+            0.1,
+            0.2,
+            0.8,
+            1.0
+          ],
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "normalStrength": 1.0,
+          "affectColor": true,
+          "affectNormal": true,
+          "affectRoughness": true,
+          "angleFadeStart": 60.0,
+          "angleFadeEnd": 80.0,
+          "edgeFade": 0.1,
+          "uvTiling": [
+            1.0,
+            1.0
+          ],
+          "uvOffset": [
+            0.0,
+            0.0
+          ],
+          "sortOrder": 1
+        }
+      ],
+      "id": 13,
+      "material": -1,
+      "mesh": -1,
+      "name": "DecalA_Blue",
+      "position": [
+        5.5,
+        0.0,
+        3.4
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "Decal",
+          "enabled": true,
+          "baseColorTexture": "asset:Textures\\Decal\\DecalArrow.png",
+          "normalTexture": "",
+          "metallicRoughnessTexture": "",
+          "size": [
+            2.0,
+            1.0,
+            2.0
+          ],
+          "color": [
+            0.9,
+            0.8,
+            0.1,
+            1.0
+          ],
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "normalStrength": 1.0,
+          "affectColor": true,
+          "affectNormal": true,
+          "affectRoughness": true,
+          "angleFadeStart": 60.0,
+          "angleFadeEnd": 80.0,
+          "edgeFade": 0.1,
+          "uvTiling": [
+            1.0,
+            1.0
+          ],
+          "uvOffset": [
+            0.0,
+            0.0
+          ],
+          "sortOrder": 0
+        }
+      ],
+      "id": 14,
+      "material": -1,
+      "mesh": -1,
+      "name": "DecalB_Arrow",
+      "position": [
+        -5.4,
+        0.0,
+        3.4
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "Decal",
+          "enabled": true,
+          "baseColorTexture": "asset:Textures\\Decal\\DecalStain.png",
+          "normalTexture": "",
+          "metallicRoughnessTexture": "",
+          "size": [
+            1.4,
+            0.6,
+            1.4
+          ],
+          "color": [
+            0.9,
+            0.9,
+            0.9,
+            1.0
+          ],
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "normalStrength": 1.0,
+          "affectColor": true,
+          "affectNormal": true,
+          "affectRoughness": true,
+          "angleFadeStart": 60.0,
+          "angleFadeEnd": 80.0,
+          "edgeFade": 0.1,
+          "uvTiling": [
+            1.0,
+            1.0
+          ],
+          "uvOffset": [
+            0.0,
+            0.0
+          ],
+          "sortOrder": 0
+        }
+      ],
+      "id": 15,
+      "material": -1,
+      "mesh": -1,
+      "name": "DecalC_PaintGold",
+      "position": [
+        2.0,
+        0.1,
+        -2.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "Decal",
+          "enabled": true,
+          "baseColorTexture": "asset:Textures\\Decal\\DecalStain.png",
+          "normalTexture": "",
+          "metallicRoughnessTexture": "",
+          "size": [
+            1.4,
+            0.6,
+            1.4
+          ],
+          "color": [
+            0.9,
+            0.9,
+            0.9,
+            1.0
+          ],
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "normalStrength": 1.0,
+          "affectColor": true,
+          "affectNormal": true,
+          "affectRoughness": true,
+          "angleFadeStart": 60.0,
+          "angleFadeEnd": 80.0,
+          "edgeFade": 0.1,
+          "uvTiling": [
+            1.0,
+            1.0
+          ],
+          "uvOffset": [
+            0.0,
+            0.0
+          ],
+          "sortOrder": 0
+        }
+      ],
+      "id": 16,
+      "material": -1,
+      "mesh": -1,
+      "name": "DecalC_PaintFloor",
+      "position": [
+        4.5,
+        0.0,
+        -2.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "Decal",
+          "enabled": true,
+          "baseColorTexture": "asset:Textures\\Decal\\DecalGrid.png",
+          "normalTexture": "",
+          "metallicRoughnessTexture": "",
+          "size": [
+            1.2,
+            1.0,
+            1.2
+          ],
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "normalStrength": 1.0,
+          "affectColor": true,
+          "affectNormal": true,
+          "affectRoughness": true,
+          "angleFadeStart": 60.0,
+          "angleFadeEnd": 80.0,
+          "edgeFade": 0.1,
+          "uvTiling": [
+            1.0,
+            1.0
+          ],
+          "uvOffset": [
+            0.0,
+            0.0
+          ],
+          "sortOrder": 0
+        }
+      ],
+      "id": 17,
+      "material": -1,
+      "mesh": -1,
+      "name": "DecalD_Sphere",
+      "position": [
+        -2.0,
+        1.0,
+        -2.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "Decal",
+          "enabled": true,
+          "baseColorTexture": "asset:Textures\\Decal\\DecalStain.png",
+          "normalTexture": "",
+          "metallicRoughnessTexture": "",
+          "size": [
+            2.5,
+            3.0,
+            2.5
+          ],
+          "color": [
+            0.15,
+            0.5,
+            0.15,
+            1.0
+          ],
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "normalStrength": 1.0,
+          "affectColor": true,
+          "affectNormal": true,
+          "affectRoughness": true,
+          "angleFadeStart": 60.0,
+          "angleFadeEnd": 80.0,
+          "edgeFade": 0.1,
+          "uvTiling": [
+            1.0,
+            1.0
+          ],
+          "uvOffset": [
+            0.0,
+            0.0
+          ],
+          "sortOrder": 0
+        }
+      ],
+      "id": 18,
+      "material": -1,
+      "mesh": -1,
+      "name": "DecalE_Floor",
+      "position": [
+        -2.0,
+        0.0,
+        7.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "Decal",
+          "enabled": true,
+          "baseColorTexture": "asset:Textures\\Decal\\DecalArrow.png",
+          "normalTexture": "",
+          "metallicRoughnessTexture": "",
+          "size": [
+            0.5,
+            0.3,
+            0.6
+          ],
+          "color": [
+            0.9,
+            0.2,
+            0.6,
+            1.0
+          ],
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "normalStrength": 1.0,
+          "affectColor": true,
+          "affectNormal": true,
+          "affectRoughness": true,
+          "angleFadeStart": 60.0,
+          "angleFadeEnd": 80.0,
+          "edgeFade": 0.1,
+          "uvTiling": [
+            1.0,
+            1.0
+          ],
+          "uvOffset": [
+            0.0,
+            0.0
+          ],
+          "sortOrder": 0
+        }
+      ],
+      "id": 19,
+      "material": -1,
+      "mesh": -1,
+      "name": "DecalE_Pillar",
+      "position": [
+        -1.5,
+        1.1,
+        6.05
+      ],
+      "rotation": [
+        -1.5707963267948966,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "Decal",
+          "enabled": true,
+          "baseColorTexture": "asset:Textures\\Decal\\DecalCrack.png",
+          "normalTexture": "asset:Textures\\Decal\\DecalCrackNormal.png",
+          "metallicRoughnessTexture": "",
+          "size": [
+            2.0,
+            0.4,
+            2.0
+          ],
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "roughness": 0.9,
+          "normalStrength": 1.0,
+          "affectColor": true,
+          "affectNormal": true,
+          "affectRoughness": true,
+          "angleFadeStart": 60.0,
+          "angleFadeEnd": 80.0,
+          "edgeFade": 0.1,
+          "uvTiling": [
+            1.0,
+            1.0
+          ],
+          "uvOffset": [
+            0.0,
+            0.0
+          ],
+          "sortOrder": 0
+        }
+      ],
+      "id": 20,
+      "material": -1,
+      "mesh": -1,
+      "name": "DecalF_Crack",
+      "position": [
+        2.0,
+        1.3,
+        8.85
+      ],
+      "rotation": [
+        -1.5707963267948966,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "DecalPool",
+          "enabled": true,
+          "baseColorTexture": "asset:Textures\\Decal\\DecalBulletHole.png",
+          "normalTexture": "asset:Textures\\Decal\\DecalBulletHoleNormal.png",
+          "metallicRoughnessTexture": "",
+          "size": [
+            0.2,
+            0.1,
+            0.2
+          ],
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "roughness": 0.7,
+          "normalStrength": 1.0,
+          "affectColor": true,
+          "affectNormal": true,
+          "affectRoughness": true,
+          "angleFadeStart": 60.0,
+          "angleFadeEnd": 80.0,
+          "edgeFade": 0.1,
+          "uvTiling": [
+            1.0,
+            1.0
+          ],
+          "uvOffset": [
+            0.0,
+            0.0
+          ],
+          "sortOrder": 0,
+          "capacity": 20,
+          "lifetime": 3.0,
+          "fadeTime": 1.0
+        },
+        {
+          "type": "DecalSpawnTest",
+          "enabled": true,
+          "everyFrames": 2
+        }
+      ],
+      "id": 21,
+      "material": -1,
+      "mesh": -1,
+      "name": "PoolG_BulletHoles",
+      "position": [
+        6.5,
+        0.5,
+        7.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.5,
+        0.5,
+        0.52,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Decal/Floor",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.8,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.55,
+        0.53,
+        0.5,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Decal/Wall",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.9,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.1,
+        0.02,
+        0.02,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        3.0,
+        0.2,
+        0.2
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Decal/Pin",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.8,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        0.78,
+        0.34,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 1.0,
+      "metallicRoughnessTexture": "",
+      "name": "Decal/Gold",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.3,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.45,
+        0.47,
+        0.5,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Decal/Sphere",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.5,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.4,
+        0.42,
+        0.45,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Decal/Pillar",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.7,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "",
+      "name": "Celeste/material9",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.5,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/0 T_CELESTE_HEAD_BaseColor.jpg",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "Celeste/13 T_CELESTE_HEAD_Roughness.jpg",
+      "name": "MI_CELESTE_HEAD_01",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/12 T_CELESTE_HEAD_Normal.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 1.0,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "shadingModel": "skin",
+      "skinTransmission": 1.0,
+      "detailNormalTexture": "asset:Textures\\CharacterTest\\PoreNormal.png",
+      "detailNormalStrength": 0.3,
+      "detailUvScale": 40.0
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/1 T_CELESTE_LASHES_BASECOLOR.png",
+      "alphaCutoff": 0.3,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0,
+      "metallicRoughnessTexture": "",
+      "name": "M_CELESTE_LASHES",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.550000011920929,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        0.41145798563957214,
+        0.15001100301742554,
+        0.15625,
+        1
+      ],
+      "doubleSided": false,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0,
+      "metallicRoughnessTexture": "",
+      "name": "MI_CELESTE_CARUNCLE_01",
+      "normalStrength": 1.0,
+      "normalTexture": "",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.550000011920929,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "shadingModel": "skin",
+      "skinTransmission": 1.0
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/3 T_EYES_BaseColor_ALTERNATIVE_01.jpg",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        1,
+        1,
+        1
+      ],
+      "emissiveTexture": "Celeste/2 T_EYES_EMISSIVE.jpg",
+      "metallic": 0,
+      "metallicRoughnessTexture": "",
+      "name": "MI_CELESTE_EYES_Alternative_01",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/14 T_EYES_NORMAL.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "Celeste/15 T_EYES_AO.jpg",
+      "roughness": 0.1,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "heightTexture": "asset:Textures\\CharacterTest\\CelesteEyeHeight.png",
+      "parallaxScale": 0.04,
+      "parallaxRefPlane": 1.0
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/3 T_EYES_BaseColor_ALTERNATIVE_01.jpg",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": false,
+      "emissive": [
+        1,
+        1,
+        1
+      ],
+      "emissiveTexture": "Celeste/2 T_EYES_EMISSIVE.jpg",
+      "metallic": 0,
+      "metallicRoughnessTexture": "",
+      "name": "MI_CELESTE_EYES_Alternative_01_4",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/14 T_EYES_NORMAL.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "Celeste/15 T_EYES_AO.jpg",
+      "roughness": 0.1,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "heightTexture": "asset:Textures\\CharacterTest\\CelesteEyeHeight.png",
+      "parallaxScale": 0.04,
+      "parallaxRefPlane": 1.0
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/5 T_CELESTE_Teeth_BASECOLOR.jpg",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0,
+      "metallicRoughnessTexture": "Celeste/6 T_CELESTE_Teeth_ROUGHNESS.jpg",
+      "name": "M_CELESTE_Teeth",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/4 T_CELESTE_TEETH_NORMAL.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "Celeste/16 T_CELESTE_Teeth_AO.jpg",
+      "roughness": 1.0,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/7 T_CELESTE_BODY_BaseColor.jpg",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0.0,
+      "metallicRoughnessTexture": "Celeste/18 T_CELESTE_BODY_Roughness.jpg",
+      "name": "MI_CELESTE_BODY_01",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/17 T_CELESTE_BODY_Normal.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 1.0,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "shadingModel": "skin",
+      "skinTransmission": 1.0,
+      "detailNormalTexture": "asset:Textures\\CharacterTest\\PoreNormal.png",
+      "detailNormalStrength": 0.3,
+      "detailUvScale": 40.0
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/9 T_CELESTE_SUIT_BaseColor_01.jpg",
+      "alphaCutoff": 0.0,
+      "baseColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 1.0,
+      "metallicRoughnessTexture": "Celeste/10 T_CELESTE_SUIT_OcclusionRoughnessMetallic.jpg",
+      "name": "MI_CELESTE_SUIT_01",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/8 T_CELESTE_SUIT_Normal.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "Celeste/10 T_CELESTE_SUIT_OcclusionRoughnessMetallic.jpg",
+      "roughness": 1.0,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false
+    },
+    {
+      "albedoSrgb": true,
+      "albedoTexture": "Celeste/11 T_HAIR_WAVY_alpha_rgba.png",
+      "alphaCutoff": 0.4,
+      "baseColor": [
+        0.05851,
+        0.0397,
+        0.02508,
+        1
+      ],
+      "doubleSided": true,
+      "emissive": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissiveTexture": "",
+      "metallic": 0,
+      "metallicRoughnessTexture": "",
+      "name": "MI_CELESTE_Hair_06",
+      "normalStrength": 1.0,
+      "normalTexture": "Celeste/19 T_HAIR_WAVY_normal.png",
+      "occlusionStrength": 1.0,
+      "occlusionTexture": "",
+      "roughness": 0.3799999952316284,
+      "sampler": 2,
+      "unlit": false,
+      "uvScale": [
+        1.0,
+        1.0
+      ],
+      "wireframe": false,
+      "shadingModel": "hair",
+      "hairShift": [
+        0.06,
+        -0.06
+      ],
+      "hairTransmission": 1.0
+    }
+  ],
+  "meshes": [
+    {
+      "a": 1,
+      "b": 1,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "params": [
+        20.0,
+        20.0,
+        0.0,
+        0.0
+      ],
+      "type": "plane"
+    },
+    {
+      "a": 64,
+      "b": 32,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "params": [
+        0.7,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "type": "sphere"
+    },
+    {
+      "a": 0,
+      "b": 0,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "params": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "type": "cube"
+    },
+    {
+      "meshIndex": 0,
+      "path": "Models\\Celeste\\Celeste.gltf",
+      "type": "model"
+    }
+  ],
+  "environment": {
+    "brdfLut": "",
+    "exposure": 1.0,
+    "iblIntensity": 1.0,
+    "irradiance": "",
+    "postProcess": {
+      "bloomEnabled": false,
+      "bloomIntensity": 0.5,
+      "bloomKnee": 0.5,
+      "bloomThreshold": 1.0,
+      "blurEnabled": false,
+      "blurRadius": 4.0,
+      "greyscale": 0.0,
+      "taaEnabled": true,
+      "taaFeedback": 0.1,
+      "motionBlurEnabled": false,
+      "ssrEnabled": false,
+      "dofEnabled": false
+    },
+    "shadow": {
+      "bias": 0.0015,
+      "distance": 30.0,
+      "normalOffset": 0.3,
+      "orthoSize": 24.0,
+      "strength": 1.0
+    },
+    "skybox": "",
+    "specular": "",
+    "ssao": {
+      "bias": 0.025,
+      "enabled": true,
+      "intensity": 1.0,
+      "multiply": false,
+      "power": 1.5,
+      "radius": 0.5,
+      "sampleCount": 16
+    },
+    "toneMapping": true
+  },
+  "lights": [
+    {
+      "attenuation": [
+        1.0,
+        0.7,
+        1.8
+      ],
+      "castShadows": true,
+      "color": [
+        1.0,
+        0.97,
+        0.92
+      ],
+      "direction": [
+        -0.4,
+        -0.75,
+        0.5
+      ],
+      "innerConeCos": 0.9238795,
+      "intensity": 1.5,
+      "outerConeCos": 0.8660254,
+      "position": [
+        0.0,
+        10.0,
+        -10.0
+      ],
+      "range": 50.0,
+      "type": 0
+    }
+  ],
+  "camera": {
+    "pitch": 0.5667292175235064,
+    "position": [
+      0.0,
+      7.0,
+      -8.0
+    ],
+    "yaw": 0.0
+  }
+}

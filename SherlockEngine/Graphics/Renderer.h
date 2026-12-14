@@ -35,6 +35,7 @@ class DebugDraw;
 struct SceneEnvironment;
 class Mesh;
 class GameObject;
+struct DecalLook;             // Scene/Decal.h
 class ParticleEmitter;
 class TrailRenderer;
 class Highlight;
@@ -197,6 +198,8 @@ struct RenderSettings
 	bool reflectionProbes = true;
 	// 측정용: 매 프레임 프로브 하나를 다시 찍음 (캡처 GPU 시간을 --avg-frames 구간에 잡기 위해, --reflection-probe-recapture=1). 저장하지 않음
 	bool probeRecaptureEveryFrame = false;
+	// 디퍼드 데칼 (docs/features/decal/decal-plan.html, 저장하지 않음). 끄면 데칼 패스를 통째로 건너뜀 (비교·검증용, --decals=0|1)
+	bool decals = true;
 
 	// 디버그 뷰 (0 조명, 1 알베도, 2 월드 노멀, 3 깊이, 4 그림자 계수, 5 UV, 6 금속성/거칠기, 7 AO, 8 캐스케이드, 9 F0,
 	// 10 클리어코트, 11 월드 위치, 12 기하 노멀, 13 SSAO, 14 클러스터 조명 수, 15 클러스터 슬라이스, 16 속도, 17 속도 오차,
@@ -330,6 +333,11 @@ public:
 		uint32_t probes = 0;                 // 이번 프레임 b0 에 올린 프로브 수 (찍힌 것만)
 		bool probeCaptured = false;          // 이번 프레임에 프로브 하나를 찍었는가
 		uint64_t probeCaptureTotal = 0;      // 지금까지 찍은 횟수
+		// ---- 디퍼드 데칼 (docs/features/decal/decal-plan.html) ----
+		uint32_t decals = 0;                 // 이번 프레임 씬의 켜진 데칼 수
+		uint32_t decalsDrawn = 0;            // 메인 뷰에 그린 데칼 수 (절두체 컬링 뒤)
+		bool decalSurface = false;           // 메인 뷰가 노멀·거칠기 경로 (복사 + 4 장 패스) 를 탔는가
+		uint32_t runtimeDecals = 0;          // 런타임 데칼 풀 (DecalPool) 의 살아 있는 칸 수 (켜진 풀 합, 6단계)
 		// ---- 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html) ----
 		bool drawListReused = false;            // 이번 프레임에 목록을 다시 만들지 않고 자세만 고쳤는가
 		uint32_t drawListTouched = 0;           // 그때 다시 계산한 오브젝트 수 (움직인 것 + 컴포넌트가 붙은 것)
@@ -743,6 +751,11 @@ private:
 		// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, RendererReflectionProbe.cpp): 컴퓨트 둘
 		Shader_ProbeCopyCS,       // 캡처 hdr·깊이 → 원본 큐브 면 하나의 밉 하나 (상자 평균 + 하늘 마스크)
 		Shader_ProbePrefilterCS,  // 원본 큐브 → 프로브 배열의 밉 하나 (GGX 중요도 샘플링)
+		// 디퍼드 데칼 (docs/features/decal/decal-plan.html, RendererDecal.cpp)
+		Shader_DecalVS,           // 상자 (SV_VertexID 36 개)
+		Shader_DecalColorPS,      // 색 드로우: GB0·GB2·GB3 블렌딩
+		Shader_DecalSurfacePS,    // 노멀·거칠기 드로우: 복사본을 읽어 GB1.xy·GB2.a 덮어쓰기 (3단계)
+		Shader_DecalCopyPS,       // GB1 → 노멀 복사본, GB2.a → 거칠기 복사본 (3단계)
 		Shader_Count
 	};
 	enum LayoutId : uint32_t
@@ -784,6 +797,9 @@ private:
 		Layout_RainWaveSlope,  // { b4, t45, u0 } 웅덩이 파동 기울기 (컴퓨트)
 		Layout_ProbeCopy,      // { b4, t0, t1, u0 } 반사 프로브 복사 (컴퓨트, 밉마다 셋 하나)
 		Layout_ProbePrefilter, // { b4, t0, s0, u0 } 반사 프로브 프리필터 (컴퓨트, 밉마다 셋 하나)
+		Layout_DecalScene,     // { t23, t26, t32, t33 } 데칼 장면 셋 (뷰마다: 깊이, GB1 또는 복사본, GB4, 거칠기 복사본 또는 흰색)
+		Layout_DecalCopy,      // { t26, t27 } 데칼 복사 셋 (뷰마다: GB1, GB2)
+		Layout_Decal,          // { b3, t0, t1, t2, s0 } 데칼 셋 (데칼마다)
 		Layout_Count
 	};
 	// 패스 = (VS, PS, 레이아웃 목록). PSO Desc 의 셰이더·bindingLayouts 가 이 표에서 나오고, 바인딩 대조도 패스
@@ -836,6 +852,9 @@ private:
 		Pass_DeferredLightHair,       // ScreenVS + DeferredLightHairPS { 프레임, G-buffer } — Pass_DeferredLight 와 같은 상태, 머리카락 픽셀도 셰이딩 (3.7)
 		Pass_DeferredLightSssHair,    // ScreenVS + DeferredLightSssHairPS — Pass_DeferredLightSss 와 같은 상태 (피부 + 머리카락)
 		Pass_SsrComposite,            // ScreenVS + SsrCompositePS { 프레임, G-buffer, SSR } — hdr 가산, 깊이 없음 (디버그 뷰 24 는 덮어쓰기 변형)
+		Pass_Decal,                   // DecalVS + DecalColorPS { 프레임, 데칼 장면, 데칼 } — 앞면 컬링, 깊이 GreaterEqual·쓰기 끔, RT 별 마스크 블렌딩
+		Pass_DecalSurface,            // DecalVS + DecalSurfacePS — Pass_Decal 과 같은 래스터·깊이, 블렌딩 없음 (GB2 A·GB1 RG 마스크)
+		Pass_DecalCopy,               // ScreenVS + DecalCopyPS { 데칼 복사 } — 깊이 없음, RT 2 장 덮어쓰기
 		Pass_Count
 	};
 	// 셋 인덱스 = 그 패스의 PipelineStateDesc::bindingLayouts 인덱스 (CommandList::SetResourceSet 의 첫 인자).
@@ -1139,6 +1158,19 @@ private:
 	// Prepare (UploadPerFrameConstants 앞): 씬의 ReflectionProbe 를 모아 정렬하고 배열 번호를 배정, 다시 찍을 프로브 하나를 고름.
 	// 찍힌 적 있는 프로브만 m_frameProbes (b0 probeParams·probeData) 에 들어감.
 	void PrepareReflectionProbes(const Scene& scene);
+
+	// ---- 디퍼드 데칼 (docs/features/decal/decal-plan.html, RendererDecal.cpp) ----
+	// Prepare (업로드 구간 안): 씬의 Decal·DecalPool 을 모아 sortOrder 순으로 정렬하고 데칼 (풀은 칸) 마다 상수·셋을 맞춤 (m_frameDecals).
+	void PrepareDecals(const Scene& scene);
+	// RenderDeferredScene 의 G-buffer 패스 바로 뒤 (계획 4.3 의 1a). 이 뷰에 보이는 데칼이 없으면 배리어도 하지 않음 (화면이 비트 단위로 같음).
+	// includeRuntime = false 면 풀 데칼을 빼고 그림 (반사 프로브 캡처 — 그 순간의 총자국이 반사에 굳지 않게, 계획 6단계).
+	void RenderDecals(RHI::CommandList& cmd, ViewTarget& view, const Camera& camera, bool mainView, bool includeRuntime);
+	void DestroyDecals();
+	enum DecalPipelineKind : uint32_t { DecalPipeline_Color3, DecalPipeline_Color4, DecalPipeline_Surface, DecalPipeline_Copy, DecalPipeline_Count };
+	PipelineHandle GetDecalPipeline(DecalPipelineKind kind);
+	bool EnsureDecalCopyTargets(ViewTarget& view);
+	void DestroyDecalCopyTargets(ViewTarget& view);
+	static Format GBufferFormat(uint32_t index);   // GB0~GB4 포맷 (RendererDeferred.cpp 의 kGBufferFormats)
 	// 프레임 끝 (메인·미리보기 패스 뒤): 고른 프로브의 6 면을 캡처 뷰에 그리고 복사·프리필터. 결과는 다음 프레임부터 보임.
 	void CaptureReflectionProbe(RHI::CommandList& cmd, const Scene& scene, float totalTime);
 	bool EnsureProbeTargets();
@@ -1293,6 +1325,15 @@ private:
 		ResourceSetHandle ssrCompositeSet;
 		bool ssrFailed = false;
 		bool HasSsr() const { return ssrCompositeSet.IsValid(); }
+		// 디퍼드 데칼 (docs/features/decal/decal-plan.html, RendererDecal.cpp). decalSceneSet = Layout_DecalScene { t23 깊이, t26 GB1, t32 GB4, t33 흰색 }:
+		// G-buffer 와 같이 만들고 같이 지움. 노멀·거칠기 데칼 (3단계) 은 데칼 전의 GB1·GB2.a 복사본을 읽음 — 복사 타깃과 두 셋은 처음 쓸 때 만듦
+		// (EnsureDecalCopyTargets, 1080p 약 18.7 MB). decalCopySet = Layout_DecalCopy { t26 GB1, t27 GB2 }, decalSceneCopySet = 장면 셋의 t26·t33 을 복사본으로.
+		ResourceSetHandle decalSceneSet;
+		TextureHandle decalNormalCopy;    // RGBA16F, GB1 그대로
+		TextureHandle decalRoughCopy;     // R8_UNORM, GB2.a
+		ResourceSetHandle decalCopySet;
+		ResourceSetHandle decalSceneCopySet;
+		bool decalCopyFailed = false;     // 만들기 실패 (G-buffer 를 다시 만들 때까지 색 드로우만)
 		// 반사 프로브 캡처 뷰 (RendererReflectionProbe.cpp). 참이면 지터·클러스터·프로브·SSAO·SSS·SSR·효과 패스·스키닝 메시를 뺌
 		// (docs/features/puddle-water/reflection-probe-plan.html 4.4).
 		bool probeCapture = false;
@@ -1770,6 +1811,46 @@ private:
 	bool m_probeCaptureActive = false;              // 캡처 패스 중 (DrawItems 가 스키닝 메시를 건너뜀)
 	uint64_t m_probeCaptureCount = 0;               // 지금까지 찍은 횟수 (통계·로그)
 	uint64_t m_probeFrame = 0;                      // PrepareReflectionProbes 를 부른 횟수 (ProbeState::seenFrame)
+	// 디퍼드 데칼 (RendererDecal.cpp). 데칼 컴포넌트마다 상수버퍼 (b3, Dynamic) 와 데칼 셋 하나. 씬에서 사라진 데칼은 다음 Prepare 가 지움.
+	struct GpuDecal
+	{
+		BufferHandle constants;
+		ResourceSetHandle set;
+		std::string baseColorName, normalName, metallicRoughnessName;   // 셋을 만들 때의 텍스처 이름 (바뀌면 다시 찾음)
+		uint64_t textureGeneration = ~0ull;                               // 그때의 텍스처 캐시 세대
+		TextureHandle boundBaseColor, boundNormal, boundMetallicRoughness;
+		SamplerHandle boundSampler;
+		uint32_t referenceWidth = 0, referenceHeight = 0;                // 밉 기준 텍스처 (기본색, 없으면 노멀·금속성-거칠기) 의 크기. 0 = 흰색 대체
+		float lodOffsetNormal = 0.0f, lodOffsetMetallicRoughness = 0.0f;
+		uint64_t seenFrame = 0;
+	};
+	// GPU 자원의 키: 배치 데칼은 (컴포넌트, 0), 풀은 (컴포넌트, 칸 번호)
+	struct DecalKey
+	{
+		const void* owner = nullptr;
+		uint32_t slot = 0;
+		bool operator==(const DecalKey&) const = default;
+	};
+	struct DecalKeyHash
+	{
+		size_t operator()(const DecalKey& key) const { return std::hash<const void*>()(key.owner) ^ (static_cast<size_t>(key.slot) * 0x9E3779B97F4A7C15ull); }
+	};
+	GpuDecal* PrepareGpuDecal(const DecalKey& key, const DecalLook& look, const Scene& scene);
+	struct FrameDecal
+	{
+		const GpuDecal* gpu = nullptr;
+		DirectX::XMFLOAT3 center;           // 상자 중심 (월드)
+		DirectX::XMFLOAT3 extent;           // 상자 반길이 (월드, 축마다)
+		DirectX::XMFLOAT4 orientation;      // 상자 회전 (쿼터니언) — 절두체 검사
+		bool affectColor = true;
+		bool affectSurface = false;         // 노멀 (노멀 텍스처가 있을 때) 이나 거칠기를 바꿈 → 노멀·거칠기 드로우 (3단계)
+		uint64_t runtimeSerial = 0;         // 0 = 배치 데칼, 그 밖 = 풀 칸이 생긴 순번 (뷰 상한을 넘으면 작은 것부터 뺌)
+	};
+	std::unordered_map<DecalKey, GpuDecal, DecalKeyHash> m_gpuDecals;
+	std::vector<FrameDecal> m_frameDecals;                     // 이번 프레임 그릴 데칼 (sortOrder 순)
+	std::vector<uint32_t> m_visibleDecals;                     // RenderDecals 의 뷰마다 절두체 안 (m_frameDecals 번호)
+	uint64_t m_decalFrame = 0;
+	PipelineHandle m_decalPipelines[DecalPipeline_Count];
 	double m_waveAccum = 0.0;              // 아직 걸음으로 쓰지 않은 시간 (초)
 	float m_waveIdleTime = 0.0f;           // 마지막 발이 사라진 뒤 지난 시간 (반감기 10 번이 지나면 멈추고 지움)
 	uint64_t m_waveRainObject = 0;         // 파동을 만든 Rain 오브젝트 (바뀌면 지움)

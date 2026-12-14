@@ -242,6 +242,12 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	}
 	const std::wstring recapture = GetCommandLineOption(L"reflection-probe-recapture");   // 1 = 매 프레임 다시 찍음 (비용 측정)
 	settings.probeRecaptureEveryFrame = !recapture.empty() && recapture != L"0";
+	// 디퍼드 데칼 (docs/features/decal/decal-plan.html) — 0 = 데칼 패스를 건너뜀 (비교·검증용, 저장하지 않음)
+	const std::wstring decals = GetCommandLineOption(L"decals");
+	if (!decals.empty())
+	{
+		settings.decals = decals != L"0";
+	}
 }
 
 std::wstring AppBase::GetCommandLineOption(const wchar_t* name)
