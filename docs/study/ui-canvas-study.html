@@ -40,7 +40,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <header>
   <h1>게임 UI(캔버스) 학습 문서</h1>
   <p>유니티 uGUI 식 런타임 UI — 왜 톤매핑 뒤 따로 그리는가, RectTransform 계산, 글리프 아틀라스와 부분 업로드, 배치와 클립, 이벤트</p>
-  <p>2026-11-25 · 게임 UI 이야기는 지금까지 <a href="../features/ui-canvas/ui-canvas-plan.html">게임 UI(캔버스) 구현 계획</a>(설계 결정과 10장 단계별 구현 결과·측정)에 모여 있었습니다. 엔진 안의 자리는 <a href="../overview/rendering-analysis.html#c20-31">rendering-analysis 20.31</a>·<a href="../overview/rendering-analysis.html#c16-12">16.12</a>·<a href="../overview/rendering-analysis.html#c17-17">17.17</a>, 용어는 <a href="../overview/glossary.html#gameui">용어집 5장</a>에 있습니다. 계획 10장에 있던 단계별 구현 결과와 측정은 2026-12-10 에 <a href="../features/ui-canvas/ui-canvas-record.html">게임 UI(캔버스) 구현 기록</a>으로 옮겼습니다. 이 문서는 그 내용을 원리부터 다시 설명하고 지금 코드에 맞춰 정리합니다.</p>
+  <p>2026-11-25 · 게임 UI 이야기는 지금까지 <a href="../features/ui-canvas/ui-canvas-plan.html">게임 UI(캔버스) 구현 계획</a>(설계 결정과 10장 단계별 구현 결과·측정)에 모여 있었고, 계획 10장에 있던 단계별 구현 결과와 측정은 2026-12-10 에 <a href="../features/ui-canvas/ui-canvas-record.html">게임 UI(캔버스) 구현 기록</a>으로 옮겼습니다. 엔진 안의 자리는 <a href="../overview/rendering-analysis.html#c20-31">rendering-analysis 20.31</a>·<a href="../overview/rendering-analysis.html#c16-12">16.12</a>·<a href="../overview/rendering-analysis.html#c17-17">17.17</a>, 용어는 <a href="../overview/glossary.html#gameui">용어집 5장</a>에 있습니다. 이 문서는 게임 UI 내용을 원리부터 다시 설명하고 지금 코드에 맞춰 정리합니다.</p>
   <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b>
   <ul>
@@ -164,7 +164,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p><code>CanvasScaler::ComputeScale</code> 은 "캔버스 단위 하나가 출력 몇 픽셀인가" 를 냅니다. <code>ConstantPixelSize</code> 는 <code>scaleFactor</code> 그대로, <code>ScaleWithScreenSize</code> 는 가로 비율과 세로 비율을 로그 공간에서 섞습니다.</p>
 <pre><code>scale = 2^( lerp( log2(W / refW), log2(H / refH), match ) )</code></pre>
 <p>로그 공간에서 섞어야 가로로 긴 화면과 세로로 긴 화면이 대칭이 된다는 것이 코드 주석의 설명입니다(유니티 <code>CanvasScaler.HandleScaleWithScreenSize</code> 와 같음).</p>
-<p>예를 들어 쇼케이스(<code>UiShowcase.json</code>, 기준 1280×720, match 0.5)를 에디터 씬 뷰 732×445 에서 보면, log2(0.5719) = −0.806 과 log2(0.6181) = −0.694 의 평균 −0.750 → scale 0.5945 이고 루트 사각형은 1231 × 749 캔버스 단위입니다 <span class="tag chk">계산값</span>. 계획 문서가 기록한 "휠 −3 = 60 단위 × 배율 0.5946 = 35.67 px" 의 35.67 px 는 0.5945 쪽과 맞습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-record.html#v-s5">구현 기록 5.5</a>).</p>
+<p>예를 들어 쇼케이스(<code>UiShowcase.json</code>, 기준 1280×720, match 0.5)를 에디터 씬 뷰 732×445 에서 보면, log2(0.5719) = −0.806 과 log2(0.6181) = −0.694 의 평균 −0.750 → scale 0.5945 이고 루트 사각형은 1231 × 749 캔버스 단위입니다 <span class="tag chk">계산값</span>. 구현 기록이 적은 "휠 −3 = 60 단위 × 배율 0.5946 = 35.67 px" 의 35.67 px 는 0.5945 쪽과 맞습니다 <span class="tag ok">확인함 (2026-11-24)</span>(<a href="../features/ui-canvas/ui-canvas-record.html#v-s5">구현 기록 5.5</a>).</p>
 
 <h3 id="rect-calc">3.3 RectTransform 계산</h3>
 <p><code>RectTransform::ComputeRectWithAnchors</code> 가 부모 사각형에서 자기 사각형을 냅니다. 앵커 두 개가 부모 안의 기준 상자를 정하고, <code>sizeDelta</code> 는 그 상자보다 얼마나 큰가, <code>pivot</code> 은 자기 사각형 안의 기준점(0~1), <code>anchoredPosition</code> 은 앵커 상자의 피벗 비율 지점에서 피벗까지의 거리입니다.</p>
@@ -365,7 +365,7 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 <li><b>편집 중 표시.</b> Build 가 편집 중에도 돌고, 씬 뷰 툴바의 UI 토글(<code>Engine</code> 의 <code>m_uiVisible</code>)로 켜고 끕니다. 재생 화면이 곧 씬 뷰라서 별도 Game 창은 없습니다.</li>
 <li><b>Rect 툴</b>(<code>Editor::DrawRectTool</code>, 툴바 Rect, 단축키 T): Overlay 캔버스 아래 선택한 요소의 부모 사각형, 핸들 8 개, 피벗 원, 앵커 삼각형을 그립니다.<br>안쪽 드래그로 이동하고 핸들로 크기를 바꿉니다(Alt 가운데 기준, Shift 비율 유지). 부모·형제 가장자리에 8 출력 픽셀 스냅이 걸리며(Ctrl 로 끔), 화살표 키는 1 단위(Shift 는 10 단위)씩 움직입니다.<br>제자리 클릭은 <code>UISystem::PickElement</code> 로 UI 를 고르고, 같은 자리를 반복해 누르면 아래 요소로 차례로 내려갑니다. 위치 계산에는 <code>UISystem::GetElementGeometry</code> 가 준 부모 공간·변환을 씁니다.</li>
 <li><b>Inspector.</b> 앵커 프리셋(<code>DrawAnchorPresets</code>, 유니티 Alt+Shift 동작)을 제공합니다.<br>캔버스 아래 오브젝트는 Transform 의 Position 칸 대신 "UI element: position/size in RectTransform …" 안내 줄을 보여 주며(<code>UISystem::IsUnderCanvas</code>), 레이아웃이 정하는 값에는 "driven:" 안내를 붙입니다.</li>
-<li><b>저장.</b> UI 컴포넌트도 <code>Reflect(PropertyVisitor&amp;)</code> 로 씬 JSON 에 들어갑니다. 새 방문자 함수로 <code>Float2</code>, <code>ObjectRef</code>(소유자 기준 상대 경로 문자열 — <code>"."</code>, <code>"../Handle"</code>), <code>Event</code>(<code>UIEventEncode</code> 의 JSON)가 있으며, 상대 경로라 복제·프리팹 인스턴스·되돌리기 뒤에도 그대로 맞습니다.<br><code>UIImage</code> 의 종류는 <code>"imageType"</code> 으로 씁니다 — <code>"type"</code> 은 컴포넌트 JSON 의 타입 이름 키라 덮어쓰면 다시 열 때 예외가 났습니다(<a href="../features/ui-canvas/ui-canvas-record.html#blocked">구현 기록 7장</a>).<br>형제 순서가 그리는 순서이므로 <code>SceneSerializer</code> 가 <code>"sibling"</code> 을 저장하고 읽을 때 그 순서로 정렬합니다.</li>
+<li><b>저장.</b> UI 컴포넌트도 <code>Reflect(PropertyVisitor&amp;)</code> 로 씬 JSON 에 들어갑니다. 새 방문자 함수는 <code>Float2</code>, <code>ObjectRef</code>(소유자 기준 상대 경로 문자열 — <code>"."</code>, <code>"../Handle"</code>), <code>Event</code>(<code>UIEventEncode</code> 의 JSON)입니다. 상대 경로를 쓰므로 복제·프리팹 인스턴스·되돌리기 뒤에도 그대로 맞습니다.<br><code>UIImage</code> 의 종류는 <code>"imageType"</code> 으로 씁니다. <code>"type"</code> 은 컴포넌트 JSON 의 타입 이름 키라 덮어쓰면 다시 열 때 예외가 났습니다(<a href="../features/ui-canvas/ui-canvas-record.html#blocked">구현 기록 7장</a>).<br>형제 순서가 그리는 순서이므로 <code>SceneSerializer</code> 가 <code>"sibling"</code> 을 저장하고 읽을 때 그 순서로 정렬합니다.</li>
 </ul>
 </section>
 
@@ -449,7 +449,7 @@ rect   = [pivotP − size × pivot,  pivotP − size × pivot + size]</code></pr
 </table>
 <h3 id="refs">참고 문서</h3>
 <ul>
-<li><a href="../features/ui-canvas/ui-canvas-plan.html">게임 UI(캔버스) 구현 계획</a> — 설계 결정 표(<a href="../features/ui-canvas/ui-canvas-plan.html#d-table">3.2</a>), 프레임 흐름(<a href="../features/ui-canvas/ui-canvas-plan.html#d-frame">3.4</a>, 코드와 다른 데가 있음), 미확인 사항 확인 결과(<a href="../features/ui-canvas/ui-canvas-plan.html#unknown">7장</a>), 단계별 구현 결과와 측정은 <a href="../features/ui-canvas/ui-canvas-record.html">구현 기록</a></li>
+<li><a href="../features/ui-canvas/ui-canvas-plan.html">게임 UI(캔버스) 구현 계획</a> — 설계 결정 표(<a href="../features/ui-canvas/ui-canvas-plan.html#d-table">3.2</a>), 프레임 흐름(<a href="../features/ui-canvas/ui-canvas-plan.html#d-frame">3.4</a>, 코드와 다른 데가 있음), 미확인 사항 확인 결과(<a href="../features/ui-canvas/ui-canvas-plan.html#unknown">7장</a>). 단계별 구현 결과와 측정은 <a href="../features/ui-canvas/ui-canvas-record.html">구현 기록</a>에 있습니다.</li>
 <li><a href="../overview/rendering-analysis.html#c20-31">rendering-analysis 20.31</a> — 엔진 안의 자리, <a href="../overview/rendering-analysis.html#c16-12">16.12</a> Rect 툴과 UI 메뉴, <a href="../overview/rendering-analysis.html#c17-17">17.17</a> 재생 중 이벤트와 스크립트 연결</li>
 <li><a href="../overview/glossary.html#gameui">용어집 5장 게임 UI</a></li>
 <li><a href="frame-structure-study.html">프레임 구조 학습</a> — 이 문서의 그림 1 앞뒤 전체 순서</li>

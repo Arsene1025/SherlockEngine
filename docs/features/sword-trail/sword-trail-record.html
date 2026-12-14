@@ -95,15 +95,15 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <section id="summary">
 <h2>1. 요약</h2>
 <p>오브젝트에 <code>TrailRenderer</code> 컴포넌트를 붙이면, 칼날의 두 점(밑동 <code>start</code>·끝 <code>end</code>)이 지나간 자리에 월드 공간 띠가 남습니다. 띠에는 텍스처 없이 노이즈로 만든 연기 줄무늬가 그려지고, 수명(기본 0.35 초) 안에 갈라지며 사라집니다.</p>
-<p>CPU 가 프레임마다 두 점을 단면으로 기록하고, 빠른 스윙에서 벌어진 단면 사이를 centripetal Catmull-Rom 으로 채워 올립니다. GPU 는 정점 버퍼 없이 <code>Draw((단면 수 − 1) × 6)</code> 와 <code>SV_VertexID</code> 로 띠를 그립니다. 효과 패스에서 파티클 앞에 그립니다.</p>
-<p>사용자가 Unity 에셋 Combat System Framework 영상의 스크린샷(검을 휘두를 때 남는 연기 같은 궤적)을 보여 주고 요청한 기능입니다. 범위는 "궤적만"이고, 손 본 소켓은 하지 않기로 사용자가 골랐습니다. "단계로 나누지 말고 끝까지, 테스트 씬은 하나만"이라는 요청에 따라 1단계(띠 기하)와 2단계(연기 셰이더)를 한 커밋에 넣었습니다.</p>
+<p>CPU 가 프레임마다 두 점을 단면으로 기록하고, 빠른 스윙에서 벌어진 단면 사이를 centripetal Catmull-Rom 으로 채워 GPU 로 올립니다. GPU 는 정점 버퍼 없이 <code>Draw((단면 수 − 1) × 6)</code> 와 <code>SV_VertexID</code> 로 띠를 그립니다. 효과 패스에서 파티클보다 먼저 그립니다.</p>
+<p>사용자가 Unity 에셋 Combat System Framework 영상의 스크린샷(검을 휘두를 때 남는 연기 같은 궤적)을 보여 주고 요청한 기능입니다. 범위는 "궤적만"이고, 손 본 소켓은 하지 않기로 사용자가 선택했습니다. "단계로 나누지 말고 끝까지, 테스트 씬은 하나만"이라는 요청에 따라 1단계(띠 기하)와 2단계(연기 셰이더)를 한 커밋에 넣었습니다.</p>
 <table>
 <tr><th>항목</th><th>결과</th></tr>
-<tr><td>추가된 것</td><td>컴포넌트 <code>TrailRenderer</code>, 렌더러 파일 <code>Graphics/RendererTrails.cpp</code><br>셰이더 2개(57 → 59), 패스 1개(33 → 34, <code>Pass_Trail</code>), 레이아웃 1개(22 → 23, <code>Layout_Trail</code> = b8 + t21)<br>플래그 <code>--trails</code>, Render Settings 체크박스, 통계·자동 검증 로그 <code>trails=</code>·<code>trailSections=</code></td></tr>
-<tr><td>결정성·백엔드</td><td>같은 실행 두 번, D3D11 = D3D12, 캐시 켬·끔, Debug = Release 모두 0 px(<a href="#v-done">5.1</a>)</td></tr>
+<tr><td>추가된 것</td><td>컴포넌트 <code>TrailRenderer</code>, 렌더러 파일 <code>Graphics/RendererTrails.cpp</code>, <br>셰이더 2개(57 → 59), 패스 1개(33 → 34, <code>Pass_Trail</code>), <br>레이아웃 1개(22 → 23, <code>Layout_Trail</code> = b8 + t21), <br>플래그 <code>--trails</code>, Render Settings 체크박스, 통계·자동 검증 로그 <code>trails=</code>·<code>trailSections=</code></td></tr>
+<tr><td>결정성·백엔드</td><td>같은 실행 두 번, D3D11 = D3D12, 캐시 켬·끔, Debug = Release 모두 차이 0 px(<a href="#v-done">5.1</a>)</td></tr>
 <tr><td>캐시 대조</td><td><code>--verify-draw-list-cache</code> 19 프레임 불일치 0(궤적 포함)</td></tr>
 <tr><td>디버그 레이어</td><td>D3D12 GBV·디버그 레이어 새 경고 없음</td></tr>
-<tr><td>띠 끊기</td><td>두 띠가 겹치는 되돌아오는 스윙에서 띠 사이를 잇는 면 없음. 재생 → 정지 뒤 <code>trails=0</code></td></tr>
+<tr><td>띠 끊기</td><td>되돌아오는 스윙에서 두 띠가 겹칠 때 띠 사이를 잇는 면 없음. <br>재생 → 정지 뒤 <code>trails=0</code></td></tr>
 <tr><td>끄면 그대로</td><td>이 작업 전 빌드와의 픽셀 대조는 하지 않았습니다(<a href="#v-none">5.2</a>)</td></tr>
 <tr><td>비용 (Debug)</td><td>CPU <code>UpdateTrails</code> 0.047 ms(끄면 0.001), GPU "Trail" 0.002 ms(<a href="#perf">6장</a>)</td></tr>
 </table>
@@ -116,11 +116,11 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <tr><td>1단계(단색 띠)와 2단계(연기 셰이더)를 따로 커밋</td><td>한 커밋(<code>b1f5aa1</code>)에 1·2단계를 함께 넣음. 단색 1단계 셰이더는 따로 두지 않음</td><td>사용자가 "단계로 나누지 말고 끝까지, 테스트 씬은 하나만"이라고 요청했습니다</td></tr>
 <tr><td>소프트 가장자리는 3단계(선택)</td><td>처음부터 넣음. <code>Pass_Trail</code> 의 셋을 { 프레임, 궤적, 파티클 깊이 } 로 두고 t23 깊이로 흐림. 값 <code>softness</code>(기본 0.1 m)</td><td>기록에 따로 적힌 이유는 없습니다. 셋을 비·파티클과 같게 두어 t23 을 그대로 씁니다</td></tr>
 <tr><td>기록 비우기는 <code>InvalidateScene</code> 에서</td><td><code>Renderer::ResetTemporalHistory</code> 에서 <code>ClearTrailHistory</code> 를 부름(기록만 비우고 GPU 버퍼는 둠)</td><td>씬 불러오기·재생 시작/정지·카메라 컷이 모두 <code>ResetTemporalHistory</code> 를 지납니다. <code>InvalidateScene</code> 도 이 함수를 부릅니다</td></tr>
-<tr><td>dt 계산을 <code>UpdateParticleEmitters</code>·<code>UpdateTrails</code> 앞으로 빼서 한 번 구함</td><td><code>UpdateParticleEmitters</code> 가 구한 dt 를 <code>m_effectDt</code> 에 남기고, <code>UpdateTrails</code> 가 그 값을 궤적 시계 <code>m_trailTime</code>(double)에 더함</td><td>파티클 쪽이 <code>m_lastParticleTime</code> 을 덮어써서, 궤적이 다시 구하면 0 이 됩니다. 이후 낙뢰 작업에서 계획대로 앞으로 빠졌습니다(<a href="#after">11장</a>)</td></tr>
+<tr><td>dt 계산을 <code>UpdateParticleEmitters</code>·<code>UpdateTrails</code> 앞으로 빼서 한 번 구함</td><td><code>UpdateParticleEmitters</code> 가 구한 dt 를 <code>m_effectDt</code> 에 남기고, <code>UpdateTrails</code> 가 그 값을 궤적 시계 <code>m_trailTime</code>(double)에 더함</td><td>파티클 쪽이 <code>m_lastParticleTime</code> 을 덮어써서, 궤적이 dt 를 다시 구하면 0 이 됩니다. 이후 낙뢰 작업에서 계획대로 앞으로 빠졌습니다(<a href="#after">11장</a>)</td></tr>
 <tr><td>나이 ≥ <code>lifetime</code> 인 원본 단면을 버림</td><td>맨 앞(가장 오래된) 원본 단면은 다음 단면까지 수명이 지났을 때 버림. 수명이 막 지난 단면 하나가 남음</td><td>바로 버리면 마지막 구간이 페이드 0 까지 가지 못하고 끝이 툭 잘립니다</td></tr>
 <tr><td>가장 새 구간은 끝점을 한 번 더 쓰는 식으로 접선 외삽</td><td>띠 양 끝에서는 반대쪽으로 뻗은 점(2·p1 − p2)을 이웃 점으로 씀. 원본 구간 하나는 최대 64 조각</td><td>기록에 따로 적힌 이유는 없습니다</td></tr>
 <tr><td>기본값(계획 4.2)</td><td>아래 표</td><td>기록에 따로 적힌 이유는 없습니다</td></tr>
-<tr><td>PS 스케치(계획 4.5): fbm 한 번, 침식 폭 ±0.1, 가장자리 0.15, 페이드 (1 − u)</td><td>흔들림(오래된 부분일수록 v 를 비틂), 넓은 fbm + 가는 노이즈, 침식 폭 ±0.12, 가장자리 밑동 0.3·칼끝 0.07, 페이드 (1 − u)<sup>1.5</sup>, 머리 빛에 v(칼끝 쪽일수록 밝음)를 곱함, 소프트 페이드(<a href="#i-shader">4.5</a>)</td><td>기록에 따로 적힌 이유는 없습니다</td></tr>
+<tr><td>PS 스케치(계획 4.5): fbm 한 번, 침식 폭 ±0.1, 가장자리 0.15, 페이드 (1 − u)</td><td>흔들림(오래된 부분일수록 v 를 비틂), <br>넓은 fbm + 가는 노이즈, 침식 폭 ±0.12, <br>가장자리 밑동 0.3·칼끝 0.07, 페이드 (1 − u)<sup>1.5</sup>, <br>머리 빛에 v(칼끝 쪽일수록 밝음)를 곱함, <br>소프트 가장자리(<a href="#i-shader">4.5</a>)</td><td>기록에 따로 적힌 이유는 없습니다</td></tr>
 <tr><td>정리 함수 <code>DestroyGpuTrails</code></td><td><code>DestroyTrails</code>(종료)와 <code>ClearTrailHistory</code>(기록만). 이번 프레임에 모이지 않은 키는 <code>UpdateTrails</code> 끝에서 GPU 자원까지 지움</td><td>—</td></tr>
 <tr><td><code>--trails</code> 는 <code>Editor/EditorAutomation.cpp</code>·<code>App/GameApp.cpp</code></td><td><code>AppBase::ApplyRenderPathOptions</code> 한 곳(에디터·게임 공용)</td><td>—</td></tr>
 <tr><td>2단계 비교 씬: <code>SwordTrail.json</code> 에 <code>PulseEmitter</code> 불꽃을 곁들임(선택)</td><td>하지 않음. 테스트 씬은 이미터를 뺀 <code>SwordTrail.json</code> 하나</td><td>기록에 따로 적힌 이유는 없습니다</td></tr>
@@ -135,7 +135,7 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <tr><td><code>maxSections</code></td><td class="n">256</td><td class="n">512 (렌더러가 [2, 4096] 으로 자름)</td></tr>
 <tr><td><code>intensity</code>, <code>opacity</code></td><td class="n">1.5, 0.5</td><td class="n">1.2, 0.7</td></tr>
 <tr><td><code>headGlow</code></td><td class="n">3</td><td class="n">2.5</td></tr>
-<tr><td><code>streaks</code>, <code>erosion</code>, <code>drift</code></td><td>24, 0.6, (0, 0.3, 0)</td><td>28, 0.85, (0, 0.25, 0)</td></tr>
+<tr><td><code>streaks</code>, <br><code>erosion</code>, <br><code>drift</code></td><td>24, <br>0.6, <br>(0, 0.3, 0)</td><td>28, <br>0.85, <br>(0, 0.25, 0)</td></tr>
 <tr><td><code>softness</code></td><td>(3단계)</td><td class="n">0.1</td></tr>
 <tr><td><code>emitting</code>, <code>breakDistance</code>, <code>color</code>, <code>blendMode</code></td><td colspan="2">계획과 같음: true, 2 m, (0.85, 0.93, 1), 1(알파)</td></tr>
 </table>
@@ -162,12 +162,12 @@ Shutdown → DestroyTrails</code></pre>
 <tr><td><code>Graphics/RendererTrails.cpp</code> — <code>Renderer::CollectTrail</code></td><td><code>--trails=0</code> 이면 모으지 않음. 꺼진 컴포넌트는 건너뜀(기록째 지워짐). 키 = 오브젝트 ID × 16 + 순번</td></tr>
 <tr><td><code>Graphics/RendererTrails.cpp</code> — <code>Renderer::UpdateTrails</code></td><td>기록·수명·띠 끊기·Catmull-Rom 보간·<code>maxSections</code> 자르기·GPU 버퍼 생성과 업로드. 모이지 않은 키는 GPU 자원까지 지움</td></tr>
 <tr><td><code>Graphics/RendererTrails.cpp</code> — <code>Renderer::DrawTrails</code>, <code>GetTrailPipeline</code>, <code>ClearTrailHistory</code>, <code>DestroyTrails</code></td><td>그리기, PSO 지연 생성, 기록 비우기, 종료 정리</td></tr>
-<tr><td><code>Graphics/Renderer.h</code> — <code>TrailSample</code>, <code>TrailState</code>, <code>FrameTrail</code>, <code>m_trails</code>, <code>m_frameTrails</code>, <code>m_activeTrailKeys</code>, <code>m_trailTime</code></td><td>CPU 상태. <code>RenderSettings::trails</code>, <code>Stats::trails</code>·<code>trailSections</code></td></tr>
+<tr><td><code>Graphics/Renderer.h</code> — <br><code>TrailSample</code>, <code>TrailState</code>, <code>FrameTrail</code>, <br><code>m_trails</code>, <code>m_frameTrails</code>, <code>m_activeTrailKeys</code>, <code>m_trailTime</code></td><td>CPU 상태. <br><code>RenderSettings::trails</code>, <code>Stats::trails</code>·<code>trailSections</code></td></tr>
 <tr><td><code>Graphics/Renderer.cpp</code> — 셰이더 표, 패스 표, <code>BuildPassDescs</code>, 효과 패스</td><td><code>Shader_TrailVS</code>·<code>Shader_TrailPS</code>, <code>Pass_Trail</code>(파티클 PSO 상태를 복사), <code>Layout_Trail</code></td></tr>
 <tr><td><code>Graphics/ShaderConstants.h</code> — <code>TrailSection</code>, <code>TrailConstants</code></td><td>t21 단면 32 B, b8 궤적 상수 64 B</td></tr>
 <tr><td><code>Shaders/Trail.hlsli</code>, <code>Shaders/TrailVertexShader.hlsl</code>(<code>VS_Trail</code>), <code>Shaders/TrailPixelShader.hlsl</code>(<code>PS_Trail</code>)</td><td>b8·t21·t23 선언, 값 노이즈·fbm, 띠 정점, 연기 줄무늬</td></tr>
 <tr><td><code>Graphics/RendererDrawListCache.cpp</code> — <code>RebuildDrawList</code>, <code>ReuseDrawList</code>, <code>VerifyDrawListCache</code></td><td>두 경로에서 <code>CollectTrail</code>, 검증 대조에 <code>m_frameTrails</code></td></tr>
-<tr><td><code>App/AppBase.cpp</code> — <code>AppBase::ApplyRenderPathOptions</code>; <code>Editor/DebugUI.cpp</code>; <code>Editor/Editor.cpp</code> — <code>Editor::DrawStats</code>; <code>Editor/EditorAutomation.cpp</code></td><td><code>--trails</code>, "Trails" 체크박스, 통계 줄, 자동 검증 로그</td></tr>
+<tr><td><code>App/AppBase.cpp</code> — <code>AppBase::ApplyRenderPathOptions</code>, <br><code>Editor/DebugUI.cpp</code>, <br><code>Editor/Editor.cpp</code> — <code>Editor::DrawStats</code>, <br><code>Editor/EditorAutomation.cpp</code></td><td><code>--trails</code>, <br>"Trails" 체크박스, <br>통계 줄, <br>자동 검증 로그</td></tr>
 </table>
 </section>
 
@@ -178,25 +178,33 @@ Shutdown → DestroyTrails</code></pre>
 <ul>
 <li><code>emitting</code> 을 끄면 새 단면을 넣지 않아 띠가 칼날에서 떨어지고, 남은 면은 제자리에서 사라집니다. 다시 켜면 앞 띠와 잇지 않고 새 띠를 시작합니다. 공격 동작 구간에만 켜는 용도입니다.</li>
 <li>컴포넌트 자체(<code>enabled</code>)를 끄면 남은 궤적까지 바로 지웁니다.</li>
-<li>색은 HDR 입니다. <code>color × intensity × (1 + headGlow)</code> 가 1 을 넘으면 블룸에 걸립니다. <code>blendMode</code> 0 은 가산, 1 은 알파(프리멀티플라이드)이고, 궤적 안은 정렬하지 않습니다.</li>
+<li>색은 HDR 입니다. <code>color × intensity × (1 + headGlow)</code> 가 1 을 넘으면 블룸에 걸립니다.</li>
+<li><code>blendMode</code> 0 은 가산, 1 은 알파(프리멀티플라이드)이고, 궤적 안은 정렬하지 않습니다.</li>
 </ul>
 <h3 id="i-record">4.2 기록·수명·띠 끊기</h3>
 <p><code>UpdateTrails</code> 는 프레임에 한 번, 먼저 <code>m_trailTime += m_effectDt</code> 로 궤적 시계를 진행합니다. <code>--particle-step</code> 이면 dt 가 고정이라 실행마다 같은 화면이 나옵니다. 그다음 궤적마다 아래 순서로 처리합니다.</p>
 <ol>
-<li><b>기록.</b> <code>emitting</code> 일 때만 넣습니다. 밑동·끝 중 더 많이 움직인 거리가 <code>minDistance</code> 를 넘으면 원본 단면(A, B, 시각, 줄무늬 좌표)을 넣습니다.</li>
+<li><b>기록.</b> <code>emitting</code> 일 때만 넣습니다. 밑동·끝 중 더 많이 움직인 거리가 <code>minDistance</code> 를 넘으면 원본 단면(밑동 A, 끝 B, 시각, 줄무늬 좌표)을 넣습니다.</li>
 <li><b>새 띠.</b> <code>emitting</code> 이 꺼졌다 켜진 첫 프레임이거나 기록이 비었을 때, 또는 한 프레임에 <code>breakDistance</code> 넘게 뛰었을 때입니다. 이때 띠 시작 시각과 띠 씨앗(0 ~ 64)을 새로 정하고, 단면에 "새 띠 시작" 표시를 합니다.</li>
-<li><b>수명.</b> 맨 앞 단면은 자기 수명이 지났고, 다음 단면도 수명이 지났거나 다음 단면이 새 띠의 시작이거나 혼자일 때 버립니다. 그래서 수명이 막 지난 단면 하나가 남아 마지막 구간이 페이드 0 까지 이어집니다.</li>
+<li><b>수명.</b> 맨 앞 단면은 자기 수명이 지나고 다음 중 하나에 해당할 때 버립니다.
+<ul>
+<li>다음 단면도 수명이 지났을 때</li>
+<li>다음 단면이 새 띠의 시작일 때</li>
+<li>혼자일 때</li>
+</ul>
+그래서 수명이 막 지난 단면 하나가 남아 마지막 구간이 페이드 0 까지 이어집니다.</li>
 <li><b>보간</b>(<a href="#i-interp">4.3</a>) 뒤 단면이 <code>maxSections</code> 를 넘으면 오래된 것부터 버립니다. 단면이 2개 미만이면 그리지 않으므로 올리지도 않습니다.</li>
 </ol>
 <p>줄무늬 좌표 <code>birth</code> 는 띠 첫 단면 기준 상대 시각 + 띠 씨앗입니다. 긴 세션에서 절대 시각을 쓰면 float 정밀도를 잃기 때문입니다. 셰이더에 넘기는 시간도 1000 초 주기로 감습니다(<code>kTrailTimeWrap</code>).</p>
-<p>같은 키가 한 프레임에 두 번 오면(오브젝트 ID 중복) 첫 것만 씁니다. 이번 프레임에 모이지 않은 키(오브젝트·컴포넌트 삭제, 꺼짐, <code>--trails=0</code>)는 기록과 GPU 자원을 지웁니다.</p>
+<p>같은 키가 한 프레임에 두 번 오면(오브젝트 ID 중복) 첫 것만 씁니다.</p>
+<p>이번 프레임에 모이지 않은 키(오브젝트·컴포넌트 삭제, 꺼짐, <code>--trails=0</code>)는 기록과 GPU 자원을 지웁니다.</p>
 <h3 id="i-interp">4.3 프레임 사이 보간</h3>
-<p>밑동끼리, 끝끼리 따로 centripetal Catmull-Rom 을 씁니다. 계산은 Barry–Goldman 피라미드(선형 보간 세 단)로 하고, 매듭 간격은 점 사이 거리의 제곱근입니다(0 이면 1e-4).</p>
+<p>밑동끼리, 끝끼리 따로 centripetal Catmull-Rom 을 씁니다. 계산은 Barry–Goldman 피라미드(선형 보간 세 단)로 합니다. 매듭 간격은 점 사이 거리의 제곱근이며, 0 이면 1e-4 를 씁니다.</p>
 <ul>
 <li>원본 구간 하나를 <code>ceil(밑동·끝 중 큰 이동 거리 / subdivLength)</code> 조각으로 나눕니다. 1 ~ 64 조각으로 자릅니다.</li>
 <li>이웃 점은 같은 띠 안의 앞뒤 단면입니다. 띠 양 끝에서는 반대쪽으로 뻗은 점(2·p1 − p2)을 씁니다.</li>
 <li>중간 단면의 시각과 줄무늬 좌표는 두 원본 단면 사이를 선형 보간합니다.</li>
-<li>띠의 마지막 단면은 그대로 넣습니다. 혼자인 단면은 시작 표시를 달아 앞뒤 어느 구간도 그려지지 않게 합니다.</li>
+<li>띠의 마지막 단면은 그대로 넣습니다. 혼자인 단면은 시작 표시를 달아 앞 구간과 뒤 구간 모두 그려지지 않게 합니다.</li>
 </ul>
 <h3 id="i-gpu">4.4 GPU 데이터와 그리기</h3>
 <pre><code>struct TrailSection {                   <span class="c">// ShaderConstants.h ↔ Trail.hlsli, 32 B</span>
@@ -206,8 +214,21 @@ Shutdown → DestroyTrails</code></pre>
 <span class="c">// b8 TrailConstants (64 B): color × intensity, lifetime, drift, opacity, headGlow, streaks, erosion,</span>
 <span class="c">//                           softDistance, time (감은 값), blendMode, sectionCount</span></code></pre>
 <ul>
-<li><b>자원.</b> 궤적마다 Dynamic 구조체 버퍼 <code>SB_TrailSections</code>(용량 × 32 B, t21), Dynamic 상수 버퍼 <code>CB_Trail</code>(b8), 셋 <code>Set_Trail</code>(<code>Layout_Trail</code>)을 둡니다. 용량이 바뀌면 새로 만듭니다. 만들지 못하면 오류 로그를 한 번 남기고 그 궤적을 건너뜁니다.</li>
-<li><b>VS.</b> <code>VS_Trail</code> 이 <code>SV_VertexID</code> 를 구간(id / 6)과 모서리(id % 6)로 나눠 단면 i 또는 i+1 의 A·B 를 읽습니다. 뒤 단면의 나이가 음수(새 띠 시작)면 여섯 정점을 한 점으로 모아 넓이 0 으로 만듭니다. 위치는 <code>trailDrift × 나이</code> 만큼 밀어 연기가 피어오르게 합니다. u = 나이 / 수명, v = 0(밑동)·1(끝)입니다.</li>
+<li><b>자원.</b> 궤적마다 다음 자원을 둡니다.
+<ul>
+<li>Dynamic 구조체 버퍼 <code>SB_TrailSections</code>(용량 × 32 B, t21)</li>
+<li>Dynamic 상수 버퍼 <code>CB_Trail</code>(b8)</li>
+<li>셋 <code>Set_Trail</code>(<code>Layout_Trail</code>)</li>
+</ul>
+용량이 바뀌면 새로 만듭니다. 만들지 못하면 오류 로그를 한 번 남기고 그 궤적을 건너뜁니다.</li>
+<li><b>VS.</b> <code>VS_Trail</code> 은 다음과 같이 동작합니다.
+<ul>
+<li><code>SV_VertexID</code> 를 구간(id / 6)과 모서리(id % 6)로 나눠 단면 i 또는 i+1 의 A·B 를 읽습니다.</li>
+<li>구간의 뒤쪽 끝인 단면 i+1 의 나이가 음수(새 띠 시작)면 여섯 정점을 한 점으로 모아 넓이 0 으로 만듭니다.</li>
+<li>위치는 <code>trailDrift × 나이</code> 만큼 밀어 연기가 피어오르게 합니다.</li>
+<li>u = 나이 / 수명, v = 0(밑동)·1(끝)입니다.</li>
+</ul>
+</li>
 <li><b>PSO.</b> <code>BuildPassDescs</code> 가 <code>Pass_Trail</code> 에 파티클 상태를 복사합니다. 정점 입력 없음, 컬링 없음(월드 공간 면이라 뒷면도 보임), 깊이 테스트만, 프리멀티플라이드 블렌드, FP16 + D24S8 입니다. 셋은 { 프레임, 궤적, 파티클 깊이 } 입니다.</li>
 <li><b>그리기.</b> 효과 패스 안에서 파티클 앞에 그립니다. 불꽃이 연기 위에 보이게 하려는 순서입니다. 셋 1 을 궤적 셋으로 바꾸므로 끝나면 <code>m_objectSet</code> 을 되돌립니다. 미리보기 뷰도 같은 버퍼로 그리고, b0 만 뷰마다 다릅니다.</li>
 </ul>
@@ -228,7 +249,7 @@ color  = trailColor · (1 + headGlow · exp(−12u) · v) · (0.55 + 0.45 · sha
 <ul>
 <li><b>그리기 목록 캐시.</b> <code>RebuildDrawList</code>·<code>ReuseDrawList</code> 둘 다 <code>CollectEmitter</code> 옆에서 <code>CollectTrail</code> 을 부릅니다. 컴포넌트가 있는 칸은 재사용 경로에서도 매 프레임 확인하므로 움직이는 검의 월드 행렬은 늘 새 값입니다. <code>VerifyDrawListCache</code> 는 <code>m_frameTrails</code> 를 복사해 비트 대조합니다. <code>CollectTrail</code> 이 상태를 바꾸지 않아 한 프레임에 두 번 불려도 같은 결과입니다.</li>
 <li><b>플래그.</b> <code>--trails=1|0</code>(기본 켬, 에디터·게임 공용). 0 이면 모으지 않으므로 기록도 그리기도 하지 않습니다.</li>
-<li><b>UI·로그.</b> Render Settings "Trails" 체크박스, Stats 패널 "trails: N sections M (after curve fill)", 자동 검증 로그 <code>trails=</code>·<code>trailSections=</code>.</li>
+<li><b>UI·로그.</b> Render Settings 의 "Trails" 체크박스, Stats 패널의 "trails: N sections M (after curve fill)", 자동 검증 로그의 <code>trails=</code>·<code>trailSections=</code> 가 있습니다.</li>
 </ul>
 </section>
 
@@ -246,7 +267,7 @@ color  = trailColor · (1 + headGlow · exp(−12u) · v) · (0.55 + 0.45 · sha
 <tr><td>D3D12 GBV·디버그 레이어</td><td>새 경고 없음. 종료 때 "Live Device" 경고는 궤적 없는 씬에서도 나옵니다</td></tr>
 <tr><td>미리보기(카메라 시점)</td><td>궤적이 그려짐</td></tr>
 <tr><td>TAA 켬</td><td>줄무늬가 조금 부드러워질 뿐 잔상은 보이지 않음</td></tr>
-<tr><td>띠 끊기</td><td>씬의 쉬는 시간(0.2 초)이 수명(0.35 초)보다 짧아 두 띠가 겹치는 되돌아오는 스윙(38·42 프레임)에서 띠 사이를 잇는 면 없음</td></tr>
+<tr><td>띠 끊기</td><td>씬의 쉬는 시간(0.2 초)이 수명(0.35 초)보다 짧아 되돌아오는 스윙(38·42 프레임)에서 두 띠가 겹치지만, 띠 사이를 잇는 면 없음</td></tr>
 <tr><td>재생 → 정지(<code>--stop-at</code>)</td><td>정지 뒤 <code>trails=0</code></td></tr>
 </table>
 <h3 id="v-none">5.2 확인하지 못한 것</h3>
@@ -255,9 +276,9 @@ color  = trailColor · (1 + headGlow · exp(−12u) · v) · (0.55 + 0.45 · sha
 <li><b>보간 효과.</b> <code>subdivLength</code> 를 아주 크게 한 화면과의 비교 기록은 없습니다.</li>
 <li><b>칼날 근처 곡선 다시 맞춤</b>(계획 8장). 다음 원본 단면이 들어오면 가장 새 구간의 곡선이 다시 계산됩니다. 그때 흔들려 보이는지는 고정 스크린샷으로 판단하기 어려워 실제 재생으로 봐야 합니다.</li>
 <li><b>알파 모드에서 띠가 자기와 겹치는 모습.</b> 위와 같은 이유로 판단하지 못했습니다.</li>
-<li><b>두 끝을 따로 보간할 때 칼날 길이가 줄어드는지</b>(계획 8장): 확인 기록이 없습니다.</li>
+<li><b>두 끝을 따로 보간할 때 칼날 길이가 줄어드는지</b>(계획 8장). 확인 기록이 없습니다.</li>
 <li><b>궤적이 여럿일 때.</b> 궤적마다 Dynamic 버퍼와 셋을 두는 구조를 궤적 하나로만 시험했습니다.</li>
-<li>참고 화면과 나란히 놓고 눈으로 비교한 결과는 기록에 없습니다.</li>
+<li><b>참고 화면과 눈 비교.</b> 참고 화면과 나란히 놓고 눈으로 비교한 결과는 기록에 없습니다.</li>
 </ul>
 </section>
 
@@ -278,7 +299,7 @@ color  = trailColor · (1 + headGlow · exp(−12u) · v) · (0.55 + 0.45 · sha
 <table>
 <tr><th>증상</th><th>원인</th><th>해결</th></tr>
 <tr><td>셰이더 컴파일 오류 <code>X3020</code></td><td>FXC 는 구조체에 삼항 연산자를 쓸 수 없음</td><td><code>VS_Trail</code> 에서 <code>if</code> 로 단면을 고름</td></tr>
-<tr><td>빌드가 시작부터 실패</td><td>이날 VS 18 MSBuild 가 <code>MSBuild.exe.config</code> 없이 실패</td><td>VS 2022 MSBuild 로 빌드(툴셋 v143 그대로)</td></tr>
+<tr><td>빌드가 시작부터 실패</td><td>이날 VS 18 MSBuild 가 <code>MSBuild.exe.config</code> 가 없어 실패</td><td>VS 2022 MSBuild 로 빌드(툴셋 v143 그대로)</td></tr>
 <tr><td>생성기에서 <code>parent</code> 값을 처음에 틀림(화면 증상은 기록에 없음)</td><td>씬 파일의 <code>parent</code> 는 오브젝트 id 가 아니라 <code>objects</code> 배열 순번</td><td>생성기의 <code>add</code> 가 배열 순번을 돌려주고, 그 값을 <code>parent</code> 에 씀. 테스트 씬을 새로 만들 때 같은 함정이 있습니다</td></tr>
 </table>
 </section>
@@ -287,11 +308,11 @@ color  = trailColor · (1 + headGlow · exp(−12u) · v) · (0.55 + 0.45 · sha
 <h2>8. 한계와 남은 일</h2>
 <ul>
 <li><b>카메라 컷에서 지워짐.</b> 기록 비우기가 <code>ResetTemporalHistory</code> 에 있어, 휘두르는 도중 카메라 컷이 나면 궤적이 지워집니다.</li>
-<li><b>재생으로만 볼 수 있는 것.</b> 칼날 근처 곡선 다시 맞춤, 알파 모드 자기 겹침(<a href="#v-none">5.2</a>).</li>
+<li><b>재생으로만 볼 수 있는 것.</b> 칼날 근처 곡선 다시 맞춤과 알파 모드 자기 겹침은 재생으로만 확인할 수 있습니다(<a href="#v-none">5.2</a>).</li>
 <li><b>속도 버퍼에 쓰지 않음.</b> TAA·모션 블러는 그 자리의 배경 속도를 씁니다. TAA 켬에서 잔상은 보이지 않았지만 반응 마스크는 없습니다.</li>
 <li><b>궤적 안 정렬 없음.</b> 알파 모드에서 겹침 순서는 맞추지 않습니다.</li>
-<li><b>3단계 안 함.</b> 손 본 소켓, 텍스처 슬롯, 칼날을 따라 연기 파티클 방출, TAA 반응 마스크. 엔진에 휘두르기 애니메이션 클립도 없어 시험은 스크립트로 막대를 돌립니다.</li>
-<li><b>남은 확인.</b> 작업 전 빌드와의 픽셀 대조, Release 비용, 궤적이 여럿일 때.</li>
+<li><b>3단계 안 함.</b> 손 본 소켓, 텍스처 슬롯, 칼날을 따라 연기 파티클 방출, TAA 반응 마스크는 하지 않았습니다.<br>엔진에 휘두르기 애니메이션 클립도 없어 시험은 스크립트로 막대를 돌립니다.</li>
+<li><b>남은 확인.</b> 작업 전 빌드와의 픽셀 대조, Release 비용, 궤적이 여럿일 때의 확인이 남아 있습니다.</li>
 </ul>
 </section>
 
@@ -299,21 +320,23 @@ color  = trailColor · (1 + headGlow · exp(−12u) · v) · (0.55 + 0.45 · sha
 <h2>9. 테스트 씬과 도구</h2>
 <p>테스트 씬은 <code>Projects/SherlockTestScenes/Assets/Scenes/SwordTrail.json</code> 하나이고, 생성기는 <code>Projects/SherlockTestScenes/Scripts/Tests/make_sword_trail_test_scene.py</code> 입니다.</p>
 <ul>
-<li>구성: <code>ParticleAll.json</code> 의 바닥·카메라·조명만 남기고(이미터는 뺌) 바닥을 청록색으로 바꿉니다. 빈 오브젝트 <code>SwordPivot</code>(로컬 +Y = 칼날)에 <code>TrailRenderer</code> + <code>SwordSwing</code> 을 달고, 자식으로 늘인 상자 셋(<code>Blade</code>·<code>Guard</code>·<code>Grip</code>)을 둡니다.</li>
+<li>배경: <code>ParticleAll.json</code> 의 바닥·카메라·조명만 남기고(이미터는 뺌) 바닥을 청록색으로 바꿉니다.</li>
+<li>검 구성: 빈 오브젝트 <code>SwordPivot</code>(로컬 +Y = 칼날)에 <code>TrailRenderer</code> + <code>SwordSwing</code> 을 달고, 자식으로 늘인 상자 3개(<code>Blade</code>·<code>Guard</code>·<code>Grip</code>)를 둡니다.</li>
 <li>궤적 값은 씬 파일에 다 적어 두어 기본값이 바뀌어도 씬은 그대로입니다. 기본값과 다른 것은 <code>start</code> (0, 0.35, 0) 하나입니다.</li>
 <li>카메라: (2.4, 2.6, −3.4) 에서 (0, 1, 0.2) 쪽으로 비스듬히 내려다봅니다(참고 화면과 비슷한 각도). <code>--cam-look</code> 은 쓰지 않습니다.</li>
 </ul>
 <p>휘두르는 스크립트 <code>Projects/SherlockTestScenes/Scripts/Tests/SwordSwing.h/.cpp</code>(재생 중에만 돎):</p>
 <ul>
-<li>피벗을 로컬 Z 축으로 <code>swingAngle</code> 230° 만큼 <code>swingTime</code> 0.22 초 동안 쓸고, <code>holdTime</code> 쉬고, 반대로 쓸고 쉬기를 반복합니다. 속도는 0.5 − 0.5 cos(πp) 로 가운데가 가장 빠릅니다.</li>
-<li>쓰는 면은 <code>tilt</code> 35°·<code>heading</code> 25° 로 비스듬히 눕힙니다.</li>
-<li>같은 오브젝트의 <code>TrailRenderer</code> 를 쓰는 동안 + <code>trailTail</code> 0.03 초만 <code>emitting</code> 으로 둡니다. 그래서 스윙마다 새 띠가 생깁니다.</li>
+<li>피벗을 로컬 Z 축으로 <code>swingAngle</code> 230° 만큼 <code>swingTime</code> 0.22 초 동안 휘두르고, <code>holdTime</code> 쉬고, 반대로 휘두르고 쉬기를 반복합니다. 속도는 0.5 − 0.5 cos(πp) 로 가운데가 가장 빠릅니다.</li>
+<li>휘두르는 면은 <code>tilt</code> 35°·<code>heading</code> 25° 로 비스듬히 눕힙니다.</li>
+<li>칼을 휘두르는 동안 + <code>trailTail</code> 0.03 초만 같은 오브젝트의 <code>TrailRenderer</code> 를 <code>emitting</code> 으로 둡니다. 그래서 스윙마다 새 띠가 생깁니다.</li>
 <li><code>holdTime</code> 의 스크립트 기본값은 0.5 초이고, 테스트 씬은 0.2 초입니다. 수명(0.35 초)보다 짧아 앞 띠가 사라지기 전에 다음 띠가 시작되므로 띠 끊기를 검사할 수 있습니다.</li>
 </ul>
 <p>실행 예(생성기 주석):</p>
 <pre><code>SherlockEditor.exe --project=&lt;SherlockTestScenes.sherlock&gt; --scene=SwordTrail.json --play=1 --frame-dt=0.0166667
                    --particle-step=0.0166667 --exit-after=50 --screenshot=&lt;png&gt;     <span class="c">// --trails=0 이면 궤적 없음</span></code></pre>
-<p>스크립트 DLL 세 프로젝트를 Debug·Release 로 다시 빌드했습니다. 측정 원자료 폴더(<code>docs/report/data/</code>)는 만들지 않았습니다.</p>
+<p>스크립트 DLL 세 프로젝트를 Debug·Release 로 다시 빌드했습니다.</p>
+<p>측정 원자료 폴더(<code>docs/report/data/</code>)는 만들지 않았습니다.</p>
 </section>
 
 <section id="files">
@@ -330,7 +353,7 @@ color  = trailColor · (1 + headGlow · exp(−12u) · v) · (0.55 + 0.45 · sha
 <li><code>Graphics/Renderer.h</code>, <code>Graphics/Renderer.cpp</code>, <code>Graphics/RendererDrawListCache.cpp</code>, <code>Graphics/RendererParticles.cpp</code>, <code>Graphics/ShaderConstants.h</code></li>
 <li><code>App/AppBase.cpp</code>, <code>Editor/DebugUI.cpp</code>, <code>Editor/Editor.cpp</code>, <code>Editor/EditorAutomation.cpp</code></li>
 <li><code>SherlockEngine.vcxproj</code>, <code>SherlockEngine.vcxproj.filters</code></li>
-<li>문서: <code>docs/index.html</code>(링크), <code>docs/overview/glossary.html</code>("무기 궤적"·"centripetal Catmull-Rom" 행)<br><code>docs/overview/rendering-analysis.html</code>·<code>docs/study/binding-study.html</code>·<code>docs/study/rhi-pso-study.html</code>(셰이더·패스·레이아웃 수, <code>Layout_Trail</code>·<code>Trail.hlsli</code> 행)</li>
+<li>문서: <code>docs/index.html</code>(링크), <code>docs/overview/glossary.html</code>("무기 궤적"·"centripetal Catmull-Rom" 행),<br><code>docs/overview/rendering-analysis.html</code>, <code>docs/study/binding-study.html</code>, <code>docs/study/rhi-pso-study.html</code>(셰이더·패스·레이아웃 수, <code>Layout_Trail</code>·<code>Trail.hlsli</code> 행)</li>
 </ul>
 </section>
 
@@ -338,9 +361,9 @@ color  = trailColor · (1 + headGlow · exp(−12u) · v) · (0.55 + 0.45 · sha
 <h2>11. 커밋 뒤에 바뀐 점</h2>
 <ul>
 <li><b>효과 dt</b>(낙뢰 커밋 <code>90ddb12</code>). dt 를 구하는 일이 <code>Renderer::ComputeEffectDt</code> 로 빠져 <code>Render</code> 앞에서 한 번 돕니다. 파티클·궤적·낙뢰가 같은 <code>m_effectDt</code> 를 씁니다. 계획 4.3 의 처음 설계와 같은 모양입니다.</li>
-<li><b><code>Layout_Trail</code> 재사용</b>(<code>90ddb12</code>). 낙뢰 패스 <code>Pass_Lightning</code> 이 슬롯 구성(b8 + t21)이 같은 <code>Layout_Trail</code> 을 그대로 씁니다. 셰이더가 b8·t21 을 다른 구조(<code>LightningPoint</code>)로 읽을 뿐입니다. 그래서 <code>Layout_Trail</code> 을 바꾸면 낙뢰도 함께 봐야 합니다.</li>
+<li><b><code>Layout_Trail</code> 재사용</b>(<code>90ddb12</code>). 낙뢰 패스 <code>Pass_Lightning</code> 은 슬롯 구성(b8 + t21)이 같은 <code>Layout_Trail</code> 을 그대로 씁니다. 셰이더가 b8·t21 을 다른 구조(<code>LightningPoint</code>)로 읽을 뿐입니다. 그래서 <code>Layout_Trail</code> 을 바꾸면 낙뢰도 함께 봐야 합니다.</li>
 <li><b>문서 위치</b>(<code>63393f4</code>). 계획이 <code>docs/plan/</code> 에서 <code>docs/features/sword-trail/</code> 로 옮겨졌고, 코드 주석의 경로만 바뀌었습니다. 궤적 코드 자체(<code>RendererTrails.cpp</code>, <code>TrailRenderer.h/.cpp</code>, 셰이더 3개)는 그 밖에 바뀌지 않았습니다.</li>
-<li><b>Nereides-Engine.</b> Renderer 브랜치로 <code>2975380</code> 으로 cherry-pick 했습니다. <code>Renderer.h</code> 에서 <code>m_particleTimeScale</code> 과 충돌해 둘 다 두었습니다. 그래서 Nereides 에서는 궤적 dt 에도 씬 <code>timeScale</code> 이 곱해집니다(<code>--particle-step</code> 고정일 때는 곱하지 않음).</li>
+<li><b>Nereides-Engine.</b> Renderer 브랜치에 커밋 <code>2975380</code> 으로 cherry-pick 했습니다. <code>Renderer.h</code> 에서 <code>m_particleTimeScale</code> 과 충돌해 <code>m_particleTimeScale</code> 과 궤적 쪽 멤버를 둘 다 두었습니다. 그래서 Nereides 에서는 궤적 dt 에도 씬 <code>timeScale</code> 이 곱해집니다(<code>--particle-step</code> 고정일 때는 곱하지 않음).</li>
 </ul>
 </section>
 </main>

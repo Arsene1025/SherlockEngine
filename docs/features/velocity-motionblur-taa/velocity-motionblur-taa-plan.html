@@ -129,7 +129,7 @@ svg .arh { fill: var(--ink2); }
   <p><a href="../roadmap/rendering-roadmap-plan.html">렌더링 로드맵</a>의 여섯 단계 다음 작업입니다. 오브젝트별 화면 공간 속도 버퍼를 먼저 만들고, 그 버퍼를 읽는 모션 블러와 TAA(시간적 안티에일리어싱)를 차례로 올립니다. 카메라만 쓰는 깊이 재투영 모션 블러는 따로 만들지 않습니다. 속도 버퍼가 카메라 움직임까지 담으므로 그 경우를 포함하고, 3인칭에서 카메라와 같이 움직이는 캐릭터가 번지는 문제도 생기지 않습니다.</p>
   <div class="box"><p><b>진행 방식.</b> 세 단계로 나누되 한 번에 이어서 구현합니다. 단계마다 <a href="#verify">4장</a>의 검증을 통과해야 다음 단계로 갑니다. 1단계의 속도가 틀리면 3단계에서는 고스팅으로만 드러나 원인을 가리기 어렵습니다. 그래서 1단계 끝에 속도 디버그 뷰와 "속도 오차" 뷰로 속도를 먼저 확정하고, 2단계 모션 블러가 눈으로 한 번 더 확인합니다.</p></div>
   <div class="box"><p><b>최종 목표와의 연결.</b> 새 RHI 기능은 필요하지 않습니다. 기존 RHI(MRT, 읽기 전용 깊이, 바인딩 레이아웃, 바인딩 대조)로 모두 됩니다. 대신 패스 하나가 렌더 타깃을 여러 개 쓰고, 반투명 드로우가 다른 패스로 옮겨 갑니다. PSO의 RT 개수와 포맷이 패스와 정확히 맞아야 하는 경우가 늘어나므로, PSO 키에 "패스의 RT 구성"이 들어가야 한다는 RHI 쪽 요구가 분명해집니다.</p></div>
-  <div class="box ok"><p><b>구현됨 (2026-11-23, 1~3단계).</b> 1-3(반투명을 Effects 패스로 옮기기)은 취소했고, 2-3(선택 과제)은 하지 않았습니다. 이 문서의 본문은 계획 당시 그대로이고, 레지스터 번호만 구현 번호(t7·t24)로 고쳐 두었습니다. 구현하면서 바뀐 점은 아래와 같습니다.</p>
+  <div class="box ok"><p><b>구현됨 (2026-11-23, 1~3단계).</b> 1-3(반투명을 Effects 패스로 옮기기)은 취소했고, 2-3(선택 과제)은 하지 않았습니다. 이 문서의 본문은 계획 당시 그대로이고, 레지스터 번호를 구현 번호(t7·t24)로 고친 것과 바뀐 곳의 "바뀜" 표시·구현 기록 링크만 더했습니다. 구현하면서 바뀐 점은 아래와 같습니다.</p>
   <ul>
   <li>속도·히스토리 SRV 는 t32·t33 이 아니라 t7·t24 입니다. RHI 의 SRV 레지스터 상한이 t31 입니다.</li>
   <li>반투명은 Effects 패스로 옮기지 않았습니다. 반투명 PSO 를 RT 2장으로 만들고 RT 1 쓰기 마스크를 0 으로 둬 속도를 쓰지 않습니다.</li>
@@ -140,7 +140,7 @@ svg .arh { fill: var(--ink2); }
   </ul>
   <p>자세한 차이와 검증 결과는 <a href="velocity-motionblur-taa-record.html">속도 버퍼·모션 블러·TAA 구현 기록</a>에 있습니다. 7장 미확인 사항의 확인 결과는 이 문서 <a href="#unknown">7장</a>에 그대로 둡니다.</p></div>
   <p>2026-11-23 작성. 기준: 커밋 <code>855139b</code> + 작업 트리. <span class="tag p">제안</span> 표시는 코드에 아직 없는 설계 권고입니다.</p>
-  <p><b>이 문서를 쓰는 동안 코드는 고치지 않았고, 빌드나 실행으로 확인한 것도 없습니다.</b> 같은 날 1~3단계를 구현했습니다. 계획과 달라진 곳은 위 "구현됨" 상자에 요약했고, 본문에는 <span class="tag v">바뀜</span> 표시와 <a href="velocity-motionblur-taa-record.html">구현 기록</a> 링크만 남겼습니다. 지금 코드에 대한 서술은 코드를 읽어 확인한 것이고, 확인하지 못한 것은 <a href="#unknown">7장</a>에 모았습니다.</p>
+  <p><b>이 문서를 쓰는 동안 코드는 고치지 않았고, 빌드나 실행으로 확인한 것도 없습니다.</b> 같은 날 1~3단계를 구현했습니다. 계획과 달라진 곳은 위 "구현됨" 상자에 요약했고, 본문에는 <span class="tag v">바뀜</span> 표시와 <a href="velocity-motionblur-taa-record.html">속도 버퍼·모션 블러·TAA 구현 기록</a> 링크만 남겼습니다. 지금 코드에 대한 서술은 코드를 읽어 확인한 것이고, 확인하지 못한 것은 <a href="#unknown">7장</a>에 모았습니다.</p>
   <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다. 체크박스는 표시용이며 저장되지 않습니다.</p>
 </header>
 
@@ -235,7 +235,7 @@ svg .arh { fill: var(--ink2); }
 <tbody>
 <tr><td>속도 포맷·단위</td><td><code>R16G16_FLOAT</code>, UV 단위 <code>uv<sub>현재</sub> − uv<sub>이전</sub></code>, 클리어 0</td><td>해상도와 무관합니다. half 정밀도는 1080p 에서 0.01 픽셀 수준이라 충분합니다.</td><td>픽셀 단위(리사이즈 때 의미가 바뀜), RG8 인코딩(정밀도 부족)</td></tr>
 <tr><td>속도를 쓰는 곳</td><td>G-buffer 패스에 6번째 RT(SV_Target5). 포워드 패스와 포워드 나머지 패스는 {hdr, 속도} 2장</td><td>디퍼드·포워드 재질이 모두 속도를 가집니다. G-buffer 에는 남는 채널이 없습니다.</td><td>별도 속도 패스(드로우가 두 배)</td></tr>
-<tr><td>반투명</td><td>Effects 패스({hdr}, 읽기 전용 깊이)로 옮기고, 파티클 앞에 먼 것부터 그립니다. 속도는 쓰지 않습니다. <span class="tag v">바뀜</span> 옮기지 않고 RT 1 쓰기 마스크 0(<a href="velocity-motionblur-taa-record.html#diff">구현 기록 2장</a>)</td><td>반투명 PSO 는 이미 깊이를 쓰지 않습니다. RT 2장인 패스에서 SV_Target1 을 쓰지 않는 PS 는 정의되지 않은 값을 남기므로, RT 1장인 패스로 보내는 편이 RHI 확장(RT별 쓰기 마스크) 없이 깔끔합니다.</td><td>반투명 PSO 의 RT1 쓰기 마스크 0(RHI 에 RT별 마스크가 있는지 미확인)</td></tr>
+<tr><td>반투명</td><td>Effects 패스({hdr}, 읽기 전용 깊이)로 옮기고, 파티클 앞에 먼 것부터 그립니다. 속도는 쓰지 않습니다. <span class="tag v">바뀜</span> 옮기지 않고 RT 1 쓰기 마스크 0(<a href="velocity-motionblur-taa-record.html#diff">구현 기록 2장</a>)</td><td>반투명 PSO 는 이미 깊이를 쓰지 않습니다. RT 2장인 패스에서 SV_Target1 을 쓰지 않는 PS 는 정의되지 않은 값을 남기므로, RT 1장인 패스로 보내는 편이 RHI 확장(RT별 쓰기 마스크) 없이 깔끔합니다.</td><td>반투명 PSO 의 RT 1 쓰기 마스크 0(RHI 에 RT별 마스크가 있는지 미확인)</td></tr>
 <tr><td>하늘</td><td>Sky PS 가 속도를 씁니다. 원근이면 방향 <code>d</code> 를 <code>mul(float4(d, 0), M)</code> 로 투영합니다(현재·이전 모두, 지터 없음). 직교(<code>proj._44 &gt; 0.5</code>)면 0 을 씁니다. 앞의 투영 식은 직교에서 w = 0 이 되어 나눌 수 없습니다.</td><td>w = 0 이면 이동 행이 곱해지지 않아 무한히 먼 점이 됩니다. 카메라 회전만 하늘을 움직입니다. 직교의 하늘은 방향이 하나라 움직임이 없습니다.</td><td>소비하는 쪽에서 깊이 1 인 픽셀만 깊이 재투영(분기가 늘어남)</td></tr>
 <tr><td>파티클·디버그 선</td><td>속도를 쓰지 않습니다(속도 0, 뒤 표면 값이 남음).</td><td>반투명이고 깊이를 쓰지 않습니다. TAA 가 파티클에 약간의 잔상을 남기는 것은 <a href="#s3-risk">3단계 위험</a>에 적었습니다.</td><td>파티클 속도 출력(시뮬레이션 버퍼에 속도가 있으나 범위가 커짐)</td></tr>
 <tr><td>오브젝트 식별</td><td><code>ObjectData</code> 에 <code>GameObject::GetId()</code> 를 넣고, Renderer 가 id → 이전 상태(World, 팔레트 위치) 맵을 두 개 두고 프레임마다 맞바꿉니다.</td><td>id 는 씬 안에서 고유합니다(<code>m_objectsById</code>). 맞바꾸면 지운 오브젝트의 항목이 저절로 사라집니다. 맵에 없으면 이전 = 현재(속도 0)입니다.</td><td>GameObject 에 이전 World 를 저장(씬 데이터에 렌더 상태가 섞임)</td></tr>
@@ -534,7 +534,7 @@ struct PrevSkinConstants { XMFLOAT4X4 joints[kMaxSkinJoints]; };
 <thead><tr><th>파일</th><th>단계</th><th>바뀌는 것</th></tr></thead>
 <tbody>
 <tr><td><code>Graphics/ShaderConstants.h</code></td><td>1, 3</td><td>b0 576 B, b1 192 B, <code>PrevSkinConstants</code>, 슬롯 상수, <code>static_assert</code></td></tr>
-<tr><td><code>Graphics/Renderer.h</code></td><td>1~3</td><td><code>ObjectData::id</code>·이전 값, <code>MotionHistory</code>, <code>TemporalState</code>, <code>ViewTarget</code> 새 필드<br><code>DrawMode::Blended</code> <span class="tag v">바뀜</span> 만들지 않음, <code>Layout_Temporal</code>, 새 <code>ShaderId</code>·<code>PassId</code><br><code>ResetTemporalHistory</code>, <code>RenderSettings</code> 오버라이드·<code>taaJitter</code>, <code>kPostStageCount</code> 6</td></tr>
+<tr><td><code>Graphics/Renderer.h</code></td><td>1~3</td><td><code>ObjectData::id</code>·이전 값, <code>MotionHistory</code>, <code>TemporalState</code>, <code>ViewTarget</code> 새 필드<br><code>DrawMode::Blended</code>(<span class="tag v">바뀜</span> 만들지 않음), <code>Layout_Temporal</code>, 새 <code>ShaderId</code>·<code>PassId</code><br><code>ResetTemporalHistory</code>, <code>RenderSettings</code> 오버라이드·<code>taaJitter</code>, <code>kPostStageCount</code> 6</td></tr>
 <tr><td><code>Graphics/Renderer.cpp</code></td><td>1~3</td><td><code>kShaders</code>/<code>kPasses</code>/<code>kConstantBuffers</code>, <code>CreateLayouts</code>, b13 CB<br><code>BuildDrawList</code>, <code>UploadObjectConstants</code>, <code>UploadPerFrameConstants</code>(뷰 인자, 지터)<br><code>RenderScenePass</code>(포워드 2장, Effects 패스 반투명), <code>DrawItems</code>, <code>Render</code>(뷰별 b0, 미리보기 카메라 변경 감지)</td></tr>
 <tr><td><code>Graphics/RendererDeferred.cpp</code></td><td>1</td><td>G-buffer 6장, 포워드 나머지 패스 2장, 상태 전이</td></tr>
 <tr><td><code>Graphics/RendererTargets.cpp</code></td><td>1, 3</td><td>velocity·temporalSet, 히스토리 생성·해제, 타깃 재생성 시 리셋</td></tr>
@@ -587,7 +587,7 @@ struct PrevSkinConstants { XMFLOAT4X4 joints[kMaxSkinJoints]; };
 <li>Lei Yang, Shiqiu Liu, Marco Salvi, "A Survey of Temporal Antialiasing Techniques", Eurographics 2020 STAR.</li>
 </ul>
 <p class="foot">참고 자료는 기억에 기댄 목록이며 이 문서를 쓰며 다시 확인하지 않았습니다.</p>
-<p class="foot">2026-11-23 작성 · 기준 커밋 855139b + 작업 트리 · 이 문서는 계획입니다. 구현 결과는 <a href="velocity-motionblur-taa-record.html">구현 기록</a>에 있습니다. 관련 문서: <a href="../roadmap/rendering-roadmap-plan.html">렌더링 로드맵</a>, <a href="../deferred-clustered-ssao/deferred-clustered-ssao-record.html">디퍼드·클러스터드·SSAO 구현 기록</a>, <a href="../post-process/post-process-record.html">후처리 기록</a>, <a href="../../overview/glossary.html">용어집</a>.</p>
+<p class="foot">2026-11-23 작성 · 기준 커밋 855139b + 작업 트리 · 이 문서는 계획입니다. 구현 결과는 <a href="velocity-motionblur-taa-record.html">속도 버퍼·모션 블러·TAA 구현 기록</a>에 있습니다. 관련 문서: <a href="../roadmap/rendering-roadmap-plan.html">렌더링 로드맵</a>, <a href="../deferred-clustered-ssao/deferred-clustered-ssao-record.html">디퍼드·클러스터드·SSAO 구현 기록</a>, <a href="../post-process/post-process-record.html">후처리 기록</a>, <a href="../../overview/glossary.html">용어집</a>.</p>
 </section>
 </main>
 </div>

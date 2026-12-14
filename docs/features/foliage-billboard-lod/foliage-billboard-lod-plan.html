@@ -100,11 +100,11 @@ svg text { fill: var(--ink); font: 13px -apple-system, "Segoe UI", "Malgun Gothi
 <p>구현하면서 바뀐 점:</p>
 <ul>
 <li>연결은 <code>MeshSource</code> 칸이 아니라 씬의 <code>MeshLod</code> 목록(메시 포인터 쌍, <code>Scene::SetMeshLod</code>)입니다. 씬 파일 키는 <code>farMesh</code>·<code>farDistance</code> 에 <code>farFadeBand</code>(기본 2 m)를 더했습니다.</li>
-<li><code>m_farItems</code> 는 정렬하지 않습니다. 가까운 항목이 먼 항목 구간(<code>farFirst</code>·<code>farCount</code>)을 들고 첫 항목(<code>lodLead</code>)이 정렬 순서대로 내며, <code>lodFarPasses</code> 로 몫 없는 패스는 거리를 재지 않습니다.</li>
+<li><code>m_farItems</code> 는 정렬하지 않습니다. 가까운 항목이 먼 항목 구간(<code>farFirst</code>·<code>farCount</code>)을 들고, 첫 항목(<code>lodLead</code>)이 정렬된 목록 순서대로 먼 항목을 내보냅니다. <code>lodFarPasses</code> 를 써서 먼 항목이 들어가지 않는 패스는 거리를 재지 않습니다.</li>
 <li>거리 기준은 그 뷰의 컬링 카메라입니다.</li>
 <li>카드는 판 2장 × 앞·뒷면 = 덤불당 8 삼각형이고, 노멀을 위로 기울였습니다(<code>TILT</code> 0.4, 판 폭 = 덤불 폭 × 0.7).</li>
-<li>크로스페이드 구간은 <code>farDistance</code> 를 가운데로 둔 띠입니다. 진행도는 CPU 가 계산해 인스턴스 스트림 번호의 위 비트에 싣고, 배치에 못 드는 오브젝트와 인스턴싱 끔은 바로 바꿉니다.</li>
-<li>결과(2026-12-02 측정): GPU 4.48 → 2.76 / 2.82 ms, 약 222 → 266 / 258 FPS. 이 측정에서는 LOD 를 켜면 CPU 가 프레임을 정했습니다.</li>
+<li>크로스페이드 구간은 <code>farDistance</code> 를 가운데로 둔 띠입니다. 진행도는 CPU 가 계산해 인스턴스 스트림 번호의 위 비트에 싣습니다. 배치에 못 드는 오브젝트나 인스턴싱을 끈 경우에는 바로 바꿉니다.</li>
+<li>결과(2026-12-02 측정): GPU 4.48 → 2.76 / 2.82 ms(1단계 / 2단계), 약 222 → 266 / 258 FPS. 이 측정에서는 LOD 를 켜면 CPU 가 프레임을 정했습니다.</li>
 </ul>
 <p>검증·측정 결과와 바뀐 이유는 <a href="foliage-billboard-lod-record.html">먼 풀 카드 메시 LOD 구현 기록</a>에 있습니다. 전후 측정과 화면 비교는 <a href="../../report/foliage-lod-before-after.html">보고서 · 먼 풀 카드 LOD 비포/애프터</a>에 있습니다.</p>
 </div>

@@ -110,10 +110,10 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <p>8단계를 모두 마쳤습니다. 캔버스와 Image(1), 한글 Text(2), 클릭과 이벤트(3), 9-slice·채우기·Slider·Toggle(4), 레이아웃·마스크·스크롤(5), 키보드·게임패드 내비게이션(6), 에디터 Rect 툴(7), World Space 캔버스(8)입니다.</p>
 <table>
 <tr><th>항목</th><th>결과</th></tr>
-<tr><td>추가된 것</td><td><code>UI/</code> 모듈(Font·GlyphAtlas·UISystem·UIComponents·UIWidgets·UILayout·UIEvent·UIDrawList·UITypes), <code>Graphics/RendererUI.cpp</code>, 셰이더 <code>UI.hlsli</code>·<code>UIVertexShader.hlsl</code>·<code>UIPixelShader.hlsl</code>, 패스 <code>Pass_UI</code>·<code>Pass_UIWorld</code><br>RHI <code>Device::UpdateTexture</code>, XInput 패드(<code>Core/Input</code>), vcpkg <code>stb</code>, 기본 글꼴 NotoSansKR-Regular.otf(4.6 MB)<br>UI 상수 b4 <code>UIConstants</code>(캔버스 행렬 32개), 스크립트 ABI(<code>SHERLOCK_SCRIPT_API_VERSION</code>) 1 → 2</td></tr>
-<tr><td>UI 없는 씬</td><td>회귀 차이가 같은 바이너리를 두 번 실행했을 때의 차이와 같은 수준입니다. <code>RenderCanvasPass</code> 는 UI 명령이 없으면 배리어 전에 돌아갑니다(<a href="#v-s1">5.1</a>, <a href="#v-all">5.9</a>)</td></tr>
+<tr><td>추가된 것</td><td><code>UI/</code> 모듈(Font·GlyphAtlas·UISystem·UIComponents·UIWidgets·UILayout·UIEvent·UIDrawList·UITypes), <br><code>Graphics/RendererUI.cpp</code>, 셰이더 <code>UI.hlsli</code>·<code>UIVertexShader.hlsl</code>·<code>UIPixelShader.hlsl</code>, 패스 <code>Pass_UI</code>·<code>Pass_UIWorld</code> <br>RHI <code>Device::UpdateTexture</code>, XInput 패드(<code>Core/Input</code>), vcpkg <code>stb</code>, 기본 글꼴 NotoSansKR-Regular.otf(4.6 MB) <br>UI 상수 b4 <code>UIConstants</code>(캔버스 행렬 32개), 스크립트 ABI(<code>SHERLOCK_SCRIPT_API_VERSION</code>) 1 → 2</td></tr>
+<tr><td>UI 없는 씬</td><td>회귀 차이는 같은 바이너리를 두 번 실행할 때 생기는 편차와 같은 수준입니다. <code>RenderCanvasPass</code> 는 UI 명령이 없으면 배리어 전에 돌아갑니다(<a href="#v-s1">5.1</a>, <a href="#v-all">5.9</a>)</td></tr>
 <tr><td>픽셀 위치</td><td>에디터 732×445, 게임 1280×720·1920×1080·2560×1080(match 0·0.5·1)에서 모든 사각형이 계산과 0 px 차(<a href="#v-s1">5.1</a>)</td></tr>
-<tr><td>감마 블렌딩</td><td>검정 위 흰색 α 0.5 = 128(선형 블렌딩이면 약 188)(<a href="#v-s1">5.1</a>)</td></tr>
+<tr><td>감마 블렌딩</td><td>검정 위 흰색 α 0.5 = 128 — 선형 블렌딩이면 약 188(<a href="#v-s1">5.1</a>)</td></tr>
 <tr><td>글자</td><td>9방향 정렬, 줄바꿈·말줄임, GPOS 커닝, 아틀라스 키우기(1024² → 2048²)와 포화 처리, 패키징한 게임의 글꼴 읽기(<a href="#v-s2">5.2</a>)</td></tr>
 <tr><td>입력·위젯</td><td><code>verify_ui_stages.py</code> 가 Debug D3D11·Debug D3D12·Release D3D11 에서 32 / 32 통과. 항목을 33개로 늘린 뒤 Debug D3D11 에서 다시 통과(<a href="#v-all">5.9</a>)</td></tr>
 <tr><td>백엔드</td><td>D3D11 대 D3D12 스크린샷 차 0(1·2·8단계, 패키지 게임). D3D12 디버그 레이어(GPU 기반 검증 포함) 오류 없음</td></tr>
@@ -128,18 +128,18 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <table>
 <tr><th>계획</th><th>구현</th><th>이유</th></tr>
 <tr><td>UI 호출 자리: <code>AppBase::Run</code> 에서 Update 앞에 <code>ProcessInput</code>, OnGUI 뒤에 <code>Build</code></td><td><code>Engine</code> 이 <code>UISystem</code> 을 갖고, <code>Engine::Render</code> 안에서 <code>Renderer::Render</code> 앞에 <code>Build</code> 를 부릅니다. 입력 처리는 <code>Scene::BeginPlay</code> 가 받은 <code>UISystem</code> 의 <code>Update</code> 를 재생 중 <code>Scene::Update</code> 첫머리에서 부릅니다(<a href="#flow">3장</a>)</td><td>기록 없음. OnGUI 뒤라 그 프레임의 씬 창 크기·Inspector 수정이 반영되는 점은 계획과 같음</td></tr>
-<tr><td>자동화 <code>--scene-size=WxH</code> 로 씬 타깃 크기 고정</td><td>만들지 않았습니다. 씬 뷰는 1280×720 창에서 이미지가 (232, 71)에 732×445 로 놓입니다. ImGui 창 클립 때문에 맨 왼쪽 열·오른쪽 열·아래 행이 1 px 씩 가려져 보이는데, 원래 동작입니다. 검사기는 이 영역을 인자로 받고 가려진 줄을 뺍니다. 여러 출력 크기는 게임 실행 파일에 <code>--engine.width=</code>·<code>--engine.height=</code> 를 주어 백버퍼 전체로 검사합니다(<code>--full</code>)</td><td>기록 없음</td></tr>
+<tr><td>자동화 <code>--scene-size=WxH</code> 로 씬 타깃 크기 고정</td><td>만들지 않았습니다. <br>씬 뷰는 1280×720 창에서 이미지가 (232, 71)에 732×445 로 놓입니다. ImGui 창 클립 때문에 맨 왼쪽 열·오른쪽 열·아래 행이 1 px 씩 가려져 보이는데, 원래 동작입니다. 검사기는 이 영역을 인자로 받고 가려진 줄을 뺍니다. <br>여러 출력 크기는 게임 실행 파일에 <code>--engine.width=</code>·<code>--engine.height=</code> 를 주어 백버퍼 전체로 검사합니다(<code>--full</code>)</td><td>기록 없음</td></tr>
 <tr><td>씬 이미지 위치를 로그로 남겨 검사 영역을 자름(계획 7장 "자동화" 행)</td><td>만들지 않았습니다. 3단계에서 Editor 가 씬 이미지 위치를 저장할 때(<code>m_sceneImageX</code>·<code>m_sceneImageY</code>) 함께 정하기로 했습니다</td><td>검사기 기본값으로 충분</td></tr>
 <tr><td>기본 글꼴 <code>NotoSansKR-Regular.ttf</code>, <code>AssetManager::GetFile</code> 로 읽음</td><td><code>Assets/Fonts/NotoSansKR-Regular.otf</code>(CFF, notofonts/noto-cjk 의 SubsetOTF/KR). 파일은 <code>Paths::GetAssetPath</code> 로 찾아 직접 읽습니다(프로젝트 → 엔진 → exe 순). 이름 <code>builtin:font</code> 는 계획대로</td><td>Noto Sans KR 은 정적 TTF 배포본이 없습니다(Google Fonts 는 가변 글꼴). stb_truetype 1.26 은 CFF 를 읽지만 가변 축은 읽지 못해 정적 글꼴이어야 합니다</td></tr>
-<tr><td>아틀라스 포화: 2048² 가 차면 비우고 이번 프레임 글자만 다시 굽기. 그래도 넘치면 □ + 경고</td><td>비우고 다시 구워도 넘치면 매 프레임 비우지 않습니다. 120 프레임 동안 있는 글자만 쓰고 나머지는 □ 로 그린 뒤 한 번 다시 시도합니다(경고는 한 번). 넘친 프레임은 아틀라스를 키우거나 비운 뒤 그 프레임을 한 번 더 만듭니다. 키울 때·비울 때 모두 버전을 올려 Renderer 가 텍스처를 새로 만들고, 옛 텍스처와 셋은 지연 해제합니다</td><td>앞 프레임이 읽는 텍스처를 덮어쓰지 않기 위해서입니다(새로 만들기). 120 프레임 간격의 이유는 기록 없음</td></tr>
+<tr><td>아틀라스 포화: 2048² 가 차면 비우고 이번 프레임 글자만 다시 굽기. 그래도 넘치면 □ + 경고</td><td>비우고 다시 구워도 넘치면 매 프레임 비우지 않습니다. 120 프레임 동안 있는 글자만 쓰고 나머지는 □ 로 그린 뒤 한 번 다시 시도합니다(경고는 한 번). <br>넘친 프레임은 아틀라스를 키우거나 비운 뒤 그 프레임을 한 번 더 만듭니다. <br>키울 때·비울 때 모두 버전을 올려 Renderer 가 텍스처를 새로 만들고, 옛 텍스처와 텍스처 셋은 지연 해제합니다</td><td>텍스처를 새로 만드는 것은 앞 프레임이 읽는 텍스처를 덮어쓰지 않기 위해서입니다. 120 프레임 간격의 이유는 기록 없음</td></tr>
 <tr><td>없는 글자는 □(U+25A1) 글리프나 ?</td><td>흰 텍스처 사각형 네 개로 □ 를 그립니다. 말줄임은 U+2026, 없으면 마침표 셋</td><td>글꼴에 U+25A1 이 없을 수 있음</td></tr>
 <tr><td><code>UIImage</code> 필드 이름 <code>type</code></td><td>직렬화 이름 <code>imageType</code></td><td>컴포넌트 JSON 의 타입 이름 키와 겹쳐 에디터가 종료됐습니다(<a href="#blocked">7장</a>)</td></tr>
 <tr><td>저장되는 연결: 대상 오브젝트 + 인자 없는 멤버 함수</td><td>대상은 <code>UIObjectRef</code> 상대 경로입니다. 인자는 동적(이벤트 값) 또는 고정 float·int·bool·string 입니다(<a href="#i-s3">4.3</a>)</td><td>기록 없음</td></tr>
-<tr><td>Slider: fillRect·handleRect 의 앵커를 값으로 맞춤</td><td>Fill·Handle 앵커는 매 프레임 값으로 계산하고 저장하지 않습니다(5단계 레이아웃과 같은 "구동 값" 표, Inspector 는 회색 안내). 저장한 Handle 의 앵커는 (0,0)–(1,1) 그대로입니다</td><td>5단계 레이아웃과 같은 방식(씬이 늘 바뀐 것처럼 보이지 않게, 계획 5단계)</td></tr>
+<tr><td>Slider: fillRect·handleRect 의 앵커를 값으로 맞춤</td><td>Fill·Handle 앵커는 매 프레임 Slider 값으로 계산하고 저장하지 않습니다(5단계 레이아웃과 같은 "구동 값" 표, Inspector 에는 회색 안내 표시). <br>저장한 Handle 의 앵커는 (0,0)–(1,1) 그대로입니다</td><td>5단계 레이아웃과 같은 방식(씬이 늘 바뀐 것처럼 보이지 않게, 계획 5단계)</td></tr>
 <tr><td>성능: 요소 1,000개에서 0.5 ms 를 넘으면 5단계에서 더티 표시를 넣음</td><td>처음 0.52 ms 가 나왔습니다. 매 Build 마다 비우는 맵을 풀 메모리 위의 맵으로 바꿔 0.48 ms 로 맞췄고, 더티 표시는 넣지 않았습니다(<a href="#perf">6장</a>)</td><td>목표 안으로 들어옴. 요소가 더 늘면 더티 표시가 필요</td></tr>
 <tr><td>테스트 씬: <code>Assets/Scenes/</code> 에 <code>Ui*.json</code>, 기대 사각형 <code>Ui*.expect.json</code></td><td>저장소에는 <code>UiShowcase.json</code> 하나만 둡니다. 단계별 씬은 <code>--verify-dir</code> 로 만듭니다. 기대 사각형은 <code>.expect.json</code> 대신 생성기 주석의 손 계산과 <code>verify_ui_stages.py</code> 의 표입니다</td><td>기록 없음</td></tr>
-<tr><td>씬 이름·구성: <code>UiButtons</code>, <code>UiScroll</code>(버튼 40개), <code>UiNav</code>(3×3 격자 + 슬라이더 + 토글)</td><td><code>UiClick</code>. <code>UiScroll</code> 은 따로 두지 않고 <code>UiLayout</code> 에 Clamped·Elastic 두 Scroll View. <code>UiNav</code> 는 2×2 + Slider + 멀리 있는 Far 버튼</td><td>기록 없음</td></tr>
-<tr><td>2단계 검증: 체커 텍스처로 <code>UpdateTexture</code> 단독 검사, 한글 2,350자 24 px, 24 → 36 px 비우기</td><td>실행 중 Text 를 추가해 처음부터 있던 씬과 비교(<code>UiTextAdded</code>), 64 px 한글 400자(<code>UiTextAtlas</code>), 96 px 한글 1200자 400 프레임(<code>UiTextSaturate</code>)(<a href="#v-s2">5.2</a>)</td><td>기록 없음</td></tr>
+<tr><td>씬 이름·구성: <code>UiButtons</code>, <code>UiScroll</code>(버튼 40개), <code>UiNav</code>(3×3 격자 + 슬라이더 + 토글)</td><td><code>UiButtons</code> 대신 <code>UiClick</code> 을 만들었습니다. <br><code>UiScroll</code> 은 따로 두지 않고 <code>UiLayout</code> 에 Clamped·Elastic 두 Scroll View 를 넣었습니다. <br><code>UiNav</code> 는 2×2 + Slider + 멀리 있는 Far 버튼으로 구성했습니다</td><td>기록 없음</td></tr>
+<tr><td>2단계 검증: 체커 텍스처로 <code>UpdateTexture</code> 단독 검사, 한글 2,350자 24 px, 24 → 36 px 비우기</td><td>실행 중 Text 를 추가해 처음부터 있던 씬과 비교(<code>UiTextAdded</code>), <br>64 px 한글 400자(<code>UiTextAtlas</code>), <br>96 px 한글 1200자 400 프레임(<code>UiTextSaturate</code>) — <a href="#v-s2">5.2</a></td><td>기록 없음</td></tr>
 <tr><td>7단계 자동화: <code>--gesture</code> 확장</td><td><code>--tool=rect</code>, <code>--tool-click=x,y@N</code>, <code>--tool-drag=x0,y0,x1,y1@N:F[:sac]</code>(Shift·Alt·Ctrl). 끝나면 RectTransform 값과 화면 사각형을 로그로 남깁니다</td><td>기록 없음</td></tr>
 <tr><td><code>--frame-dt</code> 는 모션 블러 보정에만 씀(구현 전 상태)</td><td>에디터 재생의 <code>scene.Update</code> dt 에도 씁니다</td><td>탄성 스크롤·키 반복을 실행 속도와 상관없이 검증하려고</td></tr>
 </table>
@@ -164,11 +164,11 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
       RenderCanvasPass(0)                     <span class="c">// GPU 구간 "UICanvasPass": World 명령(Pass_UIWorld) → Overlay(Pass_UI)</span>
       [미리보기 ... PreviewTonemapPass → RenderCanvasPass(1)]   <span class="c">// "PreviewUICanvasPass"</span>
   BeginUIPass → ImGui → EndUIPass → Present</code></pre>
-<p><b>이후 바뀐 점.</b> 구현 커밋 뒤 <code>UI/</code>·<code>Graphics/RendererUI.cpp</code>·UI 셰이더·UI 테스트 스크립트의 변경은 문서 경로 주석과 <code>UISystem.h</code> 의 Build 위치 주석뿐입니다(<code>git diff f3a337e HEAD</code> 로 확인, Editor·SceneSerializer·GameBuilder 는 비교하지 않음). 커밋 <code>7926aea</code>(2026-12-01)가 톤 패스와 <code>RenderCanvasPass</code> 사이에 선택 외곽선 패스(<code>RenderOutlinePass</code>)를 넣었습니다. 같은 출력 텍스처에 그리므로 UI 는 외곽선 위에 그려집니다.</p>
+<p><b>이후 바뀐 점.</b> 구현 커밋 뒤 <code>UI/</code>·<code>Graphics/RendererUI.cpp</code>·UI 셰이더·UI 테스트 스크립트의 변경은 문서 경로 주석과 <code>UISystem.h</code> 의 Build 위치 주석뿐입니다. 이는 <code>git diff f3a337e HEAD</code> 로 확인했으며 Editor·SceneSerializer·GameBuilder 는 비교하지 않았습니다. 커밋 <code>7926aea</code>(2026-12-01)가 톤 패스와 <code>RenderCanvasPass</code> 사이에 선택 외곽선 패스(<code>RenderOutlinePass</code>)를 넣었습니다. 같은 출력 텍스처에 그리므로 UI 는 외곽선 위에 그려집니다.</p>
 <table>
 <tr><th>코드</th><th>하는 일</th></tr>
-<tr><td><code>UI/UISystem.h/.cpp</code> — <code>UISystem::Build</code>·<code>BuildView</code>·<code>Visit</code>, <code>UIMeshBuilder</code></td><td>캔버스 찾기 → World 먼저, sortOrder 정렬 → 루트 사각형(CanvasScaler) → 깊이 우선 RectTransform 계산 → Graphic 이 사각형을 쌓음. 결과는 <code>UIDrawList</code> 와 히트 목록</td></tr>
-<tr><td><code>UI/UISystem.cpp</code> — <code>Update</code>, <code>UpdatePointer</code>, <code>HitTest</code>, <code>PixelToCanvas</code>, <code>Click</code>, <code>UpdateNavigation</code>, <code>FindNavigationTarget</code>, <code>UpdateScrollRects</code>, <code>ScrollIntoView</code>, <code>UpdateColors</code>, <code>PickElement</code></td><td>재생 중 포인터·키·패드 처리, 이벤트 보내기, 색 전환. <code>PickElement</code> 는 에디터 UI 클릭 선택용</td></tr>
+<tr><td><code>UI/UISystem.h/.cpp</code> — <code>UISystem::Build</code>·<code>BuildView</code>·<code>Visit</code>, <code>UIMeshBuilder</code></td><td>캔버스 찾기 → World 우선·sortOrder 정렬 → 루트 사각형 계산(CanvasScaler) → 깊이 우선 RectTransform 계산 → Graphic 사각형 쌓기. <br>결과는 <code>UIDrawList</code> 와 히트 목록입니다</td></tr>
+<tr><td><code>UI/UISystem.cpp</code> — <br><code>Update</code>, <code>UpdatePointer</code>, <code>HitTest</code>, <code>PixelToCanvas</code>, <code>Click</code>, <br><code>UpdateNavigation</code>, <code>FindNavigationTarget</code>, <code>UpdateScrollRects</code>, <code>ScrollIntoView</code>, <br><code>UpdateColors</code>, <code>PickElement</code></td><td>재생 중 포인터·키·패드 처리, 이벤트 보내기, 색 전환. <code>PickElement</code> 는 에디터 UI 클릭 선택용</td></tr>
 <tr><td><code>UI/UISystem.cpp</code> — <code>Measure</code>, <code>LayoutChildren</code></td><td>레이아웃 그룹의 크기 모으기와 자식 배치. 그룹이 정한 값은 <code>m_driven</code> 표에만 둠</td></tr>
 <tr><td><code>UI/UIComponents.h/.cpp</code></td><td><code>Canvas</code>, <code>CanvasScaler</code>, <code>RectTransform</code>, <code>UIGraphic</code>, <code>UIImage</code>, <code>UIText</code></td></tr>
 <tr><td><code>UI/UIWidgets.h/.cpp</code></td><td><code>UIEventSystem</code>, <code>UISelectable</code>, <code>UIButton</code>, <code>UISlider</code>, <code>UIScrollbar</code>, <code>UIToggle</code>, <code>UIToggleGroup</code>, <code>UIScrollRect</code></td></tr>
@@ -177,11 +177,11 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <tr><td><code>UI/Font.h/.cpp</code>, <code>UI/GlyphAtlas.h/.cpp</code></td><td><code>FontLibrary</code>(stb_truetype·stb_rect_pack 구현을 <code>Font.cpp</code> 에서 정의), 글리프 아틀라스(R8, 1024² → 2048²)</td></tr>
 <tr><td><code>UI/UIDrawList.h</code>, <code>UI/UITypes.h</code></td><td><code>UIVertex</code>(40 B), 그리기 명령, <code>UIViewRange</code>(메인·미리보기 구간, <code>worldCommandCount</code>), 캔버스 행렬(최대 32)</td></tr>
 <tr><td><code>Graphics/RendererUI.cpp</code> — <code>UploadUI</code>, <code>UploadUIAtlas</code>, <code>RenderCanvasPass</code>, <code>GetUITextureSize</code></td><td>동적 VB·IB(모자라면 두 배), 텍스처 셋 캐시, 아틀라스 텍스처와 부분 갱신, World·Overlay 그리기</td></tr>
-<tr><td><code>Shaders/UI.hlsli</code>, <code>UIVertexShader.hlsl</code>, <code>UIPixelShader.hlsl</code></td><td>캔버스 행렬, 클립 사각형(<code>clip</code>), 글자 정점은 텍스처 R 을 알파로</td></tr>
+<tr><td><code>Shaders/UI.hlsli</code>, <code>UIVertexShader.hlsl</code>, <code>UIPixelShader.hlsl</code></td><td>캔버스 행렬, 클립 사각형(<code>clip</code>), 글자 정점의 텍스처 R 을 알파로 사용</td></tr>
 <tr><td><code>RHI/Device.h</code>, <code>RHI/D3D11/D3D11Device.cpp</code>, <code>RHI/D3D12/D3D12Device.cpp</code> — <code>UpdateTexture</code></td><td>D3D11 <code>UpdateSubresource</code>, D3D12 업로드 리스트의 <code>CopyTextureRegion</code> + 배리어</td></tr>
 <tr><td><code>Core/Input.h/.cpp</code> — <code>PollGamepad</code>, <code>SimulatePad</code>, <code>IsSimulated</code></td><td>XInput 패드 0번, 자동화용 가짜 입력</td></tr>
-<tr><td><code>Scene/Behaviour.h</code>, <code>Scene/SceneSerializer.cpp</code>, <code>Scene/GameObject.h/.cpp</code>, <code>Scene/Scene.cpp</code>, <code>Scene/Script.h</code></td><td>방문자 확장(Float2·Color·Enum·Asset·ObjectRef·<code>MultilineString</code>), <code>"sibling"</code> 저장, <code>SetSiblingIndex</code>, <code>Scene::BeginPlay</code>·<code>EndPlay</code> 의 UI 연결, <code>Script::GetUI</code></td></tr>
-<tr><td><code>Editor/Editor.cpp</code>, <code>Editor/EditorApp.cpp</code>, <code>Editor/EditorAutomation.cpp</code>, <code>Editor/GameBuilder.cpp</code>, <code>Editor/ContentBrowser.cpp</code></td><td>Inspector·Hierarchy·씬 뷰 UI 토글·Rect 툴(<code>Editor::ReparentKeepingUI</code>), 만들기 메뉴(<code>EditorApp::AddUIWidget</code>), 자동화 인자, 글꼴 복사, <code>AssetType::Font</code></td></tr>
+<tr><td><code>Scene/Behaviour.h</code>, <code>Scene/SceneSerializer.cpp</code>, <br><code>Scene/GameObject.h/.cpp</code>, <code>Scene/Scene.cpp</code>, <code>Scene/Script.h</code></td><td>방문자 확장(Float2·Color·Enum·Asset·ObjectRef·<code>MultilineString</code>), <br><code>"sibling"</code> 저장, <code>SetSiblingIndex</code>, <code>Scene::BeginPlay</code>·<code>EndPlay</code> 의 UI 연결, <code>Script::GetUI</code></td></tr>
+<tr><td><code>Editor/Editor.cpp</code>, <code>Editor/EditorApp.cpp</code>, <code>Editor/EditorAutomation.cpp</code>, <br><code>Editor/GameBuilder.cpp</code>, <code>Editor/ContentBrowser.cpp</code></td><td>Inspector·Hierarchy·씬 뷰 UI 토글·Rect 툴(<code>Editor::ReparentKeepingUI</code>), <br>만들기 메뉴(<code>EditorApp::AddUIWidget</code>), 자동화 인자, 글꼴 복사, <code>AssetType::Font</code></td></tr>
 </table>
 </section>
 
@@ -219,13 +219,13 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <p><b>세부 규칙.</b></p>
 <ul>
 <li><b>글자 크기 기본값 18.</b> Noto Sans KR 은 첫 줄 높이가 1.45 em(ascent 1160 · descent −288 / 1000)이라 기본 상자 160×30 에 24 가 들어가지 않습니다. Truncate 에서는 첫 줄도 들어가지 않으면 아무것도 그리지 않습니다(유니티와 같음). 새로 만든 Text 가 안 보이는 일을 막으려고 기본값을 낮췄습니다.</li>
-<li><b>그리기 명령의 아틀라스 이름.</b> 아틀라스는 <code>TextureCache</code> 밖이라 명령의 텍스처 이름 <code>builtin:ui-glyphs</code> 로 구분합니다. 아틀라스를 새로 만들 때 옛 핸들의 셋을 캐시에서 뺍니다.</li>
+<li><b>그리기 명령의 아틀라스 이름.</b> 아틀라스는 <code>TextureCache</code> 밖이라 명령의 텍스처 이름 <code>builtin:ui-glyphs</code> 로 구분합니다. 아틀라스를 새로 만들 때 옛 핸들의 텍스처 셋을 캐시에서 뺍니다.</li>
 <li><b>글리프 업로드.</b> 새로 구운 글자들을 감싼 사각형 하나를 프레임마다 <code>UpdateTexture</code> 로 올립니다. D3D12 는 같은 업로드 묶음이라 이번 프레임 커맨드 리스트보다 먼저 실행됩니다. 올리지 못한 프레임이 있어도 dirty 가 쌓여 다음에 올라갑니다.</li>
-<li><b>픽셀 격자 맞춤.</b> 로컬 → 캔버스 변환이 이동뿐이면 기준선과 글자마다 시작 x 를 화면 픽셀에 맞춥니다(펜 위치는 실수로 쌓음). 회전·스케일이 있으면 맞추지 않습니다(비트맵이 늘어나 흐려지는 문제는 월드 캔버스와 함께 8단계 이후로 미룸).</li>
+<li><b>픽셀 격자 맞춤.</b> 로컬 → 캔버스 변환이 이동뿐이면 기준선과 각 글자의 시작 x 를 화면 픽셀에 맞추고, 펜 위치는 실수로 쌓습니다. 회전·스케일이 있으면 맞추지 않습니다(비트맵이 늘어나 흐려지는 문제는 월드 캔버스와 함께 8단계 이후로 미룸).</li>
 <li><b>너무 큰 글자.</b> 가장 큰 아틀라스(2048²)에도 들어가지 않는 글리프(글자 크기 약 2800 이상)는 넘침으로 치지 않고 □ 로 그립니다. 넘침으로 치면 120 프레임마다 아틀라스를 비우게 됩니다.</li>
-<li><b>줄바꿈.</b> 공백에서 끊고 넘어온 조각에 이번 글자를 더한 것이 이미 줄보다 길면(짧은 낱말 뒤의 긴 낱말) 이 글자 앞에서 한 번 더 끊습니다(<a href="#blocked">7장</a>).</li>
+<li><b>줄바꿈.</b> 공백에서 끊겨 넘어온 조각에 이번 글자를 더했을 때 이미 줄보다 길면(짧은 낱말 뒤의 긴 낱말) 이 글자 앞에서 한 번 더 끊습니다(<a href="#blocked">7장</a>).</li>
 <li><b>Inspector.</b> <code>MultilineString</code>(여러 줄 입력, 4 KB). 글꼴 칸에는 콘텐츠 브라우저의 .ttf·.otf 를 끌어다 놓습니다(<code>AssetType::Font</code> 추가). Hierarchy "+ UI" 에 Text, 자동화 <code>--add-ui=2</code>.</li>
-<li><b>게임 빌드.</b> 엔진·프로젝트 <code>Assets\Fonts</code> 를 통째로 복사합니다(텍스트가 없는 게임도 기본 글꼴 4.6 MB 를 실음). <code>UIImage</code> 의 <code>texture</code> 도 최소 빌드의 참조 수집·텍스처 변환(선형) 대상에 넣었습니다. 1단계에서 빠져 있던 것입니다. <code>Fonts</code> 밖의 글꼴(<code>UIText.font</code> 의 <code>asset:</code> 경로)도 최소 빌드의 참조 수집에 넣어 그 파일만 복사합니다(<code>Editor/GameBuilder.cpp</code>).</li>
+<li><b>게임 빌드.</b> (<code>Editor/GameBuilder.cpp</code>)<br>엔진·프로젝트 <code>Assets\Fonts</code> 를 통째로 복사합니다(텍스트가 없는 게임도 기본 글꼴 4.6 MB 를 실음).<br>1단계에서 빠져 있던 <code>UIImage</code> 의 <code>texture</code> 도 최소 빌드의 참조 수집과 선형 텍스처 변환 대상에 넣었습니다.<br><code>Fonts</code> 밖의 글꼴(<code>UIText.font</code> 의 <code>asset:</code> 경로)도 최소 빌드의 참조 수집에 넣어 그 파일만 복사합니다.</li>
 </ul>
 
 <h3 id="i-s3">4.3 3단계 — EventSystem·Button·저장되는 연결</h3>
@@ -241,8 +241,8 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 </ul>
 <p><b>세부 규칙.</b></p>
 <ul>
-<li><b>연결 대상 경로.</b> <code>UIObjectRef</code> 상대 경로는 <code>"."</code>·<code>"../Counter"</code>·<code>"../../HUD/Log"</code> 꼴입니다. 루트에서 <code>..</code> 를 한 번 더 올라가면 씬 루트이고, 그다음 이름은 루트 오브젝트를 찾습니다(EventSystem 처럼 다른 루트를 가리킬 때).</li>
-<li><b>포인터 문.</b> 에디터는 씬 이미지 위치·크기와 "씬 창 위에 있거나 UI 를 잡고 있음"을 <code>SetPointerViewport</code> 로 넘깁니다. 재생 중 UI 위 클릭은 에디터 선택으로 가지 않습니다. 이 값은 OnGUI 에서 정해지므로 <code>UISystem::Update</code> 는 지난 프레임 값을 씁니다.</li>
+<li><b>연결 대상 경로.</b> <code>UIObjectRef</code> 상대 경로는 <code>"."</code>·<code>"../Counter"</code>·<code>"../../HUD/Log"</code> 꼴입니다. 루트에서 <code>..</code> 를 한 번 더 올라가면 씬 루트이고, 그다음 이름으로 루트 오브젝트를 찾습니다(EventSystem 처럼 다른 루트를 가리킬 때).</li>
+<li><b>포인터 문.</b> 에디터는 씬 이미지 위치·크기와 "씬 창 위에 있거나 UI 를 잡고 있음"을 <code>SetPointerViewport</code> 로 넘깁니다. 이 값은 OnGUI 에서 정해지므로 <code>UISystem::Update</code> 는 지난 프레임 값을 씁니다. 재생 중 UI 위 클릭은 에디터 선택으로 가지 않습니다.</li>
 <li><b>자동화.</b> <code>--ui-click</code>·<code>--mouse</code>·<code>--ui-drag</code>(<code>:r</code> = 오른쪽 버튼)·<code>--ui-wheel</code>·<code>--key</code>·<code>--pad</code>·<code>--log-rect</code>·<code>--reload-scripts=1</code>. 가짜 입력은 첫 프레임부터 켭니다(<a href="#blocked">7장</a>).</li>
 <li><code>--frame-dt=</code> 가 에디터 재생의 <code>scene.Update</code> dt 에도 쓰입니다(전에는 모션 블러 보정에만). 탄성 스크롤·키 반복을 실행 속도와 상관없이 검증하려는 것입니다.</li>
 </ul>
@@ -253,9 +253,9 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <li><code>UIImage</code> 의 Sliced: 테두리 border 와 <code>fillCenter</code>. 사각형이 테두리 합보다 작으면 비율로 줄입니다.</li>
 <li><code>UIImage</code> 의 Filled: 가로·세로, <code>fillOrigin</code>·<code>fillAmount</code>. 그리고 <code>preserveAspect</code>.</li>
 <li>기본 9-slice 텍스처 <code>builtin:ui-panel</code>: <code>TextureLoader::CreateRoundedRect</code> 가 만드는 32² 흰 둥근 사각형(반지름 10, SDF 알파).</li>
-<li>텍스처 픽셀 크기는 <code>TextureCache::GetSize2D</code> 를 <code>Engine</code> 이 <code>UISystem</code> 에 넘깁니다.</li>
+<li><code>Engine</code> 이 <code>TextureCache::GetSize2D</code> 로 텍스처 픽셀 크기를 묻는 콜백을 <code>UISystem</code> 에 넘겨 둡니다.</li>
 <li><code>UISlider</code>·<code>UIScrollbar</code>·<code>UIToggle</code>·<code>UIToggleGroup</code>.</li>
-<li>Hierarchy "+ UI" 와 Widgets 메뉴에 Button·Toggle·Slider·Scroll View·Panel 묶음(<code>EditorApp::AddUIWidget</code> — 유니티와 같은 자식 구조).</li>
+<li>Hierarchy "+ UI" 와 Widgets 메뉴에 Button·Toggle·Slider·Scroll View·Panel 묶음을 추가했습니다(<code>EditorApp::AddUIWidget</code> — 유니티와 같은 자식 구조).</li>
 </ul>
 <p><b>세부 규칙.</b></p>
 <ul>
@@ -267,14 +267,14 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <p><b>만든 것.</b></p>
 <ul>
 <li><code>UI/UILayout.h/.cpp</code>: <code>UIHorizontalLayout</code>·<code>UIVerticalLayout</code>·<code>UIGridLayout</code>·<code>UILayoutElement</code>·<code>UIContentSizeFitter</code>·<code>UIRectMask</code>.</li>
-<li><code>UISystem</code> 의 <code>Measure</code>(min·preferred·flexible. Text 는 글자 폭, Image 는 텍스처 크기)와 <code>LayoutChildren</code>(유니티와 같은 식).</li>
+<li><code>UISystem</code> 에 <code>Measure</code>(min·preferred·flexible 계산 — Text 는 글자 폭, Image 는 텍스처 크기)와 <code>LayoutChildren</code>(유니티와 같은 식)을 구현했습니다.</li>
 <li>마스크 클립 사각형: 정점에 캔버스 좌표 클립을 싣고 픽셀 셰이더가 <code>clip</code> 합니다. 히트 테스트도 클립 밖은 무시합니다.</li>
 <li><code>UIScrollRect</code>: 휠, 드래그 문턱 10 px, Clamped·Elastic, 관성, 스크롤바 연동.</li>
 <li>그룹이 정한 값은 <code>m_driven</code> 표에만 있고 저장하지 않습니다.</li>
 </ul>
 <p><b>세부 규칙.</b></p>
 <ul>
-<li>휠: offset 은 content 부모 공간(y 위 +)이라 휠 아래(−) → +y 입니다(처음 구현의 부호 버그는 <a href="#blocked">7장</a>).</li>
+<li>휠: offset 은 content 부모 공간(위쪽이 +y) 기준이라 휠을 아래(−)로 굴리면 +y 로 움직입니다. 처음 구현의 부호 버그는 <a href="#blocked">7장</a>에 있습니다.</li>
 <li>매 Build 마다 비우고 채우는 맵(<code>m_elements</code>·<code>m_driven</code>·<code>m_tints</code>·<code>m_hidden</code>·<code>m_measureCache</code>)은 <code>std::pmr::unsynchronized_pool_resource</code> 위의 <code>std::pmr::unordered_map</code> 입니다. 노드를 재사용해 할당을 줄입니다(<a href="#perf">6장</a>).</li>
 </ul>
 
@@ -282,10 +282,11 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <p><b>만든 것.</b></p>
 <ul>
 <li><code>Core/Input</code> 의 XInput 패드 0번: 버튼 Down·Pressed·Released, 왼쪽 스틱 데드존. <code>PollGamepad</code> 를 프레임 시작에 부릅니다. 가짜 패드(<code>SimulatePad</code>)는 즉시 반영됩니다.</li>
-<li><code>UISystem::FindNavigationTarget</code>: 유니티 <code>Selectable.FindSelectable</code> 과 같은 점수입니다. 내 사각형 가장자리 점에서 후보 가운데로 가는 벡터로 dot / 거리² 를 매기고, dot ≤ 0 은 뺍니다.</li>
+<li><code>UISystem::FindNavigationTarget</code>: 유니티 <code>Selectable.FindSelectable</code> 과 같은 점수식입니다. 내 사각형 가장자리 점에서 후보 가운데로 가는 벡터로 dot / 거리² 점수를 매기고, dot ≤ 0 은 뺍니다.</li>
 <li>내비게이션 모드 Horizontal·Vertical·None·Explicit, 반복(0.4 s 뒤 0.1 s 간격).</li>
 <li>Submit(Button 클릭·Toggle 바꾸기). Slider 좌우 한 칸 = 범위의 1/10(정수면 1).</li>
-<li>선택이 ScrollRect 안이면 보이게 스크롤합니다(<code>ScrollIntoView</code>). Cancel = <code>UIEventSystem::onCancel</code>, <code>wasdNavigation</code>.</li>
+<li>선택이 ScrollRect 안이면 보이게 스크롤합니다(<code>ScrollIntoView</code>).</li>
+<li>Cancel = <code>UIEventSystem::onCancel</code>, <code>wasdNavigation</code>.</li>
 </ul>
 <p><b>세부 규칙.</b></p>
 <ul>
@@ -301,13 +302,13 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <li>부모·형제 가장자리와 가운데에 8 px 스냅(Ctrl 로 끔).</li>
 <li>움직이지 않은 클릭은 UI 선택입니다. 같은 자리를 반복해 누르면 아래 요소로 차례로 내려갑니다(<code>UISystem::PickElement</code>). 편집 모드 클릭은 3D 픽킹 전에 UI 를 봅니다.</li>
 <li>화살표 키로 1 단위(Shift 10) 이동.</li>
-<li>Hierarchy 행의 위·아래 4분의 1 에 놓으면 형제 사이(선 표시), 가운데에 놓으면 자식입니다.</li>
+<li>Hierarchy 에서 항목을 행의 위·아래 4분의 1 에 놓으면 형제 사이로(선 표시), 가운데에 놓으면 자식으로 들어갑니다.</li>
 <li>UI 부모를 바꾸면 화면 사각형을 유지합니다(<code>Editor::ReparentKeepingUI</code> — 앵커·피벗은 그대로 두고 anchoredPosition·sizeDelta 와 회전·스케일을 보정).</li>
 <li>World 캔버스는 편집 모드에서 테두리 선을 그립니다.</li>
 </ul>
 <p><b>세부 규칙.</b></p>
 <ul>
-<li>되돌리기는 제스처 단위입니다. 마우스를 누르고 있거나 Rect 툴이 끄는 동안(<code>IsGizmoUsing</code>)은 기록을 미루고 놓을 때 한 번 남깁니다.</li>
+<li>되돌리기는 제스처 단위입니다. 마우스를 누르고 있거나 Rect 툴을 드래그하는 동안(<code>IsGizmoUsing</code>)은 기록을 미루고 놓을 때 한 번 남깁니다.</li>
 <li>피벗 원은 가운데에 있어 가운데에서 시작한 드래그는 피벗 이동이 됩니다(유니티와 같음). 그래서 자동 검증의 이동 드래그는 가운데를 피해 시작합니다.</li>
 </ul>
 
@@ -322,12 +323,13 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 
 <section id="verify">
 <h2>5. 검증</h2>
-<p>검증은 모두 2026-11-24 구현 당시의 결과입니다. 1·2단계 씬 이름(UiAnchors·UiText·UiStress·UiTextAdded·UiTextAtlas·UiTextSaturate·UiFonts)과 3~8단계 씬 이름(UiClick·UiWidgets·UiLayout·UiPerf·UiNav·UiRectTool·UiWorld·UiWorldNoUI)은 지금 저장소에 없습니다. <code>make_ui_test_scenes.py --verify-dir</code> 로 만듭니다(<a href="#t-rerun">9.1</a>). 씬 뷰 비교는 에디터 1280×720 창의 씬 이미지 영역(732×445)입니다.</p>
+<p>검증은 모두 2026-11-24 구현 당시의 결과입니다. 씬 뷰 비교는 에디터 1280×720 창의 씬 이미지 영역(732×445)입니다.</p>
+<p>아래 단계별 검증 씬은 지금 저장소에 없으며 <code>make_ui_test_scenes.py --verify-dir</code> 로 만듭니다(<a href="#t-rerun">9.1</a>): 1·2단계(UiAnchors·UiText·UiStress·UiTextAdded·UiTextAtlas·UiTextSaturate·UiFonts), 3~8단계(UiClick·UiWidgets·UiLayout·UiPerf·UiNav·UiRectTool·UiWorld·UiWorldNoUI).</p>
 
 <h3 id="v-s1">5.1 1단계 — 캔버스와 Image</h3>
 <table>
 <tr><th>항목</th><th>방법</th><th>결과</th></tr>
-<tr><td>UI 없는 씬 회귀</td><td>DamagedHelmet·CascadeBigScene·ManyLights64·Ocean × D3D11·D3D12, 바뀌기 전 스크린샷과 씬 뷰 비교</td><td>DamagedHelmet 차 0. 나머지 차이(Cascade 최대 23 · 6~16 px, ManyLights64 1 px, Ocean 파도)는 같은 바이너리 두 번 실행의 차이와 같음</td></tr>
+<tr><td>UI 없는 씬 회귀</td><td>DamagedHelmet·CascadeBigScene·ManyLights64·Ocean × D3D11·D3D12, 바뀌기 전 스크린샷과 씬 뷰 비교</td><td>DamagedHelmet 차 0. 나머지 차이(Cascade 채널 값 최대 차 23 · 달라진 픽셀 6~16 px, ManyLights64 1 px, Ocean 파도)는 같은 바이너리 두 번 실행의 차이와 같음</td></tr>
 <tr><td>픽셀 위치</td><td><code>check_ui_rects.py</code>: 래스터화 규칙(픽셀 중심)으로 계산한 경계와 찾은 경계 비교</td><td>에디터 732×445, 게임 1280×720·1920×1080·2560×1080(match 0·0.5·1) 전부 BL·TR·Bar·Child·Corner 0 px 차</td></tr>
 <tr><td>감마 블렌딩</td><td>검정 위 흰색 α 0.5</td><td>128..128 (선형 블렌딩이면 약 188)</td></tr>
 <tr><td>백엔드</td><td>D3D11 대 D3D12 스크린샷</td><td>에디터·게임 모두 차 0. D3D12 디버그 레이어(GPU 기반 검증 포함) 메시지는 종료 때 Live Device 보고뿐(기준과 같음)</td></tr>
@@ -335,7 +337,7 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <tr><td>텍스처 색공간</td><td>헬멧 알베도(<code>DamagedHelmet/0</code>, 재질은 sRGB)를 UI 가 UNORM 으로 같이 씀</td><td>UI 밖 헬멧 픽셀 차 0. UI 사본 평균 (114.7, 117.2, 115.5) — 원본 JPEG 평균 (114.9, 117.3, 115.4). 없는 텍스처는 흰색 255, 경고 한 번</td></tr>
 <tr><td>형제 순서</td><td>저장 파일에서 Bar·Back 의 <code>sibling</code> 만 바꿔(배열 순서는 그대로) 열기 → 다시 저장</td><td>Bar 가 Back 위로: 파랑 5820 → 7320 px(= 366×20). 다시 저장해도 값 유지. 프리팹 저장·배치도 바뀐 순서 유지</td></tr>
 <tr><td>저장·되돌리기·복제</td><td><code>--save</code>/<code>--load</code>, <code>--duplicate=Back</code> + <code>--undo=1</code>, <code>--add-ui=1</code> + <code>--undo=1</code></td><td>다시 연 화면 검사 통과. 되돌린 화면은 원래와 차 0</td></tr>
-<tr><td>에디터</td><td><code>--add-ui=1</code>(캔버스 없는 씬·Half 선택), <code>--show-ui=0</code>, <code>--select=Half</code></td><td>캔버스가 없으면 Canvas 1 + Image 1 생성(가운데 38.1 px = 100 × 732/1920, match 기본값 0 — 선택 테두리가 가장자리 1 px 씩 덮어 36 px 로 잼). Half 를 고르면 그 자식(sibling 1). UI 끔 = 헬멧 기준과 차 0. 선택 테두리·Inspector(앵커 프리셋·색·Position 숨김) 확인</td></tr>
+<tr><td>에디터</td><td><code>--add-ui=1</code>(캔버스 없는 씬·Half 선택), <br><code>--show-ui=0</code>, <code>--select=Half</code></td><td>캔버스가 없으면 Canvas 1 + Image 1 생성(가운데 38.1 px = 100 × 732/1920, match 기본값 0 — 선택 테두리가 가장자리 1 px 씩 덮어 36 px 로 잼). <br>Half 를 고르면 그 자식(sibling 1). <br>UI 끔 = 헬멧 기준과 차 0. <br>선택 테두리·Inspector(앵커 프리셋·색·Position 숨김) 확인</td></tr>
 <tr><td>Release</td><td>Release 빌드 + UiAnchors 검사</td><td>통과. <code>.cso</code> 는 GameBuilder 가 Shaders 폴더를 통째로 복사</td></tr>
 </table>
 
@@ -351,7 +353,7 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <tr><td>아틀라스 키우기</td><td>UiTextAtlas: 64 px 한글 400자</td><td>첫 프레임에 1024² → 2048² 로 다시 구움(버전 2), □ 없음</td></tr>
 <tr><td>아틀라스 포화</td><td>UiTextSaturate: 96 px 한글 1200자, 400 프레임</td><td>경고 한 번, 120 프레임마다 한 번만 비우고 다시 구움(버전 2 → 3 → 4 → 5). 실행 중 텍스처를 바꾸는 프레임도 D3D12 GPU 기반 검증 오류 없음</td></tr>
 <tr><td>패키징</td><td><code>--build-game --build-minimal=1</code>(UiText·UiAnchors) 후 패키지 실행 파일</td><td>패키지의 <code>Assets\Fonts</code> 에서 글꼴을 읽음. 게임 732×445 화면이 에디터 씬 뷰와 차 0, 검사기 통과. UiAnchors 의 UI 텍스처는 선형 DDS 로 변환되어 실림(개발 실행과 차 0)</td></tr>
-<tr><td>글꼴 경로</td><td>UiFonts(<code>check_ui_fonts.py</code>): 같은 32 px 로 프로젝트 .ttf(Karla, glyf 윤곽 — 시험 때만 imgui <code>misc/fonts</code> 에서 복사, 저장소에 넣지 않음)·없는 글꼴·기본 글꼴</td><td>Karla 를 읽고 기본과 다른 글자(다른 픽셀 2547). 없는 글꼴은 경고 한 번 + 기본과 차 0. D3D11·D3D12 같음</td></tr>
+<tr><td>글꼴 경로</td><td>UiFonts(<code>check_ui_fonts.py</code>): 같은 32 px 로 프로젝트 .ttf·없는 글꼴·기본 글꼴 비교 <br>(프로젝트 .ttf 는 Karla, glyf 윤곽 — 시험 때만 imgui <code>misc/fonts</code> 에서 복사, 저장소에 넣지 않음)</td><td>Karla 를 읽어 기본 글꼴과 다른 글자로 그려짐(다른 픽셀 2547). <br>없는 글꼴은 경고 한 번 + 기본과 차 0. D3D11·D3D12 같음</td></tr>
 <tr><td>줄 간격·줄바꿈 끔</td><td>"A\nA" 줄 간격 1·2, wrap 끈 80 px 상자</td><td>두 A 위쪽 간격 35 → 69 px(두 배 ± 1). wrap 끔은 한 줄(높이 21)로 x 225 까지</td></tr>
 <tr><td>줄바꿈 경계</td><td>100 px 상자의 "i mmmmamm"(넘어온 조각 + m = 103.9 px). 고치기 전·후 같은 검사</td><td>고치기 전 잉크 x 301..401(상자 밖 2 px) → 고친 뒤 301..383</td></tr>
 <tr><td>너무 큰 글자</td><td>글자 크기 3000 'A', 200 프레임</td><td>□ 로 그리고 아틀라스는 1024² 버전 1 그대로(다시 굽지 않음)</td></tr>
@@ -382,10 +384,10 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <h3 id="v-s5">5.5 5단계 — 레이아웃·마스크·스크롤</h3>
 <table>
 <tr><th>항목</th><th>방법</th><th>결과</th></tr>
-<tr><td>레이아웃</td><td>세로(여백 10·간격 5, flexible 1:2)·가로(늘이기 끔, flexible 1)·격자(60×40, 4열, 가운데 정렬) 화면 사각형을 손 계산과 비교</td><td>V1 30·V2 70·V3 90 px, H 50·180·50 px, G1 (255,125)·G5 (255,175)·G7 (395,175) — 모두 0 px 차. ignoreLayout 요소는 자기 앵커대로</td></tr>
+<tr><td>레이아웃</td><td>세로(여백 10·간격 5, flexible 1:2), <br>가로(늘이기 끔, flexible 1), <br>격자(60×40, 4열, 가운데 정렬) 화면 사각형을 손 계산과 비교</td><td>V1 30·V2 70·V3 90 px, <br>H 50·180·50 px, <br>G1 (255,125)·G5 (255,175)·G7 (395,175) — 모두 0 px 차. <br>ignoreLayout 요소는 자기 앵커대로</td></tr>
 <tr><td>저장 안정성</td><td>UiLayout·UiShowcase 를 열고 그대로 저장 → 그 파일을 열어 다시 저장</td><td>두 파일 바이트 같음. 그룹이 정한 크기는 파일에 없음(V1 sizeDelta 10×10 그대로)</td></tr>
 <tr><td>마스크</td><td>120×120 마스크 안 200×200 빨강, 스크롤 뷰포트 아래 경계</td><td>마스크 안 끝 픽셀 빨강, 바깥 1~2 px 배경. 뷰포트 경계 y 425 안쪽만 그려짐. 쇼케이스에서 뷰포트 밖으로 잘린 항목 자리 클릭 → 눌리지 않음</td></tr>
-<tr><td>스크롤</td><td>휠 −2·+10(Clamped, 민감도 20), Elastic 80 px 끌어내림(<code>--frame-dt=1/60</code>)</td><td>40 px 위로 → 맨 위에서 멈춤. Elastic 은 33 px 밀렸다가 제자리(269.01, 기준 269). 쇼케이스 휠 −3 = 60 단위 × 배율 0.5946 = 35.67 px. 버튼 위에서 시작한 드래그는 스크롤만 하고 클릭 없음</td></tr>
+<tr><td>스크롤</td><td>휠 −2·+10(Clamped, 민감도 20), <br>Elastic 80 px 끌어내림(<code>--frame-dt=1/60</code>)</td><td>40 px 위로 → 맨 위에서 멈춤. <br>Elastic 은 33 px 밀렸다가 제자리(269.01, 기준 269). <br>쇼케이스 휠 −3 = 60 단위 × 배율 0.5946 = 35.67 px. <br>버튼 위에서 시작한 드래그는 스크롤만 하고 클릭 없음</td></tr>
 <tr><td>성능</td><td>UiPerf, Release, <code>--avg-frames=600</code>, 편집·재생</td><td><a href="#perf">6장</a></td></tr>
 </table>
 
@@ -400,7 +402,7 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <table>
 <tr><th>항목</th><th>방법</th><th>결과</th></tr>
 <tr><td>값 계산</td><td>100×50 Box: 이동 (+20, −10 px) → 오른쪽 변 +30 → Alt 오른쪽 +10<br>별개 시험(처음 상태 100×50): 오른쪽 위 모서리 Shift (+30, −10)</td><td>위치 (20, 10) → 크기 130·위치 35 → 크기 150·위치 그대로<br>별개 시험: 130×65(2:1 유지), 위치 (15, 7.5)</td></tr>
-<tr><td>회전 30°</td><td>120×40 Rot 의 오른쪽 핸들을 로컬 x 로 20 px</td><td>크기 140×40, 위치 (−241.34, 125) — 왼쪽 변 고정</td></tr>
+<tr><td>회전 30°</td><td>120×40 Rot 의 오른쪽 핸들을 로컬 x 로 20 px 드래그</td><td>크기 140×40, 위치 (−241.34, 125) — 왼쪽 변 고정</td></tr>
 <tr><td>스냅</td><td>Box 를 왼쪽으로 97 px(부모 왼쪽 변까지 3 px)</td><td>위치 −100(부모 변에 붙음)</td></tr>
 <tr><td>되돌리기</td><td>드래그 한 번 + <code>--undo=1</code></td><td>이력 1단계, 되돌리면 (0, 0) 100×50</td></tr>
 <tr><td>부모 바꾸기</td><td>Box·Rot(30°)를 앵커가 다른 P2(늘이기 (0.6,0.1)–(0.95,0.5)) 아래로</td><td>화면 사각형 네 점이 소수 둘째 자리까지 같음</td></tr>
@@ -411,7 +413,7 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <tr><th>항목</th><th>방법</th><th>결과</th></tr>
 <tr><td>가림</td><td>UiWorld 와 캔버스를 끈 UiWorldNoUI 스크린샷 비교</td><td>기둥 안쪽 차 0 px. 보이는 패널 부분 23,676 px 다름, 차이는 패널·이름표 영역에만</td></tr>
 <tr><td>클릭</td><td>−25° 기울어진 패널의 버튼: 가운데 · 오른쪽 끝 / 패널 위 글자 · 바깥</td><td>2회 / 0회. 쇼케이스 키오스크 버튼도 1회</td></tr>
-<tr><td>경로·후처리</td><td>포워드 · 디퍼드 · 디퍼드 + TAA + 모션 블러 · 포워드 + TAA + 모션 블러</td><td>포워드 대 디퍼드: 패널 영역 최대 차 1. TAA + 모션 블러를 켜면 패널 영역 최대 13(버튼 부근 6). UI 패스는 TAA·모션 블러 뒤라 UI 를 흐리지는 않음 — 이 차이의 원인은 따로 나누어 보지 않았음</td></tr>
+<tr><td>경로·후처리</td><td>포워드 · 디퍼드 · 디퍼드 + TAA + 모션 블러 · 포워드 + TAA + 모션 블러</td><td>포워드 대 디퍼드: 패널 영역 채널 값 최대 차 1. <br>TAA + 모션 블러를 켜면 패널 영역 채널 값 최대 차 13(버튼 부근 6). UI 패스는 TAA·모션 블러 뒤라 UI 를 흐리지는 않음 — 이 차이의 원인은 따로 나누어 보지 않았음</td></tr>
 <tr><td>백엔드</td><td>UiWorld D3D11 대 D3D12, 쇼케이스 패키지 게임(최소 빌드) 1280×720</td><td>둘 다 차 0. D3D12 디버그 레이어 메시지 없음</td></tr>
 <tr><td>읽기 전용 깊이 + UNORM 색 타깃</td><td>계획 8단계 위험("두 백엔드에서 되는지 확인 필요")</td><td>두 백엔드에서 그대로 됨(D3D12 디버그 레이어 메시지 없음)</td></tr>
 </table>
@@ -427,11 +429,13 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 </table>
 
 <h3 id="v-none">5.10 확인하지 못한 것</h3>
-<p>아래는 마우스·키보드·패드로 직접 해 보지 않았습니다. 내부 함수는 위 검사가 거칩니다.</p>
+<p>아래는 마우스·키보드·패드로 직접 해 보지 않았습니다. 내부 함수는 위 검사에서 거칩니다.</p>
 <ul>
 <li>1단계: Hierarchy 우클릭 Move Up/Down 메뉴, 앵커 프리셋 콤보, 텍스처 드롭(내부 <code>SetSiblingIndex</code>·값 변경은 <a href="#v-s1">5.1</a> 검사로 확인). 되돌리기는 위젯 편집 감시(<code>TrackHistory</code>)가 씬 문자열 비교로 잡습니다.</li>
 <li>2단계: 여러 줄 입력칸의 한글 IME 입력, 글꼴 파일 끌어다 놓기. 회전한 글자(Rotated)와 Scale With Screen Size 캔버스의 글자는 눈으로만 봤습니다.</li>
-<li>실제 XInput 패드(꽂고 뽑기 포함). 씬 창을 옮기거나 크기를 바꾼 상태의 클릭 좌표. 프리팹 인스턴스의 저장되는 연결.</li>
+<li>실제 XInput 패드(꽂고 뽑기 포함).</li>
+<li>씬 창을 옮기거나 크기를 바꾼 상태의 클릭 좌표.</li>
+<li>프리팹 인스턴스의 저장되는 연결.</li>
 <li>마우스를 움직이면 선택 표시가 숨는 포인터 모드 전환, 키 반복 시간.</li>
 <li>Hierarchy 형제 사이 끌어 놓기와 앵커 삼각형 드래그. Inspector 의 이벤트 대상 끌어 놓기·함수 콤보.</li>
 <li>리스너 안에서 씬을 바꾸는 경우(계획 3단계 위험). 다만 스크립트용 LoadScene API 가 없습니다(<a href="ui-canvas-plan.html#unknown">계획 7장</a>).</li>
@@ -452,10 +456,10 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <tr><td>UI Build, 쇼케이스(<code>UiShowcase</code>)</td><td class="n">0.12</td></tr>
 </table>
 <ul>
-<li>목표 0.5 ms 를 겨우 맞췄습니다. 요소가 더 늘면 바뀐 캔버스만 다시 만드는 더티 표시가 필요합니다. 같은 텍스처가 아닌 이미지·글자가 번갈아 나오면 그리기 명령이 끊기는 문제도 그때 봅니다.</li>
+<li>목표 0.5 ms 를 겨우 맞췄습니다. 요소가 더 늘면 바뀐 캔버스만 다시 만드는 더티 표시가 필요합니다. 같은 텍스처가 아닌 이미지·글자가 번갈아 나오면 그리기 명령이 끊기는 문제도 그때 함께 다룹니다.</li>
 <li>0.52 → 0.48 ms 는 매 Build 마다 비우고 채우는 맵 다섯 개를 <code>std::pmr::unordered_map</code>(<code>std::pmr::unsynchronized_pool_resource</code> 위)으로 바꿔 노드를 재사용한 결과입니다(<a href="#i-s5">4.5</a>).</li>
 <li>측정하지 않음: 글리프 굽기 비용(한글이 많은 화면의 첫 등장 프레임, 계획 2단계 위험), 1~4·6~8단계의 CPU·GPU 시간, 메모리 사용량.</li>
-<li>크기(측정이 아니라 설정값): 글리프 아틀라스 R8_UNORM 1024², 넘치면 2048². 정점 40 B, 버퍼는 처음 정점 1024개·인덱스 1536개에서 두 배씩. 기본 글꼴 파일 4.6 MB(게임 빌드에 항상 실림).</li>
+<li>크기(측정이 아니라 설정값):<br>글리프 아틀라스 R8_UNORM 1024², 넘치면 2048².<br>정점 40 B, 버퍼는 처음 정점 1024개·인덱스 1536개에서 두 배씩.<br>기본 글꼴 파일 4.6 MB(게임 빌드에 항상 실림).</li>
 </ul>
 </section>
 
@@ -469,7 +473,7 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <tr><td>요소 1,000개에서 UI Build 0.52 ms(목표 0.5 ms 초과)</td><td>매 Build 마다 맵을 비우고 채우며 노드를 할당</td><td>풀 메모리 위의 pmr 맵 → 0.48 ms(<a href="#perf">6장</a>)</td></tr>
 <tr><td>100 px 상자의 "i mmmmamm" 잉크가 상자 밖으로 2 px</td><td>공백에서 끊고 넘어온 조각에 다음 글자를 더하면 이미 줄보다 긴 경우를 처리하지 않음</td><td>그 글자 앞에서 한 번 더 끊음. 잉크 x 301..401 → 301..383(<a href="#v-s2">5.2</a>)</td></tr>
 <tr><td><code>check_ui_text</code> 의 "Align 열 2" 실패</td><td>편집 모드 스크린샷에서 방향광 아이콘(L0)이 UiText 의 오른쪽 정렬 열에 겹침(UI 와 무관한 에디터 겹침)</td><td>편집 모드 스크린샷은 <code>--light-icons=selected</code> 로 조명 아이콘을 숨김</td></tr>
-<tr><td>D3D12 게임 실행 파일을 732×445 로 띄우면 <code>--screenshot</code> 이 "리드백 결과가 없다"로 실패(UI 없는 DamagedHelmet 도 같고, 1280×720 은 됨)</td><td>원인은 조사하지 않음. 백버퍼 리드백 코드(<code>RecordBackBufferReadback</code>·<code>FinishBackBufferReadback</code>·<code>TakeReadbackResult</code>)는 이 작업에서 고치지 않았음(그때 HEAD 와 같음), 행 간격은 footprint 로 처리함</td><td>732×445 패키징 검사는 D3D11 스크린샷으로 함. 2026-11-24 관찰이며 지금도 그런지는 확인하지 않음</td></tr>
+<tr><td>D3D12 게임 실행 파일을 732×445 로 띄우면 <code>--screenshot</code> 이 "리드백 결과가 없다"로 실패(UI 없는 DamagedHelmet 도 같고, 1280×720 은 됨)</td><td>원인은 조사하지 않음. <br>백버퍼 리드백 코드(<code>RecordBackBufferReadback</code>·<code>FinishBackBufferReadback</code>·<code>TakeReadbackResult</code>)는 이 작업에서 고치지 않아 작업 직전 기준 커밋과 같으며, 행 간격은 footprint 로 처리함</td><td>732×445 패키징 검사는 D3D11 스크린샷으로 함. 2026-11-24 관찰이며 지금도 그런지는 확인하지 않음</td></tr>
 </table>
 </section>
 
@@ -482,10 +486,10 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <li><b>더티 표시 없음.</b> UI Build 가 요소 1,000개에서 0.48~0.50 ms 로 목표에 겨우 맞습니다. 요소가 더 늘면 필요합니다(<a href="#perf">6장</a>).</li>
 <li><b>그리기 명령 끊김.</b> 같은 텍스처가 아닌 이미지·글자가 번갈아 나오면 그리기 명령이 끊깁니다. 스프라이트 아틀라스는 범위 밖입니다.</li>
 <li><b>가려진 World UI 도 클릭됨.</b> 장면 물체에 가려진 부분도 클릭됩니다(유니티 기본과 같음).</li>
-<li><b>TAA·모션 블러를 켠 World 캔버스.</b> 패널 영역이 최대 13(버튼 부근 6) 달라집니다. UI 패스는 TAA·모션 블러 뒤라 UI 를 흐리지는 않으며, 원인은 나누어 보지 않았습니다(<a href="#v-s8">5.8</a>).</li>
+<li><b>TAA·모션 블러를 켠 World 캔버스.</b> 패널 영역의 채널 값이 최대 13(버튼 부근 6) 달라집니다. UI 패스는 TAA·모션 블러 뒤라 UI 를 흐리지는 않으며, 원인은 나누어 보지 않았습니다(<a href="#v-s8">5.8</a>).</li>
 <li><b>기본 글꼴 크기.</b> 텍스트가 없는 게임도 기본 글꼴 4.6 MB 를 싣습니다.</li>
 <li><b>D3D12 732×445 스크린샷 실패.</b> 원인 조사 전입니다(<a href="#blocked">7장</a>).</li>
-<li>남은 확인: <a href="#v-none">5.10</a> 의 손 확인 항목들(실제 패드, 씬 창 이동 뒤 클릭 좌표, 프리팹 인스턴스의 연결 등).</li>
+<li><b>남은 확인.</b> <a href="#v-none">5.10</a> 의 직접 확인 항목들(실제 패드, 씬 창 이동 뒤 클릭 좌표, 프리팹 인스턴스의 연결 등).</li>
 </ul>
 </section>
 
@@ -503,8 +507,10 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <h3 id="t-showcase">9.2 쇼케이스 (UiShowcase)</h3>
 <ul>
 <li>1280×720 기준 Scale With Screen Size(match 0.5) HUD.</li>
-<li>위쪽 제목 띠와 상태 줄. 왼쪽 메뉴(세로 레이아웃: 버튼 둘·클릭 수·토글 셋이 든 품질 토글 그룹·볼륨 슬라이더 0~100 정수).</li>
-<li>오른쪽 인벤토리 Scroll View(항목 버튼 16, 마스크·스크롤바). 아래 체력 막대(Filled 0.65)와 단축칸 격자 6.</li>
+<li>위쪽: 제목 띠와 상태 줄.</li>
+<li>왼쪽 메뉴(세로 레이아웃): 버튼 둘, 클릭 수, 토글 셋이 든 품질 토글 그룹, 볼륨 슬라이더(0~100 정수).</li>
+<li>오른쪽: 인벤토리 Scroll View(항목 버튼 16, 마스크·스크롤바).</li>
+<li>아래: 체력 막대(Filled 0.65)와 단축칸 격자 6.</li>
 <li>World Space 로 헬멧 위 이름표(<code>Billboard</code>)와 기둥에 반쯤 가려진 키오스크 패널·버튼.</li>
 <li>EventSystem 의 처음 선택 = 메뉴의 클릭 버튼. Esc·패드 B = 상태 줄에 "취소".</li>
 <li>카메라는 <code>FreeCamera</code>(오른쪽 버튼 시점 — UI 위에서 누르면 돌지 않음, WASD). 상태 표시는 테스트 스크립트 <code>UiClickCounter</code> 로 합니다.</li>
@@ -514,7 +520,7 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <p>에디터 자동화(<code>Editor/EditorAutomation.h/.cpp</code>)와 검사기에 더한 인자입니다.</p>
 <table>
 <tr><th>인자</th><th>하는 일</th></tr>
-<tr><td><code>--add-ui=0|1|2</code></td><td>Hierarchy "+ UI" 로 선택한 오브젝트 기준에 Canvas·Image(1) 또는 Text(2)를 만듦</td></tr>
+<tr><td><code>--add-ui=0|1|2</code></td><td>Hierarchy "+ UI" 로 선택한 오브젝트 기준에 Canvas(0)·Image(1)·Text(2) 를 만듦</td></tr>
 <tr><td><code>--show-ui=0</code></td><td>씬 뷰 툴바의 UI 끄기</td></tr>
 <tr><td><code>--engine.width=</code>·<code>--engine.height=</code>, 검사기 <code>--full</code></td><td>게임 실행 파일의 백버퍼 크기를 정하고 백버퍼 전체로 검사</td></tr>
 <tr><td><code>--ui-click</code>, <code>--mouse</code>, <code>--ui-drag</code>(<code>:r</code> = 오른쪽 버튼), <code>--ui-wheel</code>, <code>--key</code>, <code>--pad</code></td><td>가짜 포인터·키·패드 입력. 첫 프레임부터 켬</td></tr>
@@ -531,10 +537,10 @@ figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius
 <p>커밋 <code>f3a337e</code> 중 UI 에 해당하는 파일입니다. 같은 커밋의 컬링 카메라 고정·Gerstner 기록 문서 등은 뺐습니다.</p>
 <p><b>새 파일</b></p>
 <ul>
-<li><code>UI/Font.h/.cpp</code>, <code>UI/GlyphAtlas.h/.cpp</code>, <code>UI/UIComponents.h/.cpp</code>, <code>UI/UIDrawList.h</code>, <code>UI/UIEvent.h/.cpp</code>, <code>UI/UILayout.h/.cpp</code>, <code>UI/UISystem.h/.cpp</code>, <code>UI/UITypes.h</code>, <code>UI/UIWidgets.h/.cpp</code></li>
+<li><code>UI/Font.h/.cpp</code>, <code>UI/GlyphAtlas.h/.cpp</code>, <code>UI/UIComponents.h/.cpp</code>, <code>UI/UIDrawList.h</code>, <code>UI/UIEvent.h/.cpp</code>,<br><code>UI/UILayout.h/.cpp</code>, <code>UI/UISystem.h/.cpp</code>, <code>UI/UITypes.h</code>, <code>UI/UIWidgets.h/.cpp</code></li>
 <li><code>Graphics/RendererUI.cpp</code>, <code>Shaders/UI.hlsli</code>, <code>Shaders/UIVertexShader.hlsl</code>, <code>Shaders/UIPixelShader.hlsl</code></li>
 <li><code>Assets/Fonts/NotoSansKR-Regular.otf</code>, <code>Assets/Fonts/OFL.txt</code></li>
-<li>테스트: <code>Assets/Scenes/UiShowcase.json</code>, <code>Scripts/Tests/UiClickCounter.h/.cpp</code>, <code>Scripts/Tests/Billboard.h/.cpp</code>, <code>Scripts/Tests/make_ui_test_scenes.py</code>, <code>check_ui_rects.py</code>, <code>check_ui_text.py</code>, <code>check_ui_fonts.py</code>, <code>check_ui_widgets.py</code>, <code>verify_ui_stages.py</code></li>
+<li>테스트: <code>Assets/Scenes/UiShowcase.json</code>, <code>Scripts/Tests/UiClickCounter.h/.cpp</code>, <code>Scripts/Tests/Billboard.h/.cpp</code>,<br><code>Scripts/Tests/make_ui_test_scenes.py</code>, <code>check_ui_rects.py</code>, <code>check_ui_text.py</code>, <code>check_ui_fonts.py</code>, <code>check_ui_widgets.py</code>, <code>verify_ui_stages.py</code></li>
 </ul>
 <p><b>고친 파일</b></p>
 <ul>

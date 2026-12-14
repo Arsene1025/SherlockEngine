@@ -112,7 +112,7 @@ svg .blade { stroke: var(--ink); stroke-width: 4; }
 <li>소프트 가장자리(3단계 후보)를 처음부터 넣었습니다. <code>Pass_Trail</code> 의 셋을 { 프레임, 궤적, 파티클 깊이 } 로 두어 t23 을 씁니다(<code>softness</code> 0.1 m).</li>
 <li>기록 비우기는 <code>InvalidateScene</code> 이 아니라 <code>ResetTemporalHistory</code> 에서 합니다(씬 불러오기·재생 시작/정지·카메라 컷).</li>
 <li>수명이 막 지난 단면 하나를 남겨, 마지막 구간이 페이드 0 까지 이어지게 했습니다.</li>
-<li>dt 는 <code>UpdateParticleEmitters</code> 가 구해 <code>m_effectDt</code> 에 남긴 값을 궤적 시계 <code>m_trailTime</code> 에 더합니다.</li>
+<li><code>UpdateParticleEmitters</code> 가 구해 <code>m_effectDt</code> 에 남긴 dt 값을 궤적 시계 <code>m_trailTime</code> 에 더합니다.</li>
 <li>기본값이 바뀌었습니다: <code>start</code>·<code>end</code> (0, 0.3, 0)·(0, 1.3, 0), <code>lifetime</code> 0.35, <code>maxSections</code> 512 등.</li>
 <li>개수: 셰이더 57 → 59개, 패스 33 → 34개, 레이아웃 22 → 23개(<code>Layout_Trail</code>).</li>
 </ul>

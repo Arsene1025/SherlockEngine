@@ -113,7 +113,7 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <p><b>검증 결과 (Debug, 에디터 씬 뷰 732×445, <code>--rain-time=10 --taa=0</code>).</b></p>
 <ul>
 <li><code>Rain.json</code> 을 D3D11·D3D12 × 디퍼드·포워드로 돌린 네 장이 최대 3/255 차이로 같습니다(디버그 뷰 18 도 같음). 회랑과 지붕 아래는 R = 0, 잎 판 아래 바닥은 잎 무늬대로 젖습니다.</li>
-<li>젖은 안뜰 바닥은 알베도가 약 0.45 배, 거칠기가 0.95 에서 0.24 로 바뀝니다(디버그 뷰 1·6 에서 잼). 다만 스치는 각도에서는 밝은 하늘 IBL 반사가 늘어 덜 어두워 보입니다. 화면 공간 반사(SSR)가 없어서 반사는 흐린 큐브맵뿐입니다. 2026-12-09 에 SSR 이 생겼습니다(<a href="../puddle-water/puddle-water-record.html">웅덩이 물 구현 기록</a>).</li>
+<li>젖은 안뜰 바닥은 알베도가 약 0.45 배, 거칠기가 0.95 에서 0.24 로 바뀝니다(디버그 뷰 1·6 에서 측정). 다만 스치는 각도에서는 밝은 하늘 IBL 반사가 늘어 덜 어두워 보입니다. 화면 공간 반사(SSR)가 없어서 반사는 흐린 큐브맵뿐입니다. 2026-12-09 에 SSR 이 생겼습니다(<a href="../puddle-water/puddle-water-record.html">웅덩이 물 구현 기록</a>).</li>
 <li>회귀: <code>Rain</code> 이 없는 7개 씬(MotionBlur, TaaEdges, ManyLights64, CascadeBigScene, Ocean, Dissolve, Sponza)을 두 백엔드에서 변경 전 바이너리와 비교했습니다. 차이 픽셀은 0~8 개로, 같은 바이너리를 두 번 돌렸을 때의 차이와 같은 수준입니다.</li>
 <li>GPU 시간(Rain.json, 디퍼드): <code>RainOcclusion</code> 약 0.054 ms(두 백엔드), <code>Rain</code>(빗줄기 + 튐) D3D12 약 0.02 ms. D3D11 의 <code>Rain</code> 구간은 0.003 ms 로 찍혀 믿기 어렵습니다. 같은 카메라에서 <code>ShadowPass</code> 는 D3D12 0.23 ms 입니다.</li>
 <li>실제 시간(<code>--rain-time</code> 없음)으로 40·90 프레임에서 찍은 두 장은 빗줄기·튐 자리에서 약 1.2만 픽셀이 다릅니다. 편집 모드에서도 비가 내립니다. <code>--taa=1 --motion-blur=1</code> 에서도 빗줄기가 남습니다.</li>

@@ -106,11 +106,13 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
   <li>기본 글꼴은 정적 <code>NotoSansKR-Regular.otf</code>(CFF)입니다. Noto Sans KR 은 정적 TTF 배포본이 없습니다.</li>
   <li><code>UISystem::Build</code> 는 <code>Engine::Render</code> 안에서 부르고, 입력 처리는 재생 중 <code>Scene::Update</code> 첫머리의 <code>UISystem::Update</code> 가 합니다.</li>
   <li>아틀라스가 2048² 에서도 넘치면 120 프레임 동안 □ 로 그린 뒤 다시 시도합니다. 없는 글자 □ 는 흰 사각형 네 개로 그립니다.</li>
-  <li><code>UIImage</code> 의 직렬화 이름은 <code>imageType</code> 입니다(<code>type</code> 이 컴포넌트 타입 키와 겹쳐 에디터가 종료됨). 저장되는 연결은 상대 경로 대상과 인자(동적·고정)를 받습니다.</li>
-  <li><code>--scene-size</code> 와 씬 이미지 위치 로그는 만들지 않았습니다. 7단계 자동화는 <code>--tool</code>·<code>--tool-click</code>·<code>--tool-drag</code> 입니다. 저장소의 테스트 씬은 <code>UiShowcase.json</code> 하나이고, 단계별 씬은 <code>make_ui_test_scenes.py --verify-dir</code> 로 만듭니다.</li>
-  <li>요소 1,000개에서 UI Build 가 0.52 ms 라 맵을 풀 메모리 위로 바꿔 0.48 ms 로 맞췄습니다. 더티 표시는 넣지 않았습니다.</li>
+  <li><code>UIImage</code> 종류의 직렬화 이름은 <code>imageType</code> 입니다(<code>type</code> 이 컴포넌트 타입 키와 겹쳐 에디터가 종료됨).</li>
+  <li>저장되는 연결은 대상의 상대 경로와 인자(동적·고정)를 받습니다.</li>
+  <li><code>--scene-size</code> 와 씬 이미지 위치 로그는 만들지 않았고, 7단계 자동화는 <code>--tool</code>·<code>--tool-click</code>·<code>--tool-drag</code> 입니다.</li>
+  <li>저장소의 테스트 씬은 <code>UiShowcase.json</code> 하나이고, 단계별 씬은 <code>make_ui_test_scenes.py --verify-dir</code> 로 만듭니다.</li>
+  <li>요소 1,000개에서 UI Build 가 0.52 ms 라 맵을 메모리 풀 위로 옮겨 0.48 ms 로 맞췄습니다. 더티 표시는 넣지 않았습니다.</li>
   </ul>
-  <p>전체 목록은 <a href="ui-canvas-record.html#diff">기록 2장</a>에 있습니다.</p></div>
+  <p>전체 목록은 <a href="ui-canvas-record.html#diff">구현 기록 2장</a>에 있습니다.</p></div>
   <div class="box"><p><b>진행 방식.</b> 8단계로 나눕니다. 1단계에서 화면에 사각형 하나가 정확한 픽셀 위치에 나오는 것까지 만들고, 그 위에 글자(2), 클릭(3), 위젯(4), 레이아웃(5), 내비게이션(6), 편집 도구(7), 월드 공간(8)을 차례로 올립니다. 단계마다 테스트 씬 스크린샷과 픽셀 검사로 확인하고 다음으로 넘어갑니다.</p></div>
   <p>2026-11-24 작성. 기준: 커밋 3d19842 + 작업 트리. <span class="tag p">제안</span> 표시가 붙은 부분은 코드에 아직 없는 설계 권고이고, <span class="tag v">결정</span> 표시는 사용자가 정한 것입니다. <b>이 문서를 쓰는 동안 코드는 고치지 않았고, 빌드나 실행으로 확인한 것도 없습니다.</b> 코드 근거는 검색과 해당 함수 주변을 읽은 결과입니다.</p>
   <p class="foot">작성 2026-11-24 · 기준 커밋 3d19842 · 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준 · 체크박스는 표시용이며 저장되지 않습니다.</p>

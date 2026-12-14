@@ -110,7 +110,7 @@ svg .warn { stroke: var(--warn); stroke-width: 2; fill: none; }
     <li><b>프리필터:</b> 찍은 큐브를 거칠기별 밉으로 흐립니다(GGX 중요도 샘플링). 하늘 IBL 의 프리필터 큐브와 같은 역할입니다.</li>
     <li><b>박스 투영:</b> 프로브에 방 크기의 상자를 주고, 반사 광선이 상자 벽에 닿는 점을 찾아 그 방향으로 큐브를 읽습니다. 보는 위치가 바뀌어도 반사된 벽이 실제 벽 자리에 머뭅니다.</li>
   </ul>
-  <div class="box ok" id="impl-done"><p><b>구현됨 (2026-12-10, 1~4단계, 커밋 5a41380).</b> 이 문서의 본문은 계획 당시 그대로입니다. 달라진 점(테스트 프로브 찍는 자리 1.5 m → 4 m, 복사 셰이더의 그룹 합산, 디버그 뷰 24·26 에서도 찍음, GPU 타임스탬프 슬롯 128, 측정용 <code>--reflection-probe-recapture=1</code>, 스크립트 ABI 는 8 그대로)과 검증·측정 결과는 <a href="reflection-probe-record.html">로컬 리플렉션 프로브 구현 기록</a>에 있습니다.</p></div>
+  <div class="box ok" id="impl-done"><p><b>구현됨 (2026-12-10, 1~4단계, 커밋 5a41380).</b> 이 문서의 본문은 계획 당시 그대로입니다. 달라진 점과 검증·측정 결과는 <a href="reflection-probe-record.html">로컬 리플렉션 프로브 구현 기록</a>에 있습니다.</p><ul><li>테스트 프로브 찍는 자리 1.5 m → 4 m</li><li>복사 셰이더의 그룹 합산</li><li>디버그 뷰 24·26 에서도 찍음</li><li>GPU 타임스탬프 슬롯 128</li><li>측정용 <code>--reflection-probe-recapture=1</code></li><li>스크립트 ABI 는 8 그대로</li></ul></div>
   <div class="box"><p><b>진행 방식.</b> 1단계는 RHI(큐브 배열·큐브 UAV), 2단계는 씬 컴포넌트, 3단계는 캡처와 프리필터, 4단계는 셰이딩 연결입니다. 앞 단계가 뒤 단계의 바탕이라 순서대로 합니다. 프로브가 없는 씬은 4단계 뒤에도 화면이 비트 단위로 같아야 합니다.</p></div>
   <p>2026-12-10 작성. 기준: 커밋 <code>bf8a3cc</code>. <span class="tag p">제안</span> 표시는 코드에 아직 없는 설계 권고입니다. 캡처 방식(GPU 런타임 캡처, CPU 베이크 아님)과 문서 위치는 사용자가 정했습니다.</p>
   <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준이며, 테스트 프로젝트 파일은 저장소 루트 기준(Projects/…)입니다. 체크박스는 표시용이며 저장되지 않습니다.</p>
@@ -121,11 +121,11 @@ svg .warn { stroke: var(--warn); stroke-width: 2; fill: none; }
 <table>
 <thead><tr><th>부분</th><th>하는 일</th><th>어디서</th></tr></thead>
 <tbody>
-<tr><td>RHI</td><td><code>TextureDimension::TextureCubeArray</code> 와 큐브 개수, 큐브·큐브 배열의 UAV(밉 하나의 2D 배열 뷰), 큐브 배열 SRV 를 D3D11·D3D12 둘 다에 더함</td><td><code>RHI/ResourceDesc.h</code>, <code>D3D11Device::CreateTexture</code>, <code>D3D11Resources.h</code>, <code>D3D12Device.cpp</code></td></tr>
+<tr><td>RHI</td><td><code>TextureDimension::TextureCubeArray</code> 와 큐브 개수,<br>큐브·큐브 배열의 UAV(밉 하나의 2D 배열 뷰),<br>큐브 배열 SRV 를 D3D11·D3D12 둘 다에 더함</td><td><code>RHI/ResourceDesc.h</code>,<br><code>D3D11Device::CreateTexture</code>,<br><code>D3D11Resources.h</code>,<br><code>D3D12Device.cpp</code></td></tr>
 <tr><td>컴포넌트</td><td><code>ReflectionProbe</code>: 투영 상자(크기·오프셋), 섞임 거리, 세기, "다시 찍기" 버튼. 에디터는 선택하면 상자를 선으로 그림</td><td><code>Scene/ReflectionProbe.*</code>, <code>Editor.cpp</code></td></tr>
-<tr><td>캡처</td><td>프로브 하나의 6 면을 128² 캡처 뷰에 디퍼드로 그림(스키닝 메시·비·파티클·SSR 빼고), 면마다 복사 컴퓨트가 HDR·하늘 마스크를 원본 큐브의 모든 밉에 씀</td><td><code>Graphics/RendererReflectionProbe.cpp</code> (새 파일), <code>ProbeCopyComputeShader.hlsl</code></td></tr>
+<tr><td>캡처</td><td>프로브 하나의 6 면을 128² 캡처 뷰에 디퍼드로 그림(스키닝 메시·비·파티클·SSR 제외). <br>면마다 복사 컴퓨트가 HDR·하늘 마스크를 원본 큐브의 모든 밉에 씀</td><td><code>Graphics/RendererReflectionProbe.cpp</code> (새 파일),<br><code>ProbeCopyComputeShader.hlsl</code></td></tr>
 <tr><td>프리필터</td><td>원본 큐브 → 거칠기별 8 밉(128 → 1). 밉 0 은 거울, 밉 m 은 거칠기 m/7, GGX 표본 64 개 + 표본 밉 고르기</td><td><code>ProbePrefilterComputeShader.hlsl</code></td></tr>
-<tr><td>셰이딩</td><td>b0 의 프로브 목록(최대 8 개)과 t47 큐브 배열로 박스 투영 반사를 구해 하늘 반사의 자리를 대신함. 디퍼드·포워드·클리어코트·SSR 합성의 빼기 항이 같은 함수를 씀</td><td><code>Shaders/ReflectionProbe.hlsli</code> (새 파일), <code>Shading.hlsli</code>, <code>SsrCompositePixelShader.hlsl</code></td></tr>
+<tr><td>셰이딩</td><td>b0 의 프로브 목록(최대 8 개)과 t47 큐브 배열로 박스 투영 반사를 구해 하늘 반사의 자리를 대신함. <br>디퍼드·포워드·클리어코트·SSR 합성의 빼기 항이 같은 함수를 씀</td><td><code>Shaders/ReflectionProbe.hlsli</code> (새 파일),<br><code>Shading.hlsli</code>,<br><code>SsrCompositePixelShader.hlsl</code></td></tr>
 <tr><td>검증</td><td>프로브 없는 씬 비트 동일, 박스 투영 위치 손 계산, SSR 실패 자리의 밝기 단차, D3D11·D3D12, 디버그 뷰 26(프로브 무게·덮임)</td><td>PuddleWater.json 에 프로브 하나 추가</td></tr>
 </tbody>
 </table>
@@ -136,7 +136,7 @@ svg .warn { stroke: var(--warn); stroke-width: 2; fill: none; }
   <rect class="sheet" x="600" y="45" width="150" height="56" rx="8"/><text x="675" y="70" text-anchor="middle">③ 하늘 큐브</text><text x="675" y="90" text-anchor="middle">지금의 대체 반사</text>
   <path class="ln" d="M180 73 H295" marker-end="url(#a)"/><text x="237" y="64" text-anchor="middle">신뢰도 &lt; 1</text>
   <path class="ln" d="M485 73 H600" marker-end="url(#a)"/><text x="542" y="64" text-anchor="middle">상자 밖·하늘</text>
-  <text x="380" y="135" text-anchor="middle">SSR 은 지금처럼 "환경 반사를 빼고 SSR 색을 더함". 빼는 환경 반사가 ②+③ 으로 바뀜</text>
+  <text x="380" y="135" text-anchor="middle">SSR 은 지금처럼 환경 반사를 빼고 SSR 색을 더하며, 빼는 환경 반사가 ②+③ 으로 바뀜</text>
   <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
 </svg>
 <figcaption>그림 0-1. 반사 단계. 지금은 ① 다음 바로 ③ 입니다.</figcaption>
@@ -169,7 +169,7 @@ svg .warn { stroke: var(--warn); stroke-width: 2; fill: none; }
 <ul>
   <li>프레임 셋 레이아웃은 <code>Renderer::CreateLayouts</code>, 바인딩은 같은 순서로 <code>Renderer::UpdateFrameSet</code> 이 꽂습니다. 슬롯 17 개를 쓰고 상한은 24 입니다.</li>
   <li>SRV 레지스터 상한은 <code>kMaxSrvRegister</code> = 48 이고, 픽셀 셰이더에서 비어 있는 것은 <b>t47 하나</b>입니다(t44 는 SSR 합성, t45·t46 은 파동 컴퓨트).</li>
-  <li>b0 는 <code>PerFrameConstants</code>(<code>ShaderConstants.h</code>) ↔ <code>cbuffer PerFrame</code>(<code>Common.hlsli</code>), 688 B 이고 크기·오프셋 static_assert 가 있습니다. 값은 <code>Renderer::UploadPerFrameConstants</code> 가 채웁니다. Dynamic 버퍼라 한 프레임에 여러 번 올릴 수 있습니다(미리보기 패스가 그렇게 씀).</li>
+  <li>b0 는 <code>ShaderConstants.h</code> 의 <code>PerFrameConstants</code> 와 <code>Common.hlsli</code> 의 <code>cbuffer PerFrame</code> 에 대응합니다. 크기는 688 B 이고 크기·오프셋 static_assert 가 있습니다. 값은 <code>Renderer::UploadPerFrameConstants</code> 가 채우며, Dynamic 버퍼라 한 프레임에 여러 번 올릴 수 있습니다(미리보기 패스가 그렇게 씀).</li>
 </ul>
 <h3>다른 시점으로 장면을 그리는 길</h3>
 <ul>
@@ -220,7 +220,7 @@ svg .warn { stroke: var(--warn); stroke-width: 2; fill: none; }
   <li>셰이딩 점 P 에서 R 방향으로 광선을 쏴 상자 벽과 만나는 점 H 를 구합니다. 축마다 t = (상자 면 − P) / R 의 두 값 중 큰 것을 고르고, 세 축 중 가장 작은 t 를 씁니다(상자 안의 점에서 나가는 면).</li>
   <li>찍은 자리 C 에서 H 로 가는 방향 <code>H − C</code> 로 큐브를 읽습니다.</li>
 </ol>
-<p><b>손 계산 (PuddleWater.json, 시점 main).</b> 카메라 (0, 1.7, −4), 바닥 점 P = (0, 0, 8), 프로브 C = (0, 1.5, 6), 상자 x −15 … 15, y 0 … 6, z −15 … 13.75(벽 앞면: 벽 중심 z 14, 두께 0.5).</p>
+<p><b>손 계산 (PuddleWater.json, 시점 main).</b><br>카메라 (0, 1.7, −4), 바닥 점 P = (0, 0, 8), 프로브 C = (0, 1.5, 6)<br>상자: x −15 … 15, y 0 … 6, z −15 … 13.75(벽 앞면: 벽 중심 z 14, 두께 0.5)</p>
 <pre><code>V = normalize(카메라 − P) = normalize(0, 1.7, −12)          <span class="c">// 길이 12.12</span>
 R = reflect(−V, (0,1,0))  = (0, 0.1403, 0.9901)
 t_z = (13.75 − 8) / 0.9901 = 5.81    t_y = (6 − 0) / 0.1403 = 42.8    → t = 5.81
@@ -236,8 +236,8 @@ C 에서 R 방향으로 벽(z 13.75)까지: y = 1.5 + 0.1403/0.9901 × 7.75 = 2.
 <p>하늘 프리필터 큐브처럼 밉마다 거칠기를 하나씩 맡깁니다. 셰이더는 지금과 같이 <code>roughness × (밉 수 − 1)</code> 밉을 읽습니다.</p>
 <ul>
   <li>밉 0: 거칠기 0 = 원본 그대로(거울).</li>
-  <li>밉 m (1 … 7): 거칠기 r = m / 7. 텍셀 방향 N 에서 V = R = N 으로 두고(split-sum 의 근사, Karis 2013), GGX 분포로 하프 벡터 H 를 64 개 뽑아 L = reflect(−N, H) 방향의 원본 값을 N·L 무게로 평균합니다. 표본은 Hammersley 수열입니다.</li>
-  <li>표본 밉 고르기(filtered importance sampling, Křivánek·Colbert 2008): 표본 하나가 덮는 입체각 Ωs = 1 / (64 · pdf) 와 원본 텍셀 하나의 입체각 Ωp = 4π / (6 · 128²) 를 비교해 <code>lod = 0.5 · log2(Ωs / Ωp) + 1</code> 밉을 읽습니다. V = N 이면 pdf = D(N·H) / 4 입니다. 표본 64 개로도 줄무늬가 거의 없어집니다.</li>
+  <li>밉 m (1 … 7): 거칠기 r = m / 7 입니다. 텍셀 방향 N 에서 V = R = N 으로 둡니다(split-sum 의 근사, Karis 2013). Hammersley 수열로 GGX 분포의 하프 벡터 H 를 64 개 뽑아, L = reflect(−N, H) 방향의 원본 값을 N·L 무게로 평균합니다.</li>
+  <li>표본 밉 고르기(filtered importance sampling, Křivánek·Colbert 2008): 표본 하나가 덮는 입체각 Ωs = 1 / (64 · pdf) 와 원본 텍셀 하나의 입체각 Ωp = 4π / (6 · 128²) 를 비교합니다. 이를 바탕으로 <code>lod = 0.5 · log2(Ωs / Ωp) + 1</code> 밉을 읽습니다. V = N 이면 pdf = D(N·H) / 4 이며, 표본 64 개로도 줄무늬가 거의 없어집니다.</li>
   <li>그러려면 원본 큐브에도 밉이 있어야 합니다. 복사 단계가 원본의 모든 밉을 상자 평균으로 함께 씁니다(<a href="#d-flow">4.3</a>).</li>
 </ul>
 <p>손 계산: 텍셀 수 = 6 × (64² + 32² + … + 1²) ≈ 32,766 개, 표본 64 개 → 프로브 하나에 약 210 만 번 읽기. 캡처 때만 하므로 비용은 문제가 되지 않습니다.</p>
@@ -269,9 +269,9 @@ E = probe.rgb × 세기 + (1 − probe.a) × P(R) × I   <span class="c">// 하�
 <tr><td>프로브 저장</td><td>큐브 배열 하나(최대 8 프로브 × 6 면, 128², 밉 8, RGBA16F) → 프레임 셋 t47</td><td>프로브마다 슬롯: 빈 레지스터가 t47 하나뿐. 옥타헤드럴 2D: 면 경계 이음매·밉 접힘 처리가 따로 필요</td></tr>
 <tr><td>프로브 데이터</td><td>b0 에 프로브 수 + 프로브마다 float4 셋(상자 최소·섞임, 상자 최대·세기, 찍은 자리·배열 번호)</td><td>구조 버퍼: 레지스터를 하나 더 써야 해 상한 48 을 올려야 함</td></tr>
 <tr><td>범위</td><td>스페큘러만. 확산 조도는 지금처럼 하늘 확산 큐브</td><td>프로브로 확산까지(SH 투영): 방이 어두우면 맞지만 이번 문제(SSR 실패 자국)와 무관</td></tr>
-<tr><td>캡처 내용</td><td>정적 물체·하늘·조명·그림자. 스키닝 메시, 비·튐·파티클·궤적·디버그 선, SSR·SSAO, 프로브 자신은 뺌</td><td>캐릭터를 찍으면 움직여도 반사에 남은 유령이 됨(비 차폐 맵과 같은 이유)</td></tr>
+<tr><td>캡처 내용</td><td>정적 물체·하늘·조명·그림자. <br>스키닝 메시, 비·튐·파티클·궤적·디버그 선, SSR·SSAO, 프로브 자신은 뺌</td><td>캐릭터를 찍으면 움직인 뒤에도 반사에 잔상으로 남음(비 차폐 맵과 같은 이유)</td></tr>
 <tr><td>다시 찍는 때</td><td>프로브가 생김·위치가 바뀜·"다시 찍기" 버튼·씬을 다시 엶. 한 프레임에 프로브 하나</td><td>매 프레임: 6 면 × 디퍼드라 비쌈. 조명이 바뀐 것은 감지하지 않음(버튼으로)</td></tr>
-<tr><td>찍는 자리</td><td>프레임 끝(메인·미리보기 패스 뒤). 결과는 다음 프레임부터 보임</td><td>메인 패스 앞: b0·프레임 셋을 두 번 바꿔야 하고, 캡처 프레임의 메인 패스가 그만큼 늦어짐</td></tr>
+<tr><td>찍는 시점</td><td>프레임 끝(메인·미리보기 패스 뒤). 결과는 다음 프레임부터 보임</td><td>메인 패스 앞: b0·프레임 셋을 두 번 바꿔야 하고, 캡처 프레임의 메인 패스가 그만큼 늦어짐</td></tr>
 <tr><td>하늘 처리</td><td>깊이로 하늘 마스크를 만들어 알파에 담고, 하늘 몫은 지금 하늘 반사(P·I)로</td><td>찍힌 하늘 그대로: 세기 I 와 맞지 않아 하늘 반사가 밝아짐</td></tr>
 <tr><td>영향 범위</td><td>투영 상자 + 바깥 섞임 거리</td><td>상자 안쪽에서 줄어들게: 벽·바닥에 맞춘 상자에서 그 면 위의 점이 무게 0 이 됨</td></tr>
 <tr><td>회전</td><td>축 정렬 상자만(오브젝트 회전 무시)</td><td>회전 상자(OBB): 셰이더에 행렬이 필요. 지금 테스트 맵에 필요 없음</td></tr>
@@ -287,7 +287,7 @@ E = probe.rgb × 세기 + (1 − probe.a) × P(R) × I   <span class="c">// 하�
 <tr><td><code>ReflectionProbe::blendDistance</code></td><td>1.0</td><td>0 … 10 m</td><td>상자 밖으로 무게가 0 이 되기까지의 거리</td></tr>
 <tr><td><code>ReflectionProbe::intensity</code></td><td>1.0</td><td>0 … 4</td><td>프로브 색 배율(하늘 몫에는 안 곱함)</td></tr>
 <tr><td><code>ReflectionProbe</code> "다시 찍기"</td><td>버튼</td><td></td><td>다음 프레임에 다시 찍음</td></tr>
-<tr><td>해상도·밉</td><td>128², 밉 8</td><td>고정 상수</td><td><code>kProbeResolution</code>. 웅덩이 반사는 거칠기·물결로 흐려 128 이면 충분하다고 봄(검증에서 확인)</td></tr>
+<tr><td>해상도·밉</td><td>128², 밉 8</td><td>고정 상수</td><td><code>kProbeResolution</code>. 웅덩이 반사는 거칠기·물결로 흐려지므로 128 이면 충분하다고 봄(검증에서 확인)</td></tr>
 <tr><td>프로브 수 상한</td><td>8</td><td>고정 상수</td><td>넘으면 부피가 작은 8 개만, 경고 로그 한 번</td></tr>
 <tr><td>프리필터 표본</td><td>64</td><td>고정 상수</td><td>밉 1 … 7</td></tr>
 <tr><td><code>RenderSettings::reflectionProbes</code></td><td>켬</td><td><code>--reflection-probes=0|1</code></td><td>끄면 b0 프로브 수 0 (비교·검증용)</td></tr>
@@ -321,13 +321,19 @@ E = probe.rgb × 세기 + (1 − probe.a) × P(R) × I   <span class="c">// 하�
 <tr><td>스키닝 메시</td><td>G-buffer·포워드 드로우 루프에서 건너뜀</td><td>움직이는 캐릭터가 반사에 남음</td></tr>
 <tr><td>TAA 지터</td><td><code>UploadPerFrameConstants</code> 가 캡처 모드면 0</td><td>면마다 반 텍셀씩 어긋남</td></tr>
 <tr><td>클러스터드 조명</td><td>b0 <code>clusterParams.x</code> = 0 → 전체 순회</td><td>클러스터는 메인·미리보기 카메라로만 만들어짐</td></tr>
-<tr><td>프로브 자신</td><td>b0 프로브 수 0</td><td>배열을 쓰는 중에 읽게 됨. 되먹임 반사는 한 번 튕김으로 충분</td></tr>
+<tr><td>프로브 자신</td><td>b0 프로브 수 0</td><td>배열을 쓰는 중에 읽게 되므로 캡처 때는 읽지 않음. 반사의 반사는 한 번 튕김으로 충분</td></tr>
 <tr><td>SSAO·SSR</td><td>캡처 모드면 안 함</td><td>128² 에서 의미가 적고 SSR 은 히스토리·타깃이 뷰마다 필요</td></tr>
 <tr><td>효과 패스(비·튐·파티클·궤적·디버그 선)</td><td><code>RenderScenePass</code> 의 두 번째 패스를 열지 않음</td><td>찍힌 순간의 빗줄기가 반사에 박힘</td></tr>
 <tr><td>디버그 뷰</td><td>디버그 뷰가 0 이 아닌 프레임은 찍지 않고 미룸</td><td>라이팅이 진단 색을 내면 그 색이 찍힘</td></tr>
 </tbody>
 </table>
-<p>남는 것: 방향광 그림자(캐스케이드는 메인 카메라 기준이라 메인 카메라에서 먼 곳은 그림자가 없을 수 있음), 젖은 바닥(그 순간의 젖음·웅덩이 노이즈), 발광 재질, 스카이박스.</p>
+<p>남는 것:</p>
+<ul>
+  <li>방향광 그림자(캐스케이드는 메인 카메라 기준이라 메인 카메라에서 먼 곳은 그림자가 없을 수 있음)</li>
+  <li>젖은 바닥(그 순간의 젖음·웅덩이 노이즈)</li>
+  <li>발광 재질</li>
+  <li>스카이박스</li>
+</ul>
 
 <h3 id="d-gpu">4.5 텍스처·상수·레이아웃 <span class="tag p">제안</span></h3>
 <table>
@@ -347,7 +353,7 @@ E = probe.rgb × 세기 + (1 − probe.a) × P(R) × I   <span class="c">// 하�
 
 <h3 id="d-edge">4.6 경계 사례와 한계</h3>
 <ul>
-  <li><b>상자 안의 기둥·지붕.</b> 3.2 의 경고 상자. SSR 이 맞은 곳은 SSR 이 덮으므로 실패한 곳(녹색)에서만 드러납니다. 지금의 하늘색 자국보다 나쁜지 화면으로 비교합니다.</li>
+  <li><b>상자 안의 기둥·지붕.</b> 3.2 의 경고 상자에서 다룬 문제입니다. SSR 이 맞은 곳은 SSR 이 덮으므로 실패한 곳(녹색)에서만 드러납니다. 지금의 하늘색 자국보다 나쁜지 화면으로 비교합니다.</li>
   <li><b>상자 밖의 점.</b> 섞임 거리 안에서는 상자 밖에서 투영하므로 어긋남이 커집니다. 무게가 함께 줄어 눈에 덜 띕니다.</li>
   <li><b>카메라가 상자 밖.</b> 문제 없음. 셰이딩 점 기준입니다.</li>
   <li><b>조명이 바뀜(낙뢰·하루 시간).</b> 다시 찍지 않습니다. 찍는 순간 번개가 치면 그 밝기가 남습니다. 버튼으로 다시 찍습니다.</li>
@@ -362,7 +368,7 @@ E = probe.rgb × 세기 + (1 − probe.a) × P(R) × I   <span class="c">// 하�
 <h2>1단계 — RHI 큐브 배열·큐브 UAV <span class="tag">셰이더 수 그대로</span></h2>
 <ul class="todo">
   <li><input type="checkbox" disabled> <code>TextureDimension::TextureCubeArray</code>, <code>TextureDesc::arraySize</code>(큐브 배열의 큐브 수, 기본 1). <code>GetArraySize</code> = 큐브 6, 큐브 배열 6 × arraySize, 2D 1.</li>
-  <li><input type="checkbox" disabled> <code>CanBeUnorderedAccess</code> 가 큐브·큐브 배열을 허용. UAV 뷰는 밉 하나의 2D 배열(모든 면). D3D11 <code>D3D11Resources.h</code> 의 UAV 뷰, D3D12 <code>D3D12Device.cpp</code> 의 UAV 디스크립터.</li>
+  <li><input type="checkbox" disabled> <code>CanBeUnorderedAccess</code> 가 큐브·큐브 배열을 허용하도록 함. UAV 뷰는 밉 하나의 2D 배열(모든 면)로 하며, D3D11 은 <code>D3D11Resources.h</code> 의 UAV 뷰에, D3D12 는 <code>D3D12Device.cpp</code> 의 UAV 디스크립터에 적용.</li>
   <li><input type="checkbox" disabled> SRV: 큐브 배열이면 <code>TEXTURECUBEARRAY</code>(NumCubes). 두 백엔드의 <code>CreateTexture</code> 검사(정사각형, RT·DS 거부)를 새 차원에도 적용.</li>
   <li><input type="checkbox" disabled> 주석 갱신: <code>ResourceDesc.h</code> 의 "큐브는 ShaderResource 전용", <code>BindingTypes.h</code> 의 mip 설명.</li>
   <li><input type="checkbox" disabled> 확인: 3단계 전에는 쓰는 곳이 없으므로 기존 씬 회귀 0 픽셀, 두 백엔드 빌드·실행 오류 없음. 실제 쓰기는 3단계에서 확인.</li>
@@ -374,7 +380,7 @@ E = probe.rgb × 세기 + (1 − probe.a) × P(R) × I   <span class="c">// 하�
 <ul class="todo">
   <li><input type="checkbox" disabled> <code>Scene/ReflectionProbe.h/.cpp</code>: 4.2 의 값, <code>Reflect</code>, "다시 찍기" 이벤트(누를 때마다 늘어나는 번호 <code>captureRequest</code>).</li>
   <li><input type="checkbox" disabled> 상자 계산 함수 하나(월드 최소·최대, 찍는 자리)를 컴포넌트에 두고 렌더러·에디터가 같이 씀.</li>
-  <li><input type="checkbox" disabled> 에디터: 선택하면 투영 상자(선 12 개)와 영향 상자(옅은 색), 찍는 자리에 십자. 메시 없는 오브젝트의 선택 상자(카메라와 같은 방식).</li>
+  <li><input type="checkbox" disabled> 에디터: 선택하면 투영 상자(선 12 개), 영향 상자(옅은 색), 찍는 자리 십자를 그림. 메시 없는 오브젝트용 선택 상자도 카메라와 같은 방식으로 넣음.</li>
   <li><input type="checkbox" disabled> 직렬화 왕복(저장 → 열기 → 값 같음), 스크립트 ABI 를 올려야 하는지 확인.</li>
 </ul>
 </section>
@@ -386,7 +392,7 @@ E = probe.rgb × 세기 + (1 − probe.a) × P(R) × I   <span class="c">// 하�
   <li><input type="checkbox" disabled> 캡처 모드(4.4): <code>ViewTarget::probeCapture</code>, <code>UploadPerFrameConstants</code>·<code>RenderScenePass</code>·<code>RenderDeferredScene</code>·드로우 루프의 분기.</li>
   <li><input type="checkbox" disabled> <code>ProbeCopyComputeShader.hlsl</code>: 면 f 밉 m 텍셀 하나 = 원본 2<sup>m</sup>×2<sup>m</sup> 칸의 평균(rgb × 마스크, 마스크). 깊이 1 = 하늘.</li>
   <li><input type="checkbox" disabled> <code>ProbePrefilterComputeShader.hlsl</code>: 3.3 의 식. 밉 0 은 원본 밉 0 그대로.</li>
-  <li><input type="checkbox" disabled> 확인: 임시 디버그(캡처 결과 한 면을 씬 뷰에 띄우기 또는 PIX/RenderDoc 없이 읽을 수 있는 방법)로 면 방향(+X 가 오른쪽 벽 등)과 마스크를 확인. GPU 시간(<code>ProbeCapture</code> 구간) 측정.</li>
+  <li><input type="checkbox" disabled> 확인: 임시 디버그로 면 방향(+X 가 오른쪽 벽 등)과 마스크를 확인(캡처 결과 한 면을 씬 뷰에 띄우거나 PIX/RenderDoc 없이 읽을 수 있는 방법). GPU 시간(<code>ProbeCapture</code> 구간) 측정.</li>
 </ul>
 </section>
 
@@ -395,9 +401,9 @@ E = probe.rgb × 세기 + (1 − probe.a) × P(R) × I   <span class="c">// 하�
 <ul class="todo">
   <li><input type="checkbox" disabled> b0 <code>probeParams</code>·<code>probes[8]</code> (C++ 구조체·HLSL·오프셋 assert), 프레임 셋 t47(레이아웃·<code>UpdateFrameSet</code>·캐시 키).</li>
   <li><input type="checkbox" disabled> <code>Shaders/ReflectionProbe.hlsli</code>: <code>ReflectionProbeDelta(P, R, roughness, skySpecular)</code> = E − P·I (3.1·3.4·3.5). 프로브 수 0 이면 0.</li>
-  <li><input type="checkbox" disabled> <code>Shading.hlsli</code> 네 함수에 월드 위치 인자를 더하고 델타를 더함. 부르는 아홉 곳 수정. <code>SsrCompositePixelShader.hlsl</code> 의 빼기 항을 <code>P·I + 델타</code> 로.</li>
+  <li><input type="checkbox" disabled> <code>Shading.hlsli</code> 네 함수에 월드 위치 인자를 추가하고 델타를 더함. 부르는 아홉 곳 수정. <code>SsrCompositePixelShader.hlsl</code> 의 빼기 항을 <code>P·I + 델타</code> 로 바꿈.</li>
   <li><input type="checkbox" disabled> 디버그 뷰 26. <code>--reflection-probes=0|1</code>.</li>
-  <li><input type="checkbox" disabled> 테스트 맵: <code>make_puddle_water_test_scene.py --add-probe</code> 로 PuddleWater.json 에 "ReflectionProbe" 오브젝트 하나를 덧붙임(위치 (0, 1.5, 6), 상자 x −15 … 15, y 0 … 6, z −15 … 13.75 → 크기 (30, 6, 28.75), 오프셋 (0, 1.5, −6.625), 섞임 1 m).</li>
+  <li><input type="checkbox" disabled> 테스트 맵: <code>make_puddle_water_test_scene.py --add-probe</code> 로 PuddleWater.json 에 "ReflectionProbe" 오브젝트 하나를 덧붙임.<br>위치 (0, 1.5, 6), 상자 x −15 … 15, y 0 … 6, z −15 … 13.75 → 크기 (30, 6, 28.75), 오프셋 (0, 1.5, −6.625), 섞임 1 m.</li>
   <li><input type="checkbox" disabled> 5장 검증 전부.</li>
 </ul>
 </section>
@@ -455,10 +461,10 @@ E = probe.rgb × 세기 + (1 − probe.a) × P(R) × I   <span class="c">// 하�
 <tr><td><code>Graphics/RendererReflectionProbe.cpp</code> (새), <code>Renderer.h/.cpp</code>, <code>RendererDeferred.cpp</code>, <code>RendererTargets.cpp</code></td><td>캡처·셋·b0·프레임 셋·캡처 모드</td></tr>
 <tr><td><code>Graphics/ShaderConstants.h</code></td><td>b0 칸, b4 프로브 상수, 슬롯 상수</td></tr>
 <tr><td><code>Shaders/ProbeCopyComputeShader.hlsl</code>, <code>ProbePrefilterComputeShader.hlsl</code>, <code>ReflectionProbe.hlsli</code> (새)</td><td>복사·프리필터·조회</td></tr>
-<tr><td><code>Shaders/Common.hlsli</code>, <code>Lighting.hlsli</code>, <code>Shading.hlsli</code>, <code>BasicPixelShader.hlsl</code>, <code>DeferredLightingPixelShader.hlsl</code>, <code>SsrCompositePixelShader.hlsl</code></td><td>b0, t47, 서명·델타, 디버그 뷰 26</td></tr>
+<tr><td><code>Shaders/Common.hlsli</code>, <code>Lighting.hlsli</code>, <code>Shading.hlsli</code>,<br><code>BasicPixelShader.hlsl</code>, <code>DeferredLightingPixelShader.hlsl</code>,<br><code>SsrCompositePixelShader.hlsl</code></td><td>b0, t47, 서명·델타, 디버그 뷰 26</td></tr>
 <tr><td><code>SherlockEngine.vcxproj(.filters)</code></td><td>새 파일</td></tr>
 <tr><td><code>Projects/SherlockTestScenes/Scripts/Tests/make_puddle_water_test_scene.py</code>, <code>PuddleWater.json</code></td><td><code>--add-probe</code></td></tr>
-<tr><td>문서</td><td>이 계획, 기록 <code>reflection-probe-record.html</code>(새), <code>puddle-water-plan</code>·<code>-record</code> 의 후속 상자, <code>docs/index.html</code>, <code>overview/reading-guide.html</code>, 용어집(사용자가 원할 때)</td></tr>
+<tr><td>문서</td><td>이 계획, 기록 <code>reflection-probe-record.html</code>(새),<br><code>puddle-water-plan</code>·<code>-record</code> 의 후속 상자,<br><code>docs/index.html</code>, <code>overview/reading-guide.html</code>,<br>용어집(사용자가 원할 때)</td></tr>
 </tbody>
 </table>
 </section>
@@ -466,8 +472,13 @@ E = probe.rgb × 세기 + (1 − probe.a) × P(R) × I   <span class="c">// 하�
 <section id="unknown">
 <h2>8. 확인 결과와 미확인 사항</h2>
 <h3>8.1 코드로 확인한 것 (2026-12-10, 커밋 <code>bf8a3cc</code>)</h3>
+<p>1장의 모든 항목:</p>
 <ul>
-  <li>1장의 모든 항목(RHI 큐브 제한, IBL 은 DDS, 환경 반사를 읽는 네 함수와 부르는 곳, SSR 합성의 빼기 항, t47 만 빔, b0 688 B, 미리보기 패스 구조, <code>clusterParams.x</code> 분기, <code>Event</code> 속성, PuddleWater 벽 z 14·두께 0.5).</li>
+  <li>RHI 큐브 제한, IBL 은 DDS</li>
+  <li>환경 반사를 읽는 네 함수와 부르는 곳, SSR 합성의 빼기 항</li>
+  <li>t47 만 빔, b0 688 B</li>
+  <li>미리보기 패스 구조, <code>clusterParams.x</code> 분기</li>
+  <li><code>Event</code> 속성, PuddleWater 벽 z 14·두께 0.5</li>
 </ul>
 <h3>8.2 남은 미확인 사항</h3>
 <ul>

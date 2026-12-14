@@ -100,10 +100,10 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <main>
 <header class="top">
   <h1>TAA 깜빡임 감지 — 오르내리는 픽셀의 히스토리를 덜 버리기</h1>
-  <p>정지한 화면에서 어떤 픽셀의 밝기가 프레임마다 오르내리면, 그것은 대개 장면이 바뀐 게 아니라 지터 때문입니다. 지금 TAA 는 이런 픽셀의 히스토리를 3×3 클립 상자로 매번 다르게 잘라 내서, 평균이 쌓이지 못하고 반짝임이 남습니다. 이 계획은 픽셀마다 "얼마나 깜빡이는가"를 히스토리에 기억해 두고, 깜빡이는 정지 픽셀은 클립을 느슨하게 해서 히스토리를 지킵니다.</p>
+  <p>정지한 화면에서 어떤 픽셀의 밝기가 프레임마다 오르내리면, 그것은 대개 장면이 바뀐 게 아니라 지터 때문입니다. 지금 TAA 는 이런 픽셀의 히스토리를 3×3 클립 상자로 매번 다르게 잘라 내서, 평균이 쌓이지 못하고 깜빡임이 남습니다. 이 계획은 픽셀마다 "얼마나 깜빡이는가"를 히스토리에 기억해 두고, 깜빡이는 정지 픽셀은 클립을 느슨하게 해서 히스토리를 지킵니다.</p>
   <div class="box"><p><b>정해진 것.</b> <a href="taa-velocity-feedback-plan.html">속도 비중</a>을 먼저 넣고, 이 계획은 그 결과를 본 뒤에 시작합니다. 계획 문서는 따로 씁니다(2026-12-10 사용자 결정).</p></div>
-  <div class="box ok"><p><b>구현됨 (2026-12-10, 1·2단계):</b> SherlockEngine 커밋 <code>44758ab</code>, Nereides Renderer <code>7b1c60e</code>. 기본으로 켜져 있습니다. DockToCarrier 재생 정지 화면의 이웃 프레임 밝기 차가 속도 비중만 쓸 때보다 0.777 → 0.540 으로 줄었지만, TAA 를 끈 화면(0.069)만큼 고요하지는 않습니다. 계획과 달라진 점·측정·남은 일은 <a href="#result">10장</a>에 있습니다. 1~9장은 계획 당시 그대로입니다.</p></div>
-  <div class="box ok"><p><b>이어서 구현됨 (2026-12-10, 10.3 의 후보 1·2):</b> 이번 프레임 재구성 필터(SherlockEngine <code>e2c2479</code>·최소 섞기 <code>cb3c295</code>, Nereides <code>dcac7a7</code>·<code>8520a8c</code>)와 스페큘러 AA(<code>0d4cb2d</code>, Nereides <code>4416f20</code>). 둘 다 기본으로 켜져 있습니다. DockToCarrier 재생 정지 화면은 0.536 → 0.481 로 줄었습니다. 남은 깜빡임은 화면의 모든 형상 가장자리에 고르게 퍼져 있어서, 바닥 하이라이트를 겨냥한 스페큘러 AA 는 이 장면에서 거의 듣지 않았습니다. <a href="#filter">11장</a>~<a href="#dock">13장</a>.</p></div>
+  <div class="box ok"><p><b>구현됨 (2026-12-10, 1·2단계):</b> SherlockEngine 커밋 <code>44758ab</code>, Nereides Renderer <code>7b1c60e</code>. 기본으로 켜져 있습니다.</p><p>DockToCarrier 재생 정지 화면의 이웃 프레임 밝기 차가 속도 비중만 쓸 때보다 0.777 → 0.540 으로 줄었지만, TAA 를 끈 화면(0.069)만큼 고요하지는 않습니다. 계획과 달라진 점·측정·남은 일은 <a href="#result">10장</a>에 있습니다. 1~9장은 계획 당시 그대로입니다.</p></div>
+  <div class="box ok"><p><b>이어서 구현됨 (2026-12-10, 10.3 의 후보 1·2):</b> 이번 프레임 재구성 필터와 스페큘러 AA 를 구현했고, 둘 다 기본으로 켜져 있습니다.<br>이번 프레임 재구성 필터는 SherlockEngine <code>e2c2479</code>(최소 섞기 <code>cb3c295</code>), Nereides <code>dcac7a7</code>·<code>8520a8c</code>이고, 스페큘러 AA 는 <code>0d4cb2d</code>, Nereides <code>4416f20</code>입니다.</p><p>DockToCarrier 재생 정지 화면은 0.536 → 0.481 로 줄었습니다. 남은 깜빡임은 화면의 모든 형상 가장자리에 고르게 퍼져 있어서, 바닥 하이라이트를 겨냥한 스페큘러 AA 는 이 장면에서 거의 듣지 않았습니다. 자세한 내용은 <a href="#filter">11장</a>~<a href="#dock">13장</a>에 있습니다.</p></div>
   <p>2026-12-10 작성. 기준: 커밋 <code>e64e0be</code> + 속도 비중(미커밋). <span class="tag p">제안</span> 표시는 코드에 없는 설계입니다. 확인하지 못한 것은 <a href="#unknown">8장</a>에 모았습니다.</p>
   <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다. 체크박스는 표시용이며 저장되지 않습니다.</p>
 </header>
@@ -112,7 +112,7 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <h2>0. 한눈에 보기</h2>
 <h3>목표와 범위</h3>
 <ul>
-<li><b>목표:</b> 속도 비중을 넣은 뒤에도 남는 정지 화면의 반짝임(먼 곳의 가는 물체, 젖은 바닥 하이라이트, SSR 지터 노이즈)을 더 줄인다. 실제로 바뀌는 것(물결, 비, 번개)은 뭉개지 않는다.</li>
+<li><b>목표:</b> 속도 비중을 넣은 뒤에도 남는 정지 화면의 깜빡임(먼 곳의 가는 물체, 젖은 바닥 하이라이트, SSR 지터 노이즈)을 더 줄인다. 실제로 바뀌는 것(물결, 비, 번개)은 뭉개지 않는다.</li>
 <li><b>범위:</b> 픽셀별 깜빡임 값(히스토리 알파 칸), 감지 규칙, 깜빡임에 따른 클립 완화, 디버그 표시, 설정·실행 인자.</li>
 <li><b>범위 밖:</b> 움직이는 픽셀의 깜빡임(속도가 크면 감지를 끔), 이번 프레임 재구성 필터, 스페큘러 AA, SSR 전용 시간 누적.</li>
 </ul>
@@ -121,7 +121,7 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <thead><tr><th>단계</th><th>내용</th><th>끝났다는 기준</th></tr></thead>
 <tbody>
 <tr><td>1</td><td>깜빡임 값 계산·저장, 디버그 표시. 화면에는 아직 쓰지 않음</td><td>정지 화면에서 먼 가는 물체·SSR 살 위에 값이 서고, 물결·비 줄기 위에는 낮음. 표시를 끈 화면은 지금과 같음</td></tr>
-<tr><td>2</td><td>깜빡임 값만큼 클립 상자를 넓힘</td><td>정지 반짝임이 속도 비중만 넣은 상태보다 줄고, 물결·비가 끌리지 않음</td></tr>
+<tr><td>2</td><td>깜빡임 값만큼 클립 상자를 넓힘</td><td>정지 깜빡임이 속도 비중만 넣은 상태보다 줄고, 물결·비가 끌리지 않음</td></tr>
 <tr><td>3</td><td>측정, 기록, 기존 TAA 문서 갱신</td><td>사용자가 고른 방식으로 기록</td></tr>
 </tbody>
 </table>
@@ -135,7 +135,7 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <tr><td>클립</td><td>이번 프레임 3×3 YCoCg 평균 μ·표준편차 σ 로 상자 [μ − γσ, μ + γσ] 를 만들고, 히스토리를 상자 가운데 쪽으로 끌어당겨 넣음. γ = 1 고정(<code>kClipGamma</code>)</td><td><code>Shaders/TaaPixelShader.hlsl</code> 의 <code>ClipTowardCenter</code>, <code>PS_Taa</code> (5)</td></tr>
 <tr><td>히스토리</td><td>뷰마다 <code>R16G16B16A16_FLOAT</code> 두 장 핑퐁. TAA 는 알파에 항상 1 을 씀</td><td><code>Graphics/RendererPost.cpp</code> 의 <code>EnsureTaaTargets</code>, <code>PS_Taa</code></td></tr>
 <tr><td>히스토리 → hdr 복사</td><td>모드 0 복사가 rgb 만 옮기고 알파는 1 을 씀. 뒤 후처리(DOF·모션 블러·블러·블룸·톤)는 hdr 의 rgb 만 읽음</td><td><code>Shaders/PostPixelShader.hlsl</code>, <code>BlurComputeShader.hlsl</code>, <code>MotionBlurPixelShader.hlsl</code>, <code>TonemapPixelShader.hlsl</code></td></tr>
-<tr><td>히스토리 읽기</td><td>Catmull-Rom 5탭(쌍선형 샘플 5번). 알파도 같이 걸러짐</td><td><code>SampleHistoryCatmullRom</code></td></tr>
+<tr><td>히스토리 읽기</td><td>Catmull-Rom 5탭(쌍선형 샘플 5번). 알파도 함께 필터링됨</td><td><code>SampleHistoryCatmullRom</code></td></tr>
 <tr><td>속도 비중</td><td>(6) 에서 팽창 속도의 픽셀 길이로 α 를 고름</td><td><a href="taa-velocity-feedback-plan.html">속도 비중 계획</a></td></tr>
 <tr><td>디버그 뷰</td><td>0~26 사용 중(26 = 반사 프로브). 디버그 뷰가 0 이 아니면 TAA 가 꺼짐</td><td><code>Editor/Editor.cpp</code> 의 <code>Editor::DrawRenderSettings</code>, <code>Renderer::TaaActive</code></td></tr>
 </tbody>
@@ -145,7 +145,7 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <section id="why">
 <h2>2. 속도 비중으로 남는 것</h2>
 <p>속도 비중은 정지 픽셀의 α 를 낮춰 위상별 무게를 고르게 합니다. 그런데 히스토리가 섞이기 전에 클립됩니다. 가는 물체가 3×3 이웃에서 빠진 위상에서는 상자가 배경색 쪽으로 좁아지고, 히스토리(물체와 배경의 평균)가 배경색 쪽으로 잘려 나갑니다. 다음 위상에서 물체가 들어오면 상자가 다시 넓어지지만, 이미 잘린 히스토리는 돌아오지 않습니다. α 를 아무리 낮춰도 이 "매번 다른 자르기"는 남습니다.</p>
-<p>이 경우 이번 밝기는 히스토리 평균의 위아래를 짧은 주기로 오갑니다. 진짜 변화(물체가 지나감, 조명이 켜짐)는 한쪽으로 바뀌고 그대로 있습니다. 이 차이로 둘을 가릅니다.</p>
+<p>이처럼 클립 상자가 위상마다 달라지는 픽셀은 이번 프레임의 밝기가 히스토리 평균의 위아래를 짧은 주기로 오갑니다. 진짜 변화(물체가 지나감, 조명이 켜짐)는 한쪽으로 바뀌고 그대로 있습니다. 이 차이로 둘을 가릅니다.</p>
 </section>
 
 <section id="others">
@@ -155,7 +155,7 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <tbody>
 <tr><td>Unreal Engine 5 TSR</td><td>픽셀의 밝기가 히스토리 위아래로 오르내리는지를 따로 추적해, 깜빡이는 픽셀은 화면이 거의 움직이지 않을 때 히스토리를 덜 버림(셰이딩 거부 완화). 콘솔 변수 이름에 "Flickering" 이 들어감</td></tr>
 <tr><td>Playdead INSIDE (Pedersen 2016)</td><td>깜빡임을 따로 추적하지 않음. 이번 색과 히스토리의 밝기 차가 작을수록 히스토리 비중을 키움</td></tr>
-<tr><td>분산 클립 일반 (Salvi 2016)</td><td>γ 를 키우면 잔상이 늘고 깜빡임이 줄어드는 맞교환. 이 계획은 γ 를 픽셀마다 고르는 셈</td></tr>
+<tr><td>분산 클립 일반 (Salvi 2016)</td><td>γ 를 키우면 깜빡임은 줄고 잔상은 늘어남. 이 계획은 γ 를 픽셀마다 고르는 셈</td></tr>
 </tbody>
 </table>
 <p>이 표는 기억에 의존했고, 원문·소스로 다시 확인하지 않았습니다. TSR 의 실제 감지 식은 이 계획의 식과 다를 수 있습니다.</p>
@@ -168,8 +168,8 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 <thead><tr><th>질문</th><th>결정</th><th>이유</th></tr></thead>
 <tbody>
 <tr><td>깜빡임 값을 어디에</td><td>히스토리 알파 칸 <span class="tag p">제안</span></td><td>지금 1 로만 채우는 빈 칸이고, 뒤 후처리가 hdr 알파를 읽지 않음. 텍스처·대역폭이 늘지 않음(<a href="#d-store">4.2</a>)</td></tr>
-<tr><td>무엇을 쓰나</td><td>깜빡임 크기와 지난 차의 부호를 한 값에: ±(0~1)</td><td>"오르내림"을 보려면 지난 프레임에 위였는지 아래였는지가 필요함</td></tr>
-<tr><td>어떻게 읽나</td><td>Catmull-Rom 이 아니라 가장 가까운 픽셀을 <code>Load</code></td><td>부호 있는 값이 걸러지면 0 근처에서 섞여 부호가 깨짐. 정지 픽셀만 쓰므로 가까운 픽셀로 충분</td></tr>
+<tr><td>무엇을 쓰나</td><td>깜빡임 크기와 지난 프레임 밝기 차의 부호를 한 값에: ±(0~1)</td><td>"오르내림"을 보려면 지난 프레임에 위였는지 아래였는지가 필요함</td></tr>
+<tr><td>어떻게 읽나</td><td>Catmull-Rom 이 아니라 가장 가까운 픽셀을 <code>Load</code></td><td>부호 있는 값을 필터링하면 0 근처에서 섞여 부호가 깨짐. 정지 픽셀만 쓰므로 가장 가까운 픽셀로 충분</td></tr>
 <tr><td>언제 감지하나</td><td>팽창 속도가 문턱(기본 0.25 px/프레임) 아래일 때만. 넘으면 값을 빠르게 줄임</td><td>움직이는 픽셀은 재투영 오차가 오르내림처럼 보일 수 있음. 움직일 때는 속도 비중이 맡음</td></tr>
 <tr><td>어디에 쓰나</td><td>클립 상자 γ 를 1 → γ<sub>max</sub> 로 넓힘. α 는 건드리지 않음</td><td>문제는 "자르기"이므로 자르기를 완화함. α 까지 바꾸면 효과를 따로 잴 수 없음</td></tr>
 <tr><td>끄는 방법</td><td>설정 <code>taaFlickerDetection</code> 끔 → 지금과 같은 화면</td><td>회귀 확인과 비교 측정</td></tr>
@@ -177,7 +177,7 @@ ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
 </table>
 
 <h3 id="d-store">4.2 깜빡임 값을 어디에 두나</h3>
-<p>히스토리 알파에 s · f 를 씁니다. f ∈ [0, 1] 은 깜빡임 크기, s 는 지난 프레임에 이번 밝기가 히스토리보다 컸는지(+1) 작았는지(−1)입니다. FP16 이라 부호와 0~1 범위를 그대로 담습니다.</p>
+<p>히스토리 알파에 s · f 를 씁니다. f ∈ [0, 1] 은 깜빡임 크기, s 는 직전 프레임에서 현재 밝기가 히스토리보다 컸는지(+1) 작았는지(−1)를 나타내는 부호입니다. FP16 이라 부호와 0~1 범위를 그대로 담습니다.</p>
 <ul>
 <li>히스토리 → hdr 복사는 알파를 1 로 덮으므로 뒤 후처리에 새지 않습니다(<a href="#now">1장</a>).</li>
 <li>첫 프레임·리사이즈·리셋 뒤에는 히스토리가 없어 (1) 에서 끝나고, 알파는 1 이 됩니다. 1 을 "깜빡임 1, 부호 +" 로 읽으면 안 되므로, 히스토리가 막 생긴 프레임은 f = 0 으로 시작합니다. <span class="tag p">제안</span> (1) 의 출력 알파를 0 으로 바꿈.</li>
@@ -211,7 +211,7 @@ else
 <tr><td><code>kDecay</code></td><td>0.9</td><td>약 7 프레임에 반으로</td></tr>
 </tbody>
 </table>
-<p>지터 깜빡임은 8 프레임 주기 안에서 방향이 여러 번 바뀝니다. 물결 링이 지나가는 픽셀은 한두 번 오르내리고 멈추므로 f 가 조금 올랐다 내려갑니다. 이 차이가 실제로 갈리는지는 1단계 디버그 표시로 확인합니다.</p>
+<p>지터 깜빡임은 8 프레임 주기 안에서 방향이 여러 번 바뀝니다. 물결 링이 지나가는 픽셀은 한두 번 오르내리고 멈추므로 f 가 조금 올랐다 내려갑니다. 두 경우가 실제로 구분되는지는 1단계 디버그 표시로 확인합니다.</p>
 
 <h3 id="d-apply">4.4 쓰는 곳 (클립 완화)</h3>
 <pre><code>const float gamma = lerp(kClipGamma, flickerGammaMax, f);   <span class="c">// 1 → 기본 2.5 (제안)</span>
@@ -228,9 +228,9 @@ const float3 history = ClipTowardCenter(historyUnclipped, mean, sigma * gamma);<
 <thead><tr><th>위험</th><th>왜</th><th>대응</th></tr></thead>
 <tbody>
 <tr><td>진짜로 깜빡여야 하는 것을 뭉갬</td><td>프레임마다 켜졌다 꺼지는 조명, 빠른 스트로브, 물결이 빽빽한 곳</td><td>정지 픽셀만, 상자를 넓히기만(끄지 않음). 1단계 표시로 물결·비 위의 f 를 먼저 봄</td></tr>
-<tr><td>비 줄기·튐</td><td>속도를 쓰지 않아 정지 픽셀로 판정됨. 줄기가 지나가는 픽셀은 한 번 밝아졌다 돌아옴</td><td>방향이 한 번 바뀌는 것만으로는 f 가 0.25 까지만 오름. 비를 켜고 눈으로 확인</td></tr>
+<tr><td>빗줄기·튐</td><td>속도를 쓰지 않아 정지 픽셀로 판정됨. 줄기가 지나가는 픽셀은 한 번 밝아졌다 돌아옴</td><td>방향이 한 번 바뀌는 것만으로는 f 가 0.25 까지만 오름. 비를 켜고 눈으로 확인</td></tr>
 <tr><td>잔상</td><td>상자가 넓으면 가려졌다 드러난 곳의 옛 색이 더 오래 남음</td><td>정지 픽셀만 적용, γ<sub>max</sub> 를 측정으로 정함</td></tr>
-<tr><td>값 읽기가 어긋남</td><td>정지 판정 문턱 근처에서 가까운 픽셀 Load 가 이웃 픽셀 값을 읽을 수 있음</td><td>문턱이 0.25 px 라 반 픽셀을 넘지 않음</td></tr>
+<tr><td>값 읽기가 어긋남</td><td>정지 판정 문턱 근처에서 가까운 픽셀 Load 가 이웃 픽셀 값을 읽을 수 있음</td><td>정지 판정 문턱이 0.25 px 라 어긋남이 반 픽셀을 넘지 않음</td></tr>
 </tbody>
 </table>
 </section>
@@ -256,7 +256,7 @@ const float3 history = ClipTowardCenter(historyUnclipped, mean, sigma * gamma);<
 <section id="s3">
 <h2>3단계 · 측정·기록</h2>
 <ul class="todo">
-<li><input type="checkbox" checked disabled> 정지 반짝임·이동·비 비교 (<a href="#r-measure">10.2</a>)</li>
+<li><input type="checkbox" checked disabled> 정지 깜빡임·이동·비 비교 (<a href="#r-measure">10.2</a>)</li>
 <li><input type="checkbox" checked disabled> 기본으로 켬</li>
 <li><input type="checkbox" checked disabled> 기록 — 새 문서 대신 이 문서 10장에 (2026-12-10 사용자 결정). 속도·TAA 기록 등 다른 TAA 문서는 아직 갱신하지 않음</li>
 </ul>
@@ -269,7 +269,7 @@ const float3 history = ClipTowardCenter(historyUnclipped, mean, sigma * gamma);<
 <tbody>
 <tr><td>회귀</td><td>감지를 끈 화면과 속도 비중만 넣은 바이너리 화면</td><td>같음</td></tr>
 <tr><td>감지 위치</td><td>디버그 뷰 27, 정지 카메라, SSR 켬·끔</td><td>먼 가는 물체·SSR 살 위에 f 가 서고, 바닥 물결·비 줄기 위는 낮음</td></tr>
-<tr><td>정지 반짝임</td><td><a href="taa-velocity-feedback-plan.html#verify">속도 비중 계획 6장</a>과 같은 150~158 프레임 측정</td><td>속도 비중만 넣은 상태보다 작음</td></tr>
+<tr><td>정지 깜빡임</td><td><a href="taa-velocity-feedback-plan.html#verify">속도 비중 계획 6장</a>과 같은 150~158 프레임 측정</td><td>속도 비중만 넣은 상태보다 작음</td></tr>
 <tr><td>잔상·끌림</td><td>이동 장면, 비 시간을 고정하지 않은 실행, 번개(<code>--lightning=1</code>)</td><td>눈에 띄는 잔상·끌림 없음</td></tr>
 </tbody>
 </table>
@@ -311,13 +311,13 @@ const float3 history = ClipTowardCenter(historyUnclipped, mean, sigma * gamma);<
 </section>
 <section id="result">
 <h2>10. 구현 결과</h2>
-<p>2026-12-10 구현. SherlockEngine 커밋 <code>44758ab</code> 에서 구현하고 Nereides Renderer 로 옮겼습니다(<code>7b1c60e</code>, 충돌은 Nereides 의 TAA 기본 켬을 지킨 것 하나). 측정 원자료와 스크립트는 <code>docs/report/data/2026-12-10-taa-flicker/</code> 에 있습니다.</p>
+<p>2026-12-10 구현. SherlockEngine 커밋 <code>44758ab</code> 에서 구현하고 Nereides Renderer 로 옮겼습니다(<code>7b1c60e</code>; 옮길 때 병합 충돌이 1건 있었고, Nereides 의 TAA 기본 켬 설정을 유지해 풀었습니다). 측정 원자료와 스크립트는 <code>docs/report/data/2026-12-10-taa-flicker/</code> 에 있습니다.</p>
 
 <h3 id="r-diff">10.1 계획과 달라진 점</h3>
 <table>
   <tr><th>항목</th><th>계획</th><th>구현</th><th>이유</th></tr>
-  <tr><td>쓰는 곳</td><td>클립 상자만 넓힘, α 는 건드리지 않음</td><td>상자를 넓히고, 이번 프레임 비중도 α × (1 − 0.5 f) 로 줄임 (<code>kFlickerAlphaScale</code>)</td><td>상자만 넓히면 PuddleWater 깜빡임이 0.292 → 0.253 에 그쳤고 γ<sub>max</sub> 를 10 까지 올려도 0.230. 남는 몫은 α 만큼 들어오는 지터 흔들림이라 α 를 줄이니 0.199. 대가로 비 줄기 −5.5 %, 바닥 물결·튐 −7.6 %</td></tr>
-  <tr><td>기본값</td><td>끔 (측정 뒤 결정)</td><td>켬, γ<sub>max</sub> 2.5</td><td>γ<sub>max</sub> 4 는 0.192 로 이득이 작아 계획 값을 둠</td></tr>
+  <tr><td>쓰는 곳</td><td>클립 상자만 넓힘, α 는 건드리지 않음</td><td>상자를 넓히고, 이번 프레임 비중도 α × (1 − 0.5 f) 로 줄임 (<code>kFlickerAlphaScale</code>)</td><td>상자만 넓히면 PuddleWater 깜빡임이 0.292 → 0.253 에 그쳤고 γ<sub>max</sub> 를 10 까지 올려도 0.230. <br>남는 몫은 α 만큼 들어오는 지터 흔들림이라 α 를 줄이니 0.199. <br>대가로 빗줄기 −5.5 %, 바닥 물결·튐 −7.6 %</td></tr>
+  <tr><td>기본값</td><td>끔 (측정 뒤 결정)</td><td>켬, γ<sub>max</sub> 2.5</td><td>γ<sub>max</sub> 4 는 0.192 로 이득이 작아 계획한 값을 유지함</td></tr>
   <tr><td>디버그 표시</td><td>디버그 뷰 27, <code>TaaActive</code> 예외</td><td>Render Settings 체크 "TAA flicker view", 실행 인자 <code>--taa-flicker-debug=1</code>. 히스토리 → hdr 복사를 <code>PostPixelShader</code> 모드 5 로 바꿔 f 를 빨강으로, 장면을 어두운 회색으로 그림</td><td>디버그 뷰 번호를 쓰면 다른 패스(모션 블러·낙뢰·G-buffer 셰이더)의 "디버그 뷰면 건너뜀" 분기에 모두 걸림. 별도 체크는 TAA 결과만 바꿈</td></tr>
   <tr><td>b4 칸</td><td>w 하나로 충분한지 미확인</td><td><code>postBlur.w</code> = γ<sub>max</sub> (0 = 끔). 표시는 복사 패스의 <code>postPass.x</code></td><td>8장의 미확인 하나가 풀림</td></tr>
 </table>
@@ -341,7 +341,7 @@ const float3 history = ClipTowardCenter(historyUnclipped, mean, sigma * gamma);<
 
 <h3 id="r-left">10.3 남은 깜빡임과 다음 후보</h3>
 <p class="foot">뒤에 덧붙임: 표의 첫 두 후보는 <a href="#filter">11장</a>·<a href="#specaa">12장</a>에서 구현했습니다. 아래 글은 그 전에 쓴 그대로입니다.</p>
-<p>이 계획은 UE5 TSR 의 여러 장치 가운데 "깜빡이는 픽셀은 히스토리를 덜 버린다" 하나를 흉내 낸 것입니다(3장, 식은 다를 수 있음). 지금 TAA 에는 아래가 없습니다. 위에서부터 남은 깜빡임에 효과가 클 것으로 봅니다.</p>
+<p>이 계획은 UE5 TSR 의 여러 장치 가운데 "깜빡이는 픽셀은 히스토리를 덜 버린다" 하나를 흉내 낸 것입니다(3장, 식은 다를 수 있음). 지금 TAA 에 없는 장치는 아래 표와 같으며, 위쪽 행부터 남은 깜빡임에 효과가 클 것으로 봅니다.</p>
 <table>
   <tr><th>후보</th><th>무엇을 하나</th><th>왜 남은 깜빡임에 듣나</th></tr>
   <tr><td>이번 프레임 재구성 필터</td><td>이번 색을 픽셀 하나로 읽지 않고, 3×3 이웃을 지터 오프셋만큼 옮긴 필터(UE4 TAA 의 Blackman-Harris)로 다시 모음</td><td>지금은 지터된 이번 색을 그대로 섞어서, 픽셀보다 가는 선은 지터 위상마다 들어왔다 빠졌다 함. 입력 자체의 흔들림을 줄임. 3×3 은 클립 통계로 이미 읽고 있음</td></tr>
@@ -356,15 +356,15 @@ const float3 history = ClipTowardCenter(historyUnclipped, mean, sigma * gamma);<
 
 <h3 id="f-impl">11.1 구현</h3>
 <ul>
-<li><b>필터.</b> <code>Shaders/TaaPixelShader.hlsl</code> <code>PS_Taa</code> 가 클립 통계를 내려고 이미 읽는 3×3 이웃을 그대로 씁니다. 이웃 (x, y) 의 표본은 지터 없는 화면에서 이 픽셀 중심으로부터 (x, y) − 지터 밀림만큼 떨어져 있습니다. 밀림은 픽셀 단위로 (j<sub>x</sub>·W/2, −j<sub>y</sub>·H/2) 이고, j 는 b0 <code>temporalParams.xy</code> 의 NDC 지터입니다. 무게는 Blackman-Harris 를 가우시안으로 근사한 exp(−2.29 d² / 폭²) 에 1 / (1 + Y) 를 곱한 값입니다(밝은 점 하나가 필터를 끌고 가지 않게). 폭은 1 픽셀입니다.</li>
+<li><b>필터.</b> <code>Shaders/TaaPixelShader.hlsl</code> <code>PS_Taa</code> 가 클립 통계를 내려고 이미 읽는 3×3 이웃을 그대로 씁니다.<br>이웃 (x, y) 의 표본은 지터 없는 화면에서 이 픽셀 중심으로부터 (x, y) − 지터 밀림만큼 떨어져 있습니다. 밀림은 픽셀 단위로 (j<sub>x</sub>·W/2, −j<sub>y</sub>·H/2) 이고, j 는 b0 <code>temporalParams.xy</code> 의 NDC 지터입니다.<br>무게는 Blackman-Harris 를 가우시안으로 근사한 exp(−2.29 d² / 폭²) 에 1 / (1 + Y) 를 곱한 값입니다(밝은 점 하나가 필터를 끌고 가지 않게). 폭은 1 픽셀입니다.</li>
 <li><b>부호 확인.</b> 밀림 부호를 뒤집은 빌드와 비교했습니다. 맞는 부호는 PuddleWater 깜빡임을 0.199 → 0.168 로 줄이고, 뒤집은 부호는 0.219 로 늘립니다(11.2 의 옛 영역 값).</li>
 <li><b>깜빡이는 픽셀에만 (계획에 없던 결정).</b> 처음에는 모든 픽셀의 이번 색을 필터 결과로 바꿨는데, 빗줄기와 바닥에 튀는 물방울이 옅어졌습니다. 그래서 이번 색 = lerp(원래 색, 필터 색, max(f, 최소 섞기)) 로, 기본은 깜빡임 값 f 만큼만 섞습니다. 최소 섞기를 1 로 올리면 모든 픽셀에 겁니다. 두 방식의 차이는 11.2 의 표와 비 그림에 있습니다.</li>
 <li><b>판정은 원본으로.</b> 클립 통계(평균·표준편차)와 깜빡임 판정의 밝기 차는 필터 전 색으로 구합니다. 필터 색으로 판정하면 흔들림이 작게 보여서 f 가 덜 오르기 때문입니다.</li>
-<li><b>설정.</b> 씬 <code>PostProcessSettings::taaFilterWidth</code> (기본 1, 0 = 끔) · <code>taaFilterMinBlend</code> (기본 0), 에디터 Post Process 슬라이더 "TAA current filter width (px)" · "TAA current filter min blend", 실행 인자 <code>--taa-filter=폭</code> · <code>--taa-filter-min=0~1</code>. 셰이더에는 b4 <code>postBloom.x</code> · <code>.y</code> 로 갑니다(TAA 셰이더는 bloom 칸을 쓰지 않음). 깜빡임 감지를 끄면 f = 0 이라 최소 섞기만큼만 섞습니다.</li>
+<li><b>설정.</b><br>씬: <code>PostProcessSettings::taaFilterWidth</code> (기본 1, 0 = 끔) · <code>taaFilterMinBlend</code> (기본 0)<br>에디터 Post Process 슬라이더: "TAA current filter width (px)" · "TAA current filter min blend"<br>실행 인자: <code>--taa-filter=폭</code> · <code>--taa-filter-min=0~1</code><br>셰이더에는 b4 <code>postBloom.x</code> · <code>.y</code> 로 갑니다(TAA 셰이더는 bloom 칸을 쓰지 않음). 깜빡임 감지를 끄면 f = 0 이라 최소 섞기만큼만 섞습니다.</li>
 </ul>
 
 <h3 id="f-measure">11.2 측정</h3>
-<p>측정 영역을 바로잡았습니다. 10.2 의 영역(<code>BOX 270,72,663,330</code>)은 씬 뷰 아래의 패널 탭 55 줄을 포함하고 있었습니다. 씬 뷰는 y 275 에서 끝납니다. 그 줄은 움직이지 않아 비교의 방향은 맞지만 값이 묽어지므로, 아래 표는 <code>270,72,663,275</code> 로 다시 계산했습니다. 표의 칸은 평균 밝기 차 / 4 단계 넘게 바뀐 픽셀 비율이고, 선명도는 이웃 픽셀 밝기 차의 평균입니다(클수록 선명).</p>
+<p>측정 영역을 바로잡았습니다. 10.2 의 영역(<code>BOX 270,72,663,330</code>)은 씬 뷰 아래의 패널 탭 55 줄을 포함하고 있었습니다. 씬 뷰는 y 275 에서 끝납니다. 패널 탭 55 줄은 움직이지 않아 비교의 방향은 맞지만 값이 묽어지므로, 아래 표는 <code>270,72,663,275</code> 로 다시 계산했습니다. 표의 칸은 평균 밝기 차 / 4 단계 넘게 바뀐 픽셀 비율이고, 선명도는 이웃 픽셀 밝기 차의 평균입니다(클수록 선명).</p>
 <table>
   <tr><th>장면 (정지, 150~158)</th><th>감지만 (10장)</th><th>+ 필터</th><th>+ 스페큘러 AA만</th><th>+ 둘 다 (기본)</th><th>둘 다, 필터 폭 1.5</th><th>TAA 끔</th></tr>
   <tr><td>PuddleWater 깜빡임</td><td>0.252 / 0.61 %</td><td>0.223 / 0.50 %</td><td>0.251 / 0.61 %</td><td>0.222 / 0.50 %</td><td>0.210 / 0.45 %</td><td>0</td></tr>
@@ -373,9 +373,9 @@ const float3 history = ClipTowardCenter(historyUnclipped, mean, sigma * gamma);<
   <tr><td>Sponza 선명도</td><td>15.92</td><td>15.14</td><td>15.43</td><td>14.74</td><td>14.26</td><td>20.60</td></tr>
 </table>
 <ul>
-<li><b>필터가 대부분을 맡습니다.</b> PuddleWater −12 %, Sponza −19 %. 대가로 선명도가 4~5 % 줄었습니다. 필터는 깜빡이는 픽셀에만 걸리므로, 줄어든 선명도의 일부는 반짝임 자체가 사라진 몫입니다.</li>
+<li><b>필터가 대부분을 맡습니다.</b> PuddleWater −12 %, Sponza −19 %. 대가로 선명도가 4~5 % 줄었습니다. 필터는 깜빡이는 픽셀에만 걸리므로, 줄어든 선명도의 일부는 깜빡임 자체가 사라진 몫입니다.</li>
 <li><b>폭 1.5</b> 는 깜빡임을 조금 더 줄이지만 선명도도 더 깎여서 기본은 1 로 뒀습니다.</li>
-<li><b>최소 섞기 1 (모든 픽셀).</b> Sponza 0.234 → 0.151 (−35 %), 선명도 14.74 → 13.60. PuddleWater 0.221 → 0.216, 선명도 7.13 → 6.79. 대신 비가 옅어집니다. <code>--rain-time</code> 없이 4 번씩 찍은 <code>rain.py</code> 지표(바닥 상자를 씬 뷰 안 <code>275,215,660,272</code> 로 고침)로 하늘 줄기·바닥 물방울이 TAA 끔 0.626 · 0.752, 최소 0 은 0.612 · 0.674, 최소 1 은 0.368 · 0.314 입니다. 나란히 놓은 화면은 <code>rain-filter-min.png</code> (원자료 폴더) 입니다. 그래서 기본은 0 으로 뒀습니다.</li>
+<li><b>최소 섞기 1 (모든 픽셀).</b> Sponza 0.234 → 0.151 (−35 %), 선명도 14.74 → 13.60. PuddleWater 0.221 → 0.216, 선명도 7.13 → 6.79.<br>대신 비가 옅어집니다. <code>--rain-time</code> 없이 4 번씩 찍은 <code>rain.py</code> 지표(바닥 상자를 씬 뷰 안 <code>275,215,660,272</code> 로 고침)로 하늘 줄기·바닥 물방울은 TAA 끔 0.626 · 0.752, 최소 섞기 0 은 0.612 · 0.674, 최소 섞기 1 은 0.368 · 0.314 입니다.<br>나란히 놓은 화면은 <code>rain-filter-min.png</code> (원자료 폴더) 입니다. 그래서 기본은 0 으로 뒀습니다.</li>
 <li><b>이동.</b> <code>--cam-move</code> 60 프레임째 선명도: 빠른 이동 6.13 → 6.10, 느린 이동 5.85 → 5.85. 움직이는 픽셀은 f 가 빨리 줄어 필터가 거의 걸리지 않습니다.</li>
 <li><b>D3D12.</b> PuddleWater·Sponza 를 D3D12 검증 레이어(GBV)로 띄워 오류 0.</li>
 </ul>
@@ -387,17 +387,17 @@ const float3 history = ClipTowardCenter(historyUnclipped, mean, sigma * gamma);<
 
 <h3 id="a-impl">12.1 구현</h3>
 <ul>
-<li><b>식.</b> Tokuyoshi·Kaplanyan 2019 "Improved Geometric Specular Antialiasing" 의 식입니다. 노멀의 화면 미분으로 GGX α² 에 min(2σ²(|∂n/∂x|² + |∂n/∂y|²), κ) 를 더합니다. σ² = 1/2π (논문 값), κ = 0.18 입니다. 노멀이 한 픽셀 안에서 많이 바뀌는 곳(곡면 가장자리·촘촘한 노멀 맵)의 하이라이트가 넓고 낮아져, 픽셀 사이에 걸친 좁은 하이라이트가 지터마다 켜졌다 꺼졌다 하지 않습니다.</li>
+<li><b>식.</b> Tokuyoshi·Kaplanyan 2019 "Improved Geometric Specular Antialiasing" 의 식입니다. 노멀의 화면 미분으로 GGX α² 에 min(2σ²(|∂n/∂x|² + |∂n/∂y|²), κ) 를 더합니다(σ² = 1/2π 논문 값, κ = 0.18).<br>노멀이 한 픽셀 안에서 많이 바뀌는 곳(곡면 가장자리·촘촘한 노멀 맵)의 하이라이트가 넓고 낮아져, 픽셀 사이에 걸친 좁은 하이라이트가 지터마다 켜졌다 꺼졌다 하지 않습니다.</li>
 <li><b>자리.</b> <code>Shaders/MaterialSurface.hlsli</code> <code>EvaluateMaterialSurface</code> 와 새 함수 <code>SpecularAntiAliasing</code> 입니다. 포워드(<code>BasicPixelShader</code>)와 디퍼드(<code>GBufferPixelShader</code>)가 같은 함수를 거치므로 둘 다 바뀌고, G-buffer 의 거칠기를 읽는 SSR 도 같은 값을 봅니다. 클리어코트 거칠기도 코팅 노멀로 같이 넓힙니다.</li>
 <li><b>젖음.</b> 미분은 젖음 물결을 얹기 <em>전</em> 노멀로 구합니다. 빗방울 물결은 시간에 따라 움직이는 무늬라 거칠기로 뭉개면 안 되기 때문입니다. 웅덩이는 평평한 물이므로 (1 − puddle) 만큼만 넓힙니다. <code>ddx</code>·<code>ddy</code> 는 함수 최상위에서 구합니다(픽셀마다 갈리는 분기 안에서는 미분이 정의되지 않음).</li>
-<li><b>설정.</b> 렌더 설정 <code>RenderSettings::specularAA</code> (기본 켬) · <code>specularAAVariance</code> · <code>specularAAMax</code>, Render Settings 체크박스 "Specular AA", 실행 인자 <code>--specular-aa=0|1</code> · <code>--specular-aa-variance=</code> · <code>--specular-aa-max=</code>. 셰이더에는 b0 <code>shadowExtra.y</code> (σ², 0 = 끔) · <code>.z</code> (κ) 로 갑니다. 끄면 상수 분기로 계산 자체를 건너뛰어 예전과 같은 값이 나옵니다.</li>
+<li><b>설정.</b><br>렌더 설정: <code>RenderSettings::specularAA</code> (기본 켬) · <code>specularAAVariance</code> · <code>specularAAMax</code><br>Render Settings 체크박스: "Specular AA"<br>실행 인자: <code>--specular-aa=0|1</code> · <code>--specular-aa-variance=</code> · <code>--specular-aa-max=</code><br>셰이더에는 b0 <code>shadowExtra.y</code> (σ², 0 = 끔) · <code>.z</code> (κ) 로 갑니다. 끄면 상수 분기로 계산 자체를 건너뛰어 예전과 같은 값이 나옵니다.</li>
 </ul>
 
 <h3 id="a-measure">12.2 측정</h3>
 <ul>
 <li><b>깜빡임.</b> 11.2 표의 "스페큘러 AA만" 칸입니다. Sponza 0.296 → 0.287 로 조금, PuddleWater 는 거의 그대로입니다. 필터와 함께 켜면 Sponza 0.239 → 0.234 입니다. 이 장면들의 깜빡임은 대부분 형상 가장자리에서 나서, 하이라이트만 줄이는 이 장치의 몫이 작습니다.</li>
-<li><b>재질 느낌.</b> CharacterMaterials(<code>--cam-look=0.22,1.63,-0.5;0,1.6,0</code>)를 켜고 끄고 찍어 나란히 봤습니다. 피부·머리카락·갑옷 금속에서 눈에 띄는 차이가 없습니다. 차이가 나는 픽셀은 대부분 머리카락 디더 잡음입니다.</li>
-<li><b>웅덩이 반사.</b> PuddleWater 는 SSR 이 씬 기본으로 켜져 있습니다. 스페큘러 AA 켬·끔에서 2 단계 넘게 다른 픽셀이 SSR 켬 1,199, <code>--ssr=0</code> 1,070 으로 비슷해서, 반사를 거쳐 더 바뀌는 몫은 작습니다. 반사가 흐려졌는지 눈으로 따로 보지는 않았습니다.</li>
+<li><b>재질 느낌.</b> CharacterMaterials(<code>--cam-look=0.22,1.63,-0.5;0,1.6,0</code>)에서 스페큘러 AA 를 켜고 끄고 찍어 나란히 봤습니다. 피부·머리카락·갑옷 금속에서 눈에 띄는 차이가 없습니다. 차이가 나는 픽셀은 대부분 머리카락 디더 잡음입니다.</li>
+<li><b>웅덩이 반사.</b> PuddleWater 는 SSR 이 씬 기본으로 켜져 있습니다. 스페큘러 AA 켬·끔 사이에서 2 단계 넘게 다른 픽셀은 SSR 켬이 1,199, <code>--ssr=0</code> 이 1,070 으로 비슷해서, 반사를 거쳐 더 바뀌는 몫은 작습니다. 반사가 흐려졌는지 눈으로 따로 보지는 않았습니다.</li>
 <li><b>끄면 예전과 같은가.</b> 스페큘러 AA 를 끈 화면과 이 기능을 넣기 전 빌드의 같은 설정 화면이 34 px (최대 9) 다릅니다. 같은 바이너리를 다시 찍어도 19~103 px (최대 6~7) 다르므로 반복 잡음 수준입니다.</li>
 <li><b>D3D12.</b> 11.2 와 같은 실행에서 GBV 오류 0.</li>
 </ul>
@@ -405,7 +405,7 @@ const float3 history = ClipTowardCenter(historyUnclipped, mean, sigma * gamma);<
 
 <section id="dock">
 <h2>13. Nereides DockToCarrier 와 남은 깜빡임</h2>
-<p>사용자가 깜빡임을 본 장면입니다. Nereides Renderer 에 두 커밋을 옮겨(충돌 없음) Release·Debug 엔진과 스크립트 DLL 을 다시 빌드한 뒤, 10.2 와 같은 조건(재생 <code>--play=1 --particle-step=0.0166667</code>, 플레이어 정지, 300~308 프레임, <code>BOX 234,72,705,247</code> 씬 뷰 475×178)으로 쟀습니다.</p>
+<p>사용자가 깜빡임을 본 장면입니다. Nereides Renderer 에 두 커밋을 옮겨(충돌 없음) Release·Debug 엔진과 스크립트 DLL 을 다시 빌드한 뒤 측정했습니다.</p><p>조건은 10.2 와 같습니다(재생 <code>--play=1 --particle-step=0.0166667</code>, 플레이어 정지, 300~308 프레임, <code>BOX 234,72,705,247</code> 씬 뷰 475×178).</p>
 <table>
   <tr><th>설정</th><th>깜빡임</th><th>&gt;4 단계</th><th>&gt;16 단계</th><th>선명도</th></tr>
   <tr><td>TAA 끔</td><td>0.069</td><td>0.27 %</td><td>0.10 %</td><td>36.99</td></tr>
@@ -421,16 +421,17 @@ const float3 history = ClipTowardCenter(historyUnclipped, mean, sigma * gamma);<
   <tr><td>기본 + 최소 섞기 1</td><td>0.418</td><td>1.52 %</td><td>0.09 %</td><td>27.18</td></tr>
   <tr><td>기본 + 최소 섞기 1 + 정지 α 0.04</td><td>0.358</td><td>1.24 %</td><td>0.04 %</td><td>27.05</td></tr>
 </table>
-<p>사용자가 가리킨 먼 벽·천장만 따로 잘라 셌습니다(씬 뷰 위쪽 가운데, <code>BOX 380,72,560,140</code>). TAA 끔 0.007, 감지만 0.574 / 16 단계 넘음 0.57 %, <b>기본 0.480 / 0.27 %</b>, 최소 섞기 1 0.501 / 0.28 %, 정지 α 0.04 0.377 / 0.11 %, 셋 다 0.336 / 0.06 %. 먼 벽에서는 기본값이 평균 −16 %, 큰 깜빡임은 절반 넘게 줄었고, 모든 픽셀에 필터를 거는 것은 듣지 않았습니다. 여기서 가장 크게 듣는 것은 정지 α 입니다.</p>
+<p>사용자가 가리킨 먼 벽·천장만 따로 잘라 셌습니다(씬 뷰 위쪽 가운데, <code>BOX 380,72,560,140</code>).</p><ul><li>TAA 끔: 0.007</li><li>감지만: 0.574 / 16 단계 넘음 0.57 %</li><li><b>기본: 0.480 / 0.27 %</b></li><li>최소 섞기 1: 0.501 / 0.28 %</li><li>정지 α 0.04: 0.377 / 0.11 %</li><li>셋 다: 0.336 / 0.06 %</li></ul><p>먼 벽에서는 기본값이 평균 −16 %, 큰 깜빡임은 절반 넘게 줄었고, 모든 픽셀에 필터를 거는 것은 듣지 않았습니다. 여기서 가장 크게 듣는 것은 정지 α 입니다.</p>
 <ul>
 <li><b>줄어든 폭.</b> 기본값으로 −10 % (0.536 → 0.481), 16 단계 넘는 큰 깜빡임은 0.16 % → 0.09 % 로 절반 가까이 줄었습니다. TAA 를 끈 화면(0.069)과는 아직 거리가 있습니다.</li>
-<li><b>어디가 남았나 (그림은 확인, 원인은 추정).</b> 이웃 프레임 차의 평균을 그림으로 찍어 보면(<code>dock-heat.png</code>: 위에서부터 TAA 끔·감지만·기본, 오른쪽이 차의 평균 ×25), 남은 깜빡임은 바닥 하이라이트 몇 줄이 아니라 벽·바닥 패널·기둥 등 화면의 <em>모든</em> 형상 가장자리에 얇게 고르게 퍼져 있습니다. 그래서 스페큘러 AA 는 이 장면에서 듣지 않았습니다(0.540). 정지 화면의 가장자리는 8 위상 지터를 α 로 지수 평균하는 동안 한 주기 안에서 조금씩 오르내리고, 3×3 클립 상자도 지터마다 바뀌어 히스토리를 다르게 자릅니다. 지금 TAA 구조에서 남는 바닥값으로 보지만, 이 둘을 따로 떼어 재지는 않았습니다.</li>
-<li><b>값을 더 세게 잡으면.</b> 정지 α 를 0.04 로 내리는 것이 가장 크게 듣습니다(0.412, 먼 벽 0.377). 모든 픽셀 필터는 화면 전체로는 0.418 로 듣지만 먼 벽에는 듣지 않고, 비를 옅게 합니다(11.2). 다만 정지 α 0.06 은 빗줄기가 사라지지 않게 고른 값이라(<a href="taa-velocity-feedback-plan.html">속도 비중</a>), 내리면 비와 움직이는 작은 것의 잔상이 늘어납니다. 셋을 다 올려도 0.383 이라 기본값은 바꾸지 않았고, 정지 α 와 최소 섞기는 사용자가 고를 일로 남깁니다.</li>
+<li><b>어디가 남았나 (그림은 확인, 원인은 추정).</b> 이웃 프레임 차의 평균을 그림으로 찍어 보면(<code>dock-heat.png</code>: 위에서부터 TAA 끔·감지만·기본, 오른쪽이 차의 평균 ×25), 남은 깜빡임은 바닥 하이라이트 몇 줄이 아니라 벽·바닥 패널·기둥 등 화면의 <em>모든</em> 형상 가장자리에 얇게 고르게 퍼져 있습니다. 그래서 스페큘러 AA 는 이 장면에서 듣지 않았습니다(0.540).<br>정지 화면의 가장자리는 8 위상 지터를 α 로 지수 평균하는 동안 한 주기 안에서 조금씩 오르내리고, 3×3 클립 상자도 지터마다 바뀌어 히스토리를 다르게 자릅니다. 지금 TAA 구조에서 남는 바닥값으로 보지만, 이 두 원인(지수 평균 오르내림과 3×3 클립 상자 변동)을 따로 떼어 재지는 않았습니다.</li>
+<li><b>값을 더 세게 잡으면.</b> 정지 α 를 0.04 로 내리는 것이 가장 크게 듣습니다(0.412, 먼 벽 0.377). 모든 픽셀 필터는 화면 전체로는 0.418 로 듣지만 먼 벽에는 듣지 않고, 비를 옅게 합니다(11.2).<br>다만 정지 α 0.06 은 빗줄기가 사라지지 않게 고른 값이라(<a href="taa-velocity-feedback-plan.html">속도 비중</a>), 내리면 비와 움직이는 작은 것의 잔상이 늘어납니다. 셋을 다 올려도 0.383 이라 기본값은 바꾸지 않았고, 정지 α 와 최소 섞기는 사용자가 고를 일로 남깁니다.</li>
 <li><b>화면 크기.</b> 측정은 자동 실행의 작은 씬 뷰(475×178)에서 했고, 사용자 화면은 1939×853 입니다. 큰 화면에서는 같은 선이 픽셀 여러 개에 걸쳐 덜 깜빡일 것으로 보지만 재지는 않았습니다. 먼 벽의 가는 선처럼 큰 화면에서도 픽셀보다 가는 것은 그대로 남습니다.</li>
 <li><b>검증.</b> D3D12 GBV 로 편집·재생 오류 0, Debug 빌드 재생 정상.</li>
 <li><b>다음 후보.</b> 이 바닥값을 더 내리려면 10.3 표의 셋째 줄, TSR 처럼 히스토리를 출력보다 높은 해상도로 두거나 클립 대신 다른 거부 방식을 쓰는 큰 작업이 필요합니다. 그 전에 할 수 있는 것은 위 표의 값 조정입니다.</li>
 </ul>
 <p class="foot">원자료와 스크립트: <code>docs/report/data/2026-12-10-taa-flicker/</code> 의 <code>results.txt</code> 11~13장 묶음.</p>
+<div class="box"><p><b>이어지는 계획 (2026-12-14).</b> 남은 깜빡임과 1 px 발광 선 문제는 TAA 를 TSR 식으로 다시 짜는 <a href="../tsr/tsr-plan.html">TSR식 시간 업스케일러 계획</a>으로 넘어갑니다.</p></div>
 </section>
 
 </main>
