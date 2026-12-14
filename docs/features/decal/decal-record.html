@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기록 · 디퍼드 데칼 구현 기록 — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+.foot { color: var(--ink3); font-size: 13px; }
+figure { margin: 14px 0; } figure img { width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); } figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#summary">1. 요약</a>
+  <a href="#diff">2. 계획과 달라진 점</a>
+  <b>구조</b>
+  <a href="#flow">3. 프레임 흐름과 코드 위치</a>
+  <a href="#impl">4. 단계별 구현</a>
+  <a class="sub" href="#impl-1">4.1 컴포넌트·에디터</a>
+  <a class="sub" href="#impl-2">4.2 색 데칼 패스</a>
+  <a class="sub" href="#impl-3">4.3 노멀·거칠기</a>
+  <a class="sub" href="#impl-4">4.4 스텐실 캐릭터 제외</a>
+  <b>검증</b>
+  <a href="#verify">5. 검증</a>
+  <a class="sub" href="#v-reg">5.1 회귀</a>
+  <a class="sub" href="#v-spots">5.2 자리별 확인</a>
+  <a class="sub" href="#v-char">5.3 캐릭터·외곽선</a>
+  <a class="sub" href="#v-normal">5.4 노멀·거칠기·젖음</a>
+  <a class="sub" href="#v-flicker">5.5 깜빡임</a>
+  <a class="sub" href="#v-backend">5.6 백엔드·디버그 레이어</a>
+  <a class="sub" href="#v-path">5.7 미리보기·프로브·저장</a>
+  <a class="sub" href="#v-open">5.8 계획의 미확인 사항</a>
+  <a class="sub" href="#v-none">5.9 확인하지 못한 것</a>
+  <a href="#perf">6. 비용</a>
+  <a href="#stuck">7. 구현 중에 막힌 것</a>
+  <b>마무리</b>
+  <a href="#limits">8. 한계와 남은 일</a>
+  <a href="#tools">9. 테스트 씬과 도구</a>
+  <a href="#files">10. 파일 목록</a>
+  <b>덧붙임</b>
+  <a href="#pool">11. 런타임 데칼 풀 (6단계)</a>
+  <a class="sub" href="#pool-impl">11.1 구현</a>
+  <a class="sub" href="#pool-verify">11.2 검증</a>
+  <a class="sub" href="#pool-perf">11.3 비용</a>
+  <a class="sub" href="#pool-limits">11.4 한계와 파일</a>
+</nav>
+<main>
+<header class="top">
+  <h1>디퍼드 데칼 구현 기록 — 1~4단계, 6단계</h1>
+  <p><a href="decal-plan.html">디퍼드 데칼 계획</a>의 1~4단계를 구현하고 검증·측정한 기록입니다. 1단계는 컴포넌트·에디터, 2단계는 색 데칼 패스, 3단계는 노멀·거칠기, 4단계는 스텐실로 캐릭터를 빼는 일입니다. 5단계(포워드 데칼 등 선택 과제)는 하지 않았습니다. 그중 런타임 데칼 풀(총자국)은 계획 6단계로 따로 구현했고, <a href="#pool">11장</a>에 덧붙였습니다.</p>
+  <p>2026-12-14 작성. 기준: 커밋 <code>8cf5ea6</code> + 작업 트리(커밋 전). 측정 PC: i9-13900KF, RTX 3060. 측정 원자료와 실행 스크립트: <code>docs/report/data/2026-12-14-decal/</code>.</p>
+  <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준이며, 테스트 프로젝트 파일은 저장소 루트 기준(Projects/…)입니다. 픽셀 비교는 모두 에디터 씬 뷰(732×445) 영역입니다.</p>
+</header>
+
+<section id="summary">
+<h2>1. 요약</h2>
+<p>새 컴포넌트 <code>Decal</code> 을 붙인 오브젝트가 데칼 상자입니다. 상자의 −Y 방향으로 텍스처를 투영하며, 상자 안에 든 불투명 표면의 G-buffer 값을 G-buffer 패스와 라이팅 사이에서 바꿉니다.</p>
+<ul>
+<li><b>색:</b> 알베도·F0·금속성은 하드웨어 알파 블렌딩으로 섞습니다(2단계).</li>
+<li><b>노멀·거칠기:</b> 데칼 전의 GB1·GB2.a 복사본을 읽어 셰이더에서 섞고 덮어씁니다(3단계).</li>
+<li><b>제외:</b> 스키닝 메시(캐릭터 옷·피부·머리카락)는 스텐실 비트로 거르고(4단계), 스키닝이 아닌 피부·머리카락 메시는 GB4 셰이딩 모델로 거릅니다(2단계).</li>
+</ul>
+<figure><img src="../../images/2026-12-14-decal-overview.png" alt="Decal.json 전체 시점"><figcaption>그림 1. <code>Decal.json</code> 전체 시점(<code>--cam-look=0,7,-8;0,0,3</code>, TAA 끔). 앞쪽 구와 금 판·페인트, 가운데 숫자 격자, 오른쪽 겹친 얼룩, 왼쪽 ㄱ자 벽 화살표, 뒤쪽 캐릭터·기둥·균열 벽.</figcaption></figure>
+<table>
+<tr><th>항목</th><th>결과</th></tr>
+<tr><td>추가된 것</td><td>셰이더 4개(77 → 81), 패스 설명 3개(43 → 46), 레이아웃 3개(35 → 38).<br>실제로 캐시하는 데칼 PSO 는 4개(색 드로우 렌더 타깃 3개용, 색 드로우 렌더 타깃 4개용, 노멀·거칠기, 복사)</td></tr>
+<tr><td>데칼 없는 씬</td><td>기존 씬 회귀 0 px(D3D11 5개, D3D12 2개, <a href="#v-reg">5.1</a>). 데칼이 없으면 패스를 통째로 건너뜀</td></tr>
+<tr><td>캐릭터</td><td>4단계 뒤 셀레스트 옷·피부에 데칼이 묻지 않고, 발밑 바닥과 캐릭터 앞 기둥의 데칼은 그대로. 외곽선 회귀 0 px</td></tr>
+<tr><td>깜빡임 (D 시점, TAA 켬)</td><td>해석적 lod 0.063, <code>--decals=0</code> 0.061, SampleGrad 0.081(<a href="#v-flicker">5.5</a>)</td></tr>
+<tr><td>디버그 레이어</td><td>D3D12 GBV 오류 없음(2·3·4단계, 프로브 캡처 포함)</td></tr>
+<tr><td>비용 (Release, 732×445)</td><td>색만 256개 <code>gpu:Decal</code> 0.050 ms. 기본값(색 + 거칠기) 256개 0.094 ms, 그중 복사 0.013 ms(<a href="#perf">6장</a>)</td></tr>
+<tr><td>런타임 풀 (6단계)</td><td>스크립트가 <code>DecalPool::Spawn</code> 으로 총자국을 찍음. 오브젝트를 만들지 않아 그리기 목록 캐시가 그대로이고, 꽉 찬 풀 256칸의 <code>gpu:Decal</code> 은 같은 자리의 배치 데칼 256개와 같음(<a href="#pool">11장</a>)</td></tr>
+</table>
+</section>
+
+<section id="diff">
+<h2>2. 계획과 달라진 점</h2>
+<table>
+<tr><th>항목</th><th>계획</th><th>구현</th><th>이유</th></tr>
+<tr><td><code>DecalConstants</code> 크기</td><td>176 B</td><td>192 B</td><td>노멀·금속성-거칠기 텍스처의 밉 보정값 <code>lodOffset</code> 을 float4 하나로 더함(기본색 텍스처와 크기가 다를 때 log2 비)</td></tr>
+<tr><td>노멀·거칠기 PS 의 파일</td><td><code>DecalPixelShader.hlsl</code> 의 두 번째 진입점 <code>PS_DecalSurface</code></td><td>새 파일 <code>DecalSurfacePixelShader.hlsl</code></td><td><code>ShaderCompiler::LoadOrCompile</code> 이 .hlsl 파일 이름으로 .cso 하나를 찾음. 한 파일에 진입점이 둘이면 다른 진입점의 .cso 를 읽게 됨</td></tr>
+<tr><td>패스 수</td><td>2개(<code>Pass_Decal</code>, <code>Pass_DecalCopy</code>)</td><td>3개(<code>Pass_DecalSurface</code> 추가)</td><td>노멀·거칠기 드로우는 블렌딩·쓰기 마스크가 색 드로우와 달라 PSO 설명을 따로 둠</td></tr>
+<tr><td>샘플러</td><td>재질 샘플러 s0(wrap 인지 미확인)</td><td>데칼마다 고름: <code>uvTiling</code> 1 · <code>uvOffset</code> 0 이면 LinearClamp, 아니면 LinearWrap</td><td>타일링하지 않는 데칼이 wrap 으로 반대쪽 가장자리를 끌어오지 않게 함</td></tr>
+<tr><td>스페큘러 AA</td><td>섞은 거칠기에 <code>SpecularAntiAliasing</code></td><td>물결 적용 전 데칼 노멀의 화면 미분으로 데칼 거칠기에만 스페큘러 AA 를 건 뒤 바탕과 섞음</td><td>바탕 거칠기는 G-buffer 패스에서 이미 받았으므로 섞은 값에 다시 걸면 두 번 들어감</td></tr>
+<tr><td>노멀 드로우 조건</td><td><code>affectNormal</code> 또는 <code>affectRoughness</code></td><td>노멀은 <code>affectNormal</code> 이고 노멀 텍스처가 있을 때만. 거칠기는 <code>affectRoughness</code>. 둘을 <code>surface.w</code> 의 플래그(1 = 노멀, 2 = 거칠기)로 셰이더에 넘김</td><td>노멀 텍스처가 없으면 평평한 노멀로 바탕 노멀을 지우게 됨</td></tr>
+<tr><td>GB4 검사</td><td>4단계에서 스텐실로 바꿈</td><td>스텐실과 함께 유지</td><td>스텐실은 스키닝 정점 형식으로만 정해짐. 스키닝이 아닌 피부·머리카락 메시는 GB4 로 계속 거름</td></tr>
+<tr><td><code>--add-decal</code></td><td><code>make_puddle_water_test_scene.py --add-decal</code>, <code>PuddleWater.json</code> 에 데칼 유지</td><td><code>make_decal_test_scene.py --add-decal</code>. 검증 뒤 <code>PuddleWater.json</code> 은 되돌림</td><td>웅덩이 생성기를 고치지 않으려고 데칼 생성기에 둠.<br>PuddleWater.json 은 TAA·웅덩이 문서의 기준 수치를 잰 씬이라 사용자 결정으로 되돌림</td></tr>
+<tr><td>통계</td><td>없음</td><td><code>Stats::decals</code>·<code>decalsDrawn</code>·<code>decalSurface</code> 추가.<br>에디터 Stats 줄과 자동 검증의 "렌더 통계" 줄에 출력</td><td>비용 측정에서 실제로 그린 수를 확인하려고</td></tr>
+</table>
+</section>
+
+<section id="flow">
+<h2>3. 프레임 흐름과 코드 위치</h2>
+<table>
+<tr><th>때</th><th>하는 일</th><th>코드</th></tr>
+<tr><td><code>Renderer::Prepare</code></td><td>켜진 <code>Decal</code> 을 모아 <code>sortOrder</code> 로 안정 정렬.<br>데칼마다 바뀐 것만 다시 만들며 상수 버퍼·텍스처·리소스 셋을 준비하고 상수를 올림.<br>이번 프레임에 안 보인 데칼의 GPU 자원은 지움</td><td><code>Graphics/RendererDecal.cpp</code> <code>PrepareDecals</code></td></tr>
+<tr><td>G-buffer 패스</td><td>모든 G-buffer PSO 가 스텐실 비트 <code>kStencilNoDecal</code>(0x02)을 씀: 스키닝은 1, 나머지는 0</td><td><code>Graphics/RendererDeferred.cpp</code> <code>GetGBufferPipelineFor</code>, <code>RenderDeferredScene</code></td></tr>
+<tr><td>1a 데칼</td><td>뷰마다 절두체 컬링(최대 256개).<br>노멀·거칠기 데칼이 보이면 복사 → 렌더 타깃 4개 패스, 아니면 렌더 타깃 3개 패스</td><td><code>Graphics/RendererDecal.cpp</code> <code>RenderDecals</code></td></tr>
+<tr><td>그 뒤</td><td>SSAO·디퍼드 라이팅·SSS·SSR 이 바뀐 G-buffer 를 그대로 읽음</td><td><code>RenderDeferredScene</code></td></tr>
+</table>
+<p><code>RenderDecals</code> 의 두 경로:</p>
+<ul>
+<li><b>색만(2단계 경로):</b><br>1) GB1·GB4 를 SRV 로, 깊이를 DepthRead 로 전환합니다.<br>2) GB0·GB2·GB3(Load) + 읽기 전용 깊이 패스에서 데칼마다 정점 36개짜리 상자를 그립니다.</li>
+<li><b>노멀·거칠기 데칼이 있을 때(3단계 경로):</b><br>1) GB1·GB2 를 SRV 로 전환하고 <code>DecalCopy</code> 로 복사합니다(GB1 → 노멀 복사본, GB2.a → 거칠기 복사본).<br>2) GB1·GB2 를 RenderTarget 으로 돌리고, 장면 셋을 복사본을 읽는 셋으로 바꿉니다.<br>3) GB0·GB2·GB3·GB1 패스에서 복사본 장면 셋으로 색 드로우를 모두 그린 뒤 노멀·거칠기 드로우를 그립니다.</li>
+</ul>
+</section>
+
+<section id="impl">
+<h2>4. 단계별 구현</h2>
+<h3 id="impl-1">4.1 컴포넌트·에디터 (1단계)</h3>
+<ul>
+<li><code>Scene/Decal.h</code> <code>Decal</code>:<br>— 텍스처 3장(기본색, 노멀, 금속성-거칠기)<br>— 크기·색·재질: <code>size</code>(기본 1, 0.5, 1), <code>color</code>, <code>metallic</code>·<code>roughness</code>·<code>normalStrength</code><br>— 적용 대상: <code>affectColor</code>·<code>affectNormal</code>·<code>affectRoughness</code>(모두 켬)<br>— 페이드·UV·정렬: 각도 페이드 60°·80°, <code>edgeFade</code> 0.1, <code>uvTiling</code>·<code>uvOffset</code>, <code>sortOrder</code></li>
+<li><code>Decal::ComputeBox</code>: 오브젝트 행렬을 분해해 |스케일| × <code>size</code> 를 0.01~100 으로 자른 크기로 상자 행렬과 역행렬을 만듦. 음수 스케일에도 감김 방향이 바뀌지 않음.</li>
+<li><code>Editor/Editor.cpp</code>: 고른 데칼의 상자(주황, 꺼지면 회색)와 −Y 화살표(노랑), ±0.25 m 선택 상자를 그리고, Stats 줄에 <code>decals: N drawn M</code> 을 표시함.</li>
+<li>스크립트 ABI 는 올리지 않음(새 컴포넌트는 기존 구조체 배치를 바꾸지 않음).</li>
+</ul>
+<h3 id="impl-2">4.2 색 데칼 패스 (2단계)</h3>
+<ul>
+<li><code>Shaders/Decal.hlsli</code> <code>LoadDecalPixel</code>: 깊이로 월드 위치를 되살려 상자 좌표로 옮김(u = x + 0.5, v = 0.5 − z). 상자 밖이거나 GB4 셰이딩 모델 ≠ 0 이면 무효. 각도·끝 페이드 무게와 해석적 lod 를 구함.</li>
+<li><code>EvaluateDecalSurface</code>: 기본색 × <code>color</code>, 금속성-거칠기(B·G)를 <code>SampleLevel</code> 로 읽고 비 젖음(<code>RainWetAmount</code> → <code>RainPuddle</code> → <code>ApplyWetness</code>)을 입힘. 젖음 함수는 <code>MaterialSurface.hlsli</code> 에서 새 <code>Wetness.hlsli</code> 로 옮겨 재질과 데칼이 같이 씀.</li>
+<li><code>DecalPixelShader.hlsl</code> <code>PS_DecalColor</code>: SV_Target0 = (알베도, α), 1 = (F0, α), 2 = (금속성, α).<br><code>Pass_Decal</code> 은 RT 별 쓰기 마스크(GB0 RGB, GB2 RGB, GB3 R)로 SrcAlpha/InvSrcAlpha 블렌딩을 씀. 앞면 컬링, 깊이 GreaterEqual·쓰기 끔(카메라가 상자 안이어도 보임).</li>
+<li>장면 셋 <code>Layout_DecalScene</code>(t23 깊이, t26 GB1, t32 GB4, t33)은 뷰마다 G-buffer 와 같이 만들고, 데칼 셋 <code>Layout_Decal</code>(b3, t0~t2, s0)은 데칼마다 만듦.</li>
+</ul>
+<h3 id="impl-3">4.3 노멀·거칠기 (3단계)</h3>
+<ul>
+<li>복사 타깃 2개(RGBA16F, R8)와 리소스 셋 2개는 노멀·거칠기 데칼이 처음 보일 때 만들고(<code>EnsureDecalCopyTargets</code>), G-buffer 와 같이 지움. 만들기에 실패하면 그 뷰는 G-buffer 를 다시 만들 때까지 색 드로우만 함.</li>
+<li><code>DecalCopyPixelShader.hlsl</code> <code>PS_DecalCopy</code>: ScreenVS 풀스크린 삼각형으로 GB1 → 노멀 복사본, GB2.a → 거칠기 복사본(RHI 에 텍스처 복사가 없음).</li>
+<li><code>DecalSurfacePixelShader.hlsl</code> <code>PS_DecalSurface</code>:<br>— 데칼 노멀 맵을 T = 데칼 X 축, B = 데칼 −Z 축(기하 노멀 Ng 에 직교화) 기준으로 월드 공간에 옮김. 이 프레임은 평면 메시(<code>Mesh::CreatePlane</code>, T = +u, B = +v)와 같은 규칙.<br>— 데칼 노멀에 <code>ApplyWetNormal</code> 을 먼저 입힌 뒤 n = normalize(lerp(n_base, n_d, α)), r = lerp(r_base, r_d, α) 로 섞음.<br>— 블렌딩 없이 GB1 RG·GB2 A 만 덮어씀.</li>
+<li>모든 노멀·거칠기 데칼이 같은 복사본을 읽으므로, 겹치면 뒤에 그린 데칼의 노멀·거칠기가 앞 데칼을 덮음(계획 3.8 대로).</li>
+</ul>
+<h3 id="impl-4">4.4 스텐실 캐릭터 제외 (4단계)</h3>
+<ul>
+<li><code>ShaderConstants.h</code> <code>kStencilNoDecal</code> = 0x02. G-buffer PSO 는 스텐실 비교 Always, 읽기·쓰기 마스크 0x02 로 설정함. 깊이 테스트까지 통과하면 스키닝은 Replace(참조값 0x02), 나머지는 Zero 를 쓰고, 깊이 실패는 Keep. G-buffer 패스는 <code>BeginRenderPass</code> 뒤에 <code>SetStencilRef(kStencilNoDecal)</code> 을 호출함.</li>
+<li>위 설정에서 나머지 PSO 도 Zero 를 쓰는 이유: 깊이 프리패스가 없어서 캐릭터를 먼저 그리고 그 앞 기둥을 나중에 그리면 기둥 픽셀에 캐릭터의 비트가 남음.</li>
+<li>상자를 그리는 데칼 PSO 3개(색 드로우 2종 + 노멀·거칠기, 복사 PSO 제외)는 스텐실 Equal, 읽기 마스크 0x02, 쓰기 0, 참조값 0 으로 설정함.</li>
+<li><code>Graphics/RendererOutline.cpp</code> <code>GetOutlinePipeline</code>: 외곽선의 읽기·쓰기 마스크를 0x01 로 좁힘. 스텐실을 쓰는 곳은 G-buffer·데칼·외곽선 셋뿐임(<code>Graphics/</code> 검색).</li>
+</ul>
+</section>
+
+<section id="verify">
+<h2>5. 검증</h2>
+<p>Debug, D3D11, 씬 뷰 732×445 기준입니다. 에디터는 ImGui 배치를 현재 폴더의 <code>imgui.ini</code> 에서 읽으므로, 같은 배치 파일을 복사한 고정 폴더에서 실행했습니다(<a href="#stuck">7장</a>).</p>
+<h3 id="v-reg">5.1 회귀</h3>
+<table>
+<tr><th>비교</th><th>결과</th></tr>
+<tr><td>2단계: DamagedHelmet, CharacterMaterials, ManyLights64, PuddleWater(<code>--rain-time=12</code>) — 1단계 바이너리 vs 2단계</td><td>모두 0 px</td></tr>
+<tr><td>2단계: <code>Decal.json --decals=0</code> vs 1단계 바이너리(TAA 끔)</td><td>2 px(최대 38). 같은 바이너리 두 번의 차이(2단계 바이너리 2 px, 1단계 바이너리 109 px · 최대 2)와 같은 수준</td></tr>
+<tr><td>4단계: DamagedHelmet, CharacterMaterials, ManyLights64, Sponza, Rain — 1단계 바이너리 vs 4단계(D3D11, TAA 끔)</td><td>모두 0 px</td></tr>
+<tr><td>4단계: DamagedHelmet, CharacterMaterials(D3D12)</td><td>모두 0 px</td></tr>
+<tr><td>4단계 vs 3단계(<code>Decal.json</code> 전체 시점)</td><td>8 넘게 다른 픽셀 106개, 모두 셀레스트 옷(4단계가 뺀 초록 얼룩)</td></tr>
+</table>
+<h3 id="v-spots">5.2 자리별 확인</h3>
+<figure><img src="../../images/2026-12-14-decal-spots.png" alt="A B C D 자리"><figcaption>그림 2. 왼쪽 위부터 A 숫자 격자(핀이 가리키는 빨간 점), B ㄱ자 벽 화살표, C 금 판과 바닥 위 같은 페인트, D 구 위 격자. 최종 빌드, TAA 끔.</figcaption></figure>
+<ul>
+<li><b>투영 위치(A):</b> 텍스처 (0.75, 0.7) 칸의 빨간 점 중심이 화면 (452.4, 273.8), 핀 끝이 (452.5, 275). 계획 기준 ±1 px 에 대해 x 0.1, y 1.2 px 입니다. 확인용 임시 씬(<code>DecalNoPinTmp.json</code>)은 지웠습니다.</li>
+<li><b>겹침 순서(A 옆):</b> <code>sortOrder</code> 1 인 파랑이 0 인 빨강 위에 그려짐.</li>
+<li><b>각도·끝(B):</b> 벽 쪽은 페이드로 사라지고 늘어난 줄무늬·잘린 자국이 없음.</li>
+<li><b>금속(C):</b> 금 판 위 페인트 (232, 231, 230), 바닥 위 (232, 232, 230).</li>
+<li><b>곡면(D):</b> 구의 윗부분에 감기고 아래로 갈수록 각도 페이드로 사라짐. 상자 옆면에서 끊긴 자국은 격자 텍스처가 끝까지 불투명해서 생긴 것입니다.</li>
+<li><b>상자 안 카메라(E 바닥 데칼):</b> 데칼이 보임(그림 3 아래).</li>
+</ul>
+<h3 id="v-char">5.3 캐릭터·외곽선</h3>
+<figure><img src="../../images/2026-12-14-decal-character.png" alt="E 시점 2단계와 4단계"><figcaption>그림 3. 왼쪽 2단계, 오른쪽 4단계. 위: E 시점, 아래: 바닥 데칼 상자 안 시점. 2단계에서는 옷·부츠에 초록 얼룩이 묻고(피부·머리카락은 GB4 로 깨끗), 4단계에서는 옷도 깨끗합니다. 발밑 바닥과 캐릭터 앞 기둥의 분홍 화살표는 그대로입니다.</figcaption></figure>
+<ul>
+<li>기둥 데칼은 캐릭터 실루엣 모양으로 빠지지 않습니다(기둥 PSO 가 Zero 로 비트를 지움).</li>
+<li>외곽선(<code>--select=Celeste</code>): 1단계 바이너리 vs 4단계(<code>--decals=0</code>, 스텐실 쓰기는 그대로) 0 px. 1단계 바이너리 두 번 비교도 0 px.</li>
+</ul>
+<h3 id="v-normal">5.4 노멀·거칠기·젖음</h3>
+<figure><img src="../../images/2026-12-14-decal-normal.png" alt="균열 노멀 데칼"><figcaption>그림 4. 왼쪽 위 F 균열(조명), 오른쪽 위 F 노멀 디버그 뷰(<code>--debug-view=2</code>), 왼쪽 아래 같은 뷰 <code>--decals=0</code>, 오른쪽 아래 PuddleWater 웅덩이 경계의 균열 노멀 데칼(비 12 초, 임시 씬).</figcaption></figure>
+<ul>
+<li>F: 노멀 디버그 뷰에서 균열 가장자리의 노멀이 기울어지고, 데칼을 끄면 평평합니다.</li>
+<li>웅덩이 위 노멀 데칼: 웅덩이 안에서도 물결 무늬가 이어지고, 데칼 자리에서 물결이 두 배로 진해지지 않습니다(눈으로 확인).</li>
+<li>젖음(2단계): PuddleWater 알베도 디버그 뷰에서 바닥의 젖은/마른 비 0.27, 데칼 칸 0.2~0.4 — 데칼도 같이 어두워짐. 데칼 자리만 마른 자국 없음.</li>
+<li>3단계 뒤 PuddleWater 격자 데칼은 2단계와 눈으로 같습니다(기본값 <code>affectRoughness</code> 켬으로 거칠기 드로우를 탐).</li>
+</ul>
+<h3 id="v-flicker">5.5 깜빡임</h3>
+<p>D 시점, TAA 켬, <code>--frame-dt=0.0166667</code> 로 프레임 40~48 을 따로 찍었습니다. 비교 영역은 데칼을 켰을 때와 껐을 때 값이 다른 픽셀을 7×7 로 넓힌 54,455 px 이고, 지표는 연속 프레임 사이 |dY|(0~255) 평균입니다(<code>flicker.py</code>).</p>
+<table>
+<tr><th>표본</th><th>평균 |dY|</th></tr>
+<tr><td>해석적 lod(<code>SampleLevel</code>, 구현)</td><td>0.063</td></tr>
+<tr><td>화면 미분(<code>SampleGrad(uv, ddx(uv), ddy(uv))</code>, 임시 셰이더)</td><td>0.081</td></tr>
+<tr><td><code>--decals=0</code></td><td>0.061</td></tr>
+</table>
+<p>해석적 lod 가 데칼을 끈 화면과 비슷합니다(계획의 통과 기준). SampleGrad 는 구 윤곽의 깊이 경계에서 큰 밉을 골라 더 깜빡입니다. 임시 셰이더는 측정 뒤 되돌렸고 Debug 를 다시 빌드했습니다.</p>
+<h3 id="v-backend">5.6 백엔드·디버그 레이어</h3>
+<ul>
+<li>D3D11 vs D3D12(<code>Decal.json</code> 전체, TAA 끔):<br>— 2단계: 220 px(219개가 1~2, 하나가 38)<br>— 3단계: 222 px(최대 38)</li>
+<li>D3D12 GBV(<code>--gpu-validation=1</code>): 아래 네 경우 모두 <code>D3D12:</code> 오류 없음.<br>— 2단계 / 3단계(<code>Decal.json</code>) / 4단계(E 시점) / 3단계 경로의 프로브 캡처(PuddleWater + 데칼)</li>
+<li>바인딩 대조: <code>[Decal]</code>·<code>[DecalSurface]</code>·<code>[DecalCopy]</code> 모두 OK, cbuffer <code>Decal</code> 192 B 일치.</li>
+</ul>
+<h3 id="v-path">5.7 미리보기·프로브·저장</h3>
+<figure><img src="../../images/2026-12-14-decal-preview.png" alt="카메라 미리보기"><figcaption>그림 5. 임시 카메라 오브젝트를 골랐을 때의 카메라 미리보기(오른쪽 아래 창)에 격자 데칼이 나옴.</figcaption></figure>
+<ul>
+<li>카메라 미리보기: 그림 5처럼 격자 데칼이 나옴. 로그에 <code>데칼 복사 타깃 생성 (CameraPreview, 234x142)</code> 출력. 임시 씬은 지웠습니다.</li>
+<li>반사 프로브 캡처: 로그에 <code>데칼 복사 타깃 생성 (ProbeCapture, 128x128)</code> 이 나와 데칼 패스가 도는 것과 GBV 오류가 없는 것만 확인했습니다. 캡처 결과는 눈으로 보지 않았습니다.</li>
+<li>저장 왕복: <code>Decal.json</code> 을 에디터로 불러 <code>--save</code> 로 저장한 뒤 데칼 10개의 모든 값을 비교해 불일치 0을 확인함.</li>
+</ul>
+<h3 id="v-open">5.8 계획의 미확인 사항(계획 8.2)</h3>
+<table>
+<tr><th>계획의 질문</th><th>결과</th></tr>
+<tr><td>부분 writeMask 와 블렌딩 조합이 두 백엔드에서 맞는지</td><td>맞음. D3D11·D3D12 차이가 220~222 px 이고 대부분 값 차이 1~2, GBV 오류 없음</td></tr>
+<tr><td>G-buffer 패스의 깊이 클리어가 스텐실도 지우는지</td><td>지움. 두 백엔드의 <code>BeginRenderPass</code> 가 깊이·스텐실을 함께 지움(<code>D3D11CommandList.cpp</code>·<code>D3D12CommandList.cpp</code> 의 <code>ClearDepthStencilView</code>)</td></tr>
+<tr><td>젖음 함수의 비 자원이 프레임 셋에 있는지</td><td>있음. 바인딩 대조에서 <code>DecalSurfacePS</code> 의 t24·t43·b0 이 프레임 셋으로 OK</td></tr>
+<tr><td>b3·t33 이 다른 레이아웃과 겹치는지</td><td>겹치지 않음(바인딩 대조 OK)</td></tr>
+<tr><td>b0 으로 lod 를 셰이더에서 구할 수 있는지</td><td>구함: 투영 행렬 [1][1] 과 화면 높이</td></tr>
+<tr><td>s0 가 wrap 인지</td><td>재질 샘플러를 쓰지 않고 데칼마다 Clamp/Wrap 을 고름(<a href="#diff">2장</a>)</td></tr>
+<tr><td>D3D12 읽기 전용 DSV + 스텐실 테스트</td><td>GBV 오류 없음</td></tr>
+<tr><td>스크립트 ABI</td><td>올리지 않음</td></tr>
+</table>
+<h3 id="v-none">5.9 확인하지 못한 것</h3>
+<ul>
+<li><b>노멀 방향의 수치 대조:</b> 같은 균열 노멀 맵을 평면 메시 재질에 깔고 노멀 디버그 뷰를 비교하는 일은 하지 않았습니다. TBN 은 <code>Mesh::CreatePlane</code> 의 탄젠트 규칙을 코드로 확인한 것이고, F 시점은 눈으로만 봤습니다.</li>
+<li><b>프로브 캡처 결과:</b> 패스가 도는 것만 로그로 확인했습니다(5.7).</li>
+<li><b>SSAO·스페큘러 AA:</b> 균열 데칼이 SSAO 에 반영되는지, 스페큘러 AA 로 반짝임이 늘지 않는지는 따로 보지 않았습니다.</li>
+<li><b>직교 카메라:</b> 컬링 없이 모두 그리는 경로를 돌려 보지 않았습니다.</li>
+<li><b>1080p 비용:</b> 씬 뷰 732×445 에서만 쟀습니다.</li>
+</ul>
+</section>
+
+<section id="perf">
+<h2>6. 비용</h2>
+<p>Release, D3D11, 씬 뷰 732×445, 전체 시점, 마지막 200 프레임 평균(<code>--exit-after=300 --avg-frames=200</code>). 얼룩 데칼 N 개를 크기 1 m, 간격 0.75 m 격자로 놓아 서로 겹칩니다(<code>costscenes.py</code>). <code>gpu:Decal</code> 은 <code>gpu:DecalCopy</code> 를 포함합니다.</p>
+<table>
+<tr><th>N</th><th>색만</th><th>색 + 거칠기(기본값)</th><th>색 + 노멀 + 거칠기</th><th>그중 <code>DecalCopy</code></th></tr>
+<tr><td>8</td><td>0.006 ms</td><td>0.019 ms</td><td>0.019 ms</td><td>0.012~0.013 ms</td></tr>
+<tr><td>64</td><td>0.017 ms</td><td>0.033 ms</td><td>0.033 ms</td><td>0.012 ms</td></tr>
+<tr><td>256</td><td>0.050 ms</td><td>0.094 ms</td><td>0.095 ms</td><td>0.013 ms</td></tr>
+</table>
+<ul>
+<li>그린 수는 Debug 의 같은 씬에서 확인했습니다. 모두 <code>decalsDrawn</code> = N 이고, 메인 뷰의 노멀·거칠기 경로(복사 + 렌더 타깃 4개 패스) 사용 여부는 색만 <code>decalSurface=0</code>, 기본값 1입니다.</li>
+<li><code>gpu:GBuffer</code> 는 0.049~0.055 ms(데칼 끔 0.054 포함), <code>gpu:DeferredLight</code> 는 0.115~0.116 ms(데칼 끔 0.125)로 데칼 수에 따라 늘지 않습니다. 스텐실을 켠 G-buffer 비용 차이는 G-buffer 의 0.049~0.055 ms 변동폭 안입니다.</li>
+<li>복사는 화면 전체라 데칼 수와 상관없이 일정하고, 해상도에 비례할 것으로 봅니다(1080p 는 재지 않음).</li>
+<li>위 표는 통계 줄을 더하기 전 Release 빌드의 값입니다(그때는 열려 있던 Release 에디터가 DLL 을 잡고 있어 다시 빌드하지 못함). 6단계에서 Release 를 다시 빌드해 같은 rough256 씬을 두 번 재니 0.098·0.103 ms 였습니다(<a href="#pool-perf">11.3</a>).</li>
+</ul>
+</section>
+
+<section id="stuck">
+<h2>7. 구현 중에 막힌 것</h2>
+<ul>
+<li><b>스크린샷 비교가 크게 어긋남:</b> ImGui 가 현재 폴더의 <code>imgui.ini</code> 를 읽어 실행 폴더에 따라 씬 뷰 크기가 달랐습니다. 배치 파일을 고정한 폴더에서 실행하게 바꿨습니다(<code>shoot.sh</code>).</li>
+<li><b>fxc 경고 X4000:</b> <code>LoadDecalPixel</code> 의 이른 return 으로 "초기화되지 않았을 수 있는 변수" 경고가 났습니다. return 하나로 바꿔 경고 없이 빌드됩니다.</li>
+<li><b>진입점 두 개 = .cso 하나:</b> 셰이더 파일 하나에 진입점을 둘 두면 같은 .cso 를 읽는 문제로, 노멀·거칠기 PS 를 별도 파일로 분리했습니다(<a href="#diff">2장</a>).</li>
+<li><b>균열 노멀 맵의 v 방향:</b> 생성기가 dh/dv 를 이미지 위쪽 기준으로 구했습니다. 엔진 규칙(B = +v = 이미지 아래쪽)에 맞춰 부호를 바꾸고 텍스처를 다시 만들었습니다.</li>
+<li><b>.vcxproj.filters 의 BOM:</b> 프로젝트 추가 도우미가 BOM 이 없던 filters 에 BOM 을 붙였습니다. 붙은 BOM 을 지우고 도우미가 원래 상태를 지키게 고쳤습니다.</li>
+</ul>
+</section>
+
+<section id="limits">
+<h2>8. 한계와 남은 일</h2>
+<ul>
+<li><b>기본값이 복사 경로를 탐:</b> <code>affectRoughness</code> 기본값이 켜져 있어 기본 데칼 하나만 보여도 복사 + 렌더 타깃 4개 패스가 됩니다(6장 표의 "색만" 대비 64·256개에서 약 2배, 8개에서 약 3배). 무늬만 붙이는 데칼은 <code>affectRoughness</code> 를 끄면 2단계 경로로 그립니다.</li>
+<li><b>겹친 노멀·거칠기 데칼:</b> 섞이지 않고 뒤 데칼이 덮습니다.</li>
+<li><b>받는 표면:</b> 디퍼드로 그리는 불투명 표면만 받습니다. 포워드 재질·반투명·디퍼드를 끈 프레임에는 데칼이 없습니다(5단계 선택 과제).</li>
+<li><b>캐릭터 판정:</b> 스텐실은 스키닝 정점 형식으로만 정합니다. 스키닝이 아닌 캐릭터 소품(정적 옷 메시 등)에는 데칼이 묻습니다. 오브젝트마다 "데칼 받음" 플래그는 5단계 과제입니다.</li>
+<li><b>한 뷰 256개:</b> 넘으면 런타임 풀의 오래된 칸부터 빼고, 그래도 넘치면 <code>sortOrder</code> 가 큰 배치 데칼을 버려 256개만 그립니다. 경고는 한 번 냅니다(6단계에서 바꿈, <a href="#pool-verify">11.2</a>).</li>
+<li><b>남은 일:</b><br>— 5단계 선택 과제(포워드 데칼, 데칼 받음 플래그, 발광 데칼, 복사 범위 줄이기). 런타임 풀은 6단계로 함(<a href="#pool">11장</a>)<br>— 5.9 의 미확인 항목<br>— Nereides Renderer 브랜치로 옮기기<br>— 용어집(사용자가 원할 때)</li>
+</ul>
+</section>
+
+<section id="tools">
+<h2>9. 테스트 씬과 도구</h2>
+<ul>
+<li><code>Projects/SherlockTestScenes/Scripts/Tests/make_decal_test_scene.py</code>: 데칼 텍스처 5장(<code>Assets/Textures/Decal/</code>)과 <code>Assets/Scenes/Decal.json</code> 을 만듭니다. 시점 목록은 파일 머리 주석에 있습니다(main, a, pair, b, c, d, e, inside, f, 6단계의 g). 6단계에서 총자국 텍스처 2장이 늘어 7장입니다.</li>
+<li><code>--add-decal</code>: <code>PuddleWater.json</code> 맨 뒤에 웅덩이 경계에 걸친 격자 데칼 "Decal" 하나를 덧붙입니다. 검증 때만 쓰고 씬은 되돌렸습니다.</li>
+<li>제어·측정 수단으로 실행 인자 <code>--decals=0|1</code>, Render Settings 체크박스 "Decals", GPU 구간 <code>Decal</code>·<code>DecalCopy</code>, 자동 검증 렌더 통계 줄의 <code>decals= decalsDrawn= decalSurface=</code> 를 둠.</li>
+<li>원자료 <code>docs/report/data/2026-12-14-decal/</code>: <code>shoot.sh</code>, <code>cmp.py</code>, <code>costscenes.py</code>, <code>flicker.py</code>, <code>results.txt</code>, <code>run/imgui.canonical.ini</code>. 6단계에서 <code>poolcost.py</code>·<code>poolcost-results.txt</code> 를 더함.</li>
+</ul>
+</section>
+
+<section id="files">
+<h2>10. 파일 목록</h2>
+<table>
+<tr><th>파일</th><th>내용</th></tr>
+<tr><td><code>Scene/Decal.h</code>, <code>Scene/Decal.cpp</code> <span class="tag v">새</span></td><td><code>Decal</code> 컴포넌트, <code>Reflect</code>, <code>ComputeBox</code>. 6단계에서 <code>DecalLook</code>·<code>ReflectDecalLook</code>·<code>MakeBox</code> 를 뽑음</td></tr>
+<tr><td><code>Graphics/RendererDecal.cpp</code> <span class="tag v">새</span></td><td><code>PrepareDecals</code>, <code>RenderDecals</code>, <code>GetDecalPipeline</code>, <code>EnsureDecalCopyTargets</code>, <code>DestroyDecalCopyTargets</code>, <code>DestroyDecals</code></td></tr>
+<tr><td><code>Shaders/Decal.hlsli</code><br><code>DecalVertexShader.hlsl</code><br><code>DecalPixelShader.hlsl</code><br><code>DecalSurfacePixelShader.hlsl</code><br><code>DecalCopyPixelShader.hlsl</code> <span class="tag v">새</span></td><td>상수·투영·페이드·lod<br><code>VS_Decal</code><br><code>PS_DecalColor</code><br><code>PS_DecalSurface</code><br><code>PS_DecalCopy</code></td></tr>
+<tr><td><code>Shaders/Wetness.hlsli</code> <span class="tag v">새</span>, <code>Shaders/MaterialSurface.hlsli</code></td><td><code>ApplyWetness</code>·<code>ApplyWetNormal</code>·<code>SpecularAntiAliasing</code> 를 옮김</td></tr>
+<tr><td><code>Graphics/ShaderConstants.h</code></td><td><code>DecalConstants</code>(192 B), <code>kCBSlotDecal</code>, <code>kSRVSlotDecalRoughness</code>, <code>kStencilNoDecal</code>, <code>kMaxDecalsPerView</code></td></tr>
+<tr><td><code>Graphics/Renderer.h</code>, <code>Graphics/Renderer.cpp</code></td><td>셰이더·패스·레이아웃 표, cbuffer 대조 표<br><code>BuildPassDescs</code>(데칼 패스 설명 3개)<br>설정 <code>decals</code>, 통계, <code>ViewTarget</code> 의 데칼 셋·복사 타깃</td></tr>
+<tr><td><code>Graphics/RendererDeferred.cpp</code></td><td><code>GBufferFormat</code>, 장면 셋 만들기·지우기, 1a 호출, G-buffer PSO 스텐실, <code>SetStencilRef</code></td></tr>
+<tr><td><code>Graphics/RendererOutline.cpp</code></td><td>외곽선 스텐실 마스크 0x01</td></tr>
+<tr><td><code>Editor/Editor.cpp</code><br><code>Editor/DebugUI.cpp</code><br><code>Editor/EditorAutomation.cpp</code><br><code>App/AppBase.cpp</code></td><td>상자·화살표·선택, Stats 줄<br>"Decals" 체크박스<br>렌더 통계 줄<br><code>--decals=</code></td></tr>
+<tr><td><code>SherlockEngine.vcxproj</code>, <code>.filters</code></td><td>새 파일, FxCompile 4개</td></tr>
+<tr><td><code>Projects/SherlockTestScenes/Scripts/Tests/make_decal_test_scene.py</code>, <code>Assets/Scenes/Decal.json</code>, <code>Assets/Textures/Decal/</code> <span class="tag v">새</span></td><td>테스트 맵과 텍스처</td></tr>
+<tr><td><code>docs/report/data/2026-12-14-decal/</code> <span class="tag v">새</span></td><td>실행 스크립트, 비교 도구, 원자료</td></tr>
+</table>
+</section>
+<section id="pool">
+<h2>11. 런타임 데칼 풀 (6단계)</h2>
+<p>2026-12-14 덧붙임. <a href="decal-plan.html#s6">계획 6단계</a>대로, 재생 중 스크립트가 총자국 같은 데칼을 찍는 풀을 구현했습니다. 셰이더·패스·PSO 는 그대로이고, 렌더러가 풀의 칸을 배치 데칼과 같은 경로로 그립니다.</p>
+<figure><img src="../../images/2026-12-14-decal-pool.png" alt="G 자리 재생 장면과 뷰 상한"><figcaption>그림 6. G 자리(<code>--cam-look=6.5,2.6,4.6;6.5,0.9,8.4 --play=1 --frame-dt=0.0166667</code>, TAA 끔).<br>위 4장(재생 시간 순서, 재생은 자동 검증 프레임 9에 시작):<br>— 0.35 s: 11발.<br>— 1.0 s: 24발을 다 찍어 20칸이 살아 있고, 처음 4발(벽 맨 윗줄)은 덮어써져 없음.<br>— 2.35 s: 먼저 찍은 칸부터 옅어짐.<br>— 3.2 s: 수명이 지난 칸이 사라져 18칸.<br>왼쪽 아래: 회전 0, 화살표 텍스처로 바꾼 임시 씬. 벽 자국은 월드 위쪽, 바닥 자국은 월드 +Z 를 가리킴.<br>오른쪽 아래: 바닥에 풀 256칸을 채운 임시 씬에서, 배치 데칼 10개를 켠 그림과 끈 그림의 차이(빨강). 배치 데칼 자리 말고는 풀의 맨 앞줄 왼쪽 10칸(가장 먼저 찍은 칸)만 다름.</figcaption></figure>
+
+<h3 id="pool-impl">11.1 구현</h3>
+<table>
+<tr><th>자리</th><th>내용</th></tr>
+<tr><td><code>Scene/Decal.h</code></td><td><code>Decal</code> 의 모양 필드를 구조체 <code>DecalLook</code> 으로 뽑아 <code>Decal</code> 과 <code>DecalPool</code> 이 함께 상속합니다. 옮긴 필드는 텍스처, 크기, 색, 금속성·거칠기, 노멀 세기, affect 세 개, 각도·가장자리 페이드, UV, <code>sortOrder</code> 입니다.<br><code>ReflectDecalLook</code> 은 키 이름·순서를 그대로 지켜 기존 씬 파일을 그대로 읽습니다.<br>상자 계산은 <code>Decal::MakeBox(회전, 중심, 크기)</code> 로 뽑아 <code>ComputeBox</code> 와 풀이 함께 씁니다.</td></tr>
+<tr><td><code>Scene/DecalPool.h/.cpp</code> <span class="tag v">새</span></td><td><code>Spawn(위치, 노멀, 회전, 크기 배율)</code>: 상자 +Y 축을 노멀로 두고, X = 노멀 × 기준 축, Z = X × Y 로 정한 뒤 노멀 둘레로 돌립니다. 기준 축은 노멀의 |y| 가 0.999 보다 크면 월드 Z, 아니면 월드 Y 입니다.<br>칸은 링 버퍼(<code>capacity</code> 1~256, 기본 64)이고, 가득 차면 가장 오래된 칸을 덮어씁니다.<br><code>Update(dt)</code> 가 나이를 늘리고, <code>lifetime</code> 이 지난 칸을 오래된 쪽부터 뺍니다. 불투명도 배율은 <code>(lifetime − 나이) / fadeTime</code> 이며 범위는 0~1 입니다.<br>재생 중 <code>capacity</code> 를 바꾸면 칸을 비우고 다시 잡습니다.</td></tr>
+<tr><td><code>Graphics/RendererDecal.cpp</code></td><td><ul><li>GPU 자원 키를 (컴포넌트, 칸 번호) 로 바꿨습니다(배치 데칼은 칸 0).</li><li>버퍼·셋·텍스처 맞추기는 <code>PrepareGpuDecal</code>, 상수 채우기는 <code>MakeDecalConstants</code> 로 뽑았습니다.</li><li><code>PrepareDecals</code> 는 배치 데칼과 켜진 풀을 함께 <code>sortOrder</code> 로 안정 정렬합니다. 편집 모드를 포함해 매 프레임 풀의 0~capacity−1 칸 버퍼·셋을 맞춰 두고, 살아 있는 칸만 오래된 것부터 상수를 올립니다. 페이드는 <code>color.a</code> 에 곱합니다.</li><li>뷰 상한을 넘으면 <code>FrameDecal::runtimeSerial</code> 순번이 작은 풀 칸부터 뺍니다. 이 순번은 모든 풀이 함께 세므로(<code>DecalPool.cpp</code>), 풀이 여럿이어도 가장 오래된 자국부터 빠집니다.</li><li>프로브 캡처 뷰처럼 <code>RenderDecals</code> 의 <code>includeRuntime</code> 이 거짓이면 풀 칸을 그리지 않습니다.</li></ul></td></tr>
+<tr><td>에디터·통계</td><td>풀 오브젝트의 선택 상자는 ±0.25 m 이고, 고르면 살아 있는 칸의 상자를 회색 선으로 그립니다.<br>Stats 줄에 <code>decals: N (runtime M)</code>, 자동 검증 렌더 통계 줄에 <code>runtimeDecals=</code> 를 더했습니다.</td></tr>
+<tr><td><code>Core/EngineApi.h</code></td><td><code>Decal</code> 의 상속 구조 변경과 새 컴포넌트 추가에 따라 <code>SHERLOCK_SCRIPT_API_VERSION</code> 을 8 → 9 로 올렸습니다.</td></tr>
+<tr><td>테스트</td><td><code>Decal.json</code> 에 G 자리를 추가했습니다. 벽 <code>WallG</code>(앞면 z = 8.85)와 풀 <code>PoolG_BulletHoles</code> 를 두었으며, 풀 설정은 capacity 20, 수명 3 s, 페이드 1 s, 총자국 0.2 × 0.1 × 0.2 m, 기본색 + 노멀입니다.<br>같은 오브젝트의 스크립트 <code>DecalSpawnTest</code>(<code>Projects/SherlockTestScenes/Scripts/Tests/</code>)가 2 프레임마다 한 발씩 벽 격자 12발 → 벽 군집 6발 → 바닥 줄 6발로 모두 24발을 찍습니다.<br>검증용 속성으로 <code>rotate</code>(끄면 회전 0)와 <code>fillGrid</code>(비용 측정용 격자 채우기)가 있습니다.</td></tr>
+</table>
+
+<h3 id="pool-verify">11.2 검증</h3>
+<p>Debug, D3D11, <code>--play=1 --frame-dt=0.0166667</code>(재생은 자동 검증 프레임 9에 시작). 숫자는 자동 검증 렌더 통계 줄입니다.</p>
+<table>
+<tr><th>무엇</th><th>결과</th></tr>
+<tr><td>편집 모드 회귀</td><td><ul><li>G 자리(<code>WallG</code>·풀)를 뺀 임시 씬에서 전체 시점이 4단계 최종 그림과 0 px 입니다. B·C 시점, 외곽선(<code>--select=Celeste</code>), DamagedHelmet·CharacterMaterials·Rain 도 0 px 입니다.</li><li>A·D·E 근접 시점은 처음 비교에서 4단계 그림과 8비트 채널값 최대 4 차이가 났습니다. 새 바이너리로 A 는 세 번, D 는 네 번 찍으니 4단계 그림과 0 px 인 실행이 있었습니다(A 는 세 번 중 한 번, D 는 네 번 중 세 번). E 는 TAA 를 켠 시점이라 새 바이너리끼리도 실행마다 채널값 최대 5 차이가 났고, 세 번 모두 4단계 그림과 채널값 최대 4~5 차이였습니다. 실행마다 생기는 흔들림이고 리팩터링 탓이 아니라고 봤습니다. A·D 는 격자 텍스처(<code>DecalGrid</code>)를 보는 시점이며, 흔들리는 원인은 확인하지 않았습니다.</li><li>전체 시점에는 G 자리의 벽이 보이므로, 그대로의 <code>Decal.json</code> 은 4단계 그림과 다릅니다(계획에는 "G 자리는 화면 밖"이라고 적었으나 실제로는 보입니다).</li></ul></td></tr>
+<tr><td>위치·방향</td><td>자국이 쏜 지점(벽 격자·군집, 바닥 줄)에 섭니다. 회전 0 의 화살표가 벽에서는 월드 위쪽, 바닥에서는 월드 +Z 를 가리킵니다(그림 6 왼쪽 아래).</td></tr>
+<tr><td>덮어쓰기·페이드·수명</td><td><code>runtimeDecals</code> 변화: 프레임 12에 2 / 30에 11 / 70·150에 20 / 200에 18 / 215에 11 / 250에 0.<br>로그는 "24발 끝 (살아 있는 칸 20)"이며, 프레임 70 그림에서 벽 맨 윗줄(처음 4발)이 없습니다.</td></tr>
+<tr><td>캐시</td><td><code>drawListRebuilds</code> 는 재생 중 어느 프레임에서나 2(씬 로드, 재생 시작)로, 24발을 찍는 동안 늘지 않습니다.</td></tr>
+<tr><td>재생 정지</td><td><code>--stop-at=70</code> 뒤 프레임 90: <code>decals=10 runtimeDecals=0</code>(배치 데칼 10개 그대로). <code>drawListRebuilds</code> 는 정지 때 한 번 늘어 3입니다.</td></tr>
+<tr><td>뷰 상한</td><td>풀 256칸 + 배치 데칼 10개 임시 씬: <code>decals=266 decalsDrawn=256</code>, 경고 한 번. 풀에서 가장 먼저 찍은 10칸이 빠졌습니다(그림 6 오른쪽 아래).<br>풀 두 개(격자 256칸을 먼저 채우고 G 풀에 20칸을 찍음) + 배치 데칼 10개: <code>decals=286 decalsDrawn=256</code>. 격자에서 가장 먼저 찍은 30칸만 빠지고 G 벽 자국 20개는 모두 남았습니다.</td></tr>
+<tr><td>에디터 선택</td><td><code>--select=PoolG_BulletHoles</code>, 프레임 70: 살아 있는 칸 20개의 상자가 회색 선으로 그려집니다.</td></tr>
+<tr><td>노멀 페이드</td><td>노멀 디버그 뷰(<code>--debug-view=2</code>)에서 벽 둘째 줄 자국 띠와 바탕 노멀의 차이 합은 프레임 70에 32368, 150에 31461, 200에 2950입니다. 색과 함께 노멀도 옅어집니다. 거칠기 페이드는 따로 재지 않았습니다.</td></tr>
+<tr><td>백엔드</td><td>D3D12 + GBV, 프레임 70(20칸): GBV 오류 없음, 경고는 기존 것 1건.</td></tr>
+<tr><td>겹친 자국</td><td>벽 군집 6발: 나중 자국의 노멀·거칠기가 앞 자국을 덮어, 앞 자국의 구덩이가 나중 자국의 둥근 가장자리에서 잘립니다(그림 7). 계획 3.8·6단계에 적은 대로입니다.</td></tr>
+</table>
+<figure><img src="../../images/2026-12-14-decal-pool-cluster.png" alt="겹친 총자국 군집"><figcaption>그림 7. 벽 군집 6발과 아래 격자 자국 하나(프레임 70). 왼쪽 조명, 오른쪽 노멀 디버그 뷰(<code>--debug-view=2</code>). 겹친 곳에서는 나중 자국의 노멀이 앞 자국을 덮습니다.</figcaption></figure>
+<p>확인하지 못한 것: 프로브 캡처에서 풀 칸이 빠지는지는 코드 경로만 봤고 그림으로 확인하지는 않았습니다. 1080p 비용은 재지 않았고, 재생 중 에디터에서 capacity 를 바꾸는 동작도 확인하지 않았습니다.</p>
+
+<h3 id="pool-perf">11.3 비용</h3>
+<p>Release, D3D11, 전체 시점 조건에서 마지막 200 프레임 평균으로 같은 씬을 두 번씩 쟀습니다(<code>poolcost.py</code>, 원자료 <code>poolcost-results.txt</code>). 데칼은 모두 <a href="#perf">6장</a>의 rough256 과 같은 모양(얼룩 1 m, 0.75 m 격자 16×16, 색 + 거칠기)입니다. 같은 씬을 Debug 에서 돌리면 풀은 <code>decalsDrawn=256 runtimeDecals=256</code> 이고, 배치 데칼 256개 그림과 2 px 차이입니다.</p>
+<table>
+<tr><th>씬</th><th><code>gpu:Decal</code></th><th><code>gpu:DecalCopy</code></th><th><code>cpu:Prepare</code></th><th><code>cpu:BuildDrawList</code></th></tr>
+<tr><td>배치 데칼 256개, 편집 모드</td><td>0.098 / 0.103 ms</td><td>0.013 / 0.014 ms</td><td>0.189 / 0.084 ms</td><td>0.050 / 0.028 ms</td></tr>
+<tr><td>배치 데칼 256개, 재생</td><td>0.097 / 0.102 ms</td><td>0.013 / 0.014 ms</td><td>0.159 / 0.111 ms</td><td>0.038 / 0.032 ms</td></tr>
+<tr><td>풀 256칸 꽉 참, 재생</td><td>0.100 / 0.103 ms</td><td>0.013 / 0.014 ms</td><td>0.055 / 0.047 ms</td><td>0.006 / 0.005 ms</td></tr>
+<tr><td>풀 256칸, 살아 있는 칸 0, 재생</td><td>— (그리지 않음)</td><td>—</td><td>0.014 / 0.055 ms</td><td>0.006 / 0.025 ms</td></tr>
+</table>
+<ul>
+<li>GPU 비용은 같습니다. 같은 드로우를 같은 수만큼 하기 때문입니다.</li>
+<li>CPU 시간은 같은 씬을 두 번 잰 결과 사이에도 2~4배 흔들려 정밀하게 비교하기 어렵습니다. 다만 풀은 오브젝트 256개가 없어서 <code>cpu:BuildDrawList</code> 가 0.005~0.006 ms 로, 6장의 데칼 8개 씬(0.004~0.005 ms)과 비슷합니다. <code>cpu:Prepare</code> 도 두 번 모두 배치 데칼보다 작았습니다.</li>
+<li>살아 있는 칸이 0 이어도 칸 256개의 버퍼·셋을 매 프레임 맞추는 비용은 있습니다(이름·세대 비교만 하므로 작음).</li>
+</ul>
+
+<h3 id="pool-limits">11.4 한계와 파일</h3>
+<ul>
+<li><b>겹친 자국의 노멀·거칠기:</b> 앞 자국과 섞이지 않고, 나중 자국이 데칼 전 바탕과 섞인 값으로 덮어씁니다(그림 7). 총자국은 자주 겹치므로 눈에 띌 수 있습니다.</li>
+<li><b>움직이는 물체:</b> 자국은 월드 좌표에 고정됩니다. 움직이는 물체에 찍으면 물체가 자국 상자를 빠져나갑니다. 캐릭터(스키닝 메시)는 4단계 스텐실로 원래 받지 않습니다.</li>
+<li><b>메모리:</b> 풀마다 capacity 개의 상수 버퍼(192 B)·리소스 셋을 늘 들고 있습니다.</li>
+<li><b>뷰 상한:</b> 한 뷰 256개는 그대로입니다. 풀이 여럿이어도 합쳐서 256개입니다.</li>
+<li><b>재생 플래그:</b> 자동 검증의 <code>--play</code> 는 값이 있어야 켜집니다(<code>--play=1</code>). 값 없이 주면 재생하지 않습니다.</li>
+</ul>
+<p>이 단계에서 새로 만들거나 고친 파일은 다음과 같습니다.</p>
+<table>
+<tr><th>파일</th><th>내용</th></tr>
+<tr><td><code>Scene/DecalPool.h</code>, <code>Scene/DecalPool.cpp</code> <span class="tag v">새</span></td><td><code>DecalPool</code>(<code>Spawn</code>, <code>Clear</code>, <code>Update</code>, 칸 조회)</td></tr>
+<tr><td><code>Scene/Decal.h</code>, <code>Scene/Decal.cpp</code></td><td><code>DecalLook</code>, <code>ReflectDecalLook</code>, <code>MakeBox</code></td></tr>
+<tr><td><code>Graphics/RendererDecal.cpp</code>, <code>Graphics/Renderer.h</code></td><td><code>DecalKey</code>, <code>PrepareGpuDecal</code>, <code>MakeDecalConstants</code>, 풀 펼치기, 뷰 상한, <code>includeRuntime</code>, <code>Stats::runtimeDecals</code></td></tr>
+<tr><td><code>Graphics/RendererDeferred.cpp</code></td><td>프로브 뷰에서 <code>includeRuntime = false</code></td></tr>
+<tr><td><code>Editor/Editor.cpp</code>, <code>Editor/EditorAutomation.cpp</code></td><td>선택 상자·칸 상자, Stats 줄, <code>runtimeDecals=</code></td></tr>
+<tr><td><code>Core/EngineApi.h</code></td><td>스크립트 ABI 9</td></tr>
+<tr><td><code>SherlockEngine.vcxproj</code>, <code>.filters</code></td><td><code>DecalPool</code> 두 파일</td></tr>
+<tr><td><code>Projects/SherlockTestScenes/Scripts/Tests/DecalSpawnTest.h/.cpp</code> <span class="tag v">새</span><br><code>make_decal_test_scene.py</code><br><code>Assets/Scenes/Decal.json</code><br><code>Assets/Textures/Decal/DecalBulletHole*.png</code> <span class="tag v">새</span></td><td>G 자리, 총자국 텍스처, 스포너 스크립트</td></tr>
+<tr><td><code>docs/report/data/2026-12-14-decal/poolcost.py</code>, <code>poolcost-results.txt</code> <span class="tag v">새</span></td><td>비용 측정 씬, 원자료</td></tr>
+</table>
+</section>
+</main>
+</div>
+</body>
+</html>
