@@ -209,7 +209,11 @@ void EditorApp::ParseAutomation()
 	const std::wstring camMove = GetCommandLineOption(L"cam-move");
 	if (!camMove.empty())
 	{
-		m_auto.camMove = swscanf_s(camMove.c_str(), L"%f,%f,%f", &m_auto.camMoveDelta.x, &m_auto.camMoveDelta.y, &m_auto.camMoveDelta.z) == 3;
+		// x,y,z[,멈출 프레임] — 넷째 값이 있으면 그 프레임부터 멈춤 (움직이다 멈춘 뒤 TAA 가 가라앉는 것 측정)
+		float stopFrame = 0.0f;
+		const int count = swscanf_s(camMove.c_str(), L"%f,%f,%f,%f", &m_auto.camMoveDelta.x, &m_auto.camMoveDelta.y, &m_auto.camMoveDelta.z, &stopFrame);
+		m_auto.camMove = count >= 3;
+		m_auto.camMoveStopFrame = count == 4 ? static_cast<uint64_t>(stopFrame) : 0;
 	}
 	const std::wstring move = GetCommandLineOption(L"move");
 	if (!move.empty())
@@ -448,7 +452,7 @@ void EditorApp::RunAutomation()
 		{
 			camera.Rotate(XMConvertToRadians(a.camOrbitDeg), 0.0f);
 		}
-		if (a.camMove)
+		if (a.camMove && (a.camMoveStopFrame == 0 || frame < a.camMoveStopFrame))
 		{
 			const XMFLOAT3& p = camera.GetPosition();
 			camera.SetPosition(XMFLOAT3(p.x + a.camMoveDelta.x, p.y + a.camMoveDelta.y, p.z + a.camMoveDelta.z));

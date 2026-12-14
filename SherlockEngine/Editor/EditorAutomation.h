@@ -125,6 +125,7 @@ struct EditorAutomation
 	float spinDeg = 0.0f;
 	bool camMove = false;
 	DirectX::XMFLOAT3 camMoveDelta = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
+	uint64_t camMoveStopFrame = 0;   // 0 = 끝까지 움직임
 	std::string moveName;
 	DirectX::XMFLOAT3 moveDelta = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
 	uint64_t eventFrame = 0;

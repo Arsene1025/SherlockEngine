@@ -9,7 +9,8 @@
 //   (3) 잠금 (FSR2 lock): 가는 선·점 (ComputeThinFeatureConfidence 의 능선 판정) 이면 새 잠금. 수명이 1 을 넘는 잠금은 히스토리를
 //       이웃 상자로 자르는 것을 그만큼 풂 (lockContribution). 거친 밝기가 10 % 넘게 바뀌면·깊이 거절·반응 마스크면 풂
 //   (4) 히스토리 Catmull-Rom → 상자 자르기 (정지 + 업스케일이면 상자를 넓히고 이웃 최소·최대로 묶음) → 잠금만큼 원래 값으로
-//   (5) 이번 프레임 비중 α = 속도 비중 × 표본 신뢰도 / 평균 신뢰도, 깜빡임 f 면 절반까지 줄이고, 반응·깊이 거절만큼 1 쪽으로
+//   (5) 이번 프레임 비중 α = 속도 비중 (잠금만큼 정지 비중 쪽으로) × 표본 신뢰도 / 평균 신뢰도, 깜빡임 f 면 절반까지 줄이고,
+//       반응·깊이 거절만큼 1 쪽으로
 //   (6) 1/(1+Y) 무게로 섞음 → 히스토리 (u0) · 출력 hdr (u2). 메타 (u1) = (±깜빡임, 잠금 수명, 잠금 밝기, 0)
 Texture2D<float4> tsrHistory : register(t24);
 Texture2D<float4> tsrMetaPrev : register(t0);
@@ -24,8 +25,7 @@ RWTexture2D<float4> tsrOutput : register(u2);
 
 static const float kSampleWeightScale = 2.29f;      // exp(−2.29 d²): Blackman-Harris 근사 (옛 TAA 재구성 필터와 같음)
 static const float kAverageSampleWeight = 0.70f;    // 배율 1 에서 지터가 고를 때 표본 신뢰도의 평균 (∫ exp(−2.29 x²), 축마다 0.839)
-// 깜빡임 감지 (옛 TAA 와 같은 값, taa-flicker-detection-plan 4.3)
-static const float kFlickerStillSpeed = 0.25f;
+// 깜빡임 감지 (옛 TAA 와 같은 값, taa-flicker-detection-plan 4.3). 옛 TAA 와 달리 움직이는 픽셀도 감지함 (아래 (4))
 static const float kFlickerThreshold = 0.02f;
 static const float kFlickerRise = 0.25f;
 static const float kFlickerDecay = 0.9f;
@@ -285,11 +285,9 @@ void CS_TsrAccumulate(uint3 id : SV_DispatchThreadID)
             float side = prev >= 0.0f ? 1.0f : -1.0f;
             const float3 detect = upscaling ? filtered : center;
             const float d = log2(1.0f + max(detect.x, 0.0f)) - log2(1.0f + max(historyRaw.x, 0.0f));
-            if (speed > kFlickerStillSpeed)
-            {
-                f *= 0.5f;
-            }
-            else if (abs(d) > kFlickerThreshold)
+            // 옛 TAA 는 0.25 px/프레임 넘게 움직이면 f 를 매 프레임 절반으로 줄였지만, 그러면 움직이는 동안 가는 선이 표본에 걸렸다
+            // 빠졌다 하는 깜빡임을 못 잡음 (Nereides BaseTutorial_KJW). 움직여도 부호가 번갈아 바뀌는 픽셀만 f 가 쌓이므로 그대로 감지
+            if (abs(d) > kFlickerThreshold)
             {
                 const float s = d >= 0.0f ? 1.0f : -1.0f;
                 f = s != side ? min(f + kFlickerRise, 1.0f) : f * kFlickerDecay;
@@ -327,6 +325,9 @@ void CS_TsrAccumulate(uint3 id : SV_DispatchThreadID)
         if (tsrFeedback.y > 0.0f)
         {
             alpha = lerp(tsrFeedback.x, tsrFeedback.z, saturate(speed / tsrFeedback.y));
+            // 잠긴 가는 선은 움직여도 정지 비중 쪽으로: 빠른 비중(0.2)이면 선을 한 표본이 맞히고 못 맞히는 차가 그대로 화면에 나와
+            // 움직이는 동안 선이 깜빡임. 잠금은 깊이 거절·반응 마스크에서 이미 풀리므로 가려졌던 곳에 잔상을 남기지 않음
+            alpha = lerp(alpha, tsrFeedback.x, lockContribution);
         }
         alpha = min(1.0f, alpha * sampleWeight / kAverageSampleWeight);
         alpha *= 1.0f - kFlickerAlphaScale * abs(flickerOut);
