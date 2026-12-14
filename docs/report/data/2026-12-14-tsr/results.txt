@@ -156,3 +156,6 @@ Highlight 오류 0 경고 0
 UiShowcase 오류 0 경고 0
 Lightning 오류 0 경고 0
 GDDONE
+
+== main 합친 Debug D3D12 + GBV, Decal.json 60~61 ==
+TSR 1 첫 실행: builtin:flatnormal COPY_DEST 메시지 62 줄 (Draw Index 60 한 드로우), 다시 돌리자 0. TSR 0.5: 첫 실행은 62 프레임 전에 창이 닫혀(자동 종료 문구 없음) 다시 돌림 → 0. 옛 TAA: 0
