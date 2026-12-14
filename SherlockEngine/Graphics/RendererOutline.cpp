@@ -63,9 +63,10 @@ PipelineHandle Renderer::GetOutlinePipeline(bool skinned, bool mark)
 	return cached;
 }
 
-void Renderer::RenderOutlinePass(RHI::CommandList& cmd, TextureHandle output, uint32_t width, uint32_t height)
+void Renderer::RenderOutlinePass(RHI::CommandList& cmd, TextureHandle output, TextureHandle depth, uint32_t width, uint32_t height)
 {
-	if (!output.IsValid() || !m_mainView.depth.IsValid() || !m_outlineSet.IsValid()) return;
+	// depth: 출력 크기 깊이 (메인 뷰, 또는 TSR 출력 뷰 — 렌더 스케일 < 1 이면 TSR 깊이 PS 가 만든 것)
+	if (!output.IsValid() || !depth.IsValid() || !m_outlineSet.IsValid()) return;
 
 	// 대상 드로우를 먼저 고름 (오브젝트 하나가 서브메시 여러 개, 자식 오브젝트까지). 없으면 패스를 열지 않음.
 	m_outlineItems.clear();
@@ -89,11 +90,11 @@ void Renderer::RenderOutlinePass(RHI::CommandList& cmd, TextureHandle output, ui
 	// 스텐실을 써야 하므로 쓰기 가능한 DSV — 읽기 전용 DSV 는 D24S8 에서 스텐실까지 읽기 전용이 됨.
 	const ResourceState outputBefore = IsOffscreen() ? ResourceState::ShaderResource : ResourceState::RenderTarget;
 	cmd.Barrier(output, ResourceState::RenderTarget);
-	cmd.Barrier(m_mainView.depth, ResourceState::DepthWrite);
+	cmd.Barrier(depth, ResourceState::DepthWrite);
 	const RenderPassDesc pass{
 		.colors = { { .texture = output, .load = LoadOp::Load, .srgbView = m_settings.srgbOutput } },
 		.colorCount = 1,
-		.depth = { .texture = m_mainView.depth, .load = LoadOp::Load },
+		.depth = { .texture = depth, .load = LoadOp::Load },
 		.debugName = "OutlinePass",
 	};
 	cmd.BeginRenderPass(pass);
@@ -146,6 +147,6 @@ void Renderer::RenderOutlinePass(RHI::CommandList& cmd, TextureHandle output, ui
 	drawAll(lineStatic, lineSkin);
 
 	cmd.EndRenderPass();   // 다음 BeginRenderPass 가 참조값을 0 으로 되돌림
-	cmd.Barrier(m_mainView.depth, ResourceState::DepthRead);
+	cmd.Barrier(depth, ResourceState::DepthRead);
 	cmd.Barrier(output, outputBefore);
 }

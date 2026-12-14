@@ -61,6 +61,9 @@ struct PostProcessSettings
 	float taaFilterMinBlend = 0.0f;
 	bool taaFlickerDetection = true;
 	float taaFlickerGammaMax = 2.5f;
+	//   mode              0 = 옛 TAA (TaaPixelShader.hlsl), 1 = TSR 식 누적 (docs/features/tsr/tsr-plan.html: 잠금·깊이 거절·반응 마스크, 출력 해상도에서
+	//                     누적해 렌더 스케일 < 1 이면 업스케일도 함). 위 비중·깜빡임·필터 값을 같이 씀 (γ 넓히기는 쓰지 않음). 메인 뷰만
+	int taaMode = 0;
 
 	// 피사계 심도 (docs/features/dof/dof-plan.html, Graphics/RendererDof.cpp). 얇은 렌즈 모형: 카메라 fovY 와 센서 높이로 초점 거리 f 를
 	// 구하고 (f = 0.5 · 센서 높이 / tan(fovY / 2)), 조리개 지름 A = f / N. 초점 거리 S 에서 벗어난 깊이일수록 착란원(CoC)이 커져 흐려짐.

@@ -784,6 +784,7 @@ namespace
 								 { "taaFilterMinBlend", env.post.taaFilterMinBlend },
 								 { "taaFlickerDetection", env.post.taaFlickerDetection },
 								 { "taaFlickerGammaMax", env.post.taaFlickerGammaMax },
+								 { "taaMode", env.post.taaMode },
 								 { "dofEnabled", env.post.dofEnabled },
 								 { "dofFStop", env.post.dofFStop },
 								 { "dofSensorHeight", env.post.dofSensorHeight },
@@ -867,6 +868,8 @@ namespace
 		e.post.taaFilterMinBlend = post.value("taaFilterMinBlend", defaults.taaFilterMinBlend);
 		e.post.taaFlickerDetection = post.value("taaFlickerDetection", defaults.taaFlickerDetection);
 		e.post.taaFlickerGammaMax = post.value("taaFlickerGammaMax", defaults.taaFlickerGammaMax);
+		// TSR 식 누적 (docs/features/tsr/tsr-plan.html). 키가 없으면 옛 TAA
+		e.post.taaMode = std::clamp(post.value("taaMode", defaults.taaMode), 0, 1);
 		// 피사계 심도 (docs/features/dof/dof-plan.html). 키가 없으면(이전 씬 파일) 꺼진 기본값
 		e.post.dofEnabled = post.value("dofEnabled", defaults.dofEnabled);
 		e.post.dofFStop = post.value("dofFStop", defaults.dofFStop);

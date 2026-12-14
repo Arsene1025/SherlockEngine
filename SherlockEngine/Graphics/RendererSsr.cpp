@@ -132,7 +132,7 @@ void Renderer::RenderSsr(RHI::CommandList& cmd, ViewTarget& view, bool mainView)
 	SsrConstants constants = {};
 	constants.trace = DirectX::XMFLOAT4(static_cast<float>(steps), std::clamp(post.ssrMaxDistance, 1.0f, 100.0f), std::clamp(post.ssrThickness, 0.02f, 2.0f), maxRoughness);
 	constants.fade = DirectX::XMFLOAT4(std::clamp(post.ssrIntensity, 0.0f, 1.0f), std::clamp(post.ssrEdgeFade, 0.0f, 0.5f), 0.6f * maxRoughness, 10.0f);
-	const bool taa = TaaActive();
+	const bool taa = TaaActive() || (&view == &m_mainView && m_tsrThisFrame);   // TSR 도 누적함
 	constants.jitter = DirectX::XMFLOAT4(taa ? static_cast<float>(view.temporal.frameIndex % 64) : 0.0f, 1.0f, debug ? 1.0f : 0.0f, 0.0f);
 	m_device->UpdateBuffer(m_ssrCB, &constants, sizeof(constants));
 

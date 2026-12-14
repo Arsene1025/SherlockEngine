@@ -48,6 +48,10 @@ struct EditorAutomation
 	bool setPosition = false;
 	DirectX::XMFLOAT3 position = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
 	std::wstring savePath, loadPath, screenshotPath;
+	// --screenshot-frames=a-b: 한 실행 안에서 a~b 프레임을 하나씩 저장 (<screenshot 이름>_<N>.png). N 번 파일 = --exit-after=N --screenshot 이 찍었을 화면.
+	// --real-input=1 이 없으면 자동 검증 중 실제 마우스·키보드는 무시함 (docs/features/tsr/tsr-plan.html 0단계)
+	uint64_t screenshotFirst = 0, screenshotLast = 0;
+	bool realInput = false;
 	bool dumpObjects = false;
 	std::string texSettingName;
 	TextureImportSettings texSetting;   // --tex-setting=이름;압축0|1;밉;최대크기 (12 프레임째 임포트 설정 변경 + 그 텍스처만 다시 읽기. Inspector 의 Apply 와 같은 경로)

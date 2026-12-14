@@ -403,7 +403,7 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 	// 모션 블러: 디버그 뷰(알베도·노멀·속도 …)에서는 건너뜀 — 디버그 색이 번지면 읽을 수 없음
 	bool motionBlur = post.motionBlurEnabled && post.motionBlurIntensity > 0.0f && m_settings.debugView == 0 && view.temporalSet.IsValid();
 	// TAA: 꺼졌거나 디버그 뷰인 프레임은 히스토리를 버림 → 다시 켠 첫 프레임은 이번 프레임을 그대로 히스토리로 씀
-	bool taa = TaaActive() && view.temporalSet.IsValid();
+	bool taa = TaaActive() && view.temporalSet.IsValid() && !view.tsrOutput;   // TSR 출력 뷰는 RunTsr 가 이미 누적함
 	if (taa && !EnsureTaaTargets(view))
 	{
 		taa = false;
@@ -481,7 +481,7 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 
 	// 측정용 (--lightning-pre-taa=1): 번개를 TAA 앞에 그려 TAA 가 얼마나 지우는지 비교 (보통은 아래 블룸 앞에서 그림)
 	const bool drawLightning = !m_activeLightningKeys.empty() && m_settings.debugView == 0;
-	if (drawLightning && m_settings.lightningPreTaa)
+	if (drawLightning && m_settings.lightningPreTaa && !view.tsrOutput)   // TSR 경로는 RunTsr 가 누적 앞에 그림
 	{
 		GpuProfileScope gpuScope(cmd, "Lightning");
 		DrawLightning(cmd, view);

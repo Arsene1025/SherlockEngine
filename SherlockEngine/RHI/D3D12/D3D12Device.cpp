@@ -1315,7 +1315,7 @@ SamplerHandle D3D12Device::CreateSampler(const SamplerDesc& descIn)
 	sd.AddressU = D3D12Convert::ToD3D12(descIn.addressU);
 	sd.AddressV = D3D12Convert::ToD3D12(descIn.addressV);
 	sd.AddressW = D3D12Convert::ToD3D12(descIn.addressW);
-	sd.MipLODBias = 0.0f;
+	sd.MipLODBias = descIn.mipLodBias;
 	sd.MaxAnisotropy = descIn.maxAnisotropy;
 	// 비교 필터가 아니면 ComparisonFunc 는 무시되지만 Debug Layer 가 "의도가 아닐 것"이라 경고함. 그래서
 	// NEVER 로 채워 둠.

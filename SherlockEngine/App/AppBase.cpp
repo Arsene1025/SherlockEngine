@@ -160,6 +160,22 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 	number(L"taa-filter", settings.taaFilterOverride);                    // TAA 이번 프레임 재구성 필터 폭 (픽셀, 0 = 끔)
 	number(L"taa-filter-min", settings.taaFilterMinBlendOverride);        // TAA 재구성 필터 최소 섞기 (0 = 깜빡이는 픽셀에만, 1 = 모든 픽셀)
 	number(L"taa-flicker-gamma", settings.taaFlickerGammaOverride);      // TAA 깜빡이는 픽셀의 클립 상자 최대 배율
+	// TSR 식 누적·업스케일 (docs/features/tsr/tsr-plan.html) — 저장하지 않음
+	number(L"render-scale", settings.renderScale);       // 메인 뷰 렌더 배율 (0.25~1). 1 보다 작으면 TSR 이 출력 크기로 올림
+	number(L"tsr-reactive", settings.tsrReactive);       // 반응 마스크 배율 (0 = 끔)
+	number(L"tsr-mip-bias", settings.tsrMipBias);        // 재질 밉 바이어스에 더하는 값 (log2(배율) + 이 값)
+	flag(L"tsr-lock", settings.tsrLock);                  // 잠금 (가는 선·점)
+	flag(L"tsr-depth", settings.tsrDepthClip);            // 깊이 거절 (드러난 곳)
+	const std::wstring tsr = GetCommandLineOption(L"tsr");   // 0 = 옛 TAA, 1 = TSR (씬 값 덮어쓰기)
+	if (!tsr.empty())
+	{
+		settings.taaModeOverride = tsr != L"0" ? 1 : 0;
+	}
+	const std::wstring tsrDebug = GetCommandLineOption(L"tsr-debug");   // 0 끔, 1 잠금, 2 깊이 거절, 3 반응, 4 깜빡임
+	if (!tsrDebug.empty())
+	{
+		settings.tsrDebug = std::clamp(_wtoi(tsrDebug.c_str()), 0, 4);
+	}
 	number(L"dof-fstop", settings.dofFStopOverride);   // 조리개 값 N
 	number(L"dof-focus", settings.dofFocusOverride);   // 수동 초점 거리 (m)
 	number(L"dof-speed", settings.dofSpeedOverride);   // 초점이 다가가는 빠르기 (1/초, 0 = 바로)
@@ -484,6 +500,13 @@ bool AppBase::Initialize()
 	}
 
 	if (!OnInitialize()) return false;
+
+	// --fixed-dt=<초>: 프레임마다 같은 시간만큼 진행 (자동 검증에서 실행마다 같은 프레임 = 같은 장면. docs/features/tsr/tsr-plan.html 0단계)
+	if (const std::wstring fixedDt = GetCommandLineOption(L"fixed-dt"); !fixedDt.empty())
+	{
+		m_engine.GetTime().forcedDeltaTime = static_cast<float>(_wtof(fixedDt.c_str()));
+		Log::Info("고정 시간 간격 %.6f 초 (--fixed-dt)", static_cast<double>(m_engine.GetTime().forcedDeltaTime));
+	}
 
 	// 자동 검증 모드(--exit-after)에서는 포커스를 가져오지 않음. 사용자가 다른 창(게임 등)을 쓰는 중일 수 있기 때문임.
 	if (GetCommandLineOption(L"exit-after").empty())

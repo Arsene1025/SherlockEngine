@@ -635,7 +635,7 @@ SamplerHandle D3D11Device::CreateSampler(const SamplerDesc& descIn)
 	sd.AddressU = D3D11Convert::ToD3D11(descIn.addressU);
 	sd.AddressV = D3D11Convert::ToD3D11(descIn.addressV);
 	sd.AddressW = D3D11Convert::ToD3D11(descIn.addressW);
-	sd.MipLODBias = 0.0f;
+	sd.MipLODBias = descIn.mipLodBias;
 	sd.MaxAnisotropy = descIn.maxAnisotropy;
 	sd.ComparisonFunc = (descIn.filter == SamplerFilter::Comparison) ? D3D11Convert::ToD3D11(descIn.compareFunc) : D3D11_COMPARISON_NEVER;
 	std::memcpy(sd.BorderColor, descIn.borderColor, sizeof(sd.BorderColor));

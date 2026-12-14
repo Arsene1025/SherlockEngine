@@ -12,9 +12,15 @@ Texture2D<float2> velocityTexture : register(t7);    // uv(이번) − uv(지난
 Texture2D<float4> historyTexture : register(t24);     // TAA: 지난 프레임 결과 (다른 패스는 흰 텍스처)
 
 // 화면 픽셀 → 이 픽셀의 속도 (픽셀 단위). 화면 밖은 가장자리 값.
+// 속도 버퍼가 화면보다 작을 수 있음 (TSR 렌더 스케일 < 1: 후처리는 출력 크기, 속도는 렌더 크기 — docs/features/tsr/tsr-plan.html 4단계).
+// 그래서 같은 UV 의 속도 픽셀을 읽음. 크기가 같으면 예전과 같은 픽셀.
 float2 LoadVelocityPixels(int2 pixel)
 {
-    const int2 clamped = clamp(pixel, int2(0, 0), int2(screenParams.xy) - 1);
+    uint velocityWidth, velocityHeight;
+    velocityTexture.GetDimensions(velocityWidth, velocityHeight);
+    const float2 velocitySize = float2(velocityWidth, velocityHeight);
+    const int2 mapped = int2((float2(pixel) + 0.5f) * velocitySize * screenParams.zw);
+    const int2 clamped = clamp(mapped, int2(0, 0), int2(velocitySize) - 1);
     return velocityTexture.Load(int3(clamped, 0)) * screenParams.xy;
 }
 

@@ -332,6 +332,9 @@
     <ClCompile Include="Graphics\RendererSsr.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\RendererTsr.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="Graphics\RendererRainWaves.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
@@ -892,6 +895,15 @@
     <FxCompile Include="Shaders\SsrCompositePixelShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Shaders\TsrPrepareComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\TsrAccumulateComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\TsrDepthPixelShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
     <FxCompile Include="Shaders\RainWaveSimComputeShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
@@ -1015,6 +1027,9 @@
       <Filter>Assets\Config</Filter>
     </None>
     <None Include="Shaders\Ssr.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\Tsr.hlsli">
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\RainWave.hlsli">

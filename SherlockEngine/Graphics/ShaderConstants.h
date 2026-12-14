@@ -121,6 +121,19 @@ constexpr uint32_t kUAVSlotDofFocus = 2;        // u2 초점 버퍼 (초점 패�
 constexpr uint32_t kCBSlotSsr = 4;              // b4 SsrConstants (뷰마다 한 번)
 constexpr uint32_t kSRVSlotSsrColor = 44;       // t44 ssrColor (rgb = 반사 색, a = 신뢰도)
 constexpr uint32_t kUAVSlotSsrColor = 0;        // u0 추적 출력
+// TSR 식 시간 누적·업스케일 (docs/features/tsr/tsr-plan.html, Graphics/RendererTsr.cpp, Shaders/Tsr.hlsli). 컴퓨트 둘 + 깊이 PS 하나.
+//   준비 (Layout_TsrPrepare)    b0, b4, t13 hdr, t23 깊이, t7 속도, t0 불투명 사본, u0 재구성 깊이 (이번), u1 재구성 깊이 (다음 프레임 몫, 지움),
+//                               u2 잠금 밝기, u3 거친 밝기 (렌더/8), u4 반응 마스크
+//   누적 (Layout_TsrAccumulate) b0, b4, t13 hdr, t23 깊이, t7 속도, t24 히스토리 (지난), t0 메타 (지난), t1 재구성 깊이, t2 잠금 밝기,
+//                               t3 거친 밝기, t4 반응 마스크, s6 선형 Clamp, u0 히스토리 (이번), u1 메타 (이번), u2 출력 hdr
+//   깊이 (Layout_TsrDepth)      b4, t23 깊이 — 렌더 스케일 < 1 일 때 출력 크기 깊이를 만드는 풀스크린 PS (SV_Depth)
+// 컴퓨트 레이아웃끼리, 그리고 깊이 PS 의 셋 하나뿐이라 다른 셋과 레지스터가 겹치지 않음 (t0~t4 는 재질 슬롯이지만 재질 셋과 같이 꽂히지 않음).
+constexpr uint32_t kCBSlotTsr = 4;              // b4 TsrConstants
+constexpr uint32_t kSRVSlotTsrAux0 = 0;         // t0 준비: 불투명 사본 / 누적: 지난 메타
+constexpr uint32_t kSRVSlotTsrReconDepth = 1;   // t1 재구성 깊이 (R32_UINT)
+constexpr uint32_t kSRVSlotTsrLockLuma = 2;     // t2 잠금 밝기 (R16F, 렌더 크기)
+constexpr uint32_t kSRVSlotTsrCoarseLuma = 3;   // t3 거친 밝기 (R16F, 렌더/8)
+constexpr uint32_t kSRVSlotTsrReactive = 4;     // t4 반응 마스크 (R8, 렌더 크기)
 // GPU 클러스터 비닝 (컴퓨트, docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html). 셋 하나 (Layout_ClusterBin, 뷰마다 한 벌).
 constexpr uint32_t kCBSlotClusterBin = 13;          // b13 ClusterBinConstants (뷰마다 Dynamic 한 벌, 프레임에 한 번)
 constexpr uint32_t kSRVSlotLightBounds = 7;         // t7 조명 경계 구 (월드, float4 — t15 와 같은 번호. w ≤ 0 은 방향광·빛 없음). 비닝 셋 전용
@@ -597,6 +610,16 @@ struct alignas(16) SsrConstants
 	DirectX::XMFLOAT4 jitter;  // x = 지터 씨앗 (프레임 번호, TAA 가 꺼지면 0), y = 지터 켬, z = 디버그 뷰 24, w = 비움
 };
 
+// b4 (TSR 준비·누적·깊이 셋): RendererTsr.cpp RunTsr 가 프레임마다 한 번 올림. 렌더 = 씬을 그린 크기, 출력 = 후처리·화면 크기.
+struct alignas(16) TsrConstants
+{
+	DirectX::XMFLOAT4 size;       // xy = 렌더 크기, zw = 출력 크기 (픽셀)
+	DirectX::XMFLOAT4 jitter;     // xy = 지터가 그림을 민 양 (렌더 픽셀, (jx, −jy) · 0.5 · 렌더 크기), z = 지터 위상 수, w = 히스토리 있음
+	DirectX::XMFLOAT4 feedback;   // x = 정지 비중 (또는 고정 비중), y = 빠른 비중에 닿는 속도 (출력 픽셀/프레임, 0 = 고정), z = 빠른 비중, w = 깜빡임 감지 켬
+	DirectX::XMFLOAT4 options;    // x = 잠금 켬, y = 깊이 거절 켬, z = 반응 마스크 배율 (0 = 끔·이번 프레임 효과 없음), w = 디버그 표시 (0 끔, 1 잠금, 2 깊이 거절, 3 반응, 4 깜빡임)
+	DirectX::XMFLOAT4 extra;      // x = 노출, y = 재구성 필터 폭 (렌더 픽셀), z = 필터 최소 섞기 (배율 1 일 때), w = 깜빡임 상자 최대 배율 γmax (감지 끔 = 1)
+};
+
 // b4 (파동 시뮬레이션·기울기 셋): RendererRainWaves.cpp DispatchRainWaves 가 걸음마다 올림 (shift 와 발 깊이만 걸음마다 다름).
 // 격자 칸 (i, j) 의 가운데 = (grid.x + (i + 0.5) · grid.z, grid.y + (j + 0.5) · grid.z). 높이 단위는 m.
 struct alignas(16) RainWaveConstants
@@ -829,6 +852,7 @@ static_assert(sizeof(SsaoConstants) == 544, "SsaoConstants: 16 * 2 + 16 * 32");
 static_assert(offsetof(SsaoConstants, kernel) == 32, "SsaoConstants.kernel");
 static_assert(sizeof(DofConstants) == 64, "DofConstants: float4 네 칸");
 static_assert(sizeof(SsrConstants) == 48, "SsrConstants: float4 세 칸");
+static_assert(sizeof(TsrConstants) == 80, "TsrConstants: float4 다섯 칸");
 static_assert(sizeof(RainWaveConstants) == 48 + 16 * kMaxRainWaveFeet, "RainWaveConstants: 머리 48 B + 발 32 × 16 B = 560 B");
 static_assert(sizeof(SssConstants) == 16 * (kMaxSssSamples + 2), "SssConstants: 커널 25 + 파라미터 2");
 static_assert(offsetof(SssConstants, params) == 16 * kMaxSssSamples, "SssConstants.params");

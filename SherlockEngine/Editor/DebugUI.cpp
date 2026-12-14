@@ -242,6 +242,15 @@ void DebugUI::DrawRenderSettingsPanel(Renderer& renderer, RHI::Device& device)
 	ImGui::Checkbox("Specular AA", &settings.specularAA);   // 노멀이 픽셀 안에서 많이 바뀌는 곳의 거칠기를 키움 (좁은 하이라이트 깜빡임)
 	SameLineIfFits(CheckboxWidth("TAA flicker view"));
 	ImGui::Checkbox("TAA flicker view", &settings.taaFlickerDebug);   // TAA 결과 대신 깜빡임 값 f (빨강). 감지가 켜졌을 때만 값이 섬
+	// TSR (docs/features/tsr/tsr-plan.html): 렌더 스케일 < 1 이면 TAA 를 꺼도 TSR 이 업스케일함. 디버그 뷰는 배율 1
+	ImGui::SliderFloat("Render scale", &settings.renderScale, 0.25f, 1.0f, "%.3f");
+	ImGui::Checkbox("TSR lock", &settings.tsrLock);
+	SameLineIfFits(CheckboxWidth("TSR depth reject"));
+	ImGui::Checkbox("TSR depth reject", &settings.tsrDepthClip);
+	ImGui::SliderFloat("TSR reactive scale", &settings.tsrReactive, 0.0f, 4.0f, "%.2f");
+	ImGui::SliderFloat("TSR mip bias extra", &settings.tsrMipBias, -2.0f, 1.0f, "%.2f");
+	const char* tsrViews[] = { "Off", "Lock", "Depth reject", "Reactive", "Flicker" };
+	ImGui::Combo("TSR debug view", &settings.tsrDebug, tsrViews, IM_ARRAYSIZE(tsrViews));
 	SameLineIfFits(CheckboxWidth("Lightning"));
 	ImGui::Checkbox("Lightning", &settings.lightning);   // Lightning 낙뢰 (끄면 시간·그리기·번쩍임 안 함 — 비교용)
 	SameLineIfFits(CheckboxWidth("Lightning flash"));
@@ -513,6 +522,9 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene, const Renderer& renderer, int s
 		ImGui::Checkbox("TAA", &post.taaEnabled);
 		if (post.taaEnabled)
 		{
+			// 0 = 옛 TAA, 1 = TSR 식 누적 (docs/features/tsr/tsr-plan.html: 잠금·깊이 거절·반응 마스크, 렌더 스케일은 Render settings)
+			const char* taaModes[] = { "TAA (classic)", "TSR" };
+			ImGui::Combo("TAA mode", &post.taaMode, taaModes, IM_ARRAYSIZE(taaModes));
 			// 속도 비중 (docs/features/taa-adaptive/taa-velocity-feedback-plan.html): 정지 픽셀은 still, speed 픽셀/프레임 이상은 moving
 			ImGui::Checkbox("TAA velocity feedback", &post.taaVelocityFeedback);
 			if (post.taaVelocityFeedback)

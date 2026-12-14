@@ -14,7 +14,7 @@
 // 메인과 미리보기는 같은 함수(CreateViewTarget)로 만듦 — 텍스처를 하나 추가하면 (G-buffer, SSAO) 두 뷰가 함께
 // 받음. 깊이도 뷰가 가짐: 게임 모드도 장치의 깊이 버퍼가 아니라 여기서 만든 텍스처에 그림.
 
-bool Renderer::CreateViewTarget(ViewTarget& view, uint32_t width, uint32_t height, bool withColor, const char* name)
+bool Renderer::CreateViewTarget(ViewTarget& view, uint32_t width, uint32_t height, bool withColor, const char* name, uint32_t colorWidth, uint32_t colorHeight)
 {
 	DestroyViewTarget(view);
 	if (m_device == nullptr || width == 0 || height == 0) return false;
@@ -32,8 +32,8 @@ bool Renderer::CreateViewTarget(ViewTarget& view, uint32_t width, uint32_t heigh
 	if (withColor)
 	{
 		const TextureDesc color{
-			.width = width,
-			.height = height,
+			.width = colorWidth > 0 ? colorWidth : width,
+			.height = colorHeight > 0 ? colorHeight : height,
 			.format = Format::R8G8B8A8_UNORM,   // TYPELESS 리소스: sRGB RTV 로 그리고 UNORM SRV 로 읽음 (ImGui)
 			.mipLevels = 1,
 			.bindFlags = TextureBind_RenderTarget | TextureBind_ShaderResource,
@@ -182,10 +182,15 @@ void Renderer::SetSceneTarget(uint32_t width, uint32_t height)
 
 	m_sceneWidth = width;
 	m_sceneHeight = height;
+	DestroyTsrTargets();   // TSR 셋·출력 뷰가 메인 뷰 텍스처를 가리킴 (다음 Render 가 새 크기로 다시 만듦)
+	m_tsr.failed = false;
 	DestroyViewTarget(m_mainView);
 	if (width == 0 || height == 0) return;   // 오프스크린 끔. 게임 모드 타깃은 다음 Render 가 만듦 (EnsureGameTarget)
 
-	if (!CreateViewTarget(m_mainView, width, height, true, "SceneView"))
+	// TSR 렌더 스케일 (RendererTsr.cpp): 지난 프레임에 정한 배율로 만듦. 배율이 바뀌면 다음 Render 의 UpdateMainRenderScale 이 다시 만듦
+	const uint32_t renderWidth = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<double>(width) * m_mainRenderScale)));
+	const uint32_t renderHeight = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<double>(height) * m_mainRenderScale)));
+	if (!CreateViewTarget(m_mainView, renderWidth, renderHeight, true, "SceneView", width, height))
 	{
 		Log::Error("씬 뷰 텍스처 생성 실패 (%ux%u).", width, height);
 		m_sceneWidth = m_sceneHeight = 0;
@@ -217,14 +222,21 @@ void Renderer::SetOutputSize(uint32_t width, uint32_t height)
 void Renderer::EnsureGameTarget()
 {
 	if (m_device == nullptr || m_outputWidth == 0 || m_outputHeight == 0) return;
-	if (m_mainView.IsValid() && m_mainView.width == m_outputWidth && m_mainView.height == m_outputHeight) return;
+	// HDR·깊이는 백버퍼 × TSR 렌더 배율 (배율 1 이면 백버퍼와 같은 크기). 배율이 바뀐 것은 UpdateMainRenderScale 이 맡음
+	const uint32_t renderWidth = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<double>(m_outputWidth) * m_mainRenderScale)));
+	const uint32_t renderHeight = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<double>(m_outputHeight) * m_mainRenderScale)));
+	if (m_mainView.IsValid() && m_gameTargetWidth == m_outputWidth && m_gameTargetHeight == m_outputHeight) return;
+	DestroyTsrTargets();
+	m_tsr.failed = false;
 
-	// 색 텍스처는 만들지 않음 — 톤 패스가 백버퍼에 바로 씀. HDR·깊이는 백버퍼와 같은 크기.
-	if (!CreateViewTarget(m_mainView, m_outputWidth, m_outputHeight, false, "Game"))
+	// 색 텍스처는 만들지 않음 — 톤 패스가 백버퍼에 바로 씀.
+	if (!CreateViewTarget(m_mainView, renderWidth, renderHeight, false, "Game"))
 	{
 		Log::Error("HDR 텍스처 생성 실패 (%ux%u).", m_outputWidth, m_outputHeight);
 		return;
 	}
+	m_gameTargetWidth = m_outputWidth;
+	m_gameTargetHeight = m_outputHeight;
 	Log::Info("HDR 텍스처 %ux%u (R16G16B16A16_FLOAT)", m_outputWidth, m_outputHeight);
 }
 

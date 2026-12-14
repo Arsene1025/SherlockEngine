@@ -142,6 +142,10 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	{ L"DecalPixelShader.hlsl", "PS_DecalColor", ShaderStage::Pixel, "DecalColorPS" },  // 색 드로우 (GB0·GB2·GB3)
 	{ L"DecalSurfacePixelShader.hlsl", "PS_DecalSurface", ShaderStage::Pixel, "DecalSurfacePS" },   // 노멀·거칠기 드로우 (GB1.xy·GB2.a)
 	{ L"DecalCopyPixelShader.hlsl", "PS_DecalCopy", ShaderStage::Pixel, "DecalCopyPS" },             // GB1·GB2.a 복사
+	// TSR 식 시간 누적·업스케일 (docs/features/tsr/tsr-plan.html, RendererTsr.cpp)
+	{ L"TsrPrepareComputeShader.hlsl", "CS_TsrPrepare", ShaderStage::Compute, "TsrPrepareCS" },             // 재구성 깊이·잠금 밝기·거친 밝기·반응
+	{ L"TsrAccumulateComputeShader.hlsl", "CS_TsrAccumulate", ShaderStage::Compute, "TsrAccumulateCS" },    // 누적 → 히스토리·메타·출력 hdr
+	{ L"TsrDepthPixelShader.hlsl", "PS_TsrDepth", ShaderStage::Pixel, "TsrDepthPS" },                       // 출력 크기 깊이 (SV_Depth)
 };
 
 struct Renderer::PassInfo
@@ -209,6 +213,8 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
 	{ "Decal", Shader_DecalVS, Shader_DecalColorPS, { Layout_Frame, Layout_DecalScene, Layout_Decal }, 3 },
 	{ "DecalSurface", Shader_DecalVS, Shader_DecalSurfacePS, { Layout_Frame, Layout_DecalScene, Layout_Decal }, 3 },
 	{ "DecalCopy", Shader_ScreenVS, Shader_DecalCopyPS, { Layout_DecalCopy }, 1 },
+	// TSR 출력 크기 깊이 (렌더 스케일 < 1): 셋 하나 { b4, t23 }
+	{ "TsrDepth", Shader_ScreenVS, Shader_TsrDepthPS, { Layout_TsrDepth }, 1 },
 };
 
 struct Renderer::ComputePassInfo
@@ -245,6 +251,8 @@ const Renderer::ComputePassInfo Renderer::kComputePasses[Renderer::ComputePass_C
 	{ "RainWaveSlope", Shader_RainWaveSlopeCS, { Layout_RainWaveSlope }, 1 },
 	{ "ProbeCopy", Shader_ProbeCopyCS, { Layout_ProbeCopy }, 1 },               // 반사 프로브 (RendererReflectionProbe.cpp)
 	{ "ProbePrefilter", Shader_ProbePrefilterCS, { Layout_ProbePrefilter }, 1 },
+	{ "TsrPrepare", Shader_TsrPrepareCS, { Layout_TsrPrepare }, 1 },             // TSR (RendererTsr.cpp)
+	{ "TsrAccumulate", Shader_TsrAccumulateCS, { Layout_TsrAccumulate }, 1 },
 };
 
 namespace
@@ -300,6 +308,7 @@ namespace
 		{ "RainWaveConstants", sizeof(RainWaveConstants) },
 		{ "ProbeConstants", sizeof(ProbeConstants) },
 		{ "Decal", sizeof(DecalConstants) },
+		{ "TsrConstants", sizeof(TsrConstants) },
 	};
 
 	// 레지스터 문자. 텍스처와 구조체 버퍼는 같은 t# 공간을 씀.
@@ -374,6 +383,7 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_ssrCB = makeCB(sizeof(SsrConstants), "CB_Ssr");                        // b4 (SSR 추적·합성 셋, 뷰마다)
 	m_waveCB = makeCB(sizeof(RainWaveConstants), "CB_RainWave");             // b4 (웅덩이 파동 셋, 걸음마다)
 	m_probeCB = makeCB(sizeof(ProbeConstants), "CB_Probe");                  // b4 (반사 프로브 복사·프리필터 셋, 디스패치마다)
+	m_tsrCB = makeCB(sizeof(TsrConstants), "CB_Tsr");                        // b4 (TSR 준비·누적·깊이 셋, 프레임마다)
 	m_uiCB = makeCB(sizeof(UIConstants), "CB_UI");                           // b4 (게임 UI 셋. 캔버스 행렬, 프레임에 한 번)
 	// 클러스터 (3b): 상자마다 (시작, 개수) 와 조명 번호 목록. 둘 다 프레임 셋(t30, t31)에 꽂히고 뷰마다 다시 올림 (Dynamic).
 	// 번호 목록은 모자라면 EnsureClusterCapacity 가 두 배로 다시 만듦.
@@ -381,7 +391,7 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_clusterIndexCapacity = kInitialClusterLightRefs;
 	m_clusterIndexBuffer = m_device->CreateBuffer(BufferDesc{ .size = m_clusterIndexCapacity * static_cast<uint32_t>(sizeof(uint32_t)), .usage = BufferUsage::Dynamic, .bindFlags = BufferBind_ShaderResource, .stride = sizeof(uint32_t), .debugName = "SB_ClusterLights" });
 	if (!m_perFrameCB.IsValid() || !m_perObjectCB.IsValid() || !m_skinCB.IsValid() || !m_prevSkinCB.IsValid() || !m_oceanCB.IsValid() || !m_debugLineVB.IsValid() || !m_lightCB.IsValid() || !m_lightBuffer.IsValid() || !m_postParamsCB.IsValid() ||
-		!m_shadowPassCB.IsValid() || !m_shadowsCB.IsValid() || !m_blurWeights.IsValid() || !m_ssaoCB.IsValid() || !m_sssCB.IsValid() || !m_dofCB.IsValid() || !m_ssrCB.IsValid() || !m_waveCB.IsValid() || !m_probeCB.IsValid() || !m_clusterGridBuffer.IsValid() || !m_clusterIndexBuffer.IsValid() || !m_uiCB.IsValid() || !m_rainCB.IsValid() || !m_outlineCB.IsValid() || !m_instanceBuffer.IsValid() || !m_instanceStream.IsValid())
+		!m_shadowPassCB.IsValid() || !m_shadowsCB.IsValid() || !m_blurWeights.IsValid() || !m_ssaoCB.IsValid() || !m_sssCB.IsValid() || !m_dofCB.IsValid() || !m_ssrCB.IsValid() || !m_waveCB.IsValid() || !m_probeCB.IsValid() || !m_tsrCB.IsValid() || !m_clusterGridBuffer.IsValid() || !m_clusterIndexBuffer.IsValid() || !m_uiCB.IsValid() || !m_rainCB.IsValid() || !m_outlineCB.IsValid() || !m_instanceBuffer.IsValid() || !m_instanceStream.IsValid())
 	{
 		Log::Error("Renderer::Initialize : 상수버퍼 생성 실패.");
 		return false;
@@ -831,6 +841,38 @@ bool Renderer::CreateLayouts()
 	decalLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotNormal);
 	decalLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotMetallicRoughness);
 	decalLayout.Add(BindingType::Sampler, ShaderStageMask_Pixel, kSamplerSlotMaterial);
+	// TSR (docs/features/tsr/tsr-plan.html, RendererTsr.cpp). 슬롯 순서 = CreateTsrTargets 의 bindings 순서
+	BindingLayoutDesc& tsrPrepareLayout = dofLayout(Layout_TsrPrepare, "Layout_TsrPrepare");   // b0, b4, t13 hdr, t23 깊이, t7 속도, t0 불투명, u0~u4
+	tsrPrepareLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotPerFrame);
+	tsrPrepareLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotTsr);
+	tsrPrepareLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneHdr);
+	tsrPrepareLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneDepth);
+	tsrPrepareLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotVelocity);
+	tsrPrepareLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotTsrAux0);
+	for (uint32_t slot = 0; slot < 5; ++slot)
+	{
+		tsrPrepareLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, slot);   // u0 재구성 깊이, u1 지울 재구성 깊이, u2 잠금 밝기, u3 거친 밝기, u4 반응
+	}
+	BindingLayoutDesc& tsrAccumulateLayout = dofLayout(Layout_TsrAccumulate, "Layout_TsrAccumulate");   // b0, b4, t13, t23, t7, t24, t0~t4, s6, u0~u2
+	tsrAccumulateLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotPerFrame);
+	tsrAccumulateLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotTsr);
+	tsrAccumulateLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneHdr);
+	tsrAccumulateLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneDepth);
+	tsrAccumulateLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotVelocity);
+	tsrAccumulateLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotHistory);
+	tsrAccumulateLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotTsrAux0);         // t0 지난 메타
+	tsrAccumulateLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotTsrReconDepth);
+	tsrAccumulateLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotTsrLockLuma);
+	tsrAccumulateLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotTsrCoarseLuma);
+	tsrAccumulateLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotTsrReactive);
+	tsrAccumulateLayout.Add(BindingType::Sampler, ShaderStageMask_Compute, kSamplerSlotPost);
+	for (uint32_t slot = 0; slot < 3; ++slot)
+	{
+		tsrAccumulateLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, slot);   // u0 히스토리, u1 메타, u2 출력 hdr
+	}
+	BindingLayoutDesc& tsrDepthLayout = dofLayout(Layout_TsrDepth, "Layout_TsrDepth");   // b4, t23 (PS)
+	tsrDepthLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Pixel, kCBSlotTsr);
+	tsrDepthLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotSceneDepth);
 
 	for (uint32_t i = 0; i < Layout_Count; ++i)
 	{
@@ -961,6 +1003,17 @@ void Renderer::BuildPassDescs()
 		desc.depthStencil.depthEnable = false;
 		desc.depthStencil.depthWrite = false;
 		desc.dsvFormat = Format::Unknown;
+	}
+
+	// TSR 출력 크기 깊이 (RendererTsr.cpp): 풀스크린 삼각형, 색 없음, 셰이더가 쓴 SV_Depth 를 그대로 씀 (Always). 스텐실은 패스가 0 으로 지움.
+	{
+		PipelineStateDesc& desc = m_passDesc[Pass_TsrDepth];
+		desc.rasterizer.cull = CullMode::None;
+		desc.depthStencil.depthEnable = true;
+		desc.depthStencil.depthWrite = true;
+		desc.depthStencil.depthFunc = CompareFunc::Always;
+		desc.rtvCount = 0;
+		desc.dsvFormat = Format::D24_UNORM_S8_UINT;
 	}
 
 	// 디퍼드 라이팅·SSAO: 풀스크린 삼각형, 깊이 없음. 라이팅은 view.hdr 에 가산 (G-buffer 패스가 쓴 발광 + 조명. 알파 유지),
@@ -1115,6 +1168,7 @@ void Renderer::BuildPassDescs()
 	{
 		handle = PipelineHandle{};
 	}
+	m_tsrDepthPipeline = PipelineHandle{};
 	for (PipelineHandle& handle : m_ssaoPipelines)
 	{
 		handle = PipelineHandle{};
@@ -1162,7 +1216,7 @@ void Renderer::BuildPassDescs()
 	}
 }
 
-bool Renderer::CreateSamplers()
+SamplerDesc Renderer::PresetSamplerDesc(uint32_t preset)
 {
 	// SamplerPreset 순서와 같아야 함.
 	struct PresetDesc
@@ -1172,28 +1226,34 @@ bool Renderer::CreateSamplers()
 		float maxLod;
 		const char* name;
 	};
-	const PresetDesc presets[kSamplerPresetCount] = {
+	static const PresetDesc presets[kSamplerPresetCount] = {
 		{ SamplerFilter::Linear, SamplerAddress::Wrap, 1000.0f, "Sampler_LinearWrap" },
 		{ SamplerFilter::Linear, SamplerAddress::Clamp, 1000.0f, "Sampler_LinearClamp" },
 		{ SamplerFilter::Anisotropic, SamplerAddress::Wrap, 1000.0f, "Sampler_AnisotropicWrap" },
 		{ SamplerFilter::Point, SamplerAddress::Wrap, 1000.0f, "Sampler_PointWrap" },
 		{ SamplerFilter::Point, SamplerAddress::Wrap, 0.0f, "Sampler_PointNoMip" },   // maxLod 0 = 밉 0만
 	};
+	const PresetDesc& p = presets[preset < kSamplerPresetCount ? preset : 0];
+	return SamplerDesc{
+		.filter = p.filter,
+		.addressU = p.address,
+		.addressV = p.address,
+		.addressW = p.address,
+		.maxAnisotropy = 16,
+		.maxLod = p.maxLod,
+		.debugName = p.name,
+	};
+}
+
+bool Renderer::CreateSamplers()
+{
 	for (uint32_t i = 0; i < kSamplerPresetCount; ++i)
 	{
-		const SamplerDesc desc{
-			.filter = presets[i].filter,
-			.addressU = presets[i].address,
-			.addressV = presets[i].address,
-			.addressW = presets[i].address,
-			.maxAnisotropy = 16,
-			.maxLod = presets[i].maxLod,
-			.debugName = presets[i].name,
-		};
+		const SamplerDesc desc = PresetSamplerDesc(i);
 		m_samplers[i] = m_device->CreateSampler(desc);
 		if (!m_samplers[i].IsValid())
 		{
-			Log::Error("Renderer : 샘플러 생성 실패 (%s).", presets[i].name);
+			Log::Error("Renderer : 샘플러 생성 실패 (%s).", desc.debugName);
 			return false;
 		}
 	}
@@ -1287,6 +1347,7 @@ void Renderer::ResolveEnvironment(const SceneEnvironment& environment)
 	if (m_settings.taaFilterOverride > -99.0f) m_postSettings.taaFilterWidth = m_settings.taaFilterOverride;   // --taa-filter=
 	if (m_settings.taaFilterMinBlendOverride >= 0.0f) m_postSettings.taaFilterMinBlend = m_settings.taaFilterMinBlendOverride;   // --taa-filter-min=
 	if (m_settings.taaFlickerGammaOverride > 0.0f) m_postSettings.taaFlickerGammaMax = m_settings.taaFlickerGammaOverride;
+	if (m_settings.taaModeOverride >= 0) m_postSettings.taaMode = m_settings.taaModeOverride;   // --tsr= (0 옛 TAA, 1 TSR)
 	// 피사계 심도 (--dof*= 실행 인자). 오브젝트 이름 (--dof-focus-object=) 은 씬이 필요해 PrepareDof 가 풂
 	if (m_settings.dofOverride >= 0) m_postSettings.dofEnabled = m_settings.dofOverride != 0;
 	if (m_settings.dofFStopOverride > 0.0f) m_postSettings.dofFStop = m_settings.dofFStopOverride;
@@ -1683,6 +1744,7 @@ void Renderer::Shutdown()
 	DestroyInstanceCull();
 	m_textures.Shutdown();
 	m_environment = m_boundEnvironment = EnvironmentBinding{};
+	DestroyTsrTargets();   // TSR 셋·출력 뷰가 메인 뷰 텍스처를 가리킴
 	DestroyViewTarget(m_mainView);
 	DestroyViewTarget(m_previewView);
 	DestroyStageThumbs();
@@ -1701,6 +1763,11 @@ void Renderer::Shutdown()
 		m_device->DestroySampler(sampler);
 		sampler = SamplerHandle{};
 	}
+	for (auto& [key, sampler] : m_biasedSamplers)
+	{
+		m_device->DestroySampler(sampler);
+	}
+	m_biasedSamplers.clear();
 
 	m_device->DestroyResourceSet(m_frameSet);
 	m_device->DestroyResourceSet(m_objectSet);
@@ -1722,7 +1789,7 @@ void Renderer::Shutdown()
 		layout = BindingLayoutHandle{};
 	}
 	for (BufferHandle* buffer : { &m_perFrameCB, &m_perObjectCB, &m_skinCB, &m_prevSkinCB, &m_oceanCB, &m_rainCB, &m_outlineCB, &m_instanceBuffer, &m_instanceStream, &m_debugLineVB, &m_lightCB, &m_lightBuffer, &m_postParamsCB, &m_shadowPassCB, &m_shadowsCB, &m_blurWeights,
-								  &m_ssaoCB, &m_sssCB, &m_dofCB, &m_ssrCB, &m_waveCB, &m_probeCB, &m_clusterGridBuffer, &m_clusterIndexBuffer, &m_dofReadback[0], &m_dofReadback[1], &m_dofReadback[2], &m_dofReadback[3] })
+								  &m_ssaoCB, &m_sssCB, &m_dofCB, &m_ssrCB, &m_waveCB, &m_probeCB, &m_tsrCB, &m_clusterGridBuffer, &m_clusterIndexBuffer, &m_dofReadback[0], &m_dofReadback[1], &m_dofReadback[2], &m_dofReadback[3] })
 	{
 		m_device->DestroyBuffer(*buffer);
 		*buffer = BufferHandle{};
@@ -1776,6 +1843,8 @@ void Renderer::ResetTemporalHistory()
 		view->temporal.historyValid = false;
 		view->dof.reset = true;   // 피사계 심도: 다음 프레임 초점은 바로 목표로 (지난 씬의 초점 거리에서 다가오지 않게)
 	}
+	m_tsr.historyValid = false;   // TSR 히스토리·잠금 (RendererTsr.cpp)
+	m_mainPost.dof.reset = true;
 	// 오브젝트: 지난 World·팔레트를 버림 (id 가 같아도 씬이 바뀌었으면 다른 물체일 수 있음).
 	m_motionTable.Clear();
 	for (std::vector<XMFLOAT4X4>& palettes : m_motionPalettes)
@@ -1832,7 +1901,26 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	{
 		EnsureGameTarget();
 	}
+	// TSR (RendererTsr.cpp, docs/features/tsr/tsr-plan.html): 렌더 배율이 바뀌었으면 메인 뷰를 렌더 크기로 다시 만들고, 이번 프레임이
+	// TSR 경로인지 정함 (씬 설정은 지난 프레임에 ResolveEnvironment 가 읽은 값). TSR 을 못 쓰면 배율 1 로 되돌림.
+	UpdateMainRenderScale();
 	if (!m_mainView.IsValid()) return;
+	m_tsrThisFrame = TsrWanted() && EnsureTsrTargets();
+	if (!m_tsrThisFrame)
+	{
+		if (m_mainRenderScale < 1.0f)
+		{
+			UpdateMainRenderScale();
+			if (!m_mainView.IsValid()) return;
+		}
+		if (m_tsr.ranLastFrame)
+		{
+			m_tsr.ranLastFrame = false;
+			m_mainView.temporal.historyValid = false;   // 옛 TAA 히스토리는 TSR 이 도는 동안 갱신되지 않았음
+		}
+	}
+	// 재질 밉 바이어스: 렌더 배율만큼 선명한 밉 (log2 배율) + 실행 인자 값. TSR 이 아닌 프레임은 0 (재질 셋은 샘플러가 바뀌면 다시 만듦)
+	m_materialMipBias = m_tsrThisFrame ? std::log2(m_mainRenderScale) + m_settings.tsrMipBias : 0.0f;
 	// 단계별 썸네일. 창이 요청한 프레임에만 (요청은 한 번 쓰면 지움 — 창을 닫으면 다음 프레임부터 멈춤).
 	m_postCapture = m_postCaptureRequested && IsOffscreen();
 	m_postCaptureRequested = false;
@@ -1842,7 +1930,9 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	}
 	if (m_postCapture)
 	{
-		EnsureStageThumbs(m_mainView.width, m_mainView.height);
+		uint32_t thumbSourceWidth = 0, thumbSourceHeight = 0;
+		GetMainOutputSize(thumbSourceWidth, thumbSourceHeight);   // TSR 배율 < 1 이어도 후처리는 출력 크기
+		EnsureStageThumbs(thumbSourceWidth, thumbSourceHeight);
 	}
 	++m_frameNumber;
 	const uint32_t reloads = m_stats.shaderReloads;
@@ -2053,8 +2143,18 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	// ShaderResource 로 둠 (블러가 꺼진 프레임에도 — 톤 패스가 같은 셋 레이아웃을 바인딩함).
 	cmd.Barrier(m_blurWeights, ResourceState::ShaderResource);
 	// HDR 구간 후처리 (TAA → 피사계 심도 → 모션 블러 → 블러 → 블룸). 결과는 hdr 에 제자리로 남아 톤 패스가 그대로 읽음.
-	PrepareDof(scene, camera, m_mainView, true);   // 피사계 심도: 렌즈·목표 초점 (b4 는 RenderDof 가 패스마다 올림)
-	ApplyHdrEffects(cmd, m_mainView, m_postCapture);
+	if (m_tsrThisFrame)
+	{
+		// TSR: 렌더 크기 hdr → 출력 크기 m_mainPost.hdr (옛 TAA 대신). 그 뒤 b0 를 출력 크기·지터 없음으로 다시 올려 후처리·외곽선이
+		// 출력 크기에서 돌게 함 (RendererTsr.cpp)
+		GpuProfileScope gpuScope(cmd, "TsrPass");
+		RunTsr(cmd);
+		UploadPerFrameConstants(camera, m_mainPost, totalTime, false);
+	}
+	// 후처리·톤·외곽선·캔버스가 쓰는 뷰: TSR 경로면 출력 뷰, 아니면 메인 뷰 그대로
+	ViewTarget& finalView = m_tsrThisFrame ? m_mainPost : m_mainView;
+	PrepareDof(scene, camera, finalView, true);   // 피사계 심도: 렌즈·목표 초점 (b4 는 RenderDof 가 패스마다 올림)
+	ApplyHdrEffects(cmd, finalView, m_postCapture);
 	{
 		// HDR: HDR 씬 → 노출·ACES·sRGB → 최종 출력. 에디터는 씬 뷰 텍스처, 게임은 백버퍼.
 		// 미리보기 패스가 b0 를 다른 카메라로 덮어쓰기 전에 함 (톤 패스는 b0 의 출력 파라미터만 읽지만,
@@ -2064,21 +2164,21 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 		// 이어서 그 위에 그림.
 		const TextureHandle output = IsOffscreen() ? m_mainView.color : m_device->GetBackBuffer();
 		const ResourceState after = IsOffscreen() ? ResourceState::ShaderResource : ResourceState::RenderTarget;
-		RenderTonemapPass(cmd, m_mainView.hdrSet, output, after, "TonemapPass", m_mainView.width, m_mainView.height, m_mainView.width, m_mainView.height);
+		RenderTonemapPass(cmd, finalView.hdrSet, output, after, "TonemapPass", finalView.width, finalView.height, finalView.width, finalView.height);
 	}
 	if (!m_outlineIds.empty())
 	{
 		// 선택 외곽선 (RendererOutline.cpp): 톤 패스 출력에 바로 — TAA·블룸·노출을 거치지 않아 선이 번지거나 색이 바뀌지 않음.
 		GpuProfileScope gpuScope(cmd, "OutlinePass");
 		const TextureHandle output = IsOffscreen() ? m_mainView.color : m_device->GetBackBuffer();
-		RenderOutlinePass(cmd, output, m_mainView.width, m_mainView.height);
+		RenderOutlinePass(cmd, output, finalView.depth, finalView.width, finalView.height);
 	}
 	{
 		// 게임 UI (Screen Space Overlay). 톤 패스가 남긴 상태에서 RenderTarget 으로 바꿔 덧그리고 같은 상태로 돌려놓음 — 에디터는 ImGui 가
 		// 샘플링하므로 ShaderResource, 게임은 다음 BeginUIPass 가 Load 하므로 RenderTarget. 명령이 없으면 아무것도 하지 않음.
 		const TextureHandle output = IsOffscreen() ? m_mainView.color : m_device->GetBackBuffer();
 		const ResourceState after = IsOffscreen() ? ResourceState::ShaderResource : ResourceState::RenderTarget;
-		RenderCanvasPass(cmd, 0, output, m_mainView.depth, after, m_mainView.width, m_mainView.height);
+		RenderCanvasPass(cmd, 0, output, finalView.depth, after, finalView.width, finalView.height);
 	}
 	if (previewActive)
 	{
@@ -2911,6 +3011,10 @@ void Renderer::RenderScenePass(RHI::CommandList& cmd, const Scene& scene, ViewTa
 			GpuProfileScope gpuScope(cmd, "ParticleSort");
 			SortParticles(cmd, viewIndex);   // 알파 이미터를 이 뷰의 카메라로 먼 것부터 (없으면 아무것도 안 함)
 		}
+		if (viewIndex == 0 && &view == &m_mainView && m_tsrThisFrame && m_settings.tsrReactive > 0.0f && (drawParticles || drawRain || drawTrails))
+		{
+			CopyOpaqueForTsr(cmd, view);   // TSR 반응 마스크: 효과를 그리기 전 hdr (RendererTsr.cpp)
+		}
 		std::string effectsName = std::string(debugName) + "Effects";
 		const RenderPassDesc effects{
 			.colors = { { .texture = view.hdr, .load = LoadOp::Load } },
@@ -3367,7 +3471,16 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	// 위상 k = 이 뷰의 프레임 수 % 8, 오프셋 = Halton(k+1, 2·3) − 0.5 (픽셀). 같은 프레임 번호면 실행마다 같은 지터 (스크린샷 결정적).
 	// b0 의 proj·viewProj·invViewProj 에만 들어가고 카메라 행렬(컬링·그림자)과 unjitteredViewProj(속도)는 그대로.
 	XMFLOAT2 jitter(0.0f, 0.0f);
-	if (TaaActive() && m_settings.taaJitter && width > 0 && height > 0 && !target.probeCapture)   // 캡처 뷰는 지터 없음 (면마다 반 텍셀씩 어긋남)
+	// 시간 누적을 하는 뷰: 옛 TAA, 또는 TSR 경로의 메인 뷰. TSR 출력 뷰 (후처리용 b0) 는 지터 없음 — 누적이 끝난 그림
+	const bool mainView = &target == &m_mainView;
+	const bool temporalView = !target.tsrOutput && (TaaActive() || (mainView && m_tsrThisFrame));
+	// 지터 위상 수: 8. TSR 배율 < 1 이면 출력 픽셀마다 표본이 덜 떨어지므로 ceil(8 · 배율⁻²) (FSR2 의 위상 수 식과 같은 생각)
+	uint32_t phases = 8;
+	if (mainView && m_tsrThisFrame && m_mainRenderScale < 1.0f)
+	{
+		phases = static_cast<uint32_t>(std::ceil(8.0f / (m_mainRenderScale * m_mainRenderScale)));
+	}
+	if (temporalView && m_settings.taaJitter && width > 0 && height > 0 && !target.probeCapture)   // 캡처 뷰는 지터 없음 (면마다 반 텍셀씩 어긋남)
 	{
 		const auto halton = [](uint32_t index, uint32_t base)
 		{
@@ -3379,9 +3492,15 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 			}
 			return r;
 		};
-		const uint32_t phase = target.temporal.frameIndex % 8 + 1;
+		const uint32_t phase = target.temporal.frameIndex % phases + 1;
 		jitter.x = 2.0f * (halton(phase, 2) - 0.5f) / static_cast<float>(width);
 		jitter.y = -2.0f * (halton(phase, 3) - 0.5f) / static_cast<float>(height);
+	}
+	if (mainView)
+	{
+		m_mainJitterX = jitter.x;   // TSR 이 그림이 밀린 양을 구할 때 씀 (RunTsr)
+		m_mainJitterY = jitter.y;
+		m_mainJitterPhases = phases;
 	}
 	const XMMATRIX proj = unjitteredProj * XMMatrixTranslation(jitter.x, jitter.y, 0.0f);   // 행 벡터 관례: clip' = clip · P · J
 	PerFrameConstants perFrame = {};
@@ -3410,7 +3529,7 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	perFrame.clusterDepth = ClusterDepthParams(camera);
 	// SSAO: 이 뷰에 결과가 있으면 라이팅이 t29 를 읽음. 합치는 방식은 씬 설정.
 	// z = 머리카락 디더 알파: TAA 를 돌리는 뷰에서만 (TAA 가 없으면 잡음이 그대로 보여 알파 컷아웃으로 돌아감, Hair.hlsli).
-	const bool hairDither = m_settings.hairDither && TaaActive() && target.temporalSet.IsValid();
+	const bool hairDither = m_settings.hairDither && temporalView && target.temporalSet.IsValid();
 	// w = 피부 투과: 그림자 맵에서 잰 두께 (m) → 프로필 mm 배율 (1000 / SSS 폭). 0 = 끔 (stage5-plan 3.2, Shading.hlsli SkinTransmittance).
 	const float transmissionScale = m_settings.sssTransmission && m_settings.sssWidth > 0.0f ? 1000.0f / m_settings.sssWidth : 0.0f;
 	perFrame.aoParams = XMFLOAT4(ssaoReady ? 1.0f : 0.0f, m_ssaoSettings.multiply ? 1.0f : 0.0f, hairDither ? 1.0f : 0.0f, transmissionScale);
@@ -3573,7 +3692,7 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 	const SamplerPreset preset = (m_settings.samplerOverride >= 0 && m_settings.samplerOverride < static_cast<int>(kSamplerPresetCount))
 		? static_cast<SamplerPreset>(m_settings.samplerOverride)
 		: material.sampler;
-	const SamplerHandle sampler = GetSampler(preset);
+	const SamplerHandle sampler = GetMaterialSampler(preset);   // TSR 렌더 배율 < 1 이면 밉 바이어스 사본
 	const bool unchanged = gpuMaterial->set.IsValid() && gpuMaterial->textureGeneration == m_textures.GetGeneration() && gpuMaterial->sampler == sampler && gpuMaterial->albedoSrgb == material.albedoSrgb && gpuMaterial->albedoName == material.albedoTexture && gpuMaterial->normalName == material.normalTexture && gpuMaterial->metallicRoughnessName == material.metallicRoughnessTexture && gpuMaterial->occlusionName == material.occlusionTexture && gpuMaterial->emissiveName == material.emissiveTexture && gpuMaterial->specularName == material.specularTexture && gpuMaterial->specularColorName == material.specularColorTexture && gpuMaterial->clearcoatName == material.clearcoatTexture && gpuMaterial->clearcoatRoughnessName == material.clearcoatRoughnessTexture && gpuMaterial->clearcoatNormalName == material.clearcoatNormalTexture && gpuMaterial->transmissionName == material.transmissionTexture && gpuMaterial->dissolveNoiseName == material.dissolveNoiseTexture && gpuMaterial->detailNormalName == material.detailNormalTexture && gpuMaterial->detailMaskName == material.detailMaskTexture && gpuMaterial->heightName == material.heightTexture && gpuMaterial->hairDirectionName == material.hairDirectionTexture && gpuMaterial->subsurfaceName == material.subsurfaceTexture;
 	if (!unchanged)
 	{

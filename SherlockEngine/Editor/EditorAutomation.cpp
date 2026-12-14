@@ -72,6 +72,13 @@ void EditorApp::ParseAutomation()
 	m_auto.savePath = resolve(GetCommandLineOption(L"save"));
 	m_auto.loadPath = resolve(GetCommandLineOption(L"load"));
 	m_auto.screenshotPath = resolve(GetCommandLineOption(L"screenshot"));
+	if (const std::wstring frames = GetCommandLineOption(L"screenshot-frames"); !frames.empty())
+	{
+		const size_t dash = frames.find(L'-');
+		m_auto.screenshotFirst = static_cast<uint64_t>(_wtoi64(frames.substr(0, dash).c_str()));
+		m_auto.screenshotLast = dash == std::wstring::npos ? m_auto.screenshotFirst : static_cast<uint64_t>(_wtoi64(frames.substr(dash + 1).c_str()));
+	}
+	m_auto.realInput = GetCommandLineOption(L"real-input") == L"1";
 	m_auto.dumpObjects = !GetCommandLineOption(L"dump-objects").empty();
 	m_auto.debugView = _wtoi(GetCommandLineOption(L"debug-view").c_str());
 	m_auto.lightIconsSelected = GetCommandLineOption(L"light-icons") == L"selected";
@@ -955,10 +962,30 @@ void EditorApp::RunAutomation()
 	{
 		StopPlay();
 	});
-	at(a.exitAfter - 1, a.exitAfter > 1 && !a.screenshotPath.empty(), [&]
+	// 자동 검증 중에는 실제 입력을 막음 (창 위의 마우스가 재생 중 카메라를 돌리지 않게). 가짜 입력(--ui-click 등)은 그대로 들어감.
+	if (!a.realInput)
 	{
-		engine.RequestScreenshot(a.screenshotPath);
-	});
+		engine.GetInput().SetSimulated(true);
+	}
+	if (a.screenshotLast > 0 && !a.screenshotPath.empty())
+	{
+		// --screenshot-frames: 프레임 frame 의 요청은 frame + 1 번 파일 (--exit-after=frame+1 --screenshot 과 같은 프레임)
+		const uint64_t n = frame + 1;
+		if (n >= a.screenshotFirst && n <= a.screenshotLast)
+		{
+			std::wstring path = a.screenshotPath;
+			const size_t dot = path.find_last_of(L'.');
+			path.insert(dot == std::wstring::npos ? path.size() : dot, L"_" + std::to_wstring(n));
+			engine.RequestScreenshot(path);
+		}
+	}
+	else
+	{
+		at(a.exitAfter - 1, a.exitAfter > 1 && !a.screenshotPath.empty(), [&]
+		{
+			engine.RequestScreenshot(a.screenshotPath);
+		});
+	}
 	// --log-markers: 종료 두 프레임 전 프레임의 렌더링 동안 열린 마커를 모아 다음 프레임에 로그 (깊이만큼 들여씀).
 	static std::vector<std::string> markerLog;
 	at(a.exitAfter - 2, a.logMarkers && a.exitAfter > 2, [&]

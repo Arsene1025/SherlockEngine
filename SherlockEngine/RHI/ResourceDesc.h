@@ -177,6 +177,7 @@ struct SamplerDesc
 	CompareFunc compareFunc = CompareFunc::LessEqual;   // Comparison 필터에서만
 	float minLod = 0.0f;
 	float maxLod = 1000.0f;   // 밉맵을 끄려면 0
+	float mipLodBias = 0.0f;  // 고른 밉에 더하는 값 (음수 = 더 선명한 밉). TSR 렌더 스케일 < 1 의 재질 샘플러 (docs/features/tsr/tsr-plan.html)
 	float borderColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 	const char* debugName = nullptr;
 };

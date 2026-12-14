@@ -160,6 +160,21 @@ struct RenderSettings
 	float taaFilterMinBlendOverride = -1.0f;   // --taa-filter-min=0~1. 음수 = 씬 값
 	float taaFlickerGammaOverride = -1.0f;
 	bool taaFlickerDebug = false;
+	// TSR 식 누적·업스케일 (docs/features/tsr/tsr-plan.html, RendererTsr.cpp). 저장하지 않음.
+	//   renderScale      메인 뷰를 이 배율로 그리고 TSR 이 출력 크기로 올림 (0.25~1, 1 = 업스케일 없음). 1 보다 작으면 TAA 를 꺼도 TSR 이 돎
+	//                    (지터 누적이 업스케일을 함). 디버그 뷰에서는 1. --render-scale=
+	//   taaModeOverride  −1 = 씬 값 (environment.post.taaMode), 0 = 옛 TAA, 1 = TSR. --tsr=0|1
+	//   tsrLock · tsrDepthClip  잠금 (가는 선·점) · 깊이 거절 (드러난 곳). --tsr-lock=0|1, --tsr-depth=0|1
+	//   tsrReactive      반응 마스크 배율 (효과 패스 전후 톤매핑 색 차 × 배율, 최대 0.9. 0 = 끔). --tsr-reactive=
+	//   tsrDebug         0 끔, 1 잠금 기여, 2 깊이 거절, 3 반응, 4 깜빡임 — 결과 대신 빨강으로 (히스토리는 그대로). --tsr-debug=
+	//   tsrMipBias       재질 밉 바이어스 = log2(렌더 스케일) + 이 값 (TSR 이 도는 프레임만). --tsr-mip-bias=
+	float renderScale = 1.0f;
+	int taaModeOverride = -1;
+	bool tsrLock = true;
+	bool tsrDepthClip = true;
+	float tsrReactive = 1.0f;
+	int tsrDebug = 0;
+	float tsrMipBias = 0.0f;
 	// 피사계 심도 덮어쓰기 (docs/features/dof/dof-plan.html, 저장하지 않음). 음수 = 씬 값 (environment.post.dof*).
 	//   --dof=0|1, --dof-fstop=N, --dof-focus=m (수동 거리), --dof-focus-mode=manual|point|object, --dof-focus-point=u,v,
 	//   --dof-focus-object=이름 (씬에서 이 이름의 첫 오브젝트, 오브젝트 방식으로), --dof-fit=0|1, --dof-rings=2..4, --dof-speed=1/초
@@ -756,6 +771,10 @@ private:
 		Shader_DecalColorPS,      // 색 드로우: GB0·GB2·GB3 블렌딩
 		Shader_DecalSurfacePS,    // 노멀·거칠기 드로우: 복사본을 읽어 GB1.xy·GB2.a 덮어쓰기 (3단계)
 		Shader_DecalCopyPS,       // GB1 → 노멀 복사본, GB2.a → 거칠기 복사본 (3단계)
+		// TSR 식 시간 누적·업스케일 (docs/features/tsr/tsr-plan.html, RendererTsr.cpp, Shaders/Tsr.hlsli)
+		Shader_TsrPrepareCS,      // 재구성 깊이 흩뿌리기 + 잠금 밝기 + 거친 밝기 + 반응 마스크 (렌더 크기)
+		Shader_TsrAccumulateCS,   // 누적 (출력 크기) → 히스토리·메타·후처리 hdr
+		Shader_TsrDepthPS,        // 출력 크기 깊이 (렌더 스케일 < 1)
 		Shader_Count
 	};
 	enum LayoutId : uint32_t
@@ -800,6 +819,9 @@ private:
 		Layout_DecalScene,     // { t23, t26, t32, t33 } 데칼 장면 셋 (뷰마다: 깊이, GB1 또는 복사본, GB4, 거칠기 복사본 또는 흰색)
 		Layout_DecalCopy,      // { t26, t27 } 데칼 복사 셋 (뷰마다: GB1, GB2)
 		Layout_Decal,          // { b3, t0, t1, t2, s0 } 데칼 셋 (데칼마다)
+		Layout_TsrPrepare,     // { b0, b4, t13, t23, t7, t0, u0, u1, u2, u3, u4 } TSR 준비 (컴퓨트, 핑퐁마다 셋 하나)
+		Layout_TsrAccumulate,  // { b0, b4, t13, t23, t7, t24, t0, t1, t2, t3, t4, s6, u0, u1, u2 } TSR 누적 (컴퓨트, 핑퐁마다 셋 하나)
+		Layout_TsrDepth,       // { b4, t23 } 출력 크기 깊이 PS
 		Layout_Count
 	};
 	// 패스 = (VS, PS, 레이아웃 목록). PSO Desc 의 셰이더·bindingLayouts 가 이 표에서 나오고, 바인딩 대조도 패스
@@ -855,6 +877,7 @@ private:
 		Pass_Decal,                   // DecalVS + DecalColorPS { 프레임, 데칼 장면, 데칼 } — 앞면 컬링, 깊이 GreaterEqual·쓰기 끔, RT 별 마스크 블렌딩
 		Pass_DecalSurface,            // DecalVS + DecalSurfacePS — Pass_Decal 과 같은 래스터·깊이, 블렌딩 없음 (GB2 A·GB1 RG 마스크)
 		Pass_DecalCopy,               // ScreenVS + DecalCopyPS { 데칼 복사 } — 깊이 없음, RT 2 장 덮어쓰기
+		Pass_TsrDepth,                // ScreenVS + TsrDepthPS { TSR 깊이 } — 색 없음, 깊이 Always 쓰기 (D24S8, 출력 크기)
 		Pass_Count
 	};
 	// 셋 인덱스 = 그 패스의 PipelineStateDesc::bindingLayouts 인덱스 (CommandList::SetResourceSet 의 첫 인자).
@@ -903,6 +926,8 @@ private:
 		ComputePass_RainWaveSlope,
 		ComputePass_ProbeCopy,      // 반사 프로브 (RendererReflectionProbe.cpp)
 		ComputePass_ProbePrefilter,
+		ComputePass_TsrPrepare,     // TSR (RendererTsr.cpp)
+		ComputePass_TsrAccumulate,
 		ComputePass_Count
 	};
 	static constexpr uint32_t kSetBlurCompute = 0;
@@ -916,6 +941,7 @@ private:
 	static constexpr uint32_t kSetSsrTrace = 0;           // SSR 추적 { 추적 }
 	static constexpr uint32_t kSetRainWave = 0;           // 웅덩이 파동 { 시뮬레이션 또는 기울기 }
 	static constexpr uint32_t kSetProbe = 0;              // 반사 프로브 { 복사 또는 프리필터 }
+	static constexpr uint32_t kSetTsr = 0;                // TSR 준비·누적·깊이 { 그 패스의 셋 }
 	static constexpr uint32_t kMaxParticleViews = 2;      // 알파 이미터의 정렬 결과를 따로 두는 뷰: 0 메인, 1 카메라 미리보기
 	struct ShaderInfo;                                    // 파일·진입점·스테이지·이름
 	struct PassInfo;                                      // 이름·VS·PS·레이아웃 목록
@@ -1204,7 +1230,7 @@ private:
 	// ---- 선택 외곽선 (RendererOutline.cpp, docs/features/rhi-features/rhi-features-plan.html 2단계) ----
 	// 톤 패스 뒤 출력(output)에 스텐실 두 번 그리기: 찍기(스텐실 = 1) → 부풀린 외곽선(스텐실 ≠ 1 인 곳만). 깊이는 메인 뷰의 D24S8
 	// (스텐실을 쓰므로 쓰기 가능한 DSV). 대상이 없으면 아무것도 안 함.
-	void RenderOutlinePass(RHI::CommandList& cmd, TextureHandle output, uint32_t width, uint32_t height);
+	void RenderOutlinePass(RHI::CommandList& cmd, TextureHandle output, TextureHandle depth, uint32_t width, uint32_t height);
 	PipelineHandle GetOutlinePipeline(bool skinned, bool mark);
 	struct GpuEmitter;
 	void DestroyGpuEmitter(GpuEmitter& gpu, bool includeConstants);   // includeConstants = false: 크기 변경 (b8 버퍼는 다시 씀)
@@ -1337,6 +1363,8 @@ private:
 		// 반사 프로브 캡처 뷰 (RendererReflectionProbe.cpp). 참이면 지터·클러스터·프로브·SSAO·SSS·SSR·효과 패스·스키닝 메시를 뺌
 		// (docs/features/puddle-water/reflection-probe-plan.html 4.4).
 		bool probeCapture = false;
+		bool tsrOutput = false;       // TSR 출력 뷰 (m_mainPost): 옛 TAA 를 돌리지 않음, 지터 없음
+		bool borrowedDepth = false;   // depth 가 다른 뷰의 것 (지우지 않음)
 		uint32_t width = 0;
 		uint32_t height = 0;
 		bool IsValid() const { return depth.IsValid() && hdr.IsValid() && hdrSet.IsValid(); }
@@ -1344,8 +1372,9 @@ private:
 		bool HasSsao() const { return ssaoSet.IsValid() && ssaoBlurSet.IsValid(); }
 	};
 	// withColor: 최종 출력 텍스처도 만듦 (에디터의 씬 뷰·미리보기). 거짓이면 색은 백버퍼가 맡음 (게임 모드).
+	// colorWidth·colorHeight: 색 텍스처 크기 (0 = 뷰 크기). TSR 렌더 스케일 < 1 이면 메인 뷰는 렌더 크기, 색은 출력 크기.
 	// 실패하면 만든 것을 모두 지우고 false.
-	bool CreateViewTarget(ViewTarget& view, uint32_t width, uint32_t height, bool withColor, const char* name);
+	bool CreateViewTarget(ViewTarget& view, uint32_t width, uint32_t height, bool withColor, const char* name, uint32_t colorWidth = 0, uint32_t colorHeight = 0);
 	void DestroyViewTarget(ViewTarget& view);
 	// Layout_Temporal 셋 (b0, b4, t13 = input, t23 = view.depth, t7 = view.velocity, t24 = history, s6). 속도 디버그·모션 블러·TAA.
 	ResourceSetHandle CreateTemporalSet(const ViewTarget& view, TextureHandle input, TextureHandle history, const char* debugName);
@@ -1387,7 +1416,19 @@ private:
 	PipelineHandle GetTemporalPipeline(PassId pass);   // Layout_Temporal 풀스크린 패스의 PSO (FP16 출력 1장). m_temporalPipelines 캐시
 	bool EnsureTaaTargets(ViewTarget& view);           // 히스토리 두 장과 셋. 실패하면 거짓 (그 프레임은 TAA 를 건너뜀)
 	void DestroyTaaTargets(ViewTarget& view);
-	bool TaaActive() const;                                                        // 이번 프레임에 TAA 를 돌리는가 (켜짐 + 디버그 뷰 아님). 지터도 이것을 따름
+	bool TaaActive() const;                                                        // 이번 프레임에 TAA 를 돌리는가 (켜짐 + 디버그 뷰 아님)
+	// ---- TSR (RendererTsr.cpp, docs/features/tsr/tsr-plan.html) ----
+	bool TemporalActive() const;          // 지터·머리카락 디더·SSR 지터를 켜는가: TAA 또는 TSR 경로
+	float EffectiveRenderScale() const;   // 메인 뷰의 렌더 배율 (디버그 뷰·TSR 을 못 쓰면 1)
+	bool TsrWanted() const;               // 이번 프레임 메인 뷰가 TSR 경로인가 (TSR 모드 + TAA 켬, 또는 배율 < 1). 디버그 뷰는 아님
+	void UpdateMainRenderScale();         // 배율이 바뀌었으면 메인 뷰를 그 크기로 다시 만듦 (Render 첫머리)
+	void GetMainOutputSize(uint32_t& width, uint32_t& height) const;   // 메인 뷰의 출력 크기 (씬 뷰 또는 백버퍼)
+	bool EnsureTsrTargets();              // 히스토리·메타·재구성 깊이·밝기·반응 텍스처와 셋, 출력 뷰 (m_mainPost). 실패하면 거짓 (옛 경로)
+	void DestroyTsrTargets();
+	void DestroyPostView();
+	void CopyOpaqueForTsr(RHI::CommandList& cmd, ViewTarget& view);   // 효과 패스 직전 hdr → 불투명 사본 (반응 마스크)
+	void RunTsr(RHI::CommandList& cmd);   // 준비 → 누적 (→ 출력 깊이). m_mainView → m_mainPost.hdr
+	SamplerHandle GetMaterialSampler(SamplerPreset preset);   // 재질 샘플러 (TSR 이 도는 프레임은 밉 바이어스를 건 사본)
 	ResourceSetHandle CreatePostSet(TextureHandle input, const char* debugName);   // Layout_Post 순서: b0, b4, t13, s6, t20
 	// 이번 프레임의 환경 바인딩. Scene::environment 의 이름들을 ResolveEnvironment 가 핸들과 셰이더 파라미터로 바꿈.
 	struct EnvironmentBinding
@@ -1453,6 +1494,7 @@ private:
 	PipelineHandle GetSkyPipeline();   // 정점 속성 0개, 깊이 LessEqual + 쓰기 끔, 컬링 없음
 	PipelineHandle GetTonemapPipeline();
 	SamplerHandle GetSampler(SamplerPreset preset) const;
+	static SamplerDesc PresetSamplerDesc(uint32_t preset);   // 프리셋 샘플러의 Desc (CreateSamplers·밉 바이어스 사본이 같이 씀)
 
 private:
 	RHI::Device* m_device = nullptr;
@@ -1807,6 +1849,7 @@ private:
 	ResourceSetHandle m_probeCopySets[kProbeMips];       // Layout_ProbeCopy, 밉마다 (u0 = 원본 큐브의 그 밉)
 	ResourceSetHandle m_probePrefilterSets[kProbeMips];  // Layout_ProbePrefilter, 밉마다 (u0 = 배열의 그 밉)
 	BufferHandle m_probeCB;                         // b4 Dynamic (ProbeConstants). 디스패치마다
+	BufferHandle m_tsrCB;                           // b4 Dynamic (TsrConstants). TSR 이 도는 프레임에 한 번 (RendererTsr.cpp)
 	bool m_probeFailed = false;                     // 텍스처·셋 생성 실패 (다시 시도하지 않음)
 	bool m_probeCaptureActive = false;              // 캡처 패스 중 (DrawItems 가 스키닝 메시를 건너뜀)
 	uint64_t m_probeCaptureCount = 0;               // 지금까지 찍은 횟수 (통계·로그)
@@ -1937,10 +1980,46 @@ private:
 	// color 없음 — 톤 패스가 백버퍼에 씀). 미리보기: 선택한 카메라 오브젝트의 시점 (SetPreviewTarget).
 	ViewTarget m_mainView;
 	ViewTarget m_previewView;
+	// TSR (RendererTsr.cpp). m_mainView 는 렌더 크기로 그리고 (color 만 출력 크기), TSR 이 m_mainPost.hdr (출력 크기) 에 씀. 그 뒤 후처리·톤·외곽선·
+	// 캔버스는 m_mainPost 를 씀. m_mainPost 의 깊이는 배율 1 이면 m_mainView.depth 를 빌리고 (borrowedDepth), 아니면 TSR 깊이 PS 가 만든 출력 크기 D24S8.
+	// 속도는 m_mainView.velocity 를 빌림 (모션 블러가 UV 로 읽음). TSR 경로가 아닌 프레임은 쓰지 않음 (옛 경로 그대로).
+	struct TsrTargets
+	{
+		TextureHandle history[2];      // 출력 크기 RGBA16F (SRV + UAV). [current] 에 쓰고 [current ^ 1] 을 읽음
+		TextureHandle meta[2];         // 출력 크기 RGBA16F: x = ±깜빡임, y = 잠금 수명, z = 잠금 밝기
+		TextureHandle reconDepth[2];   // 렌더 크기 R32_UINT: 재구성 깊이. [current] 에 흩뿌리고 [current ^ 1] 을 지움
+		TextureHandle lockLuma;        // 렌더 크기 R16F
+		TextureHandle coarseLuma;      // 렌더/8 R16F (기하 평균 밝기)
+		TextureHandle reactive;        // 렌더 크기 R8
+		TextureHandle opaque;          // 렌더 크기 RGBA16F: 효과 패스 전 hdr (반응 마스크)
+		ResourceSetHandle prepareSet[2];
+		ResourceSetHandle accumulateSet[2];
+		ResourceSetHandle depthSet;    // 출력 깊이 PS { b4, t23 }
+		TextureHandle sourceHdr;       // 셋을 만들 때의 m_mainView.hdr (바뀌면 다시 만듦)
+		TextureHandle targetHdr;       // 셋을 만들 때의 m_mainPost.hdr
+		uint32_t renderWidth = 0, renderHeight = 0, outputWidth = 0, outputHeight = 0;
+		uint32_t current = 0;
+		bool historyValid = false;
+		bool ranLastFrame = false;
+		bool opaqueCopied = false;     // 이번 프레임 효과 패스 전 사본을 떴음 (반응 마스크 있음)
+		bool failed = false;           // 만들기 실패 (크기가 바뀔 때까지 다시 시도하지 않음)
+	};
+	TsrTargets m_tsr;
+	ViewTarget m_mainPost;
+	float m_mainRenderScale = 1.0f;   // m_mainView 를 만든 배율
+	bool m_tsrThisFrame = false;      // 이번 프레임 메인 뷰가 TSR 경로 (Render 첫머리에 정함)
+	float m_mainJitterX = 0.0f;       // 이번 프레임 메인 뷰 지터 (NDC)
+	float m_mainJitterY = 0.0f;
+	uint32_t m_mainJitterPhases = 8;  // 지터 위상 수 (TSR 배율 < 1 이면 ceil(8 · 배율⁻²))
+	PipelineHandle m_tsrDepthPipeline;
+	float m_materialMipBias = 0.0f;   // 이번 프레임 재질 샘플러 밉 바이어스
+	std::unordered_map<uint32_t, SamplerHandle> m_biasedSamplers;   // (프리셋, 바이어스 × 100) → 샘플러. 종료 때 지움
 	uint32_t m_sceneWidth = 0;   // SetSceneTarget 이 요청한 씬 뷰 크기 (0 = 오프스크린 아님)
 	uint32_t m_sceneHeight = 0;
 	uint32_t m_outputWidth = 0;   // 게임 모드 출력(백버퍼) 크기 — SetOutputSize
 	uint32_t m_outputHeight = 0;
+	uint32_t m_gameTargetWidth = 0;    // 게임 모드 메인 뷰를 만든 출력 크기 (렌더 크기는 × TSR 배율)
+	uint32_t m_gameTargetHeight = 0;
 	PostStageThumb m_stageThumbs[kPostStageCount];   // 단계별 썸네일 (RGBA8, 폭 384). 요청이 있을 때 처음 만듦
 	uint32_t m_thumbWidth = 0;
 	uint32_t m_thumbHeight = 0;
