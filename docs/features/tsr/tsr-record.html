@@ -84,6 +84,7 @@ figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
   <a class="sub" href="#m-perf">3.6 GPU 시간</a>
   <a class="sub" href="#m-check">3.7 회귀 · 백엔드 · 검증 레이어</a>
   <a class="sub" href="#m-nereides">3.8 Nereides</a>
+  <a class="sub" href="#m-motion">3.9 움직일 때 깜빡임 (수정)</a>
   <a href="#gates">4. 계획의 단계 기준과 대조</a>
   <b>마무리</b>
   <a href="#issues">5. 풀리지 않은 문제</a>
@@ -95,7 +96,7 @@ figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
 <header class="top">
   <h1>TSR식 시간 업스케일러 — 구현 기록</h1>
   <p><a href="tsr-plan.html">TSR식 시간 업스케일러 계획</a>을 구현하고 잰 결과입니다. 옛 TAA(<code>PS_Taa</code>) 옆에 컴퓨트 패스 두 개(준비·누적)로 된 TSR 모드를 새로 만들었습니다. 가는 선은 FSR2 식 lock 으로 지키고, 비·파티클·궤적(트레일)은 자동으로 만든 반응 마스크로 다루며, 렌더 크기와 출력 크기를 나눴습니다.</p>
-  <div class="box ok"><p><b>코드 상태.</b> SherlockEngine <code>main</code> 에 <code>59bf8fc</code> 로 커밋했습니다. 처음에는 데칼 작업과 겹치지 않게 분리된 작업 트리(<code>8cf5ea6</code> 기준)에서 만들었고, 데칼 커밋 뒤에 합쳤습니다(<a href="#m-check">3.7</a>).<br>Nereides <code>Renderer</code> 브랜치에는 <code>ffe0e1cb</code> 로 옮겼습니다(<a href="#m-nereides">3.8</a>).</p></div>
+  <div class="box ok"><p><b>코드 상태.</b> SherlockEngine <code>main</code> 에 <code>59bf8fc</code> 로 커밋했습니다. 처음에는 데칼 작업과 겹치지 않게 분리된 작업 트리(<code>8cf5ea6</code> 기준)에서 만들었고, 데칼 커밋 뒤에 합쳤습니다(<a href="#m-check">3.7</a>).<br>Nereides <code>Renderer</code> 브랜치에는 <code>ffe0e1cb</code> 로 옮겼습니다(<a href="#m-nereides">3.8</a>).<br>움직일 때 가는 선이 깜빡이는 것을 줄인 수정은 SherlockEngine <code>fc8d8c4</code>, Nereides <code>b7de1e07</code> 입니다(<a href="#m-motion">3.9</a>).</p></div>
   <p>2026-12-14 작성. 측정 환경은 D3D11 Release, RTX 3060, 에디터 씬 뷰 732×445 입니다.</p>
   <p class="foot">코드 위치는 "파일 + 함수/타입 이름"으로 적었습니다.<br>경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준이고, <code>Projects/</code>·<code>docs/</code> 로 시작하는 경로는 저장소 루트 기준입니다.</p>
 </header>
@@ -112,6 +113,7 @@ figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
 <tr><td>정지 비중 0.04 + 필터 최소 섞기 1</td><td>Sponza 정지 |dY| 가 0.200 → 0.077 로 줄지만, 옛 TAA 에 같은 설정을 걸어도 0.199 → 0.076 이라 TSR 덕이 아닙니다.<br>Tsr 맵의 가는 선은 오히려 나빠집니다(가로 띠 |dY| 0.447 → 0.645, 선명도 1.98 → 1.75). 그래서 TSR 기본값 후보로 보지 않습니다.</td></tr>
 <tr><td>렌더 배율 &lt; 1</td><td>배율 0.5 에서 장면 패스 GPU 시간이 TSR 배율 1 대비 기본 창 Sponza 0.52 배, PuddleWater 0.59 배, 큰 창 Sponza 0.36 배로 줍니다. 뒤 패스 맵 다섯 개(DoF·모션 블러·외곽선·UI·번개)에서도 깨진 화면과 Debug GBV 오류는 없었습니다(다만 외곽선·번개는 찍은 프레임에 보이지 않아 화면으로는 확인하지 못했습니다).<br>처음에는 가는 선이 점선처럼 끊겼습니다. 원인은 업스케일에서 lock 이 군데군데 풀리는 것이었고, 업스케일일 때 밝기 변화로 lock 을 풀지 않게 고쳐 끊김을 많이 줄였습니다(0.5 선 밝기 153 → 164, 0.67 세로 띠 |dY| 2.04 → 0.59).<br>그래도 배율 1(선 밝기 208)보다는 흐리고 세로 기둥과 만나는 자리가 밝은 덩어리가 되므로 <b>기본 배율은 1</b> 로 두었습니다(<a href="#m-scale">3.5</a>, <a href="#issues">5장</a>).</td></tr>
 <tr><td>Nereides (배율 1)</td><td>BaseTutorial_KJW 흰 선 밝기: TAA 끔 122, 옛 TAA 72, TSR 90. 선 둘레 16 단계 넘는 튐은 옛 TAA 1.61 % → TSR 0.03 % 입니다.<br>DockToCarrier(옛 TAA → TSR): 전체 |dY| 0.278 → 0.208, 선명도 3.83 → 4.19 (<a href="#m-nereides">3.8</a>).</td></tr>
+<tr><td>움직일 때 (수정 뒤, <a href="#m-motion">3.9</a>)</td><td>Tsr 맵 가는 띠 깜빡임(x 방향 1 · 4 px/프레임 옆걸음): 옛 TAA 0.452 · 0.593, 수정 전 TSR 0.102 · 0.163, 수정 뒤 0.049 · 0.072.<br>BaseTutorial_KJW 옆걸음(0.01 · 0.03 · 0.1 m/프레임): 수정 전 0.082 · 0.107 · 0.200 → 수정 뒤 0.060 · 0.068 · 0.168.<br>대가로 움직이는 동안 덜 선명하고(Tsr 맵 느린 옆걸음 선명도 1.12 → 0.81) 움직이는 물체가 조금 흐려집니다. 멈춘 화면은 수정 전과 같습니다.<br>멈춘 뒤 깜빡임이 점점 잦아드는 것은 따라가는 카메라가 약 1.5 초 동안 천천히 멈추기 때문이었습니다.</td></tr>
 <tr><td>회귀·검증</td><td>TAA 끔 화면은 구현 전과 비트 동일, 옛 TAA 는 반복 잡음 안.<br>D3D11·D3D12 지표가 같고, D3D12 GPU 기반 검증(GBV) 오류는 0 건입니다.</td></tr>
 </tbody>
 </table>
@@ -141,9 +143,9 @@ figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
 <li><b>표본 신뢰도:</b> 가장 가까운 표본까지의 출력 픽셀 거리 d 로 exp(−2.29 d²)을 구합니다. 이번 프레임 비중 α 에 신뢰도 / 0.70(배율 1 에서 지터 위치가 균일하게 퍼져 있을 때의 신뢰도 평균)을 곱합니다.</li>
 <li><b>깊이 거절 (FSR2 <code>ComputeDepthClip</code>):</b> <code>ri</code> 의 지난 자리에서 재구성 깊이가 이번 깊이보다 필요한 간격 이상 앞이면, 지난 프레임에 그 자리를 다른 것이 가린 것으로 봅니다. 그만큼 히스토리를 버립니다(α 를 1 쪽으로 옮기고, 상자를 좁히며, lock 을 풉니다).</li>
 <li><b>lock (FSR2):</b> <code>ri</code> 의 표본이 이 출력 픽셀 안에 떨어지고 능선 판정(밝기 비 1.05, 2×2 네 묶음)을 통과하면 새 lock 을 겁니다. 수명은 1 이고, 이미 lock 이 있었으면 2 입니다.<br>수명이 1 을 넘는 lock 은 히스토리를 이웃 상자로 자르는 강도를 낮춥니다. 반응 마스크나 깊이 거절이 걸리거나, 배율 1 에서 8×8 묶음 밝기가 10 % 넘게 바뀌면 lock 을 풉니다.<br>수명은 받은 표본 신뢰도만큼 줄어(위상 한 바퀴에 평균 1) 다시 걸리지 않으면 사라집니다.</li>
-<li><b>깜빡임 감지:</b> 옛 TAA 와 같은 규칙으로 ±f 를 메타데이터에 둡니다. f 만큼 α 를 절반까지 줄이고, 상자를 γ = lerp(1, γmax, f) 배 넓힙니다.</li>
+<li><b>깜빡임 감지:</b> 옛 TAA 와 같은 규칙으로 ±f 를 메타데이터에 둡니다. f 만큼 α 를 절반까지 줄이고, 상자를 γ = lerp(1, γmax, f) 배 넓힙니다.<br>옛 TAA 는 0.25 px/프레임 넘게 움직이는 픽셀의 f 를 매 프레임 절반으로 줄이지만, TSR 은 움직이는 픽셀도 그대로 감지합니다(<a href="#m-motion">3.9</a>).</li>
 <li><b>히스토리 자르기:</b> 배율 1 은 옛 TAA 와 같은 mean ± σ·γ 상자로 자릅니다. 업스케일일 때는 FSR2 처럼 정지 픽셀 상자를 최대 20 배 넓히고 이웃 최소·최대로 묶습니다. 그 뒤 lock 기여 × (1 − √반응)만큼 자르기 전 값으로 되돌립니다.</li>
-<li><b>섞기:</b> α 를 반응 마스크·깊이 거절만큼 1 쪽으로 옮기고, 1/(1+Y) 무게로 섞습니다.</li>
+<li><b>섞기:</b> 속도 비중(정지 0.06 ~ 이동 0.2)을 lock 기여만큼 정지 비중 쪽으로 옮겨 α 를 구한 뒤(<a href="#m-motion">3.9</a>), α 를 반응 마스크·깊이 거절만큼 1 쪽으로 옮기고 1/(1+Y) 무게로 섞습니다.</li>
 </ol>
 <p>메타데이터 텍스처는 (±깜빡임 f, lock 수명, lock 밝기, 0) 입니다. 디버그 표시(<code>--tsr-debug=</code>)는 1 = lock 기여, 2 = 깊이 거절, 3 = 반응, 4 = 깜빡임을 어두운 회색 결과 위에 빨강으로 그립니다.</p>
 <figure><img src="../../report/data/2026-12-14-tsr/debug-lock.png" alt="lock 기여 디버그 표시"><figcaption>lock 기여 표시(<code>--tsr-debug=1</code>, 배율 1, 160 프레임). 가는 띠·기둥·살에만 lock 이 걸리고 벽·바닥 같은 넓은 면에는 걸리지 않습니다.</figcaption></figure>
@@ -170,7 +172,7 @@ figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
 </tbody>
 </table>
 <p>정지·이동 비중, 재구성 필터 폭·최소 섞기, 깜빡임 감지·γmax 는 옛 TAA 의 씬 설정과 실행 인자를 그대로 씁니다.</p>
-<p>측정 도구로 <code>--fixed-dt=</code>(게임 업데이트 dt 고정)와 <code>--screenshot-frames=a-b</code>(한 실행 안에서 연속 저장)를 더했고, 자동 실행 중에는 마우스·키보드 입력을 무시합니다(<code>--real-input=1</code> 이면 받음).</p>
+<p>측정 도구로 <code>--fixed-dt=</code>(게임 업데이트 dt 고정)와 <code>--screenshot-frames=a-b</code>(한 실행 안에서 연속 저장)를 더했습니다. 자동 실행 중에는 마우스·키보드 입력을 무시하며, <code>--real-input=1</code> 을 주면 입력을 받습니다.<br>움직이다 멈추는 측정을 위해 <code>--cam-move=x,y,z,N</code> 에 넷째 값을 더했습니다(<code>Editor/EditorAutomation.cpp</code> 의 <code>ParseAutomation</code>). 넷째 값을 주면 N 프레임부터 카메라를 멈춥니다.</p>
 <p>테스트 맵은 <code>Projects/SherlockTestScenes/Assets/Scenes/Tsr.json</code> 하나이며, 생성기는 <code>Projects/SherlockTestScenes/Scripts/Tests/make_tsr_test_scene.py</code> 입니다.</p>
 </section>
 
@@ -260,9 +262,10 @@ figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
 <tr><td>TSR</td><td>1.775</td><td>2.41 %</td><td>1.12</td></tr>
 <tr><td>TSR, 깊이 거절 끔</td><td>1.792</td><td>2.43 %</td><td>1.12</td></tr>
 <tr><td>TSR 배율 0.5</td><td>2.586</td><td>3.21 %</td><td>1.28</td></tr>
+<tr><td>TSR, 3.9 수정 뒤</td><td>1.945</td><td>2.49 %</td><td>0.81</td></tr>
 </tbody>
 </table>
-<p>지금 코드로 다시 찍었고, γ 넓히기를 뺀 첫 구현과 값이 같았습니다. 배율 0.5 는 배율 1 보다 선명도가 높지만 TAA 끔과의 차가 더 큽니다. 더 빠른 이동(프레임마다 0.15 m)도 찍었지만 150 프레임 전에 카메라가 장면을 벗어나 쓰지 못했습니다.</p>
+<p>지금 코드로 다시 찍었고, γ 넓히기를 뺀 첫 구현과 값이 같았습니다. 배율 0.5 는 배율 1 보다 선명도가 높지만 TAA 끔과의 차가 더 큽니다. 더 빠른 이동(프레임마다 0.15 m)도 찍었지만 150 프레임 전에 카메라가 장면을 벗어나 쓰지 못했습니다.<br>마지막 줄은 3.9 의 수정을 넣은 뒤 값입니다. 움직이는 살(z = 10 m)이 더 흐려져 선명도가 떨어집니다. 움직일 때 깜빡임은 3.9 에서 따로 쟀습니다.</p>
 
 <h3 id="m-scale">3.5 렌더 배율</h3>
 <p>배율 0.5 의 위상 32 개를 넘도록 150~197 프레임(48 장)을 썼습니다. 분석 스크립트가 내는 N+8(8 프레임 떨어진 프레임끼리의 차) 값은 위상 수가 8 이 아니어서 싣지 않았습니다.</p>
@@ -348,6 +351,85 @@ figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
 <li>두 씬 모두 배율이 낮을수록 화면 전체(나머지)의 |dY| 는 줄지만, 흐려진 영향입니다(DockToCarrier 선명도 4.19 → 2.93). 선 둘레와 먼 복도의 16 단계 넘는 튐은 배율 1 보다 늘어납니다.</li>
 <li>D3D12 로 배율 1·0.5 를 각각 3 프레임 돌려 오류가 없는 것만 확인했습니다. Nereides 에서는 GBV 를 돌리지 않았습니다.</li>
 </ul>
+<h3 id="m-motion">3.9 움직일 때 깜빡임 (수정)</h3>
+<p>Nereides BaseTutorial_KJW 에서 "움직이면 흰 선이 마구 깜박거리다가, 멈추면 깜빡임이 점점 잦아든다"는 보고가 있었습니다. 3.1~3.8 은 거의 모두 멈춘 카메라로 잰 값이라, 움직이는 카메라로 재는 방법을 새로 만들었습니다.</p>
+<ul>
+<li><b>Tsr 맵 옆걸음(x · y):</b> <code>--cam-move</code> 로 프레임마다 v px 옆(x) 또는 위아래(y)로 움직이며 60~91 프레임을 찍습니다. 벽(z = 14 m)에서 1 px ≈ 0.023 m 이고, 76 프레임에 띠 가운데가 화면 가운데에 오도록 시작점을 잡았습니다.<br>x 로 움직이면 가로 띠는 같은 행에 머물러 띠 길이 방향으로 미끄러지므로, 띠가 멀쩡하면 열마다 띠 에너지가 프레임 사이에 바뀌지 않습니다. 띠 에너지는 띠 행 ±3 행에서 (밝기 − 바로 바깥 배경)의 합입니다.<br>기준 에너지는 띠 두께(px) × TAA 끔에서 가장 굵은 같은 색 띠의 최대 밝기입니다. <b>깜빡임</b>은 열마다 이웃 프레임 사이 띠 에너지 차의 평균을 기준 에너지로 나눈 뒤, 가로 띠 10 줄을 평균한 값입니다. y 로 움직일 때는 띠 위치를 따라가며 같은 값을 구합니다.</li>
+<li><b>KJW 옆걸음:</b> 플레이하지 않고 편집 화면에서, 플레이할 때의 카메라 자리 근처에 카메라를 둔 뒤 프레임마다 0.01 · 0.03 · 0.1 m 옆으로 움직였습니다(<code>--cam-look=x,2.7,-2131.5;x,1.4,-2121.5 --cam-fov=50 --show-ui=0</code>). 뒷벽에서 약 0.4 · 1.1 · 3.7 px/프레임, 바닥 줄에서 약 0.6 · 1.8 · 6 px/프레임입니다.<br>깜빡임은 TAA 끔 화면의 밝은 가로 선 행(위아래 3 행 중앙값보다 20 넘게 밝고 Y &gt; 90 인 픽셀이 많은 행)을 16 px 열 블록으로 나눠 구합니다. 각 블록에서 이웃 프레임 사이 에너지 변화가 TAA 끔과 얼마나 다른지 평균한 뒤, TAA 끔 에너지로 나눈 값입니다. 선이 블록에 들고 나며 생기는 변화는 TAA 끔과 같으므로 서로 상쇄됩니다.</li>
+<li><b>KJW 걷다 멈춤:</b> 발광을 켠 BaseTutorial_KJW 씬 파일의 사본에서 Player 의 <code>DevActPlayer::autoInput</code> 을 <code>"1.0:Right:2.0"</code>(1 초부터 2 초 동안 오른쪽으로 걸음)으로 바꾼 뒤, 플레이 모드에서 120~300 프레임을 찍었습니다.</li>
+</ul>
+
+<p><b>원인 가르기.</b> 같은 바이너리에서 누적 셰이더(<code>.cso</code>)만 바꿔 찍었습니다. 값은 깜빡임이고, 작을수록 좋습니다.</p>
+<table>
+<thead><tr><th>변형</th><th>Tsr x 1 px</th><th>Tsr x 4 px</th><th>Tsr y 1 px</th><th>Tsr y 4 px</th><th>KJW 0.01 · 0.03 · 0.1 m</th></tr></thead>
+<tbody>
+<tr><td>옛 TAA</td><td>0.452</td><td>0.593</td><td>0.431</td><td>0.554</td><td>0.087 · 0.117 · 0.216</td></tr>
+<tr><td>수정 전 TSR</td><td>0.102</td><td>0.163</td><td>0.112</td><td>0.225</td><td>0.082 · 0.107 · 0.200</td></tr>
+<tr><td>이동 비중 0.2 → 0.06 (모든 픽셀)</td><td>0.058</td><td>0.075</td><td>0.072</td><td>0.134</td><td>0.069 · 0.070 · 0.178</td></tr>
+<tr><td>밝기 변화로 lock 풀기 끔</td><td>0.101</td><td>0.163</td><td>0.112</td><td>0.225</td><td>0.082 · 0.106 · 0.203</td></tr>
+<tr><td>lock 을 2×2 쌍선형으로 옮김 (FSR2 의 <code>SampleLockStatus</code> 방식)</td><td>0.102</td><td>0.163</td><td>0.109</td><td>0.207</td><td>재지 않음</td></tr>
+<tr><td>lock 을 2×2 최댓값으로 옮김</td><td>0.102</td><td>0.161</td><td>0.097</td><td>0.192</td><td>재지 않음</td></tr>
+<tr><td>A. lock 기여만큼 정지 비중 쪽으로</td><td>0.073</td><td>0.104</td><td>0.081</td><td>0.165</td><td>0.077 · 0.094 · 0.193</td></tr>
+<tr><td>움직여도 깜빡임 감지</td><td>0.064</td><td>0.102</td><td>0.078</td><td>0.174</td><td>0.063 · 0.073 · 0.168</td></tr>
+<tr><td>움직이면 이번 프레임을 재구성 필터 쪽으로</td><td>재지 않음</td><td>재지 않음</td><td>재지 않음</td><td>재지 않음</td><td>0.077 · 0.086 · 0.180</td></tr>
+<tr><td><b>B. A + 움직여도 깜빡임 감지</b></td><td><b>0.049</b></td><td><b>0.072</b></td><td><b>0.059</b></td><td><b>0.134</b></td><td><b>0.060 · 0.068 · 0.168</b></td></tr>
+</tbody>
+</table>
+<ul>
+<li>원인은 움직일 때 이번 프레임 비중이 0.06 에서 0.2 로 오르는 것과, 옛 TAA 에서 물려받은 깜빡임 감지 속도 한계(0.25 px/프레임 넘으면 f 를 매 프레임 절반으로)입니다. 비중이 크면 가는 선을 한 표본이 맞히고 못 맞히는 차가 그대로 화면에 나옵니다.</li>
+<li>모든 픽셀의 이동 비중을 낮추면 깜빡임은 줄지만 Sponza 옆걸음에서 화면 전체가 흐려집니다(TAA 끔과의 |dY| 2.458 → 3.224, 선명도 4.14 → 3.71). 그래서 lock 이 걸린 픽셀에만 정지 비중을 쓰는 A 를 만들었습니다. A 는 Sponza 가 그대로입니다(|dY| 2.477, 선명도 4.12).</li>
+<li>밝기 변화로 lock 풀기와 lock 옮기는 방식은 거의 효과가 없었습니다. lock 은 움직이는 동안에도 가는 띠에 유지됩니다(<code>--tsr-debug=1</code>). KJW 0.03 m 옆걸음 76 프레임에서도 깊이 거절(<code>--tsr-debug=2</code>)과 반응 마스크(<code>=3</code>)는 화면 100~360 행 픽셀의 1 %, 0.3 % 에만 걸려 원인이 아닙니다. 같은 화면에서 밝은 선 픽셀의 60 % 는 lock 이 걸려 있었습니다.</li>
+<li>KJW 에서는 A 만으로는 3~12 % 줄어드는 데 그쳤고, 깜빡임 감지를 움직이는 픽셀에도 거는 쪽이 더 효과가 컸습니다. 두 수정안 A·B 의 숫자와 대가(B 의 대가는 뒤의 '수정 뒤' 표 참고)를 보고 <b>B 로 정했습니다</b>.</li>
+</ul>
+
+<p><b>수정(B).</b> <code>Shaders/TsrAccumulateComputeShader.hlsl</code> 의 <code>CS_TsrAccumulate</code> 에서 두 곳을 바꿨습니다(<a href="#b-accum">1.2</a> 의 깜빡임 감지·섞기).</p>
+<ul>
+<li>깜빡임 감지: 속도 한계 상수 <code>kFlickerStillSpeed</code> 와 "움직이면 f 절반" 분기를 지웠습니다. 부호가 번갈아 바뀌는 픽셀에만 f 가 쌓이는 규칙은 그대로입니다. 옛 TAA(<code>PS_Taa</code>)는 바꾸지 않았습니다.</li>
+<li>섞기(이번 프레임 비중): α = lerp(속도 비중, 정지 비중, lock 기여). lock 은 깊이 거절·반응 마스크에서 이미 풀리므로, 가려졌던 자리에 잔상을 남기지 않습니다.</li>
+</ul>
+
+<p><b>수정 뒤 (소스에 반영한 Release 빌드).</b></p>
+<table>
+<thead><tr><th>측정</th><th>수정 전 TSR</th><th>수정 뒤</th><th>옛 TAA</th></tr></thead>
+<tbody>
+<tr><td>Tsr 맵 깜빡임 x 1 · 4 px</td><td>0.102 · 0.163</td><td>0.049 · 0.072</td><td>0.452 · 0.593</td></tr>
+<tr><td>Tsr 맵 깜빡임 y 1 · 4 px</td><td>0.112 · 0.225</td><td>0.059 · 0.134</td><td>0.431 · 0.554</td></tr>
+<tr><td>가장 가는 네 띠(흰·청록 각 0.35 · 0.52 px)만 x 1 · 4 px</td><td>0.160 · 0.252</td><td>0.073 · 0.100</td><td>0.824 · 1.084</td></tr>
+<tr><td>배율 0.5 깜빡임 x 4 · y 4 px</td><td>0.326 · 0.479</td><td>0.218 · 0.329</td><td></td></tr>
+<tr><td>KJW 옆걸음 0.01 · 0.03 · 0.1 m</td><td>0.082 · 0.107 · 0.200</td><td>0.060 · 0.068 · 0.168</td><td>0.087 · 0.117 · 0.216</td></tr>
+<tr><td colspan="4">대가</td></tr>
+<tr><td>Tsr 맵 이동 선명도 x 1 · y 4 px</td><td>1.39 · 1.75</td><td>1.23 · 1.56</td><td>1.19 · 1.43</td></tr>
+<tr><td>Tsr 맵 느린 옆걸음(3.4) TAA 끔과의 |dY| · 선명도</td><td>1.775 · 1.12</td><td>1.945 · 0.81</td><td>1.866 · 1.01</td></tr>
+<tr><td>배율 0.5 선명도 x 4 · y 4 px</td><td>0.93 · 1.43</td><td>0.76 · 1.02</td><td></td></tr>
+<tr><td>KJW 옆걸음 선명도 0.01 · 0.03 · 0.1 m</td><td>3.74 · 4.25 · 3.40</td><td>3.51 · 3.85 · 3.23</td><td>3.51 · 3.88 · 3.07</td></tr>
+<tr><td>Sponza 옆걸음(<code>--cam-move=0,0,0.02</code>) TAA 끔과의 |dY| / &gt;16 · 선명도</td><td>2.458 / 1.74 % · 4.14</td><td>2.590 / 2.03 % · 4.07</td><td>2.578 / 1.90 % · 4.06</td></tr>
+<tr><td>움직이는 물체(<code>--move</code>, 0.02 m/프레임)가 지나간 자리에서 TAA 끔과의 |dY|: 기둥 · 벽에 붙은 세로선</td><td>1.750 · 6.133</td><td>2.204 · 7.036</td><td>1.804 · 6.205</td></tr>
+</tbody>
+</table>
+<figure><img src="../../report/data/2026-12-14-tsr/motion/band-time-x4.png" alt="가장 가는 흰 띠의 시간-가로 위치 그림"><figcaption>Tsr 맵 x 4 px/프레임 옆걸음에서 가장 가는 흰 띠(0.35 px)의 가장 밝은 픽셀. 칸마다 위에서 아래로 60~91 프레임, 가로는 화면 x 입니다. 위부터 TAA 끔, 옛 TAA, 수정 전 TSR, 수정 뒤. 가로 줄무늬는 띠 전체 밝기가 프레임마다 바뀌는 것, 곧 깜빡임입니다. 수정 뒤에는 줄무늬가 거의 사라지는 대신 띠가 조금 어두워집니다.</figcaption></figure>
+<figure><img src="../../report/data/2026-12-14-tsr/motion/moving-objects.png" alt="움직이는 세로선과 기둥 확대"><figcaption>카메라를 세우고 물체만 0.02 m/프레임 옮긴 80 프레임(4 배 확대). 위 줄은 벽에 붙은 세로선, 아래 줄은 벽 앞 기둥이고, 왼쪽부터 TAA 끔, 수정 전 TSR, 수정 뒤입니다. 뒤에 꼬리는 남지 않지만 물체가 조금 넓고 흐려집니다.</figcaption></figure>
+<ul>
+<li><b>멈춘 화면:</b> Tsr 맵 배율 1·0.5, PuddleWater, Sponza, 빗줄기, KJW 플레이 정지(흰 선 90.2, 선 둘레 0.463 / &gt;16 0.03 %) 모두 수정 전과 같습니다. 속도가 0 이면 수식상 α 가 같고, 깜빡임 감지도 0.25 px/프레임 아래에서는 원래 걸렸습니다.</li>
+<li><b>잔상:</b> Tsr 맵에서 TAA 끔 기준 맨 벽인 자리인데 6 단계 넘게 밝아진 픽셀 수는 x 4 px 에서 1,309 → 1,312 로 거의 같고, y 4 px 에서 639 → 679 로 조금 늘었습니다(y 4 px 의 밝기 초과분 합은 57,385 → 38,064 로 줄어듦). 2×2 최댓값으로 옮긴 변형은 lock 이 넓어져 이 수가 x 4 px 에서 1,424 로 늘어 버렸습니다.</li>
+<li><b>검증 레이어:</b> Debug D3D12 + GBV 로 Tsr 맵을 움직이며 배율 1·0.5 를 돌렸고 오류·경고는 0 건입니다. 셰이더의 <code>IsThinFeature</code> 초기화 경고(X4000)는 Debug 컴파일에서 수정 전에도 나옵니다.</li>
+</ul>
+
+<p><b>멈춘 뒤 잦아드는 것.</b> 아래는 KJW 걷다 멈춤에서 HUD·캐릭터를 뺀 정지 배경(TAA 끔에서 170 프레임 뒤로 이웃 프레임 사이 변화가 늘 2 단계 이하인 픽셀)의 이웃 프레임 |dY| 입니다. 121~164 프레임은 카메라가 크게 움직이는 구간, 165~259 프레임은 카메라가 천천히 멈추는 구간이며, 각 칸은 배경 전체 / 밝은 선입니다.</p>
+<table>
+<thead><tr><th>설정</th><th>121~149 프레임</th><th>150~164 프레임</th><th>165~174 프레임</th><th>175~189 프레임</th><th>190~219 프레임</th><th>220~259 프레임</th><th>260~300 프레임</th></tr></thead>
+<tbody>
+<tr><td>TAA 끔</td><td>10.19 / 11.76</td><td>1.76 / 2.46</td><td>0.34 / 0.62</td><td>0.21 / 0.38</td><td>0.18 / 0.33</td><td>0.13 / 0.26</td><td>0.01 / 0.02</td></tr>
+<tr><td>옛 TAA</td><td>8.87 / 11.60</td><td>1.15 / 2.55</td><td>0.32 / 0.85</td><td>0.28 / 0.81</td><td>0.20 / 0.66</td><td>0.19 / 0.64</td><td>0.17 / 0.59</td></tr>
+<tr><td>수정 전 TSR</td><td>9.06 / 11.38</td><td>1.15 / 2.18</td><td>0.31 / 0.63</td><td>0.26 / 0.58</td><td>0.18 / 0.43</td><td>0.16 / 0.42</td><td>0.15 / 0.37</td></tr>
+<tr><td><b>수정 뒤</b></td><td><b>8.61 / 10.22</b></td><td><b>1.07 / 1.84</b></td><td>0.30 / 0.61</td><td>0.26 / 0.59</td><td>0.18 / 0.43</td><td>0.16 / 0.42</td><td>0.15 / 0.37</td></tr>
+</tbody>
+</table>
+<ul>
+<li>TAA 끔 화면도 260 프레임 무렵까지 계속 바뀝니다. 캐릭터가 멈춘 뒤 따라가는 카메라가 약 1.5 초(≈ 100 프레임) 동안 천천히 멈추기 때문이고, "점점 잦아드는" 깜빡임은 이 구간(165~259 프레임)입니다. 165 프레임 뒤로는 수정 전후 차가 0.02 이하이고, 190 프레임부터는 같습니다.</li>
+<li>Tsr 맵에서 카메라를 80 프레임에 딱 멈추면(<code>--cam-move=…,80</code>) 수정 전후 모두 4 프레임 안에 멈춘 화면 수준이 됩니다.</li>
+<li>완전히 멈춘 뒤 밝은 선에 남는 0.37 은 멈춘 화면의 지터 깜빡임입니다(옛 TAA 0.59).</li>
+</ul>
+<p><b>Nereides.</b> Nereides 에는 <code>b7de1e07</code> 로 옮겼습니다. KJW 숫자는 이 커밋을 빌드한 Release 로 다시 찍었고, 원인 가르기 때 같은 변형으로 찍은 값과 같습니다.</p>
 </section>
 
 <section id="gates">
@@ -377,6 +459,12 @@ figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
     <li>lock 이 풀리는 까닭은 밝기 변화 규칙이었습니다. 업스케일일 때 이 규칙을 빼자 0.5 선 밝기 153 → 164, 0.67 세로 띠 |dY| 2.04 → 0.59 가 됐습니다(2장, 3.5).</li>
   </ul>
   <p>남은 것: 세로 기둥과 만나는 자리가 밝은 덩어리가 되고, 가장 가는 세로선은 점선으로 남으며, 배율 1 보다 선이 흐립니다(0.5 에서 164, 배율 1 은 208). 원인은 확인하지 않았습니다.</p></li>
+<li><b>움직일 때.</b> 3.9 의 수정으로 깜빡임은 줄었지만 다음이 남습니다.
+  <ul>
+    <li>빠른 이동(KJW 0.1 m/프레임, 뒷벽 약 3.7 px/프레임 · 바닥 줄 약 6 px/프레임)에서는 −16 % 에 그칩니다.</li>
+    <li>움직이는 동안 선명도가 수정 전보다 낮고, 움직이는 물체가 조금 넓고 흐려집니다(꼬리는 없음). Tsr 맵 배율 0.5 에서는 선명도가 0.93 → 0.76(x 4 px 이동), 1.43 → 1.02(y 4 px 이동)로 더 떨어집니다.</li>
+    <li>완전히 멈춘 뒤 KJW 밝은 선의 이웃 프레임 |dY| 는 TSR 0.37(옛 TAA 0.59, TAA 끔 0.02)로, 정지 지터 깜빡임이 남습니다.</li>
+  </ul></li>
 <li><b>반응 마스크와 정지 깜빡임.</b> 반응 마스크가 걸린 빗줄기 픽셀은 TAA 끔처럼 바뀌므로, 비가 있는 장면의 정지 |dY| 는 옛 TAA 보다 커질 수 있습니다(PuddleWater 0.150 → 0.172). 비가 또렷해지는 것과 같은 현상이라 기본값을 고를 때 함께 봐야 합니다.</li>
 <li><b>확인하지 않은 것.</b>
   <ul>
@@ -396,6 +484,7 @@ figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
 <li><input type="checkbox"> 기본값 정하기: <code>taaMode</code>(지금 0 = 옛 TAA), 렌더 배율(지금 1). 정지 비중 0.04 + 필터 최소 섞기 1 은 가는 선을 나쁘게 해서 권하지 않습니다(3.1).</li>
 <li><input type="checkbox" checked> Nereides <code>Renderer</code> 브랜치로 옮겨 BaseTutorial_KJW·DockToCarrier 다시 재기 — <code>ffe0e1cb</code>, <a href="#m-nereides">3.8</a>.</li>
 <li><input type="checkbox"> 배율 &lt; 1 화질 조사를 이어 갈지, 5단계(촘촘한 히스토리)를 할지 정하기.</li>
+<li><input type="checkbox" checked> 움직일 때 깜빡임 수정안 고르기 — A(lock 만 정지 비중)와 B(A + 움직여도 깜빡임 감지) 중 B, <code>fc8d8c4</code>·Nereides <code>b7de1e07</code> (<a href="#m-motion">3.9</a>).</li>
 <li><input type="checkbox" checked> 용어집에 lock, 반응 마스크, 렌더 배율 넣기(TSR·서브픽셀 지터 행도 고침).</li>
 </ul>
 </section>
@@ -415,6 +504,7 @@ figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
 <tr><td><code>RHI/ResourceDesc.h</code>, <code>RHI/D3D11/D3D11Device.cpp</code>, <code>RHI/D3D12/D3D12Device.cpp</code></td><td><code>SamplerDesc::mipLodBias</code></td></tr>
 <tr><td><code>Scene/PostProcessSettings.h</code>, <code>Scene/SceneSerializer.cpp</code>, <code>App/AppBase.cpp</code>, <code>Editor/DebugUI.cpp</code></td><td><code>taaMode</code>, TSR 설정·실행 인자·에디터 UI</td></tr>
 <tr><td><code>Core/Time.h</code>·<code>.cpp</code>, <code>Editor/EditorAutomation.h</code>·<code>.cpp</code></td><td>0단계: <code>--fixed-dt=</code>, <code>--screenshot-frames=</code>, 자동 실행 중 입력 무시</td></tr>
+<tr><td><code>Shaders/TsrAccumulateComputeShader.hlsl</code>, <code>Editor/EditorAutomation.h</code>·<code>.cpp</code> (<code>fc8d8c4</code>)</td><td>3.9 수정: lock 기여만큼 정지 비중, 움직이는 픽셀도 깜빡임 감지. <code>--cam-move</code> 넷째 값(멈출 프레임)</td></tr>
 <tr><td><code>SherlockEngine.vcxproj</code>·<code>.filters</code></td><td>새 소스·셰이더 등록</td></tr>
 <tr><td><code>Projects/SherlockTestScenes/Assets/Scenes/Tsr.json</code>, <code>Projects/SherlockTestScenes/Scripts/Tests/make_tsr_test_scene.py</code></td><td>테스트 맵과 생성기</td></tr>
 </tbody>
@@ -432,6 +522,7 @@ figcaption { color: var(--ink2); font-size: 13.5px; margin-top: 4px; }
 <li><code>tsr-impl.patch</code> — 작업 트리 변경 전체(<code>8cf5ea6</code> 기준, 커밋 <code>59bf8fc</code> 와 같은 내용)</li>
 <li><code>nereides/</code> — Nereides 측정(<code>cap.py</code>, <code>ana_k.py</code>, <code>ana_d.py</code>, <code>results.txt</code>, <code>kjw-line-zoom.png</code>)</li>
 <li><code>variants/</code> — 배율 0.5 진단에 쓴 누적 셰이더 변형(지터 부호 뒤집기, 히스토리 끔, 밝기 변화 규칙 빼기)</li>
+<li><code>motion/</code> — 3.9 움직일 때 측정<br>결과: <code>results.txt</code>(모든 표의 원래 출력)<br>찍기: <code>mrun.sh</code>(옆걸음), <code>stop.sh</code>(움직이다 멈춤), <code>srun.sh</code>(Sponza), <code>cap_nereides.py</code><br>분석: <code>mana.py</code>(띠 에너지), <code>merr.py</code>, <code>ghost.py</code>, <code>settle.py</code>, <code>oghost.py</code>(움직이는 물체), <code>kmana2.py</code>(KJW 옆걸음), <code>wana.py</code>(KJW 걷다 멈춤)<br>기타: 변형 셰이더 <code>variants/</code>, 그림 <code>band-time-x4.png</code>·<code>moving-objects.png</code></li>
 </ul>
 <p>계획의 기준 측정은 <code>docs/report/data/2026-12-14-tsr-baseline/</code> 에 있습니다.</p>
 </section>

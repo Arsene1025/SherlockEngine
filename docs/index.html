@@ -157,7 +157,7 @@ li span{display:block;color:var(--ink-2);font-size:14px}
   </li>
   <li><div class="feat">TSR식 시간 업스케일러<small>tsr/</small></div>
     <a href="features/tsr/tsr-plan.html">계획 · TSR식 시간 업스케일러</a><span>지금 TAA 를 컴퓨트 패스로 다시 짜고 렌더 해상도와 출력 해상도를 나눔. 1 px 발광 선이 3×3 클립에서 사라졌다 튀는 문제(2026-12-14 측정: 선 밝기 TAA 끔 122 / 지금 68)를 FSR2 식 lock 으로, 비·파티클은 reactive mask 로. 뼈대는 FSR2 공개 구성, TSR 은 생각만. 0~6단계. 0~4단계 구현(커밋 59bf8fc, Nereides ffe0e1cb).</span>
-    <a href="features/tsr/tsr-record.html">기록 · TSR식 시간 업스케일러 구현 기록</a><span>준비·누적 컴퓨트 두 패스, FSR2 식 lock·깊이 거절, 효과 전후 차로 만든 반응 마스크, 렌더 배율. Tsr 맵 배율 1: 선 밝기 옛 TAA 173 → 208, 가로 띠 |dY| 1.158 → 0.447. 배율 &lt; 1 의 끊긴 선은 업스케일에서 밝기 변화로 lock 을 풀지 않게 고쳐 줄였지만 배율 1 보다 흐려 기본 배율 1. D3D12 GBV 오류 0. Nereides BaseTutorial_KJW 흰 선 밝기 옛 TAA 72 → 90(TAA 끔 122). 원자료 report/data/2026-12-14-tsr</span>
+    <a href="features/tsr/tsr-record.html">기록 · TSR식 시간 업스케일러 구현 기록</a><span>준비·누적 컴퓨트 두 패스, FSR2 식 lock·깊이 거절, 효과 전후 차로 만든 반응 마스크, 렌더 배율. Tsr 맵 배율 1: 선 밝기 옛 TAA 173 → 208, 가로 띠 |dY| 1.158 → 0.447. 배율 &lt; 1 의 끊긴 선은 업스케일에서 밝기 변화로 lock 을 풀지 않게 고쳐 줄였지만 배율 1 보다 흐려 기본 배율 1. D3D12 GBV 오류 0. Nereides BaseTutorial_KJW 흰 선 밝기 옛 TAA 72 → 90(TAA 끔 122). 움직일 때 깜빡임 수정(fc8d8c4): lock 픽셀은 정지 비중, 움직여도 깜빡임 감지 — Tsr 맵 x 4 px 0.163 → 0.072, KJW 옆걸음 0.107 → 0.068, 대가는 이동 중 선명도. 원자료 report/data/2026-12-14-tsr</span>
   </li>
   <li><div class="feat">GPU 파티클 (VFX)<small>vfx-gpu-particles/</small></div>
     <a href="features/vfx-gpu-particles/vfx-gpu-particles-record.html">기록 · GPU 파티클(VFX) 구현 기록</a><span>컴퓨트 파티클 3단계: 고정 개수 → 간접 그리기 → 정렬·깊이.</span>
