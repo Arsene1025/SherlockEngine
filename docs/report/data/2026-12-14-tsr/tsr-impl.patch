@@ -2790,10 +2790,10 @@ index 0000000..14ba368
 +#endif // SHERLOCK_TSR_HLSLI
 diff --git a/SherlockEngine/Shaders/TsrAccumulateComputeShader.hlsl b/SherlockEngine/Shaders/TsrAccumulateComputeShader.hlsl
 new file mode 100644
-index 0000000..8a2430f
+index 0000000..d162a16
 --- /dev/null
 +++ b/SherlockEngine/Shaders/TsrAccumulateComputeShader.hlsl
-@@ -0,0 +1,361 @@
+@@ -0,0 +1,366 @@
 +#include "Tsr.hlsli"
 +
 +// TSR 누적 (출력 크기, 8×8). docs/features/tsr/tsr-plan.html. 옛 TAA (TaaPixelShader.hlsl PS_Taa) 를 출력 해상도로 옮기고
@@ -3043,11 +3043,16 @@ index 0000000..8a2430f
 +        {
 +            lockLuma = lerp(lockLuma, shadingLuma, 0.5f);
 +        }
-+        else if (lumaDiff > 0.1f)
++        else if (lumaDiff > 0.1f && !upscaling)
 +        {
 +            lockLife = 0.0f;
 +        }
-+        reactiveFactor = max(reactiveFactor, saturate((lumaDiff - 0.1f) * 10.0f));
++        // 업스케일이면 밝기 변화로 풀지 않음: 렌더 8×8 묶음 밝기가 지터 위상마다 가는 선이 걸리고 빠지는 것만으로 10 % 넘게 바뀌어
++        // lock 이 군데군데 풀리고 선이 구슬처럼 끊김 (docs/features/tsr/tsr-record.html 5장). 반응 마스크·깊이 거절로는 계속 풂
++        if (!upscaling)
++        {
++            reactiveFactor = max(reactiveFactor, saturate((lumaDiff - 0.1f) * 10.0f));
++        }
 +        lockLife *= 1.0f - reactiveFactor;
 +        lockLife *= depthClip < 0.1f ? 1.0f : 0.0f;
 +        lockContribution = saturate(saturate((lockLife - 1.0f) * 4.0f) * MinDividedByMax(lockLuma, shadingLuma));
