@@ -1274,6 +1274,28 @@ uint64_t UISystem::PickElement(float px, float py, uint64_t after) const
 	return hits.front();
 }
 
+// ------------------------------------------------------------------ 텍스처 미리 읽기
+
+void UISystem::PreloadTextures(const std::vector<std::string>& names)
+{
+	if (m_texturePreloader && !names.empty()) m_texturePreloader(names);
+}
+
+void UISystem::PreloadSceneTextures(const Scene& scene)
+{
+	std::vector<std::string> names;
+	for (const auto& object : scene.GetObjects())
+	{
+		for (const auto& behaviour : object->GetBehaviours())
+		{
+			if (const UIImage* image = dynamic_cast<const UIImage*>(behaviour.get()); image != nullptr && !image->texture.empty() && image->texture.back() != '/') names.push_back(image->texture);
+		}
+	}
+	std::sort(names.begin(), names.end());
+	names.erase(std::unique(names.begin(), names.end()), names.end());
+	PreloadTextures(names);
+}
+
 // ------------------------------------------------------------------ 재생
 
 void UISystem::BeginPlay()

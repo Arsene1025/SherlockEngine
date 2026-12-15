@@ -98,6 +98,15 @@ public:
 	const UIDrawList& GetDrawList() const { return m_drawList; }
 	void SetTextureSizeProvider(std::function<bool(const std::string&, uint32_t&, uint32_t&)> fn) { m_textureSize = std::move(fn); }
 
+	void SetTexturePreloader(std::function<void(const std::vector<std::string>&)> fn) { m_texturePreloader = std::move(fn); }
+
+	// ---- 텍스처 미리 읽기 ----
+	// UI 텍스처는 처음 그릴 때 파일에서 읽음 → 그 프레임이 멈칫함. 스크립트가 재생 중에 이름으로 바꿔 끼우는 이미지는 Start 에서 이것으로
+	// 읽어 둘 것. 이름은 UIImage::texture 와 같고, '/' 로 끝나면 폴더 전체 (예: "Hud/"). 다 읽은 뒤 돌아옴.
+	void PreloadTextures(const std::vector<std::string>& names);
+	// 씬의 UIImage 가 쓰는 텍스처를 모두 읽어 둠 — 꺼진 오브젝트도 (Scene::BeginPlay 가 부름)
+	void PreloadSceneTextures(const Scene& scene);
+
 	// ---- 재생 중 ----
 	void BeginPlay();                                   // 실행 중 상태 비움 (Scene::BeginPlay)
 	void EndPlay(Scene& scene);                         // 실행 중 상태·코드 리스너(AddListener) 비움 (Scene::EndPlay)
@@ -245,6 +254,7 @@ private:
 	uint32_t m_elementCount = 0;
 	bool m_warnedCanvasLimit = false;
 	std::function<bool(const std::string&, uint32_t&, uint32_t&)> m_textureSize;
+	std::function<void(const std::vector<std::string>&)> m_texturePreloader;
 
 	// 한 BuildView 동안만 (포인터 키 — 그 사이에는 오브젝트가 지워지지 않음)
 	const Scene* m_buildScene = nullptr;

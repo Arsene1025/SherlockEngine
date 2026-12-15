@@ -495,6 +495,8 @@ public:
 	const Camera* GetPreviewCamera() const { return m_previewCamera; }
 	// UI 텍스처의 픽셀 크기 (9-slice·preserveAspect·레이아웃). 처음 물으면 읽어 둠 (UI 가 그릴 때와 같은 선형 색공간). 실패면 false
 	bool GetUITextureSize(const std::string& name, const Scene& scene, uint32_t& width, uint32_t& height);
+	// UI 텍스처를 미리 읽어 둠 (UISystem::PreloadTextures). '/' 로 끝나는 이름은 Assets/Textures 기준 폴더 — 하위 폴더까지 모두.
+	void PreloadUITextures(const std::vector<std::string>& names, const Scene& scene);
 
 	// 게임 UI (docs/features/ui-canvas/ui-canvas-plan.html). UISystem::Build 가 만든 그리기 목록을 Render 전에 넘김 — Render 안에서 올리고
 	// 톤 패스 뒤에 그림. 목록은 Render 가 끝날 때까지 살아 있어야 함. nullptr 이거나 비어 있으면 UI 패스 없음.

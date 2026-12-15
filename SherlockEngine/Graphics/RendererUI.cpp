@@ -1,11 +1,15 @@
 ﻿#include "pch.h"
 #include "Graphics/Renderer.h"
 #include <algorithm>
+#include <chrono>
+#include <filesystem>
 #include "RHI/Device.h"
 #include "RHI/CommandList.h"
 #include "Graphics/ShaderConstants.h"
+#include "Graphics/TextureImporter.h"
 #include "UI/UIDrawList.h"
 #include "Core/Log.h"
+#include "Core/Paths.h"
 #include "Core/Profiler.h"
 
 // 게임 UI 캔버스 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/ui-canvas/ui-canvas-plan.html.
@@ -46,6 +50,33 @@ bool Renderer::GetUITextureSize(const std::string& name, const Scene& scene, uin
 	if (m_textures.GetSize2D(name, false, width, height)) return true;
 	m_textures.Load2D(name, false, &scene);   // UploadUI 와 같은 색공간 (선형) — 그릴 때 다시 읽지 않음
 	return m_textures.GetSize2D(name, false, width, height);
+}
+
+void Renderer::PreloadUITextures(const std::vector<std::string>& names, const Scene& scene)
+{
+	ProfileScope cpuScope("UI Preload");
+	const auto start = std::chrono::steady_clock::now();
+	std::vector<std::string> files;
+	for (const std::string& name : names)
+	{
+		if (name.empty()) continue;
+		if (name.back() != '/') { files.push_back(name); continue; }
+		// 폴더: 디스크의 이미지 + 패키지 변환 목록 (변환한 것은 패키지에 원본 파일이 없음). 이름은 스크립트가 쓰는 꼴("Hud/Icons/kb_E.png")과 같게
+		TextureImporter::CollectCooked(name, files);
+		const std::filesystem::path folder = Paths::GetAssetPath((L"Textures\\" + std::filesystem::path(std::u8string(name.begin(), name.end())).wstring()).c_str());
+		std::error_code ec;
+		for (std::filesystem::recursive_directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec))
+		{
+			if (!it->is_regular_file(ec)) continue;
+			const std::wstring extension = it->path().extension().wstring();
+			if (_wcsicmp(extension.c_str(), L".png") != 0 && _wcsicmp(extension.c_str(), L".jpg") != 0 && _wcsicmp(extension.c_str(), L".dds") != 0) continue;
+			files.push_back(name + Log::ToUtf8(it->path().lexically_relative(folder).generic_wstring().c_str()));
+		}
+	}
+	const size_t before = m_textures.GetCount();
+	for (const std::string& file : files) m_textures.Load2D(file, false, &scene);   // 이미 읽은 것은 캐시에서 바로 돌아옴. 색공간은 UploadUI 와 같게 (선형)
+	const size_t loaded = m_textures.GetCount() - before;
+	if (loaded > 0) Log::Info("UI: 텍스처 %zu개를 미리 읽음 (%.0f ms)", loaded, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
 }
 
 ResourceSetHandle Renderer::GetUITextureSet(TextureHandle texture)

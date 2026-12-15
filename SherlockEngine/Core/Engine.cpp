@@ -65,6 +65,7 @@ bool Engine::Initialize(const Config& config, const Desc& desc)
 	{
 		return m_renderer.GetUITextureSize(name, m_scene, width, height);
 	});
+	m_ui.SetTexturePreloader([this](const std::vector<std::string>& names) { m_renderer.PreloadUITextures(names, m_scene); });
 	// HDR: 게임 모드의 HDR 타깃은 백버퍼와 같은 크기. 에디터는 씬 뷰 크기를 따로 알려 주므로 이 값을 쓰지 않음.
 	m_renderer.SetOutputSize(static_cast<uint32_t>(desc.width), static_cast<uint32_t>(desc.height));
 

@@ -353,6 +353,7 @@ void Scene::BeginPlay(Input* input, Camera* camera, UISystem* ui)
 	if (ui != nullptr)
 	{
 		ui->BeginPlay();
+		ui->PreloadSceneTextures(*this);
 	}
 	m_savedLens = SavedLens{};
 	if (camera != nullptr)

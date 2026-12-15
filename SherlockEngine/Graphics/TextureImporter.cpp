@@ -415,3 +415,10 @@ bool TextureImporter::HasCooked(const std::string& name)
 	const auto& manifest = Manifest();
 	return manifest.find(name) != manifest.end();
 }
+
+void TextureImporter::CollectCooked(const std::string& prefix, std::vector<std::string>& out)
+{
+	std::lock_guard<std::mutex> lock(g_mutex);
+	const auto& manifest = Manifest();
+	for (auto it = manifest.lower_bound(prefix); it != manifest.end() && it->first.compare(0, prefix.size(), prefix) == 0; ++it) out.push_back(it->first);
+}

@@ -62,4 +62,6 @@ namespace TextureImporter
 	std::wstring FindCooked(const std::string& name, bool srgb);
 	// 이름이 목록에 있는지 (색공간 무관). GltfImporter 가 원본 이미지 바이트를 읽지 않고 건너뛸 때 씀.
 	bool HasCooked(const std::string& name);
+	// 목록에서 prefix 로 시작하는 이름을 out 에 덧붙임 (폴더째 미리 읽기 — 패키지에는 원본 파일이 없음).
+	void CollectCooked(const std::string& prefix, std::vector<std::string>& out);
 }
