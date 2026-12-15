@@ -210,6 +210,13 @@ float ShadowForLight(LightData light, float3 worldPosition, float3 geometricNorm
             else
             {
                 result = SampleShadowView((uint)light.shadowIndex, worldPosition, geometricNormal, normalDelta, 0.0f);
+                // 카메라를 따라가는 단일 뷰: 맵 가장자리에서 서서히 사라짐. CSM 이 꺼져 있을 때 cascadeSplits.x = 페이드 폭 (맵 한 변의 비율, 0 = 끔)
+                if (cascadeSplits.x > 0.0f)
+                {
+                    const float2 ndc = mul(float4(worldPosition, 1.0f), shadowViews[light.shadowIndex].viewProj).xy;   // 직교라 w = 1
+                    const float edge = 0.5f - 0.5f * max(abs(ndc.x), abs(ndc.y));   // 가장자리까지 거리 (맵 한 변 = 1)
+                    result = lerp(1.0f, result, saturate(edge / cascadeSplits.x));
+                }
             }
         }
         else if (light.type == LIGHT_SPOT)

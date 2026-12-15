@@ -705,7 +705,7 @@ struct alignas(16) ShadowViewData
 struct alignas(16) ShadowConstants
 {
 	ShadowViewData views[MAX_SHADOW_VIEWS];
-	DirectX::XMFLOAT4 cascadeSplits;    // 단계 7. 캐스케이드 i 가 끝나는 카메라 전방 거리
+	DirectX::XMFLOAT4 cascadeSplits;    // 단계 7. 캐스케이드 i 가 끝나는 카메라 전방 거리. CSM 이 꺼져 있으면 x = 카메라를 따라가는 단일 뷰의 가장자리 페이드 폭 (0 = 끔)
 	DirectX::XMFLOAT4 cascadeOrigin;    // xyz = 캐스케이드를 계산한 카메라 위치, w = 캐스케이드 수 (0 = CSM 끔)
 	DirectX::XMFLOAT4 cascadeForward;   // xyz = 그 카메라의 전방, w = 캐스케이드 경계 블렌딩 비율 (0 = 끔)
 	DirectX::XMFLOAT4 atlasParams;      // x = 1/아틀라스 크기, y = PCF 여백(텍셀), z = 지역광 노멀 오프셋(텍셀, 단계 5), w = 미사용

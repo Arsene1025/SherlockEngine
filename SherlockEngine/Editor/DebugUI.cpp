@@ -313,6 +313,10 @@ void DebugUI::DrawShadowPanel(Scene& scene, Renderer& renderer, RHI::Device& dev
 		SliderFloatR("Cascade lambda", &shadow.cascadeLambda, kShadowDefaults.cascadeLambda, 0.0f, 1.0f);
 		SliderFloatR("Cascade blend", &shadow.cascadeBlend, kShadowDefaults.cascadeBlend, 0.0f, 0.5f);
 	}
+	else
+	{
+		ImGui::Checkbox("Follow camera (off = fixed at world origin)", &shadow.singleFollowCamera);
+	}
 	if (ImGui::TreeNode("Shadow atlas (2048x2048 D32, local lights, shown as R)"))
 	{
 		// R32_FLOAT SRV 를 ImGui 가 RGBA 로 샘플하면 빨강 채널에 깊이가 담김. 가까울수록 검고 멀수록 붉게 보임.

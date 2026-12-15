@@ -1460,7 +1460,8 @@ private:
 	// b1: m_objects[object] 의 미리 계산한 행렬을 올림 (+ 스킨이면 b7). withHistory = 속도용 지난 World·팔레트(b13)도 올림 —
 	// 메인·미리보기 패스는 참, 그림자 패스는 거짓 (그림자는 속도를 쓰지 않음. prevWorld 는 world 로 채움).
 	void UploadObjectConstants(uint32_t object, bool withHistory);
-	DirectX::XMMATRIX ComputeLightViewProj(const GpuLight& light) const;
+	// 방향광 단일 뷰 (CSM 끔). follow = 카메라를 따라감 (ShadowSettings::singleFollowCamera), 아니면 월드 (0, 2, 0) 에 고정
+	DirectX::XMMATRIX ComputeLightViewProj(const GpuLight& light, const Camera& camera, bool follow) const;
 	// 스팟: 원뿔을 담는 정사각 원근 절두체. outTanHalfFov = tan(시야각 / 2) (텍셀의 월드 크기 계수를 구할 때 씀)
 	DirectX::XMMATRIX ComputeSpotViewProj(const GpuLight& light, float& outTanHalfFov) const;
 	// 포인트: 큐브 6면 중 face 번째 (+X, −X, +Y, −Y, +Z, −Z — D3D 큐브맵 면 순서). 시야각은 PCF 여백만큼 90°
@@ -2039,7 +2040,7 @@ private:
 	// CSM (이번 프레임). 그림자는 메인 카메라 기준으로 한 번만 만들어서, 미리보기 패스에서도 PS 가 이 값으로
 	// 캐스케이드를 고름.
 	uint32_t m_cascadeCount = 0;              // 0 = CSM 아님
-	DirectX::XMFLOAT4 m_cascadeSplits = {};   // 캐스케이드 i 가 끝나는 카메라 전방 거리 (없는 칸은 0)
+	DirectX::XMFLOAT4 m_cascadeSplits = {};   // 캐스케이드 i 가 끝나는 카메라 전방 거리 (없는 칸은 0). CSM 이 꺼져 있으면 x = 단일 뷰 가장자리 페이드 폭
 	DirectX::XMFLOAT3 m_cascadeOrigin = {};   // 캐스케이드를 계산한 카메라의 위치·전방
 	DirectX::XMFLOAT3 m_cascadeForward = {};
 	DirectX::XMFLOAT3 m_cascadeCorners[4][8] = {};   // 에디터 오버레이용 (GetCascadeFrustumCorners)

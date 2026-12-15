@@ -41,6 +41,9 @@ namespace
 		return { 0, 0, Renderer::kCsmAtlasWidth };
 	}
 
+	// 카메라를 따라가는 단일 뷰: 맵 가장자리의 이 비율 구간에서 그림자가 서서히 사라짐 (경계가 바닥을 쓸고 다니는 선으로 보이지 않게).
+	constexpr float kSingleFollowFade = 0.08f;
+
 	// CSM 전용 아틀라스 (2048×2048)의 캐스케이드 칸. 크기는 Renderer::kCsmCascadeSize. 배치를 바꾸면 헤더의
 	// 그림도 같이 고칠 것.
 	//   C0 = (0, 0), C1 = (1024, 0), C2 = (0, 1024), C3 = (1024, 1024) — 모두 1024
@@ -112,10 +115,10 @@ bool Renderer::CreateShadowResources()
 	return true;
 }
 
-XMMATRIX Renderer::ComputeLightViewProj(const GpuLight& light) const
+XMMATRIX Renderer::ComputeLightViewProj(const GpuLight& light, const Camera& camera, bool follow) const
 {
-	// 방향광은 위치가 없음. 씬 중심에서 빛의 반대 방향으로 distance 만큼 물러난 곳에 눈을 두고,
-	// 직교 투영으로 orthoSize × orthoSize 영역을 봄. 씬 경계를 알게 되면 그 AABB 에 맞추는 것이 다음 단계임.
+	// 방향광은 위치가 없음. 맵 중심에서 빛의 반대 방향으로 distance 만큼 물러난 곳에 눈을 두고,
+	// 직교 투영으로 orthoSize × orthoSize 영역을 봄.
 	XMVECTOR direction = XMLoadFloat3(&light.direction);
 	if (XMVectorGetX(XMVector3LengthSq(direction)) < 0.000001f)
 	{
@@ -123,14 +126,29 @@ XMMATRIX Renderer::ComputeLightViewProj(const GpuLight& light) const
 	}
 	direction = XMVector3Normalize(direction);
 
-	const XMVECTOR center = XMVectorSet(0.0f, 2.0f, 0.0f, 1.0f);
+	const float size = m_shadowSettings.orthoSize;
+	XMVECTOR center = XMVectorSet(0.0f, 2.0f, 0.0f, 1.0f);
+	if (follow)
+	{
+		// 화면에 보이는 앞쪽을 더 덮도록 수평 앞 방향으로 1/4 만큼 밈. 정규화하지 않음 — 위아래를 볼수록 덜 밀려 방향이 튀지 않음.
+		const XMFLOAT3 position = camera.GetPosition();
+		const XMVECTOR ahead = XMVectorMultiply(camera.GetForward(), XMVectorSet(1.0f, 0.0f, 1.0f, 0.0f));
+		center = XMVectorSetW(XMVectorAdd(XMLoadFloat3(&position), XMVectorScale(ahead, size * 0.25f)), 1.0f);
+	}
 	const XMVECTOR eye = XMVectorSubtract(center, XMVectorScale(direction, m_shadowSettings.distance));
 	// 빛이 거의 수직이면 up = +Y 가 시선과 평행해져 LookAt 이 깨짐. 그때는 +Z 를 up 으로 씀.
 	const XMVECTOR up = (fabsf(XMVectorGetY(direction)) > 0.99f) ? XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f) : XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
 
 	const XMMATRIX view = XMMatrixLookAtLH(eye, center, up);
-	const float size = m_shadowSettings.orthoSize;
-	const XMMATRIX proj = XMMatrixOrthographicLH(size, size, 0.1f, m_shadowSettings.distance * 2.0f + size);
+	XMMATRIX proj = XMMatrixOrthographicLH(size, size, 0.1f, m_shadowSettings.distance * 2.0f + size);
+	if (follow)
+	{
+		// 텍셀 스냅 (AddCascadeViews 의 4) 와 같음): 맵이 텍셀 단위로만 움직여 그림자 가장자리가 떨리지 않음
+		const float tile = static_cast<float>(CsmSingleRect().size);
+		const XMVECTOR origin = XMVectorScale(XMVector4Transform(XMVectorSet(0.0f, 0.0f, 0.0f, 1.0f), view * proj), tile * 0.5f);
+		const XMVECTOR offset = XMVectorScale(XMVectorSubtract(XMVectorRound(origin), origin), 2.0f / tile);
+		proj.r[3] = XMVectorAdd(proj.r[3], XMVectorSet(XMVectorGetX(offset), XMVectorGetY(offset), 0.0f, 0.0f));
+	}
 	return view * proj;
 }
 
@@ -469,7 +487,12 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 			// 단일 뷰도 CSM 전용 아틀라스(atlas 1)에 그림. 텍셀의 월드 크기는 그 뷰의 해상도 기준.
 			const AtlasRect rect = CsmSingleRect();
 			const XMFLOAT4 params(m_shadowSettings.bias, m_shadowSettings.orthoSize / rect.size, 0.0f, 0.0f);
-			const uint32_t view = AddShadowView(ComputeLightViewProj(light), rect.x, rect.y, rect.size, params, i, 1, XMFLOAT2(0.1f, m_shadowSettings.distance * 2.0f + m_shadowSettings.orthoSize));   // 깊이 범위 = ComputeLightViewProj
+			const bool follow = m_shadowSettings.singleFollowCamera && camera.IsUsePerspectiveProjection();
+			if (follow)
+			{
+				m_cascadeSplits.x = kSingleFollowFade;   // CSM 이 꺼진 프레임(캐스케이드 0개)에는 b6 의 이 칸이 맵 가장자리 페이드 폭
+			}
+			const uint32_t view = AddShadowView(ComputeLightViewProj(light, camera, follow), rect.x, rect.y, rect.size, params, i, 1, XMFLOAT2(0.1f, m_shadowSettings.distance * 2.0f + m_shadowSettings.orthoSize));   // 깊이 범위 = ComputeLightViewProj
 			if (view != UINT32_MAX)
 			{
 				light.shadowIndex = static_cast<int32_t>(view);

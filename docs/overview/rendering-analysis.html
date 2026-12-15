@@ -5214,21 +5214,24 @@ tangentNormal.xy *= normalStrength;
 
 <h4>광원 행렬</h4>
 <pre><code><span class="cm">// Graphics/Renderer.cpp — ComputeLightViewProj (방향광 단일 뷰)</span>
-<span class="kw">const</span> XMVECTOR center = XMVectorSet(0.0f, 2.0f, 0.0f, 1.0f);
+<span class="kw">const float</span> size = m_shadowSettings.orthoSize;
+XMVECTOR center = XMVectorSet(0.0f, 2.0f, 0.0f, 1.0f);
+<span class="kw">if</span> (follow) center = 카메라 위치 + 수평 앞 방향 × size × 0.25f;   <span class="cm">// singleFollowCamera</span>
 <span class="kw">const</span> XMVECTOR eye = XMVectorSubtract(center, XMVectorScale(direction, m_shadowSettings.distance));
 <span class="kw">const</span> XMVECTOR up = (fabsf(XMVectorGetY(direction)) &gt; 0.99f) ? XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f) : XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
 
 <span class="kw">const</span> XMMATRIX view = XMMatrixLookAtLH(eye, center, up);
-<span class="kw">const float</span> size = m_shadowSettings.orthoSize;
-<span class="kw">const</span> XMMATRIX proj = XMMatrixOrthographicLH(size, size, 0.1f, m_shadowSettings.distance * 2.0f + size);
+XMMATRIX proj = XMMatrixOrthographicLH(size, size, 0.1f, m_shadowSettings.distance * 2.0f + size);
+<span class="cm">// follow 면 여기서 proj 를 텍셀 격자에 맞춤 (CSM 의 텍셀 스냅과 같음)</span>
 <span class="kw">return</span> view * proj;</code></pre>
 <ul>
-  <li><strong>눈의 위치.</strong> 방향광에는 위치가 없습니다. 고정된 중심점 <code>(0, 2, 0)</code> 에서 빛의 반대 방향으로 <code>shadow.distance</code> 만큼 물러난 곳에 가상의 눈을 두고 중심을 바라봅니다. <code>direction</code> 은 빛이 나아가는 방향이므로 눈은 <code>center − direction × 거리</code> 입니다.</li>
+  <li><strong>눈의 위치.</strong> 방향광에는 위치가 없습니다. 맵의 중심점에서 빛의 반대 방향으로 <code>shadow.distance</code> 만큼 물러난 곳에 가상의 눈을 두고 중심을 바라봅니다. <code>direction</code> 은 빛이 나아가는 방향이므로 눈은 <code>center − direction × 거리</code> 입니다.</li>
   <li><strong>직교 투영.</strong> 방향광의 광선은 평행하므로 원근이 없는 직교 투영을 씁니다. 한 변이 <code>shadow.orthoSize</code> 인 정사각형 상자이고 깊이 범위는 0.1 에서 <code>distance × 2 + orthoSize</code> 까지입니다. 상자 밖은 그림자를 만들지도 받지도 못하고 빛을 받는 것으로 칩니다. 이 상자 값들(orthoSize·distance)은 씬의 환경(<code>SceneEnvironment::shadow</code>)에 있어 씬 JSON 에 저장됩니다. 닫힌 방은 <code>orthoSize</code> 가 벽까지 덮어야 바닥에 빛이 새어 들지 않습니다.</li>
+  <li><strong>맵의 중심.</strong> <code>ShadowSettings::singleFollowCamera</code>(기본 켬, Shadow 패널의 <code>Follow camera</code>)가 켜져 있으면 카메라를 따라다닙니다. 중심을 수평 앞 방향으로 <code>orthoSize</code> 의 1/4 만큼 밀어, 크기 60 이면 카메라 뒤 15, 앞 45 를 덮습니다. 맵은 텍셀 단위로만 움직이고, 가장자리 8 % 구간에서 그림자가 서서히 사라집니다(<code>cascadeSplits.x</code>). 끄면 예전처럼 월드 <code>(0, 2, 0)</code> 에 고정되어, 원점에서 <code>orthoSize / 2</code> 보다 먼 곳에는 그림자가 없습니다. 직교 카메라는 옵션과 상관없이 고정입니다.</li>
   <li><strong>수직광.</strong> 빛이 거의 수직이면 up 벡터 +Y 가 시선과 평행해져 <code>LookAt</code> 이 무너집니다. <code>|direction.y| &gt; 0.99</code> 이면 up 을 +Z 로 바꿉니다.</li>
   <li><strong>값.</strong> 기본값은 크기 60, 거리 40 입니다. 씬을 바꿀 때 <code>Editor/EditorApp.cpp</code> 가 씬 크기에 맞춰 크기·거리·바이어스를 다시 정하고, 패널의 슬라이더로도 바꿀 수 있습니다.</li>
 </ul>
-<p>이 단일 뷰는 카메라 절두체에 맞추지 않는 고정 상자라서, 상자가 클수록 텍셀 하나가 덮는 월드 면적이 커져 경계가 거칠어집니다. 60 단위 상자에 2048 텍셀이면 텍셀 하나가 약 0.03 단위입니다.</p>
+<p>이 단일 뷰는 카메라 절두체에 맞추지 않는 일정한 크기의 상자라서, 상자가 클수록 텍셀 하나가 덮는 월드 면적이 커져 경계가 거칠어집니다. 60 단위 상자에 2048 텍셀이면 텍셀 하나가 약 0.03 단위입니다.</p>
 <p>그래서 방향광에는 <strong>캐스케이드 섀도 맵(CSM)</strong> 이 있고, Shadow 패널의 <code>CSM</code> 체크박스(<code>cascadeEnabled</code>)로 켜고 끕니다. 기본은 켬 + 4단이며, 끄면 위의 단일 뷰를 씁니다.</p>
 <p>옛 씬 파일에서 <code>cascadeCount</code> 1 은 읽을 때 "끔"으로 옮깁니다. 직교 카메라는 절두체 조각 계산이 맞지 않아 CSM 이 켜져 있어도 단일 뷰를 씁니다.</p>
 <ul>
@@ -6775,7 +6778,7 @@ QuaternionLookTestEditor.exe --scene=quat_roll_world.json --play=1 --exit-after=
     <tr><td class="mono">samplerOverride <span class="sub">−1</span></td><td><code>GetOrCreateGpuMaterial</code> 이 고르는 샘플러. 바뀌면 재질 셋을 다시 만듦</td><td>리소스 셋</td><td>F6</td></tr>
     <tr><td class="mono">shadows <span class="sub">true</span></td><td><code>m_shadowEnabledThisFrame</code>. 그림자 패스 생략과 <code>shadowParams.w</code></td><td>패스 + b0</td><td>F8</td></tr>
     <tr><td class="mono">shadow.bias, shadow.strength <span class="sub">0.0015, 1</span></td><td><code>shadowParams.y</code>, <code>.z</code></td><td>b0 상수</td><td></td></tr>
-    <tr><td class="mono">shadow.orthoSize, shadow.distance <span class="sub">60, 40</span></td><td><code>ComputeLightViewProj</code> 의 직교 투영 크기와 광원 시점(눈)까지의 거리 (<a href="#c11">11장</a>)</td><td>b0 상수</td><td></td></tr>
+    <tr><td class="mono">shadow.orthoSize, shadow.distance, shadow.singleFollowCamera <span class="sub">60, 40, 켬</span></td><td><code>ComputeLightViewProj</code> 의 직교 투영 크기, 광원 시점(눈)까지의 거리, 맵이 카메라를 따라갈지 (<a href="#c11">11장</a>)</td><td>b0 상수</td><td></td></tr>
     <tr><td class="mono">shadow.normalOffset <span class="sub">0.3</span></td><td><code>shadowExtra.x</code>. 노말맵이 그림자 UV 를 미는 배율 (<a href="#c20-21">20.21절</a>)</td><td>b0 상수</td><td></td></tr>
     <tr><td class="mono">normalMapping <span class="sub">true</span></td><td>끄면 재질 상수의 <code>normalStrength</code> 를 0 으로 올림</td><td>b3 상수</td><td>F9</td></tr>
     <tr><td class="mono">deferred <span class="sub">true</span></td><td><code>UseDeferred</code> — 켜면 <code>RenderDeferredScene</code>(G-buffer → SSAO → 라이팅 → 포워드 나머지). 디버그 뷰 5(UV)는 G-buffer 에 UV 가 없어 포워드로 (2026-11-18)</td><td>패스</td><td>패널</td></tr>
