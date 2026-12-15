@@ -16,7 +16,7 @@ namespace GameBuilder
 	struct Options
 	{
 		std::string name = "MyGame";    // Build\<name>\ 와 창 제목·exe 이름
-		std::string startScene = "";    // 프로젝트 Assets\Scenes 기준 파일명 (ListScenes 의 항목)
+		std::string startScene = "";    // 프로젝트 Assets\Scenes 기준 경로 (ListScenes 의 항목, 예: Final\Title.json)
 		std::string projectName;        // 11-E: 열린 프로젝트 이름 — 스크립트 DLL(<이름>Scripts.dll) 과 MSBuild 타깃
 		std::wstring projectSolution;   // 11-E: 프로젝트 솔루션 경로 (스크립트 DLL 을 빌드할 때)
 		bool copyAllAssets = true;
@@ -34,6 +34,7 @@ namespace GameBuilder
 
 	bool IsAvailable();                      // 프로젝트가 열려 있는지 여부
 	std::wstring GetBuildRoot();             // <프로젝트>\Build 폴더 (끝 백슬래시)
-	std::vector<std::string> ListScenes();   // 프로젝트 Assets\Scenes\*.json
+	std::vector<std::string> ListScenes();   // 프로젝트 Assets\Scenes 아래의 *.json (하위 폴더 포함, Scenes 기준 경로)
+	std::string GetSceneName(const std::wstring& path);   // 씬 파일의 절대 경로 → ListScenes 와 같은 이름. Assets\Scenes 밖이면 빈 문자열
 	Result Build(const Options& options);    // 동기 실행. Release 빌드를 켜면 수십 초 걸림
 }

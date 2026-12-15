@@ -495,6 +495,13 @@ namespace
 			}
 		}
 	}
+
+	// 씬 이름의 구분자를 '\' 로 통일함 ("Final/Title.json" → "Final\\Title.json") — ListScenes 의 항목, .sherlock 의 startScene 과 같은 모양.
+	std::string NormalizeSceneName(std::string name)
+	{
+		std::replace(name.begin(), name.end(), '/', '\\');
+		return name;
+	}
 }
 
 bool GameBuilder::IsAvailable()
@@ -511,15 +518,22 @@ std::vector<std::string> GameBuilder::ListScenes()
 {
 	std::vector<std::string> scenes;
 	std::error_code ec;
-	for (const fs::directory_entry& entry : fs::directory_iterator(Paths::GetAssetRoot() + L"Scenes", ec))
+	for (const fs::directory_entry& entry : fs::recursive_directory_iterator(Paths::GetAssetRoot() + L"Scenes", ec))
 	{
 		if (entry.is_regular_file(ec) && entry.path().extension() == L".json")
 		{
-			scenes.push_back(Utf8(entry.path().filename().wstring()));
+			scenes.push_back(GetSceneName(entry.path().wstring()));
 		}
 	}
 	std::sort(scenes.begin(), scenes.end());
 	return scenes;
+}
+
+std::string GameBuilder::GetSceneName(const std::wstring& path)
+{
+	const fs::path relative = fs::path(path).lexically_normal().lexically_relative(fs::path(Paths::GetAssetRoot() + L"Scenes").lexically_normal());
+	if (relative.empty() || *relative.begin() == L"..") return "";
+	return Utf8(relative.wstring());
 }
 
 GameBuilder::Result GameBuilder::Build(const Options& options)
@@ -544,6 +558,7 @@ GameBuilder::Result GameBuilder::Build(const Options& options)
 		result.message = "no project is open";
 		return result;
 	}
+	const std::string startScene = NormalizeSceneName(options.startScene);
 
 	// 런타임 = SherlockGame.exe + SherlockEngine.dll(+ vcpkg DLL) — 모든 프로젝트가 같은 exe 를 씀 — 와
 	// 프로젝트의 <이름>Scripts.dll. Release 를 켰으면 엔진 솔루션의 SherlockGame 과 프로젝트의 스크립트 DLL
@@ -629,10 +644,10 @@ GameBuilder::Result GameBuilder::Build(const Options& options)
 	// 3. 에셋: 엔진 콘텐츠 위에 프로젝트 콘텐츠를 덮어씀 (런타임의 경로 해석 순서와 같음). 패키지 안에서는
 	//    둘이 한 폴더로 합쳐짐.
 	const fs::path outAssets = out / L"Assets";
-	const fs::path scenePath = fs::path(Paths::GetAssetRoot()) / L"Scenes" / Wide(options.startScene);
+	const fs::path scenePath = fs::path(Paths::GetAssetRoot()) / L"Scenes" / Wide(startScene);
 	if (!fs::exists(scenePath, ec))
 	{
-		result.message = "start scene not found: " + options.startScene;
+		result.message = "start scene not found: " + startScene;
 		return result;
 	}
 
@@ -676,7 +691,7 @@ GameBuilder::Result GameBuilder::Build(const Options& options)
 	else
 	{
 		if (!CopyAssetTree(L"Config", outAssets, result.filesCopied, result.message)) return result;
-		if (!CopyOne(scenePath, outAssets / L"Scenes" / Wide(options.startScene), result.filesCopied, result.message)) return result;
+		if (!CopyOne(scenePath, outAssets / L"Scenes" / Wide(startScene), result.filesCopied, result.message)) return result;
 		std::set<std::wstring> modelFolders, textures;
 		CollectReferences(scenePath, modelFolders, textures);
 		// 프리팹. 스크립트가 "Prefabs\Bullet.prefab" 같은 문자열로 Instantiate 하므로 씬 파일이 참조하지 않음
@@ -751,7 +766,7 @@ GameBuilder::Result GameBuilder::Build(const Options& options)
 		std::ifstream in(ini, std::ios::binary);
 		std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 		in.close();
-		text += "\r\n; --- Build Game (" + options.name + ") ---\r\n[game]\r\nstartScene = " + options.startScene + "\r\ntitle = " + options.name + "\r\n";
+		text += "\r\n; --- Build Game (" + options.name + ") ---\r\n[game]\r\nstartScene = " + startScene + "\r\ntitle = " + options.name + "\r\n";
 		fs::create_directories(ini.parent_path(), ec);
 		std::ofstream outIni(ini, std::ios::binary | std::ios::trunc);
 		outIni << text;   // 같은 키가 앞에 있어도 마지막 값이 적용됨 (Config 는 키 → 값 맵)
@@ -759,8 +774,13 @@ GameBuilder::Result GameBuilder::Build(const Options& options)
 	// 5. 프로젝트 파일 사본: 런타임이 exe 옆에서 이 파일을 찾아 exe 폴더를 프로젝트 루트로 잡음 (engineRoot
 	//    가 비어 있으므로 모든 경로가 exe 옆을 가리킴).
 	{
+		nlohmann::json root;   // 문자열을 이어 붙이지 않음 — 하위 폴더 씬("Final\\Title.json")의 '\' 가 이스케이프되어야 런타임이 읽음
+		root["name"] = options.name;
+		root["startScene"] = startScene;
+		root["engineRoot"] = "";
+		root["format"] = 1;
 		std::ofstream sherlock(out / (Wide(options.name) + L".sherlock"), std::ios::binary | std::ios::trunc);
-		sherlock << "{\n  \"name\": \"" << options.name << "\",\n  \"startScene\": \"" << options.startScene << "\",\n  \"engineRoot\": \"\",\n  \"format\": 1\n}\n";
+		sherlock << root.dump(2) << "\n";
 		++result.filesCopied;
 	}
 

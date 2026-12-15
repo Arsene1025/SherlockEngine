@@ -3438,7 +3438,7 @@ void Editor::DrawBuildPopup()
 	if (m_buildOptions.startScene.empty() && !m_buildScenes.empty())
 	{
 		// 기본: 지금 열린 씬 파일이 목록에 있으면 그것, 아니면 첫 항목
-		const std::string current = FileStem(scenePath) + ".json";
+		const std::string current = GameBuilder::GetSceneName(scenePath);
 		m_buildOptions.startScene = std::find(m_buildScenes.begin(), m_buildScenes.end(), current) != m_buildScenes.end() ? current : m_buildScenes.front();
 	}
 	char name[64];

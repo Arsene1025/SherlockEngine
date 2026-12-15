@@ -8685,7 +8685,7 @@ SHERLOCK_SCRIPT(PlayerController)</code></pre>
 <thead><tr><th>옵션</th><th>기본값</th><th>뜻</th></tr></thead>
 <tbody>
 <tr><td class="mono">name</td><td>프로젝트 이름</td><td>출력 폴더 <code>&lt;프로젝트&gt;\Build\&lt;name&gt;\</code>, 실행 파일 이름, 창 제목</td></tr>
-<tr><td class="mono">startScene</td><td>열린 씬 파일, 없으면 목록의 첫 항목</td><td>프로젝트 <code>Assets\Scenes\*.json</code> 중 하나(<code>GameBuilder::ListScenes</code>)</td></tr>
+<tr><td class="mono">startScene</td><td>열린 씬 파일, 없으면 목록의 첫 항목</td><td>프로젝트 <code>Assets\Scenes\</code> 아래의 <code>*.json</code> 중 하나. 하위 폴더도 포함하며 <code>Final\Title.json</code> 처럼 <code>Scenes</code> 기준 경로로 적음(<code>GameBuilder::ListScenes</code>)</td></tr>
 <tr><td class="mono">copyAllAssets</td><td>켬</td><td>끄면 시작 씬이 참조하는 것만 복사</td></tr>
 <tr><td class="mono">releaseBuild</td><td>끔</td><td>켜면 먼저 MSBuild 로 엔진 솔루션의 <code>SherlockGame</code> 과 프로젝트의 스크립트 DLL 을 Release|x64 로 빌드하고 Release 것을 씀</td></tr>
 <tr><td class="mono">openFolder</td><td>켬</td><td>끝나면 탐색기로 출력 폴더를 엶</td></tr>
