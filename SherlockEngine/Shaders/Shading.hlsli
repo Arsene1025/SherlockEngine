@@ -557,9 +557,17 @@ float3 ShadeClusteredLights(SurfaceData s, float3 worldPosition, float3 viewDire
 // 클러스터드가 켜져 있으면(b0 clusterParams.x) 클러스터 목록, 아니면 전체 순회. 포워드·디퍼드가 이것을 부름.
 float3 ShadeLights(SurfaceData s, float3 worldPosition, float3 viewDirection, float2 pixel, float viewZ, float3 color)
 {
-    return clusterParams.x > 0.5f
-        ? ShadeClusteredLights(s, worldPosition, viewDirection, pixel, viewZ, color)
-        : ShadeAllLights(s, worldPosition, viewDirection, color);
+    // 삼항 연산자로 쓰지 말 것: HLSL 의 ?: 는 양쪽을 다 계산하므로 클러스터드를 켜도 전체 조명을 한 번 더 돌게 됨.
+    [branch]
+    if (clusterParams.x > 0.5f)
+    {
+        color = ShadeClusteredLights(s, worldPosition, viewDirection, pixel, viewZ, color);
+    }
+    else
+    {
+        color = ShadeAllLights(s, worldPosition, viewDirection, color);
+    }
+    return color;
 }
 
 // ---- 피부 SSS 의 확산 분리 (docs/features/character-materials/character-materials-plan.html 4.6) ----
