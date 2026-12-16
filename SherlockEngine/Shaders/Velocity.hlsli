@@ -1,15 +1,18 @@
-// 속도 버퍼 (docs/features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html 1단계). 화면 공간 속도 = uv(이번 프레임) − uv(지난 프레임),
-// UV 단위 (v 아래로). 받는 쪽은 uv(지난) = uv − velocity 로 지난 프레임 위치를 찾음. 지터는 들어가지 않음 —
-// 두 클립 좌표 모두 b0 의 지터 없는 행렬(unjitteredViewProj · prevUnjitteredViewProj)로 만듦.
+// 속도 버퍼 (docs/features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html 1단계).
+// 화면 공간 속도 = uv(이번 프레임) − uv(지난 프레임), UV 단위 (v 아래로).
+// 받는 쪽은 uv(지난) = uv − velocity 로 지난 프레임 위치를 찾음.
+// 지터는 들어가지 않음 — 두 클립 좌표 모두 b0 의 지터 없는 행렬(unjitteredViewProj · prevUnjitteredViewProj)로 만듦.
 #ifndef SHERLOCK_VELOCITY_HLSLI
 #define SHERLOCK_VELOCITY_HLSLI
 
 #include "Common.hlsli"
 
-// 클립 좌표 두 개 → UV 속도. NDC 는 y 가 위로 +1 이고 UV 는 아래로 +1 이라 y 부호를 뒤집음 (NDC → UV 는 × (0.5, −0.5)).
-// 지난 프레임에 이 점이 카메라 평면 뒤(w ≤ 0)였으면 투영이 뒤집히거나 무한대가 됨 (한 프레임에 크게 뒤로 물러남, 뒤에서 들어온 물체,
-// 카메라 컷). 그런 점은 지난 위치를 알 수 없으므로 0 으로 둠. 결과도 ±2 UV (화면 두 장) 로 자름 — FP16 무한대·NaN 이 후처리로
-// 번지지 않게.
+// 클립 좌표 두 개 → UV 속도.
+// NDC 는 y 가 위로 +1 이고 UV 는 아래로 +1 이라 y 부호를 뒤집음 (NDC → UV 는 × (0.5, −0.5)).
+// 지난 프레임에 이 점이 카메라 평면 뒤(w ≤ 0)였으면 투영이 뒤집히거나 무한대가 됨
+// (한 프레임에 크게 뒤로 물러남, 뒤에서 들어온 물체, 카메라 컷).
+// 그런 점은 지난 위치를 알 수 없으므로 0 으로 둠.
+// 결과도 ±2 UV (화면 두 장) 로 자름 — FP16 무한대·NaN 이 후처리로 번지지 않게.
 float2 VelocityUV(float4 currClip, float4 prevClip)
 {
     const bool valid = currClip.w > 1e-4f && prevClip.w > 1e-4f;

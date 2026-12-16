@@ -27,9 +27,11 @@ public:
 	// 재질의 텍스처 이름 → 핸들. "builtin:*"은 절차적으로 만들고, 씬에 같은 이름의 이미지가 있으면 그 바이트에서,
 	// 없으면 Assets/Textures/ 의 파일에서 ("asset:" 이면 Assets/ 기준) 읽음. 빈 이름과 실패는 흰색 텍스처.
 	TextureHandle Load2D(const std::string& name, bool srgb, const Scene* scene);
-	// 스카이박스·IBL 이름 → 큐브 텍스처 핸들. "builtin:*" 은 절차적으로 만들고, 그 밖에는 Assets/Textures/
-	// 기준 파일(큐브 DDS) 또는 폴더(면 이미지 6장), "asset:" 이면 Assets/ 기준. 실패하면 1×1 검은 큐브.
-	// 항상 sRGB 로 읽음. mipLevels 가 있으면 그 큐브의 밉 수를 돌려줌 (반사 프리필터의 거칠기 → 밉 매핑에 씀).
+	// 스카이박스·IBL 이름 → 큐브 텍스처 핸들.
+	// "builtin:*" 은 절차적으로 만듦. 그 밖에는 파일(큐브 DDS) 또는 폴더(면 이미지 6장)를 읽으며,
+	// "asset:" 이면 Assets/ 기준, 나머지는 Assets/Textures/ 기준임. 실패하면 1×1 검은 큐브.
+	// 항상 sRGB 로 읽음.
+	// mipLevels 가 있으면 그 큐브의 밉 수를 돌려줌 (반사 프리필터의 거칠기 → 밉 매핑에 씀).
 	TextureHandle LoadCube(const std::string& name, uint32_t* mipLevels = nullptr);
 
 	// Load2D 로 읽은 텍스처의 픽셀 크기 (밉 0). 아직 읽지 않았거나 실패(흰색 대체)면 false
@@ -41,11 +43,12 @@ public:
 
 	// 내장("builtin:")이 아닌 텍스처를 모두 파괴하고 캐시에서 지움 (씬을 바꿀 때). 세대 번호가 올라감.
 	void ReleaseLoaded();
-	// 이름 하나의 2D 텍스처(sRGB·선형 둘 다)만 파괴하고 캐시에서 지움. 임포트 설정을 바꾼 텍스처를 다시 읽게 할 때 씀.
+	// 이름 하나의 2D 텍스처(sRGB·선형 둘 다)만 파괴하고 캐시에서 지움.
+	// 임포트 설정을 바꾼 텍스처를 다시 읽게 할 때 씀.
 	// 세대 번호가 올라가 재질 셋이 다음 프레임에 새로 읽은 텍스처로 다시 만들어짐. 없는 이름이면 아무 일도 없음.
 	void Evict(const std::string& name);
-	// ReleaseLoaded 를 부를 때와 Evict 가 실제로 지운 게 있을 때 1 증가. 핸들을 기억해 둔 쪽(재질 셋)이 "내가 본 뒤로 캐시가 비워졌는가"를
-	// 이 값 하나로 판단함.
+	// ReleaseLoaded 를 부를 때와 Evict 가 실제로 지운 게 있을 때 1 증가.
+	// 핸들을 기억해 둔 쪽(재질 셋)이 "내가 본 뒤로 캐시가 비워졌는가"를 이 값 하나로 판단함.
 	uint64_t GetGeneration() const { return m_generation; }
 	size_t GetCount() const { return m_2d[0].size() + m_2d[1].size() + m_cubes.size(); }
 

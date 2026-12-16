@@ -13,14 +13,16 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// TSR 식 시간 누적·업스케일 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/tsr/tsr-plan.html, 기록: tsr-record.html.
+// TSR 식 시간 누적·업스케일 (Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 설계: docs/features/tsr/tsr-plan.html, 기록: tsr-record.html.
 //
 // 메인 뷰가 TSR 경로인 프레임 (TsrWanted: TAA 켬 + taaMode 1, 또는 렌더 스케일 < 1. 디버그 뷰는 아님):
-//   - m_mainView 는 렌더 크기 (출력 × renderScale) 로 그림. color (씬 뷰 텍스처) 만 출력 크기
-//   - 효과 패스 (파티클·비·궤적) 직전에 hdr 를 불투명 사본으로 뜸 (CopyOpaqueForTsr, 반응 마스크용)
-//   - RunTsr: 준비 CS (렌더 크기) → 누적 CS (출력 크기) → m_mainPost.hdr. 배율 < 1 이면 출력 크기 깊이 PS 도
-//   - 그 뒤 b0 를 출력 크기·지터 없음으로 다시 올리고 m_mainPost 에 후처리 (옛 TAA 는 건너뜀) → 톤·외곽선·캔버스
-// TSR 경로가 아닌 프레임은 옛 경로 그대로 (TAA 끔이면 이 기능 전과 비트 단위로 같음).
+//   - m_mainView 는 렌더 크기 (출력 × renderScale) 로 그림. color (씬 뷰 텍스처) 만 출력 크기임.
+//   - 효과 패스 (파티클·비·궤적) 직전에 hdr 를 불투명 사본으로 뜸 (CopyOpaqueForTsr, 반응 마스크용).
+//   - RunTsr: 준비 CS (렌더 크기) → 누적 CS (출력 크기) → m_mainPost.hdr.
+//     렌더 스케일 < 1 이면 출력 크기 깊이 PS 도 돎.
+//   - 그 뒤 b0 를 출력 크기·지터 없음으로 다시 올리고 m_mainPost 에 후처리 (옛 TAA 는 건너뜀) → 톤·외곽선·캔버스.
+// TSR 경로가 아닌 프레임은 옛 경로 그대로임 (TAA 끔이면 이 기능 전과 비트 단위로 같음).
 
 namespace
 {
@@ -137,7 +139,8 @@ bool Renderer::EnsureTsrTargets()
 	if (!post.depth.IsValid() || !post.hdrSet.IsValid()) return fail("출력 깊이");
 	post.particleDepthSet = m_device->CreateResourceSet(ResourceSetDesc{
 		.layout = m_layouts[Layout_ParticleDepth], .bindings = { { .texture = post.depth } }, .debugName = "Set_ParticleDepth_ScenePost" });
-	// 시간 셋 (모션 블러): t13 = 출력 hdr, t23 = 출력 깊이, t7 = 렌더 크기 속도 (빌림 — LoadVelocityPixels 가 UV 로 읽음)
+	// 시간 셋 (모션 블러): t13 = 출력 hdr, t23 = 출력 깊이, t7 = 렌더 크기 속도
+	// (빌림 — LoadVelocityPixels 가 UV 로 읽음)
 	post.velocity = m_mainView.velocity;
 	post.temporalSet = CreateTemporalSet(post, post.hdr, m_textures.GetWhite(), "Set_Temporal_ScenePost");
 	post.velocity = TextureHandle{};

@@ -22,7 +22,9 @@ enum class BindingType : uint8_t
 	Sampler,                 // s#
 	BufferResource,          // t#  (SRV) — 구조체 버퍼 (HLSL StructuredBuffer<T>). ResourceBinding::buffer 에 BufferBind_ShaderResource 버퍼를 꽂음
 	UnorderedAccess,         // u#  (UAV) — 텍스처 (HLSL RWTexture2D<T>, 큐브·큐브 배열은 RWTexture2DArray<T>). ResourceBinding::texture + mip 에 TextureBind_UnorderedAccess 텍스처를 꽂음.
-							 //       컴퓨트 스테이지 전용 (D3D11 의 PS UAV 는 OMSetRenderTargetsAndUnorderedAccessViews 가 따로 필요해 지원하지 않음)
+							 //       컴퓨트 스테이지 전용
+							 //       (D3D11 의 PS UAV 는 OMSetRenderTargetsAndUnorderedAccessViews 가
+							 //       따로 필요해 지원하지 않음)
 	BufferUnorderedAccess,   // u# (UAV) — 구조체 버퍼 (HLSL RWStructuredBuffer<T>). ResourceBinding::buffer 에 BufferBind_UnorderedAccess
 							 //       버퍼를 꽂음. 텍스처 UAV 와 같은 u# 공간·같은 상한(kMaxUavRegister), 컴퓨트 전용
 	// 아래 둘은 뒤에 붙임 (기존 값의 번호를 바꾸지 않음).
@@ -54,16 +56,24 @@ struct BindingSlot
 
 constexpr uint32_t kMaxBindingSlots = 24;   // 레이아웃 하나의 슬롯 수
 
-// 레지스터 상한. CBV 와 샘플러는 D3D11 한도(14, 16) 그대로, SRV 는 D3D11 한도(128)보다 좁게 잡음 —
-// D3D11 커맨드 리스트가 스테이지마다 이 크기의 추적 배열을 가짐. SRV 는 캐릭터 재질(docs/features/character-materials/character-materials-plan.html 4.9)이
-// t32~t37 (GB4, 재질 텍스처 다섯 장)을 쓰면서 32 → 48.
+// 레지스터 상한.
+// CBV 와 샘플러는 D3D11 한도(14, 16) 그대로, SRV 는 D3D11 한도(128)보다 좁게 잡음
+// (D3D11 커맨드 리스트가 스테이지마다 이 크기의 추적 배열을 가짐).
+// SRV 는 캐릭터 재질이 t32(GB4)와 t33~t37(재질 텍스처 다섯 장)을 쓰면서 32 → 48
+// (docs/features/character-materials/character-materials-plan.html 4.9).
 //
-// 레지스터 번호는 "한 PSO 가 쓰는 레이아웃들 안에서만" 겹치지 않으면 됨. 서로 다른 PSO(패스)는 같은 번호를
-// 다른 용도로 써도 됨 (예: G-buffer 를 읽는 라이팅 패스의 t0~t3 과 재질의 t0~t4). 그래서 패스가 늘어도 이
-// 상한을 올릴 일은 드묾.
+// 레지스터 번호는 "한 PSO 가 쓰는 레이아웃들 안에서만" 겹치지 않으면 됨.
+// 서로 다른 PSO(패스)는 같은 번호를 다른 용도로 써도 됨
+// (예: G-buffer 를 읽는 라이팅 패스의 t0~t3 과 재질의 t0~t4).
+// 그래서 패스가 늘어도 이 상한을 올릴 일은 드묾.
 //
-// D3D12 루트 시그니처는 64 DWORD 예산이 있음: CBV 슬롯 하나 = 루트 CBV 2 DWORD, 셋마다 SRV 테이블·샘플러
-// 테이블이 1 DWORD 씩. 텍스처는 몇 장이든 테이블 하나라 예산을 쓰지 않고, 제약은 "한 PSO 의 CBV 수"에 걸림
+// D3D12 루트 시그니처는 64 DWORD 예산이 있음:
+//   CBV 슬롯 하나          루트 CBV 2 DWORD
+//   구조체 버퍼 슬롯 하나  루트 SRV 2 DWORD
+//   SRV 테이블             셋마다 1 DWORD
+//   샘플러 테이블          셋마다 1 DWORD
+// 텍스처는 몇 장이든 셋마다 테이블 하나라 장수가 늘어도 예산을 더 쓰지 않고,
+// 제약은 "한 PSO 의 CBV·구조체 버퍼 슬롯 수"에 걸림
 // (예산 초과는 GetOrCreateRootLayout 이 에러로 알림).
 constexpr uint8_t kMaxCbvRegister = 14;
 constexpr uint8_t kMaxSrvRegister = 48;
@@ -88,10 +98,13 @@ struct BindingLayoutDesc
 	}
 };
 
-// 슬롯 하나에 꽂는 리소스. 슬롯 타입에 따라 buffer / texture / sampler 중 하나만 사용함
-// (ConstantBuffer·BufferResource·BufferUnorderedAccess·RawBufferResource·RawBufferUnorderedAccess → buffer,
-//  ShaderResource·UnorderedAccess → texture, Sampler → sampler).
-// mip 은 UnorderedAccess 슬롯에서만 읽음: 그 밉 레벨 하나를 가리키는 UAV (밉마다 따로 쓰는 반사 프로브 프리필터 등).
+// 슬롯 하나에 꽂는 리소스. 슬롯 타입에 따라 buffer / texture / sampler 중 하나만 사용함:
+//   buffer   ConstantBuffer · BufferResource · BufferUnorderedAccess ·
+//            RawBufferResource · RawBufferUnorderedAccess
+//   texture  ShaderResource · UnorderedAccess
+//   sampler  Sampler
+// mip 은 UnorderedAccess 슬롯에서만 읽음: 그 밉 레벨 하나를 가리키는 UAV
+// (밉마다 따로 쓰는 반사 프로브 프리필터 등).
 // 큐브·큐브 배열은 그 밉의 모든 면 (z = 6 × 큐브 + 면).
 struct ResourceBinding
 {

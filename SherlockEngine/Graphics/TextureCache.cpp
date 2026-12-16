@@ -41,7 +41,8 @@ namespace
 		return name.rfind("builtin:", 0) == 0;
 	}
 
-	// 게임 패키지의 변환 목록(TextureImporter::FindCooked)에 있으면 그 DDS 를 읽음. 목록이 없거나(에디터) 읽지 못하면 false.
+	// 게임 패키지의 변환 목록(TextureImporter::FindCooked)에 있으면 그 DDS 를 읽음.
+	// 목록이 없거나(에디터) 읽지 못하면 false.
 	bool LoadCooked(const std::string& name, bool srgb, TextureImage& image)
 	{
 		const std::wstring cooked = TextureImporter::FindCooked(name, srgb);
@@ -215,7 +216,8 @@ TextureHandle TextureCache::Load2D(const std::string& name, bool srgb, const Sce
 	}
 	else if (name == "builtin:noise")
 	{
-		// 디졸브 기본 노이즈 (Material::dissolveNoiseTexture 가 비었을 때). 256², 격자 8 → 64 (옥타브 4), 값은 [0, 1] 에 고르게. 항상 선형.
+		// 디졸브 기본 노이즈 (Material::dissolveNoiseTexture 가 비었을 때).
+		// 256², 격자 8 → 64 (옥타브 4), 값은 [0, 1] 에 고르게. 항상 선형.
 		ok = TextureLoader::CreateTileableNoise(256, 8, 4, 1, image);
 	}
 	else if (name == "builtin:checker")
@@ -232,7 +234,8 @@ TextureHandle TextureCache::Load2D(const std::string& name, bool srgb, const Sce
 	else if (const std::vector<uint8_t>* encoded = scene != nullptr ? scene->FindImage(name) : nullptr)
 	{
 		// 모델에서 가져온 이미지. 씬이 인코딩된 바이트를 들고 있고, 여기서 재질의 색공간에 맞춰 디코딩함.
-		// PNG/JPG 는 임포트 설정에 따라 BC7 + 밉 체인 DDS 캐시로 바꿔 읽음 (TextureImporter). 캐시 DDS 는 밉이 이미 정해져 있으므로 더 만들지 않음.
+		// PNG/JPG 는 임포트 설정에 따라 BC7 + 밉 체인 DDS 캐시로 바꿔 읽음 (TextureImporter).
+		// 캐시 DDS 는 밉이 이미 정해져 있으므로 더 만들지 않음.
 		const std::wstring cached = TextureImporter::ResolveCached(name, encoded->data(), encoded->size(), srgb);
 		if (!cached.empty())
 		{
@@ -250,8 +253,8 @@ TextureHandle TextureCache::Load2D(const std::string& name, bool srgb, const Sce
 	}
 	else
 	{
-		// "asset:<Assets 기준 상대 경로>" 는 Textures\ 밖의 파일을 가리킴 (콘텐츠 브라우저에서 끌어다 놓은
-		// Sponza 이미지 등).
+		// "asset:<Assets 기준 상대 경로>" 는 Textures\ 밖의 파일을 가리킴
+		// (콘텐츠 브라우저에서 끌어다 놓은 Sponza 이미지 등).
 		static const char* kAssetPrefix = "asset:";
 		const std::wstring path = name.rfind(kAssetPrefix, 0) == 0
 			? Paths::GetAssetPath(ToWide(name.substr(6)).c_str())
@@ -302,8 +305,8 @@ TextureHandle TextureCache::LoadCube(const std::string& name, uint32_t* mipLevel
 		return found->second.handle;
 	}
 
-	// 8비트 큐브맵은 "색" 텍스처이므로 sRGB 로 읽음. 부동소수점(HDR) DDS 는 TextureLoader 가
-	// R16G16B16A16_FLOAT 로 읽고 라벨을 무시함.
+	// 8비트 큐브맵은 "색" 텍스처이므로 sRGB 로 읽음.
+	// 부동소수점(HDR) DDS 는 TextureLoader 가 R16G16B16A16_FLOAT 로 읽고 라벨을 무시함.
 	TextureImage image;
 	bool ok = false;
 	if (name == "builtin:black")
@@ -317,8 +320,8 @@ TextureHandle TextureCache::LoadCube(const std::string& name, uint32_t* mipLevel
 	else if (name == "builtin:sky")
 	{
 		// 절차적 하늘: 방향의 높이(y)만 봄. 지평선(y = 0)의 옅은 하늘색에서 천정(y = 1)의 짙은 파랑으로,
-		// 지평선 아래는 금방 지면색이 됨. 값은 sRGB 바이트 — 감마 공간에서 섞어도 눈에 띄는 차이는 없고, 밉
-		// 생성만 선형에서 함(TextureLoader 의 TEX_FILTER_SRGB).
+		// 지평선 아래는 금방 지면색이 됨. 값은 sRGB 바이트 — 감마 공간에서 섞어도 눈에 띄는 차이는 없고,
+		// 밉 생성만 선형에서 함(TextureLoader 의 TEX_FILTER_SRGB).
 		ok = TextureLoader::CreateCube(128, [](const float d[3], uint8_t rgba[4])
 		{
 			static constexpr float zenith[3] = { 52.0f, 105.0f, 185.0f };
@@ -336,9 +339,10 @@ TextureHandle TextureCache::LoadCube(const std::string& name, uint32_t* mipLevel
 	}
 	else if (name == "builtin:skyfaces")
 	{
-		// 방향 검증용: 주축(절댓값이 가장 큰 성분)으로 면을 고르고 면마다 색을 다르게 칠함 — +X 빨강, −X
-		// 청록, +Y 초록, −Y 자홍, +Z 파랑, −Z 노랑 (마주 보는 면은 보색). 면을 4×4 칸으로 나누는 격자선이 면
-		// 경계에서 끊김 없이 이어지면 TextureLoader 의 텍셀 → 방향 변환이 맞는 것.
+		// 방향 검증용: 주축(절댓값이 가장 큰 성분)으로 면을 고르고 면마다 색을 다르게 칠함 —
+		// +X 빨강, −X 청록, +Y 초록, −Y 자홍, +Z 파랑, −Z 노랑 (마주 보는 면은 보색).
+		// 면을 4×4 칸으로 나누는 격자선이 면 경계에서 끊김 없이 이어지면
+		// TextureLoader 의 텍셀 → 방향 변환이 맞는 것.
 		ok = TextureLoader::CreateCube(64, [](const float d[3], uint8_t rgba[4])
 		{
 			static constexpr uint8_t colors[6][3] = { { 220, 50, 50 }, { 50, 200, 200 }, { 60, 200, 60 }, { 200, 60, 200 }, { 60, 90, 230 }, { 230, 210, 50 } };
@@ -373,8 +377,8 @@ TextureHandle TextureCache::LoadCube(const std::string& name, uint32_t* mipLevel
 	}
 	else
 	{
-		// 2D 텍스처와 같은 경로 규칙: "asset:<Assets 기준>" 또는 Textures\ 기준. 파일이면 큐브 DDS, 폴더면 면
-		// 이미지 6장.
+		// 2D 텍스처와 같은 경로 규칙: "asset:<Assets 기준>" 또는 Textures\ 기준.
+		// 파일이면 큐브 DDS, 폴더면 면 이미지 6장.
 		static const char* kAssetPrefix = "asset:";
 		const std::wstring path = name.rfind(kAssetPrefix, 0) == 0
 			? Paths::GetAssetPath(ToWide(name.substr(6)).c_str())

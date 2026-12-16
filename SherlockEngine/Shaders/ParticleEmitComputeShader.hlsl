@@ -41,8 +41,8 @@ void CS_ParticleEmit(uint3 id : SV_DispatchThreadID)
     // 구 안의 고른 점: 방향은 구면에서, 반지름은 세제곱근 (부피가 r³ 에 비례).
     const float3 offsetDir = RandomInCone(float3(0.0f, 1.0f, 0.0f), -1.0f, rng);
     const float3 origin = particleEmitterPosition + offsetDir * (particleEmitRadius * pow(Random01(rng), 1.0f / 3.0f));
-    // 프레임 안에서 태어난 시각을 나눔: 앞 번호일수록 일찍 태어나 이미 조금 움직였음. 이렇게 하지 않으면 한 프레임에
-    // 태어난 파티클이 한 점에 뭉쳐 프레임마다 "층"이 보임.
+    // 프레임 안에서 태어난 시각을 나눔: 앞 번호일수록 일찍 태어나 이미 조금 움직였음.
+    // 이렇게 하지 않으면 한 프레임에 태어난 파티클이 한 점에 뭉쳐 프레임마다 "층"이 보임.
     const float age = particleDeltaTime * (1.0f - (t + 0.5f) / particleSpawnCount);
     const float3 velocity = direction * speed;
 

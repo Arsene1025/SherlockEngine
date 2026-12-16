@@ -39,7 +39,8 @@ using namespace DirectX;   // 이 파일 안에서만
 
 namespace
 {
-	// 인스펙터에서 마우스를 올린 조인트 점 (ImGuiPropertyVisitor::JointPoints 가 쓰고, 씬 뷰의 WaterInteractor 점 표시가 읽고 비움).
+	// 인스펙터에서 마우스를 올린 조인트 점
+	// (ImGuiPropertyVisitor::JointPoints 가 쓰고, 씬 뷰의 WaterInteractor 점 표시가 읽고 비움).
 	// 패널 그리는 순서에 따라 한 프레임 늦을 수 있음 — 강조 표시라 상관없음.
 	struct JointPointHover
 	{
@@ -51,8 +52,8 @@ namespace
 
 namespace
 {
-	// 회전 행렬 → 오일러 각 변환은 Transform::EulerFromRotationMatrix 가 맡음 (재부모화·FollowTarget 도 같은
-	// 식을 쓰기 때문).
+	// 회전 행렬 → 오일러 각 변환은 Transform::EulerFromRotationMatrix 가 맡음
+	// (재부모화·FollowTarget 도 같은 식을 쓰기 때문).
 
 	// 광선-AABB 교차 판정 (slab). t ≥ 0 인 가장 가까운 교차점을 구함. 없으면 false.
 	bool RayAabb(const XMFLOAT3& origin, const XMFLOAT3& direction, const XMFLOAT3& boxMin, const XMFLOAT3& boxMax, float& outT)
@@ -110,7 +111,8 @@ namespace
 		return true;
 	}
 
-	// 월드 선분 → 씬 뷰 픽셀 선분. ProjectToView 와 달리 한 끝만 카메라 뒤면 버리지 않고 w = 근평면 근처에서 잘라 앞쪽 몫을 그림
+	// 월드 선분 → 씬 뷰 픽셀 선분.
+	// ProjectToView 와 달리 한 끝만 카메라 뒤면 버리지 않고 w = 근평면 근처에서 잘라 앞쪽 몫을 그림
 	// (컬링 고정 오버레이: 고정 카메라 절두체의 먼 변은 에디터 카메라 뒤로 지나가는 일이 흔함).
 	bool ProjectSegmentToView(const XMMATRIX& viewProj, float x, float y, float width, float height, const XMFLOAT3& p0, const XMFLOAT3& p1, ImVec2& out0, ImVec2& out1)
 	{
@@ -131,9 +133,9 @@ namespace
 		return true;
 	}
 
-	// 조명 아이콘·기즈모가 앉는 월드 위치. Point·Spot 은 position. Directional 은 위치가 없으므로 씬 뷰
-	// 오른쪽 위 모서리에 화면 고정으로 세로로 쌓음 (카메라를 돌려도 같은 자리) — 그 화면 점을 카메라 앞 8
-	// 단위로 역투영한 점을 앵커로 씀.
+	// 조명 아이콘·기즈모가 앉는 월드 위치. Point·Spot 은 position. Directional 은 위치가 없으므로
+	// 씬 뷰 오른쪽 위 모서리에 화면 고정으로 세로로 쌓음 (카메라를 돌려도 같은 자리) —
+	// 그 화면 점을 카메라 앞 8 단위로 역투영한 점을 앵커로 씀.
 	constexpr float kLightPickRadius = 14.0f;
 	XMFLOAT3 LightAnchor(const Camera& camera, const std::vector<Light>& lights, int index, float x, float y, float width, float height)
 	{
@@ -233,7 +235,8 @@ void Editor::Draw(Engine& engine, const char* sceneName, const ModelStats& model
 		{
 			callbacks.loadScene(scenePath);   // 결과 메시지·선택 비우기는 명령이 함
 		}
-		// 되돌리기·다시 실행·복제. 위젯을 잡고 있는 동안(슬라이더 드래그 등)은 무시함 — 편집이 아직 기록되기 전이므로.
+		// 되돌리기·다시 실행·복제. 위젯을 잡고 있는 동안(슬라이더 드래그 등)은 무시함 —
+		// 편집이 아직 기록되기 전이므로.
 		if (!ImGui::IsAnyItemActive() && !ImGui::IsMouseDown(ImGuiMouseButton_Left))
 		{
 			if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z) && callbacks.undo)
@@ -307,8 +310,8 @@ void Editor::Draw(Engine& engine, const char* sceneName, const ModelStats& model
 
 void Editor::BuildDefaultLayout(uint32_t dockspaceId)
 {
-	// 첫 실행(imgui.ini 없음)의 기본 배치: 왼쪽 Hierarchy, 가운데 Scene, 오른쪽 Inspector/Render
-	// Settings/Lights/Materials, 아래 Console/Stats.
+	// 첫 실행(imgui.ini 없음)의 기본 배치: 왼쪽 Hierarchy, 가운데 Scene,
+	// 오른쪽 Inspector/Render Settings/Lights/Materials, 아래 Console/Stats/Content Browser.
 	const ImGuiViewport* viewport = ImGui::GetMainViewport();
 	ImGui::DockBuilderRemoveNode(dockspaceId);
 	ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace);
@@ -586,8 +589,9 @@ void Editor::DrawSceneView(Engine& engine, const Callbacks& callbacks)
 	}
 	m_sceneHovered = ImGui::IsItemHovered();   // 드래그 중에는 ImGui 가 false 를 돌려줌 (활성 소스 아이템이 막음) — 드롭 판정은 아래 드롭 타깃에서만 함
 	m_sceneFocused = ImGui::IsWindowFocused();
-	// 게임 UI 포인터 = 씬 이미지 사각형 (다음 프레임 UISystem::Update 가 씀). 다른 창이 위를 덮으면 꺼서 클릭이 새지 않게 —
-	// 누른 채 밖으로 끄는 드래그(슬라이더)는 계속. 자동화 입력은 창 위 커서와 상관없이.
+	// 게임 UI 포인터 = 씬 이미지 사각형 (다음 프레임 UISystem::Update 가 씀).
+	// 다른 창이 위를 덮으면 꺼서 클릭이 새지 않게 — 누른 채 밖으로 끄는 드래그(슬라이더)는 계속.
+	// 자동화 입력은 창 위 커서와 상관없이.
 	UISystem& ui = engine.GetUI();
 	ui.SetPointerViewport(imagePos.x, imagePos.y, static_cast<float>(width), static_cast<float>(height), m_sceneHovered || ui.IsPointerCaptured() || engine.GetInput().IsSimulated());
 	const bool editing = playState == PlayState::Editing;
@@ -595,7 +599,8 @@ void Editor::DrawSceneView(Engine& engine, const Callbacks& callbacks)
 	{
 		DrawWorldCanvasOutlines(engine);
 	}
-	// 웅덩이 파동의 발 (디버그 뷰 25, docs/features/puddle-water/puddle-water-plan.html 4단계): 닿은 발은 초록, 든 발은 회색 원 (반지름 = 누르는 가우스 반지름)
+	// 웅덩이 파동의 발 (디버그 뷰 25, docs/features/puddle-water/puddle-water-plan.html 4단계):
+	// 닿은 발은 초록, 든 발은 회색 원 (반지름 = 누르는 가우스 반지름)
 	if (engine.GetRenderer().GetSettings().debugView == 25)
 	{
 		DebugDraw& debug = engine.GetDebugDraw();
@@ -612,9 +617,12 @@ void Editor::DrawSceneView(Engine& engine, const Callbacks& callbacks)
 			}
 		}
 	}
-	// WaterInteractor 의 발 (docs/features/water-contact-points/water-contact-points-plan.html 3.7): 고른 오브젝트에 WaterInteractor 가
-	// 있으면 CollectFeet 의 발을 그림 — 비·웅덩이·디버그 뷰와 상관없이 (점을 맞출 때 봄). 노랑 십자 + 반지름 원,
-	// 인스펙터에서 마우스를 올린 접촉점은 하늘색. 편집 모드는 기본 자세, 재생 중에는 걷는 발을 따라감.
+	// WaterInteractor 의 발
+	// (docs/features/water-contact-points/water-contact-points-plan.html 3.7).
+	// 고른 오브젝트에 WaterInteractor 가 있으면 비·웅덩이·디버그 뷰와 상관없이
+	// CollectFeet 의 발을 그림 (접촉점 위치를 맞출 때 확인용).
+	// 노랑 십자 + 반지름 원으로 그리고, 인스펙터에서 마우스를 올린 접촉점은 하늘색으로 그림.
+	// 편집 모드는 기본 자세, 재생 중에는 걷는 발을 따라감.
 	{
 		const auto& objects = engine.GetScene().GetObjects();
 		if (m_selected >= 0 && m_selected < static_cast<int>(objects.size()))
@@ -645,8 +653,9 @@ void Editor::DrawSceneView(Engine& engine, const Callbacks& callbacks)
 		}
 		g_jointPointHover = JointPointHover{};
 	}
-	// 반사 프로브 (docs/features/puddle-water/reflection-probe-plan.html 2단계): 고른 오브젝트에 ReflectionProbe 가 있으면 투영 상자
-	// (하늘색), 영향 상자 (투영 상자 + 섞임 거리, 옅은 색), 찍는 자리 십자를 그림.
+	// 반사 프로브 (docs/features/puddle-water/reflection-probe-plan.html 2단계):
+	// 고른 오브젝트에 ReflectionProbe 가 있으면 투영 상자 (하늘색),
+	// 영향 상자 (투영 상자 + 섞임 거리, 옅은 색), 찍는 자리 십자를 그림.
 	{
 		const auto& objects = engine.GetScene().GetObjects();
 		if (m_selected >= 0 && m_selected < static_cast<int>(objects.size()))
@@ -680,7 +689,8 @@ void Editor::DrawSceneView(Engine& engine, const Callbacks& callbacks)
 			}
 		}
 	}
-	// 데칼 (docs/features/decal/decal-plan.html 1단계): 고른 오브젝트에 Decal 이 있으면 상자 (주황) 와 투영 방향 화살표 (−Y, 노랑) 를 그림.
+	// 데칼 (docs/features/decal/decal-plan.html 1단계):
+	// 고른 오브젝트에 Decal 이 있으면 상자 (주황) 와 투영 방향 화살표 (−Y, 노랑) 를 그림.
 	{
 		const auto& objects = engine.GetScene().GetObjects();
 		if (m_selected >= 0 && m_selected < static_cast<int>(objects.size()))
@@ -741,7 +751,8 @@ void Editor::DrawSceneView(Engine& engine, const Callbacks& callbacks)
 			}
 		}
 	}
-	// 선택 외곽선 (Renderer::RenderOutlinePass, 스텐실 두 번 그리기). 편집 중에만 — 고른 오브젝트와 그 자식을 다음 Render 가 그림.
+	// 선택 외곽선 (Renderer::RenderOutlinePass, 스텐실 두 번 그리기).
+	// 편집 중에만 — 고른 오브젝트와 그 자식을 다음 Render 가 그림.
 	{
 		const auto& objects = engine.GetScene().GetObjects();
 		m_outlineIds.clear();
@@ -804,9 +815,10 @@ void Editor::DrawSceneView(Engine& engine, const Callbacks& callbacks)
 	DrawLightGizmo(engine, imagePos.x, imagePos.y, static_cast<float>(width), static_cast<float>(height));   // 조명을 골랐을 때만 (오브젝트 선택과 배타적)
 	ImGuizmo::Enable(true);
 
-	// 클릭 선택. 기즈모를 잡고 있거나 커서가 기즈모 위에 있으면 제외. 조명 아이콘이 오브젝트보다 우선함
-	// (작아서 오브젝트에 가려 안 눌리는 걸 막으려고).
-	// 재생 중 게임 UI 를 누른 클릭은 게임 것 (에디터 선택이 바뀌지 않게). 편집 중 UI 가 보이면 UI 사각형을 3D 보다 먼저 (7단계).
+	// 클릭 선택. 기즈모를 잡고 있거나 커서가 기즈모 위에 있으면 제외.
+	// 조명 아이콘이 오브젝트보다 우선함 (작아서 오브젝트에 가려 안 눌리는 걸 막으려고).
+	// 재생 중 게임 UI 를 누른 클릭은 게임 것 (에디터 선택이 바뀌지 않게).
+	// 편집 중 UI 가 보이면 UI 사각형을 3D 보다 먼저 (7단계).
 	const ToolMouse tool = GetToolMouse();
 	const bool toolInside = tool.x >= 0.0f && tool.y >= 0.0f && tool.x < static_cast<float>(width) && tool.y < static_cast<float>(height);
 	const bool clicked = m_toolPointer.active ? (tool.pressed && toolInside) : (m_sceneHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left));
@@ -844,12 +856,12 @@ void Editor::DrawGizmo(Engine& engine, float x, float y, float width, float heig
 	const GameObject* canvasObject = nullptr;
 	if (const Canvas* canvas = UISystem::FindCanvas(object, &canvasObject); canvas != nullptr && !(canvas->renderMode == Canvas::World && canvasObject == &object)) return;
 
-	// DirectXMath 행벡터 행렬과 ImGuizmo(열벡터, 열우선 메모리)는 메모리 배치가 같음 — 이동 성분이 [12..14]
-	// 에 있는 것이 그 증거임.
+	// DirectXMath 행벡터 행렬과 ImGuizmo(열벡터, 열우선 메모리)는 메모리 배치가 같음 —
+	// 이동 성분이 [12..14] 에 있는 것이 그 증거임.
 	XMFLOAT4X4 view, proj, world;
 	XMStoreFloat4x4(&view, camera.GetViewMatrix());
 	XMStoreFloat4x4(&proj, camera.GetProjectionMatrix());
-	XMStoreFloat4x4(&world, object.GetWorldMatrix());   // 부모까지 곱한 월드 행렬. 기즈모는 언제나 월드 공간에서 조작함
+	XMStoreFloat4x4(&world, object.GetWorldMatrix());   // 부모까지 곱한 월드 행렬. 기즈모가 이 행렬을 바꿈 (조작 축은 아래 mode)
 
 	ImGuizmo::SetOrthographic(!camera.IsUsePerspectiveProjection());   // 직교 카메라에서도 기즈모가 맞게
 	ImGuizmo::SetDrawlist();
@@ -893,13 +905,15 @@ int Editor::Pick(Scene& scene, const Camera& camera, float u, float v, float* ou
 		}
 		else if (objects[i]->GetBehaviour<Decal>() != nullptr || objects[i]->GetBehaviour<DecalPool>() != nullptr)
 		{
-			// 메시 없는 데칼은 중심의 0.5 단위 상자로 판정함 (상자 전체로 잡으면 데칼 아래 바닥을 누를 때마다 데칼이 골라짐)
+			// 메시 없는 데칼은 중심의 0.5 단위 상자로 판정함
+			// (상자 전체로 잡으면 데칼 아래 바닥을 누를 때마다 데칼이 골라짐)
 			boxMin = XMFLOAT3(-0.25f, -0.25f, -0.25f);
 			boxMax = XMFLOAT3(0.25f, 0.25f, 0.25f);
 		}
 		else if (objects[i]->GetBehaviour<ReflectionProbe>() != nullptr)
 		{
-			// 메시 없는 반사 프로브는 찍는 자리의 0.5 단위 상자로 판정함 (투영 상자 전체로 잡으면 방 안 어디를 눌러도 프로브가 골라짐)
+			// 메시 없는 반사 프로브는 찍는 자리의 0.5 단위 상자로 판정함
+			// (투영 상자 전체로 잡으면 방 안 어디를 눌러도 프로브가 골라짐)
 			boxMin = XMFLOAT3(-0.25f, -0.25f, -0.25f);
 			boxMax = XMFLOAT3(0.25f, 0.25f, 0.25f);
 		}
@@ -1216,7 +1230,8 @@ namespace
 		return keep;
 	}
 
-	// 새 부모의 사각형 안에서 같은 화면 사각형이 되도록 anchoredPosition·sizeDelta 를 다시 계산 (SetParent(keepWorld) 의 UI 판)
+	// 새 부모의 사각형 안에서 같은 화면 사각형이 되도록 anchoredPosition·sizeDelta 를 다시 계산
+	// (SetParent(keepWorld) 의 UI 판)
 	void RestoreUIKeep(const UISystem* ui, GameObject& object, const UIKeep& keep)
 	{
 		RectTransform* rt = object.GetBehaviour<RectTransform>();
@@ -1333,9 +1348,10 @@ void Editor::DrawHierarchy(Engine& engine, const Callbacks& callbacks)
 		}
 	}
 	ImGui::Separator();
-	// 평면 목록 대신 트리. 루트(부모 없음)부터 그리고 자식은 재귀. 선택은 여전히 씬 벡터의 인덱스이므로
-	// 포인터 → 인덱스 표를 한 번 만든다. 드래그 앤 드롭으로 재부모화: 항목을 다른 항목 위에 놓으면 그 자식이
-	// 되고(월드 자세 유지), 빈 곳에 놓으면 루트가 됨.
+	// 평면 목록 대신 트리. 루트(부모 없음)부터 그리고 자식은 재귀.
+	// 선택은 여전히 씬 벡터의 인덱스이므로 포인터 → 인덱스 표를 한 번 만든다.
+	// 드래그 앤 드롭으로 재부모화: 항목을 다른 항목 위에 놓으면 그 자식이 되고(월드 자세 유지),
+	// 빈 곳에 놓으면 루트가 됨.
 	std::unordered_map<const GameObject*, int> indexOf;
 	indexOf.reserve(objects.size());
 	for (int i = 0; i < static_cast<int>(objects.size()); ++i)
@@ -1384,9 +1400,9 @@ void Editor::DrawHierarchyNode(Scene& scene, GameObject& object, const std::unor
 		label += "  [" + std::to_string(object.GetBehaviours().size()) + "]";   // 컴포넌트 수
 	}
 	ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_DefaultOpen;
-	// TreePop 여부는 TreeNodeEx 를 부르는 시점의 자식 유무로 고정함. 아래 드롭 처리에서 SetParent 가 자식
-	// 목록을 바꾸므로, 잎(NoTreePushOnOpen — 푸시 안 함)으로 그린 노드가 같은 프레임에 자식을 얻으면 다시
-	// 물어봤을 때 짝 없는 TreePop 이 나감.
+	// TreePop 여부는 TreeNodeEx 를 부르는 시점의 자식 유무로 고정함.
+	// 아래 드롭 처리에서 SetParent 가 자식 목록을 바꾸므로, 잎(NoTreePushOnOpen — 푸시 안 함)으로 그린 노드가
+	// 같은 프레임에 자식을 얻으면 다시 물어봤을 때 짝 없는 TreePop 이 나감.
 	const bool hadChildren = !object.GetChildren().empty();
 	if (!hadChildren)
 	{
@@ -1411,7 +1427,8 @@ void Editor::DrawHierarchyNode(Scene& scene, GameObject& object, const std::unor
 	}
 	if (ImGui::BeginDragDropTarget())
 	{
-		// 항목의 위·아래 1/4 = 그 형제 앞·뒤에 끼움 (선 표시), 가운데 = 자식으로. 루트끼리는 순서를 바꾸지 않으므로 늘 자식
+		// 항목의 위·아래 1/4 = 그 형제 앞·뒤에 끼움 (선 표시), 가운데 = 자식으로.
+		// 루트끼리는 순서를 바꾸지 않으므로 늘 자식
 		const ImVec2 itemMin = ImGui::GetItemRectMin();
 		const ImVec2 itemMax = ImGui::GetItemRectMax();
 		const float mouseY = ImGui::GetMousePos().y;
@@ -1498,9 +1515,9 @@ void Editor::DrawHierarchyNode(Scene& scene, GameObject& object, const std::unor
 	{
 		// 자식 목록을 복사해 순회함: 드롭으로 재부모화하면 순회 중인 벡터가 바뀔 수 있음.
 		const std::vector<GameObject*> children = object.GetChildren();
-		// 자식이 전부 잎이면 모든 행의 높이가 같으므로 화면에 보이는 행만 그림 (ImGuiListClipper). 수천 개를 한
-		// 부모 밑에 두는 씬(맵 배치)에서 매 프레임 전부 제출하면 GUI 가 수십 ms 를 먹음. 펼친 자식이 섞이면 행
-		// 높이가 달라 클리퍼를 쓸 수 없으므로 예전처럼 전부 그림.
+		// 자식이 전부 잎이면 모든 행의 높이가 같으므로 화면에 보이는 행만 그림 (ImGuiListClipper).
+		// 수천 개를 한 부모 밑에 두는 씬(맵 배치)에서 매 프레임 전부 제출하면 GUI 가 수십 ms 를 먹음.
+		// 펼친 자식이 섞이면 행 높이가 달라 클리퍼를 쓸 수 없으므로 예전처럼 전부 그림.
 		const bool allLeaves = children.size() > 64 && std::all_of(children.begin(), children.end(), [](const GameObject* c)
 		{
 			return c->GetChildren().empty();
@@ -1561,11 +1578,15 @@ int Editor::PickLight(Engine& engine, float mouseX, float mouseY, float x, float
 	return best;
 }
 
-// 컬링 고정 디버그 오버레이 (docs/features/freeze-culling-camera/freeze-culling-camera-plan.html). 고정 중일 때만 그림 — 고정하지 않으면 지금 카메라
-// 자신의 절두체라 변이 화면 가장자리에만 얹혀 정보가 없음. 한 끝이 에디터 카메라 뒤인 변은 앞쪽 몫만 그림 (ProjectSegmentToView).
+// 컬링 고정 디버그 오버레이
+// (docs/features/freeze-culling-camera/freeze-culling-camera-plan.html).
+// 고정 중일 때만 그림 — 고정하지 않으면 지금 카메라 자신의 절두체라 변이 화면 가장자리에만 얹혀 정보가 없음.
+// 한 끝이 에디터 카메라 뒤인 변은 앞쪽 몫만 그림 (ProjectSegmentToView).
 // 이 기능 전의 캐스케이드 와이어는 그런 변을 통째로 건너뛰었음.
-//   흰 선      고정 카메라의 전체 절두체 (objects·lights 항목 중 하나라도 켜져 있을 때. 캐스케이드만 고정하면 예전 화면 그대로)
-//   색 선      캐스케이드 조각마다 (0 빨강, 1 초록, 2 파랑, 3 노랑 — 디버그 뷰 8 의 색과 같음). cascades 항목이 켜져 있을 때
+//   흰 선  고정 카메라의 전체 절두체
+//          (objects·lights 항목 중 하나라도 켜져 있을 때. 캐스케이드만 고정하면 예전 화면 그대로).
+//   색 선  캐스케이드 조각마다 (0 빨강, 1 초록, 2 파랑, 3 노랑 — 디버그 뷰 8 의 색과 같음).
+//          cascades 항목이 켜져 있을 때.
 void Editor::DrawFreezeOverlay(Engine& engine, float x, float y, float width, float height)
 {
 	if (playState != PlayState::Editing || width <= 0.0f || height <= 0.0f) return;
@@ -1594,7 +1615,8 @@ void Editor::DrawFreezeOverlay(Engine& engine, float x, float y, float width, fl
 
 	if (parts.objects || parts.lights)
 	{
-		// 고정 카메라 ViewProj 의 역행렬로 NDC 상자 (x, y = ±1, D3D z = 0·1) 꼭짓점을 월드로 되돌림. 원근·직교 둘 다 같은 식.
+		// 고정 카메라 ViewProj 의 역행렬로 NDC 상자 (x, y = ±1, D3D z = 0·1) 꼭짓점을 월드로 되돌림.
+		// 원근·직교 둘 다 같은 식.
 		const Camera& frozen = renderer.GetCullFreezeCamera();
 		const XMMATRIX inverse = XMMatrixInverse(nullptr, frozen.GetViewMatrix() * frozen.GetProjectionMatrix());
 		XMFLOAT3 corners[8];
@@ -1762,8 +1784,8 @@ void Editor::DrawLightGizmo(Engine& engine, float x, float y, float width, float
 
 void Editor::SyncSelection(Scene& scene)
 {
-	// 조명 선택: 되돌리기·삭제로 개수가 줄었으면 해제. 조명이 새로 골라졌으면(씬 뷰·Lights 패널) 오브젝트
-	// 선택을 비우고, 반대도 마찬가지.
+	// 조명 선택: 되돌리기·삭제로 개수가 줄었으면 해제.
+	// 조명이 새로 골라졌으면(씬 뷰·Lights 패널) 오브젝트 선택을 비우고, 반대도 마찬가지.
 	if (m_selectedLight >= static_cast<int>(scene.GetLights().size()))
 	{
 		m_selectedLight = -1;
@@ -1834,7 +1856,8 @@ namespace
 		ImGui::TextDisabled("albedo: %s   normal: %s", material.albedoTexture.empty() ? "(none)" : material.albedoTexture.c_str(), material.normalTexture.empty() ? "(none)" : material.normalTexture.c_str());
 	}
 
-	// before → after 에서 바뀐 필드만 target 에 복사함. "모든 재질" 편집기가 한 값만 바꿔도 나머지 재질의 다른 값은 그대로 두기 위함.
+	// before → after 에서 바뀐 필드만 target 에 복사함.
+	// "모든 재질" 편집기가 한 값만 바꿔도 나머지 재질의 다른 값은 그대로 두기 위함.
 	void ApplyChangedFields(const Material& before, const Material& after, Material& target)
 	{
 		if (before.baseColor.x != after.baseColor.x || before.baseColor.y != after.baseColor.y || before.baseColor.z != after.baseColor.z || before.baseColor.w != after.baseColor.w)
@@ -1971,8 +1994,9 @@ namespace
 		}
 	}
 
-	// 모델 오브젝트(또는 모델 루트)의 인스펙터 재질 영역. 위쪽 "Material" 콤보는 오브젝트 자체 재질(모델에서는 쓰이지 않는
-	// 기본 슬롯)이라 여기서 고쳐도 화면이 바뀌지 않았음. 그려지는 재질은 서브메시 슬롯의 것이므로 여기서 편집함.
+	// 모델 오브젝트(또는 모델 루트)의 인스펙터 재질 영역.
+	// 위쪽 "Material" 콤보는 오브젝트 자체 재질(모델에서는 쓰이지 않는 기본 슬롯)이라
+	// 여기서 고쳐도 화면이 바뀌지 않았음. 그려지는 재질은 서브메시 슬롯의 것이므로 여기서 편집함.
 	void DrawModelMaterials(Scene& scene, const GameObject& object, Renderer& renderer)
 	{
 		std::vector<Material*> materials;
@@ -2192,8 +2216,8 @@ void Editor::DrawInspector(Engine& engine, const Callbacks& callbacks)
 	if (!object.GetSlotMaterials().empty())
 	{
 		ImGui::TextDisabled("submesh slots: %zu", object.GetSlotMaterials().size());
-		// 모델 재질은 같은 모델을 놓은 모든 오브젝트가 공유함 — 편집하면 모두 바뀜. 이 오브젝트만 다르게
-		// 하려면 슬롯별로 분리함.
+		// 모델 재질은 같은 모델을 놓은 모든 오브젝트가 공유함 — 편집하면 모두 바뀜.
+		// 이 오브젝트만 다르게 하려면 슬롯별로 분리함.
 		if (object.GetMesh() != nullptr && ImGui::TreeNode("Shared slot materials"))
 		{
 			std::vector<uint32_t> usedSlots;
@@ -2258,7 +2282,8 @@ namespace
 		ImGuiPropertyVisitor(GameObject* owner = nullptr, Scene* scene = nullptr)
 			: m_owner(owner), m_scene(scene)
 		{}
-		// 오브젝트 상대 경로 칸 + Hierarchy 에서 끌어 놓기 (놓으면 이 컴포넌트의 오브젝트 기준 경로로 바꿈). 못 찾으면 빨간 표시
+		// 오브젝트 상대 경로 칸 + Hierarchy 에서 끌어 놓기 (놓으면 이 컴포넌트의 오브젝트 기준 경로로 바꿈).
+		// 못 찾으면 빨간 표시
 		void ObjectRef(const char* name, std::string& value) override
 		{
 			char buffer[256];
@@ -2382,8 +2407,9 @@ namespace
 			}
 			ImGui::PopID();
 		}
-		// 조인트 점 목록 (WaterInteractor::points, water-contact-points-plan 3.6): 점마다 조인트 드롭다운 (이 오브젝트의 스킨 메시 조인트,
-		// 거르기 칸) · 오프셋 · 반지름 · 삭제. 스킨 메시가 없으면 이름 칸. 조인트를 못 찾으면 빨간 missing
+		// 조인트 점 목록 (WaterInteractor::points, water-contact-points-plan 3.6):
+		// 점마다 조인트 드롭다운 (이 오브젝트의 스킨 메시 조인트, 거르기 칸) · 오프셋 · 반지름 · 삭제.
+		// 스킨 메시가 없으면 이름 칸. 조인트를 못 찾으면 빨간 missing
 		void JointPoints(const char* name, std::vector<JointPoint>& value) override
 		{
 			ImGui::PushID(name);
@@ -2529,7 +2555,6 @@ namespace
 				value = buffer;
 			}
 		}
-		// 에셋 이름 칸 + 콘텐츠 브라우저 드롭. 이름 규칙은 재질 텍스처와 같음 (Textures\ 바로 아래는 이름만, 그 밖은 "asset:<Assets 기준>")
 		void MultilineString(const char* name, std::string& value) override
 		{
 			// 한글 입력 가능 (ImGui 가 WM_CHAR 의 UTF-16 을 받음). 4 KB 까지
@@ -2540,6 +2565,8 @@ namespace
 				value = buffer;
 			}
 		}
+		// 에셋 이름 칸 + 콘텐츠 브라우저 드롭.
+		// 이름 규칙은 재질 텍스처와 같음 (Textures\ 바로 아래는 이름만, 그 밖은 "asset:<Assets 기준>")
 		void Asset(const char* name, std::string& value, AssetKind kind) override
 		{
 			// Enter 로만 적용 (글자마다 적용하면 칠 때마다 반쯤 친 이름을 읽으려다 실패 경고가 남음 — 실패도 캐시에 남음)
@@ -2602,7 +2629,8 @@ namespace
 		{ "stretch all", 0, 0, 1, 1 },
 	};
 
-	// 레이아웃 그룹·ContentSizeFitter·Slider 가 정한 값은 Inspector 에서 고쳐도 다음 프레임에 덮임 — 유니티의 "Some values driven by ..." 표시
+	// 레이아웃 그룹·ContentSizeFitter·Slider 가 정한 값은 Inspector 에서 고쳐도 다음 프레임에 덮임 —
+	// 유니티의 "Some values driven by ..." 표시
 	void DrawDrivenNote(const UISystem& ui, const GameObject& object)
 	{
 		UISystem::ElementGeometry g;
@@ -2954,7 +2982,8 @@ bool Editor::DrawRectTool(Engine& engine, float x, float y, bool editing)
 	}
 	else if (m_rectDrag.mode == 1)
 	{
-		// 크기: 요소 자신의 축(회전 전 사각형 공간)에서 핸들 쪽 변을 옮김. Alt = 반대쪽도 같이 (가운데 고정), Shift = 비율 유지
+		// 크기: 요소 자신의 축(회전 전 사각형 공간)에서 핸들 쪽 변을 옮김.
+		// Alt = 반대쪽도 같이 (가운데 고정), Shift = 비율 유지
 		const XMFLOAT2 l0 = invLocal.Apply(c0);
 		const XMFLOAT2 l1 = invLocal.Apply(c1);
 		XMFLOAT2 d(l1.x - l0.x, l1.y - l0.y);
@@ -3567,7 +3596,7 @@ void Editor::DrawComponents(Engine& engine, GameObject& object)
 		const bool isScript = BehaviourRegistry::IsScript(behaviour.GetTypeName());
 		if (isScript)
 		{
-			// 스크립트 소스 열기 (<프로젝트>\Scripts\<이름>.cpp). 고친 뒤 빌드·재실행.
+			// 스크립트 소스 열기 (<프로젝트>\Scripts\<이름>.cpp). 고친 뒤 빌드하면 에디터가 DLL 을 다시 올림.
 			if (ImGui::SmallButton("Edit"))
 			{
 				m_lastMessage = ScriptCreator::OpenScript(behaviour.GetTypeName()) ? std::string("opened ") + behaviour.GetTypeName() + ".h/.cpp (Build scripts to reload)" : "script source not found in the project Scripts folder";
@@ -3594,7 +3623,8 @@ void Editor::DrawComponents(Engine& engine, GameObject& object)
 			behaviour.Reflect(visitor);
 			if (ReflectionProbe* probe = dynamic_cast<ReflectionProbe*>(&behaviour))
 			{
-				// 저장하지 않는 버튼: 렌더러가 다음 프레임에 다시 찍음 (조명·물체를 바꾼 뒤 누름. 위치를 옮기면 저절로 다시 찍음)
+				// 저장하지 않는 버튼: 렌더러가 다음 프레임에 다시 찍음
+				// (조명·물체를 바꾼 뒤 누름. 위치를 옮기면 저절로 다시 찍음)
 				if (ImGui::Button("Recapture"))
 				{
 					++probe->captureRequest;
@@ -3647,8 +3677,8 @@ void Editor::DrawComponents(Engine& engine, GameObject& object)
 		missing.erase(missing.begin() + removeMissing);
 	}
 
-	// 추가: 레지스트리에 등록된 C++ 클래스 목록. 스크립트(프로젝트의 Scripts, SHERLOCK_SCRIPT)와 엔진
-	// 컴포넌트를 나눠 보여 줌.
+	// 추가: 레지스트리에 등록된 C++ 클래스 목록.
+	// 스크립트(프로젝트의 Scripts, SHERLOCK_SCRIPT)와 엔진 컴포넌트를 나눠 보여 줌.
 	ImGui::SetNextItemWidth(-FLT_MIN);
 	if (ImGui::BeginCombo("##addComponent", "Add Component..."))
 	{
@@ -3824,8 +3854,9 @@ void Editor::DrawRenderSettings(Engine& engine)
 	DebugUI::BeginPanel("Render Settings");
 	DebugUI::DrawRenderSettingsPanel(engine.GetRenderer(), engine.GetDevice());
 	RenderSettings& settings = engine.GetRenderer().GetSettings();
-	// 11~15: 디퍼드·클러스터드·SSAO 검증용 (docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html). 13 (SSAO) 은 디퍼드 프레임에서만,
-	// 5 (UV) 는 G-buffer 에 UV 가 없어 그 프레임을 포워드로 그림.
+	// 11~15: 디퍼드·클러스터드·SSAO 검증용
+	// (docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html).
+	// 13 (SSAO) 은 디퍼드 프레임에서만, 5 (UV) 는 G-buffer 에 UV 가 없어 그 프레임을 포워드로 그림.
 	const char* views[] = { "Lit", "Albedo", "World normal", "Depth", "Shadow factor", "UV", "Metal(B)/Rough(G)", "Occlusion", "Shadow cascade", "Specular F0", "Clearcoat",
 							"World position (frac)", "Geometric normal", "SSAO", "Cluster light count", "Cluster depth slice",
 							"Velocity", "Velocity error", "Rain exposure/wet/puddle", "Shading model (R skin, G SSS, B hair)", "SSS diffuse (before blur)", "Skin transmission", "Hair strand direction", "DOF CoC (R near, B far, G in focus)",
@@ -3840,8 +3871,10 @@ void Editor::DrawRenderSettings(Engine& engine)
 	ImGui::Combo("Bone debug (B)", &settings.debugBones, boneModes, IM_ARRAYSIZE(boneModes));
 	DebugUI::DrawShadowPanel(engine.GetScene(), engine.GetRenderer(), engine.GetDevice());
 	{
-		// 컬링 고정 디버그 (docs/features/freeze-culling-camera/freeze-culling-camera-plan.html): 지금 카메라 사본으로 켜 둔 항목을 계산하고, 에디터
-		// 카메라를 옮겨 바깥에서 결과를 봄. 캐스케이드는 Debug view = Shadow cascade 와 같이 쓰면 색 띠가 보임.
+		// 컬링 고정 디버그
+		// (docs/features/freeze-culling-camera/freeze-culling-camera-plan.html).
+		// 지금 카메라의 사본을 기준으로 켜 둔 항목을 계산하고, 에디터 카메라를 옮겨 바깥에서 결과를 봄.
+		// 캐스케이드는 Debug view = Shadow cascade 와 같이 쓰면 색 띠가 보임.
 		// 씬 불러오기·재생 시작·정지에서 자동으로 풀림 (EditorApp::ReleaseCullFreeze).
 		Renderer& renderer = engine.GetRenderer();
 		bool frozen = renderer.IsCullFrozen();
@@ -3945,7 +3978,8 @@ void Editor::DrawStats(Engine& engine, const char* sceneName, const ModelStats& 
 	}
 	if (stats.probes > 0 || stats.probeCaptureTotal > 0)
 	{
-		// 반사 프로브 (docs/features/puddle-water/reflection-probe-plan.html): 이번 프레임 b0 에 올린 수, 지금까지 찍은 횟수
+		// 반사 프로브 (docs/features/puddle-water/reflection-probe-plan.html):
+		// 이번 프레임 b0 에 올린 수, 지금까지 찍은 횟수
 		ImGui::TextWrapped("reflection probes: %u   captures %llu%s", stats.probes, static_cast<unsigned long long>(stats.probeCaptureTotal), stats.probeCaptured ? "   (captured)" : "");
 	}
 	DebugUI::DrawModelPanel(sceneName, modelStats, engine.GetScene().GetImageCount(), engine.GetScene().GetObjects().size());

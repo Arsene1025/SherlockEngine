@@ -33,8 +33,8 @@ public:
 
 	// 이력을 비우고 지금 씬을 첫 상태로 삼음.
 	void Reset(const Scene& scene);
-	// 이력은 두고 기준 상태만 지금 씬으로 바꿈 (재생 정지·스크립트 다시 올리기처럼 씬이 "같은 내용으로 다시
-	// 만들어진" 뒤).
+	// 이력은 두고 기준 상태만 지금 씬으로 바꿈
+	// (재생 정지·스크립트 다시 올리기처럼 씬이 "같은 내용으로 다시 만들어진" 뒤).
 	void Rebase(const Scene& scene);
 	// 지금 씬이 기준과 다르면 label 이라는 한 단계로 기록함 (그 뒤쪽의 다시 실행 가능한 단계는 버림). 기록했으면 true.
 	bool Commit(const Scene& scene, const std::string& label);

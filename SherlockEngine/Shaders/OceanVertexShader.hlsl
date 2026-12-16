@@ -2,7 +2,8 @@
 #include "Material.hlsli"
 #include "Ocean.hlsli"
 
-// Gerstner 바다 정점 셰이더 (docs/features/ocean-gerstner/ocean-gerstner-plan.html). 메인 패스는 OceanPS, G-buffer 패스는 OceanGBufferPS 와 짝을 이룸.
+// Gerstner 바다 정점 셰이더 (docs/features/ocean-gerstner/ocean-gerstner-plan.html).
+// 메인 패스는 OceanPS, G-buffer 패스는 OceanGBufferPS 와 짝을 이룸.
 // 출력은 VSOutput + 변위 전 xz·메시 탄젠트 (OceanVSOutput) — PS 가 노멀을 픽셀에서 다시 구함 (3단계).
 // 그림자 패스에는 오지 않음 (바다는 그림자를 받기만 함).
 OceanVSOutput VS_Ocean(VSInput vsInput)
@@ -26,7 +27,8 @@ OceanVSOutput VS_Ocean(VSInput vsInput)
     vsOutput.col = vsInput.col;
     vsOutput.uv = vsInput.uv * uvScale;
     vsOutput.normal = now.normal;
-    // 탄젠트: 메시 탄젠트(UV u 방향)를 월드로 옮긴 xz 를 변위된 표면 위 방향으로 바꿈 (요로 돌린 바다에서도 노멀 맵 방향이 맞게).
+    // 탄젠트: 메시 탄젠트(UV u 방향)를 월드로 옮긴 xz 를 변위된 표면 위 방향으로 바꿈
+    // (요로 돌린 바다에서도 노멀 맵 방향이 맞게).
     const float3 meshTangent = mul(float4(vsInput.tangent.xyz, 0.0f), world).xyz;
     vsOutput.tangent = float4(OceanSurfaceTangent(now, meshTangent.xz), TangentHandedness(vsInput.tangent.w, world));
 

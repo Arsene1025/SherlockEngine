@@ -12,15 +12,18 @@
 #include "Core/Paths.h"
 #include "Core/Profiler.h"
 
-// 게임 UI 캔버스 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/ui-canvas/ui-canvas-plan.html.
+// 게임 UI 캔버스 (Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 설계: docs/features/ui-canvas/ui-canvas-plan.html.
 //
 // 프레임 안에서 UI 가 지나는 길:
-//   (CPU) UISystem::Build   Engine::Render 안, Renderer::Render 앞. 메인·미리보기 두 뷰의 정점·인덱스·명령·캔버스 행렬을 한 목록에
-//   Prepare 업로드 구간       UploadUI: 명령마다 텍스처를 읽어 셋을 고르고(캐시), VB·IB·b4 를 프레임에 한 번 올림
-//   톤 패스 뒤               RenderCanvasPass(0): 출력 텍스처(에디터 씬 텍스처 / 게임 백버퍼)의 UNORM 뷰에 덧그림
-//   미리보기 톤 패스 뒤       RenderCanvasPass(1): 미리보기 텍스처
+//   (CPU) UISystem::Build  Engine::Render 안, Renderer::Render 앞.
+//                          메인·미리보기 두 뷰의 정점·인덱스·명령·캔버스 행렬을 한 목록에 담음.
+//   Prepare 업로드 구간    UploadUI: 명령마다 텍스처를 읽어 셋을 고르고(캐시), VB·IB·b4 를 프레임에 한 번 올림.
+//   톤 패스 뒤             RenderCanvasPass(0): 출력 텍스처(에디터 씬 텍스처 / 게임 백버퍼)의 UNORM 뷰에 덧그림.
+//   미리보기 톤 패스 뒤    RenderCanvasPass(1): 미리보기 텍스처에 덧그림.
 //
-// 색은 sRGB 값 그대로: 텍스처는 선형 변환 없이(Load2D srgb = false) 읽고 UNORM 뷰에 써서 감마 공간에서 섞음 (3.2).
+// 색은 sRGB 값 그대로: 텍스처는 선형 변환 없이(Load2D srgb = false) 읽고
+// UNORM 뷰에 써서 감마 공간에서 섞음 (설계 문서 3.2 절).
 
 using namespace DirectX;
 
@@ -61,7 +64,8 @@ void Renderer::PreloadUITextures(const std::vector<std::string>& names, const Sc
 	{
 		if (name.empty()) continue;
 		if (name.back() != '/') { files.push_back(name); continue; }
-		// 폴더: 디스크의 이미지 + 패키지 변환 목록 (변환한 것은 패키지에 원본 파일이 없음). 이름은 스크립트가 쓰는 꼴("Hud/Icons/kb_E.png")과 같게
+		// 폴더: 디스크의 이미지 + 패키지 변환 목록 (변환한 것은 패키지에 원본 파일이 없음).
+		// 이름은 스크립트가 쓰는 꼴("Hud/Icons/kb_E.png")과 같게
 		TextureImporter::CollectCooked(name, files);
 		const std::filesystem::path folder = Paths::GetAssetPath((L"Textures\\" + std::filesystem::path(std::u8string(name.begin(), name.end())).wstring()).c_str());
 		std::error_code ec;
@@ -98,7 +102,8 @@ void Renderer::UploadUIAtlas(UIAtlasImage& atlas)
 	if (atlas.size == 0 || atlas.pixels.size() < static_cast<size_t>(atlas.size) * atlas.size) return;
 	if (atlas.version != m_uiAtlasVersion || !m_uiAtlasTexture.IsValid())
 	{
-		// 새로 만들거나 크기를 바꿈(키우기·비우기): 전체를 초기 데이터로. 옛 텍스처는 GPU 가 끝낸 뒤 풀리고(지연 해제), 그 셋은 캐시에서 뺌
+		// 새로 만들거나 크기를 바꿈(키우기·비우기): 전체를 초기 데이터로.
+		// 옛 텍스처는 GPU 가 끝낸 뒤 풀리고(지연 해제), 그 셋은 캐시에서 뺌
 		if (m_uiAtlasTexture.IsValid())
 		{
 			const uint64_t oldKey = (static_cast<uint64_t>(m_uiAtlasTexture.index) << 32) | m_uiAtlasTexture.generation;
@@ -161,7 +166,8 @@ void Renderer::UploadUI(const Scene& scene)
 		m_uiCommandSets[i] = GetUITextureSet(texture.IsValid() ? texture : m_textures.GetWhite());
 	}
 
-	// 버퍼 용량: 모자라면 두 배로 다시 만듦 (Destroy 는 GPU 가 끝날 때까지 지연됨. VB·IB 는 셋에 들어 있지 않아 다시 묶기만 하면 됨)
+	// 버퍼 용량: 모자라면 두 배로 다시 만듦
+	// (Destroy 는 GPU 가 끝날 때까지 지연됨. VB·IB 는 셋에 들어 있지 않아 다시 묶기만 하면 됨)
 	const uint32_t vertexCount = static_cast<uint32_t>(list.vertices.size());
 	const uint32_t indexCount = static_cast<uint32_t>(list.indices.size());
 	if (vertexCount > m_uiVertexCapacity || !m_uiVB.IsValid())
@@ -248,7 +254,8 @@ void Renderer::RenderCanvasPass(RHI::CommandList& cmd, uint32_t viewIndex, Textu
 		}
 	};
 
-	// World 캔버스 (앞쪽 명령): 뷰 깊이를 읽기 전용으로 묶어 장면에 가려지게. 톤 패스 뒤 깊이는 DepthRead (ApplyHdrEffects).
+	// World 캔버스 (앞쪽 명령): 뷰 깊이를 읽기 전용으로 묶어 장면에 가려지게.
+	// 톤 패스 뒤 깊이는 DepthRead (ApplyHdrEffects).
 	const uint32_t worldCount = (std::min)(range.worldCommandCount, range.commandCount);
 	if (worldCount > 0 && depth.IsValid())
 	{

@@ -10,18 +10,25 @@
 #include <algorithm>
 #include <cmath>
 
-// 검 궤적 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/sword-trail/sword-trail-plan.html.
+// 검 궤적 (Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 설계: docs/features/sword-trail/sword-trail-plan.html.
 //
 // 프레임 안에서 궤적이 지나는 길:
-//   BuildDrawList → CollectTrail   TrailRenderer 를 찾아 칼날 두 점(start·end)을 월드로 옮겨 m_frameTrails 에 담음. 상태를 바꾸지
-//                                  않음 — 그리기 목록 캐시 검증(--verify-draw-list-cache)이 한 프레임에 두 번 불러도 같은 결과
-//   UpdateTrails (업로드 구간)      프레임에 한 번. 효과 시간(m_effectDt, 파티클과 같은 값)을 궤적 시계에 더하고, 궤적마다
-//                                  ① 원본 단면 기록 (emitting 일 때만, minDistance 넘게 움직였으면) ② 수명이 지난 단면 버림
-//                                  ③ 원본 단면 사이를 centripetal Catmull-Rom 으로 메워 그리기용 단면 배열을 만들어 올림
-//   씬 패스 두 번째 (깊이 읽기 전용) DrawTrails: 파티클 앞. 정점 버퍼 없이 Draw((단면 수 − 1) × 6) — TrailVS 가 SV_VertexID 로 단면을 읽음
+//   BuildDrawList → CollectTrail      TrailRenderer 를 찾아 칼날 두 점(start·end)을 월드로 옮겨 m_frameTrails 에 담음.
+//                                     상태를 바꾸지 않음 — 그리기 목록 캐시 검증(--verify-draw-list-cache)이
+//                                     한 프레임에 두 번 불러도 같은 결과.
+//   UpdateTrails (업로드 구간)        프레임에 한 번. 효과 시간(m_effectDt, 파티클과 같은 값)을
+//                                     궤적 시계에 더하고, 궤적마다:
+//                                     ① 원본 단면 기록 (emitting 일 때만, minDistance 넘게 움직였으면)
+//                                     ② 수명이 지난 단면 버림
+//                                     ③ 원본 단면 사이를 centripetal Catmull-Rom 으로 메워
+//                                     그리기용 단면 배열을 만들어 올림.
+//   씬 패스 두 번째 (깊이 읽기 전용)  DrawTrails: 파티클 앞. 정점 버퍼 없이 Draw((단면 수 − 1) × 6) —
+//                                     TrailVS 가 SV_VertexID 로 단면을 읽음.
 //
-// 띠 끊기: emitting 이 꺼졌다 켜진 첫 프레임(새 스윙)과 한 프레임에 breakDistance 넘게 뛴 경우(순간이동). 그 단면에 "새 띠 시작"
-// 표시를 하고, 셰이더는 그 단면으로 들어오는 구간을 그리지 않음 (나이에 음수 부호, ShaderConstants.h 의 TrailSection).
+// 띠 끊기: emitting 이 꺼졌다 켜진 첫 프레임(새 스윙)과 한 프레임에 breakDistance 넘게 뛴 경우(순간이동).
+// 그 단면에 "새 띠 시작" 표시를 하고, 셰이더는 그 단면으로 들어오는 구간을 그리지 않음
+// (나이에 음수 부호, ShaderConstants.h 의 TrailSection).
 
 using namespace DirectX;
 
@@ -38,8 +45,9 @@ namespace
 		return std::sqrt(x * x + y * y + z * z);
 	}
 
-	// centripetal Catmull-Rom (Barry–Goldman 피라미드). p1 → p2 구간의 u (0..1) 위치. 매듭 간격 = 거리^0.5 — 간격이 고르지 않은
-	// 단면(빠른 스윙 뒤 느린 끝)에서 균일 매듭보다 고리·넘침이 적음. 거리가 0 이면 아주 작은 값으로 (0 나누기 방지).
+	// centripetal Catmull-Rom (Barry–Goldman 피라미드). p1 → p2 구간의 u (0..1) 위치.
+	// 매듭 간격 = 거리^0.5 — 간격이 고르지 않은 단면(빠른 스윙 뒤 느린 끝)에서 균일 매듭보다 고리·넘침이 적음.
+	// 거리가 0 이면 아주 작은 값으로 (0 나누기 방지).
 	XMVECTOR CatmullRom(FXMVECTOR p0, FXMVECTOR p1, FXMVECTOR p2, GXMVECTOR p3, float u)
 	{
 		const auto knot = [](FXMVECTOR a, FXMVECTOR b) { return (std::max)(std::sqrt(XMVectorGetX(XMVector3Length(b - a))), 1e-4f); };
@@ -288,7 +296,8 @@ void Renderer::DrawTrails(RHI::CommandList& cmd, const ViewTarget& view)
 	if (!pipeline.IsValid()) return;
 	cmd.SetPipelineState(pipeline);
 	++m_stats.pipelineSwitches;
-	// 셋: 0 = 프레임 (b0 = 이 뷰의 카메라), 1 = 궤적 (b8, t21), 2 = 이 뷰의 깊이 (t23, 소프트 페이드). 셋 번호가 파티클·비 패스와 같음.
+	// 셋: 0 = 프레임 (b0 = 이 뷰의 카메라), 1 = 궤적 (b8, t21), 2 = 이 뷰의 깊이 (t23, 소프트 페이드).
+	// 셋 번호가 파티클·비 패스와 같음.
 	cmd.SetResourceSet(kSetFrame, m_frameSet);
 	cmd.SetResourceSet(kSetParticleDepth, view.particleDepthSet);
 	m_stats.resourceSetSwitches += 2;

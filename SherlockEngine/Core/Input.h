@@ -55,8 +55,8 @@ public:
 	void OnFocusLost();               // 모든 상태 초기화. Alt-Tab 후 키 고착 방지.
 	void OnCaptureLost();             // 마우스 버튼·델타만 초기화 (WM_CAPTURECHANGED)
 
-	// 커서를 SetCursorPos로 옮긴 직후에 호출함. 현재 위치를 바꾸되 델타에는
-	// 반영하지 않음. 이 호출이 없으면 커서를 중앙으로 되돌린 것 자체가 큰 마우스 이동으로 보임.
+	// 커서를 SetCursorPos로 옮긴 직후에 호출함. 현재 위치를 바꾸되 델타에는 반영하지 않음.
+	// 이 호출이 없으면 커서를 중앙으로 되돌린 것 자체가 큰 마우스 이동으로 보임.
 	void SetMousePositionSilently(int x, int y);
 
 	// 프레임 끝. 현재 → 이전 복사, 델타·휠 초기화.
@@ -98,7 +98,7 @@ public:
 	void SimulateMouseButton(MouseButton button, bool down);
 	void SimulateMouseMove(int x, int y);
 	void SimulateWheel(float delta);
-	void SimulatePad(uint16_t buttons, float leftX, float leftY);   // 다음 PollGamepad 부터 실제 패드 대신 이 값
+	void SimulatePad(uint16_t buttons, float leftX, float leftY);   // 이번 프레임부터 실제 패드 대신 이 값
 
 private:
 	struct PadState

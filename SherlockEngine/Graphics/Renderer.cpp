@@ -64,7 +64,7 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	{ L"ParticleVertexShader.hlsl", "VS_Particle", ShaderStage::Vertex, "ParticleVS" },                             // 파티클 빌보드 (t21 + t22 생존 목록 또는 알파 이미터의 정렬된 번호, SV_InstanceID)
 	{ L"ParticlePixelShader.hlsl", "PS_Particle", ShaderStage::Pixel, "ParticlePS" },
 	// 디퍼드·SSAO (docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html)
-	{ L"GBufferPixelShader.hlsl", "PS_GBuffer", ShaderStage::Pixel, "GBufferPS" },                           // 재질 → MRT 7장 (발광 hdr + G-buffer 넷 + 속도 + GB4 셰이딩 모델. VS 는 BasicVS/BasicSkinVS)
+	{ L"GBufferPixelShader.hlsl", "PS_GBuffer", ShaderStage::Pixel, "GBufferPS" },                           // 재질 → MRT 7장 (발광 hdr + G-buffer 넷 + 속도 + GB4 셰이딩 모델. VS 는 BasicVS/BasicSkinVS/BasicInstancedVS 등)
 	{ L"DeferredLightingPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightPS" },   // 풀스크린: G-buffer → 조명 (가산)
 	{ L"SsaoPixelShader.hlsl", "PS_Ssao", ShaderStage::Pixel, "SsaoPS" },                                    // 풀스크린: 깊이·노멀 → 가림 (R8)
 	{ L"SsaoBlurPixelShader.hlsl", "PS_SsaoBlur", ShaderStage::Pixel, "SsaoBlurPS" },                        // 4×4 깊이 가중 블러
@@ -72,13 +72,15 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	{ L"VelocityDebugPixelShader.hlsl", "PS_VelocityDebug", ShaderStage::Pixel, "VelocityDebugPS" },   // 디버그 뷰 16(속도)·17(속도 오차) → hdr
 	{ L"MotionBlurPixelShader.hlsl", "PS_MotionBlur", ShaderStage::Pixel, "MotionBlurPS" },            // 속도를 따라 번짐: hdr → 스크래치
 	{ L"TaaPixelShader.hlsl", "PS_Taa", ShaderStage::Pixel, "TaaPS" },                                 // TAA 리졸브: hdr + 히스토리 → 히스토리
-	// GPU 클러스터 비닝 (docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html, Shaders/ClusterBin.hlsli)
+	// GPU 클러스터 비닝
+	// (docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html, Shaders/ClusterBin.hlsli)
 	{ L"ClusterViewComputeShader.hlsl", "CS_ClusterView", ShaderStage::Compute, "ClusterViewCS" },      // 경계 구 → 뷰 공간
 	{ L"ClusterTileComputeShader.hlsl", "CS_ClusterTile", ShaderStage::Compute, "ClusterTileCS" },      // 1단계: 타일 144 개의 조명 비트마스크
 	{ L"ClusterCountComputeShader.hlsl", "CS_ClusterCount", ShaderStage::Compute, "ClusterCountCS" },   // 2단계: 상자마다 개수
 	{ L"ClusterScanComputeShader.hlsl", "CS_ClusterScan", ShaderStage::Compute, "ClusterScanCS" },      // 누적합 → (시작, 개수)
 	{ L"ClusterFillComputeShader.hlsl", "CS_ClusterFill", ShaderStage::Compute, "ClusterFillCS" },      // 2단계: 번호 채우기
-	// Gerstner 바다 (docs/features/ocean-gerstner/ocean-gerstner-plan.html). PS 는 BasicPS·GBufferPS 에 픽셀 단위 노멀만 바꾼 것 (3단계)
+	// Gerstner 바다 (docs/features/ocean-gerstner/ocean-gerstner-plan.html).
+	// PS 는 BasicPS·GBufferPS 에 픽셀 단위 노멀만 바꾼 것 (3단계)
 	{ L"OceanVertexShader.hlsl", "VS_Ocean", ShaderStage::Vertex, "OceanVS" },
 	{ L"OceanPixelShader.hlsl", "PS_Ocean", ShaderStage::Pixel, "OceanPS" },
 	{ L"OceanGBufferPixelShader.hlsl", "PS_OceanGBuffer", ShaderStage::Pixel, "OceanGBufferPS" },
@@ -89,33 +91,41 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	{ L"ShadowAlphaVertexShader.hlsl", "VS_ShadowAlpha", ShaderStage::Vertex, "ShadowAlphaVS" },
 	{ L"ShadowAlphaSkinVertexShader.hlsl", "VS_ShadowAlphaSkin", ShaderStage::Vertex, "ShadowAlphaSkinVS" },
 	{ L"ShadowAlphaPixelShader.hlsl", "PS_ShadowAlpha", ShaderStage::Pixel, "ShadowAlphaPS" },
-	// 비 (docs/features/rain/rain-plan.html, Shaders/Rain.hlsli). 정점 버퍼 없이 SV_VertexID 로 빗방울·튐 위치를 계산 (상태 없는 절차적 파티클)
+	// 비 (docs/features/rain/rain-plan.html, Shaders/Rain.hlsli).
+	// 정점 버퍼 없이 SV_VertexID 로 빗방울·튐 위치를 계산 (상태 없는 절차적 파티클)
 	{ L"RainVertexShader.hlsl", "VS_Rain", ShaderStage::Vertex, "RainVS" },
 	{ L"RainPixelShader.hlsl", "PS_Rain", ShaderStage::Pixel, "RainPS" },
 	{ L"RainSplashVertexShader.hlsl", "VS_RainSplash", ShaderStage::Vertex, "RainSplashVS" },
 	{ L"RainSplashPixelShader.hlsl", "PS_RainSplash", ShaderStage::Pixel, "RainSplashPS" },
-	// 선택 외곽선 (docs/features/rhi-features/rhi-features-plan.html 2단계, Shaders/Outline.hlsli). 톤 패스 뒤 스텐실 두 번 그리기
+	// 선택 외곽선 (docs/features/rhi-features/rhi-features-plan.html 2단계, Shaders/Outline.hlsli).
+	// 톤 패스 뒤 스텐실 두 번 그리기
 	{ L"OutlineVertexShader.hlsl", "VS_Outline", ShaderStage::Vertex, "OutlineVS" },
 	{ L"OutlineSkinVertexShader.hlsl", "VS_OutlineSkin", ShaderStage::Vertex, "OutlineSkinVS" },
 	{ L"OutlinePixelShader.hlsl", "PS_Outline", ShaderStage::Pixel, "OutlinePS" },
-	// 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계): INSTANCED 를 정의하고 원래 VS 파일을 include 한 변형. 행렬을 b1 대신 t21 에서
+	// 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계):
+	// INSTANCED 를 정의하고 원래 VS 파일을 include 한 변형. 행렬을 b1 대신 t21 에서
 	{ L"BasicInstancedVertexShader.hlsl", "VS_Main", ShaderStage::Vertex, "BasicInstancedVS" },
 	{ L"ShadowInstancedVertexShader.hlsl", "VS_Shadow", ShaderStage::Vertex, "ShadowInstancedVS" },
 	{ L"ShadowAlphaInstancedVertexShader.hlsl", "VS_ShadowAlpha", ShaderStage::Vertex, "ShadowAlphaInstancedVS" },
 	// GPU 컬링 (4단계, Shaders/InstanceCull.hlsli)
 	{ L"InstanceCullResetComputeShader.hlsl", "CS_InstanceCullReset", ShaderStage::Compute, "InstanceCullResetCS" },   // 배치마다 간접 인자 초기화
 	{ L"InstanceCullComputeShader.hlsl", "CS_InstanceCull", ShaderStage::Compute, "InstanceCullCS" },                  // 후보마다 절두체 검사 → 스트림·InstanceCount
-	// 메시 LOD 크로스페이드 (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html 2단계, Shaders/LodFade.hlsli): 인스턴스 VS·메인/G-buffer PS 에 LOD_FADE
+	// 메시 LOD 크로스페이드
+	// (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html 2단계, Shaders/LodFade.hlsli):
+	// 인스턴스 VS·메인/G-buffer PS 에 LOD_FADE
 	{ L"BasicLodFadeVertexShader.hlsl", "VS_Main", ShaderStage::Vertex, "BasicLodFadeVS" },
 	{ L"BasicLodFadePixelShader.hlsl", "PS_Main", ShaderStage::Pixel, "BasicLodFadePS" },
 	{ L"GBufferLodFadePixelShader.hlsl", "PS_GBuffer", ShaderStage::Pixel, "GBufferLodFadePS" },
-	// 검 궤적 (docs/features/sword-trail/sword-trail-plan.html, Shaders/Trail.hlsli). 정점 버퍼 없이 SV_VertexID 로 단면 배열(t21)을 읽어 띠를 만듦
+	// 검 궤적 (docs/features/sword-trail/sword-trail-plan.html, Shaders/Trail.hlsli).
+	// 정점 버퍼 없이 SV_VertexID 로 단면 배열(t21)을 읽어 띠를 만듦
 	{ L"TrailVertexShader.hlsl", "VS_Trail", ShaderStage::Vertex, "TrailVS" },
 	{ L"TrailPixelShader.hlsl", "PS_Trail", ShaderStage::Pixel, "TrailPS" },
-	// 낙뢰 (docs/features/lightning/lightning-plan.html, Shaders/Lightning.hlsli). 정점 버퍼 없이 SV_VertexID 로 점 배열(t21)을 읽어 카메라를 향하는 띠를 만듦
+	// 낙뢰 (docs/features/lightning/lightning-plan.html, Shaders/Lightning.hlsli).
+	// 정점 버퍼 없이 SV_VertexID 로 점 배열(t21)을 읽어 카메라를 향하는 띠를 만듦
 	{ L"LightningVertexShader.hlsl", "VS_Lightning", ShaderStage::Vertex, "LightningVS" },
 	{ L"LightningPixelShader.hlsl", "PS_Lightning", ShaderStage::Pixel, "LightningPS" },
-	// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html): 머리카락 PS = BasicPS 에 SHERLOCK_HAIR (Shaders/Hair.hlsli)
+	// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html):
+	// 머리카락 PS = BasicPS 에 SHERLOCK_HAIR (Shaders/Hair.hlsli)
 	{ L"BasicHairPixelShader.hlsl", "PS_Main", ShaderStage::Pixel, "HairPS" },
 	// 피부 SSS: 라이팅 변형 (출력 둘) + 분리형 블러
 	{ L"DeferredLightingSssPixelShader.hlsl", "PS_DeferredLighting", ShaderStage::Pixel, "DeferredLightSssPS" },
@@ -129,7 +139,8 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	{ L"DofTileComputeShader.hlsl", "CS_DofTile", ShaderStage::Compute, "DofTileCS" },                  // 16 px 타일 최대 CoC (줄이기·넓히기)
 	{ L"DofGatherComputeShader.hlsl", "CS_DofGather", ShaderStage::Compute, "DofGatherCS" },            // 앞·뒤 필드 모으기
 	{ L"DofCompositeComputeShader.hlsl", "CS_DofComposite", ShaderStage::Compute, "DofCompositeCS" },   // 합성 → post.temp
-	// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, Shaders/Ssr.hlsli): 디퍼드 라이팅·SSS 뒤, 포워드 앞
+	// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, Shaders/Ssr.hlsli):
+	// 디퍼드 라이팅·SSS 뒤, 포워드 앞
 	{ L"SsrTraceComputeShader.hlsl", "CS_SsrTrace", ShaderStage::Compute, "SsrTraceCS" },               // 반사 광선 → ssrColor (u0)
 	{ L"SsrCompositePixelShader.hlsl", "PS_SsrComposite", ShaderStage::Pixel, "SsrCompositePS" },       // 큐브맵 반사 → SSR 색 (hdr 가산)
 	{ L"RainWaveSimComputeShader.hlsl", "CS_RainWaveSim", ShaderStage::Compute, "RainWaveSimCS" },       // 웅덩이 파동 한 걸음
@@ -195,9 +206,11 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
 	{ "GBufferLodFade", Shader_BasicLodFadeVS, Shader_GBufferLodFadePS, { Layout_Frame, Layout_Object, Layout_Material }, 3 },
 	// 검 궤적: 셋 번호가 파티클·비 패스와 같음 (kSetParticle = 궤적 셋, kSetParticleDepth = 이 뷰의 깊이)
 	{ "Trail", Shader_TrailVS, Shader_TrailPS, { Layout_Frame, Layout_Trail, Layout_ParticleDepth }, 3 },
-	// 낙뢰: 셋 1 은 궤적과 같은 모양 (b8 + t21) 이라 Layout_Trail 을 그대로 씀. 셋 2 = 이 뷰의 깊이 (t23, PS 가 직접 비교)
+	// 낙뢰: 셋 1 은 궤적과 같은 모양 (b8 + t21) 이라 Layout_Trail 을 그대로 씀.
+	// 셋 2 = 이 뷰의 깊이 (t23, PS 가 직접 비교)
 	{ "Lightning", Shader_LightningVS, Shader_LightningPS, { Layout_Frame, Layout_Trail, Layout_ParticleDepth }, 3 },
-	// 머리카락: 메인과 같은 셋·상태 (포워드). 인스턴싱·LOD 페이드·바다 변형은 없음 — 머리카락 재질은 인스턴스 배치에 들지 않음
+	// 머리카락: 메인과 같은 셋·상태 (포워드).
+	// 인스턴싱·LOD 페이드·바다 변형은 없음 — 머리카락 재질은 인스턴스 배치에 들지 않음
 	{ "MainHair", Shader_BasicVS, Shader_HairPS, { Layout_Frame, Layout_Object, Layout_Material }, 3 },
 	{ "MainHairSkin", Shader_BasicSkinVS, Shader_HairPS, { Layout_Frame, Layout_Object, Layout_Material }, 3 },
 	// 피부 SSS: 라이팅 변형은 원래 라이팅과 같은 셋, 블러는 SSS 셋 하나
@@ -273,7 +286,8 @@ namespace
 	constexpr uint32_t kInitialInstanceCapacity = 256;   // 인스턴스 행렬 버퍼·스트림의 처음 원소 수 (49,152 / 1,024 바이트)
 	constexpr uint32_t kInitialLightCapacity = 64;   // 조명 구조체 버퍼의 처음 원소 수 (5,120바이트)
 
-	// HLSL cbuffer 이름 ↔ C++ 구조체 크기. 셰이더가 선언한 cbuffer 는 전부 여기 있어야 함 (없으면 로드 실패).
+	// HLSL cbuffer 이름 ↔ C++ 구조체 크기.
+	// 셰이더가 선언한 cbuffer 는 전부 여기 있어야 함 (없으면 Debug 에서 로드 실패).
 	struct ConstantBufferInfo
 	{
 		const char* name;
@@ -360,7 +374,8 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_oceanCB = makeCB(sizeof(OceanConstants), "CB_Ocean");            // b9 (바다 파도, 프레임에 한 번)
 	m_rainCB = makeCB(sizeof(RainConstants), "CB_Rain");               // b8 비 셋 (빗줄기·튐, 비가 있는 프레임에 한 번)
 	m_outlineCB = makeCB(sizeof(OutlineConstants), "CB_Outline");      // b4 외곽선 셋 (선택 외곽선, 찍기·외곽선 드로우 전에 한 번씩)
-	// 인스턴싱 (3단계): 오브젝트 행렬 버퍼 (t21, 오브젝트 셋) 와 인스턴스 스트림 (슬롯 1). 모자라면 UploadInstanceData 가 두 배로 다시 만듦.
+	// 인스턴싱 (3단계): 오브젝트 행렬 버퍼 (t21, 오브젝트 셋) 와 인스턴스 스트림 (슬롯 1).
+	// 모자라면 UploadInstanceData 가 두 배로 다시 만듦.
 	m_instanceCapacity = kInitialInstanceCapacity;
 	m_instanceBuffer = m_device->CreateBuffer(BufferDesc{ .size = m_instanceCapacity * static_cast<uint32_t>(sizeof(InstanceData)), .usage = BufferUsage::Dynamic, .bindFlags = BufferBind_ShaderResource, .stride = sizeof(InstanceData), .debugName = "SB_Instances" });
 	m_instanceStreamCapacity = kInitialInstanceCapacity;
@@ -368,8 +383,8 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_skinScratch.resize(kMaxSkinJoints);
 	m_debugLineVB = m_device->CreateBuffer(BufferDesc{ .size = DebugDraw::kMaxVertices * static_cast<uint32_t>(sizeof(DebugLineVertex)), .usage = BufferUsage::Dynamic, .bindFlags = BufferBind_Vertex, .stride = sizeof(DebugLineVertex), .debugName = "VB_DebugLines" });
 	m_lightCB = makeCB(sizeof(LightConstants), "CB_Lights");
-	// 조명 배열은 상수버퍼가 아니라 구조체 버퍼 (t15). 처음에는 kInitialLightCapacity 개 자리, 모자라면
-	// UploadLights 가 두 배로 다시 만듦.
+	// 조명 배열은 상수버퍼가 아니라 구조체 버퍼 (t15).
+	// 처음에는 kInitialLightCapacity 개 자리, 모자라면 UploadLights 가 두 배로 다시 만듦.
 	m_lightCapacity = kInitialLightCapacity;
 	m_lightBuffer = m_device->CreateBuffer(BufferDesc{ .size = m_lightCapacity * static_cast<uint32_t>(sizeof(GpuLight)), .usage = BufferUsage::Dynamic, .bindFlags = BufferBind_ShaderResource, .stride = sizeof(GpuLight), .debugName = "SB_Lights" });
 	m_postParamsCB = makeCB(sizeof(PostParamsConstants), "CB_PostParams");
@@ -385,7 +400,8 @@ bool Renderer::Initialize(RHI::Device* device)
 	m_probeCB = makeCB(sizeof(ProbeConstants), "CB_Probe");                  // b4 (반사 프로브 복사·프리필터 셋, 디스패치마다)
 	m_tsrCB = makeCB(sizeof(TsrConstants), "CB_Tsr");                        // b4 (TSR 준비·누적·깊이 셋, 프레임마다)
 	m_uiCB = makeCB(sizeof(UIConstants), "CB_UI");                           // b4 (게임 UI 셋. 캔버스 행렬, 프레임에 한 번)
-	// 클러스터 (3b): 상자마다 (시작, 개수) 와 조명 번호 목록. 둘 다 프레임 셋(t30, t31)에 꽂히고 뷰마다 다시 올림 (Dynamic).
+	// 클러스터 (3b): 상자마다 (시작, 개수) 와 조명 번호 목록.
+	// 둘 다 프레임 셋(t30, t31)에 꽂히고 뷰마다 다시 올림 (Dynamic).
 	// 번호 목록은 모자라면 EnsureClusterCapacity 가 두 배로 다시 만듦.
 	m_clusterGridBuffer = m_device->CreateBuffer(BufferDesc{ .size = kClusterCount * 2 * static_cast<uint32_t>(sizeof(uint32_t)), .usage = BufferUsage::Dynamic, .bindFlags = BufferBind_ShaderResource, .stride = 2 * sizeof(uint32_t), .debugName = "SB_ClusterGrid" });
 	m_clusterIndexCapacity = kInitialClusterLightRefs;
@@ -481,8 +497,8 @@ bool Renderer::CreateLayouts()
 	frameLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Pixel, kCBSlotLights);
 	frameLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotShadowMap);
 	frameLayout.Add(BindingType::Sampler, ShaderStageMask_Pixel, kSamplerSlotShadow);
-	// 환경 큐브맵. 재질 셋이 아니라 프레임 셋에 둠 — 씬마다 하나이고, 스카이박스와 (이후의) 반사·환경광이
-	// 같은 큐브를 읽음.
+	// 환경 큐브맵. 재질 셋이 아니라 프레임 셋에 둠 — 씬마다 하나임.
+	// 스카이박스가 읽고, 프리필터·조도 큐브가 없으면 반사·환경광도 이 큐브의 밉을 읽음.
 	frameLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotEnvironment);
 	frameLayout.Add(BindingType::Sampler, ShaderStageMask_Pixel, kSamplerSlotEnvironment);
 	// IBL. 확산 조도 큐브, 반사 프리필터 큐브, BRDF LUT. 모두 환경 샘플러(s5)로 읽음.
@@ -499,12 +515,14 @@ bool Renderer::CreateLayouts()
 	// 클러스터 (3b): 상자마다 (시작, 개수) t30, 조명 번호 목록 t31. 둘 다 구조체 버퍼 → D3D12 루트 SRV (2 DWORD 씩).
 	frameLayout.Add(BindingType::BufferResource, ShaderStageMask_Pixel, kSRVSlotClusterGrid);     // t30
 	frameLayout.Add(BindingType::BufferResource, ShaderStageMask_Pixel, kSRVSlotClusterLights);   // t31
-	// 비 차폐 맵 t24 (docs/features/rain/rain-plan.html). 빗줄기 VS 가 빗방울을, 재질 PS 가 젖음을 판정하므로 VS·PS. 비가 없으면 흰 텍스처.
+	// 비 차폐 맵 t24 (docs/features/rain/rain-plan.html).
+	// 빗줄기 VS 가 빗방울을, 재질 PS 가 젖음을 판정하므로 VS·PS. 비가 없으면 흰 텍스처.
 	frameLayout.Add(BindingType::ShaderResource, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kSRVSlotRainOcclusion);
-	// 웅덩이 파동 기울기·높이 t43 (docs/features/puddle-water/puddle-water-plan.html 4.4). 재질 PS 의 ApplyWetNormal·디버그 뷰 25. 파동이 없으면 흰 텍스처 (rainWave.w = 0 이라 읽지 않음).
+	// 웅덩이 파동 기울기·높이 t43 (docs/features/puddle-water/puddle-water-plan.html 4.4).
+	// 재질 PS 의 ApplyWetNormal·디버그 뷰 25. 파동이 없으면 흰 텍스처 (rainWave.w = 0 이라 읽지 않음).
 	frameLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotRainWave);
-	// 반사 프로브 큐브 배열 t47 (docs/features/puddle-water/reflection-probe-plan.html 4.5). 환경 반사를 읽는 PS 가 박스 투영으로 읽음. 프로브가 없으면
-	// 1² 검은 배열 (probeParams.x = 0 이라 읽지 않음).
+	// 반사 프로브 큐브 배열 t47 (docs/features/puddle-water/reflection-probe-plan.html 4.5).
+	// 환경 반사를 읽는 PS 가 박스 투영으로 읽음. 프로브가 없으면 1² 검은 배열 (probeParams.x = 0 이라 읽지 않음).
 	frameLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotReflectionProbes);
 
 	BindingLayoutDesc& objectLayout = m_layoutDescs[Layout_Object];
@@ -516,8 +534,12 @@ bool Renderer::CreateLayouts()
 	objectLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kCBSlotOcean);   // b9 바다 파도. 바다 VS·PS 만 읽음 (CS 충돌 셋의 b9 와는 한 패스에 같이 묶이지 않음)
 	objectLayout.Add(BindingType::BufferResource, ShaderStageMask_Vertex, kSRVSlotInstances);                     // t21 인스턴스 행렬. 인스턴스 VS 변형만 읽음 (3단계)
 
-	// 재질 셋: 상수(b3, uvScale 때문에 VS도), 알베도 t0, 노멀 t1, 금속성/거칠기 t2, AO t3, 발광 t4, 반사 세기 t5, 반사 색 t6, 클리어코트 t16~t18, 투과 t19, 디졸브 노이즈 t20,
-	// 캐릭터 재질 t33~t37 (디테일 노멀·마스크, 높이, 가닥 방향, SSS·투과 세기), 샘플러 s0. 슬롯 19 개 (상한 kMaxBindingSlots 24).
+	// 재질 셋: 슬롯 19 개 (상한 kMaxBindingSlots 24).
+	//   상수 b3 (uvScale 때문에 VS도)
+	//   알베도 t0, 노멀 t1, 금속성/거칠기 t2, AO t3, 발광 t4, 반사 세기 t5, 반사 색 t6
+	//   클리어코트 t16~t18, 투과 t19, 디졸브 노이즈 t20
+	//   캐릭터 재질 t33~t37 (디테일 노멀·마스크, 높이, 가닥 방향, SSS·투과 세기)
+	//   샘플러 s0
 	BindingLayoutDesc& materialLayout = m_layoutDescs[Layout_Material];
 	materialLayout = BindingLayoutDesc{};
 	materialLayout.debugName = "Layout_Material";
@@ -554,8 +576,9 @@ bool Renderer::CreateLayouts()
 	postLayout.Add(BindingType::Sampler, ShaderStageMask_Pixel, kSamplerSlotPost);             // s6
 	postLayout.Add(BindingType::BufferResource, ShaderStageMask_Pixel, kSRVSlotBlurWeights);   // t20 (블러 가중치. 블러 패스만 읽음)
 
-	// 컴퓨트 블러 셋: b4 (PostParams), t13 (입력), u0 (출력). 컴퓨트 슬롯은 그래픽스 스테이지와 섞지 않으므로
-	// Layout_Post 를 같이 쓰지 않고 따로 둠. 입력 레지스터는 PS 블러와 같은 t13 (Post.hlsli 의 postInput. t0 은 재질 알베도).
+	// 컴퓨트 블러 셋: b4 (PostParams), t13 (입력), u0 (출력), t20 (가중치).
+	// 컴퓨트 슬롯은 그래픽스 스테이지와 섞지 않으므로 Layout_Post 를 같이 쓰지 않고 따로 둠.
+	// 입력 레지스터는 PS 블러와 같은 t13 (Post.hlsli 의 postInput. t0 은 재질 알베도).
 	BindingLayoutDesc& blurLayout = m_layoutDescs[Layout_BlurCompute];
 	blurLayout = BindingLayoutDesc{};
 	blurLayout.debugName = "Layout_BlurCompute";
@@ -572,7 +595,7 @@ bool Renderer::CreateLayouts()
 	weightsLayout.Add(BindingType::BufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotBlurWeights);   // u0
 
 	// 파티클 시뮬레이션 셋: b8 (이미터 상수), u0~u5 (파티클·사망 목록·생존 목록 둘·개수·간접 인자). 이미터마다
-	// 두 벌 (생존 목록 입출력을 바꾼 것). 파티클 컴퓨트 패스 넷이 같이 씀.
+	// 두 벌 (생존 목록 입출력을 바꾼 것). 리셋·방출·인자 패스 셋이 같이 씀 (적분은 Layout_ParticleStep).
 	BindingLayoutDesc& particleSimLayout = m_layoutDescs[Layout_ParticleSim];
 	particleSimLayout = BindingLayoutDesc{};
 	particleSimLayout.debugName = "Layout_ParticleSim";
@@ -584,8 +607,9 @@ bool Renderer::CreateLayouts()
 	particleSimLayout.Add(BindingType::BufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotParticleCounters);   // u4
 	particleSimLayout.Add(BindingType::RawBufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotParticleArgs);    // u5
 
-	// 파티클 시뮬레이션(적분) 셋: 위에서 u5 만 뺀 것. 적분은 간접 디스패치라 그동안 인자 버퍼가 IndirectArgument 상태이고,
-	// 그 상태의 버퍼를 UAV 로 바인딩해 두면 안 됨 (셰이더가 u5 를 쓰지 않아도 바인딩 자체가 위험 — 두 백엔드가 거부함).
+	// 파티클 시뮬레이션(적분) 셋: 위에서 u5 만 뺀 것. 적분은 간접 디스패치라
+	// 그동안 인자 버퍼가 IndirectArgument 상태이고, 그 상태의 버퍼를 UAV 로 바인딩해 두면 안 됨
+	// (셰이더가 u5 를 쓰지 않아도 바인딩 자체가 위험 — 두 백엔드가 거부함).
 	BindingLayoutDesc& particleStepLayout = m_layoutDescs[Layout_ParticleStep];
 	particleStepLayout = BindingLayoutDesc{};
 	particleStepLayout.debugName = "Layout_ParticleStep";
@@ -594,7 +618,8 @@ bool Renderer::CreateLayouts()
 		particleStepLayout.Add(particleSimLayout.slots[i].type, particleSimLayout.slots[i].stageMask, particleSimLayout.slots[i].reg);
 	}
 
-	// 파티클 그리기 셋 (셋 1, 프레임 셋 다음): b8 (VS 크기·색), t21 (파티클 버퍼), t22 (이번 프레임 생존 목록).
+	// 파티클 그리기 셋 (셋 1, 프레임 셋 다음): b8 (VS 크기·색, PS 소프트·블렌드 모드),
+	// t21 (파티클 버퍼), t22 (이번 프레임 생존 목록).
 	BindingLayoutDesc& particleDrawLayout = m_layoutDescs[Layout_ParticleDraw];
 	particleDrawLayout = BindingLayoutDesc{};
 	particleDrawLayout.debugName = "Layout_ParticleDraw";
@@ -602,8 +627,8 @@ bool Renderer::CreateLayouts()
 	particleDrawLayout.Add(BindingType::BufferResource, ShaderStageMask_Vertex, kSRVSlotParticles);                         // t21
 	particleDrawLayout.Add(BindingType::BufferResource, ShaderStageMask_Vertex, kSRVSlotParticleAlive);                     // t22
 
-	// 파티클 깊이 셋 (셋 2, 뷰마다): t23 = 그 뷰의 깊이. 파티클 패스는 깊이를 읽기 전용 DSV 로 테스트하면서 같은
-	// 깊이를 PS 가 읽음 (소프트 파티클).
+	// 파티클 깊이 셋 (셋 2, 뷰마다): t23 = 그 뷰의 깊이.
+	// 파티클 패스는 깊이를 읽기 전용 DSV 로 테스트하면서 같은 깊이를 PS 가 읽음 (소프트 파티클).
 	BindingLayoutDesc& particleDepthLayout = m_layoutDescs[Layout_ParticleDepth];
 	particleDepthLayout = BindingLayoutDesc{};
 	particleDepthLayout.debugName = "Layout_ParticleDepth";
@@ -616,8 +641,8 @@ bool Renderer::CreateLayouts()
 	particleCollideLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotParticleCollision);   // b9
 	particleCollideLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneDepth);         // t23
 
-	// 알파 이미터 정렬 셋 (셋 0, 이미터·뷰·parity 마다): b8 (capacity), b10 (뷰 행렬), t21 파티클, t22 생존 목록, t24 개수,
-	// u0 키, u1 번호. 단계 셋 (셋 1, 단계마다): b11 (k, j).
+	// 알파 이미터 정렬 셋 (셋 0, 이미터·뷰·parity 마다): b8 (capacity), b10 (뷰 행렬),
+	// t21 파티클, t22 생존 목록, t24 개수, u0 키, u1 번호. 단계 셋 (셋 1, 단계마다): b11 (k, j).
 	BindingLayoutDesc& particleSortLayout = m_layoutDescs[Layout_ParticleSort];
 	particleSortLayout = BindingLayoutDesc{};
 	particleSortLayout.debugName = "Layout_ParticleSort";
@@ -633,8 +658,8 @@ bool Renderer::CreateLayouts()
 	particleSortStepLayout.debugName = "Layout_ParticleSortStep";
 	particleSortStepLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotParticleSortStep);   // b11
 
-	// G-buffer 셋 (디퍼드 라이팅의 셋 1, 뷰마다): t23 깊이 (DepthRead), t25~t28 G-buffer, t29 SSAO 블러 결과. 전부 Load 로
-	// 읽어 샘플러가 없음.
+	// G-buffer 셋 (디퍼드 라이팅의 셋 1, 뷰마다): t23 깊이 (DepthRead), t25~t28·t32 G-buffer, t29 SSAO 블러 결과.
+	// 전부 Load 로 읽어 샘플러가 없음.
 	BindingLayoutDesc& gbufferLayout = m_layoutDescs[Layout_GBuffer];
 	gbufferLayout = BindingLayoutDesc{};
 	gbufferLayout.debugName = "Layout_GBuffer";
@@ -646,8 +671,8 @@ bool Renderer::CreateLayouts()
 	gbufferLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotSsao);         // t29
 	gbufferLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer4);     // t32 셰이딩 모델 (캐릭터 재질)
 
-	// SSAO 셋 (SSAO·블러 패스의 셋 0, 뷰마다 두 벌): b0 (proj·invViewProj·화면 크기), b12 (반경·커널), t23 깊이, t26 노멀,
-	// t29 입력 AO (블러 셋만 의미 있음 — SSAO 셋은 흰색을 꽂음).
+	// SSAO 셋 (SSAO·블러 패스의 셋 0, 뷰마다 두 벌): b0 (proj·invViewProj·화면 크기), b12 (반경·커널),
+	// t23 깊이, t26 노멀, t29 입력 AO (블러 셋만 의미 있음 — SSAO 셋은 흰색을 꽂음).
 	BindingLayoutDesc& ssaoLayout = m_layoutDescs[Layout_Ssao];
 	ssaoLayout = BindingLayoutDesc{};
 	ssaoLayout.debugName = "Layout_Ssao";
@@ -657,7 +682,8 @@ bool Renderer::CreateLayouts()
 	ssaoLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer1);     // t26
 	ssaoLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotSsao);         // t29
 
-	// 피부 SSS 블러 셋 (뷰마다 가로·세로): b0 (투영·화면 크기), b4 커널, t13 입력, t23 깊이, t25 알베도, t32 GB4. 샘플러 없음 (전부 Load).
+	// 피부 SSS 블러 셋 (뷰마다 가로·세로): b0 (투영·화면 크기), b4 커널,
+	// t13 입력, t23 깊이, t25 알베도, t32 GB4. 샘플러 없음 (전부 Load).
 	BindingLayoutDesc& sssLayout = m_layoutDescs[Layout_Sss];
 	sssLayout = BindingLayoutDesc{};
 	sssLayout.debugName = "Layout_Sss";
@@ -668,8 +694,8 @@ bool Renderer::CreateLayouts()
 	sssLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer0);     // t25
 	sssLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotGBuffer4);     // t32
 
-	// 시간 셋 (속도 디버그·모션 블러·TAA 의 셋 0, 뷰마다): b0 (지터 없는 행렬·화면 크기), b4 (패스 파라미터), t13 입력 (hdr),
-	// t23 깊이, t7 속도, t24 히스토리 (TAA 만 의미 있음 — 다른 셋은 흰 텍스처), s6 선형 Clamp.
+	// 시간 셋 (속도 디버그·모션 블러·TAA 의 셋 0, 뷰마다): b0 (지터 없는 행렬·화면 크기), b4 (패스 파라미터),
+	// t13 입력 (hdr), t23 깊이, t7 속도, t24 히스토리 (TAA 만 의미 있음 — 다른 셋은 흰 텍스처), s6 선형 Clamp.
 	BindingLayoutDesc& temporalLayout = m_layoutDescs[Layout_Temporal];
 	temporalLayout = BindingLayoutDesc{};
 	temporalLayout.debugName = "Layout_Temporal";
@@ -681,8 +707,10 @@ bool Renderer::CreateLayouts()
 	temporalLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotHistory);      // t24
 	temporalLayout.Add(BindingType::Sampler, ShaderStageMask_Pixel, kSamplerSlotPost);            // s6
 
-	// GPU 클러스터 비닝 셋 (컴퓨트 다섯 패스의 셋 0, 뷰마다 한 벌): b13 뷰 값, t7 월드 경계 구, u0~u5 (Shaders/ClusterBin.hlsli).
-	// u3·u4 는 프레임 셋 t30·t31 과 같은 버퍼 (GPU 경로) — 디스패치 전에 UnorderedAccess, 그리기 전에 ShaderResource 로 바꿈.
+	// GPU 클러스터 비닝 셋 (컴퓨트 다섯 패스의 셋 0, 뷰마다 한 벌):
+	// b13 뷰 값, t7 월드 경계 구, u0~u5 (Shaders/ClusterBin.hlsli).
+	// u3·u4 는 프레임 셋 t30·t31 과 같은 버퍼 (GPU 경로) — 디스패치 전에 UnorderedAccess,
+	// 그리기 전에 ShaderResource 로 바꿈.
 	BindingLayoutDesc& clusterBinLayout = m_layoutDescs[Layout_ClusterBin];
 	clusterBinLayout = BindingLayoutDesc{};
 	clusterBinLayout.debugName = "Layout_ClusterBin";
@@ -695,7 +723,8 @@ bool Renderer::CreateLayouts()
 	clusterBinLayout.Add(BindingType::BufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotClusterLights);       // u4
 	clusterBinLayout.Add(BindingType::BufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotClusterStats);        // u5
 
-	// 게임 UI: 셋 0 = { b4 UI 상수, s0 } 하나, 셋 1 = { t0 } 텍스처마다. 샘플러를 텍스처 셋에서 뺀 이유는 ShaderConstants.h 의 kCBSlotUI 주석
+	// 게임 UI: 셋 0 = { b4 UI 상수, s0 } 하나, 셋 1 = { t0 } 텍스처마다.
+	// 샘플러를 텍스처 셋에서 뺀 이유는 ShaderConstants.h 의 kCBSlotUI 주석
 	BindingLayoutDesc& uiCommonLayout = m_layoutDescs[Layout_UICommon];
 	uiCommonLayout = BindingLayoutDesc{};
 	uiCommonLayout.debugName = "Layout_UICommon";
@@ -706,7 +735,8 @@ bool Renderer::CreateLayouts()
 	uiTextureLayout.debugName = "Layout_UITexture";
 	uiTextureLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotUITexture);   // t0
 
-	// 비 셋 (빗줄기·튐 패스의 셋 1): b8 RainConstants, t0 튐 플립북 (Rain::splashMode = 1·2 일 때만 읽음), s0 선형 Clamp. 프레임 셋(b0, t24)·파티클 깊이 셋(t23)과 같이 묶임.
+	// 비 셋 (빗줄기·튐 패스의 셋 1): b8 RainConstants, t0 튐 플립북 (Rain::splashMode = 1·2 일 때만 읽음),
+	// s0 선형 Clamp. 프레임 셋(b0, t24)·파티클 깊이 셋(t23)과 같이 묶임.
 	BindingLayoutDesc& rainLayout = m_layoutDescs[Layout_Rain];
 	rainLayout = BindingLayoutDesc{};
 	rainLayout.debugName = "Layout_Rain";
@@ -720,7 +750,8 @@ bool Renderer::CreateLayouts()
 	outlineLayout.debugName = "Layout_Outline";
 	outlineLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kCBSlotOutline);   // b4
 
-	// GPU 컬링 셋 (4단계, 리셋·컬링 컴퓨트의 셋 0): b0 평면·개수, t0 후보, t1 배치 표, u0 간접 인자, u1 인스턴스 스트림.
+	// GPU 컬링 셋 (4단계, 리셋·컬링 컴퓨트의 셋 0): b0 평면·개수, t0 후보, t1 배치 표,
+	// u0 간접 인자, u1 인스턴스 스트림.
 	// u0·u1 은 그리기 때 간접 인자·슬롯 1 정점 버퍼로 읽음 — 디스패치 뒤 IndirectArgument·VertexBuffer 로 바꿈.
 	BindingLayoutDesc& instanceCullLayout = m_layoutDescs[Layout_InstanceCull];
 	instanceCullLayout = BindingLayoutDesc{};
@@ -731,16 +762,19 @@ bool Renderer::CreateLayouts()
 	instanceCullLayout.Add(BindingType::RawBufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotCullArgs);       // u0
 	instanceCullLayout.Add(BindingType::RawBufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotCullStream);     // u1
 
-	// 검 궤적 셋 (궤적 패스의 셋 1, 궤적마다 하나): b8 TrailConstants (VS 수명·표류, PS 색·노이즈), t21 단면 배열 (VS).
-	// 프레임 셋(b0)·파티클 깊이 셋(t23 소프트 페이드)과 같이 묶임.
+	// 검 궤적 셋 (궤적 패스의 셋 1, 궤적마다 하나): b8 TrailConstants (VS 수명·표류, PS 색·노이즈),
+	// t21 단면 배열 (VS). 프레임 셋(b0)·파티클 깊이 셋(t23 소프트 페이드)과 같이 묶임.
 	BindingLayoutDesc& trailLayout = m_layoutDescs[Layout_Trail];
 	trailLayout = BindingLayoutDesc{};
 	trailLayout.debugName = "Layout_Trail";
 	trailLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Vertex | ShaderStageMask_Pixel, kCBSlotTrail);   // b8
 	trailLayout.Add(BindingType::BufferResource, ShaderStageMask_Vertex, kSRVSlotTrailSections);                   // t21
 
-	// 피사계 심도 (docs/features/dof/dof-plan.html, RendererDof.cpp): 컴퓨트 다섯 패스, 패스마다 쓰는 슬롯만. 한 레이아웃에 안 쓰는 UAV 칸을 두면 그 칸에도
-	// UnorderedAccess 상태이면서 같은 셋의 SRV 와 겹치지 않는 텍스처를 꽂아야 함 (Layout_ParticleStep 주석 — 두 백엔드가 바인딩 자체를 검사).
+	// 피사계 심도 (docs/features/dof/dof-plan.html, RendererDof.cpp).
+	// 컴퓨트 다섯 패스이며 패스마다 쓰는 슬롯만 둠.
+	// 한 레이아웃에 안 쓰는 UAV 칸을 두면 그 칸에도 UnorderedAccess 상태이면서
+	// 같은 셋의 SRV 와 겹치지 않는 텍스처를 꽂아야 함
+	// (Layout_ParticleStep 주석 — 두 백엔드가 바인딩 자체를 검사).
 	// 전부 Load 로 읽어 샘플러가 없음. 슬롯 순서가 RendererDof.cpp 의 bindings 순서임.
 	const auto dofLayout = [&](LayoutId id, const char* name) -> BindingLayoutDesc&
 	{
@@ -781,9 +815,12 @@ bool Renderer::CreateLayouts()
 	dofCompositeLayout.Add(BindingType::BufferResource, ShaderStageMask_Compute, kSRVSlotDofFocus);
 	dofCompositeLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotDofOutput);
 
-	// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, RendererSsr.cpp). 추적은 컴퓨트 셋 하나 — 컴퓨트 레이아웃은 컴퓨트 전용 슬롯만
-	// 받아서 (CreateComputePipeline) 프레임·G-buffer 셋을 그대로 쓰지 못하고 필요한 칸만 다시 선언함. 전부 Load 로 읽어 샘플러가 없음.
-	// 합성은 디퍼드 라이팅의 프레임·G-buffer 셋을 그대로 꽂는 PS 라 SSR 셋에는 b4 와 ssrColor 만. 순서 = RendererSsr.cpp 의 bindings 순서.
+	// 화면 공간 반사
+	// (docs/features/puddle-water/puddle-water-plan.html, RendererSsr.cpp).
+	// 추적은 컴퓨트 셋 하나 — 컴퓨트 레이아웃은 컴퓨트 전용 슬롯만 받아서 (CreateComputePipeline)
+	// 프레임·G-buffer 셋을 그대로 쓰지 못하고 필요한 칸만 다시 선언함. 전부 Load 로 읽어 샘플러가 없음.
+	// 합성은 디퍼드 라이팅의 프레임·G-buffer 셋을 그대로 꽂는 PS 라 SSR 셋에는 b4 와 ssrColor 만 둠.
+	// 순서 = RendererSsr.cpp 의 bindings 순서.
 	BindingLayoutDesc& ssrTraceLayout = dofLayout(Layout_SsrTrace, "Layout_SsrTrace");   // 추적: b0, b4, t23 깊이, t26 GB1, t27 GB2, t28 GB3, t32 GB4, t13 hdr, u0 ssrColor
 	ssrTraceLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotPerFrame);
 	ssrTraceLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotSsr);
@@ -808,7 +845,8 @@ bool Renderer::CreateLayouts()
 	waveSlopeLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotRainWave);
 	waveSlopeLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotRainWaveCurrent);
 	waveSlopeLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotRainWave);
-	// 반사 프로브 (docs/features/puddle-water/reflection-probe-plan.html 4.5, RendererReflectionProbe.cpp). 순서 = 그 파일의 bindings 순서.
+	// 반사 프로브 (docs/features/puddle-water/reflection-probe-plan.html 4.5, RendererReflectionProbe.cpp).
+	// 순서 = 그 파일의 bindings 순서.
 	BindingLayoutDesc& probeCopyLayout = dofLayout(Layout_ProbeCopy, "Layout_ProbeCopy");   // b4, t0 캡처 hdr, t1 캡처 깊이, u0 원본 큐브 밉
 	probeCopyLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotProbe);
 	probeCopyLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotProbeSource);
@@ -819,8 +857,11 @@ bool Renderer::CreateLayouts()
 	probePrefilterLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotProbeSource);
 	probePrefilterLayout.Add(BindingType::Sampler, ShaderStageMask_Compute, kSamplerSlotProbe);
 	probePrefilterLayout.Add(BindingType::UnorderedAccess, ShaderStageMask_Compute, kUAVSlotProbe);
-	// 디퍼드 데칼 (docs/features/decal/decal-plan.html 4.4, RendererDecal.cpp). 장면 셋은 G-buffer 셋과 같은 번호 (그 셋은 이 패스에 꽂히지 않음),
-	// 데칼 셋은 재질 셋과 같은 번호 (재질 셋도 꽂히지 않음). 프레임 셋 (b0, t24·t43 젖음) 과 겹치는 번호 없음. 순서 = RendererDecal.cpp·CreateGBuffer 의 bindings 순서.
+	// 디퍼드 데칼 (docs/features/decal/decal-plan.html 4.4, RendererDecal.cpp).
+	// 장면 셋은 G-buffer 셋과 같은 슬롯 번호를 씀 (그 셋은 이 패스에 꽂히지 않음).
+	// 데칼 셋은 재질 셋과 같은 슬롯 번호를 씀 (재질 셋도 꽂히지 않음).
+	// 프레임 셋 (b0, t24·t43 젖음) 과 겹치는 번호는 없음.
+	// 순서 = RendererDecal.cpp·CreateGBuffer 의 bindings 순서.
 	BindingLayoutDesc& decalSceneLayout = m_layoutDescs[Layout_DecalScene];
 	decalSceneLayout = BindingLayoutDesc{};
 	decalSceneLayout.debugName = "Layout_DecalScene";   // t23 깊이, t26 GB1 (또는 복사본), t32 GB4, t33 거칠기 복사본 (또는 흰색)
@@ -841,7 +882,7 @@ bool Renderer::CreateLayouts()
 	decalLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotNormal);
 	decalLayout.Add(BindingType::ShaderResource, ShaderStageMask_Pixel, kSRVSlotMetallicRoughness);
 	decalLayout.Add(BindingType::Sampler, ShaderStageMask_Pixel, kSamplerSlotMaterial);
-	// TSR (docs/features/tsr/tsr-plan.html, RendererTsr.cpp). 슬롯 순서 = CreateTsrTargets 의 bindings 순서
+	// TSR (docs/features/tsr/tsr-plan.html, RendererTsr.cpp). 슬롯 순서 = EnsureTsrTargets 의 bindings 순서
 	BindingLayoutDesc& tsrPrepareLayout = dofLayout(Layout_TsrPrepare, "Layout_TsrPrepare");   // b0, b4, t13 hdr, t23 깊이, t7 속도, t0 불투명, u0~u4
 	tsrPrepareLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotPerFrame);
 	tsrPrepareLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotTsr);
@@ -906,8 +947,9 @@ void Renderer::BuildPassDescs()
 	// 나머지(깊이 테스트 켬, 불투명, 트라이앵글 리스트)는 Desc 기본값. 패스마다 다른 부분만 적음.
 	// 메인 패스: 재질·설정에 따라 달라지는 필드(fill, cull, 정점 레이아웃, 타깃 포맷)는 GetPipelineFor 가 채움.
 
-	// 그림자 패스: VS 만(ps 는 빈 핸들. 알파 테스트 변형 Pass_ShadowAlpha* 만 PS 가 있음), 렌더 타깃 없음, 깊이 D32_FLOAT. 래스터라이저 깊이 바이어스로 자기
-	// 그림자(acne)를 줄임. D32_FLOAT 에서 DepthBias 단위는 2^(지수−23) — z ≈ 0.5 면 한 단위가 6e-8 임.
+	// 그림자 패스: VS 만(ps 는 빈 핸들. 알파 테스트 변형 Pass_ShadowAlpha* 만 PS 가 있음),
+	// 렌더 타깃 없음, 깊이 D32_FLOAT. 래스터라이저 깊이 바이어스로 자기 그림자(acne)를 줄임.
+	// D32_FLOAT 에서 DepthBias 단위는 2^(지수−23) — z ≈ 0.5 면 한 단위가 6e-8 임.
 	for (PassId id : { Pass_Shadow, Pass_ShadowSkin, Pass_ShadowAlpha, Pass_ShadowAlphaSkin, Pass_ShadowInstanced, Pass_ShadowAlphaInstanced })
 	{
 		PipelineStateDesc& shadow = m_passDesc[id];
@@ -918,7 +960,8 @@ void Renderer::BuildPassDescs()
 		shadow.dsvFormat = Format::D32_FLOAT;
 	}
 
-	// 디버그 선: 선 목록, 깊이 테스트 없음 (메시 안의 본도 보이게), 컬링 없음. 정점 = 월드 위치(float3) + 색(R8G8B8A8_UNORM).
+	// 디버그 선: 선 목록, 깊이 테스트 없음 (메시 안의 본도 보이게), 컬링 없음.
+	// 정점 = 월드 위치(float3) + 색(R8G8B8A8_UNORM).
 	{
 		PipelineStateDesc& line = m_passDesc[Pass_DebugLine];
 		line.topology = PrimitiveTopology::LineList;
@@ -940,8 +983,10 @@ void Renderer::BuildPassDescs()
 	sky.depthStencil.depthWrite = false;
 	sky.depthStencil.depthFunc = CompareFunc::LessEqual;
 
-	// 파티클: 정점 입력 없음 (SV_VertexID), 컬링 없음 (빌보드), 깊이 테스트만 (불투명 뒤에 가려지되 서로는 가리지 않음),
-	// 프리멀티플라이드 블렌딩 하나로 가산·알파 두 모드를 그림 (알파 이미터는 SortParticles 가 뷰마다 먼 것부터 정렬). 목적지 알파는 유지.
+	// 파티클: 정점 입력 없음 (SV_VertexID), 컬링 없음 (빌보드),
+	// 깊이 테스트만 (불투명 뒤에 가려지되 서로는 가리지 않음),
+	// 프리멀티플라이드 블렌딩 하나로 가산·알파 두 모드를 그림
+	// (알파 이미터는 SortParticles 가 뷰마다 먼 것부터 정렬). 목적지 알파는 유지.
 	{
 		PipelineStateDesc& particle = m_passDesc[Pass_Particle];
 		particle.rasterizer.cull = CullMode::None;
@@ -961,7 +1006,8 @@ void Renderer::BuildPassDescs()
 		particle.rtvFormats[0] = Format::R16G16B16A16_FLOAT;   // 메인 패스와 같은 타깃 (FP16 HDR + D24S8)
 		particle.rtvCount = 1;
 		particle.dsvFormat = Format::D24_UNORM_S8_UINT;
-		// 비 (빗줄기·튐)·검 궤적: 파티클과 같은 상태 — 정점 입력 없음, 컬링 없음 (궤적은 월드 공간 면이라 뒷면도 보여야 함), 깊이 테스트만,
+		// 비 (빗줄기·튐)·검 궤적: 파티클과 같은 상태 — 정점 입력 없음,
+		// 컬링 없음 (궤적은 월드 공간 면이라 뒷면도 보여야 함), 깊이 테스트만,
 		// 프리멀티플라이드 블렌드 (비는 알파 0 을 내보내는 가산, 궤적은 blendMode 대로). 셰이더·셋만 다름.
 		for (PassId id : { Pass_Rain, Pass_RainSplash, Pass_Trail })
 		{
@@ -976,7 +1022,8 @@ void Renderer::BuildPassDescs()
 			}
 			rain.bindingLayoutCount = fixed.bindingLayoutCount;
 		}
-		// 낙뢰: 궤적과 같은 블렌드 (PS 가 알파 0 → 가산) 이지만 후처리 단계(TAA·모션 블러·블러 뒤, 블룸 앞)에 깊이 없이 그림.
+		// 낙뢰: 궤적과 같은 블렌드 (PS 가 알파 0 → 가산) 이지만
+		// 후처리 단계(TAA·모션 블러·블러 뒤, 블룸 앞)에 깊이 없이 그림.
 		// 가림은 PS 가 t23 을 읽어 직접 비교 (docs/features/lightning/lightning-plan.html 4.5).
 		{
 			PipelineStateDesc& lightning = m_passDesc[Pass_Lightning];
@@ -995,7 +1042,8 @@ void Renderer::BuildPassDescs()
 		}
 	}
 
-	// 톤 패스와 블러·블룸: 풀스크린 삼각형, 깊이 없음 (dsvFormat 이 Unknown 이어야 깊이 없는 패스에 쓸 수 있음).
+	// 톤 패스·블러·블룸·속도 디버그·모션 블러·TAA: 풀스크린 삼각형, 깊이 없음
+	// (dsvFormat 이 Unknown 이어야 깊이 없는 패스에 쓸 수 있음).
 	for (PassId id : { Pass_Tonemap, Pass_Post, Pass_VelocityDebug, Pass_MotionBlur, Pass_Taa })
 	{
 		PipelineStateDesc& desc = m_passDesc[id];
@@ -1005,7 +1053,8 @@ void Renderer::BuildPassDescs()
 		desc.dsvFormat = Format::Unknown;
 	}
 
-	// TSR 출력 크기 깊이 (RendererTsr.cpp): 풀스크린 삼각형, 색 없음, 셰이더가 쓴 SV_Depth 를 그대로 씀 (Always). 스텐실은 패스가 0 으로 지움.
+	// TSR 출력 크기 깊이 (RendererTsr.cpp): 풀스크린 삼각형, 색 없음, 셰이더가 쓴 SV_Depth 를 그대로 씀 (Always).
+	// 스텐실은 패스가 0 으로 지움.
 	{
 		PipelineStateDesc& desc = m_passDesc[Pass_TsrDepth];
 		desc.rasterizer.cull = CullMode::None;
@@ -1016,9 +1065,12 @@ void Renderer::BuildPassDescs()
 		desc.dsvFormat = Format::D24_UNORM_S8_UINT;
 	}
 
-	// 디퍼드 라이팅·SSAO: 풀스크린 삼각형, 깊이 없음. 라이팅은 view.hdr 에 가산 (G-buffer 패스가 쓴 발광 + 조명. 알파 유지),
-	// SSAO 는 R8 타깃에 덮어씀. 타깃 포맷은 Get*Pipeline 이 채움. 라이팅의 SSS·머리카락 변형과 SSS 블러도 깊이 없이 그림 —
-	// 빠뜨리면 D3D12 가 깊이 형식 (D24) 과 비어 있는 DSV 가 다르다고 그릴 때마다 오류를 냄 (D3D11 은 조용히 깊이 검사를 건너뜀).
+	// 디퍼드 라이팅·SSAO: 풀스크린 삼각형, 깊이 없음.
+	// 라이팅은 view.hdr 에 가산 (G-buffer 패스가 쓴 발광 + 조명. 알파 유지), SSAO 는 R8 타깃에 덮어씀.
+	// 타깃 포맷은 Get*Pipeline 이 채움.
+	// 라이팅의 SSS·머리카락 변형과 SSS 블러도 깊이 없이 그림 —
+	// 아래 목록에서 이 패스들을 빠뜨려 깊이를 끄지 않으면 D3D12 가 깊이 형식 (D24) 과 비어 있는 DSV 가 다르다고
+	// 그릴 때마다 오류를 냄 (D3D11 은 조용히 깊이 검사를 건너뜀).
 	for (PassId id : { Pass_DeferredLight, Pass_Ssao, Pass_SsaoBlur, Pass_DeferredLightSss, Pass_SssBlurH, Pass_SssBlurV,
 					   Pass_DeferredLightHair, Pass_DeferredLightSssHair, Pass_SsrComposite })
 	{
@@ -1047,12 +1099,17 @@ void Renderer::BuildPassDescs()
 	// 머리카락 변형: 블렌드·래스터 상태는 원래 변형 그대로 (셰이더만 다름)
 	m_passDesc[Pass_DeferredLightHair].blend = m_passDesc[Pass_DeferredLight].blend;
 	m_passDesc[Pass_DeferredLightSssHair].blend = m_passDesc[Pass_DeferredLightSss].blend;
-	// SSR 합성: 라이팅과 같은 가산 (더하는 값이 음수일 수 있음 — 큐브맵 반사를 빼고 SSR 색을 더함). 디버그 뷰 24 변형은 GetSsrCompositePipeline 이 블렌드를 끔.
+	// SSR 합성: 라이팅과 같은 가산 (더하는 값이 음수일 수 있음 — 큐브맵 반사를 빼고 SSR 색을 더함).
+	// 디버그 뷰 24 변형은 GetSsrCompositePipeline 이 블렌드를 끔.
 	m_passDesc[Pass_SsrComposite].blend = m_passDesc[Pass_DeferredLight].blend;
 
-	// 디퍼드 데칼 (docs/features/decal/decal-plan.html 3.7·4.1): 상자의 뒷면만 (앞면 컬링 — 카메라가 상자 안이어도 그려짐), 깊이 GreaterEqual
-	// (뒷면보다 앞에 있는 장면 표면만), 깊이 쓰기 끔 (읽기 전용 DSV). 타깃 GB0·GB2·GB3 에 SrcAlpha / InvSrcAlpha, 타깃별 쓰기 마스크로
-	// 바꾸는 칸만: GB0 RGB (알베도), GB2 RGB (F0), GB3 R (금속성). 포맷은 GetDecalColorPipeline 이 채움.
+	// 디퍼드 데칼 (docs/features/decal/decal-plan.html 3.7·4.1).
+	//   컬링         상자의 뒷면만 그림 (앞면 컬링 — 카메라가 상자 안이어도 그려짐)
+	//   깊이 비교    GreaterEqual (뒷면보다 앞에 있는 장면 표면만)
+	//   깊이 쓰기    끔 (읽기 전용 DSV)
+	//   블렌딩       타깃 GB0·GB2·GB3 에 SrcAlpha / InvSrcAlpha
+	//   쓰기 마스크  타깃별로 바꾸는 칸만 씀 — GB0 RGB (알베도), GB2 RGB (F0), GB3 R (금속성)
+	//   포맷         GetDecalPipeline 이 채움
 	{
 		PipelineStateDesc& decal = m_passDesc[Pass_Decal];
 		decal.rasterizer.cull = CullMode::Front;
@@ -1075,7 +1132,8 @@ void Renderer::BuildPassDescs()
 		decal.blend.rt[1].writeMask = 0x7;   // GB2 RGB (a = 거칠기는 3단계)
 		decal.blend.rt[2] = over;
 		decal.blend.rt[2].writeMask = 0x1;   // GB3 R (F90·코팅은 바탕 값)
-		// 4단계: 스텐실 비트 kStencilNoDecal 이 0 인 픽셀만 (스키닝 메시 = 캐릭터 제외). 참조값 0 (RenderDecals), 스텐실은 쓰지 않음 (읽기 전용 깊이)
+		// 4단계: 스텐실 비트 kStencilNoDecal 이 0 인 픽셀만 (스키닝 메시 = 캐릭터 제외).
+		// 참조값 0 (RenderDecals), 스텐실은 쓰지 않음 (읽기 전용 깊이)
 		decal.depthStencil.stencilEnable = true;
 		decal.depthStencil.stencilReadMask = kStencilNoDecal;
 		decal.depthStencil.stencilWriteMask = 0;
@@ -1085,8 +1143,8 @@ void Renderer::BuildPassDescs()
 		decal.blend.rt[3].writeMask = 0x0;   // 3단계 4 장 패스의 GB1 — 색 드로우는 쓰지 않음
 		decal.dsvFormat = Format::D24_UNORM_S8_UINT;
 
-		// 노멀·거칠기 드로우 (3단계): 같은 래스터·깊이, 블렌딩 없음. 4 장 패스의 타깃 GB0, GB2, GB3, GB1 중 GB2 의 A (거칠기) 와 GB1 의 RG
-		// (셰이딩 노멀) 만 씀 — 셰이더가 복사본과 섞은 값으로 덮어씀.
+		// 노멀·거칠기 드로우 (3단계): 같은 래스터·깊이, 블렌딩 없음. 4 장 패스의 타깃 GB0, GB2, GB3, GB1 중
+		// GB2 의 A (거칠기) 와 GB1 의 RG (셰이딩 노멀) 만 씀 — 셰이더가 복사본과 섞은 값으로 덮어씀.
 		PipelineStateDesc& surface = m_passDesc[Pass_DecalSurface];
 		surface.rasterizer = decal.rasterizer;
 		surface.depthStencil = decal.depthStencil;
@@ -1117,8 +1175,10 @@ void Renderer::BuildPassDescs()
 		.alphaOp = BlendOp::Add,
 	};
 
-	// 게임 UI: 정점 = 캔버스 위치 float2 + uv float2 + 색 RGBA8 + 클립 float4 + 캔버스 번호 uint (UI/UIDrawList.h 의 UIVertex).
-	// 깊이 없음, 컬링 없음, 알파 블렌딩 (색: SrcAlpha/InvSrcAlpha, 알파: One/InvSrcAlpha). 타깃 = 출력 텍스처의 UNORM 뷰.
+	// 게임 UI: 정점 = 캔버스 위치 float2 + uv float2 + 색 RGBA8 + 클립 float4
+	// + 캔버스 번호 uint (UI/UIDrawList.h 의 UIVertex).
+	// 깊이 없음, 컬링 없음, 알파 블렌딩 (색: SrcAlpha/InvSrcAlpha, 알파: One/InvSrcAlpha).
+	// 타깃 = 출력 텍스처의 UNORM 뷰.
 	{
 		PipelineStateDesc& ui = m_passDesc[Pass_UI];
 		ui.rasterizer.cull = CullMode::None;
@@ -1144,7 +1204,8 @@ void Renderer::BuildPassDescs()
 		ui.vertexLayout.attributeCount = 5;
 		ui.vertexLayout.stride = sizeof(UIVertex);
 
-		// World 캔버스: 장면 깊이로 가려짐. 깊이는 TAA 지터가 들어간 것이고 UI 는 지터 없이 그려 경계가 1 px 안쪽에서 흔들릴 수 있음 (3.2 한계)
+		// World 캔버스: 장면 깊이로 가려짐.
+		// 깊이는 TAA 지터가 들어간 것이고 UI 는 지터 없이 그려 경계가 1 px 안쪽에서 흔들릴 수 있음 (3.2 한계)
 		PipelineStateDesc& world = m_passDesc[Pass_UIWorld];
 		world = ui;   // 같은 셰이더·레이아웃 (kPasses 의 두 줄이 같음)
 		world.depthStencil.depthEnable = true;
@@ -1282,7 +1343,8 @@ void Renderer::ResolveEnvironment(const SceneEnvironment& environment)
 		binding.skybox = sky;
 	}
 
-	// 반사: 프리필터 큐브 → 없으면 스카이박스의 밉 체인으로 근사(박스 필터라 GGX 로 거른 것보다 거칠기 모양이 덜 맞음).
+	// 반사: 프리필터 큐브 → 없으면 스카이박스의 밉 체인으로 근사
+	// (박스 필터라 GGX 로 거른 것보다 거칠기 모양이 덜 맞음).
 	if (specular.IsValid())
 	{
 		binding.specular = specular;
@@ -1293,8 +1355,8 @@ void Renderer::ResolveEnvironment(const SceneEnvironment& environment)
 		binding.specular = sky;
 		binding.specularMips = skyMips;
 	}
-	// 확산: 조도 큐브 → 없으면 스카이박스(또는 반사 큐브)의 끝에서 두 번째 밉. 면당 2×2 라 위·아래·옆의 밝기
-	// 차이 정도만 남음.
+	// 확산: 조도 큐브 → 없으면 스카이박스(또는 반사 큐브)의 끝에서 두 번째 밉.
+	// 면당 2×2 라 위·아래·옆의 밝기 차이 정도만 남음.
 	if (irradiance.IsValid())
 	{
 		binding.irradiance = irradiance;
@@ -1307,7 +1369,8 @@ void Renderer::ResolveEnvironment(const SceneEnvironment& environment)
 	}
 	binding.hasEnvironment = irradiance.IsValid() || binding.specular != m_textures.GetBlackCube();
 
-	// BRDF LUT 는 2D 텍스처 캐시를 씀 (선형, 부동소수점 DDS 면 HDR 경로). 실패하면 흰색이 돌아오므로 그것으로 판단함.
+	// BRDF LUT 는 2D 텍스처 캐시를 씀 (선형, 부동소수점 DDS 면 HDR 경로).
+	// 실패하면 흰색이 돌아오므로 그것으로 판단함.
 	if (!environment.brdfLut.empty())
 	{
 		const TextureHandle lut = m_textures.Load2D(environment.brdfLut, false, nullptr);
@@ -1367,22 +1430,27 @@ void Renderer::ResolveEnvironment(const SceneEnvironment& environment)
 
 bool Renderer::UpdateFrameSet()
 {
-	// t24 비 차폐 맵: 비가 있으면 맵, 없으면 흰 텍스처 (D3D12 테이블에는 유효한 뷰가 있어야 함. 셰이더는 rainParams.z 로 쓸지 정함).
+	// t24 비 차폐 맵: 비가 있으면 맵, 없으면 흰 텍스처
+	// (D3D12 테이블에는 유효한 뷰가 있어야 함. 셰이더는 rainParams.z 로 쓸지 정함).
 	const TextureHandle rainMap = (m_frameRain.active && m_rainMap.IsValid()) ? m_rainMap : m_textures.GetWhite();
-	// t43 웅덩이 파동: 기울기 텍스처에 한 번이라도 썼으면 그 텍스처 (핸들은 해상도가 바뀔 때만 바뀜), 아니면 흰 텍스처 (rainWave.w = 0 이라 읽지 않음)
+	// t43 웅덩이 파동: 기울기 텍스처에 한 번이라도 썼으면 그 텍스처 (핸들은 해상도가 바뀔 때만 바뀜),
+	// 아니면 흰 텍스처 (rainWave.w = 0 이라 읽지 않음)
 	const TextureHandle rainWave = (m_waveTexturesReady && m_waveSlope.IsValid()) ? m_waveSlope : m_textures.GetWhite();
-	// t47 반사 프로브 배열: 프로브 텍스처를 만들었으면 그 배열 (찍힌 프로브가 없어도 — b0 probeParams.x = 0 이라 읽지 않음), 아니면 1² 검은 배열
+	// t47 반사 프로브 배열: 프로브 텍스처를 만들었으면 그 배열
+	// (찍힌 프로브가 없어도 — b0 probeParams.x = 0 이라 읽지 않음), 아니면 1² 검은 배열
 	const TextureHandle probes = ProbeArrayForFrameSet();
 	if (m_frameSet.IsValid() && m_environment.SameTextures(m_boundEnvironment) && m_frameSetClusterGpu == m_clusterGpuThisFrame && m_frameSetRainMap == rainMap
 		&& m_frameSetRainWave == rainWave && m_frameSetProbes == probes) return true;
 
-	// ResourceSet 은 값 객체라 슬롯 하나만 바꾸는 기능이 없음 — 재질 셋과 같이 통째로 다시 만듦 (D3D12
-	// 디스크립터 테이블도 다시 씀). 이전 셋은 D3D12 에서 지연 해제되므로, 이미 기록된 드로우가 그 테이블을
-	// 읽어도 안전함.
+	// ResourceSet 은 값 객체라 슬롯 하나만 바꾸는 기능이 없음 — 재질 셋과 같이 통째로 다시 만듦
+	// (D3D12 디스크립터 테이블도 다시 씀).
+	// 이전 셋은 D3D12 에서 지연 해제되므로, 이미 기록된 드로우가 그 테이블을 읽어도 안전함.
 	m_device->DestroyResourceSet(m_frameSet);
-	// bindings[i] 는 CreateLayouts 의 frameLayout.Add(...) i 번째 슬롯과 짝임: b0, b2, t8, s4, t9, s5, t10, t11,
-	// t12, b5, b6, t14, t15, t30, t31, t24, t43, t47. 환경 샘플러는 재질 프리셋의 LinearClamp 를 함께 씀 (큐브 샘플은 면 경계를 하드웨어가
-	// 이어 주고, LUT 는 가장자리에서 반복되면 안 됨).
+	// bindings[i] 는 CreateLayouts 의 frameLayout.Add(...) i 번째 슬롯과 짝임:
+	//   b0, b2, t8, s4, t9, s5, t10, t11, t12,
+	//   b5, b6, t14, t15, t30, t31, t24, t43, t47.
+	// 환경 샘플러는 재질 프리셋의 LinearClamp 를 함께 씀
+	// (큐브 샘플은 면 경계를 하드웨어가 이어 주고, LUT 는 가장자리에서 반복되면 안 됨).
 	const ResourceSetDesc frameSet{
 		.layout = m_layouts[Layout_Frame],
 		.bindings = {
@@ -1447,8 +1515,9 @@ bool Renderer::LoadShaders(bool fromSourceOnly)
 	}
 
 #if defined(_DEBUG)
-	// HLSL cbuffer 크기와 C++ 구조체 크기를 리플렉션으로 대조함. 셰이더가 선언한 cbuffer 를 전부 읽어 표
-	// (kConstantBuffers)와 맞춰 봄 — 셰이더마다 "무엇을 검사할지"를 손으로 적지 않음. 어긋나면 실패.
+	// HLSL cbuffer 크기와 C++ 구조체 크기를 리플렉션으로 대조함.
+	// 셰이더가 선언한 cbuffer 를 전부 읽어 표(kConstantBuffers)와 맞춰 봄 —
+	// 셰이더마다 "무엇을 검사할지"를 손으로 적지 않음. 어긋나면 실패.
 	bool layoutOk = true;
 	for (uint32_t i = 0; i < Shader_Count; ++i)
 	{
@@ -1522,8 +1591,9 @@ bool Renderer::LoadShaders(bool fromSourceOnly)
 		m_shaders[i] = created[i];
 	}
 
-	// 핫리로드 감시 목록: 표의 소스 파일 전부 + 그 파일들이 include 하는 헤더 전부. 목록은 로드할 때마다 다시
-	// 만들므로 새로 include 한 헤더는 다음 리로드부터 감시됨. Release에서도 목록은 만들지만 CheckHotReload가 동작하지 않음.
+	// 핫리로드 감시 목록: 표의 소스 파일 전부 + 그 파일들이 include 하는 헤더 전부.
+	// 목록은 로드할 때마다 다시 만드므로 새로 include 한 헤더는 다음 리로드부터 감시됨.
+	// Release에서도 목록은 만들지만 CheckHotReload가 동작하지 않음.
 	m_watched.clear();
 	auto watch = [this](const std::wstring& path)
 	{
@@ -1568,8 +1638,9 @@ bool Renderer::ValidateBindings(const std::vector<uint8_t>* code) const
 	{
 		const PassInfo& pass = kPasses[p];
 
-		// (1) 이 패스의 레이아웃끼리 같은 레지스터를 같은 스테이지에 선언하면 안 됨. 레지스터는 PSO 하나
-		//     안에서만 유일하면 되므로 (다른 패스는 같은 번호를 다른 용도로 써도 됨) 검사 단위가 패스임.
+		// (1) 이 패스의 레이아웃끼리 같은 레지스터를 같은 스테이지에 선언하면 안 됨.
+		//     레지스터는 PSO 하나 안에서만 유일하면 되므로
+		//     (다른 패스는 같은 번호를 다른 용도로 써도 됨) 검사 단위가 패스임.
 		for (uint32_t a = 0; a < pass.layoutCount; ++a)
 		{
 			for (uint32_t b = a + 1; b < pass.layoutCount; ++b)
@@ -1836,7 +1907,8 @@ void Renderer::InvalidateMaterial(const Material* material)
 
 void Renderer::ResetTemporalHistory()
 {
-	// 뷰: 지난 카메라 행렬·TAA 히스토리를 버림 (다음 프레임은 이전 = 이번 → 속도 0, TAA 는 이번 프레임을 그대로 씀).
+	// 뷰: 지난 카메라 행렬·TAA 히스토리를 버림
+	// (다음 프레임은 이전 = 이번 → 속도 0, TAA 는 이번 프레임을 그대로 씀).
 	for (ViewTarget* view : { &m_mainView, &m_previewView })
 	{
 		view->temporal.hasPrev = false;
@@ -1851,7 +1923,8 @@ void Renderer::ResetTemporalHistory()
 	{
 		palettes.clear();
 	}
-	// 그리기 목록 캐시: 표를 비웠으므로 다음 프레임은 반드시 다시 만듦 (캐시 칸이 들고 있는 지난 월드를 쓰면 안 됨 — 리셋 뒤는 속도 0).
+	// 그리기 목록 캐시: 표를 비웠으므로 다음 프레임은 반드시 다시 만듦
+	// (캐시 칸이 들고 있는 지난 월드를 쓰면 안 됨 — 리셋 뒤는 속도 0).
 	m_drawCache.valid = false;
 	m_drawCache.motionStale = false;
 	m_oceanHasPrev = false;   // 바다: 다음 프레임은 지난 위상 = 이번 위상 (속도 0)
@@ -1901,8 +1974,9 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	{
 		EnsureGameTarget();
 	}
-	// TSR (RendererTsr.cpp, docs/features/tsr/tsr-plan.html): 렌더 배율이 바뀌었으면 메인 뷰를 렌더 크기로 다시 만들고, 이번 프레임이
-	// TSR 경로인지 정함 (씬 설정은 지난 프레임에 ResolveEnvironment 가 읽은 값). TSR 을 못 쓰면 배율 1 로 되돌림.
+	// TSR (RendererTsr.cpp, docs/features/tsr/tsr-plan.html):
+	// 렌더 배율이 바뀌었으면 메인 뷰를 렌더 크기로 다시 만들고, 이번 프레임이 TSR 경로인지 정함
+	// (씬 설정은 지난 프레임에 ResolveEnvironment 가 읽은 값). TSR 을 못 쓰면 배율 1 로 되돌림.
 	UpdateMainRenderScale();
 	if (!m_mainView.IsValid()) return;
 	m_tsrThisFrame = TsrWanted() && EnsureTsrTargets();
@@ -1919,7 +1993,8 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 			m_mainView.temporal.historyValid = false;   // 옛 TAA 히스토리는 TSR 이 도는 동안 갱신되지 않았음
 		}
 	}
-	// 재질 밉 바이어스: 렌더 배율만큼 선명한 밉 (log2 배율) + 실행 인자 값. TSR 이 아닌 프레임은 0 (재질 셋은 샘플러가 바뀌면 다시 만듦)
+	// 재질 밉 바이어스: 렌더 배율만큼 선명한 밉 (log2 배율) + 실행 인자 값.
+	// TSR 이 아닌 프레임은 0 (재질 셋은 샘플러가 바뀌면 다시 만듦)
 	m_materialMipBias = m_tsrThisFrame ? std::log2(m_mainRenderScale) + m_settings.tsrMipBias : 0.0f;
 	// 단계별 썸네일. 창이 요청한 프레임에만 (요청은 한 번 쓰면 지움 — 창을 닫으면 다음 프레임부터 멈춤).
 	m_postCapture = m_postCaptureRequested && IsOffscreen();
@@ -1955,11 +2030,18 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	}
 
 	// ---- 조명: 씬의 Light → GPU 배치. BuildShadowViews 가 shadowIndex 를 채우므로 올리기(UploadLights) 전에 만듦 ----
-	// 방향광을 앞으로 모음 (안정 정렬 — 같은 종류끼리는 씬 순서). 클러스터드 경로가 "앞쪽 directionalCount 개만 전부 돌기"
-	// 를 하려고. CPU 구간 (Profiler 패널): Prepare = 조명·그림자 뷰·클러스터·환경·상수 준비, BuildDrawList, 패스의 드로우 제출
+	// 방향광을 앞으로 모음 (안정 정렬 — 같은 종류끼리는 씬 순서).
+	// 클러스터드 경로가 앞쪽 directionalCount 개만 전부 돌게 하려는 것임.
+	//
+	// CPU 구간 (Profiler 패널, 서로 별도 구간):
+	//   Prepare                 조명·그림자 뷰·클러스터·환경·상수 준비
+	//   BuildDrawList           그리기 목록 만들기
+	//   ShadowPass·MainPass 등  패스의 드로우 제출
 	Profiler::BeginCpu("Prepare");
-	// 효과 시간 (파티클·궤적·낙뢰가 같이 씀). 낙뢰의 임시 점광원과 전역 번쩍임이 조명·b0 에 들어가야 하므로 조명보다 먼저 정함 —
-	// 번개는 지난 프레임에 모은 목록(값 복사본)으로 시간을 진행하고, 이번 프레임 목록은 BuildDrawList 뒤 UpdateLightning 이 맞춤.
+	// 효과 시간 (파티클·궤적·낙뢰가 같이 씀).
+	// 낙뢰의 임시 점광원과 전역 번쩍임이 조명·b0 에 들어가야 하므로 조명보다 먼저 정함 —
+	// 번개는 지난 프레임에 모은 목록(값 복사본)으로 시간을 진행하고,
+	// 이번 프레임 목록은 BuildDrawList 뒤 UpdateLightning 이 맞춤.
 	ComputeEffectDt(totalTime);
 	{
 		ProfileScope cpuScope("AdvanceLightning");
@@ -1989,13 +2071,17 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	// ---- b0 PerFrame (메인 뷰) ----
 	// 이번 프레임 메인 뷰가 디퍼드인가·SSAO 결과가 있는가 — b0 aoParams 가 이것을 씀.
 	const bool mainSsao = UseDeferred(m_mainView) && m_ssaoSettings.enabled && m_mainView.HasSsao();
-	// 비: 첫 번째 Rain → 차폐 맵 위치·젖음 보간·빗방울 수 (b0 의 rain* 칸이 이 값을 씀). 차폐 맵 텍스처도 여기서 맞춤 (업로드 구간 안)
+	// 비: 첫 번째 Rain → 차폐 맵 위치·젖음 보간·빗방울 수 (b0 의 rain* 칸이 이 값을 씀).
+	// 차폐 맵 텍스처도 여기서 맞춤 (업로드 구간 안)
 	PrepareRain(scene, camera, totalTime);
-	// 웅덩이 파동: 격자 중심·걸음 수·발 → b0 rainWave 와 걸음마다의 b4 (디스패치는 아래 DispatchRainWaves). 텍스처도 여기서 맞춤
+	// 웅덩이 파동: 격자 중심·걸음 수·발 → b0 rainWave 와 걸음마다의 b4 (디스패치는 아래 DispatchRainWaves).
+	// 텍스처도 여기서 맞춤
 	PrepareRainWaves(scene, camera);
-	// 반사 프로브: 모으기·정렬·배열 번호 → b0 probeParams·probeData, 이번 프레임 끝에 찍을 프로브 하나. 텍스처도 여기서 맞춤 (업로드 구간 안)
+	// 반사 프로브: 모으기·정렬·배열 번호 → b0 probeParams·probeData, 이번 프레임 끝에 찍을 프로브 하나.
+	// 텍스처도 여기서 맞춤 (업로드 구간 안)
 	PrepareReflectionProbes(scene);
-	// 디퍼드 데칼: 모으기·정렬, 데칼마다 상수·셋 (텍스처 읽기도 여기서 — 업로드 구간 안). 그리기는 뷰마다 RenderDeferredScene 이 함
+	// 디퍼드 데칼: 모으기·정렬, 데칼마다 상수·셋 (텍스처 읽기도 여기서 — 업로드 구간 안).
+	// 그리기는 뷰마다 RenderDeferredScene 이 함
 	PrepareDecals(scene);
 	UploadPerFrameConstants(camera, m_mainView, totalTime, mainSsao);
 
@@ -2006,20 +2092,25 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	// 버퍼를 다시 만들면 이미 기록된 메인 패스가 꽂은 프레임 셋이 옛 버퍼를 가리키게 됨. 올리기는 뷰 패스마다 (t30·t31 은
 	// Dynamic 이라 뷰마다 새 메모리) ----
 	const bool previewActive = m_previewCamera != nullptr && m_previewView.IsValid() && m_previewView.color.IsValid();
-	// 미리보기를 그리지 않은 프레임이 끼면 그 뒤 첫 프레임의 "지난 프레임" 은 여러 프레임 전이라 쓸 수 없음. 같은 카메라를 다시 골라도
-	// 리셋되게 카메라 기억을 지움 (UploadPerFrameConstants 가 lastCamera 가 다르면 지난 행렬·TAA 히스토리를 버림).
+	// 미리보기를 그리지 않은 프레임이 끼면 그 뒤 첫 프레임의 "지난 프레임" 은 여러 프레임 전이라 쓸 수 없음.
+	// 같은 카메라를 다시 골라도 리셋되게 카메라 기억을 지움
+	// (UploadPerFrameConstants 가 lastCamera 가 다르면 지난 행렬·TAA 히스토리를 버림).
 	if (!previewActive)
 	{
 		m_previewView.temporal.lastCamera = nullptr;
 	}
-	// 미리보기 대상 오브젝트가 바뀜 (카메라 A 를 보다가 B 를 선택): Camera 사본의 주소는 같으므로 id 로 알아내 같은 방법으로 리셋
+	// 미리보기 대상 오브젝트가 바뀜 (카메라 A 를 보다가 B 를 선택):
+	// Camera 사본의 주소는 같으므로 id 로 알아내 같은 방법으로 리셋
 	if (previewActive && m_previewSourceId != m_previewLastSourceId)
 	{
 		m_previewView.temporal.lastCamera = nullptr;
 	}
 	m_previewLastSourceId = previewActive ? m_previewSourceId : 0;
-	// GPU 비닝 (docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html): 여기서는 입력(t7 경계 구, 뷰마다 b13)만 올리고, 비닝 자체는 렌더
-	// 패스 밖에서 뷰 패스 직전에 디스패치함 (DispatchClusterBinning). 통계는 몇 프레임 (≥ kFrameCount) 전 것을 읽음.
+	// GPU 비닝
+	// (docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html).
+	// 여기서는 입력(t7 경계 구, 뷰마다 b13)만 올리고,
+	// 비닝 자체는 렌더 패스 밖에서 뷰 패스 직전에 디스패치함 (DispatchClusterBinning).
+	// 통계는 몇 프레임 (≥ kFrameCount) 전 것을 읽음.
 	m_clusterGpuThisFrame = PrepareGpuClusters();
 	m_stats.clusterGpu = m_clusterGpuThisFrame;
 	{
@@ -2083,18 +2174,22 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	// 쓸지 정함).
 	UpdateFrameSet();
 
-	// 프레임 셋(b0, b2, t8, s4, t9, s5, t10~t12)과 오브젝트 셋(b1)을 바인딩함. 그림자 패스는 t8(그림자 맵)을
-	// DSV 로 쓰므로 BeginRenderPass 가 t8 SRV 바인딩을 해제함. 씬 패스에서 셋을 다시 바인딩해 t8 을 복구함.
-	// (파티클 시뮬레이션은 메인 씬 패스 안, 불투명 패스와 파티클 패스 사이에서 함 — RenderScenePass.)
-	// GPU 비닝 (메인 뷰). 렌더 패스 밖이어야 하고, 프레임 셋을 꽂기 전에 t30·t31 을 ShaderResource 로 돌려 둠
+	// 프레임 셋과 오브젝트 셋을 바인딩함 (슬롯 목록은 CreateLayouts 의 frameLayout·objectLayout).
+	// 그림자 패스는 t8(그림자 맵)을 DSV 로 쓰므로 BeginRenderPass 가 t8 SRV 바인딩을 해제함.
+	// 씬 패스에서 셋을 다시 바인딩해 t8 을 복구함.
+	// 파티클 시뮬레이션은 메인 씬 패스 안, 불투명 패스와 파티클 패스 사이에서 함 (RenderScenePass).
+	//
+	// GPU 비닝 (메인 뷰): 렌더 패스 밖이어야 하고, 프레임 셋을 꽂기 전에 t30·t31 을 ShaderResource 로 돌려 둠
 	// (D3D11: UnorderedAccess 로 바꿀 때 백엔드가 그 버퍼의 SRV 바인딩을 풂).
 	if (m_clusterGpuThisFrame)
 	{
 		GpuProfileScope gpuScope(cmd, "ClusterBin");
 		DispatchClusterBinning(cmd, 0);
 	}
-	// 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 4.3): 렌더 패스 밖, 프레임 셋을 꽂기 전 (D3D11 은 UAV 로 바꿀 때 SRV 바인딩을 풂).
-	// 걸음이 없는 프레임은 기울기 텍스처를 ShaderResource 로만 맞춤. 시뮬레이션은 노이즈 마스크만 보므로 차폐 맵 패스를 기다리지 않음.
+	// 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 4.3):
+	// 렌더 패스 밖, 프레임 셋을 꽂기 전 (D3D11 은 UAV 로 바꿀 때 SRV 바인딩을 풂).
+	// 걸음이 없는 프레임은 기울기 텍스처를 ShaderResource 로만 맞춤.
+	// 시뮬레이션은 노이즈 마스크만 보므로 차폐 맵 패스를 기다리지 않음.
 	if (m_waveSlope.IsValid())
 	{
 		GpuProfileScope gpuScope(cmd, "RainWaves");
@@ -2116,13 +2211,15 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	}
 	else
 	{
-		// 그림자 패스가 없는 프레임에도 프레임 셋은 t8 / t14 를 SRV 로 가리킴. 상태를 맞춰 둠 (이미 그 상태면 아무 일도 없음).
+		// 그림자 패스가 없는 프레임에도 프레임 셋은 t8 / t14 를 SRV 로 가리킴.
+		// 상태를 맞춰 둠 (이미 그 상태면 아무 일도 없음).
 		cmd.Barrier(m_shadowMap, ResourceState::ShaderResource);
 		cmd.Barrier(m_csmMap, ResourceState::ShaderResource);
 	}
 	if (m_frameRain.active)
 	{
-		// 비 차폐 맵 (docs/features/rain/rain-plan.html): 위에서 내려다본 깊이. 끝나면 맵은 ShaderResource (프레임 셋 t24).
+		// 비 차폐 맵 (docs/features/rain/rain-plan.html): 위에서 내려다본 깊이.
+		// 끝나면 맵은 ShaderResource (프레임 셋 t24).
 		GpuProfileScope gpuScope(cmd, "RainOcclusion");
 		ProfileScope cpuScope("RainOcclusion");
 		RenderRainOcclusionPass(cmd);
@@ -2142,11 +2239,12 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	// 모든 후처리 셋이 t20 에 가중치 버퍼를 꽂음. 버퍼 상태는 프레임마다 Common 으로 돌아가므로 첫 후처리 패스 전에
 	// ShaderResource 로 둠 (블러가 꺼진 프레임에도 — 톤 패스가 같은 셋 레이아웃을 바인딩함).
 	cmd.Barrier(m_blurWeights, ResourceState::ShaderResource);
-	// HDR 구간 후처리 (TAA → 피사계 심도 → 모션 블러 → 블러 → 블룸). 결과는 hdr 에 제자리로 남아 톤 패스가 그대로 읽음.
+	// HDR 구간 후처리 (TAA → 피사계 심도 → 모션 블러 → 블러 → 블룸).
+	// 결과는 hdr 에 제자리로 남아 톤 패스가 그대로 읽음.
 	if (m_tsrThisFrame)
 	{
-		// TSR: 렌더 크기 hdr → 출력 크기 m_mainPost.hdr (옛 TAA 대신). 그 뒤 b0 를 출력 크기·지터 없음으로 다시 올려 후처리·외곽선이
-		// 출력 크기에서 돌게 함 (RendererTsr.cpp)
+		// TSR: 렌더 크기 hdr → 출력 크기 m_mainPost.hdr (옛 TAA 대신).
+		// 그 뒤 b0 를 출력 크기·지터 없음으로 다시 올려 후처리·외곽선이 출력 크기에서 돌게 함 (RendererTsr.cpp)
 		GpuProfileScope gpuScope(cmd, "TsrPass");
 		RunTsr(cmd);
 		UploadPerFrameConstants(camera, m_mainPost, totalTime, false);
@@ -2168,29 +2266,34 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	}
 	if (!m_outlineIds.empty())
 	{
-		// 선택 외곽선 (RendererOutline.cpp): 톤 패스 출력에 바로 — TAA·블룸·노출을 거치지 않아 선이 번지거나 색이 바뀌지 않음.
+		// 선택 외곽선 (RendererOutline.cpp): 톤 패스 출력에 바로 —
+		// TAA·블룸·노출을 거치지 않아 선이 번지거나 색이 바뀌지 않음.
 		GpuProfileScope gpuScope(cmd, "OutlinePass");
 		const TextureHandle output = IsOffscreen() ? m_mainView.color : m_device->GetBackBuffer();
 		RenderOutlinePass(cmd, output, finalView.depth, finalView.width, finalView.height);
 	}
 	{
-		// 게임 UI (Screen Space Overlay). 톤 패스가 남긴 상태에서 RenderTarget 으로 바꿔 덧그리고 같은 상태로 돌려놓음 — 에디터는 ImGui 가
-		// 샘플링하므로 ShaderResource, 게임은 다음 BeginUIPass 가 Load 하므로 RenderTarget. 명령이 없으면 아무것도 하지 않음.
+		// 게임 UI (World 캔버스 → Screen Space Overlay 순).
+		// 톤 패스가 남긴 상태에서 RenderTarget 으로 바꿔 덧그리고 같은 상태로 돌려놓음 —
+		// 에디터는 ImGui 가 샘플링하므로 ShaderResource, 게임은 다음 BeginUIPass 가 Load 하므로 RenderTarget.
+		// 명령이 없으면 아무것도 하지 않음.
 		const TextureHandle output = IsOffscreen() ? m_mainView.color : m_device->GetBackBuffer();
 		const ResourceState after = IsOffscreen() ? ResourceState::ShaderResource : ResourceState::RenderTarget;
 		RenderCanvasPass(cmd, 0, output, finalView.depth, after, finalView.width, finalView.height);
 	}
 	if (previewActive)
 	{
-		// 선택한 카메라 오브젝트의 시점. b0 와 클러스터(t30·t31)만 그 카메라로 바꿔 같은 드로우 목록을 작은 타깃에 다시 그림
+		// 선택한 카메라 오브젝트의 시점.
+		// b0 와 클러스터(t30·t31)만 그 카메라로 바꿔 같은 드로우 목록을 작은 타깃에 다시 그림
 		// (컬링은 그 카메라의 절두체로 다시 함). 그림자 뷰·3a 컬링은 메인 카메라 기준 그대로.
 		GpuProfileScope gpuScope(cmd, "PreviewPass");
 		const bool previewSsao = UseDeferred(m_previewView) && m_ssaoSettings.enabled && m_previewView.HasSsao();
 		UploadPerFrameConstants(*m_previewCamera, m_previewView, totalTime, previewSsao);
 		if (m_clusterGpuThisFrame)
 		{
-			// 같은 GPU 버퍼에 미리보기 카메라로 다시 비닝 (t30·t31: ShaderResource → UnorderedAccess → ShaderResource). 메인 패스의
-			// 그리기는 명령 순서상 이미 끝났음 — 배리어가 그 순서를 지킴. 프레임 셋은 RenderScenePass 의 각 패스가 다시 꽂음.
+			// 같은 GPU 버퍼에 미리보기 카메라로 다시 비닝 (t30·t31: ShaderResource → UnorderedAccess → ShaderResource).
+			// 메인 패스의 그리기는 명령 순서상 이미 끝났음 — 배리어가 그 순서를 지킴.
+			// 프레임 셋은 RenderScenePass 의 각 패스가 다시 꽂음.
 			GpuProfileScope binScope(cmd, "PreviewClusterBin");
 			DispatchClusterBinning(cmd, 1);
 		}
@@ -2206,7 +2309,8 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	}
 	if (m_frameProbes.captureId != 0)
 	{
-		// 반사 프로브 캡처 (docs/features/puddle-water/reflection-probe-plan.html 4.3): 프레임 끝, b0 를 면 카메라로 여섯 번 다시 올려 캡처 뷰에 그림.
+		// 반사 프로브 캡처 (docs/features/puddle-water/reflection-probe-plan.html 4.3):
+		// 프레임 끝, b0 를 면 카메라로 여섯 번 다시 올려 캡처 뷰에 그림.
 		// 결과 (프레임 셋 t47) 는 다음 프레임부터 보임.
 		GpuProfileScope gpuScope(cmd, "ProbeCapture");
 		ProfileScope cpuScope("ProbeCapture");
@@ -2220,8 +2324,9 @@ void Renderer::BuildGpuLights(const Scene& scene)
 	m_gpuLights.clear();   // 용량은 남음 — 프레임마다 다시 할당하지 않음
 	m_gpuLights.reserve(sceneLights.size());
 	m_lightSceneIndex.clear();
-	// 두 번 돎: 방향광 먼저, 그다음 지역광. 같은 종류 안에서는 씬 순서 그대로 (안정 정렬과 같음) — "첫 번째 castShadows
-	// 방향광이 CSM 을 받는다"는 규칙이 정렬 전과 같은 조명을 가리킴. m_lightSceneIndex[i] = 정렬 뒤 i 번째의 씬 번호.
+	// 두 번 돎: 방향광 먼저, 그다음 지역광. 같은 종류 안에서는 씬 순서 그대로 (안정 정렬과 같음) —
+	// "첫 번째 castShadows 방향광이 CSM 을 받는다"는 규칙이 정렬 전과 같은 조명을 가리킴.
+	// m_lightSceneIndex[i] = 정렬 뒤 i 번째의 씬 번호.
 	for (uint32_t pass = 0; pass < 2; ++pass)
 	{
 		for (uint32_t sceneIndex = 0; sceneIndex < static_cast<uint32_t>(sceneLights.size()); ++sceneIndex)
@@ -2255,8 +2360,10 @@ void Renderer::BuildGpuLights(const Scene& scene)
 			m_gpuLights.push_back(gpu);
 		}
 	}
-	// 낙뢰 임시 점광원 (AdvanceLightning, 2단계): 씬 조명 뒤에 덧붙임. 그림자 없음 → m_lightSceneIndex 에는 넣지 않음 (그 표를 쓰는
-	// 그림자 점수는 castShadows 0 을 건너뛰고, 컬링 고정 조회는 표 길이까지만 돎). 씬 데이터는 바꾸지 않음.
+	// 낙뢰 임시 점광원 (AdvanceLightning, 2단계): 씬 조명 뒤에 덧붙임.
+	// 그림자 없음 → m_lightSceneIndex 에는 넣지 않음
+	// (그 표를 쓰는 그림자 점수는 castShadows 0 을 건너뛰고, 컬링 고정 조회는 표 길이까지만 돎).
+	// 씬 데이터는 바꾸지 않음.
 	m_gpuLights.insert(m_gpuLights.end(), m_lightningLights.begin(), m_lightningLights.end());
 }
 
@@ -2293,13 +2400,15 @@ bool Renderer::UploadLights(const Scene& scene)
 	}
 	const uint32_t uploaded = (std::min)(count, m_lightCapacity);
 
-	// 조명이 0개여도 한 칸은 올림 — D3D12 의 Dynamic 버퍼는 프레임마다 갱신돼야 함 (셰이더는 lightCount 만큼만 읽음).
+	// 조명이 0개여도 한 칸은 올림 — D3D12 의 Dynamic 버퍼는 프레임마다 갱신돼야 함
+	// (셰이더는 lightCount 만큼만 읽음).
 	static const GpuLight kNoLight = {};
 	m_device->UpdateBuffer(m_lightBuffer, uploaded > 0 ? m_gpuLights.data() : &kNoLight, (std::max)(uploaded, 1u) * static_cast<uint32_t>(sizeof(GpuLight)));
 
 	LightConstants constants = {};
 	constants.ambientColor = scene.ambientColor;
-	// 낙뢰 전역 번쩍임 (2단계): 환경이 없는 씬의 앰비언트에도 같은 배율 (환경이 있으면 IBL 세기 쪽 — UploadPerFrameConstants)
+	// 낙뢰 전역 번쩍임 (2단계): 환경이 없는 씬의 앰비언트에도 같은 배율
+	// (환경이 있으면 IBL 세기 쪽 — UploadPerFrameConstants)
 	if (m_lightningFlashAmbient != 1.0f)
 	{
 		constants.ambientColor.x *= m_lightningFlashAmbient;
@@ -2321,13 +2430,13 @@ bool Renderer::UploadLights(const Scene& scene)
 void Renderer::ComputeObjectPose(ObjectData& data, const GameObject& object, const Mesh& mesh, const XMMATRIX& world, const Highlight* highlight, const Dissolve* dissolve) const
 {
 	// 월드 행렬은 호출한 쪽이 계층을 따라 내려오며 구해 줌. 여기서는 역행렬·경계 구를 만들어 둠 —
-	// 그림자 뷰 N 개 + 메인 + 미리보기 패스가 모두 이 결과를 씀. 그리기 목록 캐시의 자세 패스(ReuseDrawList)도 이 함수를 써서
-	// 다시 만들 때와 비트 단위로 같은 값을 냄.
+	// 그림자 뷰 N 개 + 메인 + 미리보기 패스가 모두 이 결과를 씀.
+	// 그리기 목록 캐시의 자세 패스(ReuseDrawList)도 이 함수를 써서 다시 만들 때와 비트 단위로 같은 값을 냄.
 	XMStoreFloat4x4(&data.world, XMMatrixTranspose(world));
 	// 노멀 변환 행렬은 (W⁻¹)ᵀ. 전치해서 올려야 하므로 ((W⁻¹)ᵀ)ᵀ = W⁻¹ 를 그대로 저장함.
 	XMStoreFloat4x4(&data.worldInvTranspose, XMMatrixInverse(nullptr, world));
-	// 경계 구: 중심 = 메시 경계 중심을 월드 행렬로 변환, 반지름 = 메시 경계 반지름 × 월드 행렬 세 축 길이의
-	// 최댓값 (비균등 스케일 대비).
+	// 경계 구: 중심 = 메시 경계 중심을 월드 행렬로 변환,
+	// 반지름 = 메시 경계 반지름 × 월드 행렬 세 축 길이의 최댓값 (비균등 스케일 대비).
 	const XMFLOAT3 localCenter = mesh.GetBounds().Center();
 	XMFLOAT3 center;
 	XMStoreFloat3(&center, XMVector3TransformCoord(XMLoadFloat3(&localCenter), world));
@@ -2336,13 +2445,14 @@ void Renderer::ComputeObjectPose(ObjectData& data, const GameObject& object, con
 	data.sphere = XMFLOAT4(center.x, center.y, center.z, mesh.GetBounds().Radius() * scale);
 	if (mesh.IsSkinned())
 	{
-		// 스키닝 메시의 실제 경계는 포즈마다 바뀜 (바인드 포즈 경계는 휘어진 팔을 못 덮음). 정확한 경계를 구하기 전까지
-		// 컬링하지 않음 — 큰 반지름을 줘서 모든 절두체(메인·그림자)를 통과시킴.
+		// 스키닝 메시의 실제 경계는 포즈마다 바뀜 (바인드 포즈 경계는 휘어진 팔을 못 덮음).
+		// 정확한 경계를 구하기 전까지 컬링하지 않음 — 큰 반지름을 줘서 모든 절두체(메인·그림자)를 통과시킴.
 		data.sphere.w = 1.0e9f;
 		data.skinned = true;
 		data.skinPalette = &object.GetSkinPalette();
 	}
-	// 오브젝트별 강조 (b1). 값의 범위는 여기서 자름: 섞는 양 [0, 1], 세기 ≥ 0, 가장자리 지수 ≥ 0.1 (셰이더 pow 의 0 지수 방지).
+	// 오브젝트별 강조 (b1). 값의 범위는 여기서 자름:
+	// 섞는 양 [0, 1], 세기 ≥ 0, 가장자리 지수 ≥ 0.1 (셰이더 pow 의 0 지수 방지).
 	if (highlight != nullptr)
 	{
 		const float tintAmount = std::clamp(highlight->tintAmount, 0.0f, 1.0f);
@@ -2353,7 +2463,8 @@ void Renderer::ComputeObjectPose(ObjectData& data, const GameObject& object, con
 		data.highlightRim = XMFLOAT4(highlight->rimColor.x * rim, highlight->rimColor.y * rim, highlight->rimColor.z * rim,
 									 (std::max)(highlight->rimPower, 0.1f));
 	}
-	// 디졸브 (b1). 진행도 [0, 1], 경계 폭·세기 ≥ 0. 진행도 0 이면 셰이더가 아무것도 하지 않고 그림자도 빠른 경로 그대로.
+	// 디졸브 (b1). 진행도 [0, 1], 경계 폭·세기 ≥ 0.
+	// 진행도 0 이면 셰이더가 아무것도 하지 않고 그림자도 빠른 경로 그대로.
 	if (dissolve != nullptr)
 	{
 		const float amount = std::clamp(dissolve->amount, 0.0f, 1.0f);
@@ -2365,7 +2476,8 @@ void Renderer::ComputeObjectPose(ObjectData& data, const GameObject& object, con
 
 bool Renderer::ExchangeMotion(ObjectData& data, uint64_t id)
 {
-	// 속도 버퍼: 이번 값을 표에 남기고 지난 프레임의 이 오브젝트 값을 받음 (id 는 씬 안에서 고유). 없으면 이번 값 = 속도 0.
+	// 속도 버퍼: 이번 값을 표에 남기고 지난 프레임의 이 오브젝트 값을 받음 (id 는 씬 안에서 고유).
+	// 없으면 이번 값 = 속도 0.
 	std::vector<XMFLOAT4X4>& palettesNow = m_motionPalettes[m_motionCurrent];
 	MotionTable::Value now{ .world = data.world };
 	if (data.skinned && !data.skinPalette->empty())
@@ -2391,8 +2503,10 @@ bool Renderer::ExchangeMotion(ObjectData& data, uint64_t id)
 
 void Renderer::RebuildDrawList(const Scene& scene)
 {
-	// 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html 4.5): 캐시를 쓴 프레임에는 정적인 오브젝트를 속도 버퍼 표에 쓰지 않았음.
-	// 표를 "지난 프레임 = 캐시가 들고 있던 값"으로 채워, 매 프레임 다시 만들었을 때와 같은 지난 값을 받게 함 (m_objects 를 비우기 전에).
+	// 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html 4.5).
+	// 캐시를 쓴 프레임에는 정적인 오브젝트를 속도 버퍼 표에 쓰지 않았음.
+	// 표를 "지난 프레임 = 캐시가 들고 있던 값"으로 채워,
+	// 매 프레임 다시 만들었을 때와 같은 지난 값을 받게 함 (m_objects 를 비우기 전에).
 	// 스키닝 오브젝트는 캐시 프레임에도 표에 썼으므로 건너뜀.
 	DrawListCache& cache = m_drawCache;
 	if (cache.motionStale)
@@ -2420,8 +2534,11 @@ void Renderer::RebuildDrawList(const Scene& scene)
 	m_drawListHasSkin = false;   // fillItem 이 디퍼드 피부 항목을 만나면 켬 (SSS 패스를 돌릴지 — docs/features/character-materials/character-materials-plan.html 4.10)
 	m_drawListHasHair = false;   // 같은 방식으로 디퍼드 머리카락 (라이팅 머리카락 변형을 쓸지 — stage5-plan 3.7)
 
-	// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html): 씬의 연결(메시 종류 수만큼)을 가까운 메시의 GpuMesh 에 적어 둠. 아래 오브젝트
-	// 루프는 이미 구한 GpuMesh 의 lodStamp 하나만 비교함. 스키닝 메시는 잇지 않음 (팔레트·경계가 오브젝트마다라 단순한 메시 교체가 아님).
+	// 메시 LOD
+	// (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html).
+	// 씬의 MeshLod 목록(가까운 메시 → 먼 메시, 메시 종류 수만큼)을 가까운 메시의 GpuMesh 에 적어 둠.
+	// 아래 오브젝트 루프는 이미 구한 GpuMesh 의 lodStamp 하나만 비교함.
+	// 스키닝 메시는 잇지 않음 (팔레트·경계가 오브젝트마다라 단순한 메시 교체가 아님).
 	++m_lodStamp;
 	if (m_settings.meshLod)
 	{
@@ -2447,7 +2564,8 @@ void Renderer::RebuildDrawList(const Scene& scene)
 		}
 	}
 
-	// 속도 버퍼: 오브젝트 표는 한 벌에 이번 값을 덮어쓰며 지난 값을 받아 감 (MotionTable). 팔레트는 두 벌을 맞바꾸고 이번 벌만 비움.
+	// 속도 버퍼: 오브젝트 표는 한 벌에 이번 값을 덮어쓰며 지난 값을 받아 감 (MotionTable).
+	// 팔레트는 두 벌을 맞바꾸고 이번 벌만 비움.
 	m_motionCurrent ^= 1u;
 	m_motionPalettes[m_motionCurrent].clear();
 	m_motionTable.BeginFrame();
@@ -2497,7 +2615,8 @@ void Renderer::RebuildDrawList(const Scene& scene)
 				break;
 			}
 		}
-		// 바다 (첫 번째 하나): 경계 구에 감쇠 전 최대 변위를 더해 화면 가장자리에서 파도 마루가 잘리지 않게 함. 스킨 메시는 바다로 그리지 않음.
+		// 바다 (첫 번째 하나): 경계 구에 감쇠 전 최대 변위를 더해 화면 가장자리에서 파도 마루가 잘리지 않게 함.
+		// 스킨 메시는 바다로 그리지 않음.
 		const bool ocean = !data.skinned && CollectOcean(object, world);
 		if (ocean)
 		{
@@ -2538,7 +2657,8 @@ void Renderer::RebuildDrawList(const Scene& scene)
 				cache.buildFailed = true;   // 셰이더 오류·자원 생성 실패 — 고쳐지면 다음 프레임에 다시 만들어야 하므로 캐시하지 않음
 				return false;
 			}
-			// 그리기 목록 캐시: 이번에 처음 본 재질을 남김. 캐시 프레임은 이 재질들만 확인함 (구조 키·GPU 재질·상수 업로드).
+			// 그리기 목록 캐시: 이번에 처음 본 재질을 남김.
+			// 캐시 프레임은 이 재질들만 확인함 (구조 키·GPU 재질·상수 업로드).
 			if (cache.recording)
 			{
 				GpuMaterial& gpu = const_cast<GpuMaterial&>(*item.gpuMaterial);   // m_gpuMaterials 의 원소 (표식 칸만 씀)
@@ -2549,20 +2669,27 @@ void Renderer::RebuildDrawList(const Scene& scene)
 				}
 			}
 			// 감마 검증 카드처럼 조명을 받지 않는 물체는 그림자도 만들지 않음 (빈 핸들 = 그림자 패스에서 건너뜀).
-			// 블렌딩 재질(유리·반투명)도 그림자를 만들지 않음: 그림자 맵은 불투명한 차폐만 담고, 반투명은 알파가 없어 통째로 가림.
+			// 블렌딩 재질(유리·반투명)도 그림자를 만들지 않음:
+			// 그림자 맵은 불투명한 차폐만 담고, 반투명은 알파가 없어 통째로 가림.
 			item.blended = IsBlended(*material);
-			// 바다도 그림자를 만들지 않음 (받기만 함): 넓고 거의 평평한 면이 그림자 맵에 들어가면 비용만 들고 자기 그림자 여드름이 생김.
-			// 컷아웃 재질과 디졸브 중인 오브젝트는 알파 테스트 그림자 (PS 가 같은 알파·노이즈로 구멍을 냄). 나머지는 PS 없는 빠른 경로.
+			// 바다도 그림자를 만들지 않음 (받기만 함):
+			// 넓고 거의 평평한 면이 그림자 맵에 들어가면 비용만 들고 자기 그림자 여드름이 생김.
+			// 컷아웃 재질과 디졸브 중인 오브젝트는 알파 테스트 그림자 (PS 가 같은 알파·노이즈로 구멍을 냄).
+			// 나머지는 PS 없는 빠른 경로.
 			item.shadowAlpha = material->alphaCutoff > 0.0f || dissolving;
-			// 재질의 castShadows 를 끈 물체(빽빽한 풀 등)도 그림자를 만들지 않음. 비 차폐 맵도 이 핸들을 따르므로 비를 가리지 않음.
+			// 재질의 castShadows 를 끈 물체(빽빽한 풀 등)도 그림자를 만들지 않음.
+			// 비 차폐 맵도 이 핸들을 따르므로 비를 가리지 않음.
 			item.shadowPipeline = (material->unlit || !material->castShadows || item.blended || ocean) ? PipelineHandle{} : GetShadowPipelineFor(*material, source->GetVertexFormat(), mirrored, item.shadowAlpha);
-			// 비 차폐 맵: 그림자를 만드는 항목과 같은 것 (바이어스 없는 변형). 비가 없는 프레임에는 만들지 않음 (PSO 생성을 늘리지 않게).
+			// 비 차폐 맵: 그림자를 만드는 항목과 같은 것 (바이어스 없는 변형).
+			// 비가 없는 프레임에는 만들지 않음 (PSO 생성을 늘리지 않게).
 			if (m_frameRain.active && item.shadowPipeline.IsValid())
 			{
 				item.occluderPipeline = GetShadowPipelineFor(*material, source->GetVertexFormat(), mirrored, item.shadowAlpha, true);
 			}
-			// 디퍼드 (2단계): G-buffer 에 담을 수 있는 재질이면 G-buffer PSO 도 만들어 둠. 디퍼드를 꺼도 만들어 두는 이유: 토글할 때
-			// 드로우 목록을 다시 만들지 않으려고 (PSO 는 캐시라 한 번만 생성). 실패하면 포워드로 그림.
+			// 디퍼드 (2단계): G-buffer 에 담을 수 있는 재질이면 G-buffer PSO 도 만들어 둠.
+			// 디퍼드를 꺼도 만들어 두는 이유: 토글할 때 드로우 목록을 다시 만들지 않으려고
+			// (PSO 는 캐시라 한 번만 생성).
+			// 실패하면 포워드로 그림.
 			item.deferred = CanUseDeferred(*material);
 			if (item.deferred)
 			{
@@ -2571,7 +2698,8 @@ void Renderer::RebuildDrawList(const Scene& scene)
 			}
 			if (item.deferred && material->shadingModel == ShadingModel::Hair && !GetDeferredLightPipeline(true).IsValid())
 			{
-				// 머리카락 디퍼드 (stage5-plan 3.7): 라이팅의 머리카락 변형을 못 만들면 G-buffer 에 넣지 않고 포워드 머리카락 PS 로
+				// 머리카락 디퍼드 (stage5-plan 3.7):
+				// 라이팅의 머리카락 변형을 못 만들면 G-buffer 에 넣지 않고 포워드 머리카락 PS 로
 				item.deferred = false;
 				item.gbufferPipeline = PipelineHandle{};
 			}
@@ -2579,10 +2707,12 @@ void Renderer::RebuildDrawList(const Scene& scene)
 			m_drawListHasHair = m_drawListHasHair || (item.deferred && material->shadingModel == ShadingModel::Hair);
 			item.material = material;
 			item.object = objectIndex;
-			// 인스턴싱 (3단계): 배치에 넣을 수 있는 항목. 블렌딩(먼 것부터 하나씩), 스키닝(팔레트가 오브젝트마다), 바다(파도 VS)는 빼고,
-			// 강조·디졸브가 걸린 오브젝트도 뺌 — 배치는 PS 가 읽는 b1 강조 칸을 첫 오브젝트 값 하나로 그리므로 모두 0 이어야 함.
+			// 인스턴싱 (3단계): 배치에 넣을 수 있는 항목. 블렌딩(먼 것부터 하나씩), 스키닝(팔레트가 오브젝트마다),
+			// 바다(파도 VS)는 빼고, 강조·디졸브가 걸린 오브젝트도 뺌 —
+			// 배치는 PS 가 읽는 b1 강조 칸을 첫 오브젝트 값 하나로 그리므로 모두 0 이어야 함.
 			item.mirrored = mirrored;
-			// 머리카락 재질도 뺌 — 인스턴스 PSO 는 머리카락 PS 가 없음 (docs/features/character-materials/character-materials-plan.html 4.8).
+			// 머리카락 재질도 뺌 — 인스턴스 PSO 는 머리카락 PS 가 없음
+			// (docs/features/character-materials/character-materials-plan.html 4.8).
 			item.instanceable = !item.blended && !data.skinned && !ocean && highlight == nullptr && dissolve == nullptr && material->shadingModel != ShadingModel::Hair;
 			return true;
 		};
@@ -2606,9 +2736,12 @@ void Renderer::RebuildDrawList(const Scene& scene)
 			m_drawList.push_back(item);
 		}
 
-		// 메시 LOD: 먼 메시의 항목을 m_farItems 에 따로 만들어 둠 (어느 쪽을 그릴지는 뷰마다 DrawItems 가 거리로 고름). m_farItems 는 정렬하지
-		// 않음 — DrawItems 가 정렬된 m_drawList 순서대로 오브젝트의 먼 항목을 내므로 같은 먼 메시가 저절로 붙음 (정렬하면 풀 씬 약 0.13 ms). 바다는 빼고 (파도 VS),
-		// 스키닝 메시는 위에서 잇지 않음. 같은 재질의 가까운 항목이 있으면 PSO·GPU 재질을 그대로 복사함 (정점 형식이 같으면 같은 PSO).
+		// 메시 LOD: 먼 메시의 항목을 m_farItems 에 따로 만들어 둠
+		// (어느 쪽을 그릴지는 뷰마다 DrawItems 가 거리로 고름).
+		// m_farItems 는 정렬하지 않음 — DrawItems 가 정렬된 m_drawList 순서대로 오브젝트의 먼 항목을 내므로
+		// 같은 먼 메시가 저절로 붙음 (정렬하면 풀 씬 약 0.13 ms 가 듦).
+		// 바다는 파도 VS 때문에 빼고, 스키닝 메시는 위에서 잇지 않음.
+		// 같은 재질의 가까운 항목이 있으면 PSO·GPU 재질을 그대로 복사함 (정점 형식이 같으면 같은 PSO).
 		const size_t nearEnd = m_drawList.size();
 		if (gpuMesh->lodStamp == m_lodStamp && !ocean && nearEnd > nearFirst)
 		{
@@ -2643,8 +2776,10 @@ void Renderer::RebuildDrawList(const Scene& scene)
 				item.lod = item.lodLead = false;
 				m_farItems.push_back(item);
 			}
-			// 먼 항목이 하나라도 생겼을 때만 가까운 항목에 LOD 를 표시함 (아니면 멀리서 아무것도 안 그려짐). 먼 항목은 첫 항목만 냄.
-			// 크로스페이드는 양쪽 항목이 모두 배치에 들 수 있을 때만 (스트림으로 진행도를 넘기므로). 오브젝트 단위로 정해 모든 항목이 같은 결정을 함.
+			// 먼 항목이 하나라도 생겼을 때만 가까운 항목에 LOD 를 표시함 (아니면 멀리서 아무것도 안 그려짐).
+			// 먼 항목은 첫 항목만 냄.
+			// 크로스페이드는 양쪽 항목이 모두 배치에 들 수 있을 때만 (스트림으로 진행도를 넘기므로).
+			// 오브젝트 단위로 정해 모든 항목이 같은 결정을 함.
 			const size_t farCount = m_farItems.size() - farFirst;
 			bool fadeOk = objectIndex < (1u << 23);   // 스트림 번호의 아래 23 비트
 			for (size_t k = nearFirst; k < nearEnd; ++k)
@@ -2770,7 +2905,8 @@ ResourceSetHandle Renderer::CreateObjectSet(BufferHandle instances)
 
 void Renderer::UploadInstanceData()
 {
-	// 인스턴싱 (3단계). t21 은 오브젝트 셋에 항상 묶여 있으므로 D3D12 Dynamic 규칙대로 프레임마다 한 번은 씀 (인스턴싱을 꺼도 원소 하나).
+	// 인스턴싱 (3단계). t21 은 오브젝트 셋에 항상 묶여 있으므로
+	// D3D12 Dynamic 규칙대로 프레임마다 한 번은 씀 (인스턴싱을 꺼도 원소 하나).
 	// 인스턴스 스트림은 패스마다 다시 올리므로 여기서는 용량만 맞춤 — 패스 도중에 버퍼를 바꾸지 않게.
 	const uint32_t objectCount = m_settings.instancing ? static_cast<uint32_t>(m_objects.size()) : 0;
 	uint32_t instanceableItems = 0;
@@ -2780,7 +2916,8 @@ void Renderer::UploadInstanceData()
 		{
 			instanceableItems += item.instanceable ? 1u : 0u;
 		}
-		// 메시 LOD: 한 패스에서 오브젝트마다 가까운 쪽이나 먼 쪽 하나만 그리지만, 먼 메시의 서브메시 수가 다를 수 있어 합으로 잡음.
+		// 메시 LOD: 한 패스에서 오브젝트마다 가까운 쪽이나 먼 쪽 하나만 그리지만,
+		// 먼 메시의 서브메시 수가 다를 수 있어 합으로 잡음.
 		for (const DrawItem& item : m_farItems)
 		{
 			instanceableItems += item.instanceable ? 1u : 0u;
@@ -2797,7 +2934,8 @@ void Renderer::UploadInstanceData()
 	};
 	if (objectCount > m_instanceCapacity)
 	{
-		// 자리가 모자람: 두 배씩 늘려 버퍼와 오브젝트 셋을 다시 만듦 (셋이 옛 버퍼를 가리킴). 옛 것은 D3D12 에서 지연 해제됨.
+		// 자리가 모자람: 두 배씩 늘려 버퍼와 오브젝트 셋을 다시 만듦 (셋이 옛 버퍼를 가리킴).
+		// 옛 것은 D3D12 에서 지연 해제됨.
 		const uint32_t capacity = grownCapacity(m_instanceCapacity, objectCount);
 		const BufferHandle grown = m_device->CreateBuffer(BufferDesc{ .size = capacity * static_cast<uint32_t>(sizeof(InstanceData)), .usage = BufferUsage::Dynamic, .bindFlags = BufferBind_ShaderResource, .stride = sizeof(InstanceData), .debugName = "SB_Instances" });
 		const ResourceSetHandle set = grown.IsValid() ? CreateObjectSet(grown) : ResourceSetHandle{};
@@ -2834,7 +2972,8 @@ void Renderer::UploadInstanceData()
 		}
 	}
 
-	// 행렬은 BuildDrawList 가 계산해 둔 것 (b1 과 같은 관례). 지난 프레임 World 도 실어서 인스턴스에서도 속도 버퍼가 맞음.
+	// 행렬은 BuildDrawList 가 계산해 둔 것 (b1 과 같은 관례).
+	// 지난 프레임 World 도 실어서 인스턴스에서도 속도 버퍼가 맞음.
 	const uint32_t uploaded = objectCount <= m_instanceCapacity ? objectCount : 0;
 	m_instanceData.resize((std::max)(uploaded, 1u));
 	for (uint32_t i = 0; i < uploaded; ++i)
@@ -2852,14 +2991,16 @@ void Renderer::UploadInstanceData()
 
 void Renderer::PrepareInstanceRuns(RHI::CommandList& cmd, bool withFade)
 {
-	// 보이는 항목 목록(정렬 순서 그대로)에서 같은 키(PSO·재질·메시·범위)가 이어지는 구간을 배치로 묶음. BuildDrawList 의 정렬 키가 이
-	// 순서라 같은 키는 붙어 있음. 2 개 이상이면 그 오브젝트 번호를 스트림에 모아 둠. 스트림은 패스마다 통째로 올림.
+	// 보이는 항목 목록(정렬 순서 그대로)에서 같은 키(PSO·재질·메시·범위)가 이어지는 구간을 배치로 묶음.
+	// BuildDrawList 의 정렬 키가 이 순서라 같은 키는 붙어 있음.
+	// 2 개 이상이면 그 오브젝트 번호를 스트림에 모아 둠. 스트림은 패스마다 통째로 올림.
 	m_instanceRuns.clear();
 	m_instanceStreamData.clear();
 	const uint32_t count = static_cast<uint32_t>(m_visibleScratch.size());
 	const bool enabled = m_settings.instancing && m_objects.size() <= m_instanceCapacity;
-	// 메시 LOD 크로스페이드 (withFade): m_visibleFade 가 0 이 아닌 항목은 LOD_FADE PSO 로 그리는 배치 — 키가 같아도 크로스페이드 여부가 다르면
-	// 끊고, 하나뿐이어도 스트림으로 그림. 스트림 번호 = 오브젝트 번호 | 진행도 비트 (LodFade.hlsli).
+	// 메시 LOD 크로스페이드 (withFade): m_visibleFade 가 0 이 아닌 항목은 LOD_FADE PSO 로 그리는 배치 —
+	// 키가 같아도 크로스페이드 여부가 다르면 끊고, 하나뿐이어도 스트림으로 그림.
+	// 스트림 번호 = 오브젝트 번호 | 진행도 비트 (LodFade.hlsli).
 	const bool fadeList = withFade && m_visibleFade.size() == count;
 	for (uint32_t i = 0; i < count;)
 	{
@@ -2902,7 +3043,8 @@ void Renderer::PrepareInstanceRuns(RHI::CommandList& cmd, bool withFade)
 void Renderer::UploadObjectConstants(uint32_t object, bool withHistory)
 {
 	// b1 PerObject. 드로우마다 Map(WRITE_DISCARD). 드라이버가 매번 새 메모리를 주므로
-	// 앞 드로우가 아직 실행되지 않았어도 그 데이터를 덮어쓰지 않음. 바인딩은 프레임 초에 한 번만 했음.
+	// 앞 드로우가 아직 실행되지 않았어도 그 데이터를 덮어쓰지 않음.
+	// 바인딩은 패스마다 해 둠 (드로우마다 다시 하지 않음).
 	// 행렬은 BuildDrawList 가 계산해 둔 것 — 여기서는 복사만 함.
 	const ObjectData& data = m_objects[object];
 	PerObjectConstants perObject;
@@ -2939,7 +3081,8 @@ void Renderer::UploadObjectConstants(uint32_t object, bool withHistory)
 
 		if (withHistory)
 		{
-			// b13 PrevSkin: 지난 프레임 팔레트. 없거나 조인트 수가 다르면 (첫 프레임·모델 교체) 방금 만든 이번 팔레트를 그대로 —
+			// b13 PrevSkin: 지난 프레임 팔레트.
+			// 없거나 조인트 수가 다르면 (첫 프레임·모델 교체) 방금 만든 이번 팔레트를 그대로 —
 			// 스키닝 때문에 생기는 속도는 0 (World 변화로 생기는 속도는 그대로 남음).
 			const std::vector<XMFLOAT4X4>& prevPalettes = m_motionPalettes[m_motionCurrent ^ 1u];
 			if (data.prevPaletteCount > 0 && data.prevPaletteCount == count)
@@ -2989,20 +3132,23 @@ void Renderer::RenderScenePass(RHI::CommandList& cmd, const Scene& scene, ViewTa
 		cmd.EndRenderPass();
 	}
 
-	// 두 번째 패스: 파티클과 디버그 선. 깊이를 "읽기만" 함 — 읽기 전용 DSV 로 깊이 테스트를 하면서 같은 깊이를
-	// 셰이더가 SRV 로 읽을 수 있음 (소프트 파티클·깊이 충돌). 그릴 것이 없으면 패스를 열지 않음 (이전과 같은 패스 수).
+	// 두 번째 패스: 파티클과 디버그 선. 깊이를 "읽기만" 함 —
+	// 읽기 전용 DSV 로 깊이 테스트를 하면서 같은 깊이를 셰이더가 SRV 로 읽을 수 있음 (소프트 파티클·깊이 충돌).
+	// 그릴 것이 없으면 패스를 열지 않음 (이전과 같은 패스 수).
 	const bool drawParticles = !m_activeEmitterKeys.empty();
 	const bool drawRain = m_frameRain.drawRain;
 	const bool drawTrails = !m_activeTrailKeys.empty();
-	// 반사 프로브 캡처 뷰는 이 패스를 열지 않음: 찍는 순간의 빗줄기·파티클·궤적·디버그 선이 반사에 박힘 (reflection-probe-plan 4.4)
+	// 반사 프로브 캡처 뷰는 이 패스를 열지 않음:
+	// 찍는 순간의 빗줄기·파티클·궤적·디버그 선이 반사에 박힘 (reflection-probe-plan 4.4)
 	if (!view.probeCapture && (drawParticles || drawRain || drawTrails || m_debugLineCount > 0))
 	{
 		cmd.Barrier(view.depth, ResourceState::DepthRead);
 		if (viewIndex == 0 && drawParticles)
 		{
-			// 파티클 시뮬레이션 (컴퓨트). 렌더 패스 밖이어야 하고, 미리보기 패스가 같은 결과를 그리므로 프레임에 한 번
-			// (메인 뷰). 이번 프레임 불투명 깊이가 다 그려진 뒤라 충돌이 이번 프레임 깊이를 씀. 끝나면 파티클 버퍼·생존
-			// 목록은 ShaderResource (VS t21, t22), 인자 버퍼는 IndirectArgument.
+			// 파티클 시뮬레이션 (컴퓨트). 렌더 패스 밖이어야 하고,
+			// 미리보기 패스가 같은 결과를 그리므로 프레임에 한 번 (메인 뷰).
+			// 이번 프레임 불투명 깊이가 다 그려진 뒤라 충돌이 이번 프레임 깊이를 씀.
+			// 끝나면 파티클 버퍼·생존 목록은 ShaderResource (VS t21, t22), 인자 버퍼는 IndirectArgument.
 			GpuProfileScope gpuScope(cmd, "ParticleSim");
 			SimulateParticles(cmd, view);
 		}
@@ -3061,8 +3207,9 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 	cmd.SetResourceSet(kSetFrame, m_frameSet);
 	cmd.SetResourceSet(kSetObject, m_objectSet);
 
-	// 컬링 카메라의 절두체. 경계 구가 완전히 밖에 있는 오브젝트는 드로우(상수 업로드 포함)를 건너뜀. 보통 그리는 카메라와
-	// 같고, 컬링 고정 중 메인 뷰만 고정된 사본 (ObjectCullCamera). 반투명 정렬의 눈 위치는 그리는 카메라.
+	// 컬링 카메라의 절두체. 경계 구가 완전히 밖에 있는 오브젝트는 드로우(상수 업로드 포함)를 건너뜀.
+	// 보통 그리는 카메라와 같고, 컬링 고정 중 메인 뷰만 고정된 사본 (ObjectCullCamera).
+	// 반투명 정렬의 눈 위치는 그리는 카메라.
 	const Frustum frustum = Frustum::FromViewProj(cullCamera.GetViewMatrix() * cullCamera.GetProjectionMatrix());
 
 	// ---- 드로우. "직전" 상태 기억은 이 패스 안에서만 유효함 ----
@@ -3103,11 +3250,13 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 		++m_stats.draws;
 	};
 
-	// 인스턴싱 배치 (3단계): 같은 키가 이어지는 항목을 인스턴스 PSO 로 DrawIndexedInstanced 한 번에. 인스턴스 PSO 를 못 만들면 하나씩 그림.
+	// 인스턴싱 배치 (3단계): 같은 키가 이어지는 항목을 인스턴스 PSO 로 DrawIndexedInstanced 한 번에.
+	// 인스턴스 PSO 를 못 만들면 하나씩 그림.
 	const auto drawRun = [&](const InstanceRun& run)
 	{
 		const DrawItem& item = *m_visibleScratch[run.first];
-		// 크로스페이드 배치는 LOD_FADE 변형 (스트림 번호 위 비트의 진행도로 디더 버림). 못 만들면 아래에서 하나씩 그대로 그림 (경계에서 둘 다 보임).
+		// 크로스페이드 배치는 LOD_FADE 변형 (스트림 번호 위 비트의 진행도로 디더 버림).
+		// 못 만들면 아래에서 하나씩 그대로 그림 (경계에서 둘 다 보임).
 		const PipelineHandle pipeline = gbufferPass
 			? GetGBufferPipelineFor(*item.material, VertexFormat::PositionColorNormalTexcoordTangent, item.mirrored, false, true, run.fade)
 			: GetPipelineFor(*item.material, VertexFormat::PositionColorNormalTexcoordTangent, item.mirrored, false, true, run.fade);
@@ -3138,7 +3287,8 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 			lastMesh = item.gpuMesh;
 			++m_stats.meshSwitches;
 		}
-		// b1 은 첫 오브젝트 것 하나: VS 는 행렬을 t21 에서 읽고, PS 가 읽는 강조 칸은 배치의 모든 오브젝트가 0 (instanceable 조건).
+		// b1 은 첫 오브젝트 것 하나: VS 는 행렬을 t21 에서 읽고,
+		// PS 가 읽는 강조 칸은 배치의 모든 오브젝트가 0 (instanceable 조건).
 		UploadObjectConstants(item.object, true);
 		cmd.DrawIndexedInstanced(item.indexCount, run.count, item.indexStart, 0, run.streamStart);
 		m_stats.triangles += item.indexCount / 3 * run.count;
@@ -3147,8 +3297,9 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 		m_stats.instancedItems += run.count;
 	};
 
-	// GPU 컬링 배치 (4단계): 컴퓨트가 보이는 인스턴스를 스트림(m_cullStream)에 모으고 InstanceCount 를 써 둠. CPU 는 무엇이 보이는지
-	// 모른 채 배치마다 간접 드로우 한 번 (빈 배치도 호출은 나감). 인스턴스 PSO 를 못 만들면 그 배치만 CPU 컬링 + 하나씩.
+	// GPU 컬링 배치 (4단계): 컴퓨트가 보이는 인스턴스를 스트림(m_cullStream)에 모으고 InstanceCount 를 써 둠.
+	// CPU 는 무엇이 보이는지 모른 채 배치마다 간접 드로우 한 번 (빈 배치도 호출은 나감).
+	// 인스턴스 PSO 를 못 만들면 그 배치만 CPU 컬링 + 하나씩.
 	bool cullStreamBound = false;
 	const auto drawCulledBatch = [&](uint32_t batch)
 	{
@@ -3205,10 +3356,15 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 	m_lodFarScratch.clear();
 	m_lodFadeNearScratch.clear();
 	m_lodFadeFarScratch.clear();
-	// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html): 컬링 카메라에서 오브젝트 경계 구 중심까지의 거리로 고름 (컬링 고정 중에는 고정 카메라
-	// 기준). 크로스페이드 구간 [lodStart, lodEnd) 밖은 한쪽 메시만, 안은 두 메시를 진행도와 함께 따로 모았다가 아래에서 이어 붙임. 크로스페이드는
-	// 배치(인스턴스 스트림)로만 그릴 수 있어서 오브젝트가 배치에 못 들거나(lodFade 거짓) 인스턴싱이 꺼져 있으면 farDistance 에서 바로 바꿈.
-	// GPU 컬링 패스는 배치를 거리와 무관하게 그리므로 이 패스 전체에서 끔 (먼 항목까지 더하면 두 번 그림).
+	// 메시 LOD
+	// (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html).
+	// 컬링 카메라에서 오브젝트 경계 구 중심까지의 거리로 고름 (컬링 고정 중에는 고정 카메라 기준).
+	// 크로스페이드 구간 [lodStart, lodEnd) 밖은 한쪽 메시만 쓰고,
+	// 안은 두 메시를 진행도와 함께 따로 모았다가 아래에서 이어 붙임.
+	// 크로스페이드는 배치(인스턴스 스트림)로만 그릴 수 있어서
+	// 오브젝트가 배치에 못 들거나(lodFade 거짓) 인스턴싱이 꺼져 있으면 farDistance 에서 바로 바꿈.
+	// GPU 컬링 패스는 배치를 거리와 무관하게 그리므로 메시 LOD 전체를 이 패스에서 끔
+	// (먼 항목까지 더하면 두 번 그림).
 	const bool lodActive = !m_farItems.empty() && !gpuCulled;
 	const bool fadeBatches = m_settings.instancing && m_objects.size() <= m_instanceCapacity;
 	const uint8_t lodPassBit = mode == DrawMode::All ? 3 : (gbufferPass ? 1 : 2);   // DrawItem::lodFarPasses 와 같은 비트
@@ -3252,7 +3408,8 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 	for (uint32_t index = 0; index < drawCount; ++index)
 	{
 		const DrawItem& item = m_drawList[index];
-		// 반사 프로브 캡처는 스키닝 메시 (캐릭터·몬스터) 를 그리지 않음 — 움직여도 반사에 남음 (reflection-probe-plan 4.4, 비 차폐 맵과 같은 이유)
+		// 반사 프로브 캡처는 스키닝 메시 (캐릭터·몬스터) 를 그리지 않음 — 움직여도 반사에 남음
+		// (reflection-probe-plan 4.4, 비 차폐 맵과 같은 이유)
 		if (m_probeCaptureActive && m_objects[item.object].skinned) continue;
 		// 이 패스가 맡은 항목만 (컬링 통계도 맡은 항목만 세어 디퍼드 프레임에서 두 번 세지 않음).
 		// G-buffer 패스 = deferred 불투명, 디퍼드의 포워드 패스 = 나머지 (deferred 아닌 불투명 + 블렌딩), All = 전부.
@@ -3260,10 +3417,12 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 		uint32_t nearFadeBits = 0;
 		if (lodActive && item.lod)
 		{
-			// 몫이 아닌 항목은 먼 항목을 내는 첫 항목(lodLead)이고 그 먼 항목 중 이 패스 몫이 있을 때만 거리를 봄 (먼 항목의 재질이 다른
-			// 서브메시 것일 수 있음). 디퍼드의 포워드 패스가 풀 1만 개의 거리를 다시 재지 않게 함 (재면 패스당 약 0.1 ms).
+			// 몫이 아닌 항목은 먼 항목을 내는 첫 항목(lodLead)이고 그 먼 항목 중 이 패스 몫이 있을 때만 거리를 봄
+			// (먼 항목의 재질이 다른 서브메시 것일 수 있음).
+			// 디퍼드의 포워드 패스가 풀 1만 개의 거리를 다시 재지 않게 함 (재면 패스당 약 0.1 ms).
 			if (!mine && !(item.lodLead && (item.lodFarPasses & lodPassBit) != 0)) continue;
-			// 같은 오브젝트의 항목은 모두 같은 결정을 내림 (거리·구간·lodFade 가 같음). 먼 항목은 첫 항목(lodLead)만 냄 — 이 패스 몫이 아니어도.
+			// 같은 오브젝트의 항목은 모두 같은 결정을 내림 (거리·구간·lodFade 가 같음).
+			// 먼 항목은 첫 항목(lodLead)만 냄 — 이 패스 몫이 아니어도.
 			const GpuMesh& lod = *item.gpuMesh;
 			const XMFLOAT4& s = m_objects[item.object].sphere;
 			const float dx = s.x - lodEye.x, dy = s.y - lodEye.y, dz = s.z - lodEye.z;
@@ -3300,7 +3459,8 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 		if (!mine) continue;
 		if (gpuCulled && m_itemCullBatch[index] >= 0)
 		{
-			// GPU 가 컬링하는 배치의 항목: 배치의 첫 항목에서 배치를 한 번 기록하고 나머지는 건너뜀 (배치 안 항목은 키가 같아 모두 mine 이 같음).
+			// GPU 가 컬링하는 배치의 항목: 배치의 첫 항목에서 배치를 한 번 기록하고 나머지는 건너뜀
+			// (배치 안 항목은 키가 같아 모두 mine 이 같음).
 			const uint32_t batch = static_cast<uint32_t>(m_itemCullBatch[index]);
 			if (m_cullRanges[batch].firstItem == index)
 			{
@@ -3326,7 +3486,8 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 			m_visibleScratch.push_back(&item);
 		}
 	}
-	// 이어 붙이기: 가까운 항목 · 먼 항목 · 경계의 가까운 항목 · 경계의 먼 항목. 각 묶음 안은 m_drawList 의 정렬 순서라 같은 키가 붙어 있음.
+	// 이어 붙이기: 가까운 항목 · 먼 항목 · 경계의 가까운 항목 · 경계의 먼 항목.
+	// 각 묶음 안은 m_drawList 의 정렬 순서라 같은 키가 붙어 있음.
 	// 크로스페이드 항목이 있을 때만 m_visibleFade 를 채워 PrepareInstanceRuns 가 다른 PSO 배치로 나누게 함.
 	m_visibleScratch.insert(m_visibleScratch.end(), m_lodFarScratch.begin(), m_lodFarScratch.end());
 	const bool anyFade = !m_lodFadeNearScratch.empty() || !m_lodFadeFarScratch.empty();
@@ -3342,7 +3503,8 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 			}
 		}
 	}
-	// 불투명: 컬링을 통과한 것을 정렬 순서 그대로 배치로 나눠 그림 (인스턴싱을 끄면 모두 하나짜리 배치). 드로우 통계는 호출 수.
+	// 불투명: 컬링을 통과한 것을 정렬 순서 그대로 배치로 나눠 그림 (인스턴싱을 끄면 모두 하나짜리 배치).
+	// 드로우 통계는 호출 수.
 	PrepareInstanceRuns(cmd, anyFade);
 	for (const InstanceRun& run : m_instanceRuns)
 	{
@@ -3383,7 +3545,8 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 		DrawSkybox(cmd);
 	}
 
-	// 알파 블렌드·투과 재질: 하늘까지 그린 뒤, 카메라에서 먼 것부터(오브젝트 경계 구 중심 기준). 깊이는 테스트만 하고 쓰지 않음.
+	// 알파 블렌드·투과 재질: 하늘까지 그린 뒤, 카메라에서 먼 것부터(오브젝트 경계 구 중심 기준).
+	// 깊이는 테스트만 하고 쓰지 않음.
 	// 하늘 패스가 PSO 를 바꿨으므로 직전 상태 기억을 비우고 프레임·오브젝트 셋을 다시 꽂음.
 	if (!m_blendedScratch.empty())
 	{
@@ -3414,7 +3577,8 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 
 void Renderer::UploadDebugLines(const DebugDraw& debugDraw)
 {
-	// D3D12 의 Dynamic 버퍼는 프레임마다 한 번은 써야 바인딩됨. 선이 없어도 정점 하나 분량을 올리고 그리지는 않음 (m_debugLineCount = 0).
+	// D3D12 의 Dynamic 버퍼는 프레임마다 한 번은 써야 바인딩됨.
+	// 선이 없어도 정점 하나 분량을 올리고 그리지는 않음 (m_debugLineCount = 0).
 	const std::vector<DebugLineVertex>& vertices = debugDraw.GetVertices();
 
 	m_debugLineCount = static_cast<uint32_t>(vertices.size());
@@ -3452,8 +3616,8 @@ void Renderer::DrawSkybox(RHI::CommandList& cmd)
 	if (!pipeline.IsValid()) return;
 	cmd.SetPipelineState(pipeline);
 	++m_stats.pipelineSwitches;
-	// 프레임 셋(b0 view/proj, t9 큐브, s5)은 DrawItems 앞에서 이미 바인딩됨. 정점 버퍼는 쓰지 않음 — VS 가
-	// SV_VertexID 0, 1, 2 로 삼각형을 만듦.
+	// 프레임 셋(b0 view/proj, t9 큐브, s5)은 DrawItems 앞에서 이미 바인딩됨.
+	// 정점 버퍼는 쓰지 않음 — VS 가 SV_VertexID 0, 1, 2 로 삼각형을 만듦.
 	cmd.Draw(3, 0);
 	++m_stats.draws;
 	m_stats.triangles += 1;
@@ -3464,17 +3628,21 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	const uint32_t width = target.width;
 	const uint32_t height = target.height;
 	// HLSL은 column_major로 읽고 셰이더는 mul(v, M)을 쓰므로 전치해서 올림 (ShaderConstants.h).
-	// 미리보기 패스에서 다른 카메라로 한 번 더 호출함 (업로드 링을 쓰므로 프레임 안에서 여러 번 올려도 됨).
+	// TSR 출력 뷰·미리보기·프로브 캡처에서도 다시 호출함 (업로드 링을 쓰므로 프레임 안에서 여러 번 올려도 됨).
 	const XMMATRIX view = camera.GetViewMatrix();
 	const XMMATRIX unjitteredProj = camera.GetProjectionMatrix();
-	// TAA 지터: 투영 결과를 NDC 에서 (jx, jy) 만큼 옮기는 행렬 J 를 곱함 (원근이면 clip.xy += j · w, 직교면 w = 1 이라 그대로 더함).
-	// 위상 k = 이 뷰의 프레임 수 % 8, 오프셋 = Halton(k+1, 2·3) − 0.5 (픽셀). 같은 프레임 번호면 실행마다 같은 지터 (스크린샷 결정적).
+	// TAA 지터: 투영 결과를 NDC 에서 (jx, jy) 만큼 옮기는 행렬 J 를 곱함
+	// (원근이면 clip.xy += j · w, 직교면 w = 1 이라 그대로 더함).
+	// 위상 k = 이 뷰의 프레임 수 % 8, 오프셋 = Halton(k+1, 2·3) − 0.5 (픽셀).
+	// 같은 프레임 번호면 실행마다 같은 지터 (스크린샷 결정적).
 	// b0 의 proj·viewProj·invViewProj 에만 들어가고 카메라 행렬(컬링·그림자)과 unjitteredViewProj(속도)는 그대로.
 	XMFLOAT2 jitter(0.0f, 0.0f);
-	// 시간 누적을 하는 뷰: 옛 TAA, 또는 TSR 경로의 메인 뷰. TSR 출력 뷰 (후처리용 b0) 는 지터 없음 — 누적이 끝난 그림
+	// 시간 누적을 하는 뷰: 옛 TAA, 또는 TSR 경로의 메인 뷰.
+	// TSR 출력 뷰 (후처리용 b0) 는 지터 없음 — 누적이 끝난 그림
 	const bool mainView = &target == &m_mainView;
 	const bool temporalView = !target.tsrOutput && (TaaActive() || (mainView && m_tsrThisFrame));
-	// 지터 위상 수: 8. TSR 배율 < 1 이면 출력 픽셀마다 표본이 덜 떨어지므로 ceil(8 · 배율⁻²) (FSR2 의 위상 수 식과 같은 생각)
+	// 지터 위상 수: 8. TSR 배율 < 1 이면 출력 픽셀마다 표본이 덜 떨어지므로 ceil(8 · 배율⁻²)
+	// (FSR2 의 위상 수 식과 같은 생각)
 	uint32_t phases = 8;
 	if (mainView && m_tsrThisFrame && m_mainRenderScale < 1.0f)
 	{
@@ -3511,11 +3679,13 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	perFrame.time = totalTime;
 	perFrame.shadowParams = XMFLOAT4(1.0f / kShadowAtlasSize, m_shadowSettings.bias, m_shadowSettings.strength, m_shadowEnabledThisFrame ? 1.0f : 0.0f);
 	perFrame.debugParams = XMFLOAT4(static_cast<float>(m_settings.debugView), m_settings.debugDepthRange, 0.0f, 0.0f);
-	// ResolveEnvironment 가 이번 프레임에 정한 환경 (Render 맨 앞에서 불림)
-	// 낙뢰 전역 번쩍임 (2단계, AdvanceLightning): IBL 세기 × (1 + flashAmbient × f), w 칸 = 하늘 배율에서 1 을 뺀 값 (PS_Sky 가 1 + w 를 곱함). 없으면 1·0.
+	// ResolveEnvironment 가 이번 프레임에 정한 환경 (Render 가 b0 를 올리기 전에 부름)
+	// 낙뢰 전역 번쩍임 (2단계, AdvanceLightning): IBL 세기 × (1 + flashAmbient × f),
+	// w 칸 = 하늘 배율에서 1 을 뺀 값 (PS_Sky 가 1 + w 를 곱함). 없으면 1·0.
 	perFrame.environmentParams = XMFLOAT4(m_environment.iblIntensity * m_lightningFlashAmbient, static_cast<float>(m_environment.specularMips), m_environment.irradianceLod, m_environment.hasEnvironment ? 1.0f : 0.0f);
 	perFrame.outputParams = XMFLOAT4(m_environment.exposure, m_environment.toneMapping ? 1.0f : 0.0f, m_environment.hasBrdfLut ? 1.0f : 0.0f, m_lightningFlashSky);
-	// y·z = 스페큘러 AA (MaterialSurface.hlsli SpecularAntiAliasing, docs/features/taa-adaptive/taa-flicker-detection-plan.html 12장)
+	// y·z = 스페큘러 AA (MaterialSurface.hlsli SpecularAntiAliasing,
+	// docs/features/taa-adaptive/taa-flicker-detection-plan.html 12장)
 	perFrame.shadowExtra = XMFLOAT4(m_shadowSettings.normalOffset, m_settings.specularAA ? (std::max)(m_settings.specularAAVariance, 0.0f) : 0.0f,
 									(std::max)(m_settings.specularAAMax, 0.0f), 0.0f);
 	perFrame.iblTint = XMFLOAT4(m_environment.iblTint.x, m_environment.iblTint.y, m_environment.iblTint.z, 0.0f);
@@ -3528,12 +3698,15 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	perFrame.clusterParams = XMFLOAT4(m_settings.clustered ? 1.0f : 0.0f, camera.IsUsePerspectiveProjection() ? 1.0f : 0.0f, camera.GetNearZ(), camera.GetFarZ());
 	perFrame.clusterDepth = ClusterDepthParams(camera);
 	// SSAO: 이 뷰에 결과가 있으면 라이팅이 t29 를 읽음. 합치는 방식은 씬 설정.
-	// z = 머리카락 디더 알파: TAA 를 돌리는 뷰에서만 (TAA 가 없으면 잡음이 그대로 보여 알파 컷아웃으로 돌아감, Hair.hlsli).
+	// z = 머리카락 디더 알파: TAA·TSR 로 누적하는 뷰에서만
+	// (누적이 없으면 잡음이 그대로 보여 알파 컷아웃으로 돌아감, Hair.hlsli).
 	const bool hairDither = m_settings.hairDither && temporalView && target.temporalSet.IsValid();
-	// w = 피부 투과: 그림자 맵에서 잰 두께 (m) → 프로필 mm 배율 (1000 / SSS 폭). 0 = 끔 (stage5-plan 3.2, Shading.hlsli SkinTransmittance).
+	// w = 피부 투과: 그림자 맵에서 잰 두께 (m) → 프로필 mm 배율 (1000 / SSS 폭).
+	// 0 = 끔 (stage5-plan 3.2, Shading.hlsli SkinTransmittance).
 	const float transmissionScale = m_settings.sssTransmission && m_settings.sssWidth > 0.0f ? 1000.0f / m_settings.sssWidth : 0.0f;
 	perFrame.aoParams = XMFLOAT4(ssaoReady ? 1.0f : 0.0f, m_ssaoSettings.multiply ? 1.0f : 0.0f, hairDither ? 1.0f : 0.0f, transmissionScale);
-	// 비 (PrepareRain 이 이번 프레임에 정함. 비가 없으면 0 — 젖음·디버그 뷰 18 이 아무것도 하지 않음). 두 뷰가 같은 값.
+	// 비 (PrepareRain 이 이번 프레임에 정함. 비가 없으면 0 — 젖음·디버그 뷰 18 이 아무것도 하지 않음).
+	// 두 뷰가 같은 값.
 	perFrame.rainParams = m_frameRain.rainParams;
 	perFrame.rainMapXZ = m_frameRain.rainMapXZ;
 	perFrame.rainMapY = m_frameRain.rainMapY;
@@ -3544,7 +3717,8 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	perFrame.rainWave = m_frameWave.active && m_waveGridSize > 0.0f
 		? DirectX::XMFLOAT4(m_waveGridMinX, m_waveGridMinZ, 1.0f / m_waveGridSize, m_frameWave.strength)
 		: DirectX::XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
-	// 반사 프로브 (PrepareReflectionProbes 가 이번 프레임에 정함). 캡처 뷰는 0 개 — 쓰는 중인 배열을 읽지 않고 되먹임 반사도 없음.
+	// 반사 프로브 (PrepareReflectionProbes 가 이번 프레임에 정함).
+	// 캡처 뷰는 0 개 — 쓰는 중인 배열을 읽지 않고 되먹임 반사도 없음.
 	const uint32_t probeCount = target.probeCapture ? 0u : m_frameProbes.count;
 	perFrame.probeParams = XMFLOAT4(static_cast<float>(probeCount), static_cast<float>(kProbeMips - 1), 0.0f, 0.0f);
 	for (uint32_t i = 0; i < 3 * probeCount; ++i)
@@ -3553,8 +3727,8 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	}
 	if (target.probeCapture)
 	{
-		// 캡처 뷰 (reflection-probe-plan 4.4): 클러스터는 메인·미리보기 카메라로만 만들어지므로 전체 조명 순회, SSAO 없음,
-		// 디버그 뷰 0 (진단 색이 찍히지 않게)
+		// 캡처 뷰 (reflection-probe-plan 4.4): 클러스터는 메인·미리보기 카메라로만 만들어지므로 전체 조명 순회,
+		// SSAO 없음, 디버그 뷰 0 (진단 색이 찍히지 않게)
 		perFrame.clusterParams.x = 0.0f;
 		perFrame.aoParams.x = 0.0f;
 		perFrame.debugParams.x = 0.0f;
@@ -3663,10 +3837,13 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 	if (found != m_gpuMaterials.end())
 	{
 		gpuMaterial = &found->second;
-		// 이번 프레임에 이 재질을 이미 검사·업로드했으면 바로 돌려줌. 같은 재질을 쓰는 드로우가 많을 때 (풀 1만 개가 재질 하나) 아래
-		// 검사(텍스처 이름 문자열 열셋 비교)를 1만 번 되풀이하던 것을 재질당 한 번으로 줄임 — 1.1만 개 씬에서 약 0.16 ms/프레임
-		// (docs/report/builddrawlist-cpu-before-after.html). 검사 입력(재질 편집·샘플러 덮어쓰기·텍스처 세대)은 프레임 사이에만
-		// 바뀌고 이 함수는 BuildDrawList 한 곳에서만 불리므로, 같은 프레임 안의 두 번째 호출부터는 결과가 첫 호출과 같음.
+		// 이번 프레임에 이 재질을 이미 검사·업로드했으면 바로 돌려줌.
+		// 같은 재질을 쓰는 드로우가 많을 때 (풀 1만 개가 재질 하나)
+		// 아래 검사(텍스처 이름 문자열 17개 비교)를 1만 번 되풀이하던 것을 재질당 한 번으로 줄임 —
+		// 1.1만 개 씬에서 약 0.16 ms/프레임
+		// (이름이 12개이던 때 잰 값, docs/report/builddrawlist-cpu-before-after.html).
+		// 검사 입력(재질 편집·샘플러 덮어쓰기·텍스처 세대)은 프레임 사이에만 바뀌고
+		// 이 함수는 BuildDrawList 한 곳에서만 불리므로, 같은 프레임 안의 두 번째 호출부터는 결과가 첫 호출과 같음.
 		if (gpuMaterial->uploadedFrame == m_frameNumber)
 		{
 			return gpuMaterial;
@@ -3686,9 +3863,11 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 		gpuMaterial = &m_gpuMaterials.emplace(&material, created).first->second;
 	}
 
-	// 셋에 들어가는 입력(텍스처 이름 열둘·알베도 색공간·샘플러)이 셋을 만들 때와 같고 텍스처 캐시 세대
-	// (GetGeneration — ReleaseLoaded·Evict 가 올림)가 그 뒤로 그대로면, 이름 → 핸들 조회를 건너뜀. 대부분의 프레임이 이 경로임 — 재질 편집(ImGui), 샘플러
-	// 덮어쓰기, 텍스처 다시 읽기(Evict), 씬 교체 때만 아래로 내려감.
+	// 셋에 들어가는 입력(텍스처 이름 17개·알베도 색공간·샘플러)이 셋을 만들 때와 같고
+	// 텍스처 캐시 세대(GetGeneration — ReleaseLoaded·Evict 가 올림)가 그 뒤로 그대로면,
+	// 이름 → 핸들 조회를 건너뜀.
+	// 대부분의 프레임이 이 경로임 —
+	// 재질 편집(ImGui), 샘플러 덮어쓰기, 텍스처 다시 읽기(Evict), 씬 교체 때만 아래로 내려감.
 	const SamplerPreset preset = (m_settings.samplerOverride >= 0 && m_settings.samplerOverride < static_cast<int>(kSamplerPresetCount))
 		? static_cast<SamplerPreset>(m_settings.samplerOverride)
 		: material.sampler;
@@ -3702,7 +3881,8 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 		const TextureHandle metallicRoughness = m_textures.Load2D(material.metallicRoughnessTexture, false, scene);
 		const TextureHandle occlusion = m_textures.Load2D(material.occlusionTexture, false, scene);
 		const TextureHandle emissive = m_textures.Load2D(material.emissiveTexture, true, scene);
-		// 반사 확장: 빈 이름은 흰색 (factor 가 그대로 쓰임). specularTexture 는 A 채널을 읽는 선형 데이터, 반사 색은 sRGB.
+		// 반사 확장: 빈 이름은 흰색 (factor 가 그대로 쓰임).
+		// specularTexture 는 A 채널을 읽는 선형 데이터, 반사 색은 sRGB.
 		const TextureHandle specular = m_textures.Load2D(material.specularTexture, false, scene);
 		const TextureHandle specularColor = m_textures.Load2D(material.specularColorTexture, true, scene);
 		// 클리어코트: 세기·거칠기는 흰색 대체, 코팅 노멀은 평평한 노멀 대체 (기하 노멀과 같아짐). 모두 선형.
@@ -3710,23 +3890,30 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 		const TextureHandle clearcoatRoughness = m_textures.Load2D(material.clearcoatRoughnessTexture, false, scene);
 		const TextureHandle transmission = m_textures.Load2D(material.transmissionTexture, false, scene);   // 흰색 대체: 계수가 그대로 쓰임
 		const TextureHandle clearcoatNormal = material.clearcoatNormalTexture.empty() ? m_textures.GetFlatNormal() : m_textures.Load2D(material.clearcoatNormalTexture, false, scene);
-		// 디졸브 노이즈: 빈 이름은 흰색이 아니라 엔진 기본 노이즈 — 흰색(1)이면 진행도가 끝날 때까지 안 사라지다 한꺼번에 사라짐.
+		// 디졸브 노이즈: 빈 이름은 흰색이 아니라 엔진 기본 노이즈 —
+		// 흰색(1)이면 진행도가 끝날 때까지 안 사라지다 한꺼번에 사라짐.
 		const TextureHandle dissolveNoise = m_textures.Load2D(material.dissolveNoiseTexture.empty() ? std::string("builtin:noise") : material.dissolveNoiseTexture, false, scene);
-		// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html 4.9). 빈 이름의 대체: 디테일 노멀은 평평한 노멀, 높이는 회색 0.5 (= 기준면 기본값이라
-		// 오프셋 0), 나머지는 흰색 (디테일 마스크 전체, SSS·투과 세기 1, 가닥 방향은 셰이더가 hairDirectionMap = 0 을 보고 정점 탄젠트를 씀).
+		// 캐릭터 재질 — 빈 이름의 대체
+		// (docs/features/character-materials/character-materials-plan.html 4.9).
+		//   디테일 노멀  평평한 노멀
+		//   높이         회색 0.5 (= 기준면 기본값이라 오프셋 0)
+		//   나머지       흰색 (디테일 마스크 전체, SSS·투과 세기 1).
+		//                가닥 방향에도 흰색을 꽂지만 셰이더가 hairDirectionMap = 0 이면 그 값을 쓰지 않고
+		//                탄젠트 프레임의 +V 방향(B)을 가닥 방향으로 씀.
 		const TextureHandle detailNormal = material.detailNormalTexture.empty() ? m_textures.GetFlatNormal() : m_textures.Load2D(material.detailNormalTexture, false, scene);
 		const TextureHandle detailMask = m_textures.Load2D(material.detailMaskTexture, false, scene);
 		const TextureHandle height = m_textures.Load2D(material.heightTexture.empty() ? std::string("builtin:gray128") : material.heightTexture, false, scene);
 		const TextureHandle hairDirection = m_textures.Load2D(material.hairDirectionTexture, false, scene);
 		const TextureHandle subsurface = m_textures.Load2D(material.subsurfaceTexture, false, scene);
 
-		// 실제로 꽂히는 핸들이 달라졌을 때만 ResourceSet 을 다시 만듦. ResourceSet은 값 객체라 부분 갱신 기능이
-		// 없음 — D3D12 디스크립터 테이블도 다시 써야 함.
+		// 실제로 꽂히는 핸들이 달라졌을 때만 ResourceSet 을 다시 만듦.
+		// ResourceSet은 값 객체라 부분 갱신 기능이 없음 — D3D12 디스크립터 테이블도 다시 써야 함.
 		if (!gpuMaterial->set.IsValid() || gpuMaterial->boundAlbedo != albedo || gpuMaterial->boundNormal != normal || gpuMaterial->boundSampler != sampler || gpuMaterial->boundMetallicRoughness != metallicRoughness || gpuMaterial->boundOcclusion != occlusion || gpuMaterial->boundEmissive != emissive || gpuMaterial->boundSpecular != specular || gpuMaterial->boundSpecularColor != specularColor || gpuMaterial->boundClearcoat != clearcoat || gpuMaterial->boundClearcoatRoughness != clearcoatRoughness || gpuMaterial->boundClearcoatNormal != clearcoatNormal || gpuMaterial->boundTransmission != transmission || gpuMaterial->boundDissolveNoise != dissolveNoise || gpuMaterial->boundDetailNormal != detailNormal || gpuMaterial->boundDetailMask != detailMask || gpuMaterial->boundHeight != height || gpuMaterial->boundHairDirection != hairDirection || gpuMaterial->boundSubsurface != subsurface)
 		{
 			m_device->DestroyResourceSet(gpuMaterial->set);
-			// 슬롯 순서는 CreateLayouts 의 materialLayout.Add(...) 순서: b3 상수, t0 알베도, t1 노멀, t2
-			// 금속성/거칠기, t3 AO, t4 발광, t5 반사 세기, t6 반사 색, t16~t18 클리어코트, t19 투과, t20 디졸브 노이즈, t33~t37 캐릭터 재질, s0 샘플러.
+			// 슬롯 순서는 CreateLayouts 의 materialLayout.Add(...) 순서: b3 상수, t0 알베도, t1 노멀,
+			// t2 금속성/거칠기, t3 AO, t4 발광, t5 반사 세기, t6 반사 색, t16~t18 클리어코트, t19 투과,
+			// t20 디졸브 노이즈, t33~t37 캐릭터 재질, s0 샘플러.
 			const ResourceSetDesc setDesc{
 				.layout = m_layouts[Layout_Material],
 				.bindings = {
@@ -3800,8 +3987,8 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 	}
 
 	// 재질 상수는 프레임에 한 번 올림. 편집(ImGui)이 바로 반영되도록 매 프레임 올리되,
-	// 같은 재질을 여러 오브젝트가 쓰면 그중 첫 드로우에서만 올림. (D3D12 의 Dynamic 상수버퍼는 프레임마다
-	// 갱신해야 하므로 "값이 같으면 건너뛰기"는 하지 않음.)
+	// 같은 재질을 여러 오브젝트가 쓰면 그중 처음 만났을 때만 올림.
+	// (D3D12 의 Dynamic 상수버퍼는 프레임마다 갱신해야 하므로 "값이 같으면 건너뛰기"는 하지 않음.)
 	if (gpuMaterial->uploadedFrame != m_frameNumber)
 	{
 		MaterialConstants constants = {};
@@ -3846,31 +4033,39 @@ const Renderer::GpuMaterial* Renderer::GetOrCreateGpuMaterial(const Material& ma
 
 uint32_t Renderer::MaterialStructureKey(const Material& material)
 {
-	// 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html 4.3): 재질 필드 중 DrawItem 의 PSO·플래그를 가르는 것. 아래 GetPipelineFor·
-	// GetShadowPipelineFor·GetGBufferPipelineFor·CanUseDeferred·IsBlended 와 RebuildDrawList 의 fillItem 이 읽는 재질 필드를 바꾸거나
-	// 늘리면 여기도 고칠 것 (빠뜨리면 재질을 편집해도 캐시가 옛 PSO 로 그림 — --verify-draw-list-cache 가 잡음).
+	// 그리기 목록 캐시: 재질 필드 중 DrawItem 의 PSO·플래그를 가르는 것
+	// (docs/features/draw-list-cache/draw-list-cache-plan.html 4.3).
+	// 아래 함수들이 읽는 재질 필드를 바꾸거나 늘리면 여기도 고칠 것:
+	//   GetPipelineFor, GetShadowPipelineFor, GetGBufferPipelineFor,
+	//   CanUseDeferred, IsBlended, RebuildDrawList 의 fillItem.
+	// (빠뜨리면 재질을 편집해도 캐시가 옛 PSO 로 그림 — --verify-draw-list-cache 가 잡음.)
 	return (material.wireframe ? 1u : 0u) | (material.doubleSided ? 2u : 0u) | (material.alphaBlend ? 4u : 0u) | (material.transmissionFactor > 0.0f ? 8u : 0u) |
 		   (material.alphaCutoff > 0.0f ? 16u : 0u) | (material.unlit ? 32u : 0u) | (material.castShadows ? 64u : 0u) |
 		   (material.clearcoatFactor > 0.0f ? 128u : 0u) | (material.clearcoatNormalTexture.empty() ? 0u : 256u) |
-		   // 셰이딩 모델: 머리카락은 CanUseDeferred·PSO(비트 15)·instanceable·그리기 목록의 머리카락 여부(라이팅 머리카락 변형, stage5-plan 3.7)를,
-		   // 피부는 그리기 목록의 피부 수(SSS 패스를 돌릴지)를 바꿈. 머리카락 디퍼드 설정 (hairDeferred) 은 캐시의 설정 비교가 맡음
+		   // 셰이딩 모델: 머리카락은 CanUseDeferred·PSO(비트 15)·instanceable·
+		   // 그리기 목록의 머리카락 여부(라이팅 머리카락 변형, stage5-plan 3.7)를,
+		   // 피부는 그리기 목록의 피부 수(SSS 패스를 돌릴지)를 바꿈.
+		   // 머리카락 디퍼드 설정 (hairDeferred) 은 캐시의 설정 비교가 맡음
 		   (static_cast<uint32_t>(material.shadingModel) << 9);
 }
 
 PipelineHandle Renderer::GetPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean, bool instanced, bool lodFade)
 {
-	// 이 PSO 를 가르는 것은 정점 포맷·미러·채우기·컬링·블렌딩·바다 VS 여섯 가지뿐. 그 비트를 키로 핸들을 기억해 두면, 드로우마다
-	// PipelineStateDesc 전체를 복사하고 해시해 Device 캐시를 찾는 일이 없어짐.
+	// 이 PSO 를 가르는 것은 정점 포맷·미러·채우기·컬링·블렌딩·바다 VS·인스턴스 VS·LOD 페이드·머리카락 PS 아홉 가지뿐.
+	// 그 비트를 키로 핸들을 기억해 두면,
+	// 드로우마다 PipelineStateDesc 전체를 복사하고 해시해 Device 캐시를 찾는 일이 없어짐.
 	const bool wireframe = m_settings.wireframe || material.wireframe;
 	const bool cullBack = m_settings.cullBack && !material.doubleSided;
 	const bool blended = IsBlended(material);
 	const bool skinned = vertexFormat == VertexFormat::PositionColorNormalTexcoordTangentSkin;
 	const bool oceanVs = ocean && !skinned;   // 바다 VS 는 스킨 정점을 읽지 않음
-	// 인스턴스 변형 (3단계, 비트 13): 정적 메시만. 정점 레이아웃에 슬롯 1 의 인스턴스 번호가 붙고 VS 가 행렬을 t21 에서 읽음.
+	// 인스턴스 변형 (3단계, 비트 13): 정적 메시만.
+	// 정점 레이아웃에 슬롯 1 의 인스턴스 번호가 붙고 VS 가 행렬을 t21 에서 읽음.
 	const bool instancedVs = instanced && !skinned && !oceanVs;
 	// 메시 LOD 크로스페이드 변형 (비트 14): 인스턴스 변형에만 — 진행도가 인스턴스 스트림 번호에 실려 옴.
 	const bool lodFadeVs = lodFade && instancedVs;
-	// 머리카락 PS (비트 15, docs/features/character-materials/character-materials-plan.html 4.10): 기본·스킨 VS 와만 (바다·인스턴스 변형은 없음).
+	// 머리카락 PS (비트 15, docs/features/character-materials/character-materials-plan.html 4.10):
+	// 기본·스킨 VS 와만 (바다·인스턴스 변형은 없음).
 	const bool hairPs = material.shadingModel == ShadingModel::Hair && !oceanVs && !instancedVs;
 	const uint32_t key = static_cast<uint32_t>(vertexFormat) | (mirrored ? 1u << 8 : 0u) | (wireframe ? 1u << 9 : 0u) | (cullBack ? 1u << 10 : 0u) | (blended ? 1u << 11 : 0u) | (oceanVs ? 1u << 12 : 0u) | (instancedVs ? 1u << 13 : 0u) | (lodFadeVs ? 1u << 14 : 0u) | (hairPs ? 1u << 15 : 0u);
 	auto found = m_mainPipelines.find(key);
@@ -3884,15 +4079,16 @@ PipelineHandle Renderer::GetPipelineFor(const Material& material, VertexFormat v
 	desc.rasterizer.cull = cullBack ? CullMode::Back : CullMode::None;
 	if (blended)
 	{
-		// 알파 블렌드·투과: 셰이더가 rgb 에 알파를 미리 곱해 내보냄 → 최종 = Src + Dst · (1 − SrcAlpha). 깊이는 테스트만 함
-		// (뒤의 불투명 물체에 가려지되, 반투명끼리는 먼 것부터 그려 서로 쓰지 않음).
+		// 알파 블렌드·투과: 셰이더가 rgb 에 알파를 미리 곱해 내보냄 → 최종 = Src + Dst · (1 − SrcAlpha).
+		// 깊이는 테스트만 함 (뒤의 불투명 물체에 가려지되, 반투명끼리는 먼 것부터 그려 서로 쓰지 않음).
 		desc.blend.rt[0].blendEnable = true;
 		desc.blend.rt[0].srcColor = BlendFactor::One;
 		desc.blend.rt[0].dstColor = BlendFactor::InvSrcAlpha;
 		desc.blend.rt[0].srcAlpha = BlendFactor::One;
 		desc.blend.rt[0].dstAlpha = BlendFactor::InvSrcAlpha;
 		desc.depthStencil.depthWrite = false;
-		// 속도 RT(1)는 쓰지 않음 — 반투명은 속도를 갖지 않고 뒤 불투명 표면의 속도가 남음. RT 별 설정이라 independentBlend.
+		// 속도 RT(1)는 쓰지 않음 — 반투명은 속도를 갖지 않고 뒤 불투명 표면의 속도가 남음.
+		// RT 별 설정이라 independentBlend.
 		desc.blend.independentBlend = true;
 		desc.blend.rt[1] = RenderTargetBlendDesc{ .writeMask = 0 };
 	}
@@ -3913,7 +4109,7 @@ PipelineHandle Renderer::GetPipelineFor(const Material& material, VertexFormat v
 PipelineHandle Renderer::GetShadowPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool alphaTest, bool noBias, bool instanced)
 {
 	// 그림자는 항상 솔리드로 그림 (와이어프레임 재질도 실체는 있음). 양면 재질은 컬링 없이 그림.
-	// 알파 테스트(컷아웃·디졸브)는 PS 가 있는 변형 — 셋도 재질 셋까지 셋이라 루트 시그니처가 다름 (비트 10).
+	// 알파 테스트(컷아웃·디졸브)는 PS 가 있는 변형 — 셋도 재질 셋까지 세 개라 루트 시그니처가 다름 (비트 10).
 	// 인스턴스 변형 (3단계, 비트 12): 정적 메시만.
 	const bool skinned = vertexFormat == VertexFormat::PositionColorNormalTexcoordTangentSkin;
 	const bool instancedVs = instanced && !skinned;
@@ -3944,7 +4140,8 @@ PipelineHandle Renderer::GetShadowPipelineFor(const Material& material, VertexFo
 PipelineHandle Renderer::GetSkyPipeline()
 {
 	if (m_skyPipeline.IsValid()) return m_skyPipeline;
-	// 메인 패스와 같은 타깃에 그리므로 RTV/DSV 포맷도 메인 PSO 와 같게 맞춤 (D3D12 PSO 는 이 값이 다르면 그릴 수 없음).
+	// 메인 패스와 같은 타깃에 그리므로 RTV/DSV 포맷도 메인 PSO 와 같게 맞춤
+	// (D3D12 PSO 는 이 값이 다르면 그릴 수 없음).
 	// 와이어프레임 설정은 따르지 않음 — 화면을 덮는 삼각형 하나의 모서리만 보여 의미가 없음.
 	PipelineStateDesc desc = m_passDesc[Pass_Sky];
 	desc.rtvFormats[0] = Format::R16G16B16A16_FLOAT;   // HDR: 메인 PSO 와 같은 FP16 타깃
@@ -3959,8 +4156,8 @@ PipelineHandle Renderer::GetTonemapPipeline()
 {
 	PipelineHandle& cached = m_tonemapPipelines[m_settings.srgbOutput ? 1 : 0];
 	if (cached.IsValid()) return cached;
-	// 톤 패스는 최종 출력 타깃(에디터는 씬 뷰 텍스처, 게임은 백버퍼)에 그림. RTV 포맷은 그 타깃의 뷰와 같아야
-	// 함 (D3D12 PSO). 깊이 없음 — dsvFormat 은 Pass_Tonemap 의 Unknown 그대로 둠.
+	// 톤 패스는 최종 출력 타깃(에디터는 씬 뷰 텍스처, 게임은 백버퍼)에 그림.
+	// RTV 포맷은 그 타깃의 뷰와 같아야 함 (D3D12 PSO). 깊이 없음 — dsvFormat 은 Pass_Tonemap 의 Unknown 그대로 둠.
 	PipelineStateDesc desc = m_passDesc[Pass_Tonemap];
 	desc.rtvFormats[0] = m_settings.srgbOutput ? Format::R8G8B8A8_UNORM_SRGB : Format::R8G8B8A8_UNORM;
 	desc.rtvCount = 1;

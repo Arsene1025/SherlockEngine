@@ -8,7 +8,8 @@ namespace
 	constexpr float kGravity = 9.81f;
 	constexpr float kPi = 3.14159265358979f;
 
-	// 시드로 만든 작은 LCG (std::rand 는 전역 상태라 쓰지 않음). [0, 1). check_gerstner_normals.py 의 lcg 와 같은 식.
+	// 시드로 만든 작은 LCG (std::rand 는 전역 상태라 쓰지 않음). [0, 1).
+	// check_gerstner_normals.py 의 lcg 와 같은 식.
 	struct Lcg
 	{
 		uint32_t state;

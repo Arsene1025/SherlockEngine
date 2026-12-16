@@ -1,4 +1,5 @@
-// 스키닝 메시용 알파 테스트 그림자 VS (ShadowAlpha.hlsli). ShadowSkinVertexShader 와 같은 스킨 변환에 정점 색·UV 를 더 넘김.
+// 스키닝 메시용 알파 테스트 그림자 VS (ShadowAlpha.hlsli).
+// ShadowSkinVertexShader 와 같은 스킨 변환에 정점 색·UV 를 더 넘김.
 // 입력 레이아웃은 스킨 메인 패스와 같은 VERTEX_SKINNED(84B).
 #include "ShadowAlpha.hlsli"
 

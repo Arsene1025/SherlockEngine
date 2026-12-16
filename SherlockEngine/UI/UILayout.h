@@ -6,8 +6,10 @@
 
 // 자동 레이아웃·마스크 (docs/features/ui-canvas/ui-canvas-plan.html 5단계, 유니티 uGUI 의 Auto Layout 과 같은 규칙).
 //
-// 그룹이 정한 자식 사각형은 UISystem::Build 가 매 프레임 계산해 그 프레임에만 씀 — 자식 RectTransform 의 저장 값은
-// 바꾸지 않음(유니티는 저장 값을 덮어써 열기만 해도 씬이 바뀐 것처럼 보임). Inspector 는 그룹이 정하는 칸을 회색으로 보여 줌.
+// 그룹이 정한 자식 사각형은 UISystem::Build 가 매 프레임 계산해 그 프레임에만 씀 —
+// 자식 RectTransform 의 저장 값은 바꾸지 않음
+// (유니티는 저장 값을 덮어써 열기만 해도 씬이 바뀐 것처럼 보임).
+// Inspector 는 그룹이 정하는 칸을 회색으로 보여 줌.
 
 // 레이아웃 그룹 공통 (직접 붙이지 않음)
 class SHERLOCK_API UILayoutGroup : public UIBehaviour
@@ -112,7 +114,8 @@ public:
 	int verticalFit = PreferredSize;
 };
 
-// 자손을 자기 사각형(캔버스 좌표의 축 정렬 상자, padding 만큼 안쪽)으로 자름. 중첩되면 교집합. 히트 테스트도 클립 밖은 무시.
+// 자손을 자기 사각형(캔버스 좌표의 축 정렬 상자, padding 만큼 안쪽)으로 자름.
+// 중첩되면 교집합. 히트 테스트도 클립 밖은 무시.
 class SHERLOCK_API UIRectMask : public UIBehaviour
 {
 public:

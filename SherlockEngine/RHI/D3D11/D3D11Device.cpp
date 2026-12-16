@@ -250,7 +250,7 @@ void D3D11Device::Resize(int width, int height)
 	m_screenHeight = height;
 
 	// 순서가 중요함.
-	// (1) 렌더 타깃 바인딩 해제 → (2) 백버퍼·깊이 텍스처 파괴(스왑체인 버퍼 참조가 전부
+	// (1) 렌더 타깃 바인딩 해제 → (2) 백버퍼 텍스처 파괴(스왑체인 버퍼 참조가 전부
 	// 사라져야 ResizeBuffers가 DXGI_ERROR_INVALID_CALL 없이 성공함) → (3) ResizeBuffers
 	// → (4) 새 핸들로 재생성. 이전 핸들은 세대가 올라가므로 어디서 쓰든 nullptr가 됨.
 	m_context->OMSetRenderTargets(0, nullptr, nullptr);
@@ -413,10 +413,10 @@ void D3D11Device::UpdateBuffer(BufferHandle handle, const void* data, uint32_t s
 	{
 	case BufferUsage::Dynamic:
 	{
-		// WRITE_DISCARD: 드라이버가 새 메모리를 주고 이전 내용은 버림. GPU가 아직
-		// 읽고 있어도 기다리지 않음(이름 바꾸기, renaming). 한 프레임에 같은
-		// 버퍼를 여러 번 Map해도 각 드로우는 자기 데이터를 봄. 대신 매번
-		// 전체를 다시 써야 함 — 이전 내용을 읽을 수 없음.
+		// WRITE_DISCARD: 드라이버가 새 메모리를 주고 이전 내용은 버림.
+		// GPU가 아직 읽고 있어도 기다리지 않음(이름 바꾸기, renaming).
+		// 한 프레임에 같은 버퍼를 여러 번 Map해도 각 드로우는 자기 데이터를 봄.
+		// 대신 매번 전체를 다시 써야 함 — 이전 내용을 읽을 수 없음.
 		D3D11_MAPPED_SUBRESOURCE mapped = {};
 		const HRESULT hr = m_context->Map(target, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
 		if (FAILED(hr))
@@ -429,7 +429,8 @@ void D3D11Device::UpdateBuffer(BufferHandle handle, const void* data, uint32_t s
 		break;
 	}
 	case BufferUsage::Default:
-		// UAV·간접 인자 버퍼는 Common 상태에서만 (D3D12 는 업로드가 별도 커맨드 리스트라 프레임 중간 상태와 섞일 수 없음 — 같은 규칙).
+		// UAV·간접 인자 버퍼는 Common 상태에서만
+		// (D3D12 는 업로드가 별도 커맨드 리스트라 프레임 중간 상태와 섞일 수 없음 — 같은 규칙).
 		if (IsStateTrackedBuffer(buffer->desc) && buffer->state != ResourceState::Common)
 		{
 			Log::Error("UpdateBuffer : 상태 추적 버퍼 '%s' 가 %s 상태 — Common 상태에서만 갱신할 수 있음.", buffer->name.c_str(), ToString(buffer->state));
@@ -472,7 +473,8 @@ TextureHandle D3D11Device::CreateTexture(const TextureDesc& descIn, std::span<co
 	const bool colorRtAndSrv = (descIn.bindFlags & TextureBind_RenderTarget) && (descIn.bindFlags & TextureBind_ShaderResource) && format == DXGI_FORMAT_R8G8B8A8_UNORM;
 	texture.typeless = (depthAndSrv && D3D11DepthFormat::IsDepth(format)) || colorRtAndSrv;
 
-	// 큐브·큐브 배열은 정사각형이고 렌더 타깃·깊이가 될 수 없음 (ResourceDesc.h). RTV/DSV 는 2D 뷰만 만들 줄 알기 때문.
+	// 큐브·큐브 배열은 정사각형이어야 하고 렌더 타깃·깊이가 될 수 없음 (ResourceDesc.h).
+	// RTV/DSV 는 2D 뷰만 만들 줄 알기 때문.
 	const bool isCube = IsCubeDimension(descIn.dimension);
 	const uint32_t arraySize = GetArraySize(descIn);
 	if (isCube && (descIn.width != descIn.height || (descIn.bindFlags & (TextureBind_RenderTarget | TextureBind_DepthStencil))))
@@ -529,9 +531,9 @@ TextureHandle D3D11Device::CreateTexture(const TextureDesc& descIn, std::span<co
 	}
 
 
-	// 초기 데이터: 서브리소스(면 × 밉)마다 D3D11_SUBRESOURCE_DATA 하나. 순서는 면 0 의 밉 0..N−1, 면 1 의 ...
-	// (서브리소스 인덱스 순). 개수가 모자라면 거부함 (모자란 밉에는 쓰레기 값이 들어가 원거리에서 이상한 색이
-	// 나옴).
+	// 초기 데이터: 서브리소스(면 × 밉)마다 D3D11_SUBRESOURCE_DATA 하나.
+	// 순서는 면 0 의 밉 0..N−1, 면 1 의 ... (서브리소스 인덱스 순).
+	// 개수가 모자라면 거부함 (모자란 밉에는 쓰레기 값이 들어가 원거리에서 이상한 색이 나옴).
 	std::vector<D3D11_SUBRESOURCE_DATA> init;
 	if (!subresources.empty())   // span: (nullptr, 0) 검사 두 개가 empty() 하나로
 	{
@@ -571,7 +573,8 @@ bool D3D11Device::UpdateTexture(TextureHandle handle, uint32_t x, uint32_t y, ui
 		Log::Error("UpdateTexture : 2D·비압축·범위 안만 됨 (%s, (%u,%u) %ux%u, 텍스처 %ux%u).", texture->name.c_str(), x, y, width, height, desc.width, desc.height);
 		return false;
 	}
-	// USAGE_DEFAULT 텍스처라 UpdateSubresource 가 됨. 즉시 컨텍스트의 명령 순서대로 처리되므로 뒤의 드로우가 새 내용을 읽음.
+	// USAGE_DEFAULT 텍스처라 UpdateSubresource 가 됨.
+	// 즉시 컨텍스트의 명령 순서대로 처리되므로 뒤의 드로우가 새 내용을 읽음.
 	const D3D11_BOX box = { x, y, 0, x + width, y + height, 1 };
 	m_context->UpdateSubresource(texture->texture.Get(), 0, &box, data, rowPitch, 0);
 	return true;
@@ -975,8 +978,8 @@ bool D3D11Device::InitDirect3D()
 	};
 	D3D_FEATURE_LEVEL featureLevel = D3D_FEATURE_LEVEL_11_0;
 
-	// 장치와 스왑체인을 따로 만듦. D3D11CreateDeviceAndSwapChain은 옛 DXGI_SWAP_CHAIN_DESC만
-	// 받으므로 flip 모델의 ALLOW_TEARING 확인(IDXGIFactory5)이나 CreateSwapChainForHwnd를 쓸 수 없음.
+	// 장치와 스왑체인을 따로 만듦. D3D11CreateDeviceAndSwapChain은 옛 DXGI_SWAP_CHAIN_DESC만 받으므로
+	// flip 모델의 ALLOW_TEARING 확인(IDXGIFactory5)이나 CreateSwapChainForHwnd를 쓸 수 없음.
 	HRESULT hr = D3D11CreateDevice(
 		nullptr,   // 기본 그래픽 어댑터
 		D3D_DRIVER_TYPE_HARDWARE,
@@ -1104,8 +1107,8 @@ void D3D11Device::WriteTimestamp(uint32_t slot)
 
 void D3D11Device::ResolveTimestamps(TimestampSet& set)
 {
-	// DONOTFLUSH: 준비되지 않았으면 S_FALSE 로 돌아오고 이 세트는 버림 (kTimestampSets 프레임 전에 쓴 세트라
-	// 거의 항상 준비됨).
+	// DONOTFLUSH: 준비되지 않았으면 S_FALSE 로 돌아오고 이 세트는 버림
+	// (kTimestampSets 프레임 전에 쓴 세트라 거의 항상 준비됨).
 	D3D11_QUERY_DATA_TIMESTAMP_DISJOINT disjoint = {};
 	const HRESULT hr = m_context->GetData(set.disjoint.Get(), &disjoint, sizeof(disjoint), D3D11_ASYNC_GETDATA_DONOTFLUSH);
 	set.active = false;
@@ -1202,7 +1205,8 @@ bool D3D11Device::ReadStagingBuffer(BufferHandle handle, void* out, uint32_t siz
 		Log::Error("ReadStagingBuffer : Staging 버퍼가 아니거나 크기가 큼.");
 		return false;
 	}
-	// DO_NOT_WAIT: 복사가 아직 GPU 에 남아 있으면 DXGI_ERROR_WAS_STILL_DRAWING 으로 바로 돌아옴 (CPU 가 멈추지 않음).
+	// DO_NOT_WAIT: 복사가 아직 GPU 에 남아 있으면 DXGI_ERROR_WAS_STILL_DRAWING 으로 바로 돌아옴
+	// (CPU 가 멈추지 않음).
 	D3D11_MAPPED_SUBRESOURCE mapped = {};
 	const HRESULT hr = m_context->Map(buffer->Get(0), 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped);
 	if (hr == DXGI_ERROR_WAS_STILL_DRAWING) return false;

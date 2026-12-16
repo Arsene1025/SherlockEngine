@@ -54,15 +54,17 @@ bool Renderer::CollectOcean(const GameObject& object, const XMMATRIX& world)
 
 void Renderer::UploadOceanConstants(float totalTime)
 {
-	// 바다가 없어도 올림 (파도 0 개). b9 는 오브젝트 셋에 항상 묶여 있고, D3D12 의 Dynamic 상수버퍼는 프레임마다 한 번은 써야
-	// 바인딩됨 (b7·b13 과 같은 규칙). 그래서 이 함수에는 일찍 끝나는 경로가 없음.
+	// 바다가 없어도 올림 (파도 0 개). b9 는 오브젝트 셋에 항상 묶여 있고,
+	// D3D12 의 Dynamic 상수버퍼는 프레임마다 한 번은 써야 바인딩됨 (b7·b13 과 같은 규칙).
+	// 그래서 이 함수에는 일찍 끝나는 경로가 없음.
 	OceanConstants constants = {};
 	if (m_frameOcean.active)
 	{
-		// 시간: --ocean-time 이면 고정. 지난 위상은 지난 프레임에 실제로 쓴 시간으로 만듦 (time − dt 가 아님). 처음 프레임·리셋 뒤·
-		// 바다가 바뀐 프레임·시간 고정이면 지난 = 이번 (속도 0). 일시정지에서는 totalTime 이 멈추므로 저절로 0.
-		// totalTime 은 float 라 실행 시간이 길면 정밀도가 떨어짐 (하루 ≈ 8 ms 단위). 위상 감기는 double 로 해서 ω·t 를 셰이더에서
-		// 곱할 때보다 낫지만, 입력 자체의 해상도는 그대로임.
+		// 시간: --ocean-time 이면 고정. 지난 위상은 지난 프레임에 실제로 쓴 시간으로 만듦 (time − dt 가 아님).
+		// 처음 프레임·리셋 뒤·바다가 바뀐 프레임·시간 고정이면 지난 = 이번 (속도 0).
+		// 일시정지에서는 totalTime 이 멈추므로 저절로 0.
+		// totalTime 은 float 라 실행 시간이 길면 정밀도가 떨어짐 (하루 ≈ 8 ms 단위).
+		// 위상 감기는 double 로 해서 ω·t 를 셰이더에서 곱할 때보다 낫지만, 입력 자체의 해상도는 그대로임.
 		const bool fixedTime = m_settings.oceanTimeOverride >= 0.0f;
 		const double time = fixedTime ? static_cast<double>(m_settings.oceanTimeOverride) : static_cast<double>(totalTime);
 		const bool samePrev = m_oceanHasPrev && m_oceanPrevObject == m_frameOcean.objectId && !fixedTime;

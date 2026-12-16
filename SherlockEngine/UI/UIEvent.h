@@ -12,9 +12,11 @@ class Scene;
 
 // 게임 UI 이벤트 (docs/features/ui-canvas/ui-canvas-plan.html 3단계, 유니티 UnityEvent 와 같은 모양).
 //
-// 이벤트 하나 = 코드 리스너 목록(AddListener, 저장 안 됨) + 저장되는 연결 목록(Inspector 에서 고른 "대상 오브젝트 + 컴포넌트.함수").
-// 저장되는 연결은 이름으로 함수를 찾아 부름 — 함수는 SHERLOCK_UI_ACTION(클래스, 함수) 로 등록함. 등록표는 엔진 DLL 에 한 벌,
-// 스크립트 DLL 이 등록한 것은 ScriptModule::Unload 가 타입 이름으로 지움 (호출기가 DLL 코드를 가리키기 때문).
+// 이벤트 하나 = 코드 리스너 목록(AddListener, 저장 안 됨)
+// + 저장되는 연결 목록(Inspector 에서 고른 "대상 오브젝트 + 컴포넌트.함수").
+// 저장되는 연결은 이름으로 함수를 찾아 부름 — 함수는 SHERLOCK_UI_ACTION(클래스, 함수) 로 등록함.
+// 등록표는 엔진 DLL 에 한 벌, 스크립트 DLL 이 등록한 것은 ScriptModule::Unload 가 타입 이름으로 지움
+// (호출기가 DLL 코드를 가리키기 때문).
 
 // 인자 값. 연결의 고정 인자와 이벤트가 넘기는 값(동적 인자)을 같은 모양으로 담음.
 struct UIValue
@@ -205,7 +207,8 @@ namespace UIActionRegistry
 	}
 }
 
-// 컴포넌트의 공개 멤버 함수를 Inspector 의 이벤트 연결 목록에 올림. 인자는 없음·float·int·bool·const std::string& 하나.
+// 컴포넌트의 공개 멤버 함수를 Inspector 의 이벤트 연결 목록에 올림.
+// 인자는 없음·float·int·bool·const std::string& 하나.
 //   SHERLOCK_UI_ACTION(UiClickCounter, Increment)
 #define SHERLOCK_UI_ACTION(ClassName, Method) \
 	namespace \
@@ -219,7 +222,8 @@ namespace UIActionRegistry
 // ---- 오브젝트 상대 경로 (PropertyVisitor::ObjectRef 값) ----
 namespace UIObjectRef
 {
-	// "." = from, ".." = 부모, 이름 = 그 이름의 첫 자식. '/' 로 이음. 루트에서 ".." 를 더 하면 씬 루트(다음 이름 = 루트 오브젝트).
+	// "." = from, ".." = 부모, 이름 = 그 이름의 첫 자식. '/' 로 이음.
+	// 루트에서 ".." 를 더 하면 씬 루트(다음 이름 = 루트 오브젝트).
 	// 빈 문자열이거나 못 찾으면 nullptr
 	SHERLOCK_API GameObject* Resolve(GameObject& from, const std::string& path);
 	SHERLOCK_API const GameObject* Resolve(const GameObject& from, const std::string& path);

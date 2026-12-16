@@ -7,7 +7,8 @@
 // 비 (docs/features/rain/rain-plan.html). 어느 오브젝트에나 붙이면 카메라 주변에 빗줄기가 내리고, 비를 맞는 표면이 젖음.
 // 오브젝트의 위치는 쓰지 않음 — 비는 늘 카메라를 따라감 (빗방울은 월드 격자에 고정되어 카메라가 움직여도 미끄러지지 않음).
 //
-// 빗줄기와 젖음은 위에서 내려다본 깊이 맵 (차폐 맵) 하나를 같이 써서, 지붕·처마·회랑 아래에는 비가 내리지 않고 바닥도 마름.
+// 빗줄기와 젖음은 위에서 내려다본 깊이 맵 (차폐 맵) 하나를 같이 써서,
+// 지붕·처마·회랑 아래에는 비가 내리지 않고 바닥도 마름.
 // 이 컴포넌트는 값만 들고 있음 (Update 를 쓰지 않아 편집 모드에서도 비가 내림). 게임 스크립트가 GetBehaviour<Rain>() 으로
 // intensity 를 바꾸면 빗줄기는 바로, 젖음은 wetTime·dryTime 에 따라 천천히 따라감.
 // 씬에 하나: 첫 번째 Rain 만 쓰고 둘째부터는 무시함 (로그 경고 한 번).
@@ -60,8 +61,10 @@ public:
 	float rippleSpeed = 0.11375f;   // 링이 퍼지는 속력 (m/s). 다 퍼지는 시간 = rippleRadius / rippleSpeed 를 [0.05, 0.77] 초로 자름 (0.77 초 = 빗방울 주기)
 	float rippleStrength = 1.0f;    // 링이 노멀을 기울이는 세기 배율. [0, 4]
 	// ---- 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 3.4·3.5) ----
-	// 카메라 xz 중심 waveSize 사각형을 waveResolution² 칸 높이장으로 덮고 1/60 초 걸음으로 파동 방정식을 풂. WaterInteractor (또는 시험용 발
-	// --rain-wave-test) 가 웅덩이를 밟아 파동을 만들고, 웅덩이가 아닌 칸은 벽이라 파동이 튕김. 흔드는 것이 없으면 돌지 않음.
+	// 카메라 xz 를 중심으로, 한 변이 waveSize 인 사각형을 waveResolution² 칸 높이장으로 덮고
+	// 1/60 초 걸음으로 파동 방정식을 풂.
+	// WaterInteractor (또는 시험용 발 --rain-wave-test) 가 웅덩이를 밟아 파동을 만들고,
+	// 웅덩이가 아닌 칸은 벽이라 파동이 튕김. 흔드는 것이 없으면 돌지 않음.
 	bool waves = true;
 	float waveSize = 16.0f;         // 격자 한 변 (m). [8, 48]
 	int waveResolution = 512;       // 격자 칸 수 (한 변). 256·512·1024 중 가까운 것

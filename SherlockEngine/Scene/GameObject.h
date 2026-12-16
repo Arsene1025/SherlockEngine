@@ -11,21 +11,26 @@
 class Mesh;
 struct Material;
 
-// 씬의 물체 하나. Transform 값 하나, 그릴 메시·재질에 대한 참조, 컴포넌트(Behaviour) 목록을 가짐.
+// 씬의 물체 하나.
+// Transform 값 하나, 그릴 메시·재질에 대한 참조, 컴포넌트(Behaviour) 목록을 가짐.
 //
-// GPU 자원은 갖지 않음. 메시 → 정점/인덱스 버퍼, 재질 → 상수버퍼/ResourceSet 대응은
-// Renderer의 캐시가 관리함. (rendering-analysis D3: Scene은 CPU 데이터, GPU 자원은
-// Renderer 측 캐시) 메시와 재질은 Scene이 unique_ptr로 소유하므로 포인터가 바뀌지 않음.
+// GPU 자원은 갖지 않음.
+// 메시 → 정점/인덱스 버퍼, 재질 → 상수버퍼/ResourceSet 대응은 Renderer의 캐시가 관리함.
+// (rendering-analysis D3: Scene은 CPU 데이터, GPU 자원은 Renderer 측 캐시)
+// 재질은 Scene이 unique_ptr 로, 메시는 shared_ptr<const Mesh> 로 소유하므로 포인터가 바뀌지 않음.
 //
-// 메시가 서브메시 여러 개(재질 슬롯)를 가지면 슬롯마다 재질을 둠. 슬롯에 재질이 없으면
-// 오브젝트의 기본 재질(material)을 쓰고, 그것도 없으면 Renderer 의 기본 재질을 씀.
+// 메시가 서브메시 여러 개(재질 슬롯)를 가지면 슬롯마다 재질을 둠.
+// 슬롯에 재질이 없으면 오브젝트의 기본 재질(material)을 쓰고,
+// 그것도 없으면 Renderer 의 기본 재질을 씀.
 //
-// Scene 이 GameObject 도 unique_ptr 로 소유함 (이전에는 값 벡터였음). 컴포넌트가 소유자 포인터를 들고 있기 때문.
+// Scene 이 GameObject 도 unique_ptr 로 소유함 (이전에는 값 벡터였음).
+// 컴포넌트가 소유자 포인터를 들고 있기 때문.
 //
-// 부모-자식 계층. Transform 은 부모 기준 로컬 값이고, 월드 행렬 = local × parent.world 를 GetWorldMatrix 가
-// 재귀로 만듦. 소유는 여전히 Scene 의 평면 벡터가 하고(인덱스 선택·순회는 그대로), 부모/자식 포인터는 비소유
-// 링크임 — 주소가 안정적인 것은 11-C 의 unique_ptr 전환 덕분. 부모를 지우면 자식도 함께
-// 지워짐(Scene::RemoveObject, 유니티와 같음).
+// 부모-자식 계층.
+// Transform 은 부모 기준 로컬 값이고, 월드 행렬 = local × parent.world 를 GetWorldMatrix 가 재귀로 만듦.
+// 소유는 여전히 Scene 의 평면 벡터가 하고(인덱스 선택·순회는 그대로),
+// 부모/자식 포인터는 비소유 링크임 — 주소가 안정적인 것은 11-C 의 unique_ptr 전환 덕분.
+// 부모를 지우면 자식도 함께 지워짐(Scene::RemoveObject, 유니티와 같음).
 class SHERLOCK_API GameObject
 {
 public:
@@ -134,9 +139,9 @@ public:
 	std::vector<std::string>& GetMissingComponents() { return missingComponents; }
 	const std::vector<std::string>& GetMissingComponents() const { return missingComponents; }
 
-	// 안정 ID. Scene::AddObject 가 부여하고 씬 파일에 저장됨 (0 = 아직 없음). 포인터·인덱스와 달리
-	// Stop·스크립트 다시 올리기· 씬 불러오기·되돌리기를 거쳐도 같은 오브젝트를 가리킴. 되돌리기 이력, 에디터
-	// 선택, 지연 Destroy, 프리팹 인스턴스가 이것으로 오브젝트를 찾음.
+	// 안정 ID. Scene::AddObject 가 부여하고 씬 파일에 저장됨 (0 = 아직 없음).
+	// 포인터·인덱스와 달리 Stop·스크립트 다시 올리기·씬 불러오기·되돌리기를 거쳐도 같은 오브젝트를 가리킴.
+	// 되돌리기 이력, 에디터 선택, 지연 Destroy, 프리팹 인스턴스가 이것으로 오브젝트를 찾음.
 	uint64_t GetId() const { return id; }
 	void SetId(uint64_t value) { id = value; }   // Scene 만 부름 (AddObject, SetObjectId). 직접 바꾸면 유일성과 Scene 의 ID 표가 깨짐
 
@@ -152,14 +157,19 @@ public:
 
 	// ---- 스키닝 ----
 	// 스키닝 메시의 조인트 행렬 팔레트: palette[j] = 역바인드[j] · 조인트 월드[j] · (메시 노드 월드)⁻¹ (행벡터 관례).
-	// 이 행렬로 정점을 변환하면 오브젝트 로컬(= 메시 노드 공간) 안에서 스킨된 위치가 나오고, 그 뒤 오브젝트 월드 행렬이 곱해짐.
-	// 재생 중에는 Animator 가 프레임마다 채우고, 그 밖(편집 모드 등)에는 ApplyRestSkinPoses 가 모델의 기본 자세로 채움 (Scene/SkinPose.h).
-	// 모델 정보를 못 찾아 끝내 비어 있을 때만 Renderer 가 단위행렬을 씀 (정점이 메시 공간 그대로 그려지므로 모델 크기에 따라 안 보일 수 있음).
+	// 이 행렬로 정점을 변환하면 오브젝트 로컬(= 메시 노드 공간) 안에서 스킨된 위치가 나오고,
+	// 그 뒤 오브젝트 월드 행렬이 곱해짐.
+	// 재생 중에는 Animator 가 프레임마다 채우고,
+	// 그 밖(편집 모드 등)에는 ApplyRestSkinPoses 가 모델의 기본 자세로 채움 (Scene/SkinPose.h).
+	// 모델 정보를 못 찾아 끝내 비어 있을 때만 Renderer 가 단위행렬을 씀
+	// (정점이 메시 공간 그대로 그려지므로 모델 크기에 따라 안 보일 수 있음).
 	const std::vector<DirectX::XMFLOAT4X4>& GetSkinPalette() const { return skinPalette; }
 	void SetSkinPalette(std::vector<DirectX::XMFLOAT4X4>&& palette) { skinPalette = std::move(palette); }
 
-	// 디버그 표시용 스켈레톤 포즈. Animator 가 프레임마다 채움. jointToObject[j] = 조인트 j 의 오브젝트 로컬(메시 노드 공간)
-	// 변환이라 월드 변환은 jointToObject[j] · GetWorldMatrix(). parent[j] = 부모 조인트 번호 (조인트 목록 안에 없으면 -1).
+	// 디버그 표시용 스켈레톤 포즈. Animator 가 프레임마다 채움.
+	// jointToObject[j] = 조인트 j 의 오브젝트 로컬(메시 노드 공간) 변환이라
+	// 월드 변환은 jointToObject[j] · GetWorldMatrix().
+	// parent[j] = 부모 조인트 번호 (조인트 목록 안에 없으면 -1).
 	struct SkeletonPose
 	{
 		std::vector<DirectX::XMFLOAT4X4> jointToObject;

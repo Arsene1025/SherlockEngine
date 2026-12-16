@@ -31,7 +31,8 @@ namespace
 		return key;
 	}
 
-	// 복사하지 않을 출력 파일 (PathKey). 빌드 때 DDS 로 변환되어 원본이 필요 없는 텍스처. Build 가 채우고 끝날 때 비움.
+	// 복사하지 않을 출력 파일 (PathKey). 빌드 때 DDS 로 변환되어 원본이 필요 없는 텍스처.
+	// Build 가 채우고 끝날 때 비움.
 	// 이전 빌드가 같은 폴더에 남긴 사본은 지움 — 다시 빌드해도 원본이 남지 않게.
 	std::set<std::wstring> g_excludedOutputs;
 	std::set<std::wstring> g_skippedOutputs;   // 실제로 건너뛴 파일 (보고용)
@@ -95,9 +96,10 @@ namespace
 		return true;
 	}
 
-	// 시작 씬이 참조하는 에셋을 수집함: 모델 경로의 앞 두 단계(Models\Sponza)와 재질의 텍스처 이름.
-	// 게임 UI 컴포넌트가 쓰는 텍스처 이름 (UIImage 의 "texture"). 하위 오브젝트까지 objects 배열에 평평하게 들어 있음.
+	// 게임 UI 컴포넌트(UIImage 의 "texture")가 쓰는 텍스처 이름을 하나씩 visit 에 넘김.
+	// 하위 오브젝트까지 objects 배열에 평평하게 들어 있음.
 	// UI 는 텍스처를 선형(UNORM)으로 읽음 — docs/features/ui-canvas/ui-canvas-plan.html 3.2 감마 블렌딩.
+	// 시작 씬의 에셋(모델 경로의 앞 두 단계 Models\Sponza 와 재질의 텍스처 이름) 수집은 아래 CollectReferences 가 함.
 	template <typename Visit>
 	void ForEachUITexture(const nlohmann::json& root, Visit&& visit)
 	{
@@ -116,7 +118,8 @@ namespace
 		}
 	}
 
-	// UIText 의 "font" 중 "asset:" 경로 (Assets\Fonts 밖에 둔 프로젝트 글꼴). Fonts 폴더는 통째로 복사하므로 따로 모으지 않음.
+	// UIText 의 "font" 중 "asset:" 경로 (Assets\Fonts 밖에 둔 프로젝트 글꼴).
+	// Fonts 폴더는 통째로 복사하므로 따로 모으지 않음.
 	template <typename Visit>
 	void ForEachUIFont(const nlohmann::json& root, Visit&& visit)
 	{
@@ -195,8 +198,8 @@ namespace
 				textures.insert(L"Textures\\" + Wide(name));
 			}
 		});
-		// 스카이박스와 IBL 맵. 재질 텍스처와 같은 이름 규칙. 큐브 DDS·LUT 파일이거나 면 이미지 6장이 든
-		// 폴더임 (복사 루프가 둘 다 처리함).
+		// 스카이박스와 IBL 맵. 재질 텍스처와 같은 이름 규칙.
+		// 큐브 DDS·LUT 파일이거나 면 이미지 6장이 든 폴더임 (복사 루프가 둘 다 처리함).
 		const nlohmann::json env = root.value("environment", nlohmann::json());
 		if (env.is_object())
 		{
@@ -245,7 +248,8 @@ namespace
 
 	// ---- 텍스처 변환(쿡): 패키지가 쓰는 텍스처를 DDS 로 만들고, 원본을 뺄 수 있는 파일을 고름 ----
 
-	// 재질의 텍스처 칸과 색공간. Renderer::GetOrCreateGpuMaterial 의 Load2D 호출과 같아야 함 (srgb -1 = albedoSrgb 를 따름).
+	// 재질의 텍스처 칸과 색공간.
+	// Renderer::GetOrCreateGpuMaterial 의 Load2D 호출과 같아야 함 (srgb -1 = albedoSrgb 를 따름).
 	struct TextureSlot
 	{
 		const char* key;
@@ -293,7 +297,7 @@ namespace
 		return L"";
 	}
 
-	// 씬·프리팹 JSON 의 재질 텍스처(색공간 포함), 모델 경로, 환경 맵.
+	// 씬·프리팹 JSON 의 재질·UI 텍스처(색공간 포함), 모델 경로, 환경 맵.
 	void CollectTextureUses(const fs::path& jsonPath, TextureCookInput& input)
 	{
 		std::ifstream file(jsonPath, std::ios::binary);
@@ -372,7 +376,8 @@ namespace
 		size_t keptOriginals = 0;          // 변환하지 못해 원본을 싣는 텍스처 (이미 DDS 등)
 	};
 
-	// 씬·프리팹이 쓰는 모델을 읽어(모델 자신의 재질도 사용처에 넣음 — 스크립트가 모델을 놓는 경우) 텍스처마다 CookForBuild 를 부름.
+	// 씬·프리팹이 쓰는 모델을 읽어(모델 자신의 재질도 사용처에 넣음 — 스크립트가 모델을 놓는 경우)
+	// 텍스처마다 CookForBuild 를 부름.
 	// 캐시가 없으면 여기서 변환하므로 처음 빌드는 오래 걸릴 수 있음 (4096² 한 장 약 3초).
 	TextureCookResult CookTextures(const std::vector<fs::path>& jsonFiles)
 	{
@@ -496,7 +501,8 @@ namespace
 		}
 	}
 
-	// 씬 이름의 구분자를 '\' 로 통일함 ("Final/Title.json" → "Final\\Title.json") — ListScenes 의 항목, .sherlock 의 startScene 과 같은 모양.
+	// 씬 이름의 구분자를 '\' 로 통일함 ("Final/Title.json" → "Final\\Title.json") —
+	// ListScenes 의 항목, .sherlock 의 startScene 과 같은 모양.
 	std::string NormalizeSceneName(std::string name)
 	{
 		std::replace(name.begin(), name.end(), '/', '\\');
@@ -560,9 +566,10 @@ GameBuilder::Result GameBuilder::Build(const Options& options)
 	}
 	const std::string startScene = NormalizeSceneName(options.startScene);
 
-	// 런타임 = SherlockGame.exe + SherlockEngine.dll(+ vcpkg DLL) — 모든 프로젝트가 같은 exe 를 씀 — 와
-	// 프로젝트의 <이름>Scripts.dll. Release 를 켰으면 엔진 솔루션의 SherlockGame 과 프로젝트의 스크립트 DLL
-	// 을 Release 로 빌드한 뒤 Release 폴더에서 가져옴.
+	// 런타임 = SherlockGame.exe + SherlockEngine.dll(+ vcpkg DLL)와 프로젝트의 <이름>Scripts.dll —
+	// 모든 프로젝트가 같은 exe 를 씀.
+	// Release 를 켰으면 엔진 솔루션의 SherlockGame 과 프로젝트의 스크립트 DLL 을 Release 로 빌드한 뒤
+	// Release 폴더에서 가져옴.
 	const std::wstring buildLog = GetBuildRoot() + L"msbuild.log";
 	std::wstring runtimeDir = Paths::GetExecutableDir();
 	const wchar_t* configuration = ScriptModule::GetConfiguration();
@@ -626,8 +633,8 @@ GameBuilder::Result GameBuilder::Build(const Options& options)
 			if (!CopyOne(entry.path(), out / entry.path().filename(), result.filesCopied, result.message)) return result;
 		}
 	}
-	// 스크립트 DLL 은 <게임 이름>Scripts.dll 로 둠 — 패키지의 .sherlock 이름이 게임 이름이고, 런타임은 exe
-	// 옆의 <프로젝트 이름>Scripts.dll 을 찾음 (AppBase::LoadProjectScripts).
+	// 스크립트 DLL 은 <게임 이름>Scripts.dll 로 둠 — 패키지의 .sherlock 이름이 게임 이름이고,
+	// 런타임은 exe 옆의 <프로젝트 이름>Scripts.dll 을 찾음 (AppBase::LoadProjectScripts).
 	if (fs::exists(scriptsDll, ec))
 	{
 		if (!CopyOne(scriptsDll, out / (Wide(options.name) + L"Scripts.dll"), result.filesCopied, result.message)) return result;
@@ -651,8 +658,9 @@ GameBuilder::Result GameBuilder::Build(const Options& options)
 		return result;
 	}
 
-	// 3a. 텍스처 변환: 패키지에 들어가는 씬(에셋 전부면 모든 씬)과 프리팹이 쓰는 텍스처를 DDS 로 만들어 두고, 변환본이 생긴 원본
-	//     PNG/JPG 는 아래 복사에서 뺌. 환경 맵(큐브)과 변환하지 못한 것(이미 DDS 등)은 원본을 실음.
+	// 3a. 텍스처 변환: 패키지에 들어가는 씬(에셋 전부면 모든 씬)과 프리팹이 쓰는 텍스처를 DDS 로 만들어 두고,
+	//     변환본이 생긴 원본 PNG/JPG 는 아래 복사에서 뺌.
+	//     환경 맵(큐브)과 변환하지 못한 것(이미 DDS 등)은 원본을 실음.
 	struct ExcludeScope
 	{
 		~ExcludeScope()
@@ -694,9 +702,8 @@ GameBuilder::Result GameBuilder::Build(const Options& options)
 		if (!CopyOne(scenePath, outAssets / L"Scenes" / Wide(startScene), result.filesCopied, result.message)) return result;
 		std::set<std::wstring> modelFolders, textures;
 		CollectReferences(scenePath, modelFolders, textures);
-		// 프리팹. 스크립트가 "Prefabs\Bullet.prefab" 같은 문자열로 Instantiate 하므로 씬 파일이 참조하지 않음
-		// — Prefabs 폴더를 통째로 복사하고, 프리팹이 쓰는 모델·텍스처도 씬과 같은 방식(같은 JSON 키)으로
-		// 모음.
+		// 프리팹. 스크립트가 "Prefabs\Bullet.prefab" 같은 문자열로 Instantiate 하므로 씬 파일이 참조하지 않음 —
+		// Prefabs 폴더를 통째로 복사하고, 프리팹이 쓰는 모델·텍스처도 씬과 같은 방식(같은 JSON 키)으로 모음.
 		{
 			std::string ignored;
 			CopyAssetTree(L"Prefabs", outAssets, result.filesCopied, ignored);   // 폴더가 없는 프로젝트도 있음
@@ -734,7 +741,8 @@ GameBuilder::Result GameBuilder::Build(const Options& options)
 		}
 		CopyAssetTree(L"Textures", outAssets, result.filesCopied, result.message);   // 이름만으로 참조되는 기본 텍스처(bumps_normal 등)를 위해 전부 복사
 		{
-			// 게임 UI 글꼴: 엔진 기본(Noto Sans KR)과 프로젝트 Assets\Fonts 를 통째로. 텍스트가 없는 게임도 기본 글꼴은 실음 (4.6 MB)
+			// 게임 UI 글꼴: 엔진 기본(Noto Sans KR)과 프로젝트 Assets\Fonts 를 통째로.
+			// 텍스트가 없는 게임도 기본 글꼴은 실음 (4.6 MB)
 			std::string fontError;
 			if (!CopyAssetTree(L"Fonts", outAssets, result.filesCopied, fontError))
 			{
@@ -743,9 +751,11 @@ GameBuilder::Result GameBuilder::Build(const Options& options)
 		}
 	}
 
-	// 3b. 변환된 DDS: 3a 가 쓴 것만 패키지의 TextureCache\ (프로젝트가 없는 게임의 캐시 위치)에 싣고, 이름 + 색공간 → 파일 목록
-	//     (manifest.json)을 씀. 게임은 이 목록으로 DDS 를 바로 읽음 (TextureImporter::FindCooked). 캐시 폴더의 옛 항목은 싣지 않음.
-	//     이전 빌드의 TextureCache\ 는 지우고 새로 만듦. DDS 를 싣지 못하면 원본도 없으므로 빌드를 실패로 함.
+	// 3b. 변환된 DDS: 3a 가 쓴 것만 패키지의 TextureCache\ (프로젝트가 없는 게임의 캐시 위치)에 실음.
+	//     이름 + 색공간 → 파일 목록을 manifest.json 에 씀.
+	//     게임은 이 목록으로 DDS 를 바로 읽음 (TextureImporter::FindCooked).
+	//     캐시 폴더의 옛 항목은 싣지 않고, 이전 빌드의 TextureCache\ 는 지우고 새로 만듦.
+	//     DDS 를 싣지 못하면 원본도 없으므로 빌드를 실패로 함.
 	{
 		const fs::path outCache = out / L"TextureCache";
 		fs::remove_all(outCache, ec);
@@ -771,8 +781,8 @@ GameBuilder::Result GameBuilder::Build(const Options& options)
 		std::ofstream outIni(ini, std::ios::binary | std::ios::trunc);
 		outIni << text;   // 같은 키가 앞에 있어도 마지막 값이 적용됨 (Config 는 키 → 값 맵)
 	}
-	// 5. 프로젝트 파일 사본: 런타임이 exe 옆에서 이 파일을 찾아 exe 폴더를 프로젝트 루트로 잡음 (engineRoot
-	//    가 비어 있으므로 모든 경로가 exe 옆을 가리킴).
+	// 5. 프로젝트 파일 사본: 런타임이 exe 옆에서 이 파일을 찾아 exe 폴더를 프로젝트 루트로 잡음
+	//    (engineRoot 가 비어 있으므로 모든 경로가 exe 옆을 가리킴).
 	{
 		nlohmann::json root;   // 문자열을 이어 붙이지 않음 — 하위 폴더 씬("Final\\Title.json")의 '\' 가 이스케이프되어야 런타임이 읽음
 		root["name"] = options.name;

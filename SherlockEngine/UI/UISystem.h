@@ -23,9 +23,11 @@ class UIScrollRect;
 class SHERLOCK_API UIMeshBuilder
 {
 public:
-	// 로컬 사각형의 네 모서리를 toCanvas 로 옮겨 쌓음. uv 는 (u0, v0) = 왼쪽 위, (u1, v1) = 오른쪽 아래 (텍스처 관례)
-	// glyph = 글리프 아틀라스 사각형 (텍스처 R 을 알파로, 정점 canvas 칸의 비트 16). 색에는 지금 요소의 틴트(Selectable 색 전환)를 곱하고,
-	// 정점 클립 사각형은 지금 마스크 (UIRectMask 의 교집합).
+	// 로컬 사각형의 네 모서리를 toCanvas 로 옮겨 쌓음.
+	// uv 는 (u0, v0) = 왼쪽 위, (u1, v1) = 오른쪽 아래 (텍스처 관례).
+	// glyph = 글리프 아틀라스 사각형 (텍스처 R 을 알파로, 정점 canvas 칸의 비트 16).
+	// 색에는 지금 요소의 틴트(Selectable 색 전환)를 곱하고,
+	// 정점 클립 사각형에는 지금 마스크(UIRectMask 의 교집합)를 넣음.
 	void AddQuad(const UIRect& rect, const UIAffine& toCanvas, const DirectX::XMFLOAT4& uvRect, uint32_t color, const std::string& texture, bool glyph = false);
 
 	// 글자 배치용 (UIText::Populate)
@@ -33,7 +35,7 @@ public:
 	bool AllowsPixelSnap() const { return m_pixelSnap; }       // 화면 공간 캔버스 (World 는 픽셀 격자가 없음)
 	FontLibrary& GetFonts() { return *m_fonts; }
 	GlyphAtlas& GetAtlas() { return *m_atlas; }
-	bool IsFinalPass() const { return m_finalPass; }           // 아틀라스가 넘쳐 다시 만드는 중이면 false 가 아님 — 넘친 글자를 □ 로 그릴 차례
+	bool IsFinalPass() const { return m_finalPass; }           // 넘친 글자를 □ 로 그릴 차례면 true (아틀라스가 넘쳐 다시 만들 때, 포화 상태일 때)
 	void ReportGlyphOverflow();                                // 마지막 시도에서도 못 넣은 글자 (경고 한 번)
 	// 텍스처 픽셀 크기 (9-slice·preserveAspect·레이아웃). 모르면 false
 	bool GetTextureSize(const std::string& name, uint32_t& width, uint32_t& height) const;
@@ -73,13 +75,22 @@ private:
 
 // 게임 UI 시스템. Engine 이 하나 가짐.
 //
-// Build 는 편집·재생 모두 매 프레임 부름 (OnGUI 뒤, Engine::Render 안에서 Renderer::Render 앞 — 에디터가 그 프레임에 씬 창 크기와 Inspector
-// 값을 바꾼 뒤): 캔버스 찾기 → World 먼저, sortOrder 정렬 → 루트 사각형(CanvasScaler) → 깊이 우선으로 RectTransform 계산
-// (레이아웃 그룹·Slider·Scrollbar·ScrollRect 가 정하는 자식 사각형은 이 프레임에만 덮어씀) → Graphic 이 사각형을 쌓음.
-// 결과는 CPU 그리기 목록과 메인 뷰의 히트 목록뿐이고 GPU 업로드는 Renderer::Render 안에서 함.
+// Build 는 편집·재생 모두 매 프레임 부름
+// (OnGUI 뒤, Engine::Render 안에서 Renderer::Render 앞 —
+// 에디터가 그 프레임에 씬 창 크기와 Inspector 값을 바꾼 뒤):
+//   캔버스 찾기
+//   → World 먼저, sortOrder 정렬
+//   → 루트 사각형(CanvasScaler)
+//   → 깊이 우선으로 RectTransform 계산
+//      (레이아웃 그룹·Slider·Scrollbar·ScrollRect 가 정하는 자식 사각형은 이 프레임에만 덮어씀)
+//   → Graphic 이 사각형을 쌓음.
+// 결과는 CPU 그리기 목록과 메인 뷰의 히트 목록뿐이고,
+// GPU 업로드는 Renderer::Render 안에서 함.
 //
-// Update 는 재생 중에만 Scene::Update 첫머리에서 부름 (PlayContext::ui): 지난 프레임의 히트 목록으로 포인터 이벤트(올림·누름·클릭·
-// 드래그·휠), 키보드·패드 내비게이션, 색 페이드, 스크롤 관성. 실행 중 상태는 모두 오브젝트 id 로 갖고 BeginPlay·EndPlay 에서 비움.
+// Update 는 재생 중에만 Scene::Update 첫머리에서 부름 (PlayContext::ui):
+// 지난 프레임의 히트 목록으로 포인터 이벤트(올림·누름·클릭·드래그·휠)를 처리하고,
+// 키보드·패드 내비게이션, 색 페이드, 스크롤 관성도 함께 처리함.
+// 실행 중 상태는 모두 오브젝트 id 로 갖고 BeginPlay·EndPlay 에서 비움.
 class SHERLOCK_API UISystem
 {
 public:
@@ -111,8 +122,8 @@ public:
 	void BeginPlay();                                   // 실행 중 상태 비움 (Scene::BeginPlay)
 	void EndPlay(Scene& scene);                         // 실행 중 상태·코드 리스너(AddListener) 비움 (Scene::EndPlay)
 	void Update(Scene& scene, Input& input, float dt);  // Scene::Update 첫머리
-	// 포인터가 놓인 출력 이미지의 창 클라이언트 좌표 사각형 (에디터: 씬 뷰 이미지, 게임: 창 전체). 프레임마다 정하지 않으면
-	// (0, 0, 메인 뷰 크기). enabled = false 면 포인터가 없는 것으로 봄.
+	// 포인터가 놓인 출력 이미지의 창 클라이언트 좌표 사각형 (에디터: 씬 뷰 이미지, 게임: 창 전체).
+	// 프레임마다 정하지 않으면 (0, 0, 메인 뷰 크기). enabled = false 면 포인터가 없는 것으로 봄.
 	void SetPointerViewport(float x, float y, float width, float height, bool enabled);
 
 	bool IsPointerOverUI() const { return m_pointerOverUI; }   // 지난 Update 에서 포인터가 raycastTarget Graphic 위였음
@@ -128,7 +139,8 @@ public:
 	// 메인 뷰 기준으로 계산한 요소의 화면 사각형 네 모서리 (출력 픽셀, 원점 왼쪽 위, y 아래 +). 순서: 왼쪽 아래, 오른쪽 아래,
 	// 오른쪽 위, 왼쪽 위. 이번 프레임에 캔버스 아래에서 계산되지 않은 오브젝트면 false. World 캔버스는 투영한 사각형.
 	bool GetScreenQuad(const GameObject* object, DirectX::XMFLOAT2 out[4]) const;
-	// 요소의 계산된 사각형 (부모 공간)과 부모 공간 → 출력 픽셀 변환에 쓰는 정보 (Rect 툴). Overlay 캔버스만 true
+	// 요소의 계산된 사각형 (부모 공간)과 부모 공간 → 출력 픽셀 변환에 쓰는 정보 (Rect 툴).
+	// GetElementGeometry 는 Overlay 캔버스의 요소만 true.
 	struct ElementGeometry
 	{
 		UIRect rect;               // 부모 공간 (회전·스케일 전)
@@ -141,8 +153,8 @@ public:
 		bool drivenAnchors = false;
 	};
 	bool GetElementGeometry(const GameObject* object, ElementGeometry& out) const;
-	// 출력 픽셀 위치의 UI 요소 (raycastTarget 과 무관하게 사각형이 있는 모든 요소, 위에 그린 것부터). after 가 있으면 그 다음 것
-	// (같은 자리 반복 클릭으로 아래 요소 고르기). 없으면 0
+	// 출력 픽셀 위치의 UI 요소 (raycastTarget 과 무관하게 사각형이 있는 모든 요소, 위에 그린 것부터).
+	// after 가 있으면 그 다음 것 (같은 자리 반복 클릭으로 아래 요소 고르기). 없으면 0
 	uint64_t PickElement(float px, float py, uint64_t after = 0) const;
 
 	// 오브젝트가 캔버스 아래에 있는가 (캔버스 루트 자신 포함). 에디터가 기즈모·Transform 위치 칸을 숨길 때 씀.
@@ -179,7 +191,7 @@ private:
 	{
 		bool anchors = false;
 		DirectX::XMFLOAT2 anchorMin{ 0.0f, 0.0f }, anchorMax{ 1.0f, 1.0f };
-		bool axis[2] = {};          // 부모 사각형 기준 위치·크기 (x: 왼쪽에서, y: 위에서)
+		bool axis[2] = {};          // 레이아웃 그룹이 정한 축. pos·size 는 부모 사각형 기준 (x: 왼쪽에서, y: 위에서)
 		float pos[2] = {};
 		float size[2] = {};
 		DirectX::XMFLOAT2 offset{ 0.0f, 0.0f };   // ScrollRect 가 옮긴 양 (부모 공간)
@@ -218,7 +230,8 @@ private:
 	std::vector<const GameObject*> LayoutChildrenOf(const GameObject& object) const;
 	void ComputeTint(const GameObject& object, const UISelectable& selectable);
 
-	// 포인터 → 캔버스 좌표 (캔버스 행렬의 역, World 는 z = 0 평면과의 교점). w = 투영 깊이 (가까운 World 캔버스 고르기)
+	// 포인터 → 캔버스 좌표 (캔버스 행렬의 역, World 는 z = 0 평면과의 교점).
+	// w = 투영 깊이 (가까운 World 캔버스 고르기)
 	bool PixelToCanvas(const CanvasInfo& canvas, float px, float py, DirectX::XMFLOAT2& out, float* w = nullptr) const;
 	bool PixelToLocal(uint64_t id, float px, float py, DirectX::XMFLOAT2& local) const;   // 요소 rect 공간
 	bool PixelToParent(uint64_t id, float px, float py, DirectX::XMFLOAT2& out) const;    // 요소의 부모 공간
@@ -260,7 +273,8 @@ private:
 	const Scene* m_buildScene = nullptr;
 	uint32_t m_viewIndex = 0;
 	float m_viewScale = 1.0f;
-	// 아래 맵들은 Build 마다 비우고 다시 채움 — 노드를 풀에서 재사용해 요소마다 힙 할당하지 않음 (요소 1,000 개 씬 Release UI Build 0.52 → 0.48 ms)
+	// 아래 맵들은 Build 마다 비우고 다시 채움 — 노드를 풀에서 재사용해 요소마다 힙 할당하지 않음
+	// (요소 1,000 개 씬 Release UI Build 0.52 → 0.48 ms)
 	using MeasureCache = std::pmr::unordered_map<const GameObject*, LayoutSize>;
 	std::pmr::unsynchronized_pool_resource m_framePool;
 	std::pmr::unordered_map<const GameObject*, Driven> m_driven{ &m_framePool };
@@ -289,7 +303,7 @@ private:
 	uint64_t m_dragId = 0;        // 드래그 대상 (Slider·Scrollbar·ScrollRect)
 	bool m_dragStarted = false;   // ScrollRect: 문턱을 넘어 드래그 중 (누른 버튼은 클릭 취소)
 	float m_pressX = 0.0f, m_pressY = 0.0f;
-	float m_scrollbarGrab = 0.0f; // Scrollbar: 손잡이 안에서 잡은 위치 (0~1 의 몇 배)
+	float m_scrollbarGrab = 0.0f; // Scrollbar: 손잡이 시작 쪽 끝에서 잡은 곳까지의 거리 (영역 rect 공간 단위)
 	uint64_t m_selectedId = 0;
 	bool m_selectionVisible = false;
 	bool m_pointerOverUI = false;

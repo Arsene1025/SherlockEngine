@@ -73,8 +73,10 @@ void D3D12CommandList::BeginFrame(ID3D12GraphicsCommandList* list)
 
 namespace
 {
-	// PIX 이벤트 런타임(WinPixEventRuntime)의 옛 형식과 같음: metadata 0 = "UTF-16 문자열" (WINPIX_EVENT_UNICODE_VERSION),
-	// data = 널 종료 UTF-16, size = 널 포함 바이트 수. RenderDoc·PIX 둘 다 이 형식을 읽음. 라이브러리 없이 쓰려고 직접 만듦.
+	// PIX 이벤트 런타임(WinPixEventRuntime)의 옛 형식과 같음:
+	// metadata 0 = "UTF-16 문자열" (WINPIX_EVENT_UNICODE_VERSION),
+	// data = 널 종료 UTF-16, size = 널 포함 바이트 수.
+	// RenderDoc·PIX 둘 다 이 형식을 읽음. 라이브러리 없이 쓰려고 직접 만듦.
 	constexpr UINT kPixEventUnicodeVersion = 0;
 
 	// UTF-8 → UTF-16. 마커 이름은 짧으므로 고정 버퍼 (127 자가 넘으면 빈 이름).
@@ -712,7 +714,8 @@ void D3D12CommandList::Barrier(TextureHandle handle, ResourceState after)
 	if (before == after) return;   // 전이 없음 (통계에도 세지 않음)
 	++m_stats.barriers;
 
-	// SRV 없는 깊이는 DENY_SHADER_RESOURCE 로 만들어져 셰이더 리소스 상태 비트를 가질 수 없음 — DepthRead 에서 그 비트를 뺌.
+	// SRV 없는 깊이는 DENY_SHADER_RESOURCE 로 만들어져 셰이더 리소스 상태 비트를 가질 수 없음 —
+	// DepthRead 에서 그 비트를 뺌.
 	// before 도 같은 규칙으로 바꿔야 직전 배리어의 after 와 정확히 맞음.
 	const bool denySrv = !(texture->desc.bindFlags & TextureBind_ShaderResource);
 	auto toD3D12 = [denySrv](ResourceState state)
@@ -991,8 +994,9 @@ void D3D12CommandList::CopyBuffer(BufferHandle dst, BufferHandle src)
 		Log::Error("CopyBuffer : 크기가 다름 (%s %u, %s %u).", d->name.c_str(), d->desc.size, s->name.c_str(), s->desc.size);
 		return;
 	}
-	// 버퍼는 COMMON 에서 COPY_* 로 암묵적으로 승격되므로 배리어가 필요 없음. 대신 Common (또는 이미 승격된 같은 복사
-	// 상태)이어야 하고, 승격된 상태를 기록해 둠 — 그래야 뒤따르는 명시적 배리어의 before 가 맞음.
+	// 버퍼는 COMMON 에서 COPY_* 로 암묵적으로 승격되므로 배리어가 필요 없음.
+	// 대신 Common (또는 이미 승격된 같은 복사 상태)이어야 하고, 승격된 상태를 기록해 둠 —
+	// 그래야 뒤따르는 명시적 배리어의 before 가 맞음.
 	if ((d->state != ResourceState::Common && d->state != ResourceState::CopyDest) ||
 		(s->state != ResourceState::Common && s->state != ResourceState::CopySource))
 	{

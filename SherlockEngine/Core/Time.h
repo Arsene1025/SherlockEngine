@@ -30,8 +30,8 @@ public:
 	float GetInterpolationAlpha() const { return m_fixedStep > 0.0f ? m_accumulator / m_fixedStep : 0.0f; }
 
 	float maxDeltaTime = 0.25f;   // 디버거 정지나 창 이동 뒤에 생기는 거대한 dt 를 자름
-	// 0 보다 크면 dt 를 이 값으로 고정 (--fixed-dt=, 자동 검증용 — docs/features/tsr/tsr-plan.html 0단계). 총 시간도 이 값만큼씩 늘림.
-	// 실제 시계는 FPS 표시에만 씀.
+	// 0 보다 크면 dt 를 이 값으로 고정 (--fixed-dt=, 자동 검증용 — docs/features/tsr/tsr-plan.html 0단계).
+	// 총 시간도 이 값만큼씩 늘림. 실제 시계는 FPS 표시에만 씀.
 	float forcedDeltaTime = 0.0f;
 	uint32_t maxFixedStepsPerFrame = 8;
 

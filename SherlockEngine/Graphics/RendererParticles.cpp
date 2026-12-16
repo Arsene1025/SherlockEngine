@@ -14,11 +14,13 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-//   BuildDrawList → CollectEmitter        이미터 컴포넌트를 찾아 월드 위치·방향과 함께 모음
-//   UpdateParticleEmitters (업로드 구간)   버퍼·셋을 만들거나 크기를 맞추고, 원하는 생성 수를 정해 b8 (b9, b10) 을 올림
-//   RenderScenePass (메인 뷰, 패스 1 뒤)  SimulateParticles: [Reset] → Sim (간접 디스패치 + 깊이 충돌) → Args (스레드 1개) → Emit
-//   RenderScenePass (뷰마다, 패스 2 전)   SortParticles: 알파 이미터만 바이토닉 정렬
-//   패스 2 (읽기 전용 깊이) → DrawParticles   DrawInstancedIndirect — 인스턴스 수 = GPU 가 센 생존 수
+//   BuildDrawList → CollectEmitter           이미터 컴포넌트를 찾아 월드 위치·방향과 함께 모음
+//   UpdateParticleEmitters (업로드 구간)     버퍼·셋을 만들거나 크기를 맞추고, 원하는 생성 수를 정해
+//                                            b8 을 올림 (필요하면 b9 충돌 상수·b10 정렬용 뷰 행렬도)
+//   RenderScenePass (메인 뷰, 패스 1 뒤)     SimulateParticles: [Reset] → Sim (간접 디스패치 + 깊이 충돌)
+//                                            → Args (스레드 1개) → Emit
+//   RenderScenePass (뷰마다, 패스 2 전)      SortParticles: 알파 이미터만 바이토닉 정렬
+//   패스 2 (읽기 전용 깊이) → DrawParticles  DrawInstancedIndirect — 인스턴스 수 = GPU 가 센 생존 수
 //
 // CPU 는 생성률만 앎. 살아 있는 파티클 수와 위치는 GPU 의 생존·사망 목록과 개수 버퍼에만 있음 (읽어 오지 않음).
 // 생존 목록은 두 개를 번갈아 씀: 시뮬레이션이 지난 프레임 목록(입력)을 읽어 이번 프레임 목록(출력)에 씀.
@@ -54,29 +56,30 @@ void Renderer::CollectEmitter(const GameObject& object, const XMMATRIX& world)
 	}
 }
 
-// 효과 시간 dt (파티클·궤적·낙뢰가 같이 씀). 낙뢰가 조명보다 먼저 시간을 진행해야 해서 UpdateParticleEmitters 안에서
-// Render 맨 앞(조명 준비 전)으로 옮김 — 계산은 그대로라 값이 같음 (docs/features/lightning/lightning-plan.html 4.3).
+// 효과 시간 dt (파티클·궤적·낙뢰가 같이 씀). 낙뢰가 조명보다 먼저 시간을 진행해야 해서
+// UpdateParticleEmitters 안에서 Render 맨 앞(조명 준비 전)으로 옮김 —
+// 계산은 그대로라 값이 같음 (docs/features/lightning/lightning-plan.html 4.3).
 void Renderer::ComputeEffectDt(float totalTime)
 {
 	//이번 프레임 시뮬레이션 시간.
 	float dt = 0.0f;
-	//고정 된 값이 매 프레임 dt가 됨. 0.015를 주면 실제 시간과 관계없이 매 프레임 0.015씩 진행
-	//테스트할 때 매번 같은 화면이 나오게 하려는 의도.
+	// 고정된 값이 매 프레임 dt가 됨. 0.015를 주면 실제 시간과 관계없이 매 프레임 0.015씩 진행
+	// 테스트할 때 매번 같은 화면이 나오게 하려는 의도.
 	if (m_settings.particleFixedStep > 0.0f)
 	{
 		dt = m_settings.particleFixedStep;
 	}
-	//std::clamp(x, lo, hi)는 [lo, hi] 범위 안으로 잘라 줌.
-	//totalTime - m_lastParticleTime <- 지난 프레임부터 흐른 시간
-	//지난 프레임으로 부터 흐른 시간을 0~0.1사이로 클램프해서 dt로 사용
+	// std::clamp(x, lo, hi)는 [lo, hi] 범위 안으로 잘라 줌.
+	// totalTime - m_lastParticleTime <- 지난 프레임부터 흐른 시간
+	// 지난 프레임으로부터 흐른 시간을 0~0.1 사이로 클램프해서 dt로 사용
 	else if (m_lastParticleTime >= 0.0f)
 	{
 		dt = std::clamp(totalTime - m_lastParticleTime, 0.0f, kMaxParticleStep);
 	}
-	//totalTime -> 엔진 시계의 경과 시간
-	//deltaTime을 받아도 되지만 Render함수인자에 delta가 없음
-	//Render의 인자를 늘리기 보다는 직접 계산이 맞을 듯
-	//다음 프레임의 dt계산을 위해 totalTime저장
+	// totalTime -> 엔진 시계의 경과 시간
+	// deltaTime을 받아도 되지만 Render 함수 인자에 delta가 없음
+	// Render의 인자를 늘리기보다는 직접 계산이 맞을 듯
+	// 다음 프레임의 dt 계산을 위해 totalTime 저장
 	m_lastParticleTime = totalTime;
 	//검 궤적(UpdateTrails)도 같은 dt 를 씀. 거기서 m_lastParticleTime 으로 다시 구하면 0 이 되므로 여기서 남겨 둠
 	m_effectDt = dt;
@@ -90,14 +93,14 @@ void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
 	// 이번 프레임 시뮬레이션 시간: Render 앞의 ComputeEffectDt 가 구해 둔 값 (궤적·낙뢰와 같은 dt)
 	const float dt = m_effectDt;
 
-	//FrameEmitter는 입자를 나타내는 것이 아님
-	//ParticleEmitter 컴포넌트 하나.
-	//한 오브젝트에 이미터가 여러개 붙어있으면 FrameEmitter도 여러개 생김
+	// FrameEmitter는 입자를 나타내는 것이 아님
+	// ParticleEmitter 컴포넌트 하나.
+	// 한 오브젝트에 이미터가 여러 개 붙어 있으면 FrameEmitter도 여러 개 생김
 	/*
 			       ParticleEmitter                      FrameEmitter
-	소유		  씬(Gameobject에 붙은 컴포넌트)       렌더러(m_frameEmitters)
-	수명		  오브젝트가 존재하는 한 계속           한 프레임(메 프레임 비우고 채움)
-	내용       사용자가 정하는 설정 값              렌더러가 이번 프레임의 쓸 값(키, ParticleEmitter포인터, 위치)
+	소유		  씬(GameObject에 붙은 컴포넌트)       렌더러(m_frameEmitters)
+	수명		  오브젝트가 존재하는 한 계속           한 프레임(매 프레임 비우고 채움)
+	내용       사용자가 정하는 설정 값              렌더러가 이번 프레임에 쓸 값(키, ParticleEmitter포인터, 위치, 방향)
 	*/
 	for (const FrameEmitter& frame : m_frameEmitters)
 	{
@@ -121,16 +124,16 @@ void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
 			{
 				gpu.constants = m_device->CreateBuffer(BufferDesc{ .size = sizeof(ParticleEmitterConstants), .usage = BufferUsage::Dynamic, .bindFlags = BufferBind_Constant, .debugName = "CB_ParticleEmitter" });
 			}
-			//실제 입자 데이터는 particles 버퍼에 존재함.
-			//capacity만큼의 칸에 Particle(위치, 나이, 속도, 수명)하나씩 들어감
+			// 실제 입자 데이터는 particles 버퍼에 존재함.
+			// capacity만큼의 칸에 Particle(위치, 나이, 속도, 수명) 하나씩 들어감
 			gpu.particles = m_device->CreateBuffer(BufferDesc{ .size = capacity * kParticleStride, .usage = BufferUsage::Default, .bindFlags = BufferBind_ShaderResource | BufferBind_UnorderedAccess, .stride = kParticleStride, .debugName = "SB_Particles" });
 			//particles에서 지금 비어 있는 칸의 번호를 모아놓음
 			//Sim이 칸 번호를 넣고, Emit은 번호를 꺼냄
 			//스택이 비면 더 태어나지 않음
 			gpu.deadList = m_device->CreateBuffer(BufferDesc{ .size = capacity * 4, .usage = BufferUsage::Default, .bindFlags = BufferBind_UnorderedAccess, .stride = 4, .debugName = "SB_ParticleDead" });
-			//살아있는 파티클 데이터
-			//2개인 이유 -> GPU 쓰레드 읽기, 쓰기 동시접근 때문에.
-			//한 프레임에서 읽기용, 쓰기용을 나눈 다음에 프레임이 바뀔 때 둘의 역할을 바꿈
+			// 살아 있는 파티클의 번호 목록 (번호 하나 4바이트, 파티클 데이터는 따로 있음)
+			// 2개인 이유 -> GPU 쓰레드 읽기, 쓰기 동시접근 때문에.
+			// 한 프레임에서 읽기용, 쓰기용을 나눈 다음에 프레임이 바뀔 때 둘의 역할을 바꿈
 			for (uint32_t i = 0; i < 2; ++i)
 			{
 				gpu.aliveLists[i] = m_device->CreateBuffer(BufferDesc{ .size = capacity * 4, .usage = BufferUsage::Default, .bindFlags = BufferBind_ShaderResource | BufferBind_UnorderedAccess, .stride = 4, .debugName = i == 0 ? "SB_ParticleAlive0" : "SB_ParticleAlive1" });
@@ -141,10 +144,10 @@ void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
 			//칸 번호는  kCounter*
 			gpu.counters = m_device->CreateBuffer(BufferDesc{ .size = kParticleCounterCount * 4, .usage = BufferUsage::Default, .bindFlags = BufferBind_ShaderResource | BufferBind_UnorderedAccess, .stride = 4, .debugName = "SB_ParticleCounters" });   // SRV: 정렬이 생존 수를 읽음
 			// 간접 인자 버퍼는 구조체 버퍼일 수 없음 (D3D11 의 DRAWINDIRECT_ARGS 는 BUFFER_STRUCTURED 와 함께 못 씀) → raw.
-			//간접 호출에 넘기는 인자 버퍼 Args커널이 두 가지를 씀
-			//{6, 생존 수, 0, 0}: DrawInstancedIndirect가 생존 수만큼 쿼드를 그림
-			//{그룹 수, 1, 1}: 다음 Sim의 DispatchIndirect
-			//생존 수는 GPU에서 정해져서 CPU 개입 없이 그리기와 디스패치 크기를 GPU가 정할 수 있게
+			// Args 커널이 간접 호출에 넘길 인자 버퍼에 두 가지를 씀:
+			//   {6, 생존 수, 0, 0}:  DrawInstancedIndirect가 생존 수만큼 쿼드를 그림
+			//   {그룹 수, 1, 1}:     다음 Sim의 DispatchIndirect
+			// 생존 수는 GPU 에서 정해지므로, CPU 개입 없이 GPU 가 그리기와 디스패치 크기를 정할 수 있음.
 			gpu.args = m_device->CreateBuffer(BufferDesc{ .size = kParticleArgsSize, .usage = BufferUsage::Default, .bindFlags = BufferBind_Raw | BufferBind_UnorderedAccess | BufferBind_IndirectArgs, .debugName = "RB_ParticleArgs" });
 			//셰이더에 바인딩 할 버퍼 묶음(리소스 셋) 세 종류를 parity 0/1용으로 하나씩
 			// parity는 어느 쪽이 입력인지 나타내는 0,1값
@@ -207,8 +210,8 @@ void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
 			}
 		}
 
-		// 원하는 생성 수: 초당 spawnRate × dt. 소수 부분은 다음 프레임으로 넘겨 낮은 생성률도 평균이 맞게. 새 버퍼를
-		// 지우는 프레임에는 생성하지 않음 (1단계와 같은 순서 — 고정 스텝에서 1단계와 같은 파티클이 나오게).
+		// 원하는 생성 수: 초당 spawnRate × dt. 소수 부분은 다음 프레임으로 넘겨 낮은 생성률도 평균이 맞게.
+		// 새 버퍼를 지우는 프레임에는 생성하지 않음 (1단계와 같은 순서 — 고정 스텝에서 1단계와 같은 파티클이 나오게).
 		uint32_t spawnCount = 0;
 		if (!gpu.needsReset)
 		{
@@ -222,10 +225,13 @@ void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
 			spawnCount = static_cast<uint32_t>((std::min)(whole, static_cast<float>(capacity)));
 		}
 
-		// 쉬는 이미터 (docs/features/vfx-gpu-particles/particle-idle-skip-plan.html 2.1·2.2): 지난번 Sim 뒤로 살아 있을 수 있는 입자가
-		// 없고 (drainLeft 0) 이번 프레임에 낼 입자도 없으면 활성 목록에 넣지 않음 → 시뮬레이션·정렬·그리기를 모두 건너뜀.
-		// parity 를 뒤집지 않으므로 버퍼는 마지막 Sim 직후 그대로 (생존 0, 다음 Sim 디스패치 0 그룹) — 깨어나는 프레임은 그 바로 다음 프레임과 같음.
-		// lastSeenFrame 은 위에서 갱신했으므로 GPU 리소스는 남음. 씨앗은 늘려서 깨어난 뒤 난수열이 건너뛰지 않았을 때와 같게.
+		// 쉬는 이미터 (docs/features/vfx-gpu-particles/particle-idle-skip-plan.html 2.1·2.2):
+		// 지난번 Sim 뒤로 살아 있을 수 있는 입자가 없고 (drainLeft 0) 이번 프레임에 낼 입자도 없으면
+		// 활성 목록에 넣지 않음 → 시뮬레이션·정렬·그리기를 모두 건너뜀.
+		// parity 를 뒤집지 않으므로 버퍼는 마지막 Sim 직후 그대로 (생존 0, 다음 Sim 디스패치 0 그룹) —
+		// 깨어나는 프레임은 마지막 Sim 이 돈 프레임의 바로 다음 프레임과 같음.
+		// lastSeenFrame 은 위에서 갱신했으므로 GPU 리소스는 남음.
+		// seed 는 늘려서 깨어난 뒤 난수열이 건너뛰지 않았을 때와 같게 함.
 		if (m_settings.particleIdleSkip && !gpu.needsReset && spawnCount == 0 && gpu.drainLeft <= 0.0f)
 		{
 			++gpu.seed;
@@ -376,8 +382,9 @@ void Renderer::UpdateParticleEmitters(float totalTime, const Camera& camera)
 		}
 	}
 
-	// 충돌 상수 (b9): 메인 카메라. 적분 패스가 충돌 셋을 늘 바인딩하므로 이미터가 있는 프레임에는 올림 (D3D12 Dynamic
-	// 버퍼는 그 프레임에 쓴 것만 바인딩됨). 시뮬레이션은 메인 씬 패스 사이에서 메인 뷰의 깊이를 읽음.
+	// 충돌 상수 (b9): 메인 카메라. 적분 패스가 충돌 셋을 늘 바인딩하므로 이미터가 있는 프레임에는 올림
+	// (D3D12 Dynamic 버퍼는 그 프레임에 쓴 것만 바인딩됨).
+	// 시뮬레이션은 메인 씬 패스 사이에서 메인 뷰의 깊이를 읽음.
 	if (!m_activeEmitterKeys.empty() && m_particleCollisionCB.IsValid())
 	{
 		const XMMATRIX viewProj = camera.GetViewMatrix() * camera.GetProjectionMatrix();
@@ -441,7 +448,8 @@ void Renderer::SimulateParticles(RHI::CommandList& cmd, const ViewTarget& view)
 		const ResourceSetHandle simSet = gpu.simSets[gpu.parity];
 		//커널들이 UAV로 쓰는 버퍼 전부. 상태 전이와 UAV 배리어를 이 목록에 한꺼번에 검
 		const BufferHandle written[] = { gpu.particles, gpu.deadList, aliveIn, aliveOut, gpu.counters, gpu.args };
-		// 앞 디스패치가 쓴 것을 다음 디스패치가 읽거나 다시 씀 → 그 사이마다 UAV 배리어 (D3D12. D3D11 은 런타임이 알아서 함).
+		// 앞 디스패치가 쓴 것을 다음 디스패치가 읽거나 다시 씀 → 그 사이마다 UAV 배리어
+		// (D3D12. D3D11 은 런타임이 알아서 함).
 		auto uavBarrierAll = [&]()
 		{
 			for (const BufferHandle& b : written)
@@ -456,8 +464,8 @@ void Renderer::SimulateParticles(RHI::CommandList& cmd, const ViewTarget& view)
 			cmd.SetComputeResourceSet(kSetParticleSim, set);
 		};
 
-		// 쓰기 전 UnorderedAccess. 버퍼 상태는 프레임 끝에 Common 으로 돌아가므로 매 프레임 필요. D3D11 에서는 이
-		// 전이가 지난 프레임에 VS t21 / t22 에 남은 SRV 바인딩을 풀어 줌.
+		// 쓰기 전 UnorderedAccess. 버퍼 상태는 프레임 끝에 Common 으로 돌아가므로 매 프레임 필요.
+		// D3D11 에서는 이 전이가 지난 프레임에 VS t21 / t22 에 남은 SRV 바인딩을 풀어 줌.
 		for (const BufferHandle& b : written)
 		{
 			cmd.Barrier(b, ResourceState::UnorderedAccess);
@@ -475,10 +483,11 @@ void Renderer::SimulateParticles(RHI::CommandList& cmd, const ViewTarget& view)
 			gpu.needsReset = false;
 		}
 
-		// 지난 프레임 생존 목록 적분. 그룹 수는 GPU 가 앎 (인자 버퍼 바이트 16) → 간접 디스패치. 인자로 읽는 동안
-		// 인자 버퍼는 IndirectArgument 상태여야 하고 UAV 로 바인딩할 수도 없음 → u5 가 없는 셋 (개수는 u4 에 셈).
-		//2. Sim: 입자를 움직이고 생사 판정
-		//산 것은 출력 생존 목록에, 죽은 것은 사망 목록에 번호를 넣음
+		// 2. Sim: 입자를 움직이고 생사 판정
+		// 산 것은 출력 생존 목록에, 죽은 것은 사망 목록에 번호를 넣음.
+		// 지난 프레임 생존 목록 적분. 그룹 수는 GPU 가 앎 (인자 버퍼 바이트 16) → 간접 디스패치.
+		// 인자로 읽는 동안 인자 버퍼는 IndirectArgument 상태여야 하고 UAV 로 바인딩할 수도 없음
+		// → u5 가 없는 셋 (개수는 u4 에 셈).
 		cmd.Barrier(gpu.args, ResourceState::IndirectArgument);
 		//args(u5)가 없는 stepSets를 꽂음
 		run(simPipeline, gpu.stepSets[gpu.parity]);
@@ -503,18 +512,20 @@ void Renderer::SimulateParticles(RHI::CommandList& cmd, const ViewTarget& view)
 			cmd.Dispatch((gpu.spawnCount + kParticleGroupSize - 1) / kParticleGroupSize, 1, 1);
 		}
 
-		// 쉬는 이미터 판정 (particle-idle-skip-plan 2.1). 여기서 줄이는 이유: 입자 나이는 Sim 이 실제로 돈 프레임에만 늘어남. 위에서
-		// 일찍 돌아간 프레임에 CPU 쪽에서 줄이면 입자가 남은 이미터를 재울 수 있음. 설정을 꺼도 늘 갱신 (실행 중에 켜도 맞는 값).
+		// 쉬는 이미터 판정 (particle-idle-skip-plan 2.1).
+		// 여기서 줄이는 이유: 입자 나이는 Sim 이 실제로 돈 프레임에만 늘어남.
+		// 위에서 일찍 돌아간 프레임에 CPU 쪽에서 줄이면 입자가 남은 이미터를 재울 수 있음.
+		// 설정을 꺼도 늘 갱신 (실행 중에 켜도 맞는 값).
 		gpu.drainLeft = (std::max)(gpu.drainLeft - gpu.stepDt, 0.0f);   // 이번 Sim 이 모든 입자 나이에 stepDt 를 더함
 		if (gpu.spawnCount > 0)
 		{
 			gpu.drainLeft = (std::max)(gpu.drainLeft, gpu.spawnLifetime + kParticleIdleMargin);   // 이번에 태어난 입자의 수명 상한 (Emit 의 나이는 0 이상)
 		}
 
-		// 메인·미리보기 패스의 VS 가 t21 (파티클) · t22 (출력 생존 목록) 로 읽고, 그리기가 인자 버퍼를 읽음. 정렬은
-		// 파티클·생존 목록·개수 (t24) 를 SRV 로 읽음.
-		//쓰기는 끝났으니 읽는 쪽에 맞는 상태로 바꿈
-		//입자·출력 생존 목록·카운터는 SRV, args는 그리기의 간접 인자
+		// 메인·미리보기 패스의 VS 가 t21 (파티클) · t22 (출력 생존 목록) 로 읽고, 그리기가 인자 버퍼를 읽음.
+		// 정렬은 파티클·생존 목록·개수 (t24) 를 SRV 로 읽음.
+		// 쓰기는 끝났으니 읽는 쪽에 맞는 상태로 바꿈
+		// 입자·출력 생존 목록·카운터는 SRV, args는 그리기의 간접 인자
 		cmd.Barrier(gpu.particles, ResourceState::ShaderResource);
 		cmd.Barrier(aliveOut, ResourceState::ShaderResource);
 		cmd.Barrier(gpu.counters, ResourceState::ShaderResource);
@@ -538,8 +549,9 @@ bool Renderer::EnsureParticleSortSteps(uint32_t count)
 			sc.k = k;
 			sc.j = j;
 			ParticleSortStep step;
-			//값이 안 바뀌니 Default 버퍼에 초기 데이터로 넣고 끝
-			//디스패치마다 다른 값을 Dynamic 버퍼 하나에 다시 올릴 수 없어서 (D3D12 프레임당 한 번 규칙) 단계마다 버퍼를 따로 둠
+			// 값이 안 바뀌니 Default 버퍼에 초기 데이터로 넣고 끝
+			// 디스패치마다 다른 값을 Dynamic 버퍼 하나에 다시 올릴 수 없어서 (D3D12 프레임당 한 번 규칙)
+			// 단계마다 버퍼를 따로 둠
 			step.constants = m_device->CreateBuffer(BufferDesc{ .size = sizeof(sc), .usage = BufferUsage::Default, .bindFlags = BufferBind_Constant, .debugName = "CB_ParticleSortStep" }, &sc);
 			step.set = m_device->CreateResourceSet(ResourceSetDesc{
 				.layout = m_layouts[Layout_ParticleSortStep], .bindings = { { .buffer = step.constants } }, .debugName = "Set_ParticleSortStep" });
@@ -625,8 +637,9 @@ void Renderer::DrawParticles(RHI::CommandList& cmd, const ViewTarget& view, uint
 	++m_stats.pipelineSwitches;
 	cmd.SetResourceSet(kSetFrame, m_frameSet);                      // b0 = 지금 뷰의 카메라 (미리보기 패스는 b0 를 다시 올렸음)
 	cmd.SetResourceSet(kSetParticleDepth, view.particleDepthSet);   // t23 = 이 뷰의 깊이 (소프트 파티클)
-	// 알파 이미터 먼저 (이미터 안은 정렬됨, 이미터끼리는 정렬하지 않음), 가산 이미터는 그 위에 — 가산은 순서와 상관없음.
-	//pass 0 = 정렬된(알파) 이미터, pass 1 = 나머지(가산, 정렬 못 한 알파)
+	// 알파 이미터 먼저 (이미터 안은 정렬됨, 이미터끼리는 정렬하지 않음),
+	// 가산 이미터는 그 위에 — 가산은 순서와 상관없음.
+	// pass 0 = 정렬된(알파) 이미터, pass 1 = 나머지(가산, 정렬 못 한 알파)
 	for (uint32_t pass = 0; pass < 2; ++pass)
 	{
 		for (const uint64_t key : m_activeEmitterKeys)
@@ -652,9 +665,10 @@ PipelineHandle Renderer::GetParticlePipeline()
 	return m_particlePipeline;
 }
 
-//이미터 하나의 GPU 버퍼·셋을 지우고 핸들을 비움
-//includeConstants = false: capacity가 바뀌어 다시 만들 때. 상수 버퍼(b8)는 크기가 capacity와 상관없어서 남겨 두고 재사용
-//includeConstants = true: 이미터가 사라졌을 때(삭제, 꺼짐)와 종료 때. 상수 버퍼까지 지움
+// 이미터 하나의 GPU 버퍼·셋을 지우고 핸들을 비움
+// includeConstants = false: capacity가 바뀌어 다시 만들 때.
+// 상수 버퍼(b8)는 크기가 capacity와 상관없어서 남겨 두고 재사용
+// includeConstants = true: 이미터가 사라졌을 때(삭제, 꺼짐)와 종료 때. 상수 버퍼까지 지움
 void Renderer::DestroyGpuEmitter(GpuEmitter& gpu, bool includeConstants)
 {
 	//parity 0/1 두 벌: 시뮬레이션·간접 디스패치·그리기 셋, 생존 목록

@@ -2,10 +2,12 @@
 
 // 낙뢰 VS. 정점 버퍼 없이 Draw((점 수 − 1) × 6) — 구간 하나 (이웃한 두 점) = 사각형 하나 = 삼각형 2개, 정점 6개.
 // 경로는 월드에 고정되어 있고, 폭 방향만 카메라를 향함: 옆 = normalize(cross(접선, 카메라 − 점)).
-// 접선은 점마다 이웃 두 점으로 구함 → 이웃한 두 사각형이 같은 모서리를 써서 꺾인 곳에 틈·겹침이 없음 (가산에서 밝은 점이 안 생김).
+// 접선은 점마다 이웃 두 점으로 구함 →
+// 이웃한 두 사각형이 같은 모서리를 써서 꺾인 곳에 틈·겹침이 없음 (가산에서 밝은 점이 안 생김).
 // 후처리 단계(TAA 뒤)에서 그리므로 지터 없는 행렬(unjitteredViewProj)로 투영 — 띠가 프레임마다 흔들리지 않음.
 //
-//   b0  : PerFrame (view, proj, unjitteredViewProj, cameraPosition, screenParams — 뷰마다 올라오므로 미리보기 뷰도 같은 드로우)
+//   b0  : PerFrame (view, proj, unjitteredViewProj, cameraPosition, screenParams —
+//       뷰마다 올라오므로 미리보기 뷰도 같은 드로우)
 //   b8  : 번개 상수
 //   t21 : 점 배열
 
@@ -33,7 +35,8 @@ LightningVSOutput VS_Lightning(uint vertexId : SV_VertexID)
     output.u = 0.0f;
     output.brightness = 0.0f;
     output.viewZ = 0.0f;
-    // 뒤 점이 새 줄의 시작(두 줄 사이)이거나 선도가 아직 닿지 않은 구간: 여섯 정점을 한 점으로 모아 넓이 0 (래스터라이저가 버림)
+    // 뒤 점이 새 줄의 시작(두 줄 사이)이거나 선도가 아직 닿지 않은 구간:
+    // 여섯 정점을 한 점으로 모아 넓이 0 (래스터라이저가 버림)
     if (p1.brightness < 0.0f || max(p0.progress, p1.progress) > lightningReveal)
     {
         return output;

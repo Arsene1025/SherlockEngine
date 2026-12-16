@@ -115,8 +115,8 @@ void PipelineState::Bind(ID3D11DeviceContext* context, uint8_t stencilRef) const
 	context->VSSetShader(m_vs.Get(), nullptr, 0);
 	context->PSSetShader(m_ps.Get(), nullptr, 0);
 	context->RSSetState(m_rasterizerState.Get());
-	// 스텐실 참조값과 블렌드 팩터는 동적 상태임. 참조값은 커맨드 리스트가 기억한 값 (SetStencilRef), 블렌드
-	// 팩터·샘플 마스크는 아직 RHI 호출이 없어 기본값을 넘김.
+	// 스텐실 참조값과 블렌드 팩터는 동적 상태임. 참조값은 커맨드 리스트가 기억한 값 (SetStencilRef),
+	// 블렌드 팩터·샘플 마스크는 아직 RHI 호출이 없어 기본값을 넘김.
 	context->OMSetDepthStencilState(m_depthStencilState.Get(), stencilRef);
 	context->OMSetBlendState(m_blendState.Get(), nullptr, 0xFFFFFFFF);
 }

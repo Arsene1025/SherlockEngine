@@ -2,15 +2,25 @@
 #include "Core/EngineApi.h"   // SHERLOCK_API (엔진 DLL 내보내기)
 #include "Scene/Behaviour.h"
 
-// 낙뢰 (docs/features/lightning/lightning-plan.html). 소유 오브젝트의 위치가 낙하 지점이고, 하늘의 한 점에서 그 지점까지 번개가 내리꽂힘.
-// 이 컴포넌트는 값만 들고 있고 시간·모양·그리기·조명 번쩍임은 렌더러가 함
-// (Renderer::AdvanceLightning → CollectLightning → UpdateLightning → DrawLightning, Graphics/RendererLightning.cpp).
+// 낙뢰 (docs/features/lightning/lightning-plan.html).
+// 소유 오브젝트의 위치가 낙하 지점이고, 하늘의 한 점에서 그 지점까지 번개가 내리꽂힘.
+// 이 컴포넌트는 값만 들고 있고 시간·모양·그리기·조명 번쩍임은 렌더러가 함:
+// Renderer::AdvanceLightning → CollectLightning → UpdateLightning → DrawLightning
+// (Graphics/RendererLightning.cpp).
 //
-// 편집 모드에서도 돎 (Update 를 쓰지 않음). autoStrike 면 [intervalMin, intervalMax] 초마다 저절로 치고, 스크립트가
-// strikeSerial 을 1 올리면 다음 프레임에 침. 모양은 낙뢰가 시작될 때 seed 와 낙뢰 번호로 정해져 월드에 굳음 — 낙뢰 중에
-// 오브젝트가 움직여도 번개는 제자리에 남음. 재뇌격(다시 번쩍임)은 같은 모양을 씀.
-// targetSpread 가 0 보다 크면 낙뢰마다 낙하 지점을 오브젝트 위치 둘레 수평 원 안에서 고름 (높이는 오브젝트 높이 그대로 — 평평한 땅 가정).
-// 색은 HDR: color × intensity 가 1 을 넘으면 블룸에 걸림. TAA·모션 블러 뒤, 블룸 앞에 가산으로 그림.
+// 편집 모드에서도 돎 (Update 를 쓰지 않음).
+// 발동: autoStrike 면 [intervalMin, intervalMax] 초마다 저절로 치고,
+// 스크립트가 strikeSerial 을 1 올리면 다음 프레임에 침.
+//
+// 모양: 낙뢰가 시작될 때 seed 와 낙뢰 번호로 정해져 월드에 굳음 —
+// 낙뢰 중에 오브젝트가 움직여도 번개는 제자리에 남음.
+// 재뇌격(다시 번쩍임)은 같은 모양을 씀.
+//
+// 낙하 지점: targetSpread 가 0 보다 크면 낙뢰마다 오브젝트 위치 둘레 수평 원 안에서 고름
+// (높이는 오브젝트 높이 그대로 — 평평한 땅 가정).
+//
+// 색은 HDR: color × intensity 가 1 을 넘으면 블룸에 걸림.
+// TAA·모션 블러 뒤, 블룸 앞에 가산으로 그림.
 
 // 값 묶음. 렌더러가 프레임마다 복사해 둠 (다음 프레임 앞에서 시간을 진행할 때 컴포넌트 포인터를 쓰지 않으려고 —
 // 그 사이 오브젝트가 지워질 수 있음).

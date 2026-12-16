@@ -14,19 +14,25 @@
 // 낙뢰 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/lightning/lightning-plan.html.
 //
 // 프레임 안에서 번개가 지나는 길:
-//   ComputeEffectDt (Render 맨 앞)   효과 dt (파티클·궤적과 같은 값)
-//   AdvanceLightning                 번개 시계 += dt. 번개마다 낙뢰 시작 판단 (자동 간격 또는 strikeSerial 변화) → 새 낙뢰면 뇌격
-//                                    시각·세기와 모양(중점 변위 + 가지)을 정함. 이번 프레임 밝기 곡선 → 임시 점광원 목록과 전역
-//                                    번쩍임 값 (BuildGpuLights·UploadPerFrameConstants·UploadLights 가 씀). 지난 프레임에 복사한 값으로
-//                                    돎 — 컴포넌트 포인터는 쓰지 않음
-//   BuildDrawList → CollectLightning 컴포넌트와 낙하 지점(오브젝트 월드 위치)을 m_frameLightning 에 담음. 상태를 바꾸지 않음 — 그리기
-//                                    목록 캐시 검증이 한 프레임에 두 번 불러도 같은 결과
-//   UpdateLightning (업로드 구간)    목록에 상태를 맞춤 (새 키 = 첫 낙뢰 대기 시작, 빠진 키 = 지움), 값 복사, 그리는 번개의 점·b8 올림
-//   ApplyHdrEffects → DrawLightning  TAA·모션 블러·블러 뒤, 블룸 앞. hdr 에 가산, 깊이는 PS 가 t23 으로 직접 비교
+//   ComputeEffectDt (Render 맨 앞)    효과 dt (파티클·궤적과 같은 값)
+//   AdvanceLightning                  번개 시계 += dt. 번개마다 낙뢰 시작 판단 (자동 간격 또는 strikeSerial 변화)
+//                                     → 새 낙뢰면 뇌격 시각·세기와 모양(중점 변위 + 가지)을 정함.
+//                                     이번 프레임 밝기 곡선 → 임시 점광원 목록과 전역 번쩍임 값
+//                                     (BuildGpuLights·UploadPerFrameConstants·UploadLights 가 씀).
+//                                     지난 프레임에 복사한 값으로 돎 — 컴포넌트 포인터는 쓰지 않음
+//   BuildDrawList → CollectLightning  컴포넌트와 낙하 지점(오브젝트 월드 위치)을 m_frameLightning 에 담음.
+//                                     상태를 바꾸지 않음 — 그리기 목록 캐시 검증이 한 프레임에 두 번 불러도 같은 결과
+//   UpdateLightning (업로드 구간)     목록에 상태를 맞춤 (새 키 = 첫 낙뢰 대기 시작, 빠진 키 = 지움),
+//                                     값 복사, 그리는 번개의 점·b8 올림
+//   ApplyHdrEffects → DrawLightning   TAA·모션 블러·가우시안 블러 뒤, 블룸 앞.
+//                                     hdr 에 가산, 깊이는 PS 가 t23 으로 직접 비교
 //
-// 모양: 하늘의 시작점 S 와 낙하 지점 E 사이를 중점 변위로 꺾고, 본줄기 앞쪽 세 단계의 가운데 점에서 확률로 가지를 침 (한 차례만).
-// 점 배열은 본줄기 뒤에 가지들을 이어 붙이고, 각 줄의 첫 점은 밝기에 음수 부호로 표시 (셰이더가 줄 사이를 잇지 않음).
-// 같은 낙뢰의 재뇌격은 같은 모양. 난수는 hash(seed, 낙뢰 번호) — 같은 씬·같은 고정 dt 면 실행마다 같은 번개.
+// 모양: 하늘의 시작점 S 와 낙하 지점 E 사이를 중점 변위로 꺾고,
+// 본줄기 앞쪽 세 단계의 가운데 점에서 확률로 가지를 침 (한 차례만).
+// 점 배열은 본줄기 뒤에 가지들을 이어 붙이고,
+// 각 줄의 첫 점은 밝기에 음수 부호로 표시 (셰이더가 줄 사이를 잇지 않음).
+// 같은 낙뢰의 재뇌격은 같은 모양.
+// 난수는 hash(seed, 낙뢰 번호) — 같은 씬·같은 고정 dt 면 실행마다 같은 번개.
 
 using namespace DirectX;
 
@@ -79,7 +85,8 @@ namespace
 		return XMVector3Normalize(v);
 	}
 
-	// 중점 변위: from → to 를 generations 번 반으로 나누며 가운데 점을 수직으로 밂 (미는 양 = 선분 길이 × jaggedness × [−1, 1]).
+	// 중점 변위: from → to 를 generations 번 반으로 나누며 가운데 점을 수직으로 밂
+	// (미는 양 = 선분 길이 × jaggedness × [−1, 1]).
 	void Displace(std::vector<XMVECTOR>& line, FXMVECTOR from, FXMVECTOR to, int generations, float jaggedness, Rng& rng)
 	{
 		line.clear();
@@ -178,7 +185,8 @@ void Renderer::AdvanceLightning(const Camera& camera)
 
 			// 모양: 시작점 S = 낙하 지점 위 height, 옆으로 startSpread 원 안
 			Rng shape{ Hash3(seed, s.strikeIndex, 2u) };
-			// 낙하 지점: 오브젝트 위치 + targetSpread 원 안의 수평 오프셋. 난수는 용도 4 로 따로 (0 이면 모양·간격 난수가 예전과 같음)
+			// 낙하 지점: 오브젝트 위치 + targetSpread 원 안의 수평 오프셋.
+			// 난수는 용도 4 로 따로 (0 이면 모양·간격 난수가 예전과 같음)
 			XMVECTOR end = XMLoadFloat3(&s.target);
 			if (p.targetSpread > 0.0f)
 			{
@@ -367,7 +375,8 @@ void Renderer::UpdateLightning()
 		s.target = frame.target;
 		if (!s.initialized)
 		{
-			// 처음 보였거나 기록을 비운 뒤: firstDelay 뒤 첫 낙뢰. 스크립트 번호는 지금 값을 기준으로 (이미 올라가 있어도 치지 않음)
+			// 처음 보였거나 기록을 비운 뒤: firstDelay 뒤 첫 낙뢰.
+			// 스크립트 번호는 지금 값을 기준으로 (이미 올라가 있어도 치지 않음)
 			s.initialized = true;
 			s.active = false;
 			s.strikeIndex = 0;
@@ -496,7 +505,8 @@ PipelineHandle Renderer::GetLightningPipeline()
 
 void Renderer::ClearLightningHistory()
 {
-	// 진행 중 낙뢰를 끊고 다음 UpdateLightning 이 첫 낙뢰 대기(firstDelay)부터 다시 정하게 함 — 재생할 때마다 같은 시각·같은 모양
+	// 진행 중 낙뢰를 끊고 다음 UpdateLightning 이 첫 낙뢰 대기(firstDelay)부터 다시 정하게 함 —
+	// 재생할 때마다 같은 시각·같은 모양
 	for (auto& [key, s] : m_lightning)
 	{
 		s.initialized = false;

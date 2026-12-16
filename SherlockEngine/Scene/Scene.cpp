@@ -55,7 +55,7 @@ const MeshSource* Scene::GetMeshSource(const Mesh* mesh) const
 
 void Scene::SetMeshLod(const Mesh* nearMesh, const Mesh* farMesh, float distance, float fadeBand)
 {
-	RenderRevision::BumpStructure();   // 렌더러가 LOD 연결을 그리기 목록을 다시 만들 때 읽음
+	RenderRevision::BumpStructure();   // 렌더러가 그리기 목록을 다시 만들 때 LOD 연결을 읽음
 	const auto found = std::find_if(m_meshLods.begin(), m_meshLods.end(), [&](const MeshLod& lod) { return lod.nearMesh == nearMesh; });
 	if (nearMesh == nullptr || farMesh == nullptr || farMesh == nearMesh || !(distance > 0.0f))
 	{
@@ -199,8 +199,9 @@ GameObject* Scene::FindObject(const std::string& name)
 void Scene::RemoveObject(size_t index)
 {
 	if (index >= m_objects.size()) return;
-	// 자식도 함께 지움 (유니티와 같음. 언리얼은 떼어 내지만, 여기서 계층은 "묶어서 옮기기" 용도라 함께 지우는
-	// 쪽이 자연스러움). 서브트리를 먼저 모으고, 루트를 부모에서 떼어 낸 뒤, 벡터에서 해당 포인터들을 지움.
+	// 자식도 함께 지움 (유니티와 같음. 언리얼은 떼어 내지만, 여기서 계층은 "묶어서 옮기기" 용도라
+	// 함께 지우는 쪽이 자연스러움).
+	// 서브트리를 먼저 모으고, 루트를 부모에서 떼어 낸 뒤, 벡터에서 해당 포인터들을 지움.
 	// 메시·재질은 씬이 계속 소유함 (다른 오브젝트가 쓰고 있을 수 있음).
 	std::unordered_set<GameObject*> doomed;   // 집합: 아래에서 벡터를 한 번만 훑으며 "지울 것인가"를 바로 답함
 	const auto collect = [&doomed](GameObject* object, auto& self) -> void
@@ -214,8 +215,8 @@ void Scene::RemoveObject(size_t index)
 	GameObject* root = m_objects[index].get();
 	collect(root, collect);
 	RenderRevision::BumpStructure();
-	// 활성 카메라의 주인이 지워지면 포인터가 dangling 이 되므로 비움 (다음 ApplyActiveCamera 가 남은 카메라
-	// 중에서 다시 고름).
+	// 활성 카메라의 주인이 지워지면 포인터가 dangling 이 되므로 비움
+	// (다음 ApplyActiveCamera 가 남은 카메라 중에서 다시 고름).
 	for (GameObject* object : doomed)
 	{
 		for (auto& behaviour : object->GetBehaviours())
@@ -375,7 +376,8 @@ void Scene::Update(float dt)
 	if (!m_playing) return;
 	m_playContext.totalTime += dt;
 	m_playContext.cameraDriven = false;
-	// 게임 UI 이벤트 (지난 프레임에 계산한 사각형으로 히트 테스트): 버튼 리스너가 오브젝트를 Destroy 해도 아래 FlushDestroyed 가 지움
+	// 게임 UI 이벤트 (지난 프레임에 계산한 사각형으로 히트 테스트):
+	// 버튼 리스너가 오브젝트를 Destroy 해도 아래 FlushDestroyed 가 지움
 	if (m_playContext.ui != nullptr && m_playContext.input != nullptr)
 	{
 		m_playContext.ui->Update(*this, *m_playContext.input, dt);
@@ -458,9 +460,9 @@ void Scene::ApplyActiveCamera(float dt)
 		pose.position.x = m_blendFrom.position.x + (pose.position.x - m_blendFrom.position.x) * t;
 		pose.position.y = m_blendFrom.position.y + (pose.position.y - m_blendFrom.position.y) * t;
 		pose.position.z = m_blendFrom.position.z + (pose.position.z - m_blendFrom.position.z) * t;
-		// 회전은 쿼터니언 slerp. 이전의 yaw/pitch 별 lerp 는 roll 을 표현할 수 없고, 두 각을 따로 보간하면
-		// 수직 근처에서 경로가 휘었음. slerp 는 언제나 두 자세 사이의 최단 호를 따르므로 "yaw 를 짧은 쪽으로
-		// 감기" 처리도 필요 없음.
+		// 회전은 쿼터니언 slerp. 이전의 yaw/pitch 별 lerp 는 roll 을 표현할 수 없고,
+		// 두 각을 따로 보간하면 수직 근처에서 경로가 휘었음.
+		// slerp 는 언제나 두 자세 사이의 최단 호를 따르므로 "yaw 를 짧은 쪽으로 감기" 처리도 필요 없음.
 		const XMVECTOR from = XMLoadFloat4(&m_blendFrom.rotation);
 		const XMVECTOR to = XMLoadFloat4(&pose.rotation);
 		XMStoreFloat4(&pose.rotation, XMQuaternionNormalize(XMQuaternionSlerp(from, to, t)));
@@ -603,9 +605,10 @@ size_t Scene::AddModel(Model&& model, const Transform& transform)
 
 size_t Scene::AddModel(const Model& model, const Transform& transform)
 {
-	// 같은 모델(sourcePath)의 메시·재질이 이미 씬에 있으면 그것을 공유하고, 없는 것만 넣음. 메시는 모델의
-	// 것을 함께 소유하고(정점·인덱스를 복사하지 않음) 재질은 복사함. 인스턴스는 인덱스로 참조하므로 순서만
-	// 지키면 됨. sourcePath 가 비어 있으면(AssetManager 를 거치지 않은 모델) 공유할 키가 없으므로 매번 새로 넣음.
+	// 같은 모델(sourcePath)의 메시·재질이 이미 씬에 있으면 그것을 공유하고, 없는 것만 넣음.
+	// 메시는 모델의 것을 함께 소유하고(정점·인덱스를 복사하지 않음) 재질은 복사함.
+	// 인스턴스는 인덱스로 참조하므로 순서만 지키면 됨.
+	// sourcePath 가 비어 있으면(AssetManager 를 거치지 않은 모델) 공유할 키가 없으므로 매번 새로 넣음.
 	std::vector<const Mesh*> meshes;
 	meshes.reserve(model.meshes.size());
 	for (size_t i = 0; i < model.meshes.size(); ++i)
@@ -637,10 +640,12 @@ size_t Scene::AddModel(const Model& model, const Transform& transform)
 	}
 	AddModelImages(model);   // 이미 있는 이미지는 건너뜀
 
-	// 노드가 여럿이면 빈 루트 오브젝트 하나를 만들어 그 아래에 인스턴스를 자식으로 둠 (유니티가 모델 프리팹을
-	// 놓을 때와 같음). 루트가 placement(transform)를 갖고 자식은 로컬 = pre(노드 월드 행렬) 이므로 결과 월드
-	// 행렬은 이전(pre × placement)과 정확히 같다. 이제 루트 하나를 옮기면 모델 전체가 따라오고, Hierarchy
-	// 에서 접힌다. 노드가 하나면 루트 없이 그 오브젝트가 placement 를 가짐 (이전과 동일).
+	// 노드가 여럿이면 빈 루트 오브젝트 하나를 만들어 그 아래에 인스턴스를 자식으로 둠
+	// (유니티가 모델 프리팹을 놓을 때와 같음).
+	// 루트가 placement(transform)를 갖고 자식은 로컬 = pre(노드 월드 행렬) 이므로
+	// 결과 월드 행렬은 이전(pre × placement)과 정확히 같음.
+	// 이제 루트 하나를 옮기면 모델 전체가 따라오고, Hierarchy 에서 접힘.
+	// 노드가 하나면 루트 없이 그 오브젝트가 placement 를 가짐 (이전과 동일).
 	size_t validInstances = 0;
 	for (const ModelInstance& instance : model.instances)
 	{

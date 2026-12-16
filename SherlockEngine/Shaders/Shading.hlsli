@@ -25,7 +25,7 @@ struct SurfaceData
     float F90;                // 스치는 각도의 반사율 (유전체 = specularFactor, 금속 = 1)
     float metallic;
     float roughness;          // 0.03 .. 1 (지각적 거칠기. GGX 의 α = roughness²)
-    float ao;                 // 재질 AO (occlusionStrength 반영). SSAO 는 호출 쪽이 따로 곱함
+    float ao;                 // 재질 AO (occlusionStrength 반영). SSAO 는 호출 쪽이 따로 합침 (기본 min)
     float transmission;       // 0 .. 1. 확산을 이만큼 줄이고 블렌딩 재질은 알파도 줄임 (디퍼드는 항상 0)
     float3 normal;            // 노말맵을 적용한 셰이딩 노멀
     float3 geometricNormal;   // 삼각형(정점 보간) 노멀. 뒷면이면 뒤집힌 것. 그림자 오프셋에 씀
@@ -64,13 +64,14 @@ float SampleShadowViewCoverage(uint viewIndex, float3 worldPosition, float3 geom
     const float texelWorld = perspective ? view.params.y * distanceToLight : view.params.y;
     const float3 p = worldPosition + geometricNormal * (perspective ? shadowAtlasParams.z * texelWorld : 0.0f);
 
-    // (2) 월드 → 이 뷰의 클립 → NDC → 타일 안 UV (0..1). D3D 텍스처 공간은 v 가 아래쪽으로 증가하므로 y 부호를 뒤집음.
+    // (2) 월드 → 이 뷰의 클립 → NDC → 타일 안 UV (0..1).
+    // D3D 텍스처 공간은 v 가 아래쪽으로 증가하므로 y 부호를 뒤집음.
     const float4 clip = mul(float4(p, 1.0f), view.viewProj);
     const float3 ndc = clip.xyz / clip.w;
     float2 local = float2(ndc.x * 0.5f + 0.5f, -ndc.y * 0.5f + 0.5f);
 
-    // (3) 노말 섀도: 노멀 차이를 같은 행렬의 방향(w = 0)으로 옮겨 UV 에 더함. shadowExtra.x(에디터의 Normal
-    // offset)로 조절함.
+    // (3) 노말 섀도: 노멀 차이를 같은 행렬의 방향(w = 0)으로 옮겨 UV 에 더함.
+    //     shadowExtra.x(에디터의 Normal offset)로 조절함.
     //     직교면 w = 1 이라 예전 계산과 같음.
     const float4 deltaClip = mul(float4(normalDelta, 0.0f), view.viewProj);
     local += deltaClip.xy / clip.w * float2(0.5f, -0.5f) * shadowExtra.x;
@@ -90,13 +91,16 @@ float SampleShadowViewCoverage(uint viewIndex, float3 worldPosition, float3 geom
         const float depth = ndc.z - view.params.x;   // 수신자 깊이에서 바이어스를 뺌(자기 그림자 방지)
 
         // (6) PCF: 이웃 텍셀 25개의 비교 결과(0/1)를 평균 냄. SampleCmp 는 비교 후 보간까지 하드웨어에서 처리함.
-        //     텍스처는 변수로 고를 수 없어서 아틀라스마다 루프를 따로 둠. 분기 조건은 뷰 단위라 한 드로우
-        //     안에서 균일함.
-        //     [loop] 로 둠: [unroll] 이면 이 함수가 인라인되는 자리(캐스케이드·블렌드·스팟·포인트 면 × 전체 순회·
-        //     클러스터 루프)마다 25 탭이 펼쳐져 조명 PS 에 sample_c 가 1000 개 생기고, D3D12 GPU 기반 검증이 그
-        //     셰이더를 계측하다 드라이버 컴파일러가 끝나지 않음 (2026-11-20). 루프 안에서는 오프셋 인자(int2)가
-        //     컴파일 타임 상수여야 해서 쓸 수 없으므로 텍셀 크기를 곱해 UV 에 직접 더함 — 같은 텍셀을 가리키지만
-        //     반올림이 오프셋과 달라 그림자 경계 픽셀 하나가 바뀔 수 있음 (SponzaCascades 포워드에서 1 px).
+        //     텍스처는 변수로 고를 수 없어서 아틀라스마다 루프를 따로 둠.
+        //     분기 조건은 뷰 단위라 한 드로우 안에서 균일함.
+        //     [loop] 로 둠: [unroll] 이면 이 함수가 인라인되는 자리
+        //     (캐스케이드·블렌드·스팟·포인트 면 × 전체 순회·클러스터 루프)마다 25 탭이 펼쳐져
+        //     조명 PS 에 sample_c 가 1000 개 생김.
+        //     그러면 D3D12 GPU 기반 검증이 그 셰이더를 계측할 때 드라이버 컴파일러가 끝나지 않음 (2026-11-20).
+        //     루프 안에서는 오프셋 인자(int2)가 컴파일 타임 상수여야 해서 쓸 수 없으므로
+        //     텍셀 크기를 곱해 UV 에 직접 더함 —
+        //     같은 텍셀을 가리키지만 반올림이 오프셋과 달라 그림자 경계 픽셀 하나가 바뀔 수 있음
+        //     (SponzaCascades 포워드에서 1 px).
         float lit = 0.0f;
         if (csm)
         {
@@ -178,8 +182,8 @@ float ShadowForLight(LightData light, float3 worldPosition, float3 geometricNorm
                     float coverage;
                     result = SampleShadowViewCoverage((uint)(light.shadowIndex + c), worldPosition, geometricNormal, normalDelta, 0.0f, coverage);
 
-                    // 경계 블렌딩: 캐스케이드 c 의 끝 쪽 band 구간에서 t 가 0 → 1 로 올라감. band = 그
-                    // 캐스케이드 깊이 길이 × 비율.
+                    // 경계 블렌딩: 캐스케이드 c 의 끝 쪽 band 구간에서 t 가 0 → 1 로 올라감.
+                    // band = 그 캐스케이드 깊이 길이 × 비율.
                     const uint count = (uint)cascadeOrigin.w;
                     const float blend = cascadeForward.w;
                     if (blend > 0.0f)
@@ -210,7 +214,8 @@ float ShadowForLight(LightData light, float3 worldPosition, float3 geometricNorm
             else
             {
                 result = SampleShadowView((uint)light.shadowIndex, worldPosition, geometricNormal, normalDelta, 0.0f);
-                // 카메라를 따라가는 단일 뷰: 맵 가장자리에서 서서히 사라짐. CSM 이 꺼져 있을 때 cascadeSplits.x = 페이드 폭 (맵 한 변의 비율, 0 = 끔)
+                // 카메라를 따라가는 단일 뷰: 맵 가장자리에서 서서히 사라짐.
+                // CSM 이 꺼져 있을 때 cascadeSplits.x = 페이드 폭 (맵 한 변의 비율, 0 = 끔)
                 if (cascadeSplits.x > 0.0f)
                 {
                     const float2 ndc = mul(float4(worldPosition, 1.0f), shadowViews[light.shadowIndex].viewProj).xy;   // 직교라 w = 1
@@ -264,13 +269,15 @@ float3 FresnelSchlick(float3 F0, float F90, float cosTheta)
     return F0 + (F90 - F0) * pow(1.0f - saturate(cosTheta), 5.0f);
 }
 
-// 환경광용. 거칠수록 스치는 각도의 반사가 덜 세지도록 최대값을 (1 − roughness)·F90 으로 누름 (Lagarde/Sébastien).
+// 환경광용. 거칠수록 스치는 각도의 반사가 덜 세지도록
+// 최대값을 (1 − roughness)·F90 으로 누름 (Lagarde/Sébastien).
 float3 FresnelSchlickRoughness(float3 F0, float F90, float cosTheta, float roughness)
 {
     return F0 + (max(((1.0f - roughness) * F90).xxx, F0) - F0) * pow(1.0f - saturate(cosTheta), 5.0f);
 }
 
-// BRDF LUT 가 없을 때의 해석적 근사 (Karis, "Physically Based Shading on Mobile" 2014). 결과는 LUT 의 RG 와 같은 뜻.
+// BRDF LUT 가 없을 때의 해석적 근사 (Karis, "Physically Based Shading on Mobile" 2014).
+// 결과는 LUT 의 RG 와 같은 뜻.
 float2 EnvBRDFApprox(float roughness, float NdotV)
 {
     const float4 c0 = float4(-1.0f, -0.0275f, -0.572f, 0.022f);
@@ -282,9 +289,11 @@ float2 EnvBRDFApprox(float roughness, float NdotV)
 
 // 환경광(IBL, split-sum). 확산 = (1 − F) · (1 − metallic) · albedo · 확산 조도(N),
 // 반사 = 프리필터(R, 거칠기 밉) · (F0 · A + F90 · B), (A, B) = BRDF LUT(N·V, 1 − roughness).
-// 환경 큐브가 없으면 두 조도를 ambientColor 하나로 대신함 — PBR 이전의 albedo · ambientColor 와 거의 같은 밝기.
-// 반사는 로컬 리플렉션 프로브가 있으면 하늘 몫을 프로브로 바꿈 (ReflectionProbe.hlsli, worldPosition = 박스 투영의 시작점).
-// 프로브가 없으면 그 항을 더하지 않아 예전 식과 비트 단위로 같음.
+// 환경 큐브가 없으면 확산 조도와 프리필터를 ambientColor 하나로 대신함 —
+// PBR 이전의 albedo · ambientColor 와 거의 같은 밝기.
+// 반사는 로컬 리플렉션 프로브가 있으면 하늘 몫을 프로브로 바꿈
+// (ReflectionProbe.hlsli, worldPosition = 박스 투영의 시작점).
+// 프로브가 없으면 프로브 차이 항을 더하지 않아 예전 식과 비트 단위로 같음.
 float3 EnvironmentLighting(float3 albedo, float3 F0, float F90, float metallic, float roughness, float3 N, float3 V, float ao, float3 worldPosition)
 {
     const float NdotV = max(dot(N, V), 0.0f);
@@ -313,8 +322,9 @@ float3 EnvironmentLighting(float3 albedo, float3 F0, float F90, float metallic, 
     return result;
 }
 
-// 클리어코트의 환경 반사. 코팅은 F0 0.04 의 유전체 층이라 기본 층의 IBL 과 같은 split-sum 을 코팅 노멀·코팅 거칠기로 한 번 더
-// 계산함. fresnel 은 기본 층이 코팅 아래에서 줄어드는 비율(1 − clearcoat · fresnel)을 호출 쪽이 쓰도록 돌려줌.
+// 클리어코트의 환경 반사. 코팅은 F0 0.04 의 유전체 층이라
+// 기본 층의 IBL 과 같은 split-sum 을 코팅 노멀·코팅 거칠기로 한 번 더 계산함.
+// fresnel 은 기본 층이 코팅 아래에서 줄어드는 비율(1 − clearcoat · fresnel)을 호출 쪽이 쓰도록 돌려줌.
 float3 EnvironmentClearcoat(float3 N, float3 V, float roughness, float ao, float3 worldPosition, out float fresnel)
 {
     const float NdotV = max(dot(N, V), 0.0f);
@@ -345,7 +355,8 @@ float3 DiffuseAlbedo(SurfaceData s)
     return s.albedo * (1.0f - s.transmission);
 }
 
-// 환경광 전체 (기본 층 IBL + 클리어코트 IBL). ao = 재질 AO 에 SSAO 를 합친 값 (호출 쪽이 정함). 발광은 넣지 않음.
+// 환경광 전체 (기본 층 IBL + 클리어코트 IBL).
+// ao = 재질 AO 에 SSAO 를 합친 값 (호출 쪽이 정함). 발광은 넣지 않음.
 // worldPosition = 셰이딩 점 (반사 프로브의 박스 투영).
 float3 ShadeEnvironment(SurfaceData s, float3 viewDirection, float ao, float3 worldPosition)
 {
@@ -416,7 +427,8 @@ float3 ShadeLight(SurfaceData s, LightData light, float3 worldPosition, float3 v
             baseTerm = (kd * DiffuseAlbedo(s) + specular * PI) * radiance * NdotL;
         }
 
-        // 클리어코트: F0 0.04 의 GGX 로브 하나를 코팅 노멀로 더하고, 기본 층은 코팅이 반사한 만큼(1 − clearcoat·Fc) 줄임.
+        // 클리어코트: F0 0.04 의 GGX 로브 하나를 코팅 노멀로 더하고,
+        // 기본 층은 코팅이 반사한 만큼(1 − clearcoat·Fc) 줄임.
         // 하프벡터는 노멀과 무관해서 위의 것을 그대로 씀.
         if (s.clearcoat > 0.0f)
         {
@@ -440,7 +452,9 @@ float3 ShadeLight(SurfaceData s, LightData light, float3 worldPosition, float3 v
     return result;
 }
 
-// 디버그 뷰 19 (캐릭터 재질): R = 피부, G = SSS 세기 (피부만), B = 머리카락 (Kajiya-Kay·Marschner). 입력은 GB4 와 같은 배치 (r = 셰이딩 모델 ÷ 255, g = SSS 세기).
+// 디버그 뷰 19 (캐릭터 재질): R = 피부, G = SSS 세기 (피부. 디퍼드 머리카락은 다중 산란 세기),
+// B = 머리카락 (Kajiya-Kay·Marschner).
+// 입력은 GB4 와 같은 배치 (r = 셰이딩 모델 ÷ 255, g = SSS 세기).
 float3 CharacterDebugColor(float4 character)
 {
     const uint model = (uint)round(character.r * 255.0f);
@@ -448,8 +462,9 @@ float3 CharacterDebugColor(float4 character)
 }
 
 // 정답 경로: t15 의 조명 전부. 2단계 디퍼드 라이팅의 기본이고, 클러스터드(3단계)를 끄면 이 함수로 돌아옴.
-// color 에 조명을 하나씩 더해 돌려줌 (시작값을 받는 이유: 부동소수점 덧셈은 순서가 바뀌면 최하위 비트가 달라짐 —
-// 리팩터 전 BasicPS 의 "환경 + 발광 → 조명 순서대로 +=" 와 같은 순서를 지켜 화면이 비트 단위로 같게 함).
+// color 에 조명을 하나씩 더해 돌려줌.
+// 시작값을 받는 이유는 부동소수점 덧셈 순서가 바뀌면 최하위 비트가 달라지기 때문임 —
+// 리팩터 전 BasicPS 의 "환경 + 발광 → 조명 순서대로 +=" 와 같은 순서를 지켜 화면이 비트 단위로 같게 함.
 float3 ShadeAllLights(SurfaceData s, float3 worldPosition, float3 viewDirection, float3 color)
 {
     const float NdotV = max(dot(s.normal, viewDirection), EPSILON);
@@ -490,8 +505,8 @@ bool SurfaceDebugColor(int debugView, SurfaceData s, float3 worldPosition, out f
     else if (debugView == 10) color = float3(s.clearcoat, s.clearcoatRoughness, 0.0f);   // R = 코팅 세기, G = 코팅 거칠기
     else if (debugView == 8)
     {
-        // 캐스케이드: 0 빨강, 1 초록, 2 파랑, 3 노랑, 마지막 너머는 어두운 회색, CSM 꺼짐은 흰색. 장면을
-        // 알아보도록 알베도를 조금 섞음.
+        // 캐스케이드: 0 빨강, 1 초록, 2 파랑, 3 노랑, 마지막 너머는 어두운 회색, CSM 꺼짐은 흰색.
+        // 장면을 알아보도록 알베도를 조금 섞음.
         float3 tint = float3(1.0f, 1.0f, 1.0f);
         if (cascadeOrigin.w > 0.5f)
         {
@@ -508,21 +523,23 @@ bool SurfaceDebugColor(int debugView, SurfaceData s, float3 worldPosition, out f
     else if (debugView == 11) color = frac(worldPosition);
     // 12: 기하 노멀 (노말맵 전). G-buffer 의 두 번째 옥타헤드럴 노멀이 맞게 디코딩되는지 봄.
     else if (debugView == 12) color = s.geometricNormal * 0.5f + 0.5f;
-    // 18: 비 (Rain.hlsli). R = 비를 맞는 정도 (차폐 맵), G = 젖음, B = 웅덩이. 비가 없으면 R = 1 (맵 없음 = 다 맞음), G = B = 0.
+    // 18: 비 (Rain.hlsli). R = 비를 맞는 정도 (차폐 맵), G = 젖음, B = 웅덩이.
+    // 비가 없으면 R = 1 (맵 없음 = 다 맞음), G = B = 0.
     else if (debugView == 18)
     {
         const float wet = RainWetAmount(worldPosition, s.geometricNormal);
         color = float3(RainExposure(worldPosition, s.geometricNormal), wet, RainPuddle(worldPosition, s.geometricNormal.y, wet));
     }
-    // 25: 웅덩이 파동 (RendererRainWaves.cpp). R = 높이 (+) × 100, B = 높이 (−) × 100 (1 cm = 1), G = 웅덩이 노이즈 마스크의 시뮬레이션 벽
-    // (0.5 이상 = 물, 미만 = 벽 → 0). 파동이 없으면 R = B = 0.
+    // 25: 웅덩이 파동 (RendererRainWaves.cpp). R = 높이 (+) × 100, B = 높이 (−) × 100 (1 cm = 1),
+    // G = 웅덩이 노이즈 마스크의 시뮬레이션 벽 (0.5 이상 = 물, 미만 = 벽 → 0). 파동이 없으면 R = B = 0.
     else if (debugView == 25)
     {
         const float h = RainWaveSample(worldPosition.xz).z;
         const float water = (rainSurface.y > 0.0f && RainPuddleNoise(worldPosition.xz, rainSurface.y) >= 0.5f) ? 0.5f : 0.0f;
         color = float3(saturate(h * 100.0f), water, saturate(-h * 100.0f));
     }
-    // 26: 반사 프로브 (ReflectionProbe.hlsli). R = 프로브 무게 합 (영향 범위), G = 덮임 (프로브의 물체 마스크 × 무게, 거울 방향·거칠기 0).
+    // 26: 반사 프로브 (ReflectionProbe.hlsli). R = 프로브 무게 합 (영향 범위),
+    // G = 덮임 (프로브의 물체 마스크 × 무게, 거울 방향·거칠기 0).
     // 프로브가 없거나 찍히기 전이면 검정.
     else if (debugView == 26)
     {
@@ -578,11 +595,12 @@ float3 ShadeLights(SurfaceData s, float3 worldPosition, float3 viewDirection, fl
 }
 
 // ---- 피부 SSS 의 확산 분리 (docs/features/character-materials/character-materials-plan.html 4.6) ----
-// 디퍼드 라이팅의 SSS 변형(DeferredLightingSssPixelShader)이 피부 픽셀에만 씀. 위의 ShadeLight·ShadeEnvironment·ShadeLights 는
-// 그대로 둠 (포워드·피부 아닌 픽셀이 비트 단위로 같게). 아래 함수는 같은 식을 확산 몫만 "알베도를 곱하기 전 조도" 로 떼어 돌려줌:
+// 디퍼드 라이팅의 SSS 변형(DeferredLightingSssPixelShader)이 피부 픽셀에만 씀.
+// 위의 ShadeLight·ShadeEnvironment·ShadeLights 는 그대로 둠 (포워드·피부 아닌 픽셀이 비트 단위로 같게).
+// 아래 함수는 같은 식에서 확산 몫만 "알베도를 곱하기 전 조도" 로 떼어 돌려줌:
 //   반환값 (반사) + diffuseIrradiance × DiffuseAlbedo(s) = 원래 함수의 값 (곱셈 순서만 달라 최하위 비트 1~2 차이).
-// 블러가 조도만 흐리고 뒤에 알베도를 곱함 (post-scatter — 피부 결이 뭉개지지 않음). kd 의 (1 − metallic)·(1 − F) 와 코팅 감쇠도
-// 조도에 남김.
+// 블러로 조도만 흐린 뒤에 알베도를 곱함 (post-scatter — 피부 결이 뭉개지지 않음).
+// kd 의 (1 − metallic)·(1 − F) 와 코팅 감쇠도 조도에 남김.
 
 float3 ShadeEnvironmentSplit(SurfaceData s, float3 viewDirection, float ao, float3 worldPosition, out float3 diffuseIrradiance)
 {
@@ -695,11 +713,15 @@ float3 ShadeLightSplit(SurfaceData s, LightData light, float3 worldPosition, flo
 }
 
 // ---- 피부 투과 (docs/features/character-materials/character-materials-stage5-plan.html 3.2, Jimenez 등 2010 "Real-Time Realistic Skin Translucency") ----
-// 그림자 맵에는 빛을 향한 앞면의 깊이가 있으므로 (그림자 패스는 뒷면 컬링), 피부 안쪽으로 조금 밀어 넣은 점과 그 깊이의 차가 빛이 피부 안을
-// 지난 거리. 투과율은 SSS 커널과 같은 d'Eon·Luebke 여섯 가우시안 (RendererSss.cpp kSkinProfile) 을 거리 d 만큼 떨어진 평면에서 적분한
-// 값: ∫ R(√(r² + d²)) 2πr dr = Σ wᵢ · exp(−d² / (2 vᵢ)) (d mm, vᵢ mm²). 빨강의 큰 분산 가중치가 커서 두꺼울수록 빨강만 남음.
+// 그림자 맵에는 빛을 향한 앞면의 깊이가 있으므로 (그림자 패스는 뒷면 컬링),
+// 피부 안쪽으로 조금 밀어 넣은 점의 깊이와 그림자 맵 깊이의 차가 빛이 피부 안을 지난 거리임.
+// 투과율은 SSS 커널과 같은 d'Eon·Luebke 여섯 가우시안 (RendererSss.cpp kSkinProfile) 을
+// 거리 d 만큼 떨어진 평면에서 적분한 값:
+// ∫ R(√(r² + d²)) 2πr dr = Σ wᵢ · exp(−d² / (2 vᵢ)) (d mm, vᵢ mm²).
+// 빨강은 분산이 큰 가우시안의 가중치가 커서 두꺼울수록 빨강만 남음.
 
-// 그림자 뷰 하나에서 p 의 깊이와 그림자 맵 깊이의 차 (m, 빛 방향). 뷰 밖이면 −1. 그림자 맵은 Load 한 번 (샘플러 없음).
+// 그림자 뷰 하나에서 p 의 깊이와 그림자 맵 깊이의 차 (m, 빛 방향). 뷰 밖이면 −1.
+// 그림자 맵은 Load 한 번 (샘플러 없음).
 float ShadowViewThickness(uint viewIndex, float3 p)
 {
     float result = -1.0f;
@@ -728,13 +750,15 @@ float ShadowViewThickness(uint viewIndex, float3 p)
     return result;
 }
 
-// 조명 하나의 투과 조도 (그림자·NdotL 없이, 감쇠·원뿔은 포함한 radiance 를 받음). 그림자 맵이 없는 빛은 두께를 몰라 0.
+// 조명 하나의 투과 조도 (그림자·NdotL 없이, 감쇠·원뿔은 포함한 radiance 를 받음).
+// 그림자 맵이 없는 빛은 두께를 몰라 0.
 float3 SkinTransmittance(LightData light, float3 worldPosition, float3 geometricNormal, float3 normal, float3 surfaceToLight, float3 radiance)
 {
     float3 result = float3(0.0f, 0.0f, 0.0f);
     if (light.shadowIndex >= 0)
     {
-        // 자기 표면을 잡지 않게 피부 안쪽으로 1 mm 밀어 넣음 (Jimenez 의 5 mm 는 3 mm 판처럼 얇은 곳에서 뒷면을 지나쳐 두께가 0 이 됨)
+        // 자기 표면을 잡지 않게 피부 안쪽으로 1 mm 밀어 넣음
+        // (Jimenez 의 5 mm 는 3 mm 판처럼 얇은 곳에서 뒷면을 지나쳐 두께가 0 이 됨)
         const float3 p = worldPosition - geometricNormal * 0.001f;
         int viewIndex = -1;
         if (light.type == LIGHT_DIRECTIONAL)
@@ -761,10 +785,15 @@ float3 SkinTransmittance(LightData light, float3 worldPosition, float3 geometric
                                  + float3(0.113f, 0.007f, 0.007f) * exp(dd / 0.567f)
                                  + float3(0.358f, 0.004f, 0.000f) * exp(dd / 1.99f)
                                  + float3(0.078f, 0.000f, 0.000f) * exp(dd / 7.41f);
-            // 뒤에서 오는 빛일수록 (노멀 반대쪽) 많이. Jimenez 2010 의 0.3 여유는 뺌 — 그림자 패스의 기울기 바이어스가 빛을 스치는 면의
-            // 그림자 맵 깊이를 크게 밀어 두께가 0 에 가깝게 재지고, 여유만큼 얼굴 그림자 쪽 가장자리 전체가 하얗게 밝아졌음.
-            // 기하 면이 빛을 등진 정도 (0 → 1, 내적 −0.5 에서 다 켜짐). 명암 경계 바로 너머는 빛 방향으로 지나는 두께가 실제로도 0 에 가까워
-            // 투과가 가장 밝게 나와 얼굴 윤곽에 가는 선이 생겼음 — 경계 근처만 줄이고, 뒤에서 비추는 빛 (내적 −0.5 아래) 은 그대로 둠.
+            // 뒤에서 오는 빛일수록 (노멀 반대쪽) 많이 투과함.
+            // Jimenez 2010 의 0.3 여유는 뺌 —
+            // 그림자 패스의 기울기 바이어스가 빛을 스치는 면의 그림자 맵 깊이를 크게 밀어
+            // 두께가 0 에 가깝게 재지고, 여유만큼 얼굴 그림자 쪽 가장자리 전체가 하얗게 밝아졌음.
+            //
+            // 기하 면이 빛을 등진 정도를 곱함 (0 → 1, 내적 −0.5 에서 다 켜짐).
+            // 명암 경계 바로 너머는 빛 방향으로 지나는 두께가 실제로도 0 에 가까워 투과가 가장 밝게 나와
+            // 얼굴 윤곽에 가는 선이 생겼음 —
+            // 경계 근처만 줄이고, 뒤에서 비추는 빛 (내적 −0.5 아래) 은 그대로 둠.
             const float backFacing = saturate(-dot(geometricNormal, surfaceToLight) * 2.0f);
             result = profile * radiance * (saturate(dot(-normal, surfaceToLight)) * backFacing);
         }
@@ -805,8 +834,9 @@ void AddSkinTransmittance(SurfaceData s, LightData light, float3 worldPosition, 
     {
         float3 surfaceToLight;
         const float3 radiance = LightRadianceNoShadow(light, worldPosition, surfaceToLight);
-        // 그 빛의 그림자 안에 있는 몫만 (빛을 직접 받는 점은 뒤에서 오는 빛이 아님). 빛을 스치는 면은 그림자 패스의 기울기 바이어스 때문에
-        // 두께가 0 에 가깝게 재져 실루엣을 따라 선이 생겼음 — 그런 점은 그림자 판정에서 빛을 받는 쪽으로 나와 여기서 걸러짐.
+        // 그 빛의 그림자 안에 있는 몫만 (빛을 직접 받는 점은 뒤에서 오는 빛이 아님).
+        // 빛을 스치는 면은 그림자 패스의 기울기 바이어스 때문에 두께가 0 에 가깝게 재져 실루엣을 따라 선이 생겼음 —
+        // 그런 점은 그림자 판정에서 빛을 받는 쪽으로 나와 여기서 걸러짐.
         const float distanceToLight = light.type == LIGHT_DIRECTIONAL ? 0.0f : length(light.position - worldPosition);
         const float occluded = 1.0f - ShadowForLight(light, worldPosition, s.geometricNormal, s.normal - s.geometricNormal, distanceToLight);
         transmitted += (transmission * occluded) * SkinTransmittance(light, worldPosition, s.geometricNormal, s.normal, surfaceToLight, radiance);

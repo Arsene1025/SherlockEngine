@@ -1,27 +1,48 @@
 #include "Temporal.hlsli"
 
-// TAA 리졸브 (3단계, docs/features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html). 입력 = 시간 셋 (t13 hdr = 지터된 이번 프레임, t23 깊이, t7 속도,
-// t24 지난 결과), 출력 = 이번 히스토리. 순서:
-//   (1) α ≥ 1 이거나 히스토리가 없으면 (temporalParams.z = 0) 이번 색 그대로 — 배관 검증이 비트 단위로 같도록 맨 앞에서 끝냄
-//   (2) 속도 팽창: 3×3 중 가장 가까운 픽셀의 속도 — 물체 가장자리 픽셀이 배경 속도를 따라가 끌리지 않게
-//   (3) 지난 위치 = uv − 속도. 화면 밖이면 이번 색
-//   (4) 히스토리를 Catmull-Rom 5탭으로 읽음 (쌍선형보다 덜 흐림)
-//   (5) 이번 프레임 3×3 이웃의 YCoCg 평균 μ·표준편차 σ 상자 [μ − γσ, μ + γσ] 쪽으로 히스토리를 자름 (가려졌다 드러난 곳의 잔상 제거)
-//   (6) 이번 프레임 비중 α 를 정하고 1 / (1 + 밝기) 가중치로 섞음 (Karis 2014) — 아주 밝은 픽셀 하나가 평균을 끌어올려 깜빡이는 것을 막음.
-//       α 는 고정이거나, 속도 비중이 켜졌으면 (2) 의 팽창 속도 (픽셀/프레임) 로 정지 비중 → 빠른 비중 사이를 선형으로 고름
-//       (docs/features/taa-adaptive/taa-velocity-feedback-plan.html). 정지 화면은 오래 평균해 먼 곳 반짝임을 줄이고 움직이는 곳은 잔상을 줄임.
-//   깜빡임 감지 (docs/features/taa-adaptive/taa-flicker-detection-plan.html): 정지 픽셀의 밝기가 히스토리 위아래로 오르내리면 (지터 깜빡임)
-//       깜빡임 값 f (0..1) 를 올리고, (5) 의 클립 상자를 γ = 1 → γmax 로 넓혀 히스토리를 덜 잘라 내며, (6) 의 α 를 최대 절반으로 줄임.
-//       한쪽으로 바뀌고 머무는 변화는 f 를 내림.
-//       f 와 지난 차의 부호(위 +, 아래 −)를 히스토리 알파에 ±f 로 저장 (히스토리 → hdr 복사는 알파를 1 로 덮어 뒤 효과에 새지 않음).
-//       감지를 끄거나 히스토리가 없는 프레임은 알파 0.
-//   재구성 필터 (taa-flicker-detection-plan.html 11장): 3×3 이웃을 지터만큼 옮긴 자리에서 가우시안(Blackman-Harris 근사
-//       exp(−2.29 d² / 폭²))과 1 / (1 + Y) 무게로 다시 모은 색 — 픽셀보다 가는 선이 지터 위상마다 들어왔다 빠졌다 하는 흔들림을 줄임
-//       (UE4 TAA 의 필터와 같은 생각). max(깜빡임 f, 최소 섞기) 만큼 섞음 — 기본 최소 0 은 깜빡이는 픽셀에만, 1 은 모든 픽셀에 (11장).
-//       클립 통계와 깜빡임 판정은 원본 그대로.
+// TAA 리졸브 (3단계).
+// (docs/features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html)
+// 입력 = 시간 셋 (t13 hdr = 지터된 이번 프레임, t23 깊이, t7 속도, t24 지난 결과), 출력 = 이번 히스토리.
+// 순서:
+//   (1)  α ≥ 1 이거나 히스토리가 없으면 (temporalParams.z = 0) 이번 색 그대로 —
+//        배관 검증이 비트 단위로 같도록 맨 앞에서 끝냄
+//   (2)  속도 팽창: 3×3 중 가장 가까운 픽셀의 속도 —
+//        물체 가장자리 픽셀이 배경 속도를 따라가 끌리지 않게 함
+//   (3)  지난 위치 = uv − 속도. 화면 밖이면 이번 색
+//   (4)  히스토리를 Catmull-Rom 5탭으로 읽음 (쌍선형보다 덜 흐림)
+//   (5)  이번 프레임 3×3 이웃의 YCoCg 평균 μ·표준편차 σ 상자 [μ − γσ, μ + γσ] 쪽으로
+//        히스토리를 자름 (가려졌다 드러난 곳의 잔상 제거)
+//   (6)  이번 프레임 비중 α 를 정하고 1 / (1 + 밝기) 가중치로 섞음 (Karis 2014) —
+//        아주 밝은 픽셀 하나가 평균을 끌어올려 깜빡이는 것을 막음.
+//        α 는 고정이거나, 속도 비중이 켜졌으면 (2) 의 팽창 속도 (픽셀/프레임) 로
+//        정지 비중 → 빠른 비중 사이를 선형으로 고름
+//        (docs/features/taa-adaptive/taa-velocity-feedback-plan.html).
+//        정지 화면은 오래 평균해 먼 곳 반짝임을 줄이고 움직이는 곳은 잔상을 줄임.
 //
-// b4 PostParams 칸: blur.x = 고정 α 또는 정지 α, blur.y = 0 이면 고정 / 아니면 빠른 α 에 닿는 속도 (픽셀/프레임), blur.z = 빠른 α,
-//                   blur.w = 깜빡임 감지 γmax (0 = 끔), bloom.x = 재구성 필터 폭 (픽셀, 0 = 끔), bloom.y = 필터 최소 섞기 (0~1).
+//   깜빡임 감지  (docs/features/taa-adaptive/taa-flicker-detection-plan.html):
+//                정지 픽셀의 밝기가 히스토리 위아래로 오르내리면 (지터 깜빡임)
+//                깜빡임 값 f (0..1) 를 올리고, (5) 의 클립 상자를 γ = 1 → γmax 로 넓혀
+//                히스토리를 덜 잘라 내며, (6) 의 α 를 최대 절반으로 줄임.
+//                한쪽으로 바뀌고 머무는 변화는 f 를 내림.
+//                f 와 지난 차의 부호(위 +, 아래 −)를 히스토리 알파에 ±f 로 저장
+//                (히스토리 → hdr 복사는 알파를 1 로 덮어 뒤 효과에 새지 않음).
+//                감지를 끄거나 히스토리가 없는 프레임은 알파 0.
+//   재구성 필터  (taa-flicker-detection-plan.html 11장):
+//                3×3 이웃을 지터만큼 옮긴 자리에서 Blackman-Harris 근사 가우시안
+//                exp(−2.29 d² / 폭²) 과 1 / (1 + Y) 가중치로 다시 모은 색 —
+//                픽셀보다 가는 선이 지터 위상마다 들어왔다 빠졌다 하는 흔들림을 줄임
+//                (UE4 TAA 의 필터와 같은 생각).
+//                max(깜빡임 f, 최소 섞기) 만큼 섞음 —
+//                기본 최소 0 은 깜빡이는 픽셀에만, 1 은 모든 픽셀에 (11장).
+//                클립 통계와 깜빡임 판정은 원본 그대로.
+//
+// b4 PostParams 칸:
+//   blur.x   = 고정 α 또는 정지 α
+//   blur.y   = 0 이면 고정 / 아니면 빠른 α 에 닿는 속도 (픽셀/프레임)
+//   blur.z   = 빠른 α
+//   blur.w   = 깜빡임 감지 γmax (0 = 끔)
+//   bloom.x  = 재구성 필터 폭 (픽셀, 0 = 끔)
+//   bloom.y  = 필터 최소 섞기 (0~1)
 
 static const float kClipGamma = 1.0f;
 // 깜빡임 감지 상수 (계획 4.3 의 시작값)
@@ -48,7 +69,8 @@ float3 LoadCurrent(int2 pixel)
     return postInput.Load(int3(clamp(pixel, int2(0, 0), int2(screenParams.xy) - 1), 0)).rgb;
 }
 
-// Catmull-Rom 을 쌍선형 샘플 5 번으로 (가운데 2×2 를 한 번에 읽고 네 모서리 탭은 무게가 작아 뺌). 음수 로브 때문에 음수가 나올 수 있어 0 에서 자름.
+// Catmull-Rom 을 쌍선형 샘플 5 번으로 (가운데 2×2 를 한 번에 읽고 네 모서리 탭은 무게가 작아 뺌).
+// 음수 로브 때문에 음수가 나올 수 있어 0 에서 자름.
 float3 SampleHistoryCatmullRom(float2 uv)
 {
     const float2 samplePos = uv * screenParams.xy;
@@ -73,7 +95,8 @@ float3 SampleHistoryCatmullRom(float2 uv)
     return max(sum / weight, 0.0f);
 }
 
-// 히스토리를 상자 가운데 쪽으로 끌어당겨 상자 안에 넣음 (축마다 자르는 것보다 색이 덜 틀어짐 — Playdead INSIDE 의 방식).
+// 히스토리를 상자 가운데 쪽으로 끌어당겨 상자 안에 넣음
+// (축마다 자르는 것보다 색이 덜 틀어짐 — Playdead INSIDE 의 방식).
 float3 ClipTowardCenter(float3 history, float3 center, float3 extent)
 {
     const float3 offset = history - center;
@@ -110,8 +133,8 @@ float4 PS_Taa(float4 position : SV_POSITION) : SV_TARGET
     if (any(prevUv < 0.0f) || any(prevUv > 1.0f)) return float4(current, 0.0f);
 
     // (5) 이웃 통계 (YCoCg: 밝기와 색을 나눠 상자가 덜 길쭉함) + 재구성 필터.
-    // 지터는 투영을 NDC 에서 (jx, jy) 옮기므로 화면의 내용이 픽셀 단위 (jx · W / 2, −jy · H / 2) 만큼 밀림. 이웃 (x, y) 의 표본은
-    // 지터 없는 화면에서 이 픽셀 중심으로부터 (x, y) − 밀림 거리에 있음.
+    // 지터는 투영을 NDC 에서 (jx, jy) 옮기므로 화면의 내용이 픽셀 단위 (jx · W / 2, −jy · H / 2) 만큼 밀림.
+    // 이웃 (x, y) 의 표본은 지터 없는 화면에서 이 픽셀 중심으로부터 (x, y) − 밀림 거리에 있음.
     const float filterWidth = postBloom.x;
     const float2 jitterShift = float2(temporalParams.x, -temporalParams.y) * 0.5f * screenParams.xy;   // 부호를 뒤집으면 깜빡임이 늘어남 (11장)
     float3 m1 = 0.0f, m2 = 0.0f;
@@ -139,7 +162,8 @@ float4 PS_Taa(float4 position : SV_POSITION) : SV_TARGET
     float3 currentYCoCg = rawYCoCg;
     const float speedPixels = length(velocity * screenParams.xy);
 
-    // 깜빡임 감지: 지난 값 ±f 는 걸러지면 부호가 섞이므로 가장 가까운 픽셀을 Load (정지 픽셀만 쓰므로 어긋나도 반 픽셀 안)
+    // 깜빡임 감지: 지난 값 ±f 는 걸러지면 부호가 섞이므로 가장 가까운 픽셀을 Load
+    // (정지 픽셀만 쓰므로 어긋나도 반 픽셀 안)
     float gamma = kClipGamma;
     float flickerOut = 0.0f;
     if (postBlur.w > 0.0f)

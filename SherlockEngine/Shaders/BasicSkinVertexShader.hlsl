@@ -18,7 +18,8 @@ VSOutput VS_MainSkin(SkinVSInput vsInput)
 {
     VSOutput vsOutput = (VSOutput)0;
 
-    // 오브젝트 로컬(메시 노드 공간)에서 스킨한 뒤 월드로. 팔레트는 이미 메시 노드 변환을 상쇄해 둠 (Skin 상수버퍼 참고).
+    // 오브젝트 로컬(메시 노드 공간)에서 스킨한 뒤 월드로.
+    // 팔레트는 이미 메시 노드 변환을 상쇄해 둠 (Skin 상수버퍼 참고).
     const matrix skin = SkinMatrix(vsInput.jointIndices, vsInput.jointWeights);
     const float4 skinnedPosition = mul(float4(vsInput.position, 1.0f), skin);
     const float3 skinnedNormal = mul(float4(vsInput.normal, 0.0f), skin).xyz;

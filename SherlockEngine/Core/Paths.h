@@ -4,16 +4,19 @@
 
 // 실행 파일 기준 경로.
 //
-// 셰이더 같은 런타임 에셋은 "현재 작업 디렉터리"가 아니라 "실행 파일이 있는
-// 폴더"를 기준으로 찾아야 함. 작업 디렉터리는 실행 방법(F5, 탐색기 더블클릭,
-// 명령줄)에 따라 달라지지만 exe 위치는 항상 같음.
+// 셰이더 같은 런타임 에셋은 "현재 작업 디렉터리"가 아니라 "실행 파일이 있는 폴더"를 기준으로 찾아야 함.
+// 작업 디렉터리는 실행 방법(F5, 탐색기 더블클릭, 명령줄)에 따라 달라지지만 exe 위치는 항상 같음.
 //
 // 루트는 세 가지임.
-//   엔진 루트   SherlockEngine\ 소스 폴더 (셰이더 원본, 엔진 콘텐츠 Assets\). 찾는 순서: SetEngineRoot(프로젝트 파일의 engineRoot)
-//              → exe\..\..\SherlockEngine\ 마커(엔진 저장소 빌드) → exe 폴더(배포: 전부 exe 옆에 있음)
-//   프로젝트 루트  <프로젝트>\ (AppBase 가 .sherlock 을 찾아 SetProjectRoot). 없으면 프로젝트 콘텐츠 = 엔진 콘텐츠
-//   exe 폴더    빌드 산출물 (.cso, DLL, 배포 시 Assets\ 사본)
-// 에셋 해석은 "프로젝트 Assets → 엔진 Assets → exe\Assets" 순이라 씬 파일에는 어느 루트 기준인지 적지 않음.
+//   엔진 루트      SherlockEngine\ 소스 폴더 (셰이더 원본, 엔진 콘텐츠 Assets\).
+//                  찾는 순서: SetEngineRoot(프로젝트 파일의 engineRoot)
+//                  → exe\..\..\SherlockEngine\ 마커(엔진 저장소 빌드)
+//                  → exe 폴더(배포: 전부 exe 옆에 있음)
+//   프로젝트 루트  <프로젝트>\ (AppBase 가 .sherlock 을 찾아 SetProjectRoot).
+//                  없으면 프로젝트 콘텐츠 = 엔진 콘텐츠
+//   exe 폴더       빌드 산출물 (.cso, DLL, 배포 시 Assets\ 사본)
+// 에셋 해석은 "프로젝트 Assets → 엔진 Assets → exe\Assets" 순이라
+// 씬 파일에는 어느 루트 기준인지 적지 않음.
 namespace Paths
 {
 	// GetModuleFileNameW로 얻은 exe 폴더. 끝에 백슬래시가 붙어 있음.
@@ -31,8 +34,9 @@ namespace Paths
 	SHERLOCK_API std::wstring GetAssetRoot();         // 프로젝트 Assets\ (프로젝트가 없으면 엔진 Assets\). 콘텐츠 브라우저의 첫 트리·씬 저장 위치
 
 	// exe\Shaders\<fileName> 의 절대 경로.
-	// 빌드가 .hlsl/.hlsli 원본을 exe 옆 Shaders\ 로 복사함(vcxproj의 CopyShaderSources 타깃. .cso 는
-	// FxCompile 이 같은 폴더에 만듦). 그 파일이 없으면 엔진 루트의 Shaders\ 로 폴백하고 경고를 한 번 남김.
+	// 빌드가 .hlsl/.hlsli 원본을 exe 옆 Shaders\ 로 복사함(vcxproj의 CopyShaderSources 타깃.
+	// .cso 는 FxCompile 이 같은 폴더에 만듦).
+	// 그 파일이 없으면 엔진 루트의 Shaders\ 로 폴백하고 경고를 한 번 남김.
 	SHERLOCK_API std::wstring GetShaderPath(const wchar_t* fileName);
 
 	// exe\Shaders\<fileName> — 빌드(fxc)가 만든 .cso. 폴백 없음.

@@ -19,7 +19,7 @@ using json = nlohmann::json;
 Json 다루기 용으로 nlohmann을 사용.
 glTF에서 JSON은 어디에 무엇이 있는지 설명.
 바이너리(.bin 파일, base64문자열, GLB안의 청크)가 정점.인덱스.이미지의 바이트를 담고 있음
-JSON안의 요소는 전부 배열이고 서로를 배열 번호로 가리킴.
+JSON안의 주요 요소(nodes, meshes, accessors 등)는 배열이고 서로를 배열 번호로 가리킴.
 
 "nodes":    [ { "mesh": 0 } ]                                     ← nodes[0] 은 meshes[0] 을 그린다
 "meshes":   [ { "primitives": [ {
@@ -38,19 +38,20 @@ buffers[i]나 images[i]에 있는 uri는 해당 바이트 데이터가 어디 �
 애니메이션 구조
 animation
  ├─ channels[]  "어느 노드(target.node)의 무엇(path)을 바꿀지"
- │               path = translation | rotation | scale
+ │               path = translation | rotation | scale (glTF에는 모프 타깃용 weights도 있지만 이 엔진은 건너뜀)
  └─ samplers[]  "그 값이 어떻게 변하는지"
 	   input  accessor → 키프레임 시각들  [0.0, 0.5, 1.0, ...]
 	   output accessor → 각 시각의 값들   [값0, 값1, 값2, ...]
 	   interpolation → LINEAR | STEP | CUBICSPLINE
-weight들의 합은 1이 되어야 함.
+
+스킨 : 정점마다 영향을 받는 조인트 번호(JOINTS_0)와 가중치(WEIGHTS_0)가 있음. 한 정점의 가중치 합은 1이 되어야 함.
 
 
 데이터는 아래에서 위로 쌓임.
 바이트(buffer) → 그 구간(bufferView) → 그 구간을 해석하는 방법(accessor) → 그것을 쓰는 곳(primitive)
 
-LoadBuffers → LoadImages → LoadMaterials → LoadMeshes → BuildInstances -> LoadNodes ->  LoadAnimations
-(바이트)      (이미지)      (재질)           (메시)        (노드 = 인스턴스)   (노드 TRS)        (키프레임)
+LoadBuffers → LoadImages → LoadMaterials → LoadMeshes → BuildInstances → LoadNodes → LoadSkins → LoadAnimations → LoadLights
+(바이트)      (이미지)      (재질)           (메시)        (노드 = 인스턴스) (노드 TRS)  (역바인드)  (키프레임)       (조명)
 
 JSON을 담는 방식 세 가지
 방식							구성										바이너리가 있는 곳
@@ -89,10 +90,10 @@ namespace
 		return value;
 	}
 
-	//파일 전체 바이트를 받아서 .gltf인지 .glb인지 판독
-	//root(파싱된 Json객체), glbBin(glb의 bin청크 바이트, .gltf면 빈 채로 남음) 2가지 리턴
-	//.gltf(맨 앞 4바이트가 magic이 아님) -> 파일 전체가 json이라는 의미이므로 그대로 파싱해서 root만 채우기
-	//.glb 맨 앞 4바이트가 gltf -> 청크를 순회하며 root와 glbbin둘 다 채움
+	// 파일 전체 바이트를 받아서 .gltf 인지 .glb 인지 판독함.
+	// root(파싱된 JSON 객체)와 glbBin(.glb 의 bin 청크 바이트, .gltf 면 빈 채로 남음) 두 가지를 반환함.
+	// .gltf (맨 앞 4바이트가 magic 이 아님) -> 파일 전체가 JSON 이라는 의미이므로 그대로 파싱해서 root 만 채움.
+	// .glb (맨 앞 4바이트가 gltf) -> 청크를 순회하며 root 와 glbBin 둘 다 채움.
 	bool ParseContainer(const std::vector<uint8_t>& bytes, json& root, std::vector<uint8_t>& glbBin, std::string& error)
 	{
 		glbBin.clear();
@@ -130,16 +131,16 @@ namespace
 
 			//GLB헤더 크기
 			size_t offset = 12;
-			//남은 공간이 청크 헤더(8바이트) 크기보다 같거나 클 때만 반복.
+			// 남은 공간이 청크 헤더(8바이트) 크기와 같거나 클 때만 반복.
 			while (offset + 8 <= totalLength)
 			{
 				// 청크의 길이와 타입이 적힌거 합이 8이어서 +8해야함
 				const uint32_t chunkLength = ReadU32(bytes.data() + offset);
 				const uint32_t chunkType = ReadU32(bytes.data() + offset + 4);
-				//현제 청크의 데이터 시작 지점으로 이동 (현재 위치 + 헤더 길이)
+				// 현재 청크의 데이터 시작 지점으로 이동 (현재 위치 + 헤더 길이)
 				offset += 8;
 
-				//정상적이라면 전체 길이 - 데이터 시작 지점 이 청크의 길이보다 작을 수 없음.
+				// 정상적이라면 전체 길이 - 데이터 시작 지점이 청크의 길이보다 작을 수 없음.
 				if (chunkLength > totalLength - offset)
 				{
 					error = "GLB 청크 길이가 파일 범위를 벗어남";
@@ -258,9 +259,9 @@ namespace
 		std::string decoded;
 		decoded.reserve(uri.size());
 
-		//%뒤 두 글자가 모두 유효하면(-1이 아니면) 상위 * 16 + 하위로 글자 하나를 생성
-		//그리고 i+2로 글자 생성한 부분 을 건너뜀
-		//아니면 그 글자 그대로 복사
+		// % 뒤 두 글자가 모두 유효하면(-1이 아니면) 상위 * 16 + 하위로 글자 하나를 생성
+		// 그리고 i+2로 글자 생성한 부분을 건너뜀
+		// 아니면 그 글자 그대로 복사
 		for (size_t i = 0; i < uri.size(); ++i)
 		{
 			if (uri[i] == '%' && i + 2 < uri.size() && hexValue(uri[i + 1]) >= 0 && hexValue(uri[i + 2]) >= 0)
@@ -341,7 +342,7 @@ namespace
 				return false;
 			}
 
-			//byteLength가 필수, 길이는 음수일 수 가 없음.
+			// byteLength가 필수, 길이는 음수일 수가 없음.
 			const auto length = entry.find("byteLength");
 			if (length == entry.end() || !length->is_number_unsigned())
 			{
@@ -888,10 +889,13 @@ namespace
 		return SamplerPreset::AnisotropicWrap;
 	}
 
-	//extras.sherlock 의 텍스처 칸 하나 → 엔진 텍스처 이름. 두 형식을 받음 (docs/features/character-materials/character-materials-plan.html 4.3):
-	//  { "index": N }  표준 슬롯과 같이 textures[N] → images → ImageName (모델 이미지로 이미 읽혀 있음)
-	//  { "uri": "textures/x.png" }  glTF 파일 기준 상대 경로 → "asset:" + Assets 기준 경로 (텍스처 캐시가 파일에서 읽음)
-	//없거나 못 찾으면 빈 문자열 (경고는 호출 쪽)
+	// extras.sherlock 의 텍스처 칸 하나 → 엔진 텍스처 이름. 두 형식을 받음
+	// (docs/features/character-materials/character-materials-plan.html 4.3):
+	//   { "index": N }               표준 슬롯과 같이 textures[N] → images → ImageName
+	//                                (모델 이미지로 이미 읽혀 있음)
+	//   { "uri": "textures/x.png" }  glTF 파일 기준 상대 경로 → "asset:" + Assets 기준 경로
+	//                                (텍스처 캐시가 파일에서 읽음)
+	// 없거나 못 찾으면 빈 문자열을 반환함 (경고는 호출 쪽).
 	std::string SherlockTextureName(const std::string& modelName, const json& root, const json* info, const std::wstring& directory)
 	{
 		if (info == nullptr) return "";
@@ -915,8 +919,9 @@ namespace
 		return "asset:" + ModelImport::ToUtf8(relative);
 	}
 
-	//재질 extras.sherlock (엔진 전용 값: 셰이딩 모델·디테일 노멀·패럴랙스·SSS·머리카락). glTF 표준에 자리가 없는 값을 재질 extras 아래
-	//"sherlock" 이름으로 받음 — 다른 도구가 만든 extras 와 섞이지 않게. 모르는 키는 재질마다 경고 한 번 뒤 무시.
+	// 재질 extras.sherlock (엔진 전용 값: 셰이딩 모델·디테일 노멀·패럴랙스·SSS·머리카락).
+	// glTF 표준에 자리가 없는 값을 재질 extras 아래 "sherlock" 이름으로 받음 —
+	// 다른 도구가 만든 extras 와 섞이지 않게. 모르는 키는 재질마다 경고 한 번 뒤 무시.
 	void ReadSherlockExtras(const std::string& modelName, const json& root, const json& source, const std::wstring& directory, Material& material)
 	{
 		const json* extras = JsonObject(source, "extras");
@@ -1648,11 +1653,13 @@ namespace
 		return true;
 	}
 
-	//스킨의 계층 정보(evalOrder, jointParent, rootJoints)를 만듦. 조인트가 채워진 뒤 한 번만 부름.
-	//evalOrder: 조인트마다 부모를 따라 올라가며 아직 모으지 않은 조상을 모은 뒤, 위에서 아래(부모 → 자식)로 뒤집어 붙임.
-	//  이미 모은 노드를 만나면 거기서 멈추므로 노드마다 한 번만 들어감. 올라가는 도중 같은 사슬 안의 노드를 다시 만나면 순환(잘못된 파일).
+	// 스킨의 계층 정보(evalOrder, jointParent, rootJoints)를 만듦. 조인트가 채워진 뒤 한 번만 부름.
+	// evalOrder: 조인트마다 부모를 따라 올라가며 아직 모으지 않은 조상을 모은 뒤,
+	// 위에서 아래(부모 → 자식)로 뒤집어 붙임.
+	//  이미 모은 노드를 만나면 거기서 멈추므로 노드마다 한 번만 들어감.
+	//  올라가는 도중 같은 사슬 안의 노드를 다시 만나면 순환(잘못된 파일).
 	//  순환이면 false 를 돌려주고, 부른 쪽이 그 스킨을 비움 (Animator 는 조인트가 없는 스킨을 쓰지 않음).
-	//범위를 벗어난 부모 번호는 루트로 취급함 (Animator 의 계산과 같은 규칙).
+	// 범위를 벗어난 부모 번호는 루트로 취급함 (Animator 의 계산과 같은 규칙).
 	bool BuildSkinHierarchy(const std::vector<ModelNode>& nodes, ModelSkin& skin)
 	{
 		skin.evalOrder.clear();
@@ -1963,17 +1970,23 @@ namespace
 		return true;
 	}
 
-	//KHR_lights_punctual 에 range 가 없을 때 쓰는 기준값. glTF 는 range 가 없으면 역제곱으로 끝없이 닿는다고 정하지만
-	//클러스터드 비닝은 반경이 있어야 하므로, 세기 / d² 가 이 값까지 떨어지는 거리를 range 로 씀 (range = sqrt(세기 / 기준)).
-	//세기 1 → 2 m. Intel Sponza 촛불 1만 개(세기 1)에서 0.1(3.2 m)은 클러스터 참조 상한(kMaxClusterLightRefs)을 넘쳐 조명이 빠졌고
-	//0.25(2 m)는 아트리움 시점에 따라 약 17.6만~48.8만 쌍으로 상한(1,048,576) 안에 들어옴. 놓은 뒤에는 씬 파일·Lights 패널의 range 로 고침
+	// KHR_lights_punctual 에 range 가 없을 때 쓰는 기준값.
+	// glTF 는 range 가 없으면 역제곱으로 끝없이 닿는다고 정하지만 클러스터드 비닝은 반경이 있어야 하므로,
+	// 세기 / d² 가 이 값까지 떨어지는 거리를 range 로 씀 (range = sqrt(세기 / 기준)).
+	// 세기 1 → 2 m.
+	// Intel Sponza 촛불 1만 개(세기 1)에서 0.1(3.2 m)은 클러스터 참조 상한(kMaxClusterLightRefs)을 넘쳐 조명이 빠졌고,
+	// 0.25(2 m)는 아트리움 시점에 따라 약 17.6만~48.8만 쌍으로 상한(1,048,576) 안에 들어옴.
+	// 모델을 씬에 놓은 뒤에는 씬 파일·Lights 패널의 range 로 고침.
 	constexpr float kLightRangeCutoff = 0.25f;
 	constexpr float kLightMinRange = 0.1f;
 
-	//KHR_lights_punctual: 루트 extensions 의 lights[] 가 조명 정의, 노드의 extensions.KHR_lights_punctual.light 가 그 번호.
-	//조명은 노드의 로컬 −Z 방향을 비춤. 노드의 월드 변환으로 위치·방향을 구하고 메시와 같은 규칙(mirror·rootScale)으로 엔진 좌표계로 옮김.
-	//세기 단위(점·스팟 cd, 방향광 lux)는 그대로 Light::intensity 에 넣고, 점·스팟의 감쇠는 역제곱 (attenuation = 0, 0, 1).
-	//그림자는 확장에 없는 값이라 방향광만 켬 (지역광 그림자는 아틀라스 타일을 쓰므로 Lights 패널에서 골라 켬)
+	// KHR_lights_punctual: 루트 extensions 의 lights[] 가 조명 정의,
+	// 노드의 extensions.KHR_lights_punctual.light 가 그 번호.
+	// 조명은 노드의 로컬 −Z 방향을 비춤.
+	// 노드의 월드 변환으로 위치·방향을 구하고 메시와 같은 규칙(mirror·rootScale)으로 엔진 좌표계로 옮김.
+	// 세기 단위(점·스팟 cd, 방향광 lux)는 그대로 Light::intensity 에 넣고,
+	// 점·스팟의 감쇠는 역제곱 (attenuation = 0, 0, 1).
+	// 그림자는 확장에 없는 값이라 방향광만 켬 (지역광 그림자는 아틀라스 타일을 쓰므로 Lights 패널에서 골라 켬)
 	bool LoadLights(const json& root, const ModelLoader::Options& options, const std::string& modelName, std::vector<ModelLight>& outLights, std::string& error)
 	{
 		outLights.clear();
@@ -2061,7 +2074,8 @@ namespace
 				gltfWorld = gltfWorld * NodeLocalMatrix((*nodes)[static_cast<size_t>(p)]);
 			}
 			const XMMATRIX world = mirror * gltfWorld * mirror * rootScale;
-			//위치 = 노드 원점. 방향 = glTF 로컬 −Z. mirror 를 거친 엔진 로컬에서는 +Z 이므로 (0,0,1)을 엔진 월드 행렬로 옮김
+			// 위치 = 노드 원점. 방향 = glTF 로컬 −Z.
+			// mirror 를 거친 엔진 로컬에서는 +Z 이므로 (0,0,1)을 엔진 월드 행렬로 옮김
 			XMStoreFloat3(&out.light.position, XMVector3TransformCoord(XMVectorZero(), world));
 			XMVECTOR direction = XMVector3TransformNormal(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), world);
 			if (XMVectorGetX(XMVector3LengthSq(direction)) > 1e-12f)
@@ -2126,9 +2140,9 @@ namespace
 }
 
 
-//glTF/GLB 로딩 진입점
-//버퍼 → 이미지 → 재질 → 메시 → 인스턴스 → 노드 → 애니메이션 순서로 변환
-//하나라도 실패하면 로그를 남기고 false
+// glTF/GLB 로딩 진입점
+// 버퍼 → 이미지 → 재질 → 메시 → 인스턴스 → 노드 → 스킨 → 애니메이션 → 조명 순서로 변환
+// 하나라도 실패하면 로그를 남기고 false
 bool ModelLoader::LoadGltf(const std::wstring& path, const Options& options, Model& out)
 {
 	//시작 시간 기록. 마지막에 FinishModel로 넘김

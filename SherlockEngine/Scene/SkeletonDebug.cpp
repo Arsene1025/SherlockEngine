@@ -29,8 +29,8 @@ void DrawSkeletonDebug(DebugDraw& draw, const Scene& scene, int mode)
 			joint[j] = XMLoadFloat4x4(&pose.jointToObject[j]) * world;
 			XMStoreFloat3(&position[j], joint[j].r[3]);
 		}
-		// 조인트마다 "길이": 부모까지의 거리, 부모가 없으면 첫 자식까지의 거리, 둘 다 없으면 작은 기본값. 십자·축 크기가 이 값에 비례해
-		// 모델 크기(단위)와 상관없이 보임.
+		// 조인트마다 "길이": 부모까지의 거리, 부모가 없으면 첫 자식까지의 거리, 둘 다 없으면 작은 기본값.
+		// 십자·축 크기가 이 값에 비례해 모델 크기(단위)와 상관없이 보임.
 		std::vector<float> length(count, 0.0f);
 		auto distance = [&](size_t a, size_t b)
 		{

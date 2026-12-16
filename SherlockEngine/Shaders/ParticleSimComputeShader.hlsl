@@ -1,12 +1,14 @@
 #include "ParticleSim.hlsli"
 
-// GPU 파티클 시뮬레이션 (VFX 2단계). 지난 프레임 생존 목록만 훑음 — DispatchIndirect, 그룹 수는 지난 프레임의
-// CS_ParticleArgs 가 인자 버퍼 바이트 16 에 써 둠. CPU 는 몇 개가 살아 있는지 모름.
+// GPU 파티클 시뮬레이션 (VFX 2단계). 지난 프레임 생존 목록만 훑음 — DispatchIndirect,
+// 그룹 수는 지난 프레임의 CS_ParticleArgs 가 인자 버퍼 바이트 16 에 써 둠. CPU 는 몇 개가 살아 있는지 모름.
 //
-// 적분한 뒤 살아 있으면 이번 프레임 생존 목록에, 죽었으면 사망 목록에 원자적으로 넣음. 넣는 순서는 스레드 실행
-// 순서라 실행마다 다를 수 있음 (가산 이미터는 순서와 상관없어 그림이 같고 FP16 덧셈 순서 차이로 최하위 비트만 흔들릴 수
-// 있음. 알파 이미터는 그리기 전에 뷰마다 거리로 정렬하므로 이 순서를 쓰지 않음).
+// 적분한 뒤 살아 있으면 이번 프레임 생존 목록에, 죽었으면 사망 목록에 원자적으로 넣음.
+// 넣는 순서는 스레드 실행 순서라 실행마다 다를 수 있음.
+// 가산 이미터는 순서와 상관없어 그림이 같고 FP16 덧셈 순서 차이로 최하위 비트만 흔들릴 수 있음.
+// 알파 이미터는 그리기 전에 뷰마다 거리로 정렬하므로 이 순서를 쓰지 않음.
 // 이번 프레임에 태어나는 파티클은 이 다음 CS_ParticleEmit 이 넣으므로 태어난 프레임에는 적분하지 않음 (1단계와 같음).
+//
 // 깊이 버퍼 한 점 (픽셀 중심) 의 월드 위치.
 float3 SceneWorldPosition(int2 pixel)
 {
@@ -45,8 +47,8 @@ void Collide(inout Particle p, float3 previousPosition)
     //입자가 표면 앞이면 충돌 아님, 너무 멀리 뒤면 다른 물체 뒤를 지나는 것으로 보고 통과
     if (particleZ <= sceneZ || particleZ > sceneZ + collisionThickness * kGrazingDepthScale) return;
 
-    // 법선: 이웃 픽셀 둘의 월드 위치 차이의 외적. 화면 끝에서는 반대쪽 이웃을 씀. 방향은 카메라를 향하게 맞춤
-    // (픽셀 위치에서 그 픽셀의 근평면 점을 뺀 것이 시선 방향).
+    // 법선: 이웃 픽셀 둘의 월드 위치 차이의 외적. 화면 끝에서는 반대쪽 이웃을 씀.
+    // 방향은 카메라를 향하게 맞춤 (픽셀 위치에서 그 픽셀의 근평면 점을 뺀 것이 시선 방향).
     const float3 center = SceneWorldPosition(pixel);
     const int2 dx = int2(pixel.x + 1 < size.x ? 1 : -1, 0);
     const int2 dy = int2(0, pixel.y + 1 < size.y ? 1 : -1);
@@ -83,8 +85,9 @@ void CS_ParticleSim(uint3 id : SV_DispatchThreadID)
     const float3 previousPosition = p.position;
     // 반암시적 오일러: 속도를 먼저 갱신하고 새 속도로 위치를 옮김.
     p.velocity += particleGravity * dt;
-    //바람·공기 저항: 속도를 wind 쪽으로 e^(−drag·dt) 만큼 끌어감. 지수형이라 dt·drag 가 커도 wind 를 넘어가지 않음
-    //drag 0 이면 건너뜀 (기존과 같은 결과)
+    // 바람·공기 저항: 속도를 wind 쪽으로 끌어감 (차이가 e^(−drag·dt) 배로 줆).
+    // 지수형이라 dt·drag 가 커도 wind 를 넘어가지 않음
+    // drag 0 이면 건너뜀 (기존과 같은 결과)
     if (particleDrag > 0.0f) p.velocity = lerp(particleWind, p.velocity, exp(-particleDrag * dt));
     p.position += p.velocity * dt;
     //나이 증가. lifetime 을 넘으면 아래에서 죽음 처리

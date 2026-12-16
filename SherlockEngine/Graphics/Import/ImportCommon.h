@@ -6,7 +6,7 @@
 #include <DirectXMath.h>
 #include "Graphics/Model.h"
 
-// 포맷 중립 임포터 공용 도구. glTF·FBX 임포터가 함께 씀.
+// 포맷 중립 임포터 공용 도구. 지금은 glTF 임포터만 씀.
 // 임포터의 계약: "엔진 좌표계(왼손, CW 앞면)로 변환된 Model 을 채워 돌려준다."
 namespace ModelImport
 {

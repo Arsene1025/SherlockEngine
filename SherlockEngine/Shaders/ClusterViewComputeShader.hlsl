@@ -1,8 +1,9 @@
 #include "ClusterBin.hlsli"
 
-// GPU 클러스터 비닝 1: 조명마다 월드 경계 구 → 이 뷰의 뷰 공간 (CPU 의 XMVector3TransformCoord(중심, view) 와 같음).
-// 뒤 단계가 같은 조명을 타일·상자마다 여러 번 읽으므로 변환을 한 번만 해 둠. 스레드 0 은 원자 연산으로 쌓는 통계 칸을 비움
-// (다음 디스패치 전에 UAV 배리어가 있음).
+// GPU 클러스터 비닝 1: 조명마다 월드 경계 구 → 이 뷰의 뷰 공간
+// (CPU 의 XMVector3TransformCoord(중심, view) 와 같음).
+// 뒤 단계가 같은 조명을 타일·상자마다 여러 번 읽으므로 변환을 한 번만 해 둠.
+// 스레드 0 은 원자 연산으로 쌓는 통계 칸을 비움 (다음 디스패치 전에 UAV 배리어가 있음).
 [numthreads(64, 1, 1)]
 void CS_ClusterView(uint3 id : SV_DispatchThreadID)
 {

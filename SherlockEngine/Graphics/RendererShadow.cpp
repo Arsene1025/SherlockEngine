@@ -13,8 +13,8 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// 그림자 (Renderer 의 멤버 함수를 파일만 나눠 구현함): 아틀라스 리소스, 조명 → 그림자 뷰 계산(방향광 단일 뷰·
-// CSM·스팟·포인트 6면), b6 업로드, 아틀라스 패스.
+// 그림자 (Renderer 의 멤버 함수를 파일만 나눠 구현함):
+// 아틀라스 리소스, 조명 → 그림자 뷰 계산(방향광 단일 뷰·CSM·스팟·포인트 6면), b6 업로드, 아틀라스 패스.
 
 namespace
 {
@@ -41,11 +41,12 @@ namespace
 		return { 0, 0, Renderer::kCsmAtlasWidth };
 	}
 
-	// 카메라를 따라가는 단일 뷰: 맵 가장자리의 이 비율 구간에서 그림자가 서서히 사라짐 (경계가 바닥을 쓸고 다니는 선으로 보이지 않게).
+	// 카메라를 따라가는 단일 뷰: 맵 가장자리의 이 비율 구간에서 그림자가 서서히 사라짐
+	// (경계가 바닥을 쓸고 다니는 선으로 보이지 않게).
 	constexpr float kSingleFollowFade = 0.08f;
 
-	// CSM 전용 아틀라스 (2048×2048)의 캐스케이드 칸. 크기는 Renderer::kCsmCascadeSize. 배치를 바꾸면 헤더의
-	// 그림도 같이 고칠 것.
+	// CSM 전용 아틀라스 (2048×2048)의 캐스케이드 칸. 크기는 Renderer::kCsmCascadeSize.
+	// 배치를 바꾸면 헤더의 그림도 같이 고칠 것.
 	//   C0 = (0, 0), C1 = (1024, 0), C2 = (0, 1024), C3 = (1024, 1024) — 모두 1024
 	AtlasRect CsmRect(uint32_t index)
 	{
@@ -130,7 +131,8 @@ XMMATRIX Renderer::ComputeLightViewProj(const GpuLight& light, const Camera& cam
 	XMVECTOR center = XMVectorSet(0.0f, 2.0f, 0.0f, 1.0f);
 	if (follow)
 	{
-		// 화면에 보이는 앞쪽을 더 덮도록 수평 앞 방향으로 1/4 만큼 밈. 정규화하지 않음 — 위아래를 볼수록 덜 밀려 방향이 튀지 않음.
+		// 화면에 보이는 앞쪽을 더 덮도록 수평 앞 방향으로 1/4 만큼 밈.
+		// 정규화하지 않음 — 위아래를 볼수록 덜 밀려 방향이 튀지 않음.
 		const XMFLOAT3 position = camera.GetPosition();
 		const XMVECTOR ahead = XMVectorMultiply(camera.GetForward(), XMVectorSet(1.0f, 0.0f, 1.0f, 0.0f));
 		center = XMVectorSetW(XMVectorAdd(XMLoadFloat3(&position), XMVectorScale(ahead, size * 0.25f)), 1.0f);
@@ -185,8 +187,8 @@ XMMATRIX Renderer::ComputePointFaceViewProj(const GpuLight& light, uint32_t face
 	const XMVECTOR eye = XMVectorSet(light.position.x, light.position.y, light.position.z, 1.0f);
 	const XMMATRIX view = XMMatrixLookToLH(eye, XMLoadFloat3(&kLook[face]), XMLoadFloat3(&kUp[face]));
 
-	// 시야각을 90° 보다 조금 넓힘: PCF 가 타일 가장자리 kShadowPcfBorder 텍셀 안쪽으로 clamp 되므로, 그
-	// 안쪽이 정확히 90° 를 덮게 함.
+	// 시야각을 90° 보다 조금 넓힘: PCF 가 타일 가장자리 kShadowPcfBorder 텍셀 안쪽으로 clamp 되므로,
+	// 그 안쪽이 정확히 90° 를 덮게 함.
 	const float tanHalf = static_cast<float>(kShadowTileSize) / static_cast<float>(kShadowTileSize - 2 * kShadowPcfBorder);
 	const float fov = 2.0f * atanf(tanHalf);
 	return view * XMMatrixPerspectiveFovLH(fov, 1.0f, 0.05f, (std::max)(light.range, 0.06f));
@@ -222,8 +224,8 @@ uint32_t Renderer::AddCascadeViews(const Camera& camera, const GpuLight& light, 
 {
 	//캐스케이드 1은 일반 방향광과 똑같기 때문에 2~4만 처리
 	const uint32_t count = static_cast<uint32_t>(std::clamp(m_shadowSettings.cascadeCount, 2, 4));
-	//방향광 4개, 섀도우 아틀라스 16개 = 20
-	//20개가 넘어가면 그림자를 못그림
+	// 방향광 4개, 섀도우 아틀라스 16개 = 20
+	// 20개가 넘어가면 그림자를 못 그림
 	if (m_shadowViewCount + count > MAX_SHADOW_VIEWS) return UINT32_MAX;   // 캐스케이드는 번호가 연속이어야 하므로 통째로 거절
 
 	// ---- 분할 (practical split): s[i] = λ · n · (f/n)^(i/N) + (1 − λ) · (n + (f − n) · i/N), s[0] = n, s[N] = f ----
@@ -248,7 +250,7 @@ uint32_t Renderer::AddCascadeViews(const Camera& camera, const GpuLight& light, 
 	const float aspect = camera.GetAspect();
 
 	XMVECTOR direction = XMLoadFloat3(&light.direction);
-	//방향 벡터는 길이의 제곱의 합이므로 음수가 될 수 없음
+	//길이의 제곱은 성분 제곱의 합이므로 음수가 될 수 없음
 	// < 0.000001f는 거의 0인가를 묻는 조건
 	// 해당 경우에 대해서는 (0, -1, 0) 방향광이 머리 위에서 수직으로 내려 꽂는다고 가정.
 	if (XMVectorGetX(XMVector3LengthSq(direction)) < 0.000001f)
@@ -259,7 +261,7 @@ uint32_t Renderer::AddCascadeViews(const Camera& camera, const GpuLight& light, 
 	// ComputeLightViewProj 와 같은 up 규칙
 	// 뷰 행렬은 UP벡터가 필요함
 	// 하지만 빛 방향과 UP벡터가 거의 평행하면 광원의 뷰 행렬을 만들 수 없음
-	//fabsf(XMVectorGetY(direction)는 빛이 거의 수직이라는 의미 이므로 고려해서 up벡터 구함
+	// fabsf(XMVectorGetY(direction))는 빛이 거의 수직이라는 의미이므로 고려해서 up벡터 구함
 	const XMVECTOR lightUp = (fabsf(XMVectorGetY(direction)) > 0.99f) ? XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f) : XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
 	const float back = m_shadowSettings.distance;   // 조각 뒤(광원 쪽)로 캐스터를 잡는 거리
 
@@ -323,10 +325,10 @@ uint32_t Renderer::AddCascadeViews(const Camera& camera, const GpuLight& light, 
 			XMStoreFloat3(&m_cascadeCorners[c][k], corners[k]);   // 에디터 오버레이용
 		}
 
-		// 1)에서 구한 꼭짓점 8개로 조각을 덮는 관원 시점의 직교 상자 만들기 2) ~ 4)
+		// 1)에서 구한 꼭짓점 8개로 조각을 덮는 광원 시점의 직교 상자 만들기 2) ~ 4)
 		
-		// 2) 경계 구: 중심 = 꼭짓점 평균, 반지름 = 가장 먼 꼭짓점까지. 반지름을 1/16 단위로 올림 — 카메라가
-		//    돌아도 투영 크기가 일정해 텍셀 스냅이 유효함.
+		// 2) 경계 구: 중심 = 꼭짓점 평균, 반지름 = 가장 먼 꼭짓점까지.
+		//    반지름을 1/16 단위로 올림 — 카메라가 돌아도 투영 크기가 일정해 텍셀 스냅이 유효함.
 		XMVECTOR sphereCenter = XMVectorZero();
 		//꼭짓점 평균 구하기
 		for (const XMVECTOR& corner : corners)
@@ -341,11 +343,10 @@ uint32_t Renderer::AddCascadeViews(const Camera& camera, const GpuLight& light, 
 			radius = (std::max)(radius, XMVectorGetX(XMVector3Length(XMVectorSubtract(corner, sphereCenter))));
 		}
 		radius = ceilf(radius * 16.0f) / 16.0f; // 1/16 m 단위로 올림
-		//조각을 감싸는 구를 만듬.
-		//구를 만드는 이유 -> 크기가 회전에 따라 변하지 않음
-		//꼭짓점 8개에 딱 맞는 상자를 쓰면 카메라가 돌 때 마다 광원 쪽에서 본 모양이 달라져셔 크기가 메 프레임 바뀜
-		//크기가 바뀌면 텍셀 크기(상자폭 / 1024)도 바뀌고 그림자 가장자리가 흔들림
-		//구석 공간이 남아서 낭비되는 해상도를 감안 하고서라도 텍셀 크기를 일정하게 유지하는 것이 중요
+		// 조각을 감싸는 구를 만듦. 구를 쓰는 이유: 크기가 회전에 따라 변하지 않음.
+		// 꼭짓점 8개에 딱 맞는 상자를 쓰면 카메라가 돌 때마다 광원 쪽에서 본 모양이 달라져서 크기가 매 프레임 바뀜.
+		// 크기가 바뀌면 텍셀 크기(상자폭 / 1024)도 바뀌고 그림자 가장자리가 흔들림.
+		// 구석 공간이 남아서 낭비되는 해상도를 감안하고서라도 텍셀 크기를 일정하게 유지하는 것이 중요함.
 
 		// 3) 광원 뷰: 눈 = 구 중심에서 빛의 반대로 (r + back). 직교 상자 한 변 2r, 깊이 0 .. 2r + back.
 		const XMVECTOR lightEye = XMVectorSubtract(sphereCenter, XMVectorScale(direction, radius + back));
@@ -364,12 +365,12 @@ uint32_t Renderer::AddCascadeViews(const Camera& camera, const GpuLight& light, 
 
 		*/
 
-		// 4) 텍셀 스냅: 월드 원점이 광원 클립에서 놓이는 위치를 텍셀 격자에 맞춤. 카메라가 움직여도 그림자
-		//    텍셀이 월드에 붙어 있어 가장자리가 반짝이지 않음. 격자는 이 캐스케이드 칸의 해상도(CsmRect 의
-		//    크기, 지금은 모두 1024) 기준이어야 함.
-		// 카메라가 움직이면 구 중심도 연속적으로 움직이고 그림자 맵 격자도 텍셀의 소수 단위만큼 미끄러짐
-		// 그러면 같은 벽 모서리가 프레임마다 텍셀 경계의 다른 위치에 걸려서 그림자 가장자리가 꿈틀거림
-		// 따라서 정수 텍셀 단위로만 움직이도록 변경
+		// 4) 텍셀 스냅: 월드 원점이 광원 클립에서 놓이는 위치를 텍셀 격자에 맞춤.
+		//    카메라가 움직여도 그림자 텍셀이 월드에 붙어 있어 가장자리가 반짝이지 않음.
+		//    격자는 이 캐스케이드 칸의 해상도(CsmRect 의 크기, 지금은 모두 1024) 기준이어야 함.
+		//    카메라가 움직이면 구 중심도 연속적으로 움직이고 그림자 맵 격자도 텍셀의 소수 단위만큼 미끄러짐.
+		//    그러면 같은 벽 모서리가 프레임마다 텍셀 경계의 다른 위치에 걸려서 그림자 가장자리가 꿈틀거림.
+		//    따라서 정수 텍셀 단위로만 움직이도록 변경함.
 		const AtlasRect rect = CsmRect(c);
 		const float tile = static_cast<float>(rect.size);
 		XMVECTOR origin = XMVector4Transform(XMVectorSet(0.0f, 0.0f, 0.0f, 1.0f), view * proj);						//1) 월드 원점이 광원 NDC 어디에 오는지
@@ -377,8 +378,8 @@ uint32_t Renderer::AddCascadeViews(const Camera& camera, const GpuLight& light, 
 		const XMVECTOR snapped = XMVectorRound(origin);																//3) 가장 가까운 정수 텍셀
 		const XMVECTOR offset = XMVectorScale(XMVectorSubtract(snapped, origin), 2.0f / tile);						//4) 모자란 양을 다시 NDC단위로
 		proj.r[3] = XMVectorAdd(proj.r[3], XMVectorSet(XMVectorGetX(offset), XMVectorGetY(offset), 0.0f, 0.0f));	//5) 투영 행렬 이동 성분에 더함
-		//이 과정을 거치면 월드 원점이 텍셀 격자점 위에 떨어짐
-		//원점 하나만맞춰도 월드의 모든 점이 같은 격자에 붙음
+		// 이 과정을 거치면 월드 원점이 텍셀 격자점 위에 떨어짐
+		// 원점 하나만 맞춰도 월드의 모든 점이 같은 격자에 붙음
 
 
 
@@ -412,7 +413,8 @@ void Renderer::SetCullFreeze(bool freeze, const Camera& camera, CullFreezeParts 
 
 void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>& lights)
 {
-	// 고정 중(cascades 항목)이면 캐스케이드는 잡아 둔 사본 기준. 로컬 광원 등 나머지는 카메라를 쓰지 않음.
+	// 고정 중(cascades 항목)이면 캐스케이드와 카메라를 따라가는 단일 뷰는 잡아 둔 사본 기준.
+	// 로컬 광원 등 나머지는 카메라를 쓰지 않음.
 	const Camera& camera = IsCascadeFrozen() ? m_cullFreezeCamera : drawCamera;
 	m_shadowViewCount = 0;
 	m_cascadeCount = 0;
@@ -425,10 +427,13 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 	}
 	if (!m_settings.shadows) return;
 
-	// 타일을 나눠 줄 순서. 방향광은 앞쪽(BuildGpuLights 가 모아 둠)에서 씬 순서대로 — 첫 castShadows 방향광이 CSM 을 받음.
-	// 지역광: 3a(shadowPriority)가 켜져 있으면 CullLights 가 만든 점수 순서 (메인 카메라 절두체 안의 것만), 꺼져 있으면 예전처럼
-	// 조명 번호 순서. 아틀라스(16 타일)가 모자랄 때 "어느 조명이 그림자를 못 받는가"가 이 순서로 정해짐 — 스팟 1 타일, 포인트 6
-	// 연속 타일. 자리가 없으면 그 조명은 건너뛰고 다음 후보를 봄 (포인트 6 장은 없어도 스팟 1 장은 남았을 수 있음).
+	// 타일을 나눠 줄 순서.
+	// 방향광은 앞쪽(BuildGpuLights 가 모아 둠)에서 씬 순서대로 — 첫 castShadows 방향광이 CSM 을 받음.
+	// 지역광은 3a(shadowPriority)가 켜져 있으면 CullLights 가 만든 점수 순서 (메인 카메라 절두체 안의 것만),
+	// 꺼져 있으면 예전처럼 조명 번호 순서를 따름.
+	// 아틀라스(16 타일)가 모자랄 때 "어느 조명이 그림자를 못 받는가"가 이 순서로 정해짐 —
+	// 스팟 1 타일, 포인트 6 연속 타일.
+	// 자리가 없으면 그 조명은 건너뛰고 다음 후보를 봄 (포인트 6 타일은 없어도 스팟 1 타일은 남았을 수 있음).
 	static thread_local std::vector<uint32_t> order;
 	order.clear();
 	const uint32_t count = static_cast<uint32_t>(lights.size());
@@ -520,8 +525,8 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 		}
 		else if (light.type == static_cast<uint32_t>(LightType::Point))
 		{
-			// 면 6개가 연속 타일이어야 함 (PS 가 shadowIndex + face 로 찾음). 6칸이 안 남으면 일부만 주지
-			// 않고 통째로 건너뜀.
+			// 면 6개가 연속 타일이어야 함 (PS 가 shadowIndex + face 로 찾음).
+			// 6칸이 안 남으면 일부만 주지 않고 통째로 건너뜀.
 			if (m_usedLocalTiles + 6 > kShadowLocalTileCount || m_shadowViewCount + 6 > MAX_SHADOW_VIEWS)
 			{
 				++m_skippedShadowLights;
@@ -548,7 +553,8 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 		}
 	}
 
-	// 3a 히스테리시스: 이번 프레임에 그림자를 받은 지역광을 씬 조명 번호로 기록 (다음 프레임 CullLights 가 가산점을 줌).
+	// 3a 히스테리시스: 이번 프레임에 그림자를 받은 지역광을 씬 조명 번호로 기록
+	// (다음 프레임 CullLights 가 가산점을 줌).
 	m_shadowHistory.clear();
 	for (uint32_t i = 0; i < count; ++i)
 	{
@@ -557,7 +563,8 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 			m_shadowHistory[i < m_lightSceneIndex.size() ? m_lightSceneIndex[i] : i] = true;
 		}
 	}
-	// 그림자 뷰의 lightIndex 는 에디터 표시(아틀라스 미리보기의 "L번호")용이라 씬 조명 번호로 바꿔 둠 (t15 는 방향광이 앞으로 정렬돼 있음).
+	// 그림자 뷰의 lightIndex 는 에디터 표시(아틀라스 미리보기의 "L번호")용이라 씬 조명 번호로 바꿔 둠
+	// (t15 는 방향광이 앞으로 정렬돼 있음).
 	for (uint32_t v = 0; v < m_shadowViewCount; ++v)
 	{
 		const uint32_t index = m_shadowViews[v].lightIndex;
@@ -582,8 +589,8 @@ void Renderer::UploadShadowConstants()
 		const ShadowView& view = m_shadowViews[i];
 		ShadowViewData& data = constants.views[i];
 		XMStoreFloat4x4(&data.viewProj, XMMatrixTranspose(XMLoadFloat4x4(&view.viewProj)));
-		// 아틀라스마다 크기가 다름 (CSM 아틀라스는 가로·세로도 다름). UV 사각형은 그 뷰가 속한 아틀라스
-		// 기준으로 환산함.
+		// 아틀라스마다 크기를 따로 둠 (지금은 둘 다 2048²).
+		// UV 사각형은 그 뷰가 속한 아틀라스 기준으로 환산함.
 		const float width = static_cast<float>(view.atlas == 1 ? kCsmAtlasWidth : kShadowAtlasSize);
 		const float height = static_cast<float>(view.atlas == 1 ? kCsmAtlasHeight : kShadowAtlasSize);
 		data.atlasRect = XMFLOAT4(view.x / width, view.y / height, view.size / width, view.size / height);
@@ -599,8 +606,8 @@ void Renderer::UploadShadowConstants()
 	constants.cascadeForward = XMFLOAT4(m_cascadeForward.x, m_cascadeForward.y, m_cascadeForward.z, std::clamp(m_shadowSettings.cascadeBlend, 0.0f, 0.5f));   // w = 경계 블렌딩 비율
 	m_device->UpdateBuffer(m_shadowsCB, &constants, sizeof(constants));
 
-	// b5: 그림자 패스가 뷰마다 덮어쓸 자리. 여기서는 단위 행렬로 한 번 올려 둠 (그림자 패스가 없는 프레임의
-	// 갱신 검사용).
+	// b5: 그림자 패스가 뷰마다 덮어쓸 자리. 여기서는 단위 행렬로 한 번 올려 둠
+	// (그림자 패스가 없는 프레임의 갱신 검사용).
 	ShadowPassConstants pass = {};
 	XMStoreFloat4x4(&pass.shadowViewProj, XMMatrixIdentity());
 	m_device->UpdateBuffer(m_shadowPassCB, &pass, sizeof(pass));
@@ -619,8 +626,9 @@ void Renderer::RenderShadowAtlasPass(RHI::CommandList& cmd, uint32_t atlas)
 {
 	const TextureHandle map = (atlas == 1) ? m_csmMap : m_shadowMap;
 
-	// 이 아틀라스에 그릴 뷰가 없으면 패스를 열지 않음. 메인 패스가 t8 / t14 를 SRV 로 읽으므로 상태만
-	// ShaderResource 로 맞춤 (이미 그 상태면 RHI 가 아무것도 하지 않음).
+	// 이 아틀라스에 그릴 뷰가 없으면 패스를 열지 않음.
+	// 메인 패스가 t8 / t14 를 SRV 로 읽으므로 상태만 ShaderResource 로 맞춤
+	// (이미 그 상태면 RHI 가 아무것도 하지 않음).
 	bool hasViews = false;
 	for (uint32_t v = 0; v < m_shadowViewCount; ++v)
 	{
@@ -632,8 +640,9 @@ void Renderer::RenderShadowAtlasPass(RHI::CommandList& cmd, uint32_t atlas)
 		return;
 	}
 
-	// 그림자 맵: ShaderResource(또는 Common) → DepthWrite. D3D11 에서는 상태 기록만 하고, D3D12 에서는 실제
-	// 배리어를 기록함. "지금 상태"는 RHI 가 텍스처마다 기억함.
+	// 그림자 맵: ShaderResource(또는 Common) → DepthWrite.
+	// D3D11 에서는 상태 기록만 하고, D3D12 에서는 실제 배리어를 기록함.
+	// "지금 상태"는 RHI 가 텍스처마다 기억함.
 	cmd.Barrier(map, ResourceState::DepthWrite);
 
 	// RenderPassDesc 도 지정 초기화 — Vulkan 의 VkRenderingInfo 나 D3D12 의 BeginRenderPass 인자와 같은 모양이 됨.
@@ -665,14 +674,15 @@ void Renderer::RenderShadowAtlasPass(RHI::CommandList& cmd, uint32_t atlas)
 void Renderer::DrawDepthView(RHI::CommandList& cmd, const XMFLOAT4X4& viewProj, const XMFLOAT4& cullSphere, bool perspective, bool occluder,
 							 DepthDrawState& state, uint32_t& draws, uint32_t& culled)
 {
-	// ② b5 에 이 뷰의 행렬 (전치). 드로우 직전에 D3D12 가 루트 CBV 를 다시 바인딩하므로 프레임 셋을 다시
-	// 꽂을 필요 없음.
+	// ② b5 에 이 뷰의 행렬 (전치).
+	// 드로우 직전에 D3D12 가 루트 CBV 를 다시 바인딩하므로 프레임 셋을 다시 꽂을 필요 없음.
 	ShadowPassConstants passConstants = {};
 	XMStoreFloat4x4(&passConstants.shadowViewProj, XMMatrixTranspose(XMLoadFloat4x4(&viewProj)));
 	m_device->UpdateBuffer(m_shadowPassCB, &passConstants, sizeof(passConstants));
 
-	// ③ 이 뷰의 절두체. 직교 뷰(방향광·캐스케이드·비 차폐 맵)는 near 평면을 빼서, 광원 쪽으로 더 물러나 있는 캐스터를 보수적으로
-	// 남김 (비 차폐 맵은 near 위의 물체가 어차피 잘리므로 상관없음).
+	// ③ 이 뷰의 절두체. 직교 뷰(방향광·캐스케이드·비 차폐 맵)는 near 평면을 빼서,
+	// 광원 쪽으로 더 물러나 있는 캐스터를 보수적으로 남김
+	// (비 차폐 맵은 near 위의 물체가 어차피 잘리므로 상관없음).
 	const Frustum frustum = Frustum::FromViewProj(XMLoadFloat4x4(&viewProj), !perspective);
 
 	// ④ 컬링: 통과한 항목을 정렬 순서 그대로 모음 (인스턴싱 배치의 입력)
@@ -680,8 +690,9 @@ void Renderer::DrawDepthView(RHI::CommandList& cmd, const XMFLOAT4X4& viewProj, 
 	for (const DrawItem& item : m_drawList)
 	{
 		const PipelineHandle pipeline = occluder ? item.occluderPipeline : item.shadowPipeline;
-		if (!pipeline.IsValid()) continue;   // unlit 재질 (BuildDrawList 가 빈 핸들로 둠)
-		// 비 차폐 맵은 스키닝 메시(캐릭터·몬스터)를 그리지 않음: 그리면 발밑이 지붕 아래처럼 마른 바닥이 되어 맵 텍셀 모양의 흰 자국이 따라다님.
+		if (!pipeline.IsValid()) continue;   // 그림자를 만들지 않는 항목 (unlit·블렌딩·castShadows 끔·바다)
+		// 비 차폐 맵은 스키닝 메시(캐릭터·몬스터)를 그리지 않음:
+		// 그리면 발밑이 지붕 아래처럼 마른 바닥이 되어 맵 텍셀 모양의 흰 자국이 따라다님.
 		if (occluder && m_objects[item.object].skinned) continue;
 
 		const XMFLOAT4& sphere = m_objects[item.object].sphere;
@@ -706,7 +717,8 @@ void Renderer::DrawDepthView(RHI::CommandList& cmd, const XMFLOAT4X4& viewProj, 
 		m_visibleScratch.push_back(&item);
 	}
 
-	// ⑤ 드로우. 같은 키가 이어지면 인스턴스 PSO 로 한 번에 (3단계). 메인 PSO·재질·메시·범위가 같으면 그림자·차폐 PSO 도 같음
+	// ⑤ 드로우. 같은 키가 이어지면 인스턴스 PSO 로 한 번에 (3단계).
+	// 메인 PSO·재질·메시·범위가 같으면 그림자·차폐 PSO 도 같음
 	// (모두 재질·정점 형식·미러·알파 테스트에서 나오고, 알파 테스트를 바꾸는 디졸브는 배치에서 빠짐).
 	PrepareInstanceRuns(cmd);
 	for (const InstanceRun& run : m_instanceRuns)

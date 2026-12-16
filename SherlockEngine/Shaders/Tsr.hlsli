@@ -1,8 +1,11 @@
-// TSR 식 시간 누적·업스케일 (docs/features/tsr/tsr-plan.html, Graphics/RendererTsr.cpp). 준비·누적 컴퓨트와 깊이 PS 가 같이 쓰는 선언.
-//   b0 PerFrame (Common.hlsli: 이번 프레임 메인 카메라, 렌더 크기), b4 TsrConstants, t13 hdr · t23 깊이 · t7 속도 (모두 렌더 크기).
+// TSR 식 시간 누적·업스케일 (docs/features/tsr/tsr-plan.html, Graphics/RendererTsr.cpp).
+// 준비·누적 컴퓨트와 깊이 PS 가 같이 쓰는 선언.
+//   b0 PerFrame (Common.hlsli: 이번 프레임 메인 카메라, 렌더 크기), b4 TsrConstants
+//   t13 hdr · t23 깊이 · t7 속도 (모두 렌더 크기)
 // 상수버퍼 배치는 Graphics/ShaderConstants.h 의 TsrConstants 와 바이트 단위로 같아야 함.
 //
-// 좌표: 렌더 픽셀 i 의 표본은 지터 없는 렌더 화면에서 (i + 0.5) − tsrJitter.xy 자리에 있음 (지터가 그림을 tsrJitter.xy 만큼 밂).
+// 좌표: 렌더 픽셀 i 의 표본은 지터 없는 렌더 화면에서 (i + 0.5) − tsrJitter.xy 자리에 있음
+// (지터가 그림을 tsrJitter.xy 만큼 밂).
 // 출력 픽셀 o 의 가운데는 uv = (o + 0.5) / 출력 크기, 지터 없는 렌더 좌표로 u = uv · 렌더 크기.
 #ifndef SHERLOCK_TSR_HLSLI
 #define SHERLOCK_TSR_HLSLI
@@ -27,7 +30,8 @@ int2 TsrRenderMax()
     return int2(tsrSize.xy) - 1;
 }
 
-// 장치 깊이 → 카메라 앞 거리 (Temporal.hlsli 의 LinearViewDepth 와 같은 식. 그 헤더는 b4 PostParams 를 선언해 같이 쓸 수 없음)
+// 장치 깊이 → 카메라 앞 거리
+// (Temporal.hlsli 의 LinearViewDepth 와 같은 식. 그 헤더는 b4 PostParams 를 선언해 같이 쓸 수 없음)
 float TsrViewDepth(float deviceDepth)
 {
     const float n = clusterParams.z;

@@ -136,8 +136,9 @@ namespace
 			work = std::move(image);
 		}
 
-		// 밉 체인 + 해상도 축소. 전체 체인을 만든 뒤 maxSize 를 넘는 위쪽 단계를 건너뛰고(= 한 단계 아래 밉이 그대로 새 원본이 됨), 남은 체인을
-		// mipLevels 로 자름. mipLevels 1 + maxSize 0 이면 체인이 필요 없음.
+		// 밉 체인 + 해상도 축소. 전체 체인을 만든 뒤 maxSize 를 넘는 위쪽 단계를 건너뛰고
+		// (= 한 단계 아래 밉이 그대로 새 원본이 됨), 남은 체인을 mipLevels 로 자름.
+		// mipLevels 1 + maxSize 0 이면 체인이 필요 없음.
 		if (s.mipLevels != 1 || s.maxSize > 0)
 		{
 			ScratchImage chain;
@@ -253,7 +254,8 @@ void TextureImporter::SetSettings(const std::string& name, const TextureImportSe
 
 std::wstring TextureImporter::GetCacheDir()
 {
-	// 배포본(엔진 소스 트리 없음)은 .sherlock 이 exe 옆에 있어 HasProject() 가 true 여도 GameBuilder 가 캐시를 <exe>\TextureCache\ 에 싣는다.
+	// 배포본(엔진 소스 트리 없음)은 .sherlock 이 exe 옆에 있어 HasProject() 가 true 여도
+	// GameBuilder 가 캐시를 <exe>\TextureCache\ 에 싣는다.
 	if (Paths::HasProject() && Paths::HasEngineSourceTree()) return Paths::GetProjectRoot() + L"Library\\TextureCache\\";
 	return Paths::GetExecutableDir() + L"TextureCache\\";
 }
@@ -275,7 +277,8 @@ namespace
 			settings.compress = false;
 		}
 
-		// 키: 원본 내용 + 색공간 + 설정 + 변환기 버전. 원본이 바뀌거나 설정이 바뀌면 다른 파일이 됨 (옛 파일은 남음 — 캐시 폴더를 지우면 정리됨).
+		// 키: 원본 내용 + 색공간 + 설정 + 변환기 버전.
+		// 원본이 바뀌거나 설정이 바뀌면 다른 파일이 됨 (옛 파일은 남음 — 캐시 폴더를 지우면 정리됨).
 		uint64_t hash = Fnv(data, size);
 		const uint32_t key[5] = { srgb ? 1u : 0u, settings.compress ? 1u : 0u, settings.mipLevels, settings.maxSize, kConverterVersion };
 		hash = Fnv(key, sizeof(key), hash);
@@ -341,8 +344,9 @@ namespace
 				Log::Warn("TextureCache\\manifest.json 버전이 다름 — 무시하고 원본을 읽음.");
 				return g_manifest;
 			}
-			// value() 는 값(임시 객체)을 돌려줌 — 지역 변수에 받아 둬야 함. 임시 객체에 바로 .items() 를 돌리면 range-for 가 시작하기 전에
-			// 그 객체가 사라짐 (C++20 까지는 range-for 가 바깥 임시 객체만 살려 둠).
+			// value() 는 값(임시 객체)을 돌려줌 — 지역 변수에 받아 둬야 함.
+			// 임시 객체에 바로 .items() 를 돌리면 range-for 가 시작하기 전에 그 객체가 사라짐
+			// (C++20 까지는 range-for 가 바깥 임시 객체만 살려 둠).
 			const nlohmann::json textures = root.value("textures", nlohmann::json::object());
 			for (const auto& item : textures.items())
 			{

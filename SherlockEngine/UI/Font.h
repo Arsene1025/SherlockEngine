@@ -6,8 +6,9 @@
 #include <vector>
 #include "Core/EngineApi.h"
 
-// 게임 UI 글꼴 (docs/features/ui-canvas/ui-canvas-plan.html 2단계). stb_truetype 로 .ttf/.otf(CFF 포함)를 읽음. 가변 글꼴의 축은 읽지 않음
-// (기본 인스턴스만) — 정적 글꼴을 쓸 것.
+// 게임 UI 글꼴 (docs/features/ui-canvas/ui-canvas-plan.html 2단계).
+// stb_truetype 로 .ttf/.otf(CFF 포함)를 읽음.
+// 가변 글꼴의 축은 읽지 않음 (기본 인스턴스만) — 정적 글꼴을 쓸 것.
 //
 // 크기는 em 크기(px) — 유니티 Text.fontSize·CSS font-size 와 같은 뜻. 줄 높이 = (ascent − descent + lineGap) × 배율.
 class SHERLOCK_API Font
@@ -40,8 +41,10 @@ private:
 	uint16_t m_id = 0;
 };
 
-// 이름 → 글꼴. 이름 규칙은 텍스처와 같음: 빈 이름·"builtin:font" = 엔진 기본(Assets\Fonts\NotoSansKR-Regular.otf),
-// "asset:<Assets 기준 경로>", 그 밖에는 Assets\Fonts\ 아래 파일 이름. 못 읽으면 기본 글꼴 (경고는 이름마다 한 번).
+// 이름 → 글꼴. 이름 규칙은 텍스처와 같음:
+// 빈 이름·"builtin:font" = 엔진 기본(Assets\Fonts\NotoSansKR-Regular.otf),
+// "asset:<Assets 기준 경로>", 그 밖에는 Assets\Fonts\ 아래 파일 이름.
+// 못 읽으면 기본 글꼴 (경고는 이름마다 한 번).
 class SHERLOCK_API FontLibrary
 {
 public:

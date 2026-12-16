@@ -45,7 +45,8 @@ enum class Format : uint8_t
 	R10G10B10A2_UNORM,   // 채널당 10비트 + 알파 2비트 (월드 노멀)
 	R11G11B10_FLOAT,     // 알파 없는 HDR 색 (FP16 의 절반 크기)
 	R8G8B8A8_UINT,       // 정수 4개 (스키닝 조인트 번호). 셰이더에서는 uint4 로 읽음
-	// 블록 압축 텍스처 (샘플 전용, 4×4 텍셀 = 블록 하나). 밉 0 의 가로·세로는 4 의 배수여야 함. 렌더 타깃·깊이로는 쓸 수 없음.
+	// 블록 압축 텍스처 (샘플 전용, 4×4 텍셀 = 블록 하나).
+	// 밉 0 의 가로·세로는 4 의 배수여야 함. 렌더 타깃·깊이로는 쓸 수 없음.
 	BC1_UNORM,   // 8바이트/블록, RGB(+1비트 알파). 가장 작음
 	BC1_UNORM_SRGB,
 	BC3_UNORM,   // 16바이트/블록, RGBA (알파 보간)
@@ -148,8 +149,8 @@ enum class ShaderStage : uint8_t
 	Compute,   // 컴퓨트 셰이더 (cs_5_0). 그래픽스 PSO 가 아니라 ComputePipelineDesc 로 묶음
 };
 
-// 기본값은 "불투명, 깊이 테스트 켬, 뒷면 컬링, 솔리드". PipelineStateDesc d{};
-// 로 만들고 셰이더·정점 레이아웃만 채우면 일반적인 3D 드로우 설정이 됨.
+// 기본값은 "불투명, 깊이 테스트 켬, 뒷면 컬링, 솔리드".
+// PipelineStateDesc d{};로 만들고 셰이더·정점 레이아웃만 채우면 일반적인 3D 드로우 설정이 됨.
 struct RasterizerDesc
 {
 	FillMode fill = FillMode::Solid;
@@ -181,7 +182,8 @@ enum class StencilOp : uint8_t
 	Decr,      // −1 (0 다음은 255)
 };
 
-// 면(앞·뒤) 하나의 스텐실 설정. 테스트: (ref & readMask) func (stencil & readMask). 기본값 = 아무것도 바꾸지 않음.
+// 면(앞·뒤) 하나의 스텐실 설정. 테스트: (ref & readMask) func (stencil & readMask).
+// 기본값 = 아무것도 바꾸지 않음.
 struct StencilFaceDesc
 {
 	StencilOp failOp = StencilOp::Keep;        // 스텐실 테스트 실패
@@ -239,7 +241,8 @@ struct VertexAttribute
 	Format format = Format::Unknown;                      // 데이터 형식 (float3 = R32G32B32_FLOAT)
 	uint16_t offset = 0;                                  // 정점 구조체 안의 바이트 오프셋 (offsetof)
 	uint8_t inputSlot = 0;                                // 정점 버퍼 슬롯 번호 (버퍼 하나면 0)
-	// true = 정점마다가 아니라 인스턴스마다 한 칸씩 나아감 (step rate 1). DrawIndexedInstanced 의 startInstance 가 더해짐.
+	// true = 정점마다가 아니라 인스턴스마다 한 칸씩 나아감 (step rate 1).
+	// DrawIndexedInstanced 의 startInstance 가 더해짐.
 	// D3D11 D3D11_INPUT_PER_INSTANCE_DATA, D3D12 D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA.
 	bool perInstance = false;
 
@@ -258,8 +261,8 @@ struct PipelineStateDesc
 	ShaderHandle vs;   // 정점 셰이더
 	ShaderHandle ps;   // 픽셀 셰이더
 	// D3D12의 pRootSignature 자리. 갱신 빈도별 BindingLayout(프레임/오브젝트/재질)을
-	// 순서대로 나열한 것이 루트 시그니처 하나에 해당함. D3D11 PSO 생성에는 쓰이지
-	// 않지만 "이 파이프라인이 어떤 슬롯을 쓰는가"는 파이프라인의 속성이므로 Desc(해시 키)에 넣음.
+	// 순서대로 나열한 것이 루트 시그니처 하나에 해당함. D3D11 PSO 생성에는 쓰이지 않지만
+	// "이 파이프라인이 어떤 슬롯을 쓰는가"는 파이프라인의 속성이므로 Desc(해시 키)에 넣음.
 	BindingLayoutHandle bindingLayouts[kMaxBindingSets];   // 앞에서 bindingLayoutCount개만 유효
 	uint8_t bindingLayoutCount = 0;
 	VertexLayoutDesc vertexLayout;                                  // 입력 레이아웃 (IA 단계)
@@ -268,7 +271,7 @@ struct PipelineStateDesc
 	BlendDesc blend;                                                // 출력 병합: 블렌드
 	PrimitiveTopology topology = PrimitiveTopology::TriangleList;   // 정점을 어떤 도형으로 묶을지
 
-	// D3D11은 이 세 항목을 PSO 생성에 쓰지 않음. D3D12에서는 필수임.
+	// D3D11은 아래 네 항목을 PSO 생성에 쓰지 않음. D3D12에서는 필수임.
 	Format rtvFormats[kMaxRenderTargets] = { Format::R8G8B8A8_UNORM };   // 렌더 타깃별 포맷
 	uint8_t rtvCount = 1;                                                // 동시에 쓰는 렌더 타깃 수 (MRT)
 	Format dsvFormat = Format::D24_UNORM_S8_UINT;                        // 깊이 버퍼 포맷
@@ -287,10 +290,13 @@ struct PipelineStateDescHasher
 	size_t operator()(const PipelineStateDesc& desc) const { return static_cast<size_t>(desc.Hash()); }
 };
 
-// 컴퓨트 PSO 주문서. 그래픽스 PSO 의 정점 레이아웃·래스터라이저·블렌드·RTV 포맷은 컴퓨트에 뜻이 없으므로
-// PipelineStateDesc 에 끼우지 않고 따로 둠 (해시·비교에 의미 없는 필드가 섞이지 않게). D3D12 의
-// D3D12_COMPUTE_PIPELINE_STATE_DESC 와 같은 모양: 셰이더 하나 + 루트 시그니처(= BindingLayout 나열).
-// Device::CreateComputePipeline 이 같은 Desc 면 같은 핸들을 돌려주고, InvalidatePipelines 가 그래픽스와 함께 비움.
+// 컴퓨트 PSO 주문서.
+// 그래픽스 PSO 의 정점 레이아웃·래스터라이저·블렌드·RTV 포맷은 컴퓨트에 뜻이 없으므로
+// PipelineStateDesc 에 끼우지 않고 따로 둠 (해시·비교에 의미 없는 필드가 섞이지 않게).
+// D3D12 의 D3D12_COMPUTE_PIPELINE_STATE_DESC 와 같은 모양:
+// 셰이더 하나 + 루트 시그니처(= BindingLayout 나열).
+// Device::CreateComputePipeline 이 같은 Desc 면 같은 핸들을 돌려주고,
+// InvalidatePipelines 가 그래픽스와 함께 비움.
 struct ComputePipelineDesc
 {
 	ShaderHandle cs;                                       // ShaderStage::Compute 로 만든 셰이더

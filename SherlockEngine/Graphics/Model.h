@@ -16,7 +16,7 @@
 // 처음 그릴 때 만듦 — Mesh·Material 과 같은 경계임.
 //
 // 좌표계: glTF 는 오른손(+Y 위, −Z 앞, CCW 앞면), 엔진은 왼손(CW 앞면). 로더가 Z 를 뒤집어서 읽어 들임.
-// 뒤집기(반사)가 와인딩을 CCW → CW 로 바꾸므로 인덱스 순서는 그대로 둠. 탄젠트 w 는 부호가 뒤집힘.
+// 인덱스를 그대로 두면 앞면이 CCW 로 남으므로 삼각형마다 인덱스 둘을 맞바꿔 CW 로 만듦. 탄젠트 w 는 부호가 뒤집힘.
 //
 // 이미지: 파일을 여기서 디코딩하지 않음. 인코딩된 바이트(PNG/JPG)를 이름과 함께 들고 있고, Renderer 의
 // 텍스처 캐시가 재질이 요구하는 색공간(알베도 sRGB, 노멀 선형)으로 디코딩함. 같은 이미지를 두
@@ -26,7 +26,8 @@ struct ModelImage
 	std::string name;   // Material 이 참조하는 이름. "<모델>/<번호> <uri>"
 	// PNG/JPG/DDS 파일 내용 그대로. shared_ptr: 씬에 놓을 때 바이트를 복사하지 않고 씬과 함께 소유함
 	std::shared_ptr<const std::vector<uint8_t>> encoded;
-	// 외부 파일(uri)에서 읽었으면 그 파일의 절대 경로. GLB 안이나 data URI 면 빈 문자열. GameBuilder 가 변환한 이미지의 원본을 패키지에서 뺄 때 씀
+	// 외부 파일(uri)에서 읽었으면 그 파일의 절대 경로. GLB 안이나 data URI 면 빈 문자열.
+	// GameBuilder 가 변환한 이미지의 원본을 패키지에서 뺄 때 씀
 	std::wstring sourcePath;
 };
 
@@ -40,8 +41,8 @@ struct ModelInstance
 };
 
 // KHR_lights_punctual 조명 하나. light 의 위치·방향은 모델 공간(엔진 좌표계, options.scale 반영)이고,
-// 씬에 놓을 때(EditorApp::PlaceModel) 배치 변환을 곱해 Scene 의 조명 목록에 넣음. 씬 조명은 오브젝트에 붙지 않으므로
-// 놓은 뒤 루트 오브젝트를 옮겨도 조명은 따라가지 않음.
+// 씬에 놓을 때(EditorApp::PlaceModel) 배치 변환을 곱해 Scene 의 조명 목록에 넣음.
+// 씬 조명은 오브젝트에 붙지 않으므로 놓은 뒤 루트 오브젝트를 옮겨도 조명은 따라가지 않음.
 struct ModelLight
 {
 	std::string name;   // 노드 이름 (없으면 "<모델>/node<번호>")
@@ -61,7 +62,7 @@ struct ModelStats
 	uint32_t meshesWith16BitIndices = 0;   // 정점이 65,536개 미만이라 Renderer 가 16비트 인덱스 버퍼를 쓰는 메시 수
 	uint32_t skinnedMeshes = 0;            // 조인트·가중치를 가진 메시 수
 	uint32_t generatedTangentMeshes = 0;   // TANGENT 속성이 없어 로더가 만든 메시 수
-	uint32_t skippedPrimitives = 0;        // 삼각형이 아니거나 POSITION 이 없는 primitive
+	uint32_t skippedPrimitives = 0;        // 건너뛴 primitive (삼각형이 아님, POSITION 없음, 인덱스 잘못됨 등)
 	double loadMilliseconds = 0.0;
 };
 
@@ -91,7 +92,8 @@ struct ModelSkin
 	std::vector<uint32_t> joints;
 	std::vector<DirectX::XMFLOAT4X4> inverseBind;
 
-	// 계산해야 할 노드 번호: 조인트와 그 조상 노드. 부모가 항상 자식보다 앞에 있어서 앞에서부터 한 번 훑으면 월드 행렬이 구해짐.
+	// 계산해야 할 노드 번호: 조인트와 그 조상 노드.
+	// 부모가 항상 자식보다 앞에 있어서 앞에서부터 한 번 훑으면 월드 행렬이 구해짐.
 	std::vector<uint32_t> evalOrder;
 	// jointParent[j] = 조인트 j 의 부모 조인트 번호 (joints 의 위치). 부모 노드가 조인트가 아니거나 루트면 -1
 	std::vector<int> jointParent;

@@ -7,11 +7,15 @@
 
 class Font;
 
-// 글리프 아틀라스 (docs/features/ui-canvas/ui-canvas-plan.html 2단계, 3.2 "글리프 방식"). R8 한 장, 키 = (글꼴, 픽셀 크기, 글리프).
+// 글리프 아틀라스 (docs/features/ui-canvas/ui-canvas-plan.html 2단계, 3.2 "글리프 방식").
+// R8 한 장, 키 = (글꼴, 픽셀 크기, 글리프).
 // 스카이라인 패킹(stb_rect_pack)으로 필요한 글자만 구움. 글리프 사이 여백 1 px.
 //
-// 가득 차면 Get 이 nullptr 를 돌려주고 Overflowed() 가 참이 됨. UISystem 이 그 프레임을 Grow(1024 → 2048) 또는 Clear(2048 에서)
-// 뒤에 한 번 더 만듦 — 둘 다 버전이 바뀌어 Renderer 가 텍스처를 새로 만들므로, 앞 프레임이 읽는 텍스처를 덮어쓰지 않음.
+// 가득 차면 Get 이 nullptr 를 돌려주고 Overflowed() 가 참이 됨.
+// UISystem 이 Grow 를 부른 뒤 그 프레임을 한 번 더 만듦
+// (Grow 는 1024 를 2048 로 키우고, 이미 2048 이면 같은 크기로 비움) —
+// 두 경우 모두 버전이 바뀌어 Renderer 가 텍스처를 새로 만들므로,
+// 앞 프레임이 읽는 텍스처를 덮어쓰지 않음.
 // 새로 구운 글자는 image.MarkDirty 로 모아 두고 Renderer 가 올린 뒤 비움.
 class SHERLOCK_API GlyphAtlas
 {

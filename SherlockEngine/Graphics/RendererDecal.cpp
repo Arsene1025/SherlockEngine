@@ -18,16 +18,22 @@
 #include <string>
 #include <vector>
 
-// 디퍼드 데칼 (docs/features/decal/decal-plan.html, Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 디퍼드 데칼 (Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 설계: docs/features/decal/decal-plan.html.
 //
-//   Prepare        PrepareDecals: 켜진 Decal 컴포넌트를 모아 sortOrder 순으로 정렬 (같으면 씬 순서). 데칼마다 상수버퍼 (b3) 를 올리고
-//                  텍스처가 바뀌었으면 데칼 셋을 다시 만듦. 씬에서 사라진 데칼의 버퍼·셋은 지움.
-//   RenderDeferredScene 1a
-//                  RenderDecals: 이 뷰의 절두체 안 데칼 (최대 kMaxDecalsPerView) 을 고름. 있으면
-//                    노멀·거칠기 데칼이 없을 때 (2단계 경로): GB1·GB4 → SRV, 깊이 → DepthRead, GB0·GB2·GB3 (Load) + 읽기 전용 깊이 패스에서
-//                                                           색 드로우 (데칼마다 상자 하나, 정점 36 개).
-//                    있을 때 (3단계 경로): GB1·GB2 도 SRV 로 → DecalCopy (GB1 → 노멀 복사본, GB2.a → 거칠기 복사본) → GB1·GB2 를 다시 렌더 타깃으로 →
-//                                          GB0·GB2·GB3·GB1 패스에서 색 드로우 다음 노멀·거칠기 드로우 (장면 셋은 복사본을 읽는 셋).
+//   Prepare                 PrepareDecals: 켜진 Decal 컴포넌트를 모아 sortOrder 순으로 정렬 (같으면 씬 순서).
+//                           데칼마다 상수버퍼 (b3) 를 올리고 텍스처가 바뀌었으면 데칼 셋을 다시 만듦.
+//                           씬에서 사라진 데칼의 버퍼·셋은 지움.
+//   RenderDeferredScene 1a  RenderDecals: 이 뷰의 절두체 안 데칼 (최대 kMaxDecalsPerView) 을 고름.
+//                           보이는 데칼이 있으면 두 경로로 나뉨.
+//                           노멀·거칠기 데칼이 없을 때 (2단계 경로):
+//                             GB1·GB4 → SRV, 깊이 → DepthRead.
+//                             GB0·GB2·GB3 (Load) + 읽기 전용 깊이 패스에서 색 드로우 (데칼마다 상자 하나, 정점 36 개).
+//                           있을 때 (3단계 경로):
+//                             GB1·GB2 도 SRV 로 바꾸고 DecalCopy (GB1 → 노멀 복사본, GB2.a → 거칠기 복사본) 실행.
+//                             GB1·GB2 를 다시 렌더 타깃으로 돌려 GB0·GB2·GB3·GB1 패스에서
+//                             색 드로우 다음 노멀·거칠기 드로우 (장면 셋은 복사본을 읽는 셋).
+//
 // 데칼이 하나도 없거나 보이지 않으면 패스·배리어를 통째로 건너뜀 — 기존 화면과 비트 단위로 같음.
 // 포워드 경로 (디퍼드를 끈 프레임, 디버그 뷰 5) 에서는 그리지 않음 (RenderDeferredScene 에서만 부름).
 
@@ -56,7 +62,8 @@ namespace
 		const float degToRad = XM_PI / 180.0f;
 		const float startAngle = std::clamp(look.angleFadeStart, 0.0f, 90.0f);
 		const float endAngle = std::clamp(look.angleFadeEnd, startAngle, 90.0f);
-		// 텍셀 하나의 월드 크기 t = min(size.x / (반복.x · 폭), size.z / (반복.y · 높이)) — 기준 텍스처가 없으면 0 (셰이더가 밉 0)
+		// 텍셀 하나의 월드 크기 t = min(size.x / (반복.x · 폭), size.z / (반복.y · 높이)) —
+		// 기준 텍스처가 없으면 0 (셰이더가 밉 0)
 		float texelWorld = 0.0f;
 		if (referenceWidth > 0 && referenceHeight > 0)
 		{
@@ -94,8 +101,8 @@ Renderer::GpuDecal* Renderer::PrepareGpuDecal(const DecalKey& key, const DecalLo
 		}
 	}
 
-	// 텍스처·샘플러. 이름과 텍스처 캐시 세대가 그대로면 이름 → 핸들 조회를 건너뜀 (재질 셋과 같은 방식). 반복·이동이 없으면 Clamp —
-	// Wrap 으로 읽으면 가장자리 텍셀이 반대쪽 가장자리와 섞여 상자 경계에 줄이 생김.
+	// 텍스처·샘플러. 이름과 텍스처 캐시 세대가 그대로면 이름 → 핸들 조회를 건너뜀 (재질 셋과 같은 방식).
+	// 반복·이동이 없으면 Clamp — Wrap 으로 읽으면 가장자리 텍셀이 반대쪽 가장자리와 섞여 상자 경계에 줄이 생김.
 	const bool tiled = look.uvTiling.x != 1.0f || look.uvTiling.y != 1.0f || look.uvOffset.x != 0.0f || look.uvOffset.y != 0.0f;
 	const SamplerHandle sampler = GetSampler(tiled ? SamplerPreset::LinearWrap : SamplerPreset::LinearClamp);
 	const bool namesUnchanged = gpu.set.IsValid() && gpu.textureGeneration == m_textures.GetGeneration() && gpu.boundSampler == sampler && gpu.baseColorName == look.baseColorTexture && gpu.normalName == look.normalTexture && gpu.metallicRoughnessName == look.metallicRoughnessTexture;
@@ -123,7 +130,8 @@ Renderer::GpuDecal* Renderer::PrepareGpuDecal(const DecalKey& key, const DecalLo
 		gpu.metallicRoughnessName = look.metallicRoughnessTexture;
 		gpu.textureGeneration = m_textures.GetGeneration();
 
-		// 해석적 밉의 기준 텍스처 (계획 3.6): 기본색, 없으면 노멀, 그것도 없으면 금속성-거칠기. 나머지 텍스처는 크기 비로 밉을 보정함
+		// 해석적 밉의 기준 텍스처 (계획 3.6): 기본색, 없으면 노멀, 그것도 없으면 금속성-거칠기.
+		// 나머지 텍스처는 크기 비로 밉을 보정함
 		// (lod_다른 것 = lod_기준 + log2(텍셀_기준 / 텍셀_다른 것), 텍셀 = 상자 길이 / 텍스처 크기라 크기 비의 log2).
 		uint32_t sizes[3][2] = {};
 		const bool has[3] = {
@@ -169,7 +177,8 @@ void Renderer::PrepareDecals(const Scene& scene)
 				candidates.push_back(DecalCandidate{ .pool = pool, .owner = objectPtr.get(), .sortOrder = pool->sortOrder });
 			}
 		}
-		// 작은 sortOrder 부터 그림 (큰 것이 위). 같으면 씬 순서 그대로 — 거리순이 아니라 카메라가 움직여도 겹친 결과가 바뀌지 않음
+		// 작은 sortOrder 부터 그림 (큰 것이 위).
+		// 같으면 씬 순서 그대로 — 거리순이 아니라 카메라가 움직여도 겹친 결과가 바뀌지 않음
 		std::stable_sort(candidates.begin(), candidates.end(), [](const DecalCandidate& a, const DecalCandidate& b) { return a.sortOrder < b.sortOrder; });
 
 		const auto pushFrameDecal = [&](const GpuDecal& gpu, const DecalLook& look, const Decal::Box& box, float alphaScale, uint64_t runtimeSerial)
@@ -201,8 +210,9 @@ void Renderer::PrepareDecals(const Scene& scene)
 				}
 				continue;
 			}
-			// 런타임 풀 (계획 6단계): capacity 만큼 칸의 버퍼·셋을 늘 맞춰 둠 — 편집 모드에서 이미 만들어지므로 첫 발에 만들거나 텍스처를
-			// 읽지 않음. 살아 있는 칸만 오래된 것부터 (새 자국이 위) 상수를 올리고 그림.
+			// 런타임 풀 (계획 6단계): capacity 만큼 칸의 버퍼·셋을 늘 맞춰 둠 —
+			// 편집 모드에서 이미 만들어지므로 첫 발에 만들거나 텍스처를 읽지 않음.
+			// 살아 있는 칸만 오래된 것부터 (새 자국이 위) 상수를 올리고 그림.
 			const DecalPool& pool = *candidate.pool;
 			const uint32_t capacity = pool.GetCapacity();
 			static std::vector<GpuDecal*> slotGpus;
@@ -226,7 +236,8 @@ void Renderer::PrepareDecals(const Scene& scene)
 		m_stats.decals = static_cast<uint32_t>(m_frameDecals.size());
 	}
 
-	// 이번 프레임에 보지 못한 데칼 (지워진 컴포넌트·꺼진 설정·줄어든 풀 칸) 의 버퍼·셋을 지움. 꺼진 컴포넌트도 지움 — 다시 켜면 다시 만듦
+	// 이번 프레임에 보지 못한 데칼 (지워진 컴포넌트·꺼진 설정·줄어든 풀 칸) 의 버퍼·셋을 지움.
+	// 꺼진 컴포넌트도 지움 — 다시 켜면 다시 만듦
 	for (auto it = m_gpuDecals.begin(); it != m_gpuDecals.end();)
 	{
 		if (it->second.seenFrame == m_decalFrame)
@@ -270,7 +281,8 @@ PipelineHandle Renderer::GetDecalPipeline(DecalPipelineKind kind)
 		break;
 	case DecalPipeline_Color4:
 	case DecalPipeline_Surface:
-		// 3단계 경로: 타깃 GB0, GB2, GB3, GB1 — 색 드로우의 SV_Target0~2 가 2단계와 같은 타깃에 가고, GB1 은 노멀 드로우의 SV_Target3
+		// 3단계 경로: 타깃 GB0, GB2, GB3, GB1 —
+		// 색 드로우의 SV_Target0~2 가 2단계와 같은 타깃에 가고, GB1 은 노멀 드로우의 SV_Target3
 		desc = m_passDesc[kind == DecalPipeline_Color4 ? Pass_Decal : Pass_DecalSurface];
 		desc.rtvFormats[0] = GBufferFormat(0);
 		desc.rtvFormats[1] = GBufferFormat(2);
@@ -313,7 +325,8 @@ bool Renderer::EnsureDecalCopyTargets(ViewTarget& view)
 	});
 	if (view.decalNormalCopy.IsValid() && view.decalRoughCopy.IsValid())
 	{
-		// 순서 = CreateLayouts: 복사 셋 t26 GB1, t27 GB2. 복사본 장면 셋 t23 깊이, t26 노멀 복사본, t32 GB4, t33 거칠기 복사본
+		// 순서 = CreateLayouts: 복사 셋 t26 GB1, t27 GB2.
+		// 복사본 장면 셋 t23 깊이, t26 노멀 복사본, t32 GB4, t33 거칠기 복사본
 		const std::string copySetName = "Set_DecalCopy_" + view.sssName;
 		view.decalCopySet = m_device->CreateResourceSet(ResourceSetDesc{
 			.layout = m_layouts[Layout_DecalCopy],
@@ -388,8 +401,8 @@ void Renderer::RenderDecals(CommandList& cmd, ViewTarget& view, const Camera& ca
 			Log::Warn("한 뷰에 보이는 데칼이 %zu 개 — 런타임 풀의 오래된 칸부터 빼고 %u 개만 그림.", m_visibleDecals.size(), kMaxDecalsPerView);
 			warned = true;
 		}
-		// 넘친 수만큼 풀 칸을 생긴 순번이 작은 것 (오래된 자국) 부터 뺌 (계획 6단계). 풀 칸으로 모자라면 목록 뒤 (sortOrder 가 큰 배치 데칼) 를 버림.
-		// 남은 것의 그리는 순서는 그대로.
+		// 넘친 수만큼 풀 칸을 생긴 순번이 작은 것 (오래된 자국) 부터 뺌 (계획 6단계).
+		// 풀 칸으로 모자라면 목록 뒤 (sortOrder 가 큰 배치 데칼) 를 버림. 남은 것의 그리는 순서는 그대로.
 		size_t excess = m_visibleDecals.size() - kMaxDecalsPerView;
 		static std::vector<uint64_t> serials;
 		serials.clear();
@@ -422,7 +435,8 @@ void Renderer::RenderDecals(CommandList& cmd, ViewTarget& view, const Camera& ca
 	if (!colorPipeline.IsValid() || (surface && (!surfacePipeline.IsValid() || !copyPipeline.IsValid()))) return;
 
 	GpuProfileScope gpuScope(cmd, "Decal");
-	// 셰이더가 읽는 GB1 (기하 노멀)·GB4 (셰이딩 모델)·깊이를 읽기 상태로. GB0·GB2·GB3 은 G-buffer 패스에서 이어 렌더 타깃.
+	// 셰이더가 읽는 GB1 (기하 노멀)·GB4 (셰이딩 모델)·깊이를 읽기 상태로.
+	// GB0·GB2·GB3 은 G-buffer 패스에서 이어 렌더 타깃.
 	cmd.Barrier(view.gbuffer[1], ResourceState::ShaderResource);
 	cmd.Barrier(view.gbuffer[4], ResourceState::ShaderResource);
 	cmd.Barrier(view.depth, ResourceState::DepthRead);
@@ -480,7 +494,8 @@ void Renderer::RenderDecals(CommandList& cmd, ViewTarget& view, const Camera& ca
 		++m_stats.draws;
 		m_stats.triangles += 12;
 	}
-	// 노멀·거칠기 드로우 (sortOrder 순, 색 드로우가 모두 끝난 뒤) — 복사본과 섞어 덮어씀. 위에 색만 바꾸는 데칼이 와도 아래 데칼의 노멀은 남음
+	// 노멀·거칠기 드로우 (sortOrder 순, 색 드로우가 모두 끝난 뒤) — 복사본과 섞어 덮어씀.
+	// 위에 색만 바꾸는 데칼이 와도 아래 데칼의 노멀은 남음
 	if (surface)
 	{
 		cmd.SetPipelineState(surfacePipeline);

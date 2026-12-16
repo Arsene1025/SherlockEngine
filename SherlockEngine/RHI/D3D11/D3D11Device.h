@@ -134,14 +134,14 @@ private:
 	// GetComputePipeline 이 돌려준 포인터는 그 자리에서만 쓰므로 vector 재할당이 문제되지 않음.
 	std::vector<D3D11ComputePipeline> m_computePipelines;
 	std::unordered_map<ComputePipelineDesc, uint32_t, ComputePipelineDescHasher> m_computeLookup;
-	D3D11CommandList m_commandList;   // 소유권 없음(D3D11Device* 만 보관). 모든 바인딩·드로우가 이것을 거침
+	D3D11CommandList m_commandList;   // 장치는 소유하지 않음(D3D11Device* 보관). 모든 바인딩·드로우가 이것을 거침
 
 	TextureHandle m_backBuffer;
 
 	// 타임스탬프 쿼리. 프레임마다 DISJOINT 쿼리 하나 + TIMESTAMP 쿼리 kMaxTimestamps 개.
-	// 세트 6개를 돌려 쓰고, 다시 쓰기 직전(6프레임 뒤)에 읽음. DXGI 가 최대 3프레임을 큐에 둘 수 있어
-	// 2~3프레임 전 세트는 아직 GPU 에서 처리 중일 수 있고, 결과를 읽지 않은 쿼리에 End 를 호출하면 Debug
-	// Layer 가 경고함.
+	// 세트 6개를 돌려 쓰고, 다시 쓰기 직전(6프레임 뒤)에 읽음.
+	// DXGI 가 최대 3프레임을 큐에 둘 수 있어 2~3프레임 전 세트는 아직 GPU 에서 처리 중일 수 있고,
+	// 결과를 읽지 않은 쿼리에 End 를 호출하면 Debug Layer 가 경고함.
 	static constexpr uint32_t kTimestampSets = 6;
 	struct TimestampSet
 	{

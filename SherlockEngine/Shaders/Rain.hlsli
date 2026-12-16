@@ -1,20 +1,26 @@
-// 비 (docs/features/rain/rain-plan.html). 차폐 맵 (프레임 셋 t24) 과 b0 의 rain* 칸으로 "이 점이 비를 맞는가" 와 젖음을 계산함.
+// 비 (docs/features/rain/rain-plan.html).
+// 차폐 맵 (프레임 셋 t24) 과 b0 의 rain* 칸으로 "이 점이 비를 맞는가" 와 젖음을 계산함.
 //
-// 차폐 맵 = 카메라 위에서 바로 아래로 직교 투영한 깊이 (Renderer::RenderRainOcclusionPass). 한 텍셀이 "이 xz 에서 비가 처음 닿는 높이"
-// 를 담음: 월드 y = rainMapY.x − depth × rainMapY.y. 깊이 1 (지운 값) 은 아무것도 없음 = 열린 하늘. 맵 밖도 열린 하늘.
-// 비가 없으면 b0 의 rain* 가 모두 0 이라 (rainParams.z = 0) 맵을 읽지 않고 모든 점이 비를 맞는 것으로 보지만, 젖음 (rainParams.y = 0) 과
-// 빗줄기는 그리지 않으므로 화면은 그대로.
+// 차폐 맵 = 카메라 위에서 바로 아래로 직교 투영한 깊이 (Renderer::RenderRainOcclusionPass).
+// 한 텍셀이 "이 xz 에서 비가 처음 닿는 높이"를 담음: 월드 y = rainMapY.x − depth × rainMapY.y.
+// 깊이 1 (지운 값) 은 아무것도 없음 = 열린 하늘. 맵 밖도 열린 하늘.
+// 비가 없으면 b0 의 rain* 가 모두 0 이라 (rainParams.z = 0) 맵을 읽지 않고 모든 점이 비를 맞는 것으로 보지만,
+// 젖음은 없고 (rainParams.y = 0) 빗줄기도 그리지 않으므로 화면은 그대로.
 //
-// 빗줄기·튐 셰이더 (RainVertexShader 등) 는 이 파일을 include 하기 전에 RAIN_DRAW 를 정의함 → 비 셋 b8 과 깊이 t23 선언이 추가됨.
-// 재질 PS 는 RAIN_DRAW 없이 젖음 함수만 씀 (MaterialSurface.hlsli). 맵은 Load 로만 읽음 (샘플러 없음, 분기 안에서도 안전).
+// 빗줄기·튐 셰이더 (RainVertexShader 등) 는 이 파일을 include 하기 전에 RAIN_DRAW 를 정의함
+// → 비 셋 b8 과 깊이 t23 선언이 추가됨.
+// 재질 PS 는 RAIN_DRAW 없이 젖음 함수만 씀 (MaterialSurface.hlsli).
+// 맵은 Load 로만 읽음 (샘플러 없음, 분기 안에서도 안전).
 #ifndef SHERLOCK_RAIN_HLSLI
 #define SHERLOCK_RAIN_HLSLI
 
 #include "Common.hlsli"
 
 Texture2D<float> rainOcclusionMap : register(t24);
-// 웅덩이 파동 기울기·높이 (프레임 셋 t43, Graphics/RendererRainWaves.cpp). r·g = ∂h/∂x·∂h/∂z, b = 높이 (m). rainWave.w = 0 이면 읽지 않음.
-// 시뮬레이션 컴퓨트 셰이더는 RAIN_WAVE_SIM 을 정의하고 include 해 이 선언을 빼고 웅덩이 노이즈만 씀 (t43 은 프레임 셋 PS 슬롯).
+// 웅덩이 파동 기울기·높이 (프레임 셋 t43, Graphics/RendererRainWaves.cpp).
+// r = ∂h/∂x, g = ∂h/∂z, b = 높이 (m). rainWave.w = 0 이면 읽지 않음.
+// 시뮬레이션 컴퓨트 셰이더는 RAIN_WAVE_SIM 을 정의하고 include 해 이 선언을 빼고 웅덩이 노이즈만 씀
+// (t43 은 프레임 셋 PS 슬롯).
 #ifndef RAIN_WAVE_SIM
 Texture2D<float4> rainWaveMap : register(t43);
 #endif
@@ -22,7 +28,8 @@ Texture2D<float4> rainWaveMap : register(t43);
 // ---- 해시 (상태 없음. 같은 입력이면 같은 값 — 스크린샷이 결정적) ----
 uint RainHash(uint v)
 {
-    // PCG (Jarzynski & Olano 2020). Particle.hlsli 의 PcgHash 와 같은 식 (그 파일은 b8 을 선언하므로 include 하지 않음).
+    // PCG (Jarzynski & Olano 2020).
+    // Particle.hlsli 의 PcgHash 와 같은 식 (그 파일은 b8 을 선언하므로 include 하지 않음).
     const uint state = v * 747796405u + 2891336453u;
     const uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
     return (word >> 22u) ^ word;
@@ -50,7 +57,8 @@ bool RainHasMap()
     return rainParams.z > 0.5f;
 }
 
-// 월드 xz → 맵 텍셀 좌표 (연속값, 텍셀 중심이 .5). 맵 v 는 월드 +z 의 반대 방향 (직교 카메라의 위 = +Z, 텍스처 v 는 아래로).
+// 월드 xz → 맵 텍셀 좌표 (연속값, 텍셀 중심이 .5).
+// 맵 v 는 월드 +z 의 반대 방향 (직교 카메라의 위 = +Z, 텍스처 v 는 아래로).
 float2 RainMapPixel(float2 xz)
 {
     const float2 uv = float2((xz.x - rainMapXZ.x) * rainMapXZ.z, 1.0f - (xz.y - rainMapXZ.y) * rainMapXZ.z);
@@ -114,13 +122,16 @@ float RainExposedPoint(float3 q, float2 xz)
     return q.y >= RainOccluderHeightAt((int2)floor(RainMapPixel(xz))) - rainMapY.z ? 1.0f : 0.0f;
 }
 
-// 표면 점이 비를 맞는 정도 0..1. 표면 법선 쪽으로 텍셀 1.5 개만큼 옮겨서 읽음 — 벽 위의 점은 맵에서 벽 꼭대기 아래라 늘 "가려짐" 이
-// 되므로, 벽 바깥 땅의 높이와 비교해야 함 (처마 밑 벽은 처마 높이와 비교되어 마름).
+// 표면 점이 비를 맞는 정도 0..1. 표면 법선 쪽으로 텍셀 1.5 개만큼 옮겨서 읽음 —
+// 벽 위의 점은 맵에서 벽 꼭대기 아래라 늘 "가려짐" 이 되므로, 벽 바깥 땅의 높이와 비교해야 함
+// (처마 밑 벽은 처마 높이와 비교되어 마름).
 // 위를 보는 면 (바닥) 은 지붕 가장자리를 부드럽게 함 (2026-12-09, Rain::shelterSoftness → rainShelter):
-//   월드에 고정된 간격 s 격자에서 4×4 점의 쌍선형 값을 평균 (= 5×5 격자 점의 가중 합, 무게 축마다 1−w, 1, 1, 1, w). 상자 평균이 텐트로
-//   이어져 계단 없이 매끈함. 평균 f 는 지붕 가장자리에서 0.5, 안쪽으로 2.5 s (= shelterSoftness) 에서 0 → 2f 를 씀 (가장자리·바깥은 1).
-//   값 노이즈로 ±0.3 흔들어 경계를 고르지 않게 함. 네 귀퉁이 격자 점과 가운데가 같으면 나머지 21 점은 건너뜀.
-// 벽·아래를 보는 면, shelterSoftness = 0 이면 점 하나 (쌍선형) 그대로.
+//   월드에 고정된 간격 s 격자에서 4×4 점의 쌍선형 값을 평균 (= 5×5 격자 점의 가중 합, 축마다 가중치 1−w, 1, 1, 1, w).
+//   상자 평균이 텐트로 이어져 계단 없이 매끈함.
+//   평균 f 는 지붕 가장자리에서 0.5, 안쪽으로 2.5 s (= shelterSoftness) 에서 0 임. 그래서 2f 를 씀 (가장자리·바깥은 1).
+//   값 노이즈로 ±0.3 흔들어 경계를 고르지 않게 함.
+//   네 귀퉁이 격자 점과 가운데 (이 점의 쌍선형 값) 가 모두 같으면 나머지 격자 점 21 개는 건너뜀.
+// 벽·아래를 보는 면이거나 shelterSoftness = 0 이면 점 하나 (쌍선형) 그대로 씀.
 float RainExposure(float3 p, float3 n)
 {
     float exposure = 1.0f;
@@ -169,7 +180,8 @@ float RainExposure(float3 p, float3 n)
     return exposure;
 }
 
-// 젖음 0..1 = 보간된 젖음 × 비를 맞는 정도 × 방향 (위를 보는 면 1, 벽 0.35 — 물이 흘러내림, 아래를 보는 면 0.35).
+// 젖음 0..1 = 보간된 젖음 × 비를 맞는 정도 × 방향
+// (위를 보는 면 1, 벽 0.35 — 물이 흘러내림, 아래를 보는 면 0.35).
 // 지붕 밑 바닥은 비를 맞는 정도를 rainShelter.z (Rain::shelterDamp) × up 아래로 내리지 않음.
 float RainWetAmount(float3 p, float3 geometricNormal)
 {
@@ -192,7 +204,8 @@ float RainPuddleNoise(float2 xz, float amount)
     return smoothstep(threshold, threshold + 0.08f, n);
 }
 
-// 웅덩이 마스크 0..1. 거의 수평인 면 (기울기 약 18° 이하) 에만, 젖음이 0.5 를 넘은 뒤부터 자람. rainSurface.y (웅덩이 양) 가 클수록 넓음.
+// 웅덩이 마스크 0..1. 거의 수평인 면 (기울기 약 18° 이하) 에만, 젖음이 0.5 를 넘은 뒤부터 자람.
+// rainSurface.y (웅덩이 양) 가 클수록 넓음.
 float RainPuddle(float3 p, float up, float wet)
 {
     const float amount = rainSurface.y;
@@ -243,9 +256,12 @@ float2 RainWaveSlope(float2 xz)
 #endif
 
 // ---- 빗방울이 닿는 자리 (물결 RainRipple 과 튐 RainSplashVertexShader 가 같이 씀) ----
-// 위를 보는 면을 0.35 m 칸으로 나누고 칸 두 겹을 엇갈려 겹침. 칸마다 1.3 Hz 로 빗방울이 하나씩 떨어지고, 떨어질 때마다 (주기 번호를
-// 해시에 섞어) 칸 안의 새 자리와 "이번에 떨어지는지" 를 다시 정함. 떨어지는 칸의 비율 = rainSurface.z (빗방울 비율 × 세기, CPU).
-// 물결은 그 자리에서 퍼지는 링, 튐은 같은 자리·같은 순간에 튀어 오르는 물방울이라 둘이 늘 짝을 이룸. 시간은 둘 다 b0 rainParams.w.
+// 위를 보는 면을 0.35 m 칸으로 나누고 칸 두 겹을 엇갈려 겹침.
+// 칸마다 1.3 Hz 로 빗방울이 하나씩 떨어지고,
+// 떨어질 때마다 (주기 번호를 해시에 섞어) 칸 안의 새 자리와 "이번에 떨어지는지" 를 다시 정함.
+// 떨어지는 칸의 비율 = rainSurface.z (빗방울 비율 × 세기, CPU).
+// 물결은 그 자리에서 퍼지는 링, 튐은 같은 자리·같은 순간에 튀어 오르는 물방울이라 둘이 늘 짝을 이룸.
+// 시간은 둘 다 b0 rainParams.w.
 // 칸 크기는 Graphics/RendererRain.cpp 의 kImpactCell 과 같아야 함 (튐 격자 크기 계산).
 static const float kRainImpactCell = 0.35f;   // m
 static const float kRainImpactRate = 1.3f;    // 칸마다 초당 떨어지는 횟수
@@ -281,11 +297,13 @@ RainImpact RainImpactInCell(int2 cell, int layer)
 }
 
 // 빗방울이 떨어진 자리에서 퍼지는 동심원 (Lagarde, "Water drop 2b"). 돌려주는 값 = 노멀의 xz 기울기 (높이장의 기울기).
-// 링이 생기는 칸의 비율 = rainSurface.z — 빗방울이 적을수록 드문드문. 비가 그치면 (z = 0) 0.
-// 링 모양은 rainRipple (Rain::ripple*, CPU 가 칸 단위로 바꿈): 굵기·최대 반지름·다 퍼지는 시간·세기. 다 퍼지면 링이 사라지고
-// 다음 빗방울까지 그 칸은 잠잠함. 기본값은 굵기 2π/24 칸, 반지름 1/4 칸, 시간 = 한 주기, 기울기 배율 0.35.
-// 링이 큰 설정 (바깥 끝 > 칸의 0.4, rainSurface.w = 1) 은 겹마다 가까운 칸 2×2 를 봄 — 자기 칸만 보면 이웃 칸에서 넘어온 링이 칸
-// 경계에서 네모나게 잘림.
+// 링이 생기는 칸의 비율 = rainSurface.z — 빗방울이 적을수록 드문드문 생김.
+// 비가 그치면 (z = 0) 링이 생기는 칸이 없어 돌려주는 값이 0 임.
+// 링 모양은 rainRipple (Rain::ripple*, CPU 가 칸 단위로 바꿈): 굵기·최대 반지름·다 퍼지는 시간·세기.
+// 다 퍼지면 링이 사라지고 다음 빗방울까지 그 칸은 잠잠함.
+// 기본값은 굵기 2π/24 칸, 반지름 1/4 칸, 시간 = 한 주기, 기울기 배율 0.35.
+// 링이 큰 설정 (바깥 끝 > 칸의 0.4, rainSurface.w = 1) 은 겹마다 가까운 칸 2×2 를 봄 —
+// 자기 칸만 보면 이웃 칸에서 넘어온 링이 칸 경계에서 네모나게 잘림.
 float2 RainRipple(float3 p)
 {
     const float strength = rainSurface.x;
@@ -389,8 +407,8 @@ struct RainVSOutput
     float2 quad2 : TEXCOORD3;   // 플립북: 다음 프레임의 아틀라스 uv (quad = 이번 프레임 uv). 물방울·빗줄기는 0
 };
 
-// 장면 깊이와 가까우면 흐리게 (소프트 파티클과 같은 식). distance = 흐려지는 거리 (m). 빗줄기는 rainSoftDistance, 튐은 면 위에
-// 붙어 있으므로 그보다 훨씬 짧게.
+// 장면 깊이와 가까우면 흐리게 (소프트 파티클과 같은 식). distance = 흐려지는 거리 (m).
+// 빗줄기는 rainSoftDistance, 튐은 면 위에 붙어 있으므로 그보다 훨씬 짧게.
 float RainSoftFade(float4 svPosition, float viewZ, float distance)
 {
     const float sceneZ = ViewDepthFromDevice(rainSceneDepth.Load(int3(svPosition.xy, 0)));

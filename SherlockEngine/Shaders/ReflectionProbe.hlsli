@@ -3,22 +3,27 @@
 
 #include "Lighting.hlsli"   // b0 probeParams·probeData, environmentSampler (s5)
 
-// 로컬 리플렉션 프로브 조회 (docs/features/puddle-water/reflection-probe-plan.html 3.1~3.5, Graphics/RendererReflectionProbe.cpp).
-// 반사 사슬: SSR → 프로브 → 하늘. 이 파일은 "프로브 → 하늘" 단계를 맡음. 하늘 반사 P · I (프리필터 큐브 × IBL 세기) 를 받아,
-// 프로브가 덮는 몫을 프로브 색으로 바꾼 값과의 차이 (델타) 를 돌려줌. 부르는 쪽은 프로브 수가 0 이면 부르지 않음 — 프로브가 없는 씬은
-// 예전과 비트 단위로 같음.
+// 로컬 리플렉션 프로브 조회
+// (docs/features/puddle-water/reflection-probe-plan.html 3.1~3.5, Graphics/RendererReflectionProbe.cpp).
+// 반사 사슬: SSR → 프로브 → 하늘. 이 파일은 "프로브 → 하늘" 단계를 맡음.
+// 하늘 반사 P · I (프리필터 큐브 × IBL 세기) 를 받아,
+// 프로브가 덮는 몫을 프로브 색으로 바꾼 값과의 차이 (델타) 를 돌려줌.
+// 부르는 쪽은 프로브 수가 0 이면 부르지 않음 — 프로브가 없는 씬은 예전과 비트 단위로 같음.
 //
-// t47: 큐브 배열. rgb = 장면 색 × 하늘 마스크 (premultiplied), a = 마스크 (1 = 물체, 0 = 하늘). 밉 m 의 거칠기 = m / probeParams.y.
-// b0 probeData[3i .. 3i+2] = (상자 최소 xyz, 섞임 거리), (상자 최대 xyz, 세기), (찍은 자리 xyz, 큐브 번호). 상자 부피가 작은 순.
+// t47: 큐브 배열. rgb = 장면 색 × 물체 마스크 (premultiplied), a = 마스크 (1 = 물체, 0 = 하늘).
+// 밉 m 의 거칠기 = m / probeParams.y.
+// b0 probeData[3i .. 3i+2] = (상자 최소 xyz, 섞임 거리), (상자 최대 xyz, 세기), (찍은 자리 xyz, 큐브 번호).
+// 상자 부피가 작은 순.
 
 #define MAX_REFLECTION_PROBES 8   // ShaderConstants.h 의 kMaxReflectionProbes 와 같아야 함
 
 TextureCubeArray<float4> reflectionProbeMap : register(t47);
 
-// 프로브를 앞에서부터 "남은 몫" 으로 섞음 (계획 3.5). 무게 w = saturate(1 − 상자 밖 거리 / 섞임 거리).
-//   color    = Σ 몫 · probe.rgb · 세기
-//   coverage = Σ 몫 · probe.a        (물체가 덮은 몫. 나머지 1 − coverage 는 하늘이 받음)
-//   weight   = Σ 몫                  (디버그 뷰 26 R)
+// 프로브를 앞에서부터 "남은 몫" 으로 섞음 (계획 3.5).
+// 무게 w = saturate(1 − 상자 밖 거리 / 섞임 거리), 각 프로브의 몫 = w × 남은 몫 (지날 때마다 남은 몫은 (1 − w) 배).
+//   color     = Σ 몫 · probe.rgb · 세기
+//   coverage  = Σ 몫 · probe.a (물체가 덮은 몫. 나머지 1 − coverage 는 하늘이 받음)
+//   weight    = Σ 몫 (디버그 뷰 26 R)
 // 방향은 박스 투영 (계획 3.2): 셰이딩 점 P 에서 R 로 나가 상자 벽에 닿는 점 H, 읽는 방향 = H − 찍은 자리.
 void SampleReflectionProbes(float3 worldPosition, float3 R, float roughness, out float3 color, out float coverage, out float weight)
 {
@@ -44,7 +49,8 @@ void SampleReflectionProbes(float3 worldPosition, float3 R, float roughness, out
         const float w = a.w > 0.0f ? saturate(1.0f - outside / a.w) : (outside > 0.0f ? 0.0f : 1.0f);
         if (w <= 0.0f) continue;
 
-        // 슬랩: 축마다 앞쪽 벽까지의 t 중 가장 작은 것 = 상자를 나가는 점 (점이 상자 안일 때). 밖이면 음수일 수 있어 0 으로 자름
+        // 슬랩: 축마다 앞쪽 벽까지의 t 중 가장 작은 것 = 상자를 나가는 점 (점이 상자 안일 때).
+        // 밖이면 음수일 수 있어 0 으로 자름
         const float3 tA = (boxMax - worldPosition) * invR;
         const float3 tB = (boxMin - worldPosition) * invR;
         const float3 tFar = max(tA, tB);

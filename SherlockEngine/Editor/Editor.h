@@ -36,8 +36,10 @@ public:
 		std::function<void()> newScene;          // 바닥만 있는 새 씬
 		std::function<void(int)> addPrimitive;   // 0 구, 1 큐브, 2 원기둥, 3 평면 — 원점 위에 기본 재질로 생성. 4 카메라 오브젝트 (11-C, 현재 에디터 시점 그대로)
 		std::function<void(int)> deleteObject;   // 오브젝트 인덱스
-		// 게임 UI (docs/features/ui-canvas/ui-canvas-plan.html). kind: 0 Canvas, 1 Image, 2 Text. parentIndex 가 캔버스 아래 오브젝트면 그 자식으로,
-		// 아니면 첫 캔버스 아래 (없으면 캔버스부터 만듦). 새 오브젝트가 선택됨.
+		// 게임 UI (docs/features/ui-canvas/ui-canvas-plan.html).
+		// kind: 0 Canvas, 1 Image, 2 Text, 3~8 위젯 (Editor.cpp 의 kWidgets 순서).
+		// parentIndex 가 캔버스 아래 오브젝트면 그 자식으로, 아니면 첫 캔버스 아래 (없으면 캔버스부터 만듦).
+		// 새 오브젝트가 선택됨.
 		std::function<void(int kind, int parentIndex)> addUI;
 		// 콘텐츠 브라우저. 모델(Assets 상대 경로)을 position 에 놓음 — 모델의 바닥면이 position.y 에 닿도록.
 		std::function<void(const std::wstring& relativePath, const DirectX::XMFLOAT3& position)> placeModel;
@@ -108,7 +110,8 @@ public:
 	bool IsSceneViewHovered() const { return m_sceneHovered; }
 	bool IsSceneViewFocused() const { return m_sceneFocused; }
 	bool IsGizmoUsing() const { return m_gizmoUsing || m_rectDrag.active; }   // Rect 툴 드래그도 (되돌리기 한 단계로 묶음)
-	// 씬 이미지의 왼쪽 위 (창 클라이언트 좌표 = ImGui 화면 좌표, 멀티 뷰포트 아님). 자동화가 씬 뷰 픽셀 → 창 좌표로 바꿀 때
+	// 씬 이미지의 왼쪽 위 (창 클라이언트 좌표 = ImGui 화면 좌표, 멀티 뷰포트 아님).
+	// 자동화가 씬 뷰 픽셀 → 창 좌표로 바꿀 때
 	float GetSceneImageX() const { return m_sceneImageX; }
 	float GetSceneImageY() const { return m_sceneImageY; }
 	// 자동화용 가짜 포인터 (씬 뷰 픽셀 좌표). Rect 툴과 씬 뷰 클릭 선택이 ImGui 마우스 대신 이것을 읽음
@@ -123,15 +126,16 @@ public:
 		m_toolPointer.ctrl = ctrl;
 	}
 	void SetGizmoOperation(int operation) { m_gizmoOperation = operation; }
-	// 재부모화. UI 요소(RectTransform)면 화면 사각형이 그대로 있도록 새 부모 기준 값을 다시 계산 (Hierarchy 드롭·자동화가 같이 씀)
+	// 재부모화. UI 요소(RectTransform)면 화면 사각형이 그대로 있도록 새 부모 기준 값을 다시 계산
+	// (Hierarchy 드롭·자동화가 같이 씀)
 	static bool ReparentKeepingUI(const UISystem* ui, GameObject& child, GameObject* parent);
 	uint32_t GetSceneViewWidth() const { return m_sceneWidth; }
 	uint32_t GetSceneViewHeight() const { return m_sceneHeight; }
 
 	int GetSelectedObject() const { return m_selected; }
 	// 선택은 인덱스(m_selected)로 쓰지만 ID 로도 기억함 — 오브젝트가 지워지거나 되돌리기·재생 중 Destroy 로
-	// 순서가 바뀌어도 같은 오브젝트를 따라감. 밖에서 인덱스를 바꾸면(SetSelectedObject) 다음 프레임에 그
-	// 오브젝트의 ID 가 새 선택이 됨.
+	// 순서가 바뀌어도 같은 오브젝트를 따라감.
+	// 밖에서 인덱스를 바꾸면(SetSelectedObject) 다음 프레임에 그 오브젝트의 ID 가 새 선택이 됨.
 	void SetSelectedObject(int index)
 	{
 		m_selected = index;
@@ -145,7 +149,8 @@ public:
 	}
 	uint64_t GetSelectedId() const { return m_selectedId; }
 	int GetSelectedLight() const { return m_selectedLight; }
-	// 씬 뷰 조명 아이콘: All = 전부, SelectedOnly = 고른 조명 하나만 (조명이 수천 개인 씬에서 화면·GUI 시간을 덜 먹게).
+	// 씬 뷰 조명 아이콘: All = 전부, SelectedOnly = 고른 조명 하나만
+	// (조명이 수천 개인 씬에서 화면·GUI 시간을 덜 먹게).
 	// SelectedOnly 에서는 클릭 선택도 그 아이콘만 대상이므로 조명은 Lights 패널에서 고름. Gizmo 메뉴에서 바꿈
 	enum class LightIconMode
 	{
@@ -158,9 +163,9 @@ public:
 	void SetMessage(const std::string& message) { m_lastMessage = message; }   // 메뉴 바의 상태 문구. 명령 큐에서 실행된 명령이 결과를 알릴 때 씀
 	// 자동 검증용: 클릭과 같은 코드 경로로 (u, v) 픽셀의 오브젝트를 고름.
 	int PickAt(Scene& scene, const Camera& camera, float u, float v) const { return Pick(scene, camera, u, v); }
-	// 드롭 위치를 구함. (u, v) 광선이 오브젝트 AABB 에 맞으면 그 교점(반환 = 오브젝트 인덱스), 아니면 y = 0
-	// 바닥면과의 교점(반환 −1). 둘 다 아니면(하늘을 보며 놓은 경우) 광선을 따라 10 단위 떨어진 점. 드롭
-	// 코드와 --drop-uv 자동 검증이 함께 씀.
+	// 드롭 위치를 구함. (u, v) 광선이 오브젝트 AABB 에 맞으면 그 교점(반환 = 오브젝트 인덱스),
+	// 아니면 y = 0 바닥면과의 교점(반환 −1). 둘 다 아니면(하늘을 보며 놓은 경우) 광선을 따라 10 단위 떨어진 점.
+	// 드롭 코드와 --drop-uv 자동 검증이 함께 씀.
 	int RaycastScene(Scene& scene, const Camera& camera, float u, float v, DirectX::XMFLOAT3& outPoint) const;
 
 	// 콘텐츠 브라우저의 에셋을 끌고 있는 동안 참. 이때 앱의 카메라 컨트롤러는 RMB 룩을 시작하지 않음.
@@ -208,7 +213,8 @@ private:
 	void DrawComponents(Engine& engine, GameObject& object);
 	void DrawCameraGizmos(Engine& engine, float x, float y, float width, float height);   // 씬 안의 카메라 오브젝트 프러스텀
 	void DrawUISelection(Engine& engine, float x, float y);                                // 선택한 UI 요소의 사각형 테두리 (화면 공간 캔버스)
-	// 7단계 Rect 툴 (툴바 Rect, T). 화면 공간 캔버스 아래 선택한 요소의 핸들·피벗·앵커를 그리고 드래그를 처리함. 누름을 가져가면 true
+	// 7단계 Rect 툴 (툴바 Rect, T).
+	// 화면 공간 캔버스 아래 선택한 요소의 핸들·피벗·앵커를 그리고 드래그를 처리함. 누름을 가져가면 true
 	bool DrawRectTool(Engine& engine, float x, float y, bool editing);
 	void NudgeSelectedUI(Engine& engine);                                                  // 방향키 1 (Shift 10) 캔버스 단위
 	bool PickUI(Engine& engine, float px, float py);                                       // 씬 뷰 픽셀의 UI 요소 선택 (같은 자리 반복이면 아래 것). 골랐으면 true
@@ -220,9 +226,10 @@ private:
 		bool shift = false, alt = false, ctrl = false;
 	};
 	ToolMouse GetToolMouse() const;
-	// 조명 선택·이동. 조명은 GameObject 가 아니라 Scene::GetLights() 의 값이라 m_selectedLight(인덱스)로 따로
-	// 선택함 (m_selected 와 배타적). 되돌리기는 SaveEditState 가 조명도 직렬화하므로 기즈모를 잡은 동안 busy
-	// 로 잡히는 것만으로 한 단계가 만들어짐.
+	// 조명 선택·이동. 조명은 GameObject 가 아니라 Scene::GetLights() 의 값이라
+	// m_selectedLight(인덱스)로 따로 선택함 (m_selected 와 배타적).
+	// 되돌리기는 SaveEditState 가 조명도 직렬화하므로
+	// 기즈모를 잡은 동안 busy 로 잡히는 것만으로 한 단계가 만들어짐.
 	void DrawFreezeOverlay(Engine& engine, float x, float y, float width, float height);                            // 컬링 고정 디버그: 고정 카메라 절두체·캐스케이드 와이어 (고정 중일 때만)
 	void DrawLightIcons(Engine& engine, float x, float y, float width, float height);                               // 씬 뷰의 조명 아이콘 (Point 원 / Spot 원뿔 / Directional 화살표)
 	void DrawLightGizmo(Engine& engine, float x, float y, float width, float height);                               // 선택한 조명의 이동(Point·Spot)·회전(Spot·Directional) 기즈모

@@ -1,14 +1,20 @@
-// 피부 SSS 분리형 블러 (docs/features/character-materials/character-materials-plan.html 3.5·4.7, Jimenez 등 2015 "Separable Subsurface Scattering").
-// 풀스크린 (ScreenVS). 가로 패스: sssDiffuse (t13) → sssTemp, 덮어쓰기. 세로 패스: sssTemp (t13) → 블러 × 알베도 (GB0) 를 hdr 에 가산.
+// 피부 SSS 분리형 블러 (Jimenez 등 2015 "Separable Subsurface Scattering").
+// (docs/features/character-materials/character-materials-plan.html 3.5·4.7)
+// 풀스크린 (ScreenVS).
+//   가로 패스:  sssDiffuse (t13) → sssTemp 에 덮어쓰기.
+//   세로 패스:  sssTemp (t13) → 블러 × 알베도 (GB0) 를 hdr 에 가산.
 //
-// 커널 (C++ RendererSss.cpp UploadSssConstants): 피부 확산 프로필 (가우시안 여섯 개의 합, d'Eon·Luebke 2007) 을 1D 로 표본 N 개.
+// 커널 (C++ RendererSss.cpp UploadSssConstants):
+// 피부 확산 프로필 (가우시안 여섯 개의 합, d'Eon·Luebke 2007) 을 1D 로 표본 N 개.
 //   sssKernel[i].rgb = 채널별 가중치 (채널마다 합 1), .w = 오프셋 (mm, 가운데 0 이 [0] 번).
-// 픽셀 오프셋 = 오프셋(mm) × 0.001 × sssWidth × 이 픽셀의 SSS 세기 (GB4.g) × 1 m 의 화면 픽셀 수. 원근은 깊이로 나눔.
+// 픽셀 오프셋 = 오프셋(mm) × 0.001 × sssWidth × 이 픽셀의 SSS 세기 (GB4.g) × 1 m 의 화면 픽셀 수.
+// 원근은 깊이로 나눔.
 // 표본 거르기:
-//   피부가 아닌 표본 (GB4 셰이딩 모델 ≠ 1, 조도 0) 은 가운데 값으로 — 빛이 배경·눈·머리카락으로 새지 않고, 피부 가장자리가
-//   0 을 섞어 어두워지지도 않음.
+//   피부가 아닌 표본 (GB4 셰이딩 모델 ≠ 1) 은 조도가 0 이므로 가운데 값으로 바꿈 —
+//       빛이 배경·눈·머리카락으로 새지 않고, 피부 가장자리가 0 을 섞어 어두워지지도 않음.
 //   깊이 차가 큰 표본은 가운데 값 쪽으로 섞음 (follow-surface): t = saturate(|Δz| × sssParams2.y).
-// 모든 읽기는 Load (점 표본) — GB4 는 번호라 보간하면 안 되고, 조도도 피부 밖은 0 이라 선형 보간이 가장자리를 어둡게 함.
+// 모든 읽기는 Load (점 표본) — GB4 는 번호라 보간하면 안 되고,
+// 조도도 피부 밖은 0 이라 선형 보간이 가장자리를 어둡게 함.
 #include "Common.hlsli"
 
 #define MAX_SSS_SAMPLES 25
@@ -65,7 +71,8 @@ float4 PS_SssBlur(float4 position : SV_POSITION) : SV_TARGET
         }
     }
 
-    // 세로 패스: 알베도 (GB0, sRGB SRV 라 선형으로 읽힘) 를 곱해 hdr 에 가산 (블렌드 One + One, 알파는 기존 값 유지).
+    // 세로 패스: 알베도 (GB0, sRGB SRV 라 선형으로 읽힘) 를 곱해 hdr 에 가산
+    // (블렌드 One + One, 알파는 기존 값 유지).
     // 피부가 아닌 픽셀은 0 (조도 0 × 알베도) — hdr 그대로.
     if (sssParams2.x > 0.5f)
     {

@@ -13,7 +13,8 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// SSAO (5단계, Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계와 읽는 순서: docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html.
+// SSAO (5단계, Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 설계와 읽는 순서: docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html.
 //
 //   CreateSsaoTargets    뷰마다 R8 타깃 둘 (ssaoRaw = 노이즈 섞인 원본, ssaoBlur = 블러 결과) 과 셋 둘
 //   UploadSsaoConstants  b12: 반경·바이어스·세기·거듭제곱·샘플 수 + 반구 커널 (샘플 수가 바뀔 때만 다시 만듦)
@@ -93,13 +94,17 @@ void Renderer::UploadSsaoConstants(const SsaoSettings& settings)
 {
 	const uint32_t sampleCount = static_cast<uint32_t>(std::clamp(settings.sampleCount, 1, static_cast<int>(kMaxSsaoSamples)));
 
-	// 반구 커널 (탄젠트 공간, z = 노멀 쪽). 샘플 수가 바뀔 때만 다시 만듦. 시드를 고정해 실행마다 같은 커널 (스크린샷 비교).
-	//   (1) 방향: x, y ∈ [−1, 1], z ∈ [0, 1] 를 정규화 → 반구 위의 방향
-	//   (2) 길이: lerp(0.2, 1, (i + u) / n), u 는 [0, 1) 난수 — 층화(stratified). 샘플 i 의 길이가 [i/n, (i+1)/n) 칸 안에
-	//       하나씩 들어가 반경 0.2 ~ 1 사이에 고르게 퍼짐 (평균 약 0.6 × 반경). 길이가 반경 방향으로 고르면 부피 밀도는 1/r² 라
-	//       중심 가까이에 샘플이 저절로 더 몰림 — 가까운 가림(접촉면)에 무게가 실리면서도 반경 끝까지 닿음.
-	//       예전 식(균등 난수 × lerp(0.1, 1, (i/n)²))은 두 번 몰려 평균 길이가 반경의 약 16% 였음 → 반경 0.6 에서 실제로는
-	//       0.1 m 안만 봐서, 쌓인 구 사이 틈처럼 가림 물체가 0.2~0.5 m 떨어진 곳이 거의 가려지지 않았음 (SsaoBalls.json).
+	// 반구 커널 (탄젠트 공간, z = 노멀 쪽). 샘플 수가 바뀔 때만 다시 만듦.
+	// 시드를 고정해 실행마다 같은 커널을 씀 (스크린샷 비교).
+	//   (1)  방향: x, y ∈ [−1, 1], z ∈ [0, 1] 를 정규화 → 반구 위의 방향.
+	//   (2)  길이: lerp(0.2, 1, (i + u) / n), u 는 [0, 1) 난수 — 층화(stratified).
+	//        샘플 i 의 길이가 [i/n, (i+1)/n) 칸 안에 하나씩 들어가 반경 0.2 ~ 1 사이에 고르게 퍼짐
+	//        (평균 약 0.6 × 반경).
+	//        길이가 반경 방향으로 균일하면 부피 밀도는 1/r² 라 중심 가까이에 샘플이 저절로 더 몰림 —
+	//        가까운 가림(접촉면)에 무게가 실리면서도 반경 끝까지 닿음.
+	//        예전 식(균등 난수 × lerp(0.1, 1, (i/n)²))은 두 번 몰려 평균 길이가 반경의 약 16% 였음 →
+	//        반경 0.6 에서 실제로는 0.1 m 안만 봐서, 쌓인 구 사이 틈처럼
+	//        가림 물체가 0.2~0.5 m 떨어진 곳이 거의 가려지지 않았음 (SsaoBalls.json).
 	if (m_ssaoKernel.size() != sampleCount)
 	{
 		m_ssaoKernel.resize(sampleCount);

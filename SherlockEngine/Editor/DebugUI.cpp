@@ -28,7 +28,8 @@ namespace
 	const char* kSamplerNames[] = { "LinearWrap", "LinearClamp", "AnisotropicWrap", "PointWrap", "PointNoMip" };
 	const char* kLightTypeNames[] = { "Directional", "Point", "Spot" };
 
-	// R 버튼의 기본값. 구조체의 멤버 초기값을 그대로 읽으므로 기본값을 바꿔도 이 파일은 고칠 필요가 없음.
+	// R 버튼의 기본값. 구조체의 멤버 초기값을 그대로 읽으므로 기본값을 바꿔도 이 파일은 고칠 필요가 없음
+	// (아래 카메라 상수 둘은 예외 — 손으로 맞춤).
 	const ShadowSettings kShadowDefaults;
 	const SceneEnvironment kEnvironmentDefaults;
 	const Light kLightDefaults;
@@ -79,8 +80,8 @@ float DebugUI::TextItemWidth(const char* text)
 
 namespace
 {
-	// 위젯을 그리기 전에 부름: 위젯 폭에서 R 버튼과 간격만큼을 뺌 (라벨은 위젯 오른쪽에 그려지므로 라벨 + R
-	// 이 원래 라벨 자리에 들어감).
+	// 위젯을 그리기 전에 부름: 위젯 폭에서 R 버튼과 간격만큼을 뺌
+	// (라벨은 위젯 오른쪽에 그려지므로 라벨 + R 이 원래 라벨 자리에 들어감).
 	void ReserveResetButton()
 	{
 		ImGui::SetNextItemWidth(ImGui::CalcItemWidth() - DebugUI::ButtonWidth("R") - ImGui::GetStyle().ItemSpacing.x);
@@ -343,8 +344,8 @@ void DebugUI::DrawShadowPanel(Scene& scene, Renderer& renderer, RHI::Device& dev
 		ImGui::Text("views %u / %u   local tiles %u / %u   skipped lights %u", renderer.GetShadowViewCount(), MAX_SHADOW_VIEWS, renderer.GetUsedLocalTiles(), Renderer::kShadowLocalTileCount, renderer.GetSkippedShadowLights());
 		ImGui::TreePop();
 	}
-	// 방향광 CSM 전용 아틀라스. 캐스케이드 칸은 모두 1024² (C0 이 가장 가까운 구간). CSM 이 꺼져
-	// 있으면 마지막 CSM 프레임의 깊이가 남아 있거나 비어 있음.
+	// 방향광 CSM 전용 아틀라스. 캐스케이드 칸은 모두 1024² (C0 이 가장 가까운 구간).
+	// CSM 이 꺼져 있으면 마지막 CSM 프레임의 깊이가 남아 있거나 비어 있음.
 	if (ImGui::TreeNode("CSM atlas (2048x2048 D32, directional, shown as R)"))
 	{
 		const ImTextureID csmId = static_cast<ImTextureID>(device.GetImGuiTextureId(renderer.GetCsmMap()));
@@ -518,7 +519,8 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene, const Renderer& renderer, int s
 	SameLineIfFits(CheckboxWidth("ACES tone mapping"));
 	ImGui::Checkbox("ACES tone mapping", &env.toneMapping);
 
-	// 후처리. 순서는 Renderer 가 고정함 (HDR 구간: TAA → 피사계 심도 → 모션 블러 → 블러 → 블룸, 톤 패스: 노출 → ACES → 색 효과).
+	// 후처리. 순서는 Renderer 가 고정함
+	// (HDR 구간: TAA → 피사계 심도 → 모션 블러 → 블러 → 블룸, 톤 패스: 노출 → ACES → 색 효과).
 	// 환경의 일부라 씬 JSON 과 되돌리기 이력에 함께 들어감.
 	if (ImGui::TreeNodeEx("Post process", ImGuiTreeNodeFlags_DefaultOpen))
 	{
@@ -526,10 +528,12 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene, const Renderer& renderer, int s
 		ImGui::Checkbox("TAA", &post.taaEnabled);
 		if (post.taaEnabled)
 		{
-			// 0 = 옛 TAA, 1 = TSR 식 누적 (docs/features/tsr/tsr-plan.html: 잠금·깊이 거절·반응 마스크, 렌더 스케일은 Render settings)
+			// 0 = 옛 TAA, 1 = TSR 식 누적
+			// (docs/features/tsr/tsr-plan.html: 잠금·깊이 거절·반응 마스크, 렌더 스케일은 Render settings)
 			const char* taaModes[] = { "TAA (classic)", "TSR" };
 			ImGui::Combo("TAA mode", &post.taaMode, taaModes, IM_ARRAYSIZE(taaModes));
-			// 속도 비중 (docs/features/taa-adaptive/taa-velocity-feedback-plan.html): 정지 픽셀은 still, speed 픽셀/프레임 이상은 moving
+			// 속도 비중 (docs/features/taa-adaptive/taa-velocity-feedback-plan.html):
+			// 정지 픽셀은 still, speed 픽셀/프레임 이상은 moving
 			ImGui::Checkbox("TAA velocity feedback", &post.taaVelocityFeedback);
 			if (post.taaVelocityFeedback)
 			{
@@ -545,14 +549,16 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene, const Renderer& renderer, int s
 			SliderFloatR("TAA current filter width (px)", &post.taaFilterWidth, kEnvironmentDefaults.post.taaFilterWidth, 0.0f, 2.0f, "%.2f");
 			// 0 = 깜빡이는 픽셀에만 (기본), 1 = 모든 픽셀에 필터 (깜빡임은 더 줄고 화면은 조금 부드러워짐)
 			SliderFloatR("TAA current filter min blend", &post.taaFilterMinBlend, kEnvironmentDefaults.post.taaFilterMinBlend, 0.0f, 1.0f, "%.2f");
-			// 깜빡임 감지 (docs/features/taa-adaptive/taa-flicker-detection-plan.html): 오르내리는 정지 픽셀의 클립 상자를 넓힘
+			// 깜빡임 감지 (docs/features/taa-adaptive/taa-flicker-detection-plan.html):
+			// 오르내리는 정지 픽셀의 클립 상자를 넓힘
 			ImGui::Checkbox("TAA flicker detection", &post.taaFlickerDetection);
 			if (post.taaFlickerDetection)
 			{
 				SliderFloatR("TAA flicker clip gamma max", &post.taaFlickerGammaMax, kEnvironmentDefaults.post.taaFlickerGammaMax, 1.0f, 6.0f, "%.2f");
 			}
 		}
-		// 피사계 심도 (docs/features/dof/dof-plan.html). 렌즈 초점 거리 f 는 카메라 fovY 와 센서 높이로 정해짐. 아래 줄의 값은 지난 프레임 메인 뷰 것
+		// 피사계 심도 (docs/features/dof/dof-plan.html).
+		// 렌즈 초점 거리 f 는 카메라 fovY 와 센서 높이로 정해짐. 아래 줄의 값은 지난 프레임 메인 뷰 것
 		ImGui::Checkbox("Depth of field", &post.dofEnabled);
 		if (post.dofEnabled)
 		{
@@ -601,7 +607,8 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene, const Renderer& renderer, int s
 				ImGui::TextDisabled("not running (orthographic camera or debug view other than 0/23)");
 			}
 		}
-		// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html). 디퍼드 경로만 — 씬 패스 안 (디퍼드 라이팅 뒤) 에서 돎
+		// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html).
+		// 디퍼드 경로만 — 씬 패스 안 (디퍼드 라이팅 뒤) 에서 돎
 		ImGui::Checkbox("Screen space reflections", &post.ssrEnabled);
 		if (post.ssrEnabled)
 		{
@@ -776,7 +783,8 @@ void DebugUI::DrawLightPanel(Scene& scene, int* selectedLight, bool* openSelecte
 
 void DebugUI::DrawDissolveNoiseFields(Material& material)
 {
-	// 디졸브 노이즈 (Dissolve 컴포넌트가 붙은 오브젝트에서만 쓰임). 이름 규칙은 다른 텍스처 칸과 같음 (Assets/Textures 기준, "asset:", "builtin:").
+	// 디졸브 노이즈 (Dissolve 컴포넌트가 붙은 오브젝트에서만 쓰임).
+	// 이름 규칙은 다른 텍스처 칸과 같음 (Assets/Textures 기준, "asset:", "builtin:").
 	// 비우면 builtin:noise. Enter 로 확정.
 	char buffer[260];
 	strncpy_s(buffer, material.dissolveNoiseTexture.c_str(), _TRUNCATE);

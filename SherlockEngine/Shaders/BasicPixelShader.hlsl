@@ -7,7 +7,8 @@
 #include "Hair.hlsli"   // 머리카락 변형 (BasicHairPixelShader.hlsl)
 #endif
 
-// SV_Target1 = 속도 (포워드 패스의 RT 1). 반투명 PSO 는 RT 1 의 쓰기 마스크가 0 이라 속도 출력이 버려짐 (GetPipelineFor) —
+// SV_Target1 = 속도 (포워드 패스의 RT 1).
+// 반투명 PSO 는 RT 1 의 쓰기 마스크가 0 이라 속도 출력이 버려짐 (GetPipelineFor) —
 // 반투명은 속도를 쓰지 않음 (뒤 표면의 속도가 남음).
 struct ForwardOutput
 {
@@ -28,7 +29,8 @@ ForwardOutput PS_Main(VSOutput input, bool isFrontFace : SV_IsFrontFace)
 
 float4 ShadeForward(VSOutput input, bool isFrontFace)
 {
-    // 반환문을 하나로 둠 — 함수 중간의 return 이 여럿이면 fxc 가 X4000 (초기화 안 된 변수) 경고를 냄 (PS_Main 에서 부르는 함수라서).
+    // 반환문을 하나로 둠 — 함수 중간의 return 이 여럿이면
+    // fxc 가 X4000 (초기화 안 된 변수) 경고를 냄 (PS_Main 에서 부르는 함수라서).
     const float4 surface = MaterialBaseColor(input);
     const float3 albedo = surface.rgb;
 
@@ -65,7 +67,8 @@ float4 ShadeForward(VSOutput input, bool isFrontFace)
         const float3 viewDirection = SafeNormalize(
             cameraPosition - input.worldPosition, float3(0.0f, 0.0f, -1.0f));
 
-        // 디버그 뷰. 에디터의 Render Settings 에서 고름. 5 (UV) 만 여기서 — 나머지는 디퍼드와 같은 함수.
+        // 디버그 뷰. 에디터의 Render Settings 에서 고름.
+        // 5 (UV) 와 19~22 (캐릭터 재질) 는 여기서 — 나머지는 디퍼드와 같은 함수.
         const int debugView = (int)debugParams.x;
         const float viewZ = ViewDepthFromWorld(input.worldPosition);
         float3 debugColor = float3(0.0f, 0.0f, 0.0f);
@@ -79,11 +82,12 @@ float4 ShadeForward(VSOutput input, bool isFrontFace)
         }
         else if (debugView == 20 || debugView == 21)
         {
-            result = float4(0.0f, 0.0f, 0.0f, 1.0f);   // 블러 전 SSS 조도 — 포워드 표면은 SSS 를 받지 않음 (디퍼드 피부만)
+            result = float4(0.0f, 0.0f, 0.0f, 1.0f);   // 블러 전 SSS 조도 (20)·투과 (21) — 포워드 표면은 SSS 를 받지 않음 (디퍼드 피부만)
         }
         else if (debugView == 22)
         {
-            // 가닥 방향 (× 0.5 + 0.5, stage5-plan 3.7) — 디퍼드 머리카락의 각도 인코딩과 비교하는 기준. 머리카락이 아니면 검정
+            // 가닥 방향 (× 0.5 + 0.5, stage5-plan 3.7) — 디퍼드 머리카락의 각도 인코딩과 비교하는 기준.
+            // 머리카락이 아니면 검정
 #ifdef SHERLOCK_HAIR
             result = float4(EvaluateHair(input, s).tangent * 0.5f + 0.5f, 1.0f);
 #else
@@ -103,7 +107,7 @@ float4 ShadeForward(VSOutput input, bool isFrontFace)
             // 환경광 (+ 클리어코트) + 발광, 그 위에 조명을 하나씩 더함 (클러스터드면 이 픽셀 클러스터의 지역광만).
             // 포워드에는 SSAO 를 쓰지 않음 — SSAO 는 G-buffer 노멀이 필요하고, 디퍼드 경로의 포워드 물체는 SSAO 뒤에 그려짐.
 #ifdef SHERLOCK_HAIR
-            // 머리카락: 두 갈래 Kajiya-Kay + 감싸는 확산 + 투과, 환경광은 거칠기를 올린 표면으로 (Hair.hlsli)
+            // 머리카락: Kajiya-Kay (+ 감싸는 확산·투과) 또는 Marschner, 환경광은 거칠기를 올린 표면으로 (Hair.hlsli)
             const HairData hair = EvaluateHair(input, s);
             const float3 environment = ShadeEnvironment(HairEnvironmentSurface(s), viewDirection, s.ao, input.worldPosition);
             const float3 finalColor = ShadeHairLights(s, hair, input.worldPosition, viewDirection, input.position.xy, viewZ, environment + s.emission);

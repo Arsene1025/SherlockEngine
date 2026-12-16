@@ -1,9 +1,15 @@
-// 반사 프로브 ② 프리필터 (docs/features/puddle-water/reflection-probe-plan.html 3.3, Graphics/RendererReflectionProbe.cpp CaptureReflectionProbe).
-// 원본 큐브 (복사가 쓴 것, 밉 kProbeMips) → 프로브 큐브 배열의 이 프로브 6 면, 밉 하나. 밉 m 의 거칠기 r = m / (밉 수 − 1).
+// 반사 프로브 ② 프리필터
+// (docs/features/puddle-water/reflection-probe-plan.html 3.3,
+//  Graphics/RendererReflectionProbe.cpp CaptureReflectionProbe).
+// 원본 큐브 (복사가 쓴 것, 밉 kProbeMips) 를 읽어 프로브 큐브 배열의 이 프로브 6 면 전체에 밉 하나를 씀.
+// 밉 m 의 거칠기 r = m / (밉 수 − 1).
 //   밉 0: 원본 그대로 (거울)
-//   밉 1 이상: 텍셀 방향 N, V = R = N (split-sum 근사, Karis 2013). GGX (α = r²) 로 하프 벡터 H 를 Hammersley 표본 수만큼 뽑아
-//             L = reflect(−N, H) 의 원본 값을 N·L 무게로 평균. 표본 밉은 filtered importance sampling (Křivánek·Colbert 2008):
-//             Ωs = 1 / (표본 수 · pdf), pdf = D / 4 (V = N), lod = 0.5 · log2(Ωs / Ωp) + 1, Ωp = 원본 밉 0 텍셀 입체각.
+//   밉 1 이상: 텍셀 방향 N, V = R = N (split-sum 근사, Karis 2013).
+//              GGX (α = r²) 로 하프 벡터 H 를 Hammersley 표본 수만큼 뽑아
+//              L = reflect(−N, H) 의 원본 값을 N·L 무게로 평균.
+//              표본 밉은 filtered importance sampling (Křivánek·Colbert 2008):
+//              Ωp = 원본 밉 0 텍셀 입체각, pdf = D / 4 (V = N),
+//              Ωs = 1 / (표본 수 · pdf), lod = 0.5 · log2(Ωs / Ωp) + 1.
 // rgb (premultiplied) 와 a (물체 마스크) 를 같은 무게로 평균하므로 셰이더의 "물체 몫 / 하늘 몫" 이 거칠기마다 맞음.
 
 cbuffer ProbeConstants : register(b4)

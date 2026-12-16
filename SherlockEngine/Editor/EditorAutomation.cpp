@@ -334,9 +334,9 @@ void EditorApp::RunAutomation()
 	const uint64_t frame = engine.GetTime().GetFrameCount();
 	const EditorAutomation& a = m_auto;
 
-	// 한 줄 = (프레임, 조건, 동작). 이번 프레임이 그 프레임이고 조건이 참이면 동작을 실행함. 줄의 순서가 곧
-	// 실행 순서이므로 같은 프레임의 동작끼리는 위에 적힌 것이 먼저임. 새 인자를 추가할 때는 EditorAutomation 에
-	// 필드, ParseAutomation 에 읽기, 여기에 한 줄.
+	// 한 줄 = (프레임, 조건, 동작). 이번 프레임이 그 프레임이고 조건이 참이면 동작을 실행함.
+	// 줄의 순서가 곧 실행 순서이므로 같은 프레임의 동작끼리는 위에 적힌 것이 먼저임.
+	// 새 인자를 추가할 때는 EditorAutomation 에 필드, ParseAutomation 에 읽기, 여기에 한 줄.
 	const auto at = [frame](uint64_t when, bool enabled, auto&& action)
 	{
 		if (enabled && frame == when)
@@ -360,7 +360,8 @@ void EditorApp::RunAutomation()
 	if (!a.inputEvents.empty())
 	{
 		Input& input = engine.GetInput();
-		// 처음부터 가짜 입력 상태로 둠. 게임 UI 포인터 문(SetPointerViewport)은 지난 프레임의 IsSimulated 를 쓰므로
+		// 처음부터 가짜 입력 상태로 둠.
+		// 게임 UI 포인터를 받을지 정하는 곳(SetPointerViewport)은 지난 프레임의 IsSimulated 를 쓰므로
 		// 첫 이벤트 프레임에 켜면 그 프레임의 누름을 놓침
 		input.SetSimulated(true);
 		const float ox = m_editor.GetSceneImageX();
@@ -966,14 +967,16 @@ void EditorApp::RunAutomation()
 	{
 		StopPlay();
 	});
-	// 자동 검증 중에는 실제 입력을 막음 (창 위의 마우스가 재생 중 카메라를 돌리지 않게). 가짜 입력(--ui-click 등)은 그대로 들어감.
+	// 자동 검증 중에는 실제 입력을 막음 (창 위의 마우스가 재생 중 카메라를 돌리지 않게).
+	// 가짜 입력(--ui-click 등)은 그대로 들어감.
 	if (!a.realInput)
 	{
 		engine.GetInput().SetSimulated(true);
 	}
 	if (a.screenshotLast > 0 && !a.screenshotPath.empty())
 	{
-		// --screenshot-frames: 프레임 frame 의 요청은 frame + 1 번 파일 (--exit-after=frame+1 --screenshot 과 같은 프레임)
+		// --screenshot-frames: 프레임 frame 의 요청은 frame + 1 번 파일
+		// (--exit-after=frame+1 --screenshot 과 같은 프레임)
 		const uint64_t n = frame + 1;
 		if (n >= a.screenshotFirst && n <= a.screenshotLast)
 		{
@@ -1006,9 +1009,11 @@ void EditorApp::RunAutomation()
 			Log::Info("  marker| %s", line.c_str());
 		}
 	});
-	// --avg-frames: 종료 전 N 프레임 동안 구간 시간을 이름별로 더함 (CPU 샘플은 지난 프레임, GPU 는 몇 프레임 전 결과). 처음 본 순서를 유지함.
+	// --avg-frames: 종료 전 N 프레임 동안 구간 시간을 이름별로 더함
+	// (CPU 샘플은 지난 프레임, GPU 는 몇 프레임 전 결과). 처음 본 순서를 유지함.
 	static std::vector<std::pair<std::string, std::pair<double, uint32_t>>> averages;
-	// 같은 창의 실제 시계 프레임 간격 (첫 프레임 시각 ~ 마지막 프레임 시각 / 프레임 수). "frame=" 로 로그에 씀 — FPS = 1000 / frame.
+	// 같은 창의 실제 시계 프레임 간격 (첫 프레임 시각 ~ 마지막 프레임 시각 / 프레임 수).
+	// "frame=" 로 로그에 씀 — FPS = 1000 / frame.
 	static std::chrono::steady_clock::time_point averageStart;
 	if (a.avgFrames > 0 && frame + a.avgFrames == a.exitAfter)
 	{
@@ -1040,11 +1045,13 @@ void EditorApp::RunAutomation()
 	}
 	if (frame >= a.exitAfter)
 	{
-		// 렌더 경로 통계 (디퍼드·클러스터드·SSAO 검증용 — docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html 의 검증 절).
+		// 렌더 경로 통계 (디퍼드·클러스터드·SSAO 검증용 —
+		// docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html 의 검증 절).
 		const Renderer::Stats& s = engine.GetRenderer().GetStats();
 		Log::Info("자동 검증: 렌더 통계 path=%s ssao=%d sss=%d passes=%u markers=%u draws=%u outline=%u instancedBatches=%u instancedItems=%u instancedDepthBatches=%u instancedDepthItems=%u gpuCullBatches=%u gpuCullCandidates=%u gpuCullDraws=%u gpuCullVisible=%u gpuCullExpected=%u culled=%u lodFar=%u lodFade=%u trails=%u trailSections=%u lightning=%u lightningPoints=%u lightningLights=%u lightningFlash=%.3f drawListReused=%d drawListTouched=%u drawListRebuilds=%llu drawListVerify=%llu/%llu triangles=%u gbuffer=%u forwardOpaque=%u lightsVisible=%u lightsCulled=%u clusterRefs=%u clusterMax=%u overflow=%u clusterGpu=%d tileRefs=%u tileMax=%u shadowViews=%u offscreenShadowViews=%u skippedShadowLights=%u sssRectPixels=%u dof=%d dofFocus=%.3f dofTarget=%.3f dofFStop=%.3f dofNear=%.3f dofFar=%.3f ssr=%d ssrSteps=%u waves=%d waveSteps=%u waveFeet=%u waveStepTotal=%llu decals=%u decalsDrawn=%u decalSurface=%d runtimeDecals=%u", s.deferredPath ? "deferred" : "forward", s.ssao ? 1 : 0, s.sss ? 1 : 0, s.renderPasses, s.events, s.draws, s.outlineDraws, s.instancedBatches, s.instancedItems, s.instancedDepthBatches, s.instancedDepthItems, s.gpuCullBatches, s.gpuCullCandidates, s.gpuCullDraws, s.gpuCullVisible, s.gpuCullExpected, s.culled, s.lodFarItems, s.lodFadeItems, s.trails, s.trailSections, s.lightning, s.lightningPoints, s.lightningLights, static_cast<double>(s.lightningFlash), s.drawListReused ? 1 : 0, s.drawListTouched, static_cast<unsigned long long>(engine.GetRenderer().GetDrawListRebuilds()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyMismatchFrames()), static_cast<unsigned long long>(engine.GetRenderer().GetDrawListVerifyFrames()), s.triangles, s.gbufferDraws, s.forwardOpaqueDraws, s.lightsVisible, s.lightsCulled, s.clusterLightRefs, s.clusterMaxLights, s.clusterOverflow, s.clusterGpu ? 1 : 0, s.clusterTileRefs, s.clusterTileMaxLights, s.shadowViews, s.shadowViewsOffscreen, engine.GetRenderer().GetSkippedShadowLights(), s.sssRectPixels, s.dof ? 1 : 0, static_cast<double>(s.dofFocusGpu), static_cast<double>(s.dofFocusTarget), static_cast<double>(s.dofFStop), static_cast<double>(s.dofNearLimit), static_cast<double>(s.dofFarLimit), s.ssr ? 1 : 0, s.ssrSteps, s.rainWaves ? 1 : 0, s.rainWaveSteps, s.rainWaveFeet, static_cast<unsigned long long>(s.rainWaveStepTotal), s.decals, s.decalsDrawn, s.decalSurface ? 1 : 0, s.runtimeDecals);
 		Log::Info("자동 검증: 그리기 목록 캐시 %s", engine.GetRenderer().GetDrawListCacheSummary().c_str());
-		// 쉬는 이미터 건너뛰기의 직접 증거 (docs/features/vfx-gpu-particles/particle-idle-skip-plan.html 2.5). emitters = 시뮬레이션한 수
+		// 쉬는 이미터 건너뛰기의 직접 증거 (docs/features/vfx-gpu-particles/particle-idle-skip-plan.html 2.5).
+		// emitters = 시뮬레이션한 수
 		Log::Info("자동 검증: 파티클 emitters=%u idle=%u capacity=%u spawned=%u", s.particleEmitters, s.particleEmittersIdle, s.particleCapacity, s.particlesSpawned);
 		std::string timings;
 		for (const Profiler::CpuSample& sample : Profiler::GetCpuSamples())

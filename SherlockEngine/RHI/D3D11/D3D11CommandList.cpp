@@ -193,8 +193,9 @@ void D3D11CommandList::BeginRenderPass(const RenderPassDesc& desc)
 		UnbindShaderResourcesOf(desc.colors[i].texture);
 		UnbindUavsOf(desc.colors[i].texture);
 	}
-	// 읽기 전용 깊이는 풀지 않음: 읽기 전용 DSV 와 같은 리소스의 SRV 는 동시에 바인딩될 수 있고 (런타임도 겹침으로 보지 않음),
-	// 이 패스의 PS 가 그 SRV 로 깊이를 읽음 (소프트 파티클). 남은 슬롯 기록은 다음 쓰기 패스가 이 줄에서 풂.
+	// 읽기 전용 깊이는 풀지 않음: 읽기 전용 DSV 와 같은 리소스의 SRV 는 동시에 바인딩될 수 있고
+	// (런타임도 겹침으로 보지 않음), 이 패스의 PS 가 그 SRV 로 깊이를 읽음 (소프트 파티클).
+	// 남은 슬롯 기록은 다음 쓰기 패스가 이 줄에서 풂.
 	if (desc.depth.texture.IsValid() && !desc.depth.readOnly)
 	{
 		UnbindShaderResourcesOf(desc.depth.texture);
@@ -355,7 +356,8 @@ void D3D11CommandList::UnbindUavsOf(TextureHandle texture)
 
 void D3D11CommandList::CheckSrvState(const D3D11Texture* texture)
 {
-	// UnorderedAccess 만 거부함. DepthRead 는 SRV 읽기를 포함하는 상태라 통과 (읽기 전용 깊이 + 소프트 파티클·컴퓨트 충돌).
+	// UnorderedAccess 만 거부함. DepthRead 는 SRV 읽기를 포함하는 상태라 통과
+	// (읽기 전용 깊이 + 소프트 파티클·컴퓨트 충돌).
 	// Common 등은 D3D11 텍스처가 배리어 없이 머무는 기본 상태라 여기서 막지 않음.
 	static bool warned = false;
 	if (texture != nullptr && texture->state == ResourceState::UnorderedAccess)
@@ -491,8 +493,8 @@ void D3D11CommandList::SetStencilRef(uint8_t ref)
 {
 	ID3D11DeviceContext* context = m_device ? m_device->GetContext() : nullptr;
 	m_stencilRef = ref;
-	// 참조값만 바꾸는 D3D11 호출은 없음 — 깊이·스텐실 상태를 같은 값으로 다시 바인딩함. 아직 PSO 를 바인딩하지
-	// 않았으면 기억만 하고, 다음 SetPipelineState 가 이 값을 넘김.
+	// 참조값만 바꾸는 D3D11 호출은 없음 — 깊이·스텐실 상태를 같은 값으로 다시 바인딩함.
+	// 아직 PSO 를 바인딩하지 않았으면 기억만 하고, 다음 SetPipelineState 가 이 값을 넘김.
 	if (context != nullptr && m_boundDepthStencilState)
 	{
 		context->OMSetDepthStencilState(m_boundDepthStencilState.Get(), ref);
@@ -736,7 +738,8 @@ void D3D11CommandList::Dispatch(uint32_t groupsX, uint32_t groupsY, uint32_t gro
 
 const D3D11Buffer* D3D11CommandList::GetIndirectArgs(BufferHandle handle, uint32_t offsetBytes, uint32_t argBytes, const char* caller)
 {
-	// D3D11 은 상태가 없지만 D3D12 와 같은 조건을 검사함 — 배리어가 빠진 호출은 D3D12 에서만 틀린 결과로 드러나기 때문.
+	// D3D11 은 상태가 없지만 D3D12 와 같은 조건을 검사함 —
+	// 배리어가 빠진 호출은 D3D12 에서만 틀린 결과로 드러나기 때문.
 	static bool warnedInvalid = false;
 	static bool warnedOffset = false;
 	static bool warnedState = false;
@@ -907,11 +910,14 @@ void D3D11CommandList::Barrier(TextureHandle handle, ResourceState after)
 		return;
 	}
 	// D3D11 은 드라이버가 상태를 추적하므로 할 일이 없음. D3D12 와 같은 값을 기록만 해 둠 (디버그 표시용).
-	// 전이 통계는 D3D12 와 같게 실제로 상태가 바뀐 것만 셈 (UavBarrier 는 D3D12 만 barriers 에 셈 — D3D11 은 할 일이 없음).
+	// 전이 통계는 D3D12 와 같게 실제로 상태가 바뀐 것만 셈
+	// (UavBarrier 는 D3D12 만 barriers 에 셈 — D3D11 은 할 일이 없음).
 	if (texture->state == after) return;
-	// 예외: UAV 상태에 드나들 때는 겹치는 바인딩을 풂 — UAV 로 들어가면 그 리소스의 SRV 슬롯을, UAV 에서 나가면 CS UAV
-	// 슬롯을. 그대로 두면 런타임이 "still bound" 경고와 함께 한쪽을 NULL 로 만듦 (Microsoft 문서상 SRV 쪽. 예: 세로 패스가
-	// UAV 로 쓴 hdr 가 CS u0 에 남은 채 다음 단계가 t13 으로 꽂으면 그 SRV 가 NULL 이 되어 셰이더가 0 을 읽음).
+	// 예외: UAV 상태에 드나들 때는 겹치는 바인딩을 풂 —
+	// UAV 로 들어가면 그 리소스의 SRV 슬롯을, UAV 에서 나가면 CS UAV 슬롯을 풂.
+	// 그대로 두면 런타임이 "still bound" 경고와 함께 한쪽을 NULL 로 만듦 (Microsoft 문서상 SRV 쪽).
+	// 예: 세로 패스가 UAV 로 쓴 hdr 가 CS u0 에 남은 채 다음 단계가 t13 으로 꽂으면
+	// 그 SRV 가 NULL 이 되어 셰이더가 0 을 읽음.
 	if (after == ResourceState::UnorderedAccess)
 	{
 		UnbindShaderResourcesOf(handle);

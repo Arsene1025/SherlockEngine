@@ -50,124 +50,178 @@ struct RenderSettings
 	bool cullBack = true;
 	bool srgbOutput = true;     // 최종 출력(톤 패스의 RTV)을 sRGB 뷰로 씀. 끄면 감마 보정 없이 출력함 (비교용). 씬 패스는 FP16 선형이라 무관함
 	int samplerOverride = -1;   // -1 = 재질 설정대로. 그 외 SamplerPreset 값으로 전부 덮어씀
-	// 가우시안 블러를 컴퓨트 셰이더로 (BlurComputeShader.hlsl). 끄면 풀스크린 PS (PostPixelShader 모드 1). 결과는
-	// 같아야 함 — 두 경로의 스크린샷 비교가 컴퓨트 RHI 의 검증임 (D3D12 0 픽셀, D3D11 1 픽셀 최하위 비트 차이).
-	// 기본은 컴퓨트. 컴퓨트 PSO 를 만들 수 없으면 (미지원 백엔드) 켜져 있어도 PS 로 감.
+	// 가우시안 블러를 컴퓨트 셰이더로 실행함 (BlurComputeShader.hlsl).
+	// 끄면 풀스크린 PS (PostPixelShader 모드 1)로 그림.
+	// 결과는 같아야 함 — 두 경로의 스크린샷 비교가 컴퓨트 RHI 의 검증임 (D3D12 0 픽셀, D3D11 1 픽셀 최하위 비트 차이).
+	// 기본은 컴퓨트. 컴퓨트 PSO 를 만들 수 없으면(미지원 백엔드) 켜져 있어도 PS 로 감.
 	// 씬 파일에 저장하지 않음 (에디터 Render Settings · --compute-blur=0 으로 PS).
 	bool computeBlur = true;
-	// 파티클 시뮬레이션 시간. 0 = 실제 경과 시간 (프레임 사이 시간, 0.1 초에서 자름). 0 보다 크면 프레임마다 이 값만큼
-	// 진행 — 자동 검증(--particle-step=<초>)에서 스크린샷이 실행마다 같아지도록. 씬 파일에 저장하지 않음.
+	// 파티클 시뮬레이션 시간. 0 = 실제 경과 시간 (프레임 사이 시간, 0.1 초에서 자름).
+	// 0 보다 크면 프레임마다 이 값만큼 진행 — 자동 검증(--particle-step=<초>)에서 스크린샷이 실행마다 같아지도록.
+	// 씬 파일에 저장하지 않음.
 	float particleFixedStep = 0.0f;
 	// 알파 이미터를 뷰마다 정렬함. 끄면 생존 목록 순서로 그림 — 정렬 효과를 비교하는 검증용 (--particle-sort=0).
 	bool particleSort = true;
-	// 쉬는 이미터 건너뛰기 (docs/features/vfx-gpu-particles/particle-idle-skip-plan.html): 살아 있는 입자가 없고 이번 프레임에 낼
-	// 입자도 없는 이미터를 활성 목록에서 뺌 (시뮬레이션·정렬·그리기를 안 함). 끄면 모든 이미터를 매 프레임 돌림 — 비교용 (--particle-idle-skip=0).
+	// 쉬는 이미터 건너뛰기 (docs/features/vfx-gpu-particles/particle-idle-skip-plan.html):
+	// 살아 있는 입자가 없고 이번 프레임에 낼 입자도 없는 이미터를
+	// 활성 목록에서 뺌 (시뮬레이션·정렬·그리기를 안 함).
+	// 끄면 모든 이미터를 매 프레임 돌림 — 비교용 (--particle-idle-skip=0).
 	bool particleIdleSkip = true;
 
-	// 그림자 (켜고 끄는 스위치. 조명마다는 Light::castShadows) 와 노멀 매핑. 그림자 값(바이어스·세기·노말
-	// 오프셋·직교 크기·거리)은 씬 파일에 들어가도록 SceneEnvironment::shadow 에 둠. 여기에는 켜고 끄는
-	// 스위치만 있음.
+	// 그림자 (켜고 끄는 스위치. 조명마다는 Light::castShadows) 와 노멀 매핑.
+	// 그림자 값(바이어스·세기·노말 오프셋·직교 크기·거리)은 씬 파일에 들어가도록
+	// SceneEnvironment::shadow 에 둠. 여기에는 켜고 끄는 스위치만 있음.
 	bool shadows = true;
 	bool normalMapping = true;
 
-	// ---- 2·3단계 (docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html). 씬 파일에 저장하지 않음 — 렌더러 경로 스위치 ----
-	// 디퍼드: 불투명 재질을 G-buffer 에 쓰고 풀스크린 패스 한 번으로 조명함. 끄면 전부 포워드 (기존 경로, 정답 화면).
-	// 켜져 있어도 G-buffer 에 못 담는 재질(unlit·블렌딩·투과·코팅 노멀 맵)과 디버그 뷰 5(UV)는 포워드로 그림.
+	// ---- 2·3단계 (docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html) ----
+	// 씬 파일에 저장하지 않음 — 렌더러 경로 스위치.
+	// 디퍼드: 불투명 재질을 G-buffer 에 쓰고 풀스크린 패스 한 번으로 조명함.
+	// 끄면 전부 포워드 (기존 경로, 정답 화면).
+	// 켜져 있어도 G-buffer 에 못 담는 재질(unlit·블렌딩·투과·코팅 노멀 맵)과
+	// 디버그 뷰 5(UV)는 포워드로 그림.
 	// 에디터 Render Settings · --deferred=1|0.
 	bool deferred = true;
-	// 클러스터드 라이팅: 지역광을 화면 타일 × 깊이 슬라이스 상자(16 × 9 × 24)에 나눠 담고, 픽셀은 자기 상자의 목록만
-	// 돎. 끄면 픽셀마다 조명 전부 (ShadeAllLights). 포워드·디퍼드 둘 다에 적용. --clustered=1|0.
+	// 클러스터드 라이팅: 지역광을 화면 타일 × 깊이 슬라이스 상자(16 × 9 × 24)에 나눠 담고,
+	// 픽셀은 자기 상자의 목록만 돎. 끄면 픽셀마다 조명 전부 (ShadeAllLights).
+	// 포워드·디퍼드 둘 다에 적용. --clustered=1|0.
 	bool clustered = true;
-	// 클러스터 비닝을 컴퓨트 셰이더로 (타일 → 상자 2단계, docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html). 끄면 CPU 비닝 (BuildClusters) —
-	// 결과 비교용. 컴퓨트 파이프라인을 못 만들면 CPU 로 돌아감. 에디터 Render Settings · --cluster-gpu=1|0.
+	// 클러스터 비닝을 컴퓨트 셰이더로 함 (타일 → 상자 2단계).
+	// (docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html)
+	// 끄면 CPU 비닝 (BuildClusters) — 결과 비교용.
+	// 컴퓨트 파이프라인을 못 만들면 CPU 로 돌아감.
+	// 에디터 Render Settings · --cluster-gpu=1|0.
 	bool clusterGpu = true;
-	// GPU 비닝의 1단계(화면 타일). 끄면 상자 3456 개가 조명 전체를 직접 검사 (2단계 비닝의 효과 측정용). --cluster-tiles=1|0.
+	// GPU 비닝의 1단계(화면 타일).
+	// 끄면 상자 3456 개가 조명 전체를 직접 검사 (2단계 비닝의 효과 측정용). --cluster-tiles=1|0.
 	bool clusterGpuTiles = true;
-	// 3a: 그림자 타일을 "화면에 보이는 조명" 중 점수 높은 순으로 줌. 끄면 예전처럼 씬 순서대로 앞에서부터. --shadow-priority=1|0.
+	// 3a: 그림자 타일을 "화면에 보이는 조명" 중 점수 높은 순으로 줌.
+	// 끄면 예전처럼 씬 순서대로 앞에서부터. --shadow-priority=1|0.
 	bool shadowPriority = true;
-	// 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계): 같은 PSO·재질·메시·범위의 연속 항목을 DrawIndexedInstanced 한 번으로. --instancing=1|0.
+	// 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계):
+	// 같은 PSO·재질·메시·범위의 연속 항목을 DrawIndexedInstanced 한 번으로. --instancing=1|0.
 	bool instancing = true;
-	// GPU 컬링 (4단계): 메인 뷰의 인스턴스 배치를 컴퓨트가 컬링하고 간접 드로우로 그림. 인스턴싱이 켜져 있어야 함. --gpu-culling=1|0.
+	// GPU 컬링 (4단계): 메인 뷰의 인스턴스 배치를 컴퓨트가 컬링하고 간접 드로우로 그림.
+	// 인스턴싱이 켜져 있어야 함. --gpu-culling=1|0.
 	bool gpuCulling = false;
-	// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html): 씬의 MeshLod 연결대로 먼 오브젝트를 farMesh 로 그림 (카메라 뷰만, 그림자는
-	// 가까운 메시 그대로). GPU 컬링 패스에는 적용되지 않음. 끄면 연결을 무시함 (이 기능 전과 같은 화면). --mesh-lod=1|0.
+	// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html).
+	// 씬의 MeshLod 연결대로 먼 오브젝트를 farMesh 로 그림 (카메라 뷰만, 그림자는 가까운 메시 그대로).
+	// GPU 컬링 패스에는 적용되지 않음.
+	// 끄면 연결을 무시함 (이 기능 전과 같은 화면). --mesh-lod=1|0.
 	bool meshLod = true;
-	// 메시 LOD 크로스페이드 (2단계): farDistance 앞뒤 fadeBand 구간에서 두 메시를 디더로 나눠 그림. 끄면 farDistance 에서 바로 바꿈 (1단계).
+	// 메시 LOD 크로스페이드 (2단계): farDistance 를 가운데에 둔 전체 폭 fadeBand 구간(앞뒤 절반씩)에서
+	// 두 메시를 디더로 나눠 그림. 끄면 farDistance 에서 바로 바꿈 (1단계).
 	// 배치에 들 수 있는 항목만 (인스턴싱이 켜져 있어야 함, 강조·디졸브·블렌딩 항목은 바로 바꿈). --lod-fade=1|0.
 	bool lodFade = true;
-	// GPU 컬링 검증: 간접 인자를 몇 프레임 뒤 CPU 로 읽어 배치마다 CPU 컬링 수와 비교, 로그. --verify-gpu-culling=1.
+	// GPU 컬링 검증: 간접 인자를 몇 프레임 뒤 CPU 로 읽어 배치마다 CPU 컬링 수와 비교, 로그.
+	// --verify-gpu-culling=1.
 	bool verifyGpuCulling = false;
-	// 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html): 구조가 그대로인 프레임에는 BuildDrawList 가 목록을 다시 만들지 않고
-	// Transform 이 바뀐 오브젝트(와 컴포넌트가 붙은 오브젝트)의 자세만 고침. 끄면 매 프레임 전부 다시 만듦 (이 기능 전과 같음). --draw-list-cache=1|0.
+	// 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html).
+	// 구조가 그대로인 프레임에는 BuildDrawList 가 목록을 다시 만들지 않고,
+	// Transform 이 바뀐 오브젝트와 컴포넌트가 붙은 오브젝트의 자세만 고침.
+	// 끄면 매 프레임 전부 다시 만듦 (이 기능 전과 같음). --draw-list-cache=1|0.
 	bool drawListCache = true;
-	// 캐시 검증: 캐시를 쓸 수 있는 프레임마다 같은 프레임에 전부 다시 만든 결과와 m_objects·m_drawList·m_farItems·이미터·바다를
-	// 비트 단위로 비교해 로그 (느림). --verify-draw-list-cache=1.
+	// 캐시 검증: 캐시를 쓸 수 있는 프레임마다 같은 프레임에 전부 다시 만든 결과와
+	// m_objects·m_drawList·m_farItems·이미터·바다를 비트 단위로 비교해 로그 (느림).
+	// --verify-draw-list-cache=1.
 	bool verifyDrawListCache = false;
-	// 검 궤적 (docs/features/sword-trail/sword-trail-plan.html): TrailRenderer 컴포넌트의 궤적을 기록하고 그림. 끄면 기록도 그리기도 하지 않음 (이 기능 전과 같은 화면). --trails=1|0.
+	// 검 궤적 (docs/features/sword-trail/sword-trail-plan.html): TrailRenderer 컴포넌트의 궤적을 기록하고 그림.
+	// 끄면 기록도 그리기도 하지 않음 (이 기능 전과 같은 화면). --trails=1|0.
 	bool trails = true;
-	// 피부 SSS (docs/features/character-materials/character-materials-plan.html 3.5·4.5~4.7): 디퍼드 프레임에서 피부 재질의 확산광만 화면에서 흐림. 끄면 피부도
-	// 일반 재질과 같은 계산 (이 기능 전과 같은 화면). --sss=1|0.
+	// 피부 SSS (docs/features/character-materials/character-materials-plan.html 3.5·4.5~4.7):
+	// 디퍼드 프레임에서 피부 재질의 확산광만 화면에서 흐림.
+	// 끄면 피부도 일반 재질과 같은 계산 (이 기능 전과 같은 화면). --sss=1|0.
 	bool sss = true;
-	// SSS 폭 배율: 1 = 커널의 mm 를 월드 mm 그대로 (사람 크기 캐릭터가 m 단위일 때). 재질의 SSS 세기를 곱함. --sss-width=
+	// SSS 폭 배율: 1 = 커널의 mm 를 월드 mm 그대로 (사람 크기 캐릭터가 m 단위일 때).
+	// 재질의 SSS 세기를 곱함. --sss-width=
 	float sssWidth = 1.0f;
-	// SSS 표본 수 (방향마다). 17 또는 25. --sss-samples=
+	// SSS 표본 수 (방향마다). 5~25 홀수. --sss-samples=
 	int sssSamples = 25;
-	// 피부 투과 (docs/features/character-materials/character-materials-stage5-plan.html 3.2): 그림자 맵 깊이로 잰 두께만큼 역광이 비침. 재질 skinTransmission 이
-	// 0 이면 계산하지 않음. SSS 라이팅 변형 안에서만 돎 (SSS 를 끄면 같이 꺼짐). --sss-transmission=1|0.
+	// 피부 투과 (docs/features/character-materials/character-materials-stage5-plan.html 3.2).
+	// 그림자 맵 깊이로 잰 두께만큼 역광이 비침.
+	// 재질 skinTransmission 이 0 이면 계산하지 않음.
+	// SSS 라이팅 변형 안에서만 돎 (SSS 를 끄면 같이 꺼짐). --sss-transmission=1|0.
 	bool sssTransmission = true;
-	// SSS 블러를 피부 물체의 화면 사각형으로 줄임 (stage5-plan 3.6). 스키닝 메시는 경계를 몰라 화면 전체. --sss-rect=1|0.
+	// SSS 블러를 피부 물체의 화면 사각형으로 줄임 (stage5-plan 3.6).
+	// 스키닝 메시는 경계를 몰라 화면 전체. --sss-rect=1|0.
 	bool sssRect = true;
-	// 머리카락을 G-buffer 로 그려 라이팅 패스에서 셰이딩 (SSAO 를 받음, stage5-plan 3.7). 끄면 포워드 머리카락 PS. --hair-deferred=1|0.
+	// 머리카락을 G-buffer 로 그려 라이팅 패스에서 셰이딩 (SSAO 를 받음, stage5-plan 3.7).
+	// 끄면 포워드 머리카락 PS. --hair-deferred=1|0.
 	// 바꾸면 그리기 목록을 다시 만듦 (항목의 deferred·G-buffer PSO 가 바뀜).
 	bool hairDeferred = true;
-	// 머리카락 디더 알파 (docs/features/character-materials/character-materials-plan.html 3.4): TAA 가 켜진 뷰에서 머리카락 재질의 알파 문턱값을 픽셀·프레임마다
-	// 바뀌는 잡음으로. 끄거나 TAA 가 꺼지면 알파 컷아웃 그대로. --hair-dither=1|0.
+	// 머리카락 디더 알파 (docs/features/character-materials/character-materials-plan.html 3.4):
+	// TAA 가 켜진 뷰에서 머리카락 재질의 알파 문턱값을 픽셀·프레임마다 바뀌는 잡음으로.
+	// 끄거나 TAA 가 꺼지면 알파 컷아웃 그대로. --hair-dither=1|0.
 	bool hairDither = true;
-	// 스페큘러 AA (docs/features/taa-adaptive/taa-flicker-detection-plan.html 12장, Tokuyoshi·Kaplanyan 2019): 노멀이 픽셀 안에서 많이 바뀌는 곳의
-	// GGX α² 에 min(2σ²(|∂n/∂x|² + |∂n/∂y|²), κ) 를 더해 좁은 하이라이트가 픽셀 사이에서 깜빡이지 않게. --specular-aa=0|1, --specular-aa-variance=, --specular-aa-max=
+	// 스페큘러 AA (Tokuyoshi·Kaplanyan 2019).
+	// (docs/features/taa-adaptive/taa-flicker-detection-plan.html 12장)
+	// 노멀이 픽셀 안에서 많이 바뀌는 곳의 GGX α² 에 min(2σ²(|∂n/∂x|² + |∂n/∂y|²), κ) 를 더해
+	// 좁은 하이라이트가 픽셀 사이에서 깜빡이지 않게 함.
+	//   --specular-aa=0|1
+	//   --specular-aa-variance=
+	//   --specular-aa-max=
 	bool specularAA = true;
 	float specularAAVariance = 0.15915494f;   // 1 / 2π (논문 값)
 	float specularAAMax = 0.18f;
-	// 낙뢰 (docs/features/lightning/lightning-plan.html): Lightning 컴포넌트의 번개 띠를 그림. 끄면 시간·그리기·번쩍임 모두 안 함 (이 기능 전과 같은 화면). --lightning=1|0.
+	// 낙뢰 (docs/features/lightning/lightning-plan.html): Lightning 컴포넌트의 번개 띠를 그림.
+	// 끄면 시간·그리기·번쩍임 모두 안 함 (이 기능 전과 같은 화면). --lightning=1|0.
 	bool lightning = true;
 	// 낙뢰 조명 번쩍임 (2단계): 임시 점광원과 IBL·앰비언트·하늘 배율. 끄면 띠만 그림. --lightning-flash=1|0.
 	bool lightningFlash = true;
-	// 측정용: 번개 띠를 TAA 앞(후처리 맨 앞)에 그림 — TAA 가 가늘고 밝은 선을 얼마나 지우는지 재는 비교용 (docs/features/lightning/lightning-plan.html 4.5). --lightning-pre-taa=1.
+	// 측정용: 번개 띠를 TAA 앞(후처리 맨 앞)에 그림 — TAA 가 가늘고 밝은 선을 얼마나 지우는지 재는 비교용
+	// (docs/features/lightning/lightning-plan.html 4.5). --lightning-pre-taa=1.
 	bool lightningPreTaa = false;
-	// SSAO 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.ssao.enabled), 0 = 끔, 1 = 켬. --ssao= 실행 인자가 씀 (저장하지 않음).
+	// SSAO 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.ssao.enabled), 0 = 끔, 1 = 켬.
+	// --ssao= 실행 인자가 씀 (저장하지 않음).
 	int ssaoOverride = -1;
-	// 모션 블러 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.post.motionBlurEnabled), 0 = 끔, 1 = 켬. --motion-blur= (저장하지 않음).
+	// 모션 블러 켜짐 덮어쓰기: −1 = 씬 파일 값 (environment.post.motionBlurEnabled), 0 = 끔, 1 = 켬.
+	// --motion-blur= (저장하지 않음).
 	int motionBlurOverride = -1;
 	// 모션 블러 기준 fps 덮어쓰기 (−1 = 씬 값, 0 = 맞추지 않음). --motion-blur-fps= (저장하지 않음).
 	float motionBlurFpsOverride = -1.0f;
-	// 모션 블러 길이 보정에 쓰는 프레임 시간 덮어쓰기 (초, 0 = 실제 값). 자동 검증이 실행 속도와 무관한 결과를 얻도록 --frame-dt=.
+	// 모션 블러 길이 보정에 쓰는 프레임 시간 덮어쓰기 (초, 0 = 실제 값).
+	// 자동 검증이 실행 속도와 무관한 결과를 얻도록 --frame-dt=.
 	// 에디터 재생의 scene.Update dt 도 이 값을 씀 (EditorApp::OnUpdate).
 	float frameDeltaOverride = 0.0f;
-	// TAA 켜짐 덮어쓰기 (−1 = 씬 값, --taa=) 와 지터 (끄면 TAA 가 같은 위치를 계속 섞음 — 배관 검증용, --taa-jitter=0).
+	// TAA 켜짐 덮어쓰기 (−1 = 씬 값, --taa=) 와 지터
+	// (끄면 TAA 가 같은 위치를 계속 섞음 — 배관 검증용, --taa-jitter=0).
 	int taaOverride = -1;
 	bool taaJitter = true;
-	// TAA 속도 비중 덮어쓰기 (docs/features/taa-adaptive/taa-velocity-feedback-plan.html, 저장하지 않음). 음수 = 씬 값 (environment.post.taa*).
-	//   --taa-velocity-feedback=0|1, --taa-feedback=고정 비중, --taa-feedback-still=, --taa-feedback-moving=, --taa-feedback-speed=픽셀/프레임
+	// TAA 속도 비중 덮어쓰기 (저장하지 않음). 음수 = 씬 값 (environment.post.taa*).
+	// (docs/features/taa-adaptive/taa-velocity-feedback-plan.html)
+	//   --taa-velocity-feedback=0|1
+	//   --taa-feedback=고정 비중
+	//   --taa-feedback-still=
+	//   --taa-feedback-moving=
+	//   --taa-feedback-speed=픽셀/프레임
 	int taaVelocityFeedbackOverride = -1;
 	float taaFeedbackOverride = -1.0f;
 	float taaFeedbackStillOverride = -1.0f;
 	float taaFeedbackMovingOverride = -1.0f;
 	float taaFeedbackSpeedOverride = -1.0f;
-	// TAA 깜빡임 감지 덮어쓰기 (docs/features/taa-adaptive/taa-flicker-detection-plan.html, 저장하지 않음). 음수 = 씬 값.
-	//   --taa-flicker=0|1, --taa-flicker-gamma=γmax. 표시 (--taa-flicker-debug=1): TAA 결과 대신 깜빡임 값 f 를 빨강으로 (TAA 는 그대로 돎)
+	// TAA 깜빡임 감지 덮어쓰기 (저장하지 않음). 음수 = 씬 값.
+	// (docs/features/taa-adaptive/taa-flicker-detection-plan.html)
+	//   --taa-flicker=0|1
+	//   --taa-flicker-gamma=γmax
+	//   --taa-flicker-debug=1  표시: TAA 결과 대신 깜빡임 값 f 를 빨강으로 그림 (TAA 는 그대로 돎)
 	int taaFlickerOverride = -1;
 	float taaFilterOverride = -100.0f;   // --taa-filter=폭 (0 = 끔). −100 = 씬 값
 	float taaFilterMinBlendOverride = -1.0f;   // --taa-filter-min=0~1. 음수 = 씬 값
 	float taaFlickerGammaOverride = -1.0f;
 	bool taaFlickerDebug = false;
 	// TSR 식 누적·업스케일 (docs/features/tsr/tsr-plan.html, RendererTsr.cpp). 저장하지 않음.
-	//   renderScale      메인 뷰를 이 배율로 그리고 TSR 이 출력 크기로 올림 (0.25~1, 1 = 업스케일 없음). 1 보다 작으면 TAA 를 꺼도 TSR 이 돎
-	//                    (지터 누적이 업스케일을 함). 디버그 뷰에서는 1. --render-scale=
-	//   taaModeOverride  −1 = 씬 값 (environment.post.taaMode), 0 = 옛 TAA, 1 = TSR. --tsr=0|1
-	//   tsrLock · tsrDepthClip  잠금 (가는 선·점) · 깊이 거절 (드러난 곳). --tsr-lock=0|1, --tsr-depth=0|1
-	//   tsrReactive      반응 마스크 배율 (효과 패스 전후 톤매핑 색 차 × 배율, 최대 0.9. 0 = 끔). --tsr-reactive=
-	//   tsrDebug         0 끔, 1 잠금 기여, 2 깊이 거절, 3 반응, 4 깜빡임 — 결과 대신 빨강으로 (히스토리는 그대로). --tsr-debug=
-	//   tsrMipBias       재질 밉 바이어스 = log2(렌더 스케일) + 이 값 (TSR 이 도는 프레임만). --tsr-mip-bias=
+	//   renderScale             메인 뷰를 이 배율로 그리고 TSR 이 출력 크기로 올림 (0.25~1, 1 = 업스케일 없음).
+	//                           1 보다 작으면 TAA 를 꺼도 TSR 이 돎 (지터 누적이 업스케일을 함).
+	//                           디버그 뷰에서는 1. --render-scale=
+	//   taaModeOverride         −1 = 씬 값 (environment.post.taaMode), 0 = 옛 TAA, 1 = TSR. --tsr=0|1
+	//   tsrLock · tsrDepthClip  잠금 (가는 선·점) · 깊이 거절 (드러난 곳).
+	//                           --tsr-lock=0|1, --tsr-depth=0|1
+	//   tsrReactive             반응 마스크 배율 (효과 패스 전후 톤매핑 색 차 × 배율, 최대 0.9, 0 = 끔).
+	//                           --tsr-reactive=
+	//   tsrDebug                0 끔, 1 잠금 기여, 2 깊이 거절, 3 반응, 4 깜빡임 — 결과 대신 빨강으로 그림
+	//                           (히스토리는 그대로). --tsr-debug=
+	//   tsrMipBias              재질 밉 바이어스 = log2(렌더 스케일) + 이 값 (TSR 이 도는 프레임만).
+	//                           --tsr-mip-bias=
 	float renderScale = 1.0f;
 	int taaModeOverride = -1;
 	bool tsrLock = true;
@@ -175,9 +229,17 @@ struct RenderSettings
 	float tsrReactive = 1.0f;
 	int tsrDebug = 0;
 	float tsrMipBias = 0.0f;
-	// 피사계 심도 덮어쓰기 (docs/features/dof/dof-plan.html, 저장하지 않음). 음수 = 씬 값 (environment.post.dof*).
-	//   --dof=0|1, --dof-fstop=N, --dof-focus=m (수동 거리), --dof-focus-mode=manual|point|object, --dof-focus-point=u,v,
-	//   --dof-focus-object=이름 (씬에서 이 이름의 첫 오브젝트, 오브젝트 방식으로), --dof-fit=0|1, --dof-rings=2..4, --dof-speed=1/초
+	// 피사계 심도 덮어쓰기 (docs/features/dof/dof-plan.html, 저장하지 않음).
+	// 음수 = 씬 값 (environment.post.dof*).
+	//   --dof=0|1
+	//   --dof-fstop=N
+	//   --dof-focus=m            수동 거리
+	//   --dof-focus-mode=manual|point|object
+	//   --dof-focus-point=u,v
+	//   --dof-focus-object=이름  씬에서 이 이름의 첫 오브젝트 (오브젝트 방식으로)
+	//   --dof-fit=0|1
+	//   --dof-rings=2..4
+	//   --dof-speed=1/초
 	int dofOverride = -1;
 	float dofFStopOverride = -1.0f;
 	float dofFocusOverride = -1.0f;
@@ -188,75 +250,109 @@ struct RenderSettings
 	int dofFitOverride = -1;
 	int dofRingsOverride = -1;
 	float dofSpeedOverride = -1.0f;
-	// 화면 공간 반사 덮어쓰기 (docs/features/puddle-water/puddle-water-plan.html, 저장하지 않음). 음수 = 씬 값 (environment.post.ssr*).
+	// 화면 공간 반사 덮어쓰기 (docs/features/puddle-water/puddle-water-plan.html, 저장하지 않음).
+	// 음수 = 씬 값 (environment.post.ssr*).
 	//   --ssr=0|1, --ssr-steps=N, --ssr-roughness=거칠기 상한, --ssr-thickness=m
 	int ssrOverride = -1;
 	int ssrStepsOverride = -1;
 	float ssrRoughnessOverride = -1.0f;
 	float ssrThicknessOverride = -1.0f;
-	// 바다 파도 시간 고정 (초, 음수 = 실제 시간). 스크린샷이 실행마다 같아지고 바다 속도가 카메라 속도만 남음 (뷰 17 검정) — --ocean-time=.
+	// 바다 파도 시간 고정 (초, 음수 = 실제 시간).
+	// 스크린샷이 실행마다 같아지고 바다 속도가 카메라 속도만 남음 (뷰 17 검정) — --ocean-time=.
 	float oceanTimeOverride = -1.0f;
-	// 비 시간 고정 (초, 음수 = 실제 시간). 빗줄기·튐·물결이 실행마다 같고 젖음은 바로 목표값 — --rain-time= (docs/features/rain/rain-plan.html).
+	// 비 시간 고정 (초, 음수 = 실제 시간).
+	// 빗줄기·튐·물결이 실행마다 같고 젖음은 바로 목표값 — --rain-time= (docs/features/rain/rain-plan.html).
 	float rainTimeOverride = -1.0f;
 	// 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 4.5, 저장하지 않음).
-	//   --rain-waves=0|1 (음수 = 씬 값 Rain::waves), --rain-wave-step=1 (프레임마다 정확히 한 걸음 — --rain-time 이 있어도 같음),
-	//   --rain-wave-test=circle|pulse (시험용 발: 1 = 반지름 1.5 m 원을 1.2 m/s 로 도는 발, 2 = 첫 걸음에 한 번만 누르는 발),
-	//   --rain-wave-test-at=x,z (시험용 발 위치, 기본 0,0), --rain-wave-halflife=초 (음수 = 씬 값)
+	//   --rain-waves=0|1               음수 = 씬 값 Rain::waves
+	//   --rain-wave-step=1             프레임마다 정확히 한 걸음 (--rain-time 이 있어도 같음)
+	//   --rain-wave-test=circle|pulse  시험용 발 (1 = 반지름 1.5 m 원을 1.2 m/s 로 도는 발,
+	//                                  2 = 첫 걸음에 한 번만 누르는 발)
+	//   --rain-wave-test-at=x,z        시험용 발 위치, 기본 0,0
+	//   --rain-wave-halflife=초        음수 = 씬 값
 	int rainWavesOverride = -1;
 	bool rainWaveFixedStep = false;
 	int rainWaveTest = 0;
 	float rainWaveTestX = 0.0f;
 	float rainWaveTestZ = 0.0f;
 	float rainWaveHalfLifeOverride = -1.0f;
-	// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, 저장하지 않음). 끄면 b0 프로브 수 0 — 반사가 하늘 큐브로
-	// 돌아감 (비교·검증용, --reflection-probes=0|1). 찍기도 하지 않음.
+	// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, 저장하지 않음).
+	// 끄면 b0 프로브 수 0 — 반사가 하늘 큐브로 돌아감 (비교·검증용, --reflection-probes=0|1).
+	// 찍기도 하지 않음.
 	bool reflectionProbes = true;
-	// 측정용: 매 프레임 프로브 하나를 다시 찍음 (캡처 GPU 시간을 --avg-frames 구간에 잡기 위해, --reflection-probe-recapture=1). 저장하지 않음
+	// 측정용: 매 프레임 프로브 하나를 다시 찍음
+	// (캡처 GPU 시간을 --avg-frames 구간에 잡기 위해, --reflection-probe-recapture=1). 저장하지 않음
 	bool probeRecaptureEveryFrame = false;
-	// 디퍼드 데칼 (docs/features/decal/decal-plan.html, 저장하지 않음). 끄면 데칼 패스를 통째로 건너뜀 (비교·검증용, --decals=0|1)
+	// 디퍼드 데칼 (docs/features/decal/decal-plan.html, 저장하지 않음).
+	// 끄면 데칼 패스를 통째로 건너뜀 (비교·검증용, --decals=0|1)
 	bool decals = true;
 
-	// 디버그 뷰 (0 조명, 1 알베도, 2 월드 노멀, 3 깊이, 4 그림자 계수, 5 UV, 6 금속성/거칠기, 7 AO, 8 캐스케이드, 9 F0,
-	// 10 클리어코트, 11 월드 위치, 12 기하 노멀, 13 SSAO, 14 클러스터 조명 수, 15 클러스터 슬라이스, 16 속도, 17 속도 오차,
-	// 18 비: R = 비를 맞음, G = 젖음, B = 웅덩이, 19~22 캐릭터 재질, 23 피사계 심도 CoC: R = 앞 반경 / 64, B = 뒤 반경 / 64,
-	// G = 허용 착란원 안이면 0.5 아니면 원래 밝기 × 0.2 — DOF 가 켜진 뷰만, 24 SSR: R = 신뢰도, G = 대상 픽셀, B = 맞은 거리 / 최대 거리
-	// — SSR 이 켜진 디퍼드 뷰만, 25 웅덩이 파동: R = 높이 (+) × 100, B = 높이 (−) × 100, G = 시뮬레이션 물 칸 0.5 / 벽 0,
-	// 26 반사 프로브: R = 프로브 무게 합, G = 덮임 (프로브 알파 × 무게), B = 0) 와 깊이 뷰의 범위(월드 단위)
+	// 디버그 뷰 번호와 깊이 뷰의 범위(월드 단위).
+	//   0      조명
+	//   1      알베도
+	//   2      월드 노멀
+	//   3      깊이
+	//   4      그림자 계수
+	//   5      UV
+	//   6      금속성/거칠기
+	//   7      AO
+	//   8      캐스케이드
+	//   9      F0
+	//   10     클리어코트
+	//   11     월드 위치
+	//   12     기하 노멀
+	//   13     SSAO
+	//   14     클러스터 조명 수
+	//   15     클러스터 슬라이스
+	//   16     속도
+	//   17     속도 오차
+	//   18     비: R = 비를 맞음, G = 젖음, B = 웅덩이
+	//   19~22  캐릭터 재질
+	//   23     피사계 심도 CoC (DOF 가 켜진 뷰만): R = 앞 반경 / 64, B = 뒤 반경 / 64,
+	//          G = 허용 착란원 안이면 0.5 아니면 원래 밝기 × 0.2
+	//   24     SSR (SSR 이 켜진 디퍼드 뷰만): R = 신뢰도, G = 대상 픽셀, B = 맞은 거리 / 최대 거리
+	//   25     웅덩이 파동: R = 높이 (+) × 100, B = 높이 (−) × 100, G = 시뮬레이션 물 칸 0.5 / 벽 0
+	//   26     반사 프로브: R = 프로브 무게 합, G = 덮임 (프로브 알파 × 무게), B = 0
 	int debugView = 0;
 	float debugDepthRange = 60.0f;
 
-	// 본 디버그 표시 (스킨 메시만. 재생 중에는 Animator 의 포즈, 편집 모드에서는 기본 자세): 0 끔, 1 본 선 + 관절 십자, 2 = 1 + 조인트 로컬 축(X 빨강·Y 초록·Z 파랑).
+	// 본 디버그 표시 (스킨 메시만. 재생 중에는 Animator 의 포즈, 편집 모드에서는 기본 자세):
+	// 0 끔, 1 본 선 + 관절 십자, 2 = 1 + 조인트 로컬 축(X 빨강·Y 초록·Z 파랑).
 	// 깊이 테스트 없이 메시 위에 그림. 에디터는 Render Settings 와 B 키, 게임은 B 키(끔 → 1 → 2 → 끔).
 	int debugBones = 0;
 };
 
-// 씬을 그림. 씬 데이터는 갖지 않고 입력으로 받음
+// 씬을 그림. 씬 데이터는 갖지 않고 입력으로 받음.
 //
 // 소유하는 것: 셰이더 핸들, 상수버퍼 핸들, BindingLayout 네 개(프레임/오브젝트/재질/후처리)와
 // ResourceSet, PSO Desc의 고정 부분, Mesh → GPU 버퍼 캐시, Material → GPU 재질 캐시,
-// 텍스처 캐시(TextureCache), 샘플러 프리셋, 그림자 맵, 뷰 타깃(색·깊이·HDR). 전부 핸들이므로 이 헤더와
-// .cpp에는 D3D 타입이 없음.
+// 텍스처 캐시(TextureCache), 샘플러 프리셋, 그림자 맵, 뷰 타깃(색·깊이·HDR).
+// 전부 핸들이므로 이 헤더와 .cpp에는 D3D 타입이 없음.
 //
-// 구현은 파일 일곱으로 나뉨:
-//   Renderer.cpp         초기화, 셰이더 표, 프레임 흐름(Render), 드로우 목록·컬링, GPU 캐시, PSO
-//   RendererShadow.cpp   그림자 뷰 계산(방향광·CSM·스팟·포인트), 아틀라스 패스
-//   RendererTargets.cpp  뷰 타깃(메인·카메라 미리보기) 생성·해제, UI 패스
-//   RendererPost.cpp     HDR 구간 후처리(블러·블룸), 톤 패스, 단계별 썸네일
-//   RendererDeferred.cpp 디퍼드: G-buffer 생성, G-buffer 패스 → 라이팅 패스 → 포워드 패스, 관련 PSO (2단계)
-//   RendererClusters.cpp 조명 경계 구, 메인 카메라 컬링·그림자 우선순위 (3a), 클러스터 비닝·업로드 (3b)
-//   RendererSsao.cpp     SSAO 타깃·커널·패스 (5단계)
+// 구현 파일은 모두 24개(Renderer*.cpp)이고, 아래 일곱은 그중 일부임:
+//   Renderer.cpp          초기화, 셰이더 표, 프레임 흐름(Render), 드로우 목록·컬링, GPU 캐시, PSO
+//   RendererShadow.cpp    그림자 뷰 계산(방향광·CSM·스팟·포인트), 아틀라스 패스
+//   RendererTargets.cpp   뷰 타깃(메인·카메라 미리보기) 생성·해제, UI 패스
+//   RendererPost.cpp      HDR 구간 후처리(블러·블룸), 톤 패스, 단계별 썸네일
+//   RendererDeferred.cpp  디퍼드: G-buffer 생성, G-buffer 패스 → 라이팅 패스 → 포워드 패스, 관련 PSO (2단계)
+//   RendererClusters.cpp  조명 경계 구, 메인 카메라 컬링·그림자 우선순위 (3a), 클러스터 비닝·업로드 (3b)
+//   RendererSsao.cpp      SSAO 타깃·커널·패스 (5단계)
 //   (설계·읽는 순서: docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html)
 //
 // 모든 GPU 명령은 Device::GetCommandList() 를 거침. 프레임은 아래 순서의 렌더 패스로 이루어짐.
-//   1. ShadowPass   깊이 전용. 지역광 아틀라스(2048²)와 CSM 아틀라스(2048²)에 뷰(조명·캐스케이드·큐브 면)마다
-//                   뷰포트를 바꿔 그림
+//   1. ShadowPass   깊이 전용. 지역광 아틀라스(2048²)와 CSM 아틀라스(2048²)에
+//                   뷰(조명·캐스케이드·큐브 면)마다 뷰포트를 바꿔 그림
 //   2. MainPass     FP16 HDR 텍스처 + 깊이
-//   3. TonemapPass  노출·ACES·sRGB → 씬 뷰 텍스처 또는 백버퍼. 톤매핑은 셰이더 끝이 아니라 별도 패스임
-//   4. [PreviewPass → PreviewTonemapPass]  카메라 미리보기용 (Hierarchy 에서 카메라 오브젝트를 골랐을 때)
+//   3. TonemapPass  노출·ACES·sRGB → 씬 뷰 텍스처 또는 백버퍼.
+//                   톤매핑은 셰이더 끝이 아니라 별도 패스임
+//   4. [PreviewPass → PreviewTonemapPass]
+//                   카메라 미리보기용 (Hierarchy 에서 카메라 오브젝트를 골랐을 때)
 //   5. UIPass       백버퍼 UNORM 뷰
-// MainPass 는 불투명 드로우 뒤에 스카이박스(전체 화면 삼각형, 깊이 1.0)를 그림. 스카이박스는 프레임 셋 t9,
-// IBL(확산 조도·반사 프리필터·BRDF LUT)은 t10~t12 에 꽂힘. 재질은 PBR(metallic-roughness)이고 재질 셋이 t0~t4 를 씀.
-// 그림자 맵은 "DSV 로 쓰고 → SRV 로 읽는" 첫 리소스라 양쪽에 Barrier 호출이 있음 (D3D11 에서는 상태 추적만 함).
+// MainPass 는 불투명 드로우 뒤에 스카이박스(전체 화면 삼각형, 깊이 1.0)를 그림.
+// 스카이박스는 프레임 셋 t9, IBL(확산 조도·반사 프리필터·BRDF LUT)은 t10~t12 에 꽂힘.
+// 재질은 PBR(metallic-roughness)이고 재질 셋이 t0~t6, t16~t20, t33~t37 을 씀.
+// 그림자 맵은 "DSV 로 쓰고 → SRV 로 읽는" 첫 리소스라 양쪽에 Barrier 호출이 있음
+// (D3D11 에서는 상태 추적만 함).
 class Renderer
 {
 public:
@@ -282,7 +378,8 @@ public:
 		uint32_t instancedItems = 0;
 		uint32_t instancedDepthBatches = 0;
 		uint32_t instancedDepthItems = 0;
-		// GPU 컬링 (4단계, 메인 뷰). 배치·후보 수는 이번 프레임, 보인 수는 리드백이라 몇 프레임 전 값 (--verify-gpu-culling 일 때만).
+		// GPU 컬링 (4단계, 메인 뷰).
+		// 배치·후보 수는 이번 프레임, 보인 수는 리드백이라 몇 프레임 전 값 (--verify-gpu-culling 일 때만).
 		// GPU 경로의 항목은 CPU 가 컬링하지 않으므로 culled·instancedItems·triangles 에 들어가지 않음.
 		uint32_t gpuCullBatches = 0;     // 컴퓨트가 컬링한 배치 수 (간접 드로우 하나씩)
 		uint32_t gpuCullCandidates = 0;  // 그 배치에 든 항목 수 (컬링 전)
@@ -312,13 +409,14 @@ public:
 		// ---- 디퍼드·클러스터드·SSAO (메인 뷰 기준) ----
 		bool deferredPath = false;         // 이번 프레임 메인 뷰가 디퍼드로 그려졌는가
 		uint32_t gbufferDraws = 0;         // G-buffer 패스 드로우 수
-		uint32_t forwardOpaqueDraws = 0;   // 디퍼드 프레임에서 포워드로 간 불투명 드로우 수 (unlit·투과·코팅 노멀 맵)
+		uint32_t forwardOpaqueDraws = 0;   // 디퍼드 프레임에서 포워드로 간 불투명 드로우 수 (CanUseDeferred 가 거른 것)
 		uint32_t lightsVisible = 0;        // 3a: 메인 카메라 절두체에 경계 구가 걸친 지역광 수 (방향광 제외)
 		uint32_t lightsCulled = 0;         // 3a: 절두체 밖이라 그림자·클러스터에서 뺀 지역광 수
 		uint32_t clusterLightRefs = 0;     // 클러스터 목록에 들어간 (클러스터, 조명) 쌍 수 = t31 원소 수
 		uint32_t clusterMaxLights = 0;     // 한 클러스터의 최대 조명 수
 		uint32_t clusterOverflow = 0;      // t31 용량이 모자라 버린 쌍 수 (0 이어야 함)
-		// GPU 비닝이면 위 세 값과 아래 두 값은 몇 프레임 (≥ kFrameCount) 전 메인 뷰의 것 (Staging 리드백 — 기다리지 않음)
+		// GPU 비닝이면 위 세 값과 아래 두 값은 몇 프레임 (≥ kFrameCount) 전 메인 뷰의 것
+		// (Staging 리드백 — 기다리지 않음)
 		uint32_t clusterTileRefs = 0;   // GPU 1단계: 타일 마스크에 켜진 (타일, 조명) 쌍 수
 		uint32_t clusterTileMaxLights = 0;
 		bool clusterGpu = false;             // 이번 프레임 비닝을 컴퓨트로 했는가
@@ -355,13 +453,13 @@ public:
 		uint32_t runtimeDecals = 0;          // 런타임 데칼 풀 (DecalPool) 의 살아 있는 칸 수 (켜진 풀 합, 6단계)
 		// ---- 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html) ----
 		bool drawListReused = false;            // 이번 프레임에 목록을 다시 만들지 않고 자세만 고쳤는가
-		uint32_t drawListTouched = 0;           // 그때 다시 계산한 오브젝트 수 (움직인 것 + 컴포넌트가 붙은 것)
+		uint32_t drawListTouched = 0;           // 그때 다시 계산한 오브젝트 수 (움직인 것 + 컴포넌트·강조·디졸브·스키닝이 있는 것)
 		const char* drawListRebuildReason = ""; // 다시 만들었으면 그 이유 (캐시를 끈 경우 "off")
 	};
 
-	// 2048² 메인 아틀라스는 지역광(스팟·포인트) 전용: 512² 타일 16개를 4×4 로 배치 (D32 약 16MB). 스팟 =
-	// 1타일, 포인트 = 연속 6타일. 방향광(캐스케이드 1~4 모두)은 이 아틀라스가 아니라 아래의 CSM 전용
-	// 아틀라스에 그림.
+	// 2048² 메인 아틀라스는 지역광(스팟·포인트) 전용: 512² 타일 16개를 4×4 로 배치 (D32 약 16MB).
+	// 스팟 = 1타일, 포인트 = 연속 6타일.
+	// 방향광(캐스케이드 1~4 모두)은 이 아틀라스가 아니라 아래의 CSM 전용 아틀라스에 그림.
 	static constexpr uint32_t kShadowAtlasSize = 2048;
 	static constexpr uint32_t kShadowTileSize = 512;   // 지역광 타일
 	static constexpr uint32_t kShadowLocalTileCount = 16;
@@ -382,8 +480,8 @@ public:
 	static constexpr uint32_t kCsmAtlasHeight = 2048;
 	static constexpr uint32_t kCsmCascadeSize[4] = { 1024, 1024, 1024, 1024 };
 
-	// 그림자 뷰 하나 = 아틀라스의 사각형 하나 + 그 사각형에 그릴 광원 행렬. 조명마다 0개 이상 (방향광 1, 스팟
-	// 1, 포인트 6, 캐스케이드 N).
+	// 그림자 뷰 하나 = 아틀라스의 사각형 하나 + 그 사각형에 그릴 광원 행렬.
+	// 조명마다 0개 이상 (방향광 1, 스팟 1, 포인트 6, 캐스케이드 N).
 	struct ShadowView
 	{
 		DirectX::XMFLOAT4X4 viewProj;        // 행우선 (올릴 때 전치)
@@ -391,8 +489,8 @@ public:
 		uint32_t atlas = 0;                  // 0 = 메인 아틀라스(m_shadowMap), 1 = CSM 아틀라스(m_csmMap)
 		DirectX::XMFLOAT4 params = {};       // b6 의 params 와 같은 뜻
 		DirectX::XMFLOAT2 depthRange = {};   // b6 의 depthRange (near, far)
-		DirectX::XMFLOAT4 cullSphere = {};   // 단계 6. xyz = 광원 위치, w = 범위. w = 0 이면 컬링 안 함
-		uint32_t lightIndex = 0;             // 씬 조명 번호 (Scene::GetLights 의 인덱스. BuildShadowViews 끝에서 t15 번호를 바꿔 둠)
+		DirectX::XMFLOAT4 cullSphere = {};   // 단계 6. xyz = 광원 위치, w = 범위. w = 0 이면 구 검사 없이 절두체로만 컬링
+		uint32_t lightIndex = 0;             // 씬 조명 번호 (Scene::GetLights 의 인덱스. BuildShadowViews 끝에서 t15 번호를 이 번호로 바꿔 둠)
 	};
 	uint32_t GetShadowViewCount() const { return m_shadowViewCount; }
 	const ShadowView& GetShadowView(uint32_t index) const { return m_shadowViews[index]; }
@@ -400,10 +498,12 @@ public:
 	uint32_t GetUsedLocalTiles() const { return m_usedLocalTiles; }
 
 	// ---- 디버그: 컬링 카메라 고정 (docs/features/freeze-culling-camera/freeze-culling-camera-plan.html) ----
-	// 켜면 그 순간 camera 의 위치·방향·렌즈를 사본으로 잡고, 켜 둔 항목을 그 사본 기준으로 계산함. 에디터 카메라를
-	// 자유롭게 옮겨서 "고정된 시점에서 무엇이 버려졌는지"를 바깥에서 볼 수 있음. 그리는 일(b0·클러스터 상자·반투명 정렬·
-	// TAA·파티클)은 늘 지금 카메라. 끄면 다시 매 프레임 현재 카메라를 따라감. 런타임 디버그 상태일 뿐이라 씬 파일에는
-	// 저장하지 않음. 카메라는 호출자가 직접 넘김 (Render 는 한 프레임에 여러 번 불려 미리보기 카메라를 잡을 수 있음).
+	// 켜면 그 순간 camera 의 위치·방향·렌즈를 사본으로 잡고, 켜 둔 항목을 그 사본 기준으로 계산함.
+	// 에디터 카메라를 자유롭게 옮겨서 "고정된 시점에서 무엇이 버려졌는지"를 바깥에서 볼 수 있음.
+	// 그리는 일(b0·클러스터 상자·반투명 정렬·TAA·파티클)은 늘 지금 카메라를 씀.
+	// 끄면 다시 매 프레임 현재 카메라를 따라감.
+	// Render 는 한 프레임에 여러 번 불려 안에서 잡으면 미리보기 카메라가 잡힐 수 있으므로 카메라는 호출자가 직접 넘김.
+	// 런타임 디버그 상태일 뿐이라 씬 파일에는 저장하지 않음.
 	struct CullFreezeParts
 	{
 		bool cascades = true;   // BuildShadowViews 의 캐스케이드 분할·광원 뷰 (프레임 공용 — 미리보기 그림자에도 걸림)
@@ -416,10 +516,12 @@ public:
 	CullFreezeParts GetCullFreezeParts() const { return m_cullFreezeParts; }
 	const Camera& GetCullFreezeCamera() const { return m_cullFreezeCamera; }   // 오버레이용 (고정 중일 때만 의미 있음)
 	bool IsCascadeFrozen() const { return m_cullFrozen && m_cullFreezeParts.cascades; }
-	// 고정 시점에서 절두체 밖이라 컬링된 지역광인가 (씬 조명 번호). 고정 중이고 lights 항목이 켜져 있을 때만 true 가 나옴.
+	// 고정 시점에서 절두체 밖이라 컬링된 지역광인가 (씬 조명 번호).
+	// 고정 중이고 lights 항목이 켜져 있을 때만 true 가 나옴.
 	bool IsLightCulledByFreeze(uint32_t sceneLightIndex) const;
-	// 이번 프레임의 캐스케이드별 절두체 조각 꼭짓점 8개: [0..3] 앞면 (−x−y, +x−y, −x+y, +x+y), [4..7] 뒷면
-	// 같은 순서. 월드 좌표. GetCascadeFrustumCount() 가 0 이면 이번 프레임에 CSM 을 안 쓴 것.
+	// 이번 프레임의 캐스케이드별 절두체 조각 꼭짓점 8개:
+	// [0..3] 앞면 (−x−y, +x−y, −x+y, +x+y), [4..7] 뒷면 같은 순서. 월드 좌표.
+	// GetCascadeFrustumCount() 가 0 이면 이번 프레임에 CSM 을 안 쓴 것.
 	uint32_t GetCascadeFrustumCount() const { return m_cascadeCount; }
 	const DirectX::XMFLOAT3* GetCascadeFrustumCorners(uint32_t cascade) const { return m_cascadeCorners[cascade]; }
 
@@ -431,7 +533,7 @@ public:
 
 	// 그림자 패스 + 메인 패스. 프레임의 UI 패스에서는 아래 두 함수 사이에 ImGui 를 그림.
 	void Render(const Scene& scene, const Camera& camera, float totalTime, const DebugDraw& debugDraw);
-	void BeginUIPass();   // 백버퍼 UNORM 뷰, 깊이 없음, Load (씬 위에 그림)
+	void BeginUIPass();   // 백버퍼 UNORM 뷰, 깊이 없음, 게임은 Load (씬 위에 그림), 에디터는 Clear
 	void EndUIPass();     // 패스 종료 + 백버퍼 RenderTarget → Present 전이
 
 	// 셰이더를 소스에서 다시 컴파일하고 PSO 캐시를 비움. 실패하면 이전 셰이더를 유지함.
@@ -441,7 +543,8 @@ public:
 	RenderSettings& GetSettings() { return m_settings; }
 	const RenderSettings& GetSettings() const { return m_settings; }
 	const Stats& GetStats() const { return m_stats; }
-	// 웅덩이 파동의 발 (지난 PrepareRainWaves 가 본 것 — WaterInteractor 의 발과 시험용 발). 에디터가 디버그 뷰 25 에서 원으로 그림
+	// 웅덩이 파동의 발 (지난 PrepareRainWaves 가 본 것 — WaterInteractor 의 발과 시험용 발).
+	// 에디터가 디버그 뷰 25 에서 원으로 그림
 	struct WaveFootDebug
 	{
 		DirectX::XMFLOAT3 position = {};
@@ -458,24 +561,27 @@ public:
 	TextureHandle GetCsmMap() const { return m_csmMap; }                      // 디버그 표시용 (CSM 전용 아틀라스)
 
 	// 씬 뷰를 오프스크린 텍스처에 그림 (에디터용). 0×0 이면 백버퍼에 직접 그림 (기존 동작).
-	// 크기가 바뀌면 텍스처를 다시 만듦. 색 텍스처는 UNORM(TYPELESS) — sRGB 뷰로 그리고 ImGui 는 UNORM SRV 로 읽음.
+	// 크기가 바뀌면 텍스처를 다시 만듦.
+	// 색 텍스처는 UNORM(TYPELESS) — sRGB 뷰로 그리고 ImGui 는 UNORM SRV 로 읽음.
 	void SetSceneTarget(uint32_t width, uint32_t height);
 	// HDR: 게임 모드(백버퍼에 직접 그릴 때)의 출력 크기. Engine 이 초기화·리사이즈 때 알려 줌.
-	// HDR·깊이 타깃은 최종 출력과 같은 크기여야 하므로 값만 저장하고, 텍스처는 Render 가 만듦 (EnsureGameTarget).
+	// 값만 저장하고 텍스처는 Render 가 만듦 (EnsureGameTarget, HDR·깊이는 이 크기 × TSR 렌더 배율).
 	void SetOutputSize(uint32_t width, uint32_t height);
 	bool IsOffscreen() const { return m_mainView.color.IsValid(); }
 	TextureHandle GetSceneTexture() const { return m_mainView.color; }
 	uint32_t GetSceneWidth() const { return m_sceneWidth; }
 	uint32_t GetSceneHeight() const { return m_sceneHeight; }
 
-	// 카메라 미리보기. 에디터가 선택한 카메라 오브젝트의 시점으로 메인 패스를 한 번 더 (같은 그림자 맵, 같은
-	// 드로우 목록으로) 작은 텍스처에 그림. 카메라 포인터는 Render 가 끝날 때까지 유효해야 함. nullptr 이거나
-	// 0×0 이면 그리지 않음.
+	// 카메라 미리보기. 에디터가 선택한 카메라 오브젝트의 시점으로 메인 패스를 한 번 더
+	// (같은 그림자 맵, 같은 드로우 목록으로) 작은 텍스처에 그림.
+	// 카메라 포인터는 Render 가 끝날 때까지 유효해야 함. nullptr 이거나 0×0 이면 그리지 않음.
 	void SetPreviewTarget(uint32_t width, uint32_t height);
-	// sourceId: 이 카메라를 만든 오브젝트 (GameObject::GetId). 에디터는 늘 같은 Camera 사본을 넘기므로 포인터로는 대상이 바뀐 것을
-	// 알 수 없음 — id 가 바뀌면 미리보기 뷰의 지난 프레임(속도·TAA 히스토리)을 버림.
-	// 이번 프레임의 dt (초) — 장면을 움직인 것과 같은 값 (Engine::Render 가 Time::GetDeltaTime 을 넘김, 시간 배율 전).
+	// SetFrameDeltaTime: 이번 프레임의 dt (초) — 장면을 움직인 것과 같은 값
+	// (Engine::Render 가 Time::GetDeltaTime 을 넘김, 시간 배율 전).
 	// 모션 블러가 길이를 기준 fps 에 맞출 때 씀 (PostProcessSettings::motionBlurTargetFps).
+	// SetPreviewCamera: sourceId 는 이 카메라를 만든 오브젝트 (GameObject::GetId).
+	// 에디터는 늘 같은 Camera 사본을 넘기므로 포인터로는 대상이 바뀐 것을 알 수 없음 —
+	// id 가 바뀌면 미리보기 뷰의 지난 프레임(속도·TAA 히스토리)을 버림.
 	void SetFrameDeltaTime(float seconds) { m_frameDeltaTime = seconds; }
 	void SetPreviewCamera(const Camera* camera, uint64_t sourceId = 0)
 	{
@@ -483,29 +589,41 @@ public:
 		m_previewSourceId = sourceId;
 	}
 	TextureHandle GetPreviewTexture() const { return m_previewView.color; }
-	// 선택 외곽선 (docs/features/rhi-features/rhi-features-plan.html 2단계). ids = GameObject::GetId, 자식까지 함께 그림. 비우면 외곽선 패스를 열지
-	// 않음. 에디터가 프레임마다 선택을 넘김 (편집 모드만). 메인 뷰에만 그림.
+	// 선택 외곽선 (docs/features/rhi-features/rhi-features-plan.html 2단계).
+	// ids = GameObject::GetId, 자식까지 함께 그림. 비우면 외곽선 패스를 열지 않음.
+	// 에디터가 프레임마다 선택을 넘김 (편집 모드만). 메인 뷰에만 그림.
 	void SetOutlineObjects(const std::vector<uint64_t>& ids) { m_outlineIds = ids; }
-	// 이번 프레임에 미리보기를 그릴 수 있는 상태면 그 크기를 돌려줌 (Render 의 previewActive 와 같은 조건). UI 시스템이 미리보기용
-	// 레이아웃을 만들 때 씀.
+	// 이번 프레임에 미리보기를 그릴 수 있는 상태면 그 크기를 돌려줌 (Render 의 previewActive 와 같은 조건).
+	// UI 시스템이 미리보기용 레이아웃을 만들 때 씀.
 	bool GetPreviewSize(uint32_t& width, uint32_t& height) const;
 	// 메인 뷰 출력 크기 (에디터 = 씬 창, 게임 = 백버퍼)
 	uint32_t GetMainViewWidth() const;
 	uint32_t GetMainViewHeight() const;
 	const Camera* GetPreviewCamera() const { return m_previewCamera; }
-	// UI 텍스처의 픽셀 크기 (9-slice·preserveAspect·레이아웃). 처음 물으면 읽어 둠 (UI 가 그릴 때와 같은 선형 색공간). 실패면 false
+	// UI 텍스처의 픽셀 크기 (9-slice·preserveAspect·레이아웃).
+	// 처음 물으면 읽어 둠 (UI 가 그릴 때와 같은 선형 색공간). 실패면 false
 	bool GetUITextureSize(const std::string& name, const Scene& scene, uint32_t& width, uint32_t& height);
-	// UI 텍스처를 미리 읽어 둠 (UISystem::PreloadTextures). '/' 로 끝나는 이름은 Assets/Textures 기준 폴더 — 하위 폴더까지 모두.
+	// UI 텍스처를 미리 읽어 둠 (UISystem::PreloadTextures).
+	// '/' 로 끝나는 이름은 Assets/Textures 기준 폴더 — 하위 폴더까지 모두.
 	void PreloadUITextures(const std::vector<std::string>& names, const Scene& scene);
 
-	// 게임 UI (docs/features/ui-canvas/ui-canvas-plan.html). UISystem::Build 가 만든 그리기 목록을 Render 전에 넘김 — Render 안에서 올리고
-	// 톤 패스 뒤에 그림. 목록은 Render 가 끝날 때까지 살아 있어야 함. nullptr 이거나 비어 있으면 UI 패스 없음.
+	// 게임 UI (docs/features/ui-canvas/ui-canvas-plan.html).
+	// UISystem::Build 가 만든 그리기 목록을 Render 전에 넘김 — Render 안에서 올리고 톤 패스 뒤에 그림.
+	// 목록은 Render 가 끝날 때까지 살아 있어야 함. nullptr 이거나 비어 있으면 UI 패스 없음.
 	void SetUIDrawList(const UIDrawList* list) { m_uiDrawList = list; }
 
-	// 후처리 단계별 썸네일 (에디터의 "Post Stages" 창). 창이 열려 있는 동안 매 프레임 RequestPostCapture 를 부르면
-	// 다음 Render 가 단계마다 HDR 결과를 톤매핑한 작은 텍스처에 그림. 요청이 없으면 비용이 없음. 메인 카메라,
-	// 에디터(오프스크린) 전용. 단계: 0 Scene (후처리 전), 1 TAA, 2 DOF, 3 Motion, 4 Blur, 5 Bloom (꺼진 효과는
-	// active = false), 6 Final (후처리 + 색 효과). 단계 0~5 는 색 효과를 뺀 그림임.
+	// 후처리 단계별 썸네일 (에디터의 "Post Stages" 창).
+	// 창이 열려 있는 동안 매 프레임 RequestPostCapture 를 부르면
+	// 다음 Render 가 단계마다 HDR 결과를 톤매핑한 작은 텍스처에 그림.
+	// 요청이 없으면 비용이 없음. 메인 카메라, 에디터(오프스크린) 전용.
+	// 꺼져서 그리지 않은 단계는 active = false 임. 단계 0~5 는 색 효과를 뺀 그림임.
+	//   0  Scene (후처리 전)
+	//   1  TAA
+	//   2  DOF
+	//   3  Motion
+	//   4  Blur
+	//   5  Bloom
+	//   6  Final (후처리 + 색 효과)
 	static constexpr uint32_t kPostStageCount = 7;   // Scene, TAA, DOF, Motion, Blur, Bloom, Final
 	struct PostStageThumb
 	{
@@ -521,10 +639,13 @@ public:
 	// 메시/재질이 파괴되거나 내용이 바뀌면 캐시 항목을 버림.
 	void InvalidateMesh(const Mesh* mesh);
 	void InvalidateMaterial(const Material* material);
-	// 씬의 모든 메시·재질 캐시를 버림 (Scene::Clear 전에 호출). releaseTextures 가 true 면 내장이 아닌 텍스처도 버림.
+	// 씬의 모든 메시·재질 캐시를 버림 (Scene::Clear 전에 호출).
+	// releaseTextures 가 true 면 내장이 아닌 텍스처도 버림.
 	void InvalidateScene(const Scene& scene, bool releaseTextures);
-	// 속도 버퍼·TAA 의 "지난 프레임"을 모두 버림: 뷰마다 지난 카메라 행렬·TAA 히스토리, 오브젝트마다 지난 World·팔레트.
-	// 씬 불러오기·새 씬·재생 시작/정지처럼 화면이 끊기는 곳에서 부름 — 안 부르면 한 프레임 동안 큰 속도·이전 화면이 남음.
+	// 속도 버퍼·TAA 의 "지난 프레임"을 모두 버림:
+	// 뷰마다 지난 카메라 행렬·TAA 히스토리, 오브젝트마다 지난 World·팔레트.
+	// 씬 불러오기·새 씬·재생 시작/정지처럼 화면이 끊기는 곳에서 부름 —
+	// 안 부르면 한 프레임 동안 큰 속도·이전 화면이 남음.
 	void ResetTemporalHistory();
 
 private:
@@ -535,9 +656,12 @@ private:
 		uint32_t indexCount = 0;
 		Format indexFormat = Format::R32_UINT;   // 정점 65,536개 미만이면 R16_UINT
 		VertexFormat vertexFormat = VertexFormat::PositionColorNormalTexcoordTangent;
-		// 메시 LOD: BuildDrawList 가 프레임 처음에 씬의 MeshLod 를 여기 적어 둠 (lodStamp == m_lodStamp 일 때만 유효).
-		// 오브젝트마다 연결 표를 찾지 않고 이미 구한 GpuMesh 에서 바로 읽으려고.
-		// 거리는 카메라 ↔ 오브젝트 경계 구 중심. [lodStart, lodEnd) 가 크로스페이드 구간 (끄면 둘 다 farDistance), 바로 바꿀 때의 기준은 lodSwitchSq.
+		// 메시 LOD: BuildDrawList 가 프레임 처음에 씬의 MeshLod 를 여기 적어 둠
+		// (lodStamp == m_lodStamp 일 때만 유효).
+		// 오브젝트마다 연결 표를 찾지 않고 이미 구한 GpuMesh 에서 바로 읽으려는 것임.
+		// 거리는 카메라 ↔ 오브젝트 경계 구 중심임.
+		// [lodStart, lodEnd) 가 크로스페이드 구간이며(크로스페이드를 끄면 둘 다 farDistance),
+		// 바로 바꿀 때의 기준은 lodSwitchSq 임.
 		const Mesh* lodFarMesh = nullptr;
 		const GpuMesh* lodFarGpu = nullptr;
 		float lodStartSq = 0.0f;
@@ -548,8 +672,8 @@ private:
 		uint64_t lodStamp = 0;
 	};
 
-	// Material = 상수버퍼 + ResourceSet(b3, t0, t1, s0). PSO는 Desc가 캐시 키이므로 여기 저장하지
-	// 않고 매 프레임 GetPipelineFor로 얻음(핫리로드로 캐시가 비워져도 안전함).
+	// Material = 상수버퍼 + ResourceSet(b3, t0, t1, s0). PSO는 Desc가 캐시 키이므로
+	// 여기 저장하지 않고 매 프레임 GetPipelineFor로 얻음(핫리로드로 캐시가 비워져도 안전함).
 	// 셋에 들어간 텍스처·샘플러가 재질 편집으로 바뀌면 셋을 다시 만듦.
 	struct GpuMaterial
 	{
@@ -595,16 +719,19 @@ private:
 		bool skinned = false;                                            // 스키닝 메시면 드로우마다 b7 에 팔레트를 올림
 		// 속도 버퍼: 지난 프레임 World (전치, b1 prevWorld). 지난 프레임에 없던 오브젝트면 world 와 같음.
 		DirectX::XMFLOAT4X4 prevWorld;
-		// 지난 프레임 팔레트의 위치 (m_motionPalettes[지난] 안). 없으면 prevPaletteCount = 0 → 이번 팔레트를 b13 에도 올림.
+		// 지난 프레임 팔레트의 위치 (m_motionPalettes[지난] 안).
+		// 없으면 prevPaletteCount = 0 → 이번 팔레트를 b13 에도 올림.
 		uint32_t prevPaletteOffset = 0;
 		uint32_t prevPaletteCount = 0;
 		// 오브젝트별 강조 (b1 의 highlight*, Scene/Highlight.h). 자기나 조상의 Highlight 에서 옴. 없으면 0 (강조 없음).
 		DirectX::XMFLOAT4 highlightTint = {};
 		DirectX::XMFLOAT4 highlightFlash = {};
 		DirectX::XMFLOAT4 highlightRim = {};
-		// 디졸브 (b1 의 dissolveEdge: rgb 경계 빛, a 진행도. 경계 폭은 highlightFlash.w). 자기나 조상의 Dissolve 에서 옴. 없으면 0.
+		// 디졸브 (b1 의 dissolveEdge: rgb 경계 빛, a 진행도. 경계 폭은 highlightFlash.w).
+		// 자기나 조상의 Dissolve 에서 옴. 없으면 0.
 		DirectX::XMFLOAT4 dissolveEdge = {};
-		// 선택 외곽선 대상 (SetOutlineObjects 의 id 가 자기나 조상). RenderOutlinePass 가 이 오브젝트의 드로우를 다시 그림.
+		// 선택 외곽선 대상 (SetOutlineObjects 의 id 가 자기나 조상).
+		// RenderOutlinePass 가 이 오브젝트의 드로우를 다시 그림.
 		bool outlined = false;
 	};
 	// 뷰 하나의 "지난 프레임" (ViewTarget::temporal). 메인과 미리보기는 서로 다른 카메라라 따로 가짐.
@@ -617,7 +744,8 @@ private:
 		bool historyValid = false;   // TAA 히스토리에 쓸 만한 지난 결과가 있음
 		uint32_t current = 0;        // TAA: 이번 프레임이 쓸 히스토리 (0/1)
 	};
-	// 뷰 하나의 피사계 심도 값 (ViewTarget::dof). PrepareDof 가 프레임마다 그 뷰의 카메라로 채우고 RenderDof 가 b4 로 올림.
+	// 뷰 하나의 피사계 심도 값 (ViewTarget::dof).
+	// PrepareDof 가 프레임마다 그 뷰의 카메라로 채우고 RenderDof 가 b4 로 올림.
 	// 배열 네 칸 = DofConstants 의 lens·focus·mode·size (ShaderConstants.h — 이 헤더는 그 파일을 include 하지 않음).
 	struct DofViewState
 	{
@@ -654,12 +782,14 @@ private:
 		uint32_t object = 0;              // m_objects 인덱스
 		uint32_t indexStart = 0;          // 서브메시 범위
 		uint32_t indexCount = 0;
-		// 인스턴싱 (3단계): 배치에 넣을 수 있는 항목 — 불투명, 스키닝·바다 아님, 강조·디졸브 없음. 인스턴스 PSO 는 배치가 실제로
-		// 생길 때 GetPipelineFor(…, instanced) 로 얻으므로 키에 필요한 미러 여부를 들고 다님.
+		// 인스턴싱 (3단계): 배치에 넣을 수 있는 항목 — 불투명, 스키닝·바다·머리카락 아님, 강조·디졸브 없음.
+		// 인스턴스 PSO 는 배치가 실제로 생길 때 GetPipelineFor(…, instanced) 로 얻으므로
+		// 키에 필요한 미러 여부를 들고 다님.
 		bool instanceable = false;
 		bool mirrored = false;
-		// 메시 LOD (m_drawList 의 항목만): lod 면 거리 기준은 gpuMesh 의 lod* 칸이고, 이 오브젝트의 먼 메시 항목은 m_farItems 의
-		// [farFirst, farFirst + farCount). 서브메시가 여럿인 오브젝트는 먼 항목을 한 번만 내도록 첫 항목에만 lodLead.
+		// 메시 LOD (m_drawList 의 항목만): lod 면 거리 기준은 gpuMesh 의 lod* 칸이고,
+		// 이 오브젝트의 먼 메시 항목은 m_farItems 의 [farFirst, farFirst + farCount).
+		// 서브메시가 여럿인 오브젝트는 먼 항목을 한 번만 내도록 첫 항목에만 lodLead.
 		uint32_t farFirst = 0;
 		uint16_t farCount = 0;
 		bool lod = false;
@@ -667,7 +797,8 @@ private:
 		bool lodFade = false;   // 경계 구간에서 크로스페이드할 수 있음 (이 오브젝트의 가까운·먼 항목이 모두 배치에 들 수 있음)
 		uint8_t lodFarPasses = 0;   // 먼 항목이 들어가는 패스 비트 (1 = G-buffer, 2 = 포워드·블렌딩). 몫이 없는 패스는 거리를 보지 않음
 	};
-	// 인스턴싱의 배치 하나: 보이는 항목 목록(m_visibleScratch)의 [first, first + count). count 가 1 이면 일반 드로우,
+	// 인스턴싱의 배치 하나: 보이는 항목 목록(m_visibleScratch)의 [first, first + count).
+	// count 가 1 이면 일반 드로우,
 	// 2 이상이면 인스턴스 스트림의 [streamStart, streamStart + count) 에 오브젝트 번호가 있음.
 	struct InstanceRun
 	{
@@ -750,7 +881,8 @@ private:
 		Shader_HairPS,                   // 머리카락 (docs/features/character-materials/character-materials-plan.html, Shaders/Hair.hlsli): BasicPS 에 SHERLOCK_HAIR
 		Shader_DeferredLightSssPS,       // 피부 SSS (같은 계획 4.6·4.7): 디퍼드 라이팅에 SHERLOCK_SSS_SPLIT — 출력 둘 (hdr, sssDiffuse)
 		Shader_SssBlurPS,                // 분리형 블러 (가로·세로)
-		// 머리카락 디퍼드 (docs/features/character-materials/character-materials-stage5-plan.html 3.7): 라이팅에 SHERLOCK_HAIR_DEFERRED — 일반·SSS 두 변형
+		// 머리카락 디퍼드 (docs/features/character-materials/character-materials-stage5-plan.html 3.7):
+		// 라이팅에 SHERLOCK_HAIR_DEFERRED — 일반·SSS 두 변형
 		Shader_DeferredLightHairPS,
 		Shader_DeferredLightSssHairPS,
 		// 피사계 심도 (docs/features/dof/dof-plan.html, RendererDof.cpp, Shaders/Dof.hlsli): 컴퓨트 다섯
@@ -765,7 +897,8 @@ private:
 		// 웅덩이 파동 (같은 계획 3.4, RendererRainWaves.cpp): 컴퓨트 둘
 		Shader_RainWaveSimCS,    // 파동 방정식 한 걸음 (h[n−1], h[n] → h[n+1]) + 발이 깎음
 		Shader_RainWaveSlopeCS,  // 최신 높이 → 기울기·높이 (프레임 셋 t43)
-		// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, RendererReflectionProbe.cpp): 컴퓨트 둘
+		// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, RendererReflectionProbe.cpp):
+		// 컴퓨트 둘
 		Shader_ProbeCopyCS,       // 캡처 hdr·깊이 → 원본 큐브 면 하나의 밉 하나 (상자 평균 + 하늘 마스크)
 		Shader_ProbePrefilterCS,  // 원본 큐브 → 프로브 배열의 밉 하나 (GGX 중요도 샘플링)
 		// 디퍼드 데칼 (docs/features/decal/decal-plan.html, RendererDecal.cpp)
@@ -805,7 +938,8 @@ private:
 		Layout_InstanceCull,   // GPU 컬링 컴퓨트 { b0, t0, t1, u0, u1 } (4단계)
 		Layout_Trail,          // 검 궤적 { b8 궤적 상수, t21 단면 배열 } (궤적 패스의 셋 1)
 		Layout_Sss,            // 피부 SSS 블러 { b0, b4, t13, t23, t25, t32 } (docs/features/character-materials/character-materials-plan.html 4.7)
-		// 피사계 심도 (docs/features/dof/dof-plan.html): 패스마다 쓰는 슬롯만 (안 쓰는 UAV 칸을 채우면 두 백엔드가 상태를 검사함)
+		// 피사계 심도 (docs/features/dof/dof-plan.html): 패스마다 쓰는 슬롯만
+		// (안 쓰는 UAV 칸을 채우면 두 백엔드가 상태를 검사함)
 		Layout_DofFocus,       // { b0, b4, t23, u2 }
 		Layout_DofPrepare,     // { b0, b4, t13, t23, t42, u0 }
 		Layout_DofTile,        // { b4, t38, u0 } — 줄이기·넓히기 두 셋
@@ -826,11 +960,17 @@ private:
 		Layout_TsrDepth,       // { b4, t23 } 출력 크기 깊이 PS
 		Layout_Count
 	};
-	// 패스 = (VS, PS, 레이아웃 목록). PSO Desc 의 셰이더·bindingLayouts 가 이 표에서 나오고, 바인딩 대조도 패스
-	// 단위로 함 (그 패스의 레이아웃에 선언된 슬롯만 통과).
-	// Pass_MainSkin / Pass_ShadowSkin / Pass_ShadowAlphaSkin 은 스키닝 메시용 (정점 포맷 PositionColorNormalTexcoordTangentSkin). 스킨 VS 만 다르고 PS·레이아웃은 같음.
-	// Pass_GBuffer / Pass_GBufferSkin: 디퍼드 G-buffer (MRT 7장 = 발광 hdr + GB0~GB3 + 속도 + GB4, 재질 셋까지 메인과 같은 레이아웃). Pass_DeferredLight: 풀스크린
-	// 라이팅 { 프레임, G-buffer }. Pass_Ssao / Pass_SsaoBlur: 풀스크린 { SSAO }.
+	// 패스 = (VS, PS, 레이아웃 목록).
+	// PSO Desc 의 셰이더·bindingLayouts 가 이 표에서 나오고,
+	// 바인딩 대조도 패스 단위로 함 (그 패스의 레이아웃에 선언된 슬롯만 통과).
+	// Pass_MainSkin / Pass_ShadowSkin / Pass_ShadowAlphaSkin:
+	//   스키닝 메시용 (정점 포맷 PositionColorNormalTexcoordTangentSkin).
+	//   스킨 VS 만 다르고 PS·레이아웃은 같음.
+	// Pass_GBuffer / Pass_GBufferSkin:
+	//   디퍼드 G-buffer (MRT 7장 = 발광 hdr + GB0~GB3 + 속도 + GB4,
+	//   재질 셋까지 메인과 같은 레이아웃).
+	// Pass_DeferredLight: 풀스크린 라이팅 { 프레임, G-buffer }.
+	// Pass_Ssao / Pass_SsaoBlur: 풀스크린 { SSAO }.
 	enum PassId : uint32_t
 	{
 		Pass_Main,
@@ -868,7 +1008,7 @@ private:
 		Pass_GBufferLodFade,          // BasicLodFadeVS + GBufferLodFadePS
 		Pass_Trail,                   // TrailVS + TrailPS { 프레임, 궤적, 파티클 깊이 } — 파티클과 같은 상태 (컬링 없음, 깊이 테스트만, 프리멀티플라이드)
 		Pass_Lightning,               // LightningVS + LightningPS { 프레임, 번개 (Layout_Trail), 파티클 깊이 } — 후처리 단계, 깊이 없음, 프리멀티플라이드 (알파 0 → 가산)
-		Pass_MainHair,                // 머리카락: BasicVS + HairPS (메인과 같은 셋). 포워드 전용 — 머리카락 재질은 G-buffer 에 오지 않음
+		Pass_MainHair,                // 머리카락: BasicVS + HairPS (메인과 같은 셋). 포워드로 그릴 때만 씀 — hairDeferred 를 켜면 머리카락은 G-buffer 로 감
 		Pass_MainHairSkin,            // BasicSkinVS + HairPS
 		Pass_DeferredLightSss,        // ScreenVS + DeferredLightSssPS { 프레임, G-buffer } — RT 0 hdr 가산, RT 1 sssDiffuse 덮어쓰기 (RT 별 블렌드)
 		Pass_SssBlurH,                // ScreenVS + SssBlurPS { SSS } — sssDiffuse → sssTemp 덮어쓰기
@@ -967,24 +1107,31 @@ private:
 	// 그릴 것을 모음: 오브젝트마다 월드 행렬·경계 구를 한 번 계산하고(m_objects), 서브메시마다 DrawItem 을 만듦.
 	// GPU 메시·재질(텍스처 포함)도 여기서 만들어 둠 — Render 가 이 구간을 업로드 묶음으로 감쌈.
 	void BuildDrawList(const Scene& scene);
-	// 그리기 목록 캐시 (RendererDrawListCache.cpp). RebuildDrawList 는 예전의 BuildDrawList 본문 — 매번 처음부터 만들고, 캐시가 쓸
-	// 칸 정보(m_drawCache)를 함께 남김. 이것이 유일한 정답이고, 캐시 경로(ReuseDrawList)는 구조가 그대로일 때 자세만 고침.
+	// 그리기 목록 캐시 (RendererDrawListCache.cpp).
+	// RebuildDrawList 는 예전의 BuildDrawList 본문 — 매번 처음부터 만들고,
+	// 캐시가 쓸 칸 정보(m_drawCache)를 함께 남김.
+	// 이것이 유일한 정답이고, 캐시 경로(ReuseDrawList)는 구조가 그대로일 때 자세만 고침.
 	void RebuildDrawList(const Scene& scene);
 	bool ReuseDrawList(const Scene& scene);   // 캐시를 쓸 수 없으면 아무것도 바꾸지 않고 false (이유는 m_stats.drawListRebuildReason)
 	void VerifyDrawListCache(const Scene& scene);
 	void InvalidateDrawListCache() { m_drawCache.valid = false; }
-	// 오브젝트 하나의 자세 값 (world·역행렬·경계 구·스키닝·강조·디졸브)을 채움. 두 경로가 같은 함수를 써서 결과가 비트 단위로 같음.
-	// 속도 버퍼 표에 이번 값을 남기고 지난 값을 data.prev* 에 넣음. 지난 프레임에 있던 오브젝트면 true.
+	// ExchangeMotion: 속도 버퍼 표에 이번 값을 남기고 지난 값을 data.prev* 에 넣음. 지난 프레임에 있던 오브젝트면 true.
+	// ComputeObjectPose: 오브젝트 하나의 자세 값 (world·역행렬·경계 구·스키닝·강조·디졸브)을 채움.
+	// 두 경로가 같은 함수를 써서 결과가 비트 단위로 같음.
 	bool ExchangeMotion(ObjectData& data, uint64_t id);
 	void ComputeObjectPose(ObjectData& data, const GameObject& object, const Mesh& mesh, const DirectX::XMMATRIX& world, const Highlight* highlight, const Dissolve* dissolve) const;
-	// b0: view/proj·화면 크기·클러스터 깊이 분할은 이 카메라·타깃 기준, 나머지는 프레임 공통 값. ssaoReady = 이 뷰에 SSAO 결과가 있음.
-	// view: 지난 프레임 카메라 행렬을 읽고 이번 것을 남김 (속도 버퍼). 뷰마다 프레임에 한 번만 부를 것.
+	// b0: view/proj·화면 크기·클러스터 깊이 분할은 이 카메라·타깃 기준, 나머지는 프레임 공통 값.
+	// ssaoReady = 이 뷰에 SSAO 결과가 있음.
+	// target: 지난 프레임 카메라 행렬을 읽고 이번 것을 남김 (속도 버퍼). 뷰마다 프레임에 한 번만 부를 것.
 	void UploadPerFrameConstants(const Camera& camera, ViewTarget& target, float totalTime, bool ssaoReady);
 	void RenderShadowPass(RHI::CommandList& cmd);
 	void RenderShadowAtlasPass(RHI::CommandList& cmd, uint32_t atlas);   // atlas 0 = 메인(m_shadowMap), 1 = CSM(m_csmMap). 그 아틀라스의 뷰만 그림
-	// 깊이 전용 뷰 하나 (그림자 뷰·비 차폐 맵 공용): b5 에 viewProj 를 올리고 절두체(와 cullSphere.w > 0 이면 범위 구)로 컬링한 뒤
-	// m_drawList 를 그림. 뷰포트와 렌더 패스는 호출 쪽이 엶. occluder = 참이면 item.occluderPipeline, 아니면 item.shadowPipeline.
-	// state 는 같은 렌더 패스 안의 뷰끼리 "직전 PSO·메시·재질" 을 이어 씀. draws·culled 에 개수를 더함.
+	// 깊이 전용 뷰 하나 (그림자 뷰·비 차폐 맵 공용): b5 에 viewProj 를 올리고
+	// 절두체(cullSphere.w > 0 이면 범위 구 포함)로 컬링한 뒤 m_drawList 를 그림.
+	// 뷰포트와 렌더 패스는 호출 쪽이 엶.
+	// occluder = 참이면 item.occluderPipeline, 아니면 item.shadowPipeline 을 씀.
+	// state 는 같은 렌더 패스 안의 뷰끼리 "직전 PSO·메시·재질" 을 이어 씀.
+	// draws·culled 에 개수를 더함.
 	struct DepthDrawState
 	{
 		PipelineHandle pipeline;
@@ -994,11 +1141,14 @@ private:
 	void DrawDepthView(RHI::CommandList& cmd, const DirectX::XMFLOAT4X4& viewProj, const DirectX::XMFLOAT4& cullSphere, bool perspective, bool occluder,
 					   DepthDrawState& state, uint32_t& draws, uint32_t& culled);
 	// ---- 인스턴싱 (3단계, docs/features/rhi-features/rhi-features-plan.html) ----
-	// UploadInstanceData: BuildDrawList 뒤 프레임에 한 번 — m_objects 의 행렬을 t21 에, 인스턴스 스트림 용량을 맞춤.
-	// PrepareInstanceRuns: 패스(뷰)마다 보이는 항목 목록을 배치로 나누고 스트림을 올린 뒤 슬롯 1 에 꽂음.
+	//   UploadInstanceData   BuildDrawList 뒤 프레임에 한 번 — m_objects 의 행렬을 t21 에 올리고,
+	//                        인스턴스 스트림 용량을 맞춤.
+	//   PrepareInstanceRuns  패스(뷰)마다 보이는 항목 목록을 배치로 나누고
+	//                        스트림을 올린 뒤 슬롯 1 에 꽂음.
 	void UploadInstanceData();
 	ResourceSetHandle CreateObjectSet(BufferHandle instances);   // Layout_Object { b1, b7, b13, b9, t21 }
-	// withFade: m_visibleFade(같은 길이)의 값을 스트림 번호 위 비트에 실음 — 0 이 아닌 항목은 크로스페이드 배치 (DrawItems 만).
+	// withFade: m_visibleFade(같은 길이)의 값을 스트림 번호 위 비트에 실음 —
+	// 0 이 아닌 항목은 크로스페이드 배치 (DrawItems 만).
 	void PrepareInstanceRuns(RHI::CommandList& cmd, bool withFade = false);
 	static bool SameInstanceKey(const DrawItem& a, const DrawItem& b)
 	{
@@ -1006,10 +1156,13 @@ private:
 			   a.indexStart == b.indexStart && a.indexCount == b.indexCount;
 	}
 	// 뷰 하나의 씬 패스 (메인·미리보기 공통): view.hdr + view.depth 에 불투명 드로우와 스카이박스를 그림.
-	// b0 는 호출 전에 그 카메라로 올려 둘 것. 끝나면 view.hdr 는 ShaderResource 상태.
-	// 패스 두 개: (1) 불투명·하늘·블렌딩 항목 (깊이 씀) (2) 파티클·디버그 선 (깊이 읽기 전용 — 셰이더가 깊이를 SRV 로도
-	// 읽음). viewIndex 0 = 메인 뷰: (1) 과 (2) 사이에서 파티클 시뮬레이션 (프레임에 한 번). 알파 이미터 정렬은 뷰마다.
-	// 끝나면 view.depth 는 (2) 를 열었으면 DepthRead, 아니면 DepthWrite.
+	// b0 는 호출 전에 그 카메라로 올려 둘 것. 끝나면 view.hdr 는 ShaderResource 상태임.
+	// 패스 두 개:
+	//   (1)  불투명·스카이박스·블렌딩 항목 (깊이 씀)
+	//   (2)  파티클·디버그 선 (깊이 읽기 전용 — 셰이더가 깊이를 SRV 로도 읽음)
+	// viewIndex 0 = 메인 뷰: (1) 과 (2) 사이에서 파티클을 시뮬레이션함 (프레임에 한 번).
+	// 알파 이미터는 뷰마다 정렬함.
+	// 끝나면 view.depth 는 (2) 를 열었으면 DepthRead, 아니면 DepthWrite 상태임.
 	void RenderScenePass(RHI::CommandList& cmd, const Scene& scene, ViewTarget& view, const Camera& camera, const char* debugName, uint32_t viewIndex);
 	// 씬 패스의 드로우 루프 (절두체 컬링). mode 가 어느 항목을 그릴지 정함:
 	//   All         포워드 프레임: 불투명 전부 → 하늘 → 블렌딩 (예전 경로)
@@ -1021,13 +1174,17 @@ private:
 		GBuffer,
 		ForwardRest
 	};
-	// camera = 그리는 카메라 (반투명 정렬의 눈 위치), cullCamera = 오브젝트 절두체 컬링 카메라 (보통 같음, 고정 중 메인 뷰는 사본).
-	// gpuCulled: 메인 뷰이고 이번 프레임 GPU 컬링을 디스패치했음 — BuildInstanceCull 의 배치는 CPU 컬링 없이 간접 드로우로 그림.
+	// camera = 그리는 카메라 (반투명 정렬의 눈 위치),
+	// cullCamera = 오브젝트 절두체 컬링 카메라 (보통 같음, 고정 중 메인 뷰는 사본).
+	// gpuCulled: 메인 뷰이고 이번 프레임 GPU 컬링을 디스패치했음 —
+	// BuildInstanceCull 의 배치는 CPU 컬링 없이 간접 드로우로 그림.
 	void DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera& camera, const Camera& cullCamera, DrawMode mode, bool gpuCulled = false);
 	// ---- GPU 컬링 (4단계, Graphics/RendererInstanceCull.cpp) ----
-	// BuildInstanceCull: UploadInstanceData 뒤 프레임에 한 번 — 정렬된 전체 목록에서 배치(같은 키 2 개 이상)와 후보를 만들어 올림.
-	// DispatchInstanceCull: 렌더 패스 밖, MainPass 앞 — 리셋 CS → 컬링 CS → 인자는 IndirectArgument, 스트림은 VertexBuffer.
-	// 둘 중 하나라도 못 하면 m_gpuCullThisFrame = false 로 두고 3단계 CPU 경로로 그림.
+	//   BuildInstanceCull     UploadInstanceData 뒤 프레임에 한 번 —
+	//                         정렬된 전체 목록에서 배치(같은 키 2 개 이상)와 후보를 만들어 올림.
+	//   DispatchInstanceCull  렌더 패스 밖, MainPass 앞 — 리셋 CS → 컬링 CS 순서로 실행하고,
+	//                         인자는 IndirectArgument, 스트림은 VertexBuffer 상태로 둠.
+	// 두 함수 중 하나라도 못 하면 m_gpuCullThisFrame = false 로 두고 3단계 CPU 경로로 그림.
 	void BuildInstanceCull(const Camera& cullCamera);
 	void DispatchInstanceCull(RHI::CommandList& cmd);
 	void ReadInstanceCullVerify();   // --verify-gpu-culling: kFrameCount 프레임 이상 지난 리드백을 읽어 비교 (기다리지 않음)
@@ -1057,24 +1214,30 @@ private:
 	// 뷰 z → 클러스터 슬라이스 식의 계수 (b0 clusterDepth). 원근: (Z / log2(f/n), −Z · log2(n) / log2(f/n), 1, 0),
 	// 직교: (Z / (f − n), −n · Z / (f − n), 0, 0). 셰이더 ClusterSlice 와 C++ 비닝이 같은 식을 씀.
 	static DirectX::XMFLOAT4 ClusterDepthParams(const Camera& camera);
-	// 3a: 메인 카메라 절두체로 지역광을 거르고 (m_lightVisible), 그림자 후보의 점수를 매겨 높은 순으로 정렬한 조명 번호 목록.
+	// 3a: 메인 카메라 절두체로 지역광을 거르고 (m_lightVisible),
+	// 그림자 후보의 점수를 매겨 높은 순으로 정렬한 조명 번호 목록을 만듦.
 	void CullLights(const Camera& camera);
-	// 클러스터 비닝: 이 카메라·타깃 크기로 상자 3456 개의 조명 목록을 만듦 (m_clusterGridScratch / m_clusterIndexScratch[viewIndex]).
-	// 메인·미리보기 두 뷰를 Prepare 에서 미리 만들어 두고 (버퍼 크기를 한 번에 맞춤), 각 뷰 패스 직전에 UploadClusters 로 올림.
+	// 클러스터 비닝: 이 카메라·타깃 크기로 상자 3456 개의 조명 목록을 만듦
+	// (m_clusterGridScratch / m_clusterIndexScratch[viewIndex]).
+	// 메인·미리보기 두 뷰를 Prepare 에서 미리 만들어 두고 (버퍼 크기를 한 번에 맞춤),
+	// 각 뷰 패스 직전에 UploadClusters 로 올림.
 	void BuildClusters(const Camera& camera, uint32_t width, uint32_t height, uint32_t viewIndex);
-	// t30·t31 용량을 두 뷰 중 큰 쪽에 맞춤 (모자라면 두 배씩, 상한 kMaxClusterLightRefs). 다시 만들면 프레임 셋도 다시 만들게 함.
+	// t30·t31 용량을 두 뷰 중 큰 쪽에 맞춤 (모자라면 두 배씩, 상한 kMaxClusterLightRefs).
+	// 다시 만들면 프레임 셋도 다시 만들게 함.
 	void EnsureClusterCapacity();
 	void UploadClusters(uint32_t viewIndex);   // t30·t31 에 그 뷰의 목록을 올림 (Dynamic — 클러스터드가 꺼져도 프레임마다 올림)
 
 	// ---- GPU 클러스터 비닝 (RendererClusterBin.cpp, docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html) ----
-	// 이번 프레임에 GPU 경로를 쓸 수 있는가: 설정이 켜져 있고, 컴퓨트 파이프라인 다섯 개와 버퍼가 준비됨. 버퍼는 조명 버퍼 용량에
-	// 맞춰 (다시) 만듦 — UploadLights 뒤에 부름.
+	// 이번 프레임에 GPU 경로를 쓸 수 있는가: 설정이 켜져 있고, 컴퓨트 파이프라인 다섯 개와 버퍼가 준비됨.
+	// 버퍼는 조명 버퍼 용량에 맞춰 (다시) 만듦 — UploadLights 뒤에 부름.
 	bool PrepareGpuClusters();
-	// Prepare 구간: t7 (월드 경계 구) 를 올리고, 뷰의 b13 (뷰 행렬·투영 항·슬라이스 경계) 을 올림. 메인 뷰는 지난 통계도 읽음.
+	// Prepare 구간: t7 (월드 경계 구) 를 올리고, 뷰의 b13 (뷰 행렬·투영 항·슬라이스 경계) 을 올림.
+	// 메인 뷰는 지난 통계도 읽음.
 	void UploadLightBounds();
 	void UploadClusterBinConstants(const Camera& camera, uint32_t viewIndex);
 	void ReadGpuClusterStats();
-	// 렌더 패스 밖에서: 디스패치 다섯 번 → t30·t31 (GPU 버퍼) 을 ShaderResource 로. 메인 뷰는 통계를 Staging 으로 복사.
+	// 렌더 패스 밖에서: 디스패치 다섯 번 → t30·t31 (GPU 버퍼) 을 ShaderResource 로.
+	// 메인 뷰는 통계를 Staging 으로 복사.
 	void DispatchClusterBinning(RHI::CommandList& cmd, uint32_t viewIndex);
 	void DestroyGpuClusterResources();
 
@@ -1082,7 +1245,8 @@ private:
 	bool CreateSsaoTargets(ViewTarget& view, const std::string& base);
 	void DestroySsaoTargets(ViewTarget& view);
 	void UploadSsaoConstants(const SsaoSettings& settings);   // b12. 커널은 설정의 sampleCount 가 바뀔 때만 다시 만듦
-	// depth (DepthRead) 와 GB1 (ShaderResource) 을 읽어 ssaoRaw → 블러 → ssaoBlur. 끝나면 ssaoBlur 가 ShaderResource.
+	// depth (DepthRead) 와 GB1 (ShaderResource) 을 읽어 ssaoRaw → 블러 → ssaoBlur.
+	// 끝나면 ssaoBlur 가 ShaderResource.
 	void RenderSsao(RHI::CommandList& cmd, ViewTarget& view);
 	PipelineHandle GetSsaoPipeline(bool blur);
 
@@ -1091,24 +1255,30 @@ private:
 	void DestroySssTargets(ViewTarget& view);
 	// b4 를 올림 (커널은 표본 수가 바뀔 때만 다시 만듦). vertical = 세로 (마지막) 패스.
 	void UploadSssConstants(bool vertical);
-	// 들어올 때: sssDiffuse 가 RenderTarget (라이팅이 막 씀), 깊이 DepthRead, GB0·GB4 ShaderResource. 가로 → sssTemp, 세로 → hdr 가산.
+	// 들어올 때: sssDiffuse 가 RenderTarget (라이팅이 막 씀), 깊이 DepthRead, GB0·GB4 ShaderResource.
+	// 가로 → sssTemp, 세로 → hdr 가산.
 	void RenderSss(RHI::CommandList& cmd, ViewTarget& view, const Camera& camera, bool mainView);
-	// 피부 항목 경계 구를 이 카메라 화면에 투영해 합친 사각형 (픽셀). false = 화면 전체 (경계를 모르는 스키닝 메시, near 에 걸침, 설정 끔).
+	// 피부 항목 경계 구를 이 카메라 화면에 투영해 합친 사각형 (픽셀).
+	// false = 화면 전체 (경계를 모르는 스키닝 메시, near 에 걸침, 설정 끔).
 	bool ComputeSkinScreenRect(const Camera& camera, uint32_t width, uint32_t height, Viewport& rect) const;
 	PipelineHandle GetSssPipeline(PassId pass);
-	// 이번 프레임에 SSS 를 돌리는가: 설정이 켜짐 + 이 뷰에 타깃 + 그리기 목록에 디퍼드 피부 + 디버그 뷰 0·20 + PSO 를 만들 수 있음
+	// 이번 프레임에 SSS 를 돌리는가:
+	// 설정이 켜짐 + 이 뷰에 타깃 + 그리기 목록에 디퍼드 피부 + 디버그 뷰 0·20·21 + PSO 를 만들 수 있음
 	bool UseSss(ViewTarget& view);
 	bool EnsureSssTargets(ViewTarget& view);
-	// 디버그 선 (본·Raycast 등). 선은 Engine 이 소유한 DebugDraw 가 모으고, Renderer 는 읽기만 함: UploadDebugLines 가 그 월드 공간
-	// 선 목록을 프레임마다 동적 정점 버퍼에 올리고, DrawDebugLines 가 씬 패스 끝(하늘 뒤)에 깊이 테스트 없이 그림.
+	// 디버그 선 (본·Raycast 등). 선은 Engine 이 소유한 DebugDraw 가 모으고, Renderer 는 읽기만 함:
+	// UploadDebugLines 가 그 월드 공간 선 목록을 프레임마다 동적 정점 버퍼에 올리고,
+	// DrawDebugLines 가 효과 패스 끝(파티클·비 뒤)에 깊이 테스트 없이 그림.
 	void UploadDebugLines(const DebugDraw& debugDraw);
 	void DrawDebugLines(RHI::CommandList& cmd);
 	PipelineHandle GetDebugLinePipeline();
 
 	// ---- 게임 UI 캔버스 (RendererUI.cpp) ----
-	// UploadUI: 업로드 구간 안에서 텍스처를 읽고(셋 캐시) 정점·인덱스·캔버스 행렬을 프레임에 한 번 올림. 목록이 비면 아무것도
-	// 올리지 않고 m_uiReady = false (D3D12: 그 프레임에 쓰지 않은 Dynamic 버퍼는 묶지 않음).
-	// RenderCanvasPass: 뷰 하나(0 메인, 1 미리보기)의 명령을 target 에 UNORM 뷰로 그리고 endState 로 돌려놓음. 명령이 없으면 아무것도 안 함.
+	//   UploadUI          업로드 구간 안에서 텍스처를 읽고(셋을 캐시함) 정점·인덱스·캔버스 행렬을
+	//                     프레임에 한 번 올림. 목록이 비면 아무것도 올리지 않고 m_uiReady = false 로 둠
+	//                     (D3D12: 그 프레임에 쓰지 않은 Dynamic 버퍼는 묶지 않음).
+	//   RenderCanvasPass  뷰 하나(0 메인, 1 미리보기)의 명령을 target 에 UNORM 뷰로 그리고
+	//                     endState 로 돌려놓음. 명령이 없으면 아무것도 안 함.
 	void UploadUI(const Scene& scene);
 	// depth: 그 뷰의 깊이 (World 캔버스가 장면에 가려짐). 비어 있으면 World 캔버스 명령을 건너뜀.
 	void RenderCanvasPass(RHI::CommandList& cmd, uint32_t viewIndex, TextureHandle target, TextureHandle depth, ResourceState endState, uint32_t width, uint32_t height);
@@ -1118,10 +1288,12 @@ private:
 	void DestroyUIResources();
 
 	// ---- GPU 파티클 (VFX, RendererParticles.cpp) ----
-	// BuildDrawList 가 이미터를 모으고 (CollectEmitter), 업로드 구간 안에서 버퍼·셋을 맞추고 상수를 올림
-	// (UpdateParticleEmitters). RenderScenePass 가 메인 뷰 패스 1 (불투명 깊이) 뒤에 컴퓨트로 한 번 시뮬레이션하고
-	// (SimulateParticles), 뷰마다 알파 이미터를 정렬한 뒤 (SortParticles) 읽기 전용 깊이 패스 2 에서 그림
-	// (DrawParticles — 메인·미리보기 뷰가 같은 버퍼를 읽음). 구조·원리: docs/features/vfx-gpu-particles/vfx-gpu-particles-record.html 12장.
+	// BuildDrawList 가 이미터를 모으고 (CollectEmitter),
+	// 업로드 구간 안에서 버퍼·셋을 맞추고 상수를 올림 (UpdateParticleEmitters).
+	// RenderScenePass 가 메인 뷰 패스 1 (불투명 깊이) 뒤에 컴퓨트로 한 번 시뮬레이션함 (SimulateParticles).
+	// 그 뒤 뷰마다 알파 이미터를 정렬하고 (SortParticles),
+	// 읽기 전용 깊이 패스 2 에서 그림 (DrawParticles — 메인·미리보기 뷰가 같은 버퍼를 읽음).
+	// 구조·원리: docs/features/vfx-gpu-particles/vfx-gpu-particles-record.html 12장.
 	void CollectEmitter(const GameObject& object, const DirectX::XMMATRIX& world);
 	void UpdateParticleEmitters(float totalTime, const Camera& camera);
 	void SimulateParticles(RHI::CommandList& cmd, const ViewTarget& view);
@@ -1132,8 +1304,10 @@ private:
 	void DestroyGpuEmitters();
 
 	// ---- 검 궤적 (RendererTrails.cpp, docs/features/sword-trail/sword-trail-plan.html) ----
-	// BuildDrawList 가 TrailRenderer 를 모으고 (CollectTrail — 상태를 바꾸지 않아 캐시 검증이 두 번 불러도 같음), 업로드 구간에서
-	// UpdateTrails 가 프레임에 한 번 단면을 기록·보간해 올림. 씬 패스의 두 번째 패스 (깊이 읽기 전용) 에서 파티클 앞에 DrawTrails.
+	// BuildDrawList 가 TrailRenderer 를 모음
+	// (CollectTrail — 상태를 바꾸지 않아 캐시 검증이 두 번 불러도 같음).
+	// 업로드 구간에서 UpdateTrails 가 프레임에 한 번 단면을 기록·보간해 올림.
+	// 씬 패스의 두 번째 패스 (깊이 읽기 전용) 에서 파티클 앞에 DrawTrails 를 부름.
 	void CollectTrail(const GameObject& object, const DirectX::XMMATRIX& world);
 	void UpdateTrails();
 	void DrawTrails(RHI::CommandList& cmd, const ViewTarget& view);
@@ -1142,9 +1316,12 @@ private:
 	void DestroyTrails();
 
 	// ---- 낙뢰 (RendererLightning.cpp, docs/features/lightning/lightning-plan.html) ----
-	// 프레임 앞에서 ComputeEffectDt 로 효과 dt 를 구하고, AdvanceLightning 이 번개 시간·낙뢰 시작·모양·곡선과 임시 점광원·전역 번쩍임을
-	// 정함 (조명·b0 을 올리기 전). BuildDrawList 가 CollectLightning 으로 모으고 (상태를 바꾸지 않음), 업로드 구간에서 UpdateLightning 이
-	// 목록을 맞추고 버퍼를 올림. ApplyHdrEffects 의 블러 뒤·블룸 앞에서 DrawLightning.
+	// 프레임 앞에서 ComputeEffectDt 로 효과 dt 를 구함.
+	// 조명·b0 을 올리기 전에 AdvanceLightning 이 번개 시간·낙뢰 시작·모양·곡선과
+	// 임시 점광원·전역 번쩍임을 정함.
+	// BuildDrawList 가 CollectLightning 으로 모으고 (상태를 바꾸지 않음),
+	// 업로드 구간에서 UpdateLightning 이 목록을 맞추고 버퍼를 올림.
+	// ApplyHdrEffects 의 블러 뒤·블룸 앞에서 DrawLightning 을 부름.
 	void ComputeEffectDt(float totalTime);
 	void AdvanceLightning(const Camera& camera);
 	void CollectLightning(const GameObject& object, const DirectX::XMMATRIX& world);
@@ -1154,19 +1331,21 @@ private:
 	// ---- 피사계 심도 (docs/features/dof/dof-plan.html, RendererDof.cpp) ----
 	// CPU: 이 뷰의 카메라로 렌즈 값·목표 초점 거리를 계산해 view.dof 에 둠 (오브젝트 방식은 scene 에서 경계를 찾음). ApplyHdrEffects 전에 부름.
 	void PrepareDof(const Scene& scene, const Camera& camera, ViewTarget& view, bool mainView);
-	// GPU: 초점 → 준비 → 타깃 줄이기·넓히기 → 모으기 → 합성 (hdr → post.temp → hdr 복사). TAA 뒤·모션 블러 앞 (ApplyHdrEffects).
+	// GPU: 초점 → 준비 → 타일 줄이기·넓히기 → 모으기 → 합성 (hdr → post.temp → hdr 복사).
+	// TAA 뒤·모션 블러 앞 (ApplyHdrEffects).
 	// 디버그 뷰 23 이면 초점 → 합성 (CoC 색) 만. 들어올 때·나갈 때 hdr 는 ShaderResource, 깊이는 DepthRead.
 	void RenderDof(RHI::CommandList& cmd, ViewTarget& view);
 	bool EnsureDofTargets(ViewTarget& view);
 	void DestroyDofTargets(ViewTarget& view);
 	bool CreateDofCompositeSet(ViewTarget& view);
 	void UploadDofConstants(const DofViewState& state, float passMode);
-	void ReadDofFocus();   // 리드백 링에서 다 된 복사를 읽음 (Render 처음)
+	void ReadDofFocus();   // 리드백 링에서 다 된 복사를 읽음 (메인 뷰의 PrepareDof 처음)
 
 	// ---- 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, RendererSsr.cpp) ----
 	// 이 뷰에 SSR 을 돌리는가: 설정 켬 + 디퍼드 + 디버그 뷰 0·24 + 컴퓨트·PSO·타깃 (타깃은 여기서 처음 만듦).
 	bool UseSsr(ViewTarget& view);
-	// 디퍼드 라이팅·SSS 뒤, 포워드 앞 (RenderDeferredScene). 들어올 때 hdr 는 RenderTarget, 깊이는 DepthRead, G-buffer 는 ShaderResource.
+	// 디퍼드 라이팅·SSS 뒤, 포워드 앞 (RenderDeferredScene).
+	// 들어올 때 hdr 는 RenderTarget, 깊이는 DepthRead, G-buffer 는 ShaderResource.
 	// 추적 (컴퓨트, hdr → ssrColor) → 합성 (PS, hdr 에 가산). 나갈 때 hdr 는 RenderTarget.
 	void RenderSsr(RHI::CommandList& cmd, ViewTarget& view, bool mainView);
 	bool EnsureSsrTargets(ViewTarget& view);
@@ -1176,22 +1355,26 @@ private:
 	// ---- 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 3.4~3.6·4.3, RendererRainWaves.cpp) ----
 	// PrepareRain 다음 (업로드 구간 안): 격자 중심·이동 칸, 걸음 수, 발 목록 → m_frameWave, b0 rainWave 값. 텍스처도 여기서 맞춤.
 	void PrepareRainWaves(const Scene& scene, const Camera& camera);
-	// 렌더 패스 밖, 프레임 셋을 꽂기 전: 시뮬레이션 × 걸음 수 → 기울기. 끝나면 기울기·높이 텍스처는 ShaderResource (프레임 셋 t43).
+	// 렌더 패스 밖, 프레임 셋을 꽂기 전: 시뮬레이션 × 걸음 수 → 기울기.
+	// 끝나면 기울기·높이 텍스처는 ShaderResource (프레임 셋 t43).
 	void DispatchRainWaves(RHI::CommandList& cmd);
 	bool EnsureRainWaveTargets(uint32_t resolution);
 	void DestroyRainWaveTargets();
 	void ClearRainWaveHeights();   // 다음 걸음이 높이 0 에서 시작하게 (텍스처를 지우는 대신 "지움" 표시 — 첫 걸음이 이전 높이를 읽지 않음)
 
 	// ---- 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, RendererReflectionProbe.cpp) ----
-	// Prepare (UploadPerFrameConstants 앞): 씬의 ReflectionProbe 를 모아 정렬하고 배열 번호를 배정, 다시 찍을 프로브 하나를 고름.
+	// Prepare (UploadPerFrameConstants 앞): 씬의 ReflectionProbe 를 모아 정렬하고 배열 번호를 배정한 뒤,
+	// 다시 찍을 프로브 하나를 고름.
 	// 찍힌 적 있는 프로브만 m_frameProbes (b0 probeParams·probeData) 에 들어감.
 	void PrepareReflectionProbes(const Scene& scene);
 
 	// ---- 디퍼드 데칼 (docs/features/decal/decal-plan.html, RendererDecal.cpp) ----
 	// Prepare (업로드 구간 안): 씬의 Decal·DecalPool 을 모아 sortOrder 순으로 정렬하고 데칼 (풀은 칸) 마다 상수·셋을 맞춤 (m_frameDecals).
 	void PrepareDecals(const Scene& scene);
-	// RenderDeferredScene 의 G-buffer 패스 바로 뒤 (계획 4.3 의 1a). 이 뷰에 보이는 데칼이 없으면 배리어도 하지 않음 (화면이 비트 단위로 같음).
-	// includeRuntime = false 면 풀 데칼을 빼고 그림 (반사 프로브 캡처 — 그 순간의 총자국이 반사에 굳지 않게, 계획 6단계).
+	// RenderDeferredScene 의 G-buffer 패스 바로 뒤 (계획 4.3 의 1a).
+	// 이 뷰에 보이는 데칼이 없으면 배리어도 하지 않음 (화면이 비트 단위로 같음).
+	// includeRuntime = false 면 풀 데칼을 빼고 그림
+	// (반사 프로브 캡처 — 그 순간의 총자국이 반사에 굳지 않게, 계획 6단계).
 	void RenderDecals(RHI::CommandList& cmd, ViewTarget& view, const Camera& camera, bool mainView, bool includeRuntime);
 	void DestroyDecals();
 	enum DecalPipelineKind : uint32_t { DecalPipeline_Color3, DecalPipeline_Color4, DecalPipeline_Surface, DecalPipeline_Copy, DecalPipeline_Count };
@@ -1199,7 +1382,8 @@ private:
 	bool EnsureDecalCopyTargets(ViewTarget& view);
 	void DestroyDecalCopyTargets(ViewTarget& view);
 	static Format GBufferFormat(uint32_t index);   // GB0~GB4 포맷 (RendererDeferred.cpp 의 kGBufferFormats)
-	// 프레임 끝 (메인·미리보기 패스 뒤): 고른 프로브의 6 면을 캡처 뷰에 그리고 복사·프리필터. 결과는 다음 프레임부터 보임.
+	// 프레임 끝 (메인·미리보기 패스 뒤): 고른 프로브의 6 면을 캡처 뷰에 그리고 복사·프리필터.
+	// 결과는 다음 프레임부터 보임.
 	void CaptureReflectionProbe(RHI::CommandList& cmd, const Scene& scene, float totalTime);
 	bool EnsureProbeTargets();
 	void DestroyProbeTargets();
@@ -1210,28 +1394,34 @@ private:
 	void DestroyLightning();
 
 	// ---- Gerstner 바다 (RendererOcean.cpp, docs/features/ocean-gerstner/ocean-gerstner-plan.html) ----
-	// BuildDrawList 가 오브젝트마다 CollectOcean 을 불러 첫 번째 바다의 파도를 이번 프레임 것으로 모음 (참 = 이 오브젝트가 바다).
+	// BuildDrawList 가 오브젝트마다 CollectOcean 을 불러 첫 번째 바다의 파도를 이번 프레임 것으로 모음
+	// (참 = 이 오브젝트가 바다).
 	// 그 뒤 UploadOceanConstants 가 b9 에 위상을 올림 — 바다가 없어도 프레임마다 한 번 (파도 0 개).
 	bool CollectOcean(const GameObject& object, const DirectX::XMMATRIX& world);
 	void UploadOceanConstants(float totalTime);
 
 	// ---- 비 (RendererRain.cpp, docs/features/rain/rain-plan.html) ----
-	// PrepareRain: 첫 번째 Rain 을 찾아 이번 프레임 값 (빗방울 수, 차폐 맵 위치, 젖음 보간) 을 정하고 차폐 맵을 맞춤. b0 를 올리기 전에
-	// (UploadPerFrameConstants 가 m_frameRain 의 b0 칸을 씀). UploadRainConstants: b8 (비가 있을 때만). RenderRainOcclusionPass:
-	// 그림자 패스 다음에 위에서 내려다본 깊이. DrawRain: 씬 패스의 두 번째 패스 (깊이 읽기 전용) 안에서 빗줄기와 튐.
+	//   PrepareRain              첫 번째 Rain 을 찾아 이번 프레임 값 (빗방울 수, 차폐 맵 위치, 젖음 보간) 을
+	//                            정하고 차폐 맵을 맞춤. b0 를 올리기 전에 부름
+	//                            (UploadPerFrameConstants 가 m_frameRain 의 b0 칸을 씀).
+	//   UploadRainConstants      b8 을 올림 (비가 있을 때만).
+	//   RenderRainOcclusionPass  그림자 패스 다음에 위에서 내려다본 깊이를 그림.
+	//   DrawRain                 씬 패스의 두 번째 패스 (깊이 읽기 전용) 안에서 빗줄기와 튐을 그림.
 	void PrepareRain(const Scene& scene, const Camera& camera, float totalTime);
 	void UploadRainConstants();
 	void RenderRainOcclusionPass(RHI::CommandList& cmd);
 	void DrawRain(RHI::CommandList& cmd, const ViewTarget& view);
 	PipelineHandle GetRainPipeline(bool splash);
-	// 비 셋 { b8, t0 = 튐 플립북 (없으면 흰색), s0 }. UpdateRainSet: 꽂을 텍스처나 텍스처 캐시 세대가 바뀌었으면 다시 만듦.
+	// 비 셋 { b8, t0 = 튐 플립북 (없으면 흰색), s0 }.
+	// UpdateRainSet: 꽂을 텍스처나 텍스처 캐시 세대가 바뀌었으면 다시 만듦.
 	ResourceSetHandle CreateRainSet(TextureHandle splashTexture);
 	void UpdateRainSet(TextureHandle splashTexture);
 	void DestroyRainResources();
 
 	// ---- 선택 외곽선 (RendererOutline.cpp, docs/features/rhi-features/rhi-features-plan.html 2단계) ----
-	// 톤 패스 뒤 출력(output)에 스텐실 두 번 그리기: 찍기(스텐실 = 1) → 부풀린 외곽선(스텐실 ≠ 1 인 곳만). 깊이는 메인 뷰의 D24S8
-	// (스텐실을 쓰므로 쓰기 가능한 DSV). 대상이 없으면 아무것도 안 함.
+	// 톤 패스 뒤 출력(output)에 스텐실 두 번 그리기: 찍기(스텐실 = 1) → 부풀린 외곽선(스텐실 ≠ 1 인 곳만).
+	// 깊이는 메인 뷰의 D24S8 (스텐실을 쓰므로 쓰기 가능한 DSV).
+	// 대상이 없으면 아무것도 안 함.
 	void RenderOutlinePass(RHI::CommandList& cmd, TextureHandle output, TextureHandle depth, uint32_t width, uint32_t height);
 	PipelineHandle GetOutlinePipeline(bool skinned, bool mark);
 	struct GpuEmitter;
@@ -1259,8 +1449,9 @@ private:
 	void RenderPostPass(RHI::CommandList& cmd, const PostPassDesc& desc);
 
 	// HDR 구간 후처리 (RendererPost.cpp). 타깃(메인·카메라 미리보기)마다 스크래치 텍스처를 하나씩 가짐.
-	// 효과는 hdr 텍스처 안에서 "제자리"로 끝남 — 마지막 패스가 결과를 hdr 에 되돌려 쓰므로 톤 패스의
-	// 입력(ViewTarget::hdrSet)은 그대로임. 스크래치는 효과가 켜질 때 처음 만들고, 타깃 크기가 바뀌면 다시 만듦.
+	// 효과는 hdr 텍스처 안에서 "제자리"로 끝남 —
+	// 마지막 패스가 결과를 hdr 에 되돌려 쓰므로 톤 패스의 입력(ViewTarget::hdrSet)은 그대로임.
+	// 스크래치는 효과가 켜질 때 처음 만들고, 타깃 크기가 바뀌면 다시 만듦.
 	struct PostScratch
 	{
 		static constexpr uint32_t kBloomLevels = 5;
@@ -1273,7 +1464,7 @@ private:
 		};
 		uint32_t width = 0;   // 이 스크래치가 맞춘 hdr 크기. 바뀌면 전부 다시 만듦
 		uint32_t height = 0;
-		TextureHandle temp;          // 블러 가로 패스의 결과 (hdr 와 같은 크기·포맷). 블러가 처음 켜질 때 만듦
+		TextureHandle temp;          // 블러 가로 패스의 결과, 모션 블러·DOF 의 출력 (hdr 와 같은 크기·포맷). 처음 쓸 때 만듦
 		ResourceSetHandle tempSet;   // Layout_Post: t13 = temp
 		// 컴퓨트 블러의 셋 (Layout_BlurCompute: b4, t13 입력, u0 출력). [0] 가로 = hdr → temp, [1] 세로 = temp → hdr.
 		// hdr 를 가리키므로 hdr 가 다시 만들어지면 같이 버려야 함 — DestroyViewTarget 이 DestroyPostScratch 를 부름.
@@ -1291,7 +1482,8 @@ private:
 		ResourceSetHandle particleDepthSet;     // Layout_ParticleDepth: t23 = depth (파티클 PS, 소프트 파티클)
 		ResourceSetHandle particleCollideSet;   // Layout_ParticleCollide: b9, t23 = depth (파티클 적분 CS, 충돌. 메인 뷰만 씀)
 		PostScratch post;                       // 블러·블룸 스크래치 (hdr 크기를 따름)
-		// 디퍼드 (2단계): G-buffer 4장 (배치는 Shaders/GBuffer.hlsli) + 라이팅 PS 가 읽는 셋 (t23 깊이, t25~t28, t29 SSAO)
+		// 디퍼드 (2단계): G-buffer 5장 (배치는 Shaders/GBuffer.hlsli)
+		// + 라이팅 PS 가 읽는 셋 (t23 깊이, t25~t28, t29 SSAO, t32 GB4)
 		TextureHandle gbuffer[5];   // GB0~GB3, GB4 (셰이딩 모델) — RendererDeferred.cpp kGBufferFormats
 		ResourceSetHandle gbufferSet;
 		// SSAO (5단계): 원본(raw)과 블러 결과. R8_UNORM, 뷰 크기. ssaoSet = { b0, b12, t23 깊이, t26 노멀, t29 흰색 },
@@ -1300,12 +1492,17 @@ private:
 		TextureHandle ssaoBlur;
 		ResourceSetHandle ssaoSet;
 		ResourceSetHandle ssaoBlurSet;
-		// 피부 SSS (docs/features/character-materials/character-materials-plan.html 4.7): 라이팅의 피부 확산 조도 (sssDiffuse) 와 가로 블러 결과 (sssTemp).
-		// R16G16B16A16_FLOAT (R11G11B10 은 피부에서 4 LSB 차이), 뷰 크기. sssSetH = Layout_Sss { b0, b4, t13 sssDiffuse, t23 깊이, t25 GB0, t32 GB4 }, sssSetV = t13 sssTemp.
+		// 피부 SSS (docs/features/character-materials/character-materials-plan.html 4.7).
+		// 라이팅의 피부 확산 조도 (sssDiffuse) 와 가로 블러 결과 (sssTemp).
+		// 포맷은 R16G16B16A16_FLOAT (R11G11B10 은 피부에서 4 LSB 차이), 뷰 크기임.
+		//   sssSetH  Layout_Sss { b0, b4, t13 sssDiffuse, t23 깊이, t25 GB0, t32 GB4 }
+		//   sssSetV  나머지 슬롯은 같고 t13 만 sssTemp
 		// 못 만들면 이 뷰는 SSS 없이 그림 (HasSss false).
-		// 지연 생성 (docs/features/character-materials/character-materials-stage5-plan.html 3.1): G-buffer 와 같이 만들지 않고 이 뷰가 SSS 를 처음 돌릴 때 만듦
-		// (EnsureSssTargets). 한 번 만들면 피부가 사라져도 남김. sssName = 디버그 이름 앞머리, sssFailed = 만들기 실패 (G-buffer 를
-		// 다시 만들 때까지 다시 시도하지 않음).
+		// 지연 생성 (docs/features/character-materials/character-materials-stage5-plan.html 3.1):
+		// G-buffer 와 같이 만들지 않고 이 뷰가 SSS 를 처음 돌릴 때 만듦 (EnsureSssTargets).
+		// 한 번 만들면 피부가 사라져도 남김.
+		//   sssName    디버그 이름 앞머리
+		//   sssFailed  만들기 실패 (G-buffer 를 다시 만들 때까지 다시 시도하지 않음)
 		std::string sssName;
 		bool sssFailed = false;
 		TextureHandle sssDiffuse;
@@ -1313,18 +1510,21 @@ private:
 		ResourceSetHandle sssSetH;
 		ResourceSetHandle sssSetV;
 		bool HasSss() const { return sssSetV.IsValid(); }
-		// 속도 버퍼 (R16G16_FLOAT, 뷰 크기): G-buffer 패스·포워드 패스가 씀. temporalSet = Layout_Temporal { b0, b4, t13 hdr, t23 깊이,
-		// t7 속도, t24 흰 텍스처, s6 } — 속도 디버그·모션 블러가 읽음. temporal = 지난 프레임 카메라 (속도의 "이전").
+		// 속도 버퍼 (R16G16_FLOAT, 뷰 크기): G-buffer 패스·포워드 패스가 씀.
+		// temporalSet = Layout_Temporal { b0, b4, t13 hdr, t23 깊이, t7 속도, t24 흰 텍스처, s6 } —
+		// 모션 블러가 읽음 (속도 디버그는 velocityDebugSet). temporal = 지난 프레임 카메라 (속도의 "이전").
 		TextureHandle velocity;
 		ResourceSetHandle temporalSet;
 		ResourceSetHandle velocityDebugSet;   // 같은 레이아웃, t13 = 흰 텍스처 — 속도 디버그는 hdr 에 쓰므로 hdr 를 입력으로 꽂지 않음 (SRV·RTV 겹침)
-		// TAA 히스토리 (RGBA16F 두 장, 핑퐁). TAA 가 처음 켜질 때 만듦 (EnsureTaaTargets). taaSet[i] = 시간 셋 (t13 hdr, t24 history[1−i])
-		// 이고 출력은 history[i]. historyPostSet[i] = 후처리 셋 (t13 history[i]) — 결과를 hdr 로 되돌려 복사할 때.
+		// TAA 히스토리 (RGBA16F 두 장, 핑퐁). TAA 가 처음 켜질 때 만듦 (EnsureTaaTargets).
+		// taaSet[i] = 시간 셋 (t13 hdr, t24 history[1−i]) 이고 출력은 history[i].
+		// historyPostSet[i] = 후처리 셋 (t13 history[i]) — 결과를 hdr 로 되돌려 복사할 때.
 		TextureHandle history[2];
 		ResourceSetHandle taaSet[2];
 		ResourceSetHandle historyPostSet[2];
 		TemporalState temporal;
-		// 피사계 심도 (docs/features/dof/dof-plan.html, RendererDof.cpp). DOF 가 처음 켜질 때 만듦 (EnsureDofTargets, 1080p 약 12 MB).
+		// 피사계 심도 (docs/features/dof/dof-plan.html, RendererDof.cpp).
+		// DOF 가 처음 켜질 때 만듦 (EnsureDofTargets, 1080p 약 12 MB).
 		//   dofHalf         반해상도 RGBA16F: rgb = 4 픽셀 평균 (밝기 역가중), a = 부호 있는 CoC 반경 (전체 해상도 픽셀, 앞 음수)
 		//   dofTile[0·1]    (w/16)×(h/16) RG16F: x = 앞 최대 반경, y = 뒤 최대 반경. [0] 줄인 것, [1] 이웃까지 넓힌 것
 		//   dofNear·dofFar  반해상도 RGBA16F: 앞 필드 rgb + 덮임 알파, 뒤 필드 rgb + 가중치 합
@@ -1345,24 +1545,32 @@ private:
 		bool dofFailed = false;
 		DofViewState dof;
 		bool HasDof() const { return dofGatherSet.IsValid(); }
-		// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, RendererSsr.cpp). SSR 이 처음 켜질 때 만듦 (EnsureSsrTargets, 1080p 약 16 MB).
-		//   ssrColor   RGBA16F 뷰 크기: rgb = 반사 색 (맞은 자리의 hdr), a = 신뢰도 (0 = 큐브맵 그대로). 디버그 뷰 24 면 진단 색
-		// ssrTraceSet = Layout_SsrTrace (깊이·G-buffer·hdr 를 가리킴), ssrCompositeSet = Layout_SsrComposite { b4, t44 }.
+		// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, RendererSsr.cpp).
+		// SSR 이 처음 켜질 때 만듦 (EnsureSsrTargets, 1080p 약 16 MB).
+		//   ssrColor         RGBA16F 뷰 크기: rgb = 반사 색 (맞은 자리의 hdr), a = 신뢰도 (0 = 큐브맵 그대로).
+		//                    디버그 뷰 24 면 진단 색임.
+		//   ssrTraceSet      Layout_SsrTrace (깊이·G-buffer·hdr 를 가리킴)
+		//   ssrCompositeSet  Layout_SsrComposite { b4, t44 }
 		TextureHandle ssrColor;
 		ResourceSetHandle ssrTraceSet;
 		ResourceSetHandle ssrCompositeSet;
 		bool ssrFailed = false;
 		bool HasSsr() const { return ssrCompositeSet.IsValid(); }
-		// 디퍼드 데칼 (docs/features/decal/decal-plan.html, RendererDecal.cpp). decalSceneSet = Layout_DecalScene { t23 깊이, t26 GB1, t32 GB4, t33 흰색 }:
-		// G-buffer 와 같이 만들고 같이 지움. 노멀·거칠기 데칼 (3단계) 은 데칼 전의 GB1·GB2.a 복사본을 읽음 — 복사 타깃과 두 셋은 처음 쓸 때 만듦
-		// (EnsureDecalCopyTargets, 1080p 약 18.7 MB). decalCopySet = Layout_DecalCopy { t26 GB1, t27 GB2 }, decalSceneCopySet = 장면 셋의 t26·t33 을 복사본으로.
+		// 디퍼드 데칼 (docs/features/decal/decal-plan.html, RendererDecal.cpp).
+		// 노멀·거칠기 데칼 (3단계) 은 데칼 전의 GB1·GB2.a 복사본을 읽음 —
+		// 복사 타깃과 아래 목록의 뒤 두 셋은 처음 쓸 때 만듦 (EnsureDecalCopyTargets, 1080p 약 18.7 MB).
+		//   decalSceneSet      Layout_DecalScene { t23 깊이, t26 GB1, t32 GB4, t33 흰색 }.
+		//                      G-buffer 와 같이 만들고 같이 지움.
+		//   decalCopySet       Layout_DecalCopy { t26 GB1, t27 GB2 }
+		//   decalSceneCopySet  위 장면 셋의 t26·t33 을 복사본으로 바꾼 셋임.
 		ResourceSetHandle decalSceneSet;
 		TextureHandle decalNormalCopy;    // RGBA16F, GB1 그대로
 		TextureHandle decalRoughCopy;     // R8_UNORM, GB2.a
 		ResourceSetHandle decalCopySet;
 		ResourceSetHandle decalSceneCopySet;
 		bool decalCopyFailed = false;     // 만들기 실패 (G-buffer 를 다시 만들 때까지 색 드로우만)
-		// 반사 프로브 캡처 뷰 (RendererReflectionProbe.cpp). 참이면 지터·클러스터·프로브·SSAO·SSS·SSR·효과 패스·스키닝 메시를 뺌
+		// 반사 프로브 캡처 뷰 (RendererReflectionProbe.cpp).
+		// 참이면 지터·클러스터·프로브·SSAO·SSS·SSR·효과 패스·스키닝 메시를 뺌
 		// (docs/features/puddle-water/reflection-probe-plan.html 4.4).
 		bool probeCapture = false;
 		bool tsrOutput = false;       // TSR 출력 뷰 (m_mainPost): 옛 TAA 를 돌리지 않음, 지터 없음
@@ -1374,20 +1582,22 @@ private:
 		bool HasSsao() const { return ssaoSet.IsValid() && ssaoBlurSet.IsValid(); }
 	};
 	// withColor: 최종 출력 텍스처도 만듦 (에디터의 씬 뷰·미리보기). 거짓이면 색은 백버퍼가 맡음 (게임 모드).
-	// colorWidth·colorHeight: 색 텍스처 크기 (0 = 뷰 크기). TSR 렌더 스케일 < 1 이면 메인 뷰는 렌더 크기, 색은 출력 크기.
+	// colorWidth·colorHeight: 색 텍스처 크기 (0 = 뷰 크기).
+	// TSR 렌더 스케일 < 1 이면 메인 뷰는 렌더 크기, 색은 출력 크기.
 	// 실패하면 만든 것을 모두 지우고 false.
 	bool CreateViewTarget(ViewTarget& view, uint32_t width, uint32_t height, bool withColor, const char* name, uint32_t colorWidth = 0, uint32_t colorHeight = 0);
 	void DestroyViewTarget(ViewTarget& view);
-	// Layout_Temporal 셋 (b0, b4, t13 = input, t23 = view.depth, t7 = view.velocity, t24 = history, s6). 속도 디버그·모션 블러·TAA.
+	// Layout_Temporal 셋 (b0, b4, t13 = input, t23 = view.depth, t7 = view.velocity, t24 = history, s6).
+	// 속도 디버그·모션 블러·TAA.
 	ResourceSetHandle CreateTemporalSet(const ViewTarget& view, TextureHandle input, TextureHandle history, const char* debugName);
-	// 게임 모드(오프스크린이 아님): 출력 크기(SetOutputSize)에 맞는 메인 뷰 타깃을 보장함.
+	// 게임 모드(오프스크린이 아님): 출력 크기(SetOutputSize) × TSR 렌더 배율의 메인 뷰 타깃을 보장함.
 	void EnsureGameTarget();
-	// 필요한 것만 만듦 (needBlur → temp + 컴퓨트 블러 셋, needBloom → 축소 체인). 크기가 바뀌었으면 전부 버리고
+	// 필요한 것만 만듦 (needTemp → temp + 컴퓨트 블러 셋, needBloom → 축소 체인). 크기가 바뀌었으면 전부 버리고
 	// 다시 만듦. hdr 는 컴퓨트 블러 셋이 가리킴. 실패하면 false (컴퓨트 셋만 실패하면 true — PS 블러로 감).
 	bool EnsurePostScratch(PostScratch& scratch, TextureHandle hdr, uint32_t width, uint32_t height, bool needTemp, bool needBloom);
 	void DestroyPostScratch(PostScratch& scratch);
-	// view.hdr 가 ShaderResource 상태일 때 부르고, 끝나도 ShaderResource 상태임. 효과가 없어도 깊이를 DepthRead 로 두고
-	// TAA 히스토리 유효 여부를 갱신함.
+	// view.hdr 가 ShaderResource 상태일 때 부르고, 끝나도 ShaderResource 상태임.
+	// 효과가 없어도 깊이를 DepthRead 로 두고 TAA 히스토리 유효 여부를 갱신함.
 	// capture 가 참이면 단계마다 썸네일을 그림 (CapturePostStage).
 	void ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool capture);
 	void EnsureStageThumbs(uint32_t hdrWidth, uint32_t hdrHeight);
@@ -1405,13 +1615,16 @@ private:
 	};
 	void CapturePostStage(RHI::CommandList& cmd, uint32_t stage, const char* name, ResourceSetHandle hdrSet, uint32_t hdrWidth, uint32_t hdrHeight, bool skipGrade);
 	PipelineHandle GetPostPipeline(bool additive);   // FP16 출력, 깊이 없음. additive = One/One 블렌드 (블룸 합성)
-	// 컴퓨트 패스의 PSO (kComputePasses 표). 처음 부를 때 만들고, 실패하면 빈 핸들을 기억해 매 프레임 다시 묻지 않음.
-	// 블러: 빈 핸들이면 ApplyHdrEffects 가 PS 블러로 감. 가중치: 빈 핸들이면 블러를 건너뜀 (두 경로 모두 가중치 버퍼를 읽음).
+	// 컴퓨트 패스의 PSO (kComputePasses 표).
+	// 처음 부를 때 만들고, 실패하면 빈 핸들을 기억해 매 프레임 다시 묻지 않음.
+	// 블러: 빈 핸들이면 ApplyHdrEffects 가 PS 블러로 감.
+	// 가중치: 빈 핸들이면 블러를 건너뜀 (두 경로 모두 가중치 버퍼를 읽음).
 	ComputePipelineHandle GetComputePipeline(ComputePassId pass);
 	// 가우시안 가중치를 m_blurWeights 에 씀 (컴퓨트). PostParams(b4)의 시그마·반경을 쓰므로 호출 전에 올려 둘 것.
 	// 끝나면 버퍼는 ShaderResource 상태 (PS·CS 블러가 t20 으로 읽음).
 	void DispatchBlurWeights(RHI::CommandList& cmd, ComputePipelineHandle pipeline, uint32_t radius);
-	// 블러 한 방향을 컴퓨트로: input(SRV) → output(UAV). 상태 전이(output → UnorderedAccess → ShaderResource)까지 함.
+	// 블러 한 방향을 컴퓨트로: input(SRV) → output(UAV).
+	// 상태 전이(output → UnorderedAccess → ShaderResource)까지 함.
 	// PostParams(b4)는 호출 전에 올려 둘 것.
 	void DispatchBlurCompute(RHI::CommandList& cmd, ComputePipelineHandle pipeline, ResourceSetHandle set, TextureHandle output, uint32_t width, uint32_t height);
 	void UploadPostParams(const PostParamsConstants& params);
@@ -1436,11 +1649,11 @@ private:
 	struct EnvironmentBinding
 	{
 		TextureHandle skybox;          // t9  (없으면 검은 큐브)
-		TextureHandle irradiance;      // t10 (IBL 확산 조도. 없으면 스카이박스 → 반사 큐브 → 검은 큐브 순으로 대체)
+		TextureHandle irradiance;      // t10 (IBL 확산 조도. 없으면 반사 큐브 → 스카이박스 → 검은 큐브 순으로 대체)
 		TextureHandle specular;        // t11 (IBL 반사 프리필터. 없으면 스카이박스 → 검은 큐브)
 		TextureHandle brdfLut;         // t12 (없으면 흰색 2D, 셰이더는 해석적 근사를 씀)
 		uint32_t specularMips = 1;     // t11 의 밉 수 — 거칠기 → 밉 매핑의 끝
-		float irradianceLod = 0.0f;    // t10 을 읽을 밉. 진짜 조도 큐브면 0, 스카이박스로 대체하면 끝에서 두 번째 밉(면당 2×2)
+		float irradianceLod = 0.0f;    // t10 을 읽을 밉. 진짜 조도 큐브면 0, 반사 큐브·스카이박스로 대체하면 끝에서 두 번째 밉(면당 2×2)
 		bool hasEnvironment = false;   // 거짓이면 셰이더가 ambientColor 를 씀
 		bool hasBrdfLut = false;
 		float iblIntensity = 1.0f;
@@ -1454,29 +1667,32 @@ private:
 		}
 	};
 	void ResolveEnvironment(const SceneEnvironment& environment);   // → m_environment
-	// 프레임 셋(b0, b2, t8, s4, t9, s5, t10, t11, t12, b5, b6, t14, t15)을 m_environment 의 텍스처로 만듦.
+	// 프레임 셋(b0, b2, t8, s4, t9, s5, t10, t11, t12, b5, b6, t14, t15, t30, t31, t24, t43, t47)을
+	// m_environment·비 차폐 맵·웅덩이 파동·반사 프로브 텍스처로 만듦.
 	// 꽂힌 텍스처가 바뀔 때만 다시 만듦 (ResourceSet 은 값 객체).
 	bool UpdateFrameSet();
-	// b1: m_objects[object] 의 미리 계산한 행렬을 올림 (+ 스킨이면 b7). withHistory = 속도용 지난 World·팔레트(b13)도 올림 —
+	// b1: m_objects[object] 의 미리 계산한 행렬을 올림 (+ 스킨이면 b7).
+	// withHistory = 속도용 지난 World·팔레트(b13)도 올림 —
 	// 메인·미리보기 패스는 참, 그림자 패스는 거짓 (그림자는 속도를 쓰지 않음. prevWorld 는 world 로 채움).
 	void UploadObjectConstants(uint32_t object, bool withHistory);
-	// 방향광 단일 뷰 (CSM 끔). follow = 카메라를 따라감 (ShadowSettings::singleFollowCamera), 아니면 월드 (0, 2, 0) 에 고정
+	// 방향광 단일 뷰 (CSM 끔).
+	// follow = 카메라를 따라감 (ShadowSettings::singleFollowCamera), 아니면 월드 (0, 2, 0) 에 고정
 	DirectX::XMMATRIX ComputeLightViewProj(const GpuLight& light, const Camera& camera, bool follow) const;
 	// 스팟: 원뿔을 담는 정사각 원근 절두체. outTanHalfFov = tan(시야각 / 2) (텍셀의 월드 크기 계수를 구할 때 씀)
 	DirectX::XMMATRIX ComputeSpotViewProj(const GpuLight& light, float& outTanHalfFov) const;
-	// 포인트: 큐브 6면 중 face 번째 (+X, −X, +Y, −Y, +Z, −Z — D3D 큐브맵 면 순서). 시야각은 PCF 여백만큼 90°
-	// 보다 조금 넓음.
+	// 포인트: 큐브 6면 중 face 번째 (+X, −X, +Y, −Y, +Z, −Z — D3D 큐브맵 면 순서).
+	// 시야각은 PCF 여백만큼 90°보다 조금 넓음.
 	DirectX::XMMATRIX ComputePointFaceViewProj(const GpuLight& light, uint32_t face) const;
 
-	// 다중 광원 그림자. lights[i].shadowIndex 를 채우고 m_shadowViews 를 만듦 (Render 가
-	// UploadPerFrameConstants 보다 먼저 부름).
+	// 다중 광원 그림자. lights[i].shadowIndex 를 채우고 m_shadowViews 를 만듦
+	// (Render 가 UploadPerFrameConstants 보다 먼저 부름).
 	void BuildShadowViews(const Camera& camera, std::vector<GpuLight>& lights);
 	// 씬의 조명을 GPU 배치로 옮김 (방향 정규화, shadowIndex = −1) → m_gpuLights
 	void BuildGpuLights(const Scene& scene);
 	// 조명 구조체 버퍼(t15)와 b2 를 올림. 버퍼가 모자라면 두 배로 다시 만들고 프레임 셋을 다시 만들게 함.
 	bool UploadLights(const Scene& scene);
-	// 방향광 CSM: 카메라 절두체를 N 조각으로 나눠 조각마다 직교 뷰를 만듦 (경계 구 + 텍셀 스냅). 첫
-	// 캐스케이드의 뷰 번호를 돌려줌 (실패 시 UINT32_MAX).
+	// 방향광 CSM: 카메라 절두체를 N 조각으로 나눠 조각마다 직교 뷰를 만듦 (경계 구 + 텍셀 스냅).
+	// 첫 캐스케이드의 뷰 번호를 돌려줌 (실패 시 UINT32_MAX).
 	uint32_t AddCascadeViews(const Camera& camera, const GpuLight& light, uint32_t lightIndex);
 	// 새 뷰의 번호를 돌려줌. 자리가 없으면 UINT32_MAX.
 	uint32_t AddShadowView(const DirectX::XMMATRIX& viewProj, uint32_t x, uint32_t y, uint32_t size, const DirectX::XMFLOAT4& params, uint32_t lightIndex, uint32_t atlas, DirectX::XMFLOAT2 depthRange);
@@ -1484,15 +1700,19 @@ private:
 
 	const GpuMesh* GetOrCreateGpuMesh(const Mesh& mesh);
 	const GpuMaterial* GetOrCreateGpuMaterial(const Material& material, const Scene* scene);
-	// mirrored: 월드 행렬의 행렬식이 음수(반사)인 오브젝트. 감기 순서가 뒤집히므로 앞면
-	// 정의(frontCounterClockwise)를 반대로 둠.
-	// PSO 핸들은 "Desc 를 가르는 몇 비트"를 키로 여기서 한 번 더 캐시함 — 드로우마다 Desc 전체를 복사·해시해
-	// Device 캐시를 찾지 않음. 셰이더 핫리로드(BuildPassDescs)가 비움.
-	// ocean: Gerstner 바다 드로우 (Pass_Ocean·Pass_GBufferOcean 에서 시작, 키 비트 12). 스킨 정점 포맷이면 무시함.
-	// lodFade: 메시 LOD 크로스페이드 변형 (인스턴스 변형에만, 키 비트 14).
+	// PSO 핸들은 "Desc 를 가르는 몇 비트"를 키로 여기서 한 번 더 캐시함 —
+	// 드로우마다 Desc 전체를 복사·해시해 Device 캐시를 찾지 않음.
+	// 셰이더 핫리로드(BuildPassDescs)가 비움.
+	//   mirrored  월드 행렬의 행렬식이 음수(반사)인 오브젝트.
+	//             감기 순서가 뒤집히므로 앞면 정의(frontCounterClockwise)를 반대로 둠.
+	//   ocean     Gerstner 바다 드로우 (Pass_Ocean·Pass_GBufferOcean 에서 시작, 키 비트 12).
+	//             스킨 정점 포맷이면 무시함.
+	//   lodFade   메시 LOD 크로스페이드 변형 (인스턴스 변형에만, 키 비트 14).
 	PipelineHandle GetPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored = false, bool ocean = false, bool instanced = false, bool lodFade = false);
-	// alphaTest: 알파 테스트 변형 (Pass_ShadowAlpha·Pass_ShadowAlphaSkin, 키 비트 10). 컷아웃 재질이나 디졸브 중인 오브젝트.
-	// noBias: 깊이 바이어스 없는 변형 (키 비트 11) — 비 차폐 맵. 그림자의 기울기 바이어스는 위에서 본 경사 지붕을 수십 cm 아래로 밀어냄.
+	// alphaTest: 알파 테스트 변형 (Pass_ShadowAlpha·Pass_ShadowAlphaSkin, 키 비트 10).
+	// 컷아웃 재질이나 디졸브 중인 오브젝트.
+	// noBias: 깊이 바이어스 없는 변형 (키 비트 11) — 비 차폐 맵.
+	// 그림자의 기울기 바이어스는 위에서 본 경사 지붕을 수십 cm 아래로 밀어냄.
 	PipelineHandle GetShadowPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored = false, bool alphaTest = false, bool noBias = false, bool instanced = false);
 	PipelineHandle GetSkyPipeline();   // 정점 속성 0개, 깊이 LessEqual + 쓰기 끔, 컬링 없음
 	PipelineHandle GetTonemapPipeline();
@@ -1522,25 +1742,41 @@ private:
 	BufferHandle m_shadowsCB;             // b6 Shadows (프레임에 한 번)
 
 	// 갱신 빈도별 레이아웃 (LayoutId 순서). 선언 사본(m_layoutDescs)은 패스별 바인딩 대조가 씀.
-	//   Layout_Frame     b0 (VS|PS), b2 (PS), t8 그림자 맵, s4 비교 샘플러, t9 스카이박스, s5, t10~t12 IBL (모두 PS), b5 그림자 패스 행렬 (VS), b6 그림자 뷰 배열 (PS), t14 CSM, t15 조명 구조체 버퍼, t30·t31 클러스터 (모두 PS)
-	//   Layout_Object    b1, b7 스킨 팔레트, b13 지난 팔레트 (VS), b9 바다 (VS|PS)
-	//   Layout_Material  b3 (VS|PS), t0 알베도, t1 노멀, t2 금속성/거칠기, t3 AO, t4 발광, t5 반사 세기, t6 반사 색, t16~t18 클리어코트, t19 투과, t20 디졸브 노이즈, t33~t37 캐릭터 재질, s0 (모두 PS)
-	//   Layout_Post      b0, b4, t13, s6, t20 가중치 (모두 PS)
-	//   Layout_BlurCompute b4, t13 입력, u0 출력, t20 가중치 (모두 CS)
-	//   Layout_BlurWeights b4, u0 가중치 버퍼 (모두 CS)
-	//   나머지 (파티클·G-buffer·SSAO·시간·클러스터 비닝·UI) 는 CreateLayouts 에 적음. 모두 Layout_Count = 35 개 (Layout_Outline 은 2단계 외곽선, Layout_InstanceCull 은 4단계 GPU 컬링, Layout_Dof* 다섯은 피사계 심도, Layout_Ssr* 둘은 화면 공간 반사, Layout_RainWave* 둘은 웅덩이 파동, Layout_Probe* 둘은 반사 프로브).
+	//   Layout_Frame        b0 (VS|PS), b2 (PS), t8 그림자 맵, s4 비교 샘플러,
+	//                       t9 스카이박스, s5, t10~t12 IBL (모두 PS),
+	//                       b5 그림자 패스 행렬 (VS), b6 그림자 뷰 배열 (PS),
+	//                       t14 CSM, t15 조명 구조체 버퍼, t30·t31 클러스터 (모두 PS),
+	//                       t24 비 차폐 맵 (VS|PS), t43 웅덩이 파동 (PS), t47 반사 프로브 (PS)
+	//   Layout_Object       b1 (VS|PS), b7 스킨 팔레트, b13 지난 팔레트 (모두 VS),
+	//                       b9 바다 (VS|PS), t21 인스턴스 행렬 (VS)
+	//   Layout_Material     b3 (VS|PS), t0 알베도, t1 노멀, t2 금속성/거칠기, t3 AO,
+	//                       t4 발광, t5 반사 세기, t6 반사 색, t16~t18 클리어코트,
+	//                       t19 투과, t20 디졸브 노이즈, t33~t37 캐릭터 재질, s0 (모두 PS)
+	//   Layout_Post         b0, b4, t13, s6, t20 가중치 (모두 PS)
+	//   Layout_BlurCompute  b4, t13 입력, u0 출력, t20 가중치 (모두 CS)
+	//   Layout_BlurWeights  b4, u0 가중치 버퍼 (모두 CS)
+	// 나머지 (파티클·G-buffer·SSAO·시간·클러스터 비닝·UI) 는 CreateLayouts 에 적음.
+	// 모두 Layout_Count = 41 개임. 나머지 중 일부는 아래와 같음:
+	//   Layout_Outline       2단계 외곽선
+	//   Layout_InstanceCull  4단계 GPU 컬링
+	//   Layout_Dof*          다섯 개, 피사계 심도
+	//   Layout_Ssr*          둘, 화면 공간 반사
+	//   Layout_RainWave*     둘, 웅덩이 파동
+	//   Layout_Probe*        둘, 반사 프로브
 	BindingLayoutHandle m_layouts[Layout_Count];
 	BindingLayoutDesc m_layoutDescs[Layout_Count];
 	ResourceSetHandle m_frameSet;
 	ResourceSetHandle m_objectSet;
 
-	// 패스별 PSO Desc 의 고정 부분 (BuildPassDescs 가 표에서 채움). 설정·재질에 따라 달라지는 필드는 Get*Pipeline 이 덮어씀.
-	//   Pass_Main     셰이더·레이아웃 { 프레임, 오브젝트, 재질 }
-	//   Pass_Shadow   VS만, RTV 0개, DSV D32_FLOAT, 깊이 바이어스
-	//   Pass_ShadowAlpha  Pass_Shadow + 알파 테스트 PS, 레이아웃 { 프레임, 오브젝트, 재질 } (컷아웃 재질·디졸브 중인 오브젝트)
-	//   Pass_Sky      프레임 레이아웃 하나만 씀
-	//   Pass_Tonemap  풀스크린 삼각형, 깊이 없음
-	//   Pass_Post     블러·블룸 (톤 패스와 같은 모양, PS 만 다름). RTV 는 FP16
+	// 패스별 PSO Desc 의 고정 부분 (BuildPassDescs 가 표에서 채움).
+	// 설정·재질에 따라 달라지는 필드는 Get*Pipeline 이 덮어씀.
+	//   Pass_Main         셰이더·레이아웃 { 프레임, 오브젝트, 재질 }
+	//   Pass_Shadow       VS만, RTV 0개, DSV D32_FLOAT, 깊이 바이어스
+	//   Pass_ShadowAlpha  Pass_Shadow + 알파 테스트 PS, 레이아웃 { 프레임, 오브젝트, 재질 }
+	//                     (컷아웃 재질·디졸브 중인 오브젝트)
+	//   Pass_Sky          프레임 레이아웃 하나만 씀
+	//   Pass_Tonemap      풀스크린 삼각형, 깊이 없음
+	//   Pass_Post         블러·블룸 (톤 패스와 같은 모양, PS 만 다름). RTV 는 FP16
 	PipelineStateDesc m_passDesc[Pass_Count];
 	PipelineStateDesc m_postAddDesc;   // Pass_Post + 가산 블렌드
 	// PSO 핸들 캐시 (작은 키 → 핸들). 키는 Get*PipelineFor 가 만듦.
@@ -1555,8 +1791,10 @@ private:
 
 	// ---- 클러스터 (3b) ----
 	static constexpr uint32_t kInitialClusterLightRefs = 16384;   // t31 처음 원소 수 (64KB)
-	// 상한 (4MB). 넘치면 버리고 Stats::clusterOverflow. 버퍼는 필요한 만큼만 두 배씩 키우고 업로드도 실제 개수만큼이라, 상한을 올려도
-	// 실제 쌍이 적은 씬의 비용은 그대로임. 262,144 에서는 Intel Sponza 촛불 1만 개(range 2 m)가 시점에 따라 약 46~49만 쌍이라 넘쳤음 (2026-11-21)
+	// 상한 (4MB). 넘치면 버리고 Stats::clusterOverflow.
+	// 버퍼는 필요한 만큼만 두 배씩 키우고 업로드도 실제 개수만큼이라,
+	// 상한을 올려도 실제 쌍이 적은 씬의 비용은 그대로임.
+	// 262,144 에서는 Intel Sponza 촛불 1만 개(range 2 m)가 시점에 따라 약 46~49만 쌍이라 넘쳤음 (2026-11-21)
 	static constexpr uint32_t kMaxClusterLightRefs = 1048576;
 	static constexpr uint32_t kClusterViews = 2;   // 0 메인, 1 카메라 미리보기
 	BufferHandle m_clusterGridBuffer;              // t30 Dynamic, uint2 × kClusterCount
@@ -1565,8 +1803,9 @@ private:
 	std::vector<uint32_t> m_clusterGridScratch[kClusterViews];    // (시작, 개수) 쌍을 펼친 것 — 길이 2 × kClusterCount
 	std::vector<uint32_t> m_clusterIndexScratch[kClusterViews];   // 조명 번호 목록
 	bool m_clusterBuilt[kClusterViews] = {};                      // 이번 프레임에 그 뷰를 비닝했는가
-	// GPU 비닝 (RendererClusterBin.cpp). t30·t31 은 CPU 경로와 다른 Default + UAV 버퍼 두 개 — 프레임 셋이 경로에 따라 둘 중
-	// 하나를 꽂음 (m_frameSetClusterGpu). t31 은 처음부터 상한 크기 (GPU 는 개수를 세기 전에 버퍼가 있어야 함).
+	// GPU 비닝 (RendererClusterBin.cpp). t30·t31 은 CPU 경로와 다른 Default + UAV 버퍼 두 개 —
+	// 프레임 셋이 경로에 따라 둘 중 하나를 꽂음 (m_frameSetClusterGpu).
+	// t31 은 처음부터 상한 크기 (GPU 는 개수를 세기 전에 버퍼가 있어야 함).
 	BufferHandle m_clusterBinCB[kClusterViews];   // b13 Dynamic, 뷰마다
 	BufferHandle m_lightBoundsBuffer;             // t7 Dynamic, float4 × m_clusterGpuLightCapacity (월드 경계 구)
 	BufferHandle m_clusterViewBounds;             // u0 Default, float4 × 용량 (뷰 공간 경계 구)
@@ -1575,8 +1814,9 @@ private:
 	BufferHandle m_clusterGridGpu;                // u3 / t30 Default, uint2 × kClusterCount
 	BufferHandle m_clusterIndexGpu;               // u4 / t31 Default, uint × kMaxClusterLightRefs
 	BufferHandle m_clusterStatsBuffer;            // u5 Default, uint × kClusterStatCount
-	// 통계 리드백 링. kFrameCount 보다 넉넉히 둠 — D3D11 은 드라이버가 몇 프레임을 쌓아 두므로 2 프레임 전 복사가 아직 안 끝났을
-	// 수 있음. 읽지 못한 슬롯은 덮어쓰지 않아 (그 프레임은 복사를 건너뜀), 읽은 값은 항상 한 프레임의 온전한 통계임.
+	// 통계 리드백 링. kFrameCount 보다 넉넉히 둠 —
+	// D3D11 은 드라이버가 몇 프레임을 쌓아 두므로 2 프레임 전 복사가 아직 안 끝났을 수 있음.
+	// 읽지 못한 슬롯은 덮어쓰지 않아 (그 프레임은 복사를 건너뜀), 읽은 값은 항상 한 프레임의 온전한 통계임.
 	static constexpr uint32_t kClusterStatsSlots = 4;
 	BufferHandle m_clusterStatsReadback[kClusterStatsSlots];     // Staging
 	bool m_clusterStatsPending[kClusterStatsSlots] = {};         // 그 슬롯에 아직 읽지 않은 복사가 있음
@@ -1632,8 +1872,9 @@ private:
 	std::vector<ParticleSortStep> m_particleSortSteps;   // k = 2, 4, … 마다 j = k/2 … 1 순서. 큰 N 은 작은 N 의 단계 목록을 앞에 그대로 가짐
 	uint32_t m_particleSortStepCount = 0;                // m_particleSortSteps 가 정렬할 수 있는 최대 길이
 
-	// 이미터 하나의 GPU 상태. 키 = 오브젝트 ID × 16 + 그 오브젝트 안에서 몇 번째 이미터인지 (undo·씬 로드가 오브젝트를
-	// 다시 만들어도 ID 가 같으면 이어서 씀). 이번 프레임에 보이지 않은 키는 UpdateParticleEmitters 가 지움.
+	// 이미터 하나의 GPU 상태. 키 = 오브젝트 ID × 16 + 그 오브젝트 안에서 몇 번째 이미터인지
+	// (undo·씬 로드가 오브젝트를 다시 만들어도 ID 가 같으면 이어서 씀).
+	// 이번 프레임에 보이지 않은 키는 UpdateParticleEmitters 가 지움.
 	struct GpuEmitter
 	{
 		BufferHandle particles;          // Default, SRV + UAV, stride kParticleStride, capacity 개
@@ -1656,8 +1897,10 @@ private:
 		uint32_t spawnCount = 0;   // 이번 프레임에 원하는 생성 수 (Emit 디스패치 크기)
 		uint32_t seed = 0;         // 프레임마다 1 씩
 		float spawnCarry = 0.0f;   // 정수로 떨어지지 않은 생성 수 (다음 프레임으로 넘김)
-		// 쉬는 이미터 판정 (particle-idle-skip-plan 2.1). drainLeft = 버퍼에 있을 수 있는 입자가 모두 죽기까지 남은 시간의 상한 (초).
-		// SimulateParticles 가 Sim 을 기록한 프레임에만 줄이고 채움 (GPU 나이가 실제로 는 프레임). 0 이고 낼 입자가 없으면 쉼.
+		// 쉬는 이미터 판정 (particle-idle-skip-plan 2.1).
+		// drainLeft = 버퍼에 있을 수 있는 입자가 모두 죽기까지 남은 시간의 상한 (초).
+		// SimulateParticles 가 Sim 을 기록한 프레임에만 줄이고 채움 (GPU 나이가 실제로 늘어나는 프레임).
+		// 0 이고 낼 입자가 없으면 쉼.
 		float drainLeft = 0.0f;
 		float stepDt = 0.0f;          // 이번 프레임 b8 의 deltaTime (UpdateParticleEmitters 가 적음)
 		float spawnLifetime = 0.0f;   // 이번 프레임 b8 의 lifetime — 이번에 태어나는 입자의 수명 상한
@@ -1729,7 +1972,7 @@ private:
 		float strokePeaks[8] = {};            // 뇌격 세기
 		float duration = 0.0f;                // 잔광까지 끝나는 시각 (낙뢰 시작 기준 초)
 		std::vector<LightningPoint> points;   // 이번 낙뢰의 모양 (본줄기 + 가지)
-		uint32_t lightAnchors = 0;            // 점광원 위치로 쓸 본줄기 점 수 (points 앞쪽 = 본줄기)
+		uint32_t lightAnchors = 0;            // 지금은 쓰지 않음 (본줄기 점 수는 mainCount)
 		uint32_t mainCount = 0;               // 본줄기 점 수
 		bool pointsDirty = false;             // 버퍼에 다시 올려야 함
 		float curve = 0.0f;                   // 이번 프레임 곡선 값
@@ -1756,7 +1999,8 @@ private:
 	float m_lightningFlashAmbient = 1.0f;           // IBL 세기·앰비언트 배율 (번쩍임이 없으면 1)
 	float m_lightningFlashSky = 0.0f;               // b0 outputParams.w = 하늘 배율 − 1 (번쩍임이 없으면 0)
 	double m_lightningTime = 0.0;                   // 번개 시계 = 효과 시간 dt 의 합
-	// 바다: 이번 프레임의 첫 번째 바다 (CollectOcean) 와 b9. 지난 위상은 time − dt 가 아니라 지난 프레임에 실제로 쓴 시간으로 만듦.
+	// 바다: 이번 프레임의 첫 번째 바다 (CollectOcean) 와 b9.
+	// 지난 위상은 time − dt 가 아니라 지난 프레임에 실제로 쓴 시간으로 만듦.
 	struct FrameOcean
 	{
 		bool active = false;
@@ -1793,8 +2037,10 @@ private:
 	FrameRain m_frameRain;
 	BufferHandle m_rainCB;                 // b8 Dynamic (RainConstants). 비가 있는 프레임에 한 번
 	ResourceSetHandle m_rainSet;           // Layout_Rain { b8, t0 튐 플립북, s0 }
-	// 웅덩이 파동 (RendererRainWaves.cpp). 높이 세 장을 돌려 씀: 걸음마다 h[n−1] = m_waveHeights[(m_waveCurrent + 2) % 3],
-	// h[n] = m_waveHeights[m_waveCurrent], h[n+1] → m_waveHeights[(m_waveCurrent + 1) % 3]. 셋은 m_waveCurrent 별로 미리 만들어 둠.
+	// 웅덩이 파동 (RendererRainWaves.cpp). 높이 세 장을 돌려 씀.
+	// 걸음마다 h[n−1] = m_waveHeights[(m_waveCurrent + 2) % 3], h[n] = m_waveHeights[m_waveCurrent],
+	// h[n+1] → m_waveHeights[(m_waveCurrent + 1) % 3].
+	// 리소스 셋은 m_waveCurrent 별로 미리 만들어 둠.
 	struct FrameWave
 	{
 		bool active = false;                 // 이번 프레임 b0 rainWave 가 유효 (기울기 텍스처를 한 번이라도 씀)
@@ -1857,7 +2103,8 @@ private:
 	bool m_probeCaptureActive = false;              // 캡처 패스 중 (DrawItems 가 스키닝 메시를 건너뜀)
 	uint64_t m_probeCaptureCount = 0;               // 지금까지 찍은 횟수 (통계·로그)
 	uint64_t m_probeFrame = 0;                      // PrepareReflectionProbes 를 부른 횟수 (ProbeState::seenFrame)
-	// 디퍼드 데칼 (RendererDecal.cpp). 데칼 컴포넌트마다 상수버퍼 (b3, Dynamic) 와 데칼 셋 하나. 씬에서 사라진 데칼은 다음 Prepare 가 지움.
+	// 디퍼드 데칼 (RendererDecal.cpp). 데칼 컴포넌트마다 상수버퍼 (b3, Dynamic) 와 데칼 셋 하나.
+	// 씬에서 사라진 데칼은 다음 Prepare 가 지움.
 	struct GpuDecal
 	{
 		BufferHandle constants;
@@ -1901,7 +2148,7 @@ private:
 	float m_waveIdleTime = 0.0f;           // 마지막 발이 사라진 뒤 지난 시간 (반감기 10 번이 지나면 멈추고 지움)
 	uint64_t m_waveRainObject = 0;         // 파동을 만든 Rain 오브젝트 (바뀌면 지움)
 	uint64_t m_waveStepCount = 0;          // 지금까지 돈 걸음 수 (시험용 발 pulse 는 0 번째 걸음만, circle 의 시간)
-	bool m_waveTexturesReady = false;      // 기울기 텍스처에 한 번이라도 썼음 (아니면 검은 텍스처를 꽂음)
+	bool m_waveTexturesReady = false;      // 기울기 텍스처에 한 번이라도 썼음 (아니면 흰 텍스처를 꽂음)
 	TextureHandle m_frameSetRainWave;      // 프레임 셋 t43 에 지금 꽂힌 텍스처 (바뀌면 UpdateFrameSet 이 셋을 다시 만듦)
 	TextureHandle m_frameSetProbes;        // 프레임 셋 t47 에 지금 꽂힌 프로브 배열
 	// 발 접촉 기억 (WaterInteractor, 4단계): 발마다 지난 월드 위치·닿았는지. 키 = 오브젝트 id × 64 + 발 번호
@@ -1980,12 +2227,17 @@ private:
 	TextureHandle m_csmMap;   // 방향광 CSM 전용 아틀라스 (kCsmAtlasWidth × kCsmAtlasHeight, 같은 비교 샘플러)
 
 	// 뷰 타깃. 메인: 에디터면 씬 뷰 크기(SetSceneTarget, color 있음), 게임 모드면 출력 크기(EnsureGameTarget,
-	// color 없음 — 톤 패스가 백버퍼에 씀). 미리보기: 선택한 카메라 오브젝트의 시점 (SetPreviewTarget).
+	// color 없음 — 톤 패스가 백버퍼에 씀). 둘 다 hdr·깊이는 그 크기 × TSR 렌더 배율.
+	// 미리보기: 선택한 카메라 오브젝트의 시점 (SetPreviewTarget).
 	ViewTarget m_mainView;
 	ViewTarget m_previewView;
-	// TSR (RendererTsr.cpp). m_mainView 는 렌더 크기로 그리고 (color 만 출력 크기), TSR 이 m_mainPost.hdr (출력 크기) 에 씀. 그 뒤 후처리·톤·외곽선·
-	// 캔버스는 m_mainPost 를 씀. m_mainPost 의 깊이는 배율 1 이면 m_mainView.depth 를 빌리고 (borrowedDepth), 아니면 TSR 깊이 PS 가 만든 출력 크기 D24S8.
-	// 속도는 m_mainView.velocity 를 빌림 (모션 블러가 UV 로 읽음). TSR 경로가 아닌 프레임은 쓰지 않음 (옛 경로 그대로).
+	// TSR (RendererTsr.cpp).
+	// m_mainView 는 렌더 크기로 그리고 (color 만 출력 크기), TSR 이 m_mainPost.hdr (출력 크기) 에 씀.
+	// 그 뒤 후처리·톤 패스·외곽선·캔버스는 m_mainPost 를 씀.
+	// m_mainPost 의 깊이는 배율 1 이면 m_mainView.depth 를 빌리고 (borrowedDepth),
+	// 아니면 TSR 깊이 PS 가 만든 출력 크기 D24S8 을 씀.
+	// 속도는 m_mainView.velocity 를 빌림 (모션 블러가 UV 로 읽음).
+	// TSR 경로가 아닌 프레임은 쓰지 않음 (옛 경로 그대로).
 	struct TsrTargets
 	{
 		TextureHandle history[2];      // 출력 크기 RGBA16F (SRV + UAV). [current] 에 쓰고 [current ^ 1] 을 읽음
@@ -2052,19 +2304,20 @@ private:
 	std::unordered_map<const Mesh*, GpuMesh> m_gpuMeshes;
 	std::unordered_map<const Material*, GpuMaterial> m_gpuMaterials;
 	std::vector<DrawItem> m_drawList;
-	// 메시 LOD: 연결된 메시를 쓰는 오브젝트의 먼 메시 항목 (m_drawList 와 같은 순서로 정렬). 카메라 뷰의 DrawItems 만 봄 —
-	// 그림자·비 차폐·외곽선·GPU 컬링·통계는 m_drawList 만 보므로 이 기능과 무관함.
+	// 메시 LOD: 연결된 메시를 쓰는 오브젝트의 먼 메시 항목 (정렬하지 않음 — 오브젝트 순회 순서).
+	// 카메라 뷰의 DrawItems 만 봄 — 그림자·비 차폐·외곽선·GPU 컬링·통계는 m_drawList 만 보므로 이 기능과 무관함.
 	std::vector<DrawItem> m_farItems;
-	uint64_t m_lodStamp = 0;   // BuildDrawList 마다 1 증가 (GpuMesh::lodStamp)
+	uint64_t m_lodStamp = 0;   // RebuildDrawList 마다 1 증가 (GpuMesh::lodStamp)
 	std::vector<const DrawItem*> m_blendedScratch;   // DrawItems 가 뷰마다 거리순으로 다시 정렬하는 블렌딩 항목 (재사용 버퍼)
 	std::vector<const DrawItem*> m_visibleScratch;   // 패스(뷰)마다 컬링을 통과한 불투명 항목 (정렬 순서 유지). 인스턴싱 배치의 입력
 	// 인스턴싱 (3단계)
 	std::vector<InstanceRun> m_instanceRuns;         // PrepareInstanceRuns 의 결과 (m_visibleScratch 를 나눈 것)
 	std::vector<InstanceData> m_instanceData;        // t21 에 올릴 행렬 (m_objects 순서)
 	std::vector<uint32_t> m_instanceStreamData;      // 이번 패스의 인스턴스 스트림 (배치마다 오브젝트 번호)
-	// 메시 LOD (DrawItems). 보이는 목록을 가까운 항목 · 먼 항목 · 경계의 가까운 항목 · 경계의 먼 항목 순으로 이어 붙임 — 같은 키가
-	// 붙어 있어야 배치가 끊기지 않고, 크로스페이드 배치는 다른 PSO 라 섞이면 안 됨. m_visibleFade 는 m_visibleScratch 와 같은 길이의
-	// 크로스페이드 비트 (LodFade.hlsli, 0 = 없음).
+	// 메시 LOD (DrawItems).
+	// 보이는 목록을 가까운 항목 · 먼 항목 · 경계의 가까운 항목 · 경계의 먼 항목 순으로 이어 붙임 —
+	// 같은 키가 붙어 있어야 배치가 끊기지 않고, 크로스페이드 배치는 다른 PSO 라 섞이면 안 됨.
+	// m_visibleFade 는 m_visibleScratch 와 같은 길이의 크로스페이드 비트임 (LodFade.hlsli, 0 = 없음).
 	struct FadeEntry
 	{
 		const DrawItem* item;
@@ -2078,7 +2331,8 @@ private:
 	uint32_t m_instanceCapacity = 0;
 	BufferHandle m_instanceStream;                   // 슬롯 1 정점 버퍼 (uint, Dynamic). 패스마다 통째로 다시 올림
 	uint32_t m_instanceStreamCapacity = 0;
-	// GPU 컬링 (4단계). 배치는 m_drawList 의 [firstItem, firstItem + itemCount), 스트림 구간은 CullBatch::streamBase 부터 itemCount 칸.
+	// GPU 컬링 (4단계). 배치는 m_drawList 의 [firstItem, firstItem + itemCount),
+	// 스트림 구간은 CullBatch::streamBase 부터 itemCount 칸.
 	struct CullBatchRange
 	{
 		uint32_t firstItem = 0;
@@ -2109,12 +2363,15 @@ private:
 	uint32_t m_cullVerifyFrames = 0;                 // 검증한 프레임 수 / 그중 배치 수가 하나라도 다른 프레임 수
 	uint32_t m_cullVerifyMismatchFrames = 0;
 	std::vector<ObjectData> m_objects;               // 이번 프레임에 그릴 오브젝트 (DrawItem::object 가 가리킴). BuildDrawList 가 채움
-	// 속도 버퍼의 오브젝트 상태. 월드 행렬은 id 로 찾는 표 한 벌(MotionTable — 할당 없이 덮어씀), 스키닝 팔레트는 두 벌을 맞바꿈
-	// ([m_motionCurrent] = 이번 프레임, 나머지 = 지난 프레임, 씬의 팔레트 그대로 전치 전). 표의 paletteOffset 은 그 프레임의 벌 안 위치.
+	// 속도 버퍼의 오브젝트 상태. 월드 행렬은 id 로 찾는 표 한 벌(MotionTable — 할당 없이 덮어씀),
+	// 스키닝 팔레트는 두 벌을 맞바꿈
+	// ([m_motionCurrent] = 이번 프레임, 나머지 = 지난 프레임, 씬의 팔레트 그대로 전치 전).
+	// 표의 paletteOffset 은 그 프레임의 벌 안 위치.
 	MotionTable m_motionTable;
 	std::vector<DirectX::XMFLOAT4X4> m_motionPalettes[2];
 	uint32_t m_motionCurrent = 0;
-	// BuildDrawList 의 계층 순회 스택. 프레임마다 재사용함. 칸 하나 = 자식이 있는 오브젝트 하나 + 그 월드 행렬 + 다음에 방문할 자식 번호.
+	// BuildDrawList 의 계층 순회 스택. 프레임마다 재사용함.
+	// 칸 하나 = 자식이 있는 오브젝트 하나 + 그 월드 행렬 + 다음에 방문할 자식 번호.
 	struct HierarchyFrame
 	{
 		const GameObject* node;
@@ -2127,8 +2384,9 @@ private:
 	std::vector<HierarchyFrame> m_hierarchyStack;
 
 	// ---- 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html, RendererDrawListCache.cpp) ----
-	// 칸 하나 = RebuildDrawList 가 방문한 오브젝트 하나 (메시가 없는 것도 — 자식에게 월드 행렬을 넘기고 이미터일 수 있음). 순서는 방문 순서
-	// (부모 → 자식)라 앞에서부터 돌면 부모가 항상 먼저 처리됨.
+	// 칸 하나 = RebuildDrawList 가 방문한 오브젝트 하나
+	// (메시가 없는 것도 포함 — 자식에게 월드 행렬을 넘기거나 이미터일 수 있음).
+	// 순서는 방문 순서 (부모 → 자식)라 앞에서부터 돌면 부모가 항상 먼저 처리됨.
 	struct DrawCacheNode
 	{
 		const GameObject* object = nullptr;   // 구조 번호가 그대로인 동안만 유효 (지우면 번호가 오름)

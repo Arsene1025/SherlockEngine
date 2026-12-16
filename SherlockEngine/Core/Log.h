@@ -9,13 +9,15 @@
 
 // Logger.
 //
-// 호출부는 자유 함수 파사드(Log::Info/Warn/Error)만 씀. 내부 구현은 아래 싱크들이 맡음.
-//   - 레벨: Debug < Info < Warn < Error. SetMinLevel 로 정한 레벨보다 낮은 로그는 어디에도 출력되지 않음.
-//   - 싱크 네 개: 콘솔(stdout), OutputDebugString(VS 출력 창), 파일(exe 기준 경로), 메모리 히스토리(ImGui 콘솔).
-//   - 콘솔: SubSystem 이 Windows 라 콘솔이 없음. Init 이 부모 콘솔에 붙거나(AttachConsole), 부모 콘솔이 없고
-//     allocConsole 이 true 면 새로 엶. stdout 이 이미 파이프로 리다이렉트되어 있으면(캡처 스크립트) 그대로
-//     씀.
-//   - 스레드 안전: 뮤텍스 하나로 보호함. 로더 스레드가 생겨도 줄이 섞이지 않음.
+// 호출부는 자유 함수 파사드(Log::Info/Warn/Error)만 씀. 내부 구현은 싱크들이 맡고, 동작은 아래와 같음.
+//   레벨         Debug < Info < Warn < Error.
+//                SetMinLevel 로 정한 레벨보다 낮은 로그는 어디에도 출력되지 않음.
+//   싱크 네 개   콘솔(stdout), OutputDebugString(VS 출력 창),
+//                파일(exe 기준 경로), 메모리 히스토리(ImGui 콘솔).
+//   콘솔         SubSystem 이 Windows 라 콘솔이 없음.
+//                Init 이 부모 콘솔에 붙거나(AttachConsole), 부모 콘솔이 없고 allocConsole 이 true 면 새로 엶.
+//                stdout 이 이미 파이프로 리다이렉트되어 있으면(캡처 스크립트) 그대로 씀.
+//   스레드 안전  뮤텍스 하나로 보호함. 로더 스레드가 생겨도 줄이 섞이지 않음.
 //
 // namespace 로 둔 이유: 상태 없는(정확히는 파일 지역 상태만 있는) 자유 함수 묶음에는
 // 클래스보다 namespace 가 적합하고, 싱글턴 인스턴스를 넘겨 다니지 않아도 됨.
@@ -39,7 +41,7 @@ namespace Log
 	struct InitDesc
 	{
 		bool console = true;         // 콘솔 싱크. 부모 콘솔에 붙고, 부모 콘솔이 없을 때 allocConsole 이 true 면 새로 엶
-		bool allocConsole = false;   // 콘솔이 전혀 없을 때 AllocConsole (Debug 빌드용)
+		bool allocConsole = false;   // 콘솔이 전혀 없을 때 AllocConsole (engine.ini 의 log.allocConsole)
 		std::wstring filePath;       // 비면 파일 싱크 없음. 절대 경로
 		Level minLevel = Level::Info;
 		size_t historyCapacity = 4000;   // ImGui 콘솔용 링 버퍼

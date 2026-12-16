@@ -82,7 +82,8 @@ XMFLOAT3 GameObject::GetWorldPosition() const
 
 bool GameObject::SetWorldMatrix(const XMMATRIX& world)
 {
-	// world = local × parent.world 이므로 local = world × parent.world⁻¹. 나머지 분해(pre⁻¹, S·R·T)는 Transform 이 함.
+	// world = local × parent.world 이므로 local = world × parent.world⁻¹.
+	// 나머지 분해(pre⁻¹, S·R·T)는 Transform 이 함.
 	const XMMATRIX local = parent != nullptr ? world * XMMatrixInverse(nullptr, parent->GetWorldMatrix()) : world;
 	return transform.SetLocalMatrix(local);
 }

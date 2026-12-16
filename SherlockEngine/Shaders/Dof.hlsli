@@ -22,7 +22,8 @@ cbuffer DofConstants : register(b4)
 
 static const float kDofTileSize = 16.0f;   // 타일 한 변 (전체 해상도 픽셀) = 반해상도 8 픽셀
 
-// 장치 깊이 (D24, 표준 Z) → 뷰 공간 z. b0 clusterParams: z = near, w = far. DOF 는 원근 카메라만 돌므로 원근 식만 씀
+// 장치 깊이 (D24, 표준 Z) → 뷰 공간 z. b0 clusterParams: z = near, w = far.
+// DOF 는 원근 카메라만 도므로 원근 식만 씀
 // (Temporal.hlsli 의 LinearViewDepth 와 같은 식 — 그 헤더는 Post.hlsli 를 끌어와 여기서 쓰지 않음).
 float DofViewDepth(float deviceDepth)
 {
@@ -31,7 +32,8 @@ float DofViewDepth(float deviceDepth)
     return n * f / (f - deviceDepth * (f - n));
 }
 
-// 얇은 렌즈 CoC 반경 (전체 해상도 픽셀). 센서 위 지름 = A · f · |d − S| / (d · (S − f)), 픽셀 = 지름 / 센서 높이 × 화면 높이, 반경 = 절반.
+// 얇은 렌즈 CoC 반경 (전체 해상도 픽셀). 센서 위 지름 = A · f · |d − S| / (d · (S − f)),
+// 픽셀 = 지름 / 센서 높이 × 화면 높이, 반경 = 절반.
 // 부호: 초점보다 가까우면 음수 (앞 필드), 멀면 양수 (뒤 필드). 상한 ±dofLens.w 로 자름.
 float DofCocRadius(float viewDepth, float focusDistance)
 {

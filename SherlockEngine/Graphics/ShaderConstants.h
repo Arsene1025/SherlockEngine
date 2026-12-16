@@ -4,39 +4,43 @@
 #include <DirectXMath.h>
 #include "Scene/Light.h"
 
-// 상수버퍼 레이아웃. Shaders/*.hlsli 의 cbuffer 와 바이트 단위로 같아야 함 (헤더는 바인딩 셋 단위로 나뉨 — Common.hlsli 머리 주석의 목록).
+// 상수버퍼 레이아웃. Shaders/*.hlsli 의 cbuffer 와 바이트 단위로 같아야 함
+// (헤더는 바인딩 셋 단위로 나뉨 — Common.hlsli 머리 주석의 목록).
 //
-//   갱신 빈도별로 나눔
-//   b0 PerFrame  — 프레임에 한 번. 뷰·투영·광원 ViewProj·카메라
-//   위치·시간·그림자·환경광(IBL)·출력(노출·톤매핑) 파라미터. VS와 PS 모두.
-//   b1 PerObject — 드로우마다. 월드 행렬·노멀 변환용 역전치(VS), 오브젝트별 강조 색·디졸브(PS). VS와 PS.
-//   b2 Lights    — 프레임에 한 번(조명이 바뀔 때만이어도 됨).           PS만.
-//   b3 Material  — 재질마다. 기본색·금속성·거칠기·발광·UV 배율·노멀 맵 세기·AO 세기. VS(uvScale)와 PS.
+// 갱신 빈도별로 나눔:
+//   b0 PerFrame   프레임에 한 번. 뷰·투영·광원 ViewProj·카메라 위치·시간·그림자·
+//                 환경광(IBL)·출력(노출·톤매핑) 파라미터. VS와 PS 모두.
+//   b1 PerObject  드로우마다. 월드 행렬·노멀 변환용 역전치(VS), 오브젝트별 강조 색·디졸브(PS). VS와 PS.
+//   b2 Lights     프레임에 한 번(조명이 바뀔 때만이어도 됨). PS만.
+//   b3 Material   재질마다. 기본색·금속성·거칠기·발광·UV 배율·노멀 맵 세기·AO 세기. VS(uvScale)와 PS.
 // 예전에는 b0 하나(world·view·proj·wvp, 320B)를 드로우마다 통째로 올렸음.
 //
 // 패킹 규칙 (HLSL "Packing Rules for Constant Variables"):
-//   (1) 16바이트 레지스터 단위. 벡터는 레지스터 경계를 넘지 못함.
-//       → C++의 XMFLOAT3 뒤에는 반드시 4바이트 스칼라(또는 명시적 pad)를 둬야 함.
-//   (2) matrix(float4x4) = 64B. 구조체 배열의 원소는 16B 정렬.
-//   (3) HLSL uint ↔ C++ uint32_t.
-//   (4) alignas(16)과 "sizeof % 16 == 0"은 필요조건일 뿐임. float3 두 개를 나란히
-//       두면 크기는 맞아도 오프셋이 어긋남. 그래서 아래 offsetof 단언이 실제 검사임.
+//   (1)  16바이트 레지스터 단위. 벡터는 레지스터 경계를 넘지 못함.
+//        → C++의 XMFLOAT3 뒤에는 반드시 4바이트 스칼라(또는 명시적 pad)를 둬야 함.
+//   (2)  matrix(float4x4) = 64B. 구조체 배열의 원소는 16B 정렬.
+//   (3)  HLSL uint ↔ C++ uint32_t.
+//   (4)  alignas(16)과 "sizeof % 16 == 0"은 필요조건일 뿐임. float3 두 개를 나란히
+//        두면 크기는 맞아도 오프셋이 어긋남. 그래서 아래 offsetof 단언이 실제 검사임.
 //
-//   행렬 관례:
-//   HLSL은 기본적으로 column_major 로 읽고, 셰이더는 mul(v, M) 행벡터 곱을 씀.
-//   DirectXMath 행렬(행우선 메모리)을 그대로 올리면 HLSL이 전치된 행렬로 읽으므로
-//   C++에서 XMMatrixTranspose 로 전치해서 올림. #pragma pack_matrix(row_major)는 섞어 쓰지 않음.
-//   worldInvTranspose = (W⁻¹)ᵀ 인데 전치해서 올려야 하므로 실제로 올리는 값은 W⁻¹ 임.
+// 행렬 관례:
+// HLSL은 기본적으로 column_major 로 읽고, 셰이더는 mul(v, M) 행벡터 곱을 씀.
+// DirectXMath 행렬(행우선 메모리)을 그대로 올리면 HLSL이 전치된 행렬로 읽으므로
+// C++에서 XMMatrixTranspose 로 전치해서 올림. #pragma pack_matrix(row_major)는 섞어 쓰지 않음.
+// worldInvTranspose = (W⁻¹)ᵀ 인데 전치해서 올려야 하므로 실제로 올리는 값은 W⁻¹ 임.
 //
 // 레지스터 배정. D3D11의 t#/s# 는 스테이지마다 번호 공간이 하나뿐이므로 셋끼리 겹치지 않게 나눔.
 // D3D12 에서는 이 구간이 그대로 디스크립터 테이블 범위가 됨.
-//   재질 셋:   t0..t6, t16..t20   s0   (알베도 t0, 노멀 t1, 금속성/거칠기 t2, AO t3, 발광 t4, 반사 t5·t6,
-//                                       클리어코트 t16~t18, 투과 t19, 디졸브 노이즈 t20, 재질 샘플러 s0)
-//   프레임 셋: t8..t12, t14, t15, t24, t30, t31, t43, t47   s4, s5   (그림자 맵 t8, 비교 샘플러 s4, 스카이박스 t9, 환경 샘플러 s5,
-//                                 IBL 확산 조도 t10, IBL 반사 프리필터 t11, BRDF LUT t12, CSM t14, 조명 t15, 비 차폐 맵 t24,
-//                                 클러스터 t30·t31, 웅덩이 파동 t43, 반사 프로브 배열 t47)
-//   그 밖의 셋(후처리 t13·s6·t20, 파티클, G-buffer, SSAO, 시간 셋·비닝 셋의 t7 등)은 아래 상수마다 적음. 한 패스에 같이
-//   묶이지 않는 셋끼리는 번호를 같이 씀 (t7·t20·t23·t24, b4·b9·b13).
+//   재질 셋    t0..t6, t16..t20, t33..t37   s0
+//              (알베도 t0, 노멀 t1, 금속성/거칠기 t2, AO t3, 발광 t4, 반사 t5·t6,
+//              클리어코트 t16~t18, 투과 t19, 디졸브 노이즈 t20, 디테일 노멀 t33,
+//              디테일 마스크 t34, 높이 t35, 가닥 방향 t36, SSS·투과 세기 t37, 재질 샘플러 s0)
+//   프레임 셋  t8..t12, t14, t15, t24, t30, t31, t43, t47   s4, s5
+//              (그림자 맵 t8, 비교 샘플러 s4, 스카이박스 t9, 환경 샘플러 s5,
+//              IBL 확산 조도 t10, IBL 반사 프리필터 t11, BRDF LUT t12, CSM t14, 조명 t15,
+//              비 차폐 맵 t24, 클러스터 t30·t31, 웅덩이 파동 t43, 반사 프로브 배열 t47)
+// 그 밖의 셋(후처리 t13·s6·t20, 파티클, G-buffer, SSAO, 시간 셋·비닝 셋의 t7 등)은 아래 상수마다 적음.
+// 한 패스에 같이 묶이지 않는 셋끼리는 번호를 같이 씀 (t7·t20·t23·t24, b4·b9·b13).
 
 constexpr uint32_t kCBSlotPerFrame = 0;
 constexpr uint32_t kCBSlotPerObject = 1;
@@ -70,7 +74,7 @@ constexpr uint32_t kMaxBlurRadius = 64;               // 블러 반경 상한 (�
 constexpr uint32_t kCBSlotShadowPass = 5;             // b5 (프레임 셋, VS). 그림자 패스가 뷰마다 올림
 constexpr uint32_t kCBSlotShadows = 6;                // b6 (프레임 셋, PS). 그림자 뷰 배열
 constexpr uint32_t kCBSlotSkin = 7;                   // b7 (오브젝트 셋, VS). 스키닝 조인트 행렬 팔레트
-constexpr uint32_t kCBSlotParticle = 8;               // b8 (파티클 시뮬레이션 셋 CS · 그리기 셋 VS/PS). 이미터마다 한 벌, 프레임에 한 번 올림
+constexpr uint32_t kCBSlotParticle = 8;               // b8 (파티클 시뮬레이션 셋·정렬 셋 CS · 그리기 셋 VS/PS). 이미터마다 한 벌, 프레임에 한 번 올림
 constexpr uint32_t kSRVSlotParticles = 21;            // t21 (파티클 그리기 셋, VS. StructuredBuffer<Particle>)
 constexpr uint32_t kSRVSlotParticleAlive = 22;        // t22 (파티클 그리기 셋, VS. 이번 프레임 생존 목록 StructuredBuffer<uint>, 알파 이미터는 정렬된 목록)
 constexpr uint32_t kSRVSlotSceneDepth = 23;           // t23 (파티클 깊이 셋 PS · 충돌 셋 CS. 씬 깊이 Texture2D<float>, DepthRead 상태)
@@ -83,15 +87,17 @@ constexpr uint32_t kCBSlotParticleSortView = 10;    // b10 (정렬 셋, 뷰마�
 constexpr uint32_t kCBSlotParticleSortStep = 11;    // b11 (정렬 단계 셋, (k, j). 처음에 한 번 만들고 바꾸지 않음)
 
 // ---- 디퍼드·클러스터드·SSAO (docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html) ----
-// G-buffer 셋 (뷰마다, 디퍼드 라이팅 PS): t23 깊이 + t25~t28 G-buffer + t29 SSAO 결과. t23 은 파티클 깊이 셋과 같은
-// 레지스터지만 두 셋이 한 PSO 에 같이 묶이지 않으므로 겹치지 않음 (같은 "씬 깊이" 라 번호를 맞춤).
+// G-buffer 셋 (뷰마다, 디퍼드 라이팅 PS): t23 깊이 + t25~t28 G-buffer + t29 SSAO 결과 + t32 GB4.
+// t23 은 파티클 깊이 셋과 같은 레지스터지만 두 셋이 한 PSO 에 같이 묶이지 않으므로 겹치지 않음
+// (같은 "씬 깊이" 라 번호를 맞춤).
 constexpr uint32_t kSRVSlotGBuffer0 = 25;   // t25 GB0 R8G8B8A8_UNORM_SRGB: rgb = albedo, a = 재질 AO
 constexpr uint32_t kSRVSlotGBuffer1 = 26;   // t26 GB1 R16G16B16A16_FLOAT: xy = 셰이딩 노멀(옥타헤드럴), zw = 기하 노멀(옥타헤드럴)
 constexpr uint32_t kSRVSlotGBuffer2 = 27;   // t27 GB2 R8G8B8A8_UNORM_SRGB: rgb = F0, a = 거칠기 (알파는 sRGB 변환 없음)
 constexpr uint32_t kSRVSlotGBuffer3 = 28;   // t28 GB3 R8G8B8A8_UNORM: r = 금속성, g = F90, b = 클리어코트, a = 코팅 거칠기
 constexpr uint32_t kSRVSlotSsao = 29;       // t29 SSAO 결과 R8_UNORM (G-buffer 셋 = 라이팅이 읽음, SSAO 블러 셋 = 블러 입력)
-// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html 4.9). t32 이상은 kMaxSrvRegister 를 48 로 올려서 씀.
-constexpr uint32_t kSRVSlotGBuffer4 = 32;          // t32 GB4 R8G8B8A8_UNORM: r = 셰이딩 모델 ID ÷ 255, g = SSS 세기 (G-buffer 셋·SSS 셋)
+// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html 4.9).
+// t32 이상은 kMaxSrvRegister 를 48 로 올려서 씀.
+constexpr uint32_t kSRVSlotGBuffer4 = 32;          // t32 GB4 R8G8B8A8_UNORM: r = 셰이딩 모델 ID ÷ 255, gba = 모델마다 다름 (GBuffer.hlsli). G-buffer 셋·SSS 셋
 constexpr uint32_t kSRVSlotDetailNormal = 33;      // t33 (재질, 디테일 노멀 맵. 비면 평평한 노멀)
 constexpr uint32_t kSRVSlotDetailMask = 34;        // t34 (재질, R = 디테일 섞는 정도. 비면 흰색)
 constexpr uint32_t kSRVSlotHeight = 35;            // t35 (재질, R = 패럴랙스 높이. 비면 회색 0.5)
@@ -101,11 +107,15 @@ constexpr uint32_t kSRVSlotSubsurface = 37;        // t37 (재질, R = 피부 SS
 constexpr uint32_t kSRVSlotClusterGrid = 30;     // t30 StructuredBuffer<uint2>, kClusterCount 개
 constexpr uint32_t kSRVSlotClusterLights = 31;   // t31 StructuredBuffer<uint>, 조명 번호 (t15 인덱스)
 constexpr uint32_t kCBSlotSsao = 12;             // b12 SSAO 파라미터 + 커널 (SSAO 셋, 프레임에 한 번)
-// 피부 SSS 셋 (Layout_Sss, 뷰마다 가로·세로 두 벌, docs/features/character-materials/character-materials-plan.html 4.7): b0, b4 SssConstants, t13 입력, t23 깊이,
-// t25 GB0 (알베도), t32 GB4. b4·t13 은 후처리 셋과 같은 번호지만 두 셋이 한 패스에 같이 묶이지 않음.
+// 피부 SSS 셋 (Layout_Sss, 뷰마다 가로·세로 두 벌).
+// 설계: docs/features/character-materials/character-materials-plan.html 4.7.
+// 슬롯: b0, b4 SssConstants, t13 입력, t23 깊이, t25 GB0 (알베도), t32 GB4.
+// b4·t13 은 후처리 셋과 같은 번호지만 두 셋이 한 패스에 같이 묶이지 않음.
 constexpr uint32_t kCBSlotSss = 4;               // b4 SssConstants (패스마다 올림 — 가로·세로)
-// 피사계 심도 (docs/features/dof/dof-plan.html, Graphics/RendererDof.cpp, Shaders/Dof.hlsli). 컴퓨트 다섯 패스, 패스마다 쓰는 슬롯만 선언한 레이아웃
-// (Layout_DofFocus·Prepare·Tile·Gather·Composite). b0 PerFrame, b4 DofConstants, t13 hdr, t23 깊이는 다른 셋과 같은 번호.
+// 피사계 심도 (docs/features/dof/dof-plan.html, Graphics/RendererDof.cpp, Shaders/Dof.hlsli).
+// 컴퓨트 다섯 패스, 패스마다 쓰는 슬롯만 선언한 레이아웃
+// (Layout_DofFocus·Prepare·Tile·Gather·Composite).
+// b0 PerFrame, b4 DofConstants, t13 hdr, t23 깊이는 다른 셋과 같은 번호.
 constexpr uint32_t kCBSlotDof = 4;              // b4 DofConstants (패스마다 올림)
 constexpr uint32_t kSRVSlotDofHalf = 38;        // t38 반해상도 색 + 부호 있는 CoC 반경 (타일 패스는 입력 = 반해상도 또는 타일)
 constexpr uint32_t kSRVSlotDofTile = 39;        // t39 넓힌 타일 (x = 앞 최대 반경, y = 뒤 최대 반경)
@@ -115,26 +125,33 @@ constexpr uint32_t kSRVSlotDofFocus = 42;       // t42 초점 버퍼 StructuredB
 constexpr uint32_t kUAVSlotDofOutput = 0;       // u0 그 패스의 출력 텍스처
 constexpr uint32_t kUAVSlotDofOutput2 = 1;      // u1 모으기 패스의 두 번째 출력 (뒤 필드)
 constexpr uint32_t kUAVSlotDofFocus = 2;        // u2 초점 버퍼 (초점 패스만 씀)
-// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, Graphics/RendererSsr.cpp, Shaders/Ssr.hlsli). 추적 컴퓨트 셋 (Layout_SsrTrace:
-// b0, b4, t23 깊이, t26·t27·t28·t32 G-buffer, t13 hdr, u0 ssrColor) 과 합성 PS 의 셋 2 (Layout_SsrComposite: b4, t44 ssrColor).
+// 화면 공간 반사 (Graphics/RendererSsr.cpp, Shaders/Ssr.hlsli).
+// 설계: docs/features/puddle-water/puddle-water-plan.html.
+//   추적 컴퓨트 셋 (Layout_SsrTrace)       b0, b4, t23 깊이, t26·t27·t28·t32 G-buffer, t13 hdr, u0 ssrColor.
+//   합성 PS 의 셋 2 (Layout_SsrComposite)  b4, t44 ssrColor.
 // b4 는 프레임·G-buffer 셋에 없어 합성 패스에서 겹치지 않음.
 constexpr uint32_t kCBSlotSsr = 4;              // b4 SsrConstants (뷰마다 한 번)
 constexpr uint32_t kSRVSlotSsrColor = 44;       // t44 ssrColor (rgb = 반사 색, a = 신뢰도)
 constexpr uint32_t kUAVSlotSsrColor = 0;        // u0 추적 출력
-// TSR 식 시간 누적·업스케일 (docs/features/tsr/tsr-plan.html, Graphics/RendererTsr.cpp, Shaders/Tsr.hlsli). 컴퓨트 둘 + 깊이 PS 하나.
-//   준비 (Layout_TsrPrepare)    b0, b4, t13 hdr, t23 깊이, t7 속도, t0 불투명 사본, u0 재구성 깊이 (이번), u1 재구성 깊이 (다음 프레임 몫, 지움),
-//                               u2 잠금 밝기, u3 거친 밝기 (렌더/8), u4 반응 마스크
-//   누적 (Layout_TsrAccumulate) b0, b4, t13 hdr, t23 깊이, t7 속도, t24 히스토리 (지난), t0 메타 (지난), t1 재구성 깊이, t2 잠금 밝기,
-//                               t3 거친 밝기, t4 반응 마스크, s6 선형 Clamp, u0 히스토리 (이번), u1 메타 (이번), u2 출력 hdr
-//   깊이 (Layout_TsrDepth)      b4, t23 깊이 — 렌더 스케일 < 1 일 때 출력 크기 깊이를 만드는 풀스크린 PS (SV_Depth)
-// 컴퓨트 레이아웃끼리, 그리고 깊이 PS 의 셋 하나뿐이라 다른 셋과 레지스터가 겹치지 않음 (t0~t4 는 재질 슬롯이지만 재질 셋과 같이 꽂히지 않음).
+// TSR 식 시간 누적·업스케일 (Graphics/RendererTsr.cpp, Shaders/Tsr.hlsli). 컴퓨트 둘 + 깊이 PS 하나.
+// 설계: docs/features/tsr/tsr-plan.html.
+//   준비 (Layout_TsrPrepare)     b0, b4, t13 hdr, t23 깊이, t7 속도, t0 불투명 사본,
+//                                u0 재구성 깊이 (이번), u1 재구성 깊이 (다음 프레임 몫, 지움),
+//                                u2 잠금 밝기, u3 거친 밝기 (렌더/8), u4 반응 마스크.
+//   누적 (Layout_TsrAccumulate)  b0, b4, t13 hdr, t23 깊이, t7 속도, t24 히스토리 (지난),
+//                                t0 메타 (지난), t1 재구성 깊이, t2 잠금 밝기, t3 거친 밝기, t4 반응 마스크,
+//                                s6 선형 Clamp, u0 히스토리 (이번), u1 메타 (이번), u2 출력 hdr.
+//   깊이 (Layout_TsrDepth)       b4, t23 깊이 — 렌더 스케일 < 1 일 때 출력 크기 깊이를 만드는 풀스크린 PS (SV_Depth).
+// 컴퓨트 둘과 깊이 PS 모두 저마다 자기 셋 하나만 묶으므로 다른 셋과 레지스터가 겹치지 않음
+// (t0~t4 는 재질 슬롯이지만 재질 셋과 같이 꽂히지 않음).
 constexpr uint32_t kCBSlotTsr = 4;              // b4 TsrConstants
 constexpr uint32_t kSRVSlotTsrAux0 = 0;         // t0 준비: 불투명 사본 / 누적: 지난 메타
 constexpr uint32_t kSRVSlotTsrReconDepth = 1;   // t1 재구성 깊이 (R32_UINT)
 constexpr uint32_t kSRVSlotTsrLockLuma = 2;     // t2 잠금 밝기 (R16F, 렌더 크기)
 constexpr uint32_t kSRVSlotTsrCoarseLuma = 3;   // t3 거친 밝기 (R16F, 렌더/8)
 constexpr uint32_t kSRVSlotTsrReactive = 4;     // t4 반응 마스크 (R8, 렌더 크기)
-// GPU 클러스터 비닝 (컴퓨트, docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html). 셋 하나 (Layout_ClusterBin, 뷰마다 한 벌).
+// GPU 클러스터 비닝 (컴퓨트, docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html).
+// 셋 하나 (Layout_ClusterBin, 뷰마다 한 벌).
 constexpr uint32_t kCBSlotClusterBin = 13;          // b13 ClusterBinConstants (뷰마다 Dynamic 한 벌, 프레임에 한 번)
 constexpr uint32_t kSRVSlotLightBounds = 7;         // t7 조명 경계 구 (월드, float4 — t15 와 같은 번호. w ≤ 0 은 방향광·빛 없음). 비닝 셋 전용
 constexpr uint32_t kUAVSlotClusterViewBounds = 0;   // u0 경계 구를 이 뷰의 뷰 공간으로 옮긴 것 (float4)
@@ -146,39 +163,51 @@ constexpr uint32_t kUAVSlotClusterStats = 5;        // u5 통계 (uint × kClust
 
 // ---- 속도 버퍼 · 모션 블러 · TAA (docs/features/velocity-motionblur-taa/velocity-motionblur-taa-plan.html) ----
 constexpr uint32_t kCBSlotPrevSkin = 13;   // b13 (오브젝트 셋, VS). 지난 프레임 스키닝 팔레트 (SkinConstants 와 같은 배치). kCBSlotClusterBin 과 같은 번호지만 그쪽은 CS 비닝 셋 전용이라 한 패스에 같이 묶이지 않음
-// 시간 셋 (Layout_Temporal, 뷰마다): b0, b4, t13 입력, t23 깊이, t7 속도, t24 히스토리, s6. 속도 디버그·모션 블러·TAA PS.
-// RHI 의 SRV 레지스터 상한이 t31 이라 빈 자리 t7 을 쓰고, 히스토리는 파티클 정렬 셋(CS 전용)의 t24 를 같이 씀 — 두 셋이
-// 한 패스에 함께 묶이지 않으므로 겹치지 않음 (t23 을 파티클·G-buffer·SSAO 셋이 같이 쓰는 것과 같음).
+// 시간 셋 (Layout_Temporal, 뷰마다): b0, b4, t13 입력, t23 깊이, t7 속도, t24 히스토리, s6.
+// 속도 디버그·모션 블러·TAA PS.
+// 번호를 정할 때 RHI 의 SRV 레지스터 상한이 t31 이어서 (지금은 t47) 빈 자리 t7 을 쓰고,
+// 히스토리는 파티클 정렬 셋(CS 전용)의 t24 를 같이 씀 — 두 셋이 한 패스에 함께 묶이지 않으므로 겹치지 않음
+// (t23 을 파티클·G-buffer·SSAO 셋이 같이 쓰는 것과 같음).
 constexpr uint32_t kSRVSlotVelocity = 7;   // t7 속도 R16G16_FLOAT: uv(현재) − uv(이전), 지터 없음. kSRVSlotLightBounds(CS 비닝 셋)와 같은 번호, 같은 패스에 묶이지 않음
 constexpr uint32_t kSRVSlotHistory = 24;   // t24 TAA 히스토리 R16G16B16A16_FLOAT (지난 프레임 결과)
 
 // ---- Gerstner 바다 (docs/features/ocean-gerstner/ocean-gerstner-plan.html) ----
-// b9 (오브젝트 셋, VS·PS). 바다 VS·PS(Ocean*Shader)만 읽고 다른 셰이더는 선언하지 않음. kCBSlotParticleCollision(CS 충돌 셋)과 같은
-// 번호지만 그쪽은 컴퓨트 전용이라 한 패스에 같이 묶이지 않음 (b13 을 PrevSkin·ClusterBin 이 같이 쓰는 것과 같은 규칙).
+// b9 (오브젝트 셋, VS·PS). 바다 VS·PS(Ocean*Shader)만 읽고 다른 셰이더는 선언하지 않음.
+// kCBSlotParticleCollision(CS 충돌 셋)과 같은 번호지만 그쪽은 컴퓨트 전용이라 한 패스에 같이 묶이지 않음
+// (b13 을 PrevSkin·ClusterBin 이 같이 쓰는 것과 같은 규칙).
 // SM 5.0 은 b0~b13 까지라 빈 번호가 없음.
 constexpr uint32_t kCBSlotOcean = 9;
 constexpr uint32_t kMaxOceanWaves = 8;   // Shaders/Ocean.hlsli 의 MAX_OCEAN_WAVES 와 같아야 함
 
 // ---- 게임 UI 캔버스 (docs/features/ui-canvas/ui-canvas-plan.html) ----
-// UI 패스는 자기 레이아웃 둘만 묶음 (셋 0 = { b4 UI 상수, s0 }, 셋 1 = { t0 텍스처 }). 번호는 후처리 b4·재질 t0/s0 과 같지만 한 패스에
-// 같이 묶이지 않음 (b9·b13 공유와 같은 규칙). 샘플러를 텍스처 셋에서 뺀 이유: D3D12 는 샘플러가 든 셋마다 샘플러 힙 칸을 따로 씀.
+// UI 패스는 자기 레이아웃 둘만 묶음 (셋 0 = { b4 UI 상수, s0 }, 셋 1 = { t0 텍스처 }).
+// 번호는 후처리 b4·재질 t0/s0 과 같지만 한 패스에 같이 묶이지 않음 (b9·b13 공유와 같은 규칙).
+// 샘플러를 텍스처 셋에서 뺀 이유: D3D12 는 샘플러가 든 셋마다 샘플러 힙 칸을 따로 씀.
 constexpr uint32_t kCBSlotUI = 4;
 constexpr uint32_t kSRVSlotUITexture = 0;
 
 // ---- 비 (docs/features/rain/rain-plan.html) ----
-// t24 (프레임 셋, VS·PS): 차폐 맵 (위에서 내려다본 깊이, D32 의 R32 뷰). 빗줄기 VS 가 빗방울을, 재질 PS 가 젖음을 판정함.
-// t24 는 TAA 히스토리(시간 셋)·파티클 정렬 개수(정렬 셋, CS)와 같은 번호지만 두 셋은 프레임 셋과 한 패스에 같이 묶이지 않음.
-// b8 (비 셋 Layout_Rain, VS·PS): 빗줄기·튐 상수. 파티클 이미터 b8 과 같은 번호, 같은 패스에 묶이지 않음 (b9·b13 공유와 같은 규칙).
-// t0·s0 (비 셋, PS): 튐 플립북 아틀라스와 선형 Clamp 샘플러 (Rain::splashMode = 1·2). 재질 t0/s0·UI t0 과 같은 번호지만 비 패스는
-// 재질·UI 셋을 묶지 않음. 물방울 방식이면 흰 텍스처가 꽂혀 있고 읽지 않음.
+// t24 (프레임 셋, VS·PS): 차폐 맵 (위에서 내려다본 깊이, D32 의 R32 뷰).
+// 빗줄기 VS 가 빗방울을, 재질 PS 가 젖음을 판정함.
+// t24 는 TAA 히스토리(시간 셋)·파티클 정렬 개수(정렬 셋, CS)와 같은 번호지만
+// 두 셋은 프레임 셋과 한 패스에 같이 묶이지 않음.
+// b8 (비 셋 Layout_Rain, VS·PS): 빗줄기·튐 상수.
+// 파티클 이미터 b8 과 같은 번호지만 같은 패스에 묶이지 않음 (b9·b13 공유와 같은 규칙).
+// t0·s0 (비 셋, PS): 튐 플립북 아틀라스와 선형 Clamp 샘플러 (Rain::splashMode = 1·2).
+// 플립북이 아닌 물방울 방식이면 흰 텍스처가 꽂혀 있고 읽지 않음.
+// 재질 t0/s0·UI t0 과 같은 번호지만 비 패스는 재질·UI 셋을 묶지 않음.
 constexpr uint32_t kSRVSlotRainOcclusion = 24;
 constexpr uint32_t kCBSlotRain = 8;
 constexpr uint32_t kSRVSlotRainSplash = 0;
 constexpr uint32_t kSamplerSlotRainSplash = 0;
-// 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html, Graphics/RendererRainWaves.cpp). 높이장 시뮬레이션 컴퓨트 두 패스.
-// t43 (프레임 셋, PS): 기울기·높이 (r·g = 높이 기울기 ∂h/∂x·∂h/∂z, b = 높이 m). 파동이 없으면 흰 텍스처 (내장 2D 에 검은 것이 없음 — b0 rainWave.w = 0 이라 읽지 않음).
-// 시뮬레이션 셋 (Layout_RainWaveSim): b0, b4 RainWaveConstants, t45 지금 높이 h[n], t46 지난 높이 h[n−1], u0 다음 높이 h[n+1].
-// 기울기 셋 (Layout_RainWaveSlope): b4, t45 최신 높이, u0 기울기·높이. b4 는 피사계 심도·SSR 과 같은 번호지만 같은 패스에 묶이지 않음.
+// 웅덩이 파동 (Graphics/RendererRainWaves.cpp). 높이장 시뮬레이션 컴퓨트 두 패스.
+// 설계: docs/features/puddle-water/puddle-water-plan.html.
+// t43 (프레임 셋, PS): 기울기·높이 (r·g = 높이 기울기 ∂h/∂x·∂h/∂z, b = 높이 m).
+// 파동이 없으면 흰 텍스처를 꽂음 (내장 2D 에 검은 것이 없음 — b0 rainWave.w = 0 이라 읽지 않음).
+// 시뮬레이션 셋 (Layout_RainWaveSim): b0, b4 RainWaveConstants, t45 지금 높이 h[n], t46 지난 높이 h[n−1],
+//   u0 다음 높이 h[n+1].
+// 기울기 셋 (Layout_RainWaveSlope): b4, t45 최신 높이, u0 기울기·높이.
+// b4 는 피사계 심도·SSR 과 같은 번호지만 같은 패스에 묶이지 않음.
 constexpr uint32_t kSRVSlotRainWave = 43;
 constexpr uint32_t kCBSlotRainWave = 4;
 constexpr uint32_t kSRVSlotRainWaveCurrent = 45;
@@ -187,10 +216,14 @@ constexpr uint32_t kUAVSlotRainWave = 0;
 constexpr uint32_t kMaxRainWaveFeet = 32;   // 한 걸음에 올리는 발 수 상한 (넘으면 카메라에 가까운 것부터)
 
 // ---- 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, Graphics/RendererReflectionProbe.cpp) ----
-// t47 (프레임 셋, PS): 프로브 큐브 배열 TextureCubeArray (큐브 kMaxReflectionProbes 개, kProbeResolution², 밉 kProbeMips, RGBA16F).
-//   rgb = 장면 색 × 하늘 마스크, a = 하늘 마스크 (1 = 물체, 0 = 하늘). 환경 샘플러 s5 로 읽음. 프로브가 없으면 1² 검은 배열.
-// 복사 셋 (Layout_ProbeCopy, 컴퓨트): b4 ProbeConstants, t0 캡처 hdr, t1 캡처 깊이, u0 원본 큐브의 밉 하나 (RWTexture2DArray, 면 6).
-// 프리필터 셋 (Layout_ProbePrefilter, 컴퓨트): b4, t0 원본 큐브 (TextureCube), s0 선형 Clamp, u0 배열의 밉 하나 (모든 면).
+// t47 (프레임 셋, PS): 프로브 큐브 배열 TextureCubeArray
+//   (큐브 kMaxReflectionProbes 개, kProbeResolution², 밉 kProbeMips, RGBA16F).
+//   rgb = 장면 색 × 하늘 마스크, a = 하늘 마스크 (1 = 물체, 0 = 하늘).
+//   환경 샘플러 s5 로 읽음. 프로브가 없으면 1² 검은 배열.
+// 복사 셋 (Layout_ProbeCopy, 컴퓨트): b4 ProbeConstants, t0 캡처 hdr, t1 캡처 깊이,
+//   u0 원본 큐브의 밉 하나 (RWTexture2DArray, 면 6).
+// 프리필터 셋 (Layout_ProbePrefilter, 컴퓨트): b4, t0 원본 큐브 (TextureCube), s0 선형 Clamp,
+//   u0 배열의 밉 하나 (모든 면).
 // b4 는 피사계 심도·SSR·파동과 같은 번호, t0·t1·s0 은 재질 셋과 같은 번호지만 같은 패스에 묶이지 않음.
 constexpr uint32_t kSRVSlotReflectionProbes = 47;
 constexpr uint32_t kCBSlotProbe = 4;
@@ -204,17 +237,21 @@ constexpr uint32_t kProbeMips = 8;             // 128 → 1. 밉 m 의 거칠기
 constexpr uint32_t kProbeSamples = 64;         // 프리필터 GGX 표본 수 (밉 1 이상)
 
 // ---- 디퍼드 데칼 (docs/features/decal/decal-plan.html, Graphics/RendererDecal.cpp, Shaders/Decal.hlsli) ----
-// 데칼 장면 셋 (Layout_DecalScene, 뷰마다, PS): t23 깊이, t26 GB1 (기하 노멀), t32 GB4 (셰이딩 모델), t33 GB2.a 복사본. G-buffer 셋과 같은 번호·같은 뜻
-// (그 셋은 데칼 패스에 꽂히지 않음). 노멀·거칠기 데칼이 보이는 뷰는 t26·t33 이 데칼 전 복사본인 셋을 씀.
+// 데칼 장면 셋 (Layout_DecalScene, 뷰마다, PS):
+// t23 깊이, t26 GB1 (기하 노멀), t32 GB4 (셰이딩 모델), t33 GB2.a 복사본.
+// t23·t26·t32 는 G-buffer 셋과 같은 번호·같은 뜻이고 (G-buffer 셋은 데칼 패스에 꽂히지 않음),
+// t33 은 G-buffer 셋에 없음.
+// 노멀·거칠기 데칼이 보이는 뷰는 t26·t33 이 데칼 전 복사본인 셋을 씀.
 // 데칼 복사 셋 (Layout_DecalCopy, 뷰마다, PS): t26 GB1, t27 GB2.
-// 데칼 셋 (Layout_Decal, 데칼마다, VS·PS): b3 DecalConstants, t0 기본색, t1 노멀, t2 금속성-거칠기, s0 재질 샘플러. 재질 셋과 같은 번호
-// (재질 셋은 데칼 패스에 꽂히지 않음).
+// 데칼 셋 (Layout_Decal, 데칼마다, VS·PS): b3 DecalConstants, t0 기본색, t1 노멀, t2 금속성-거칠기, s0 재질 샘플러.
+// 재질 셋과 같은 번호지만 재질 셋은 데칼 패스에 꽂히지 않음.
 constexpr uint32_t kCBSlotDecal = 3;
 constexpr uint32_t kSRVSlotDecalRoughness = 33;   // t33 데칼 장면 셋: GB2.a 복사본 (재질 셋의 디테일 노멀과 같은 번호 — 같은 패스에 묶이지 않음)
-// 스텐실 비트 0x02 = "데칼을 받지 않음" (4단계). G-buffer 패스의 모든 PSO 가 이 비트만 씀 — 스키닝 메시 (캐릭터) 는 1 (Replace, 참조값 0x02),
-// 나머지는 0 (Zero). 데칼 PSO 는 이 비트가 0 인 픽셀만 그림 (Equal, 참조값 0). 외곽선은 비트 0x01 만 씀 (RendererOutline.cpp).
+// 스텐실 비트 0x02 = "데칼을 받지 않음" (4단계). G-buffer 패스의 모든 PSO 가 이 비트만 씀 —
+// 스키닝 메시 (캐릭터) 는 1 (Replace, 참조값 0x02), 나머지는 0 (Zero).
+// 데칼 PSO 는 이 비트가 0 인 픽셀만 그림 (Equal, 참조값 0). 외곽선은 비트 0x01 만 씀 (RendererOutline.cpp).
 constexpr uint8_t kStencilNoDecal = 0x02;
-constexpr uint32_t kMaxDecalsPerView = 256;   // 뷰마다 그리는 데칼 수 상한 (절두체 컬링 뒤). 넘으면 경고 한 번, sortOrder 가 큰 것부터 버림
+constexpr uint32_t kMaxDecalsPerView = 256;   // 뷰마다 그리는 데칼 수 상한 (절두체 컬링 뒤). 넘으면 경고 한 번, 런타임 풀의 오래된 칸 → sortOrder 큰 것 순으로 버림
 
 // ---- 검 궤적 (docs/features/sword-trail/sword-trail-plan.html, Shaders/Trail.hlsli) ----
 // b8 (궤적 셋 Layout_Trail, VS·PS): 궤적 하나의 상수. 파티클·비 b8 과 같은 번호지만 같은 패스에 묶이지 않음.
@@ -223,14 +260,16 @@ constexpr uint32_t kCBSlotTrail = 8;
 constexpr uint32_t kSRVSlotTrailSections = 21;
 
 // ---- 선택 외곽선 (docs/features/rhi-features/rhi-features-plan.html 2단계) ----
-// b4 (외곽선 셋 Layout_Outline, VS·PS). 후처리 b4·UI b4 와 같은 번호지만 한 패스에 같이 묶이지 않음 (b9·b13 공유와 같은 규칙).
-// D3D11 의 상수 버퍼 슬롯은 b0~b13 열네 개뿐이고 모두 어떤 셋이 쓰고 있어서, 외곽선 패스가 묶지 않는 번호 중 "패스 파라미터"
-// 자리인 b4 를 씀.
+// b4 (외곽선 셋 Layout_Outline, VS·PS).
+// 후처리 b4·UI b4 와 같은 번호지만 한 패스에 같이 묶이지 않음 (b9·b13 공유와 같은 규칙).
+// D3D11 의 상수 버퍼 슬롯은 b0~b13 열네 개뿐이고 모두 어떤 셋이 쓰고 있어서,
+// 외곽선 패스가 묶지 않는 번호 중 "패스 파라미터" 자리인 b4 를 씀.
 constexpr uint32_t kCBSlotOutline = 4;
 
 // ---- 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계) ----
-// t21 (오브젝트 셋, VS): 오브젝트마다 행렬 셋 (InstanceData, m_objects 순서). 인스턴스 VS 변형(INSTANCED)만 읽음 — 인스턴스 단위 정점
-// 속성(슬롯 1, INSTANCE)이 이 버퍼의 번호. 파티클 그리기 셋의 t21 과 같은 번호지만 파티클 패스는 오브젝트 셋을 묶지 않음.
+// t21 (오브젝트 셋, VS): 오브젝트마다 행렬 3 개 (InstanceData, m_objects 순서).
+// 인스턴스 VS 변형(INSTANCED)만 읽음 — 인스턴스 단위 정점 속성(슬롯 1, INSTANCE)의 값이 이 버퍼의 원소 번호임.
+// 파티클 그리기 셋의 t21 과 같은 번호지만 파티클 패스는 오브젝트 셋을 묶지 않음.
 constexpr uint32_t kSRVSlotInstances = 21;
 
 // ---- GPU 컬링 (docs/features/rhi-features/rhi-features-plan.html 4단계) ----
@@ -265,7 +304,8 @@ constexpr uint32_t kClusterStatCount = 8;   // 버퍼 크기 (32 바이트). 앞
 constexpr uint32_t kMaxSsaoSamples = 32;    // b12 커널 배열 크기. Ssao.hlsli 의 MAX_SSAO_SAMPLES
 constexpr uint32_t kMaxSssSamples = 25;     // 피부 SSS 블러 커널 배열 크기. SssBlurPixelShader.hlsl 의 MAX_SSS_SAMPLES
 
-// 정렬 길이: capacity 이상인 가장 작은 2 의 거듭제곱 (최소 64). ParticleSort.hlsli 의 ParticleSortCount 와 같은 식.
+// 정렬 길이: capacity 이상인 가장 작은 2 의 거듭제곱 (최소 64).
+// ParticleSort.hlsli 의 ParticleSortCount 와 같은 식.
 constexpr uint32_t ParticleSortCount(uint32_t capacity)
 {
 	uint32_t n = 64;
@@ -289,7 +329,7 @@ constexpr uint32_t kParticleArgsSize = 32;             // 16 + 12 를 16 의 배
 constexpr uint32_t kParticleStride = 32;               // Particle.hlsli 의 struct Particle (float3 위치 + 나이, float3 속도 + 수명)
 constexpr uint32_t kMaxSkinJoints = 256;               // 팔레트 크기. 정점의 조인트 번호가 uint8 이라 이보다 클 수 없음 (Mesh.hlsli 의 MAX_JOINTS)
 
-constexpr uint32_t kSamplerSlotPost = 6;          // s6 (후처리 셋, 선형 Clamp. 블룸 축소·확대와 썸네일이 씀. 후처리 패스는 프레임 셋을 바인딩하지 않으므로 s4~s7 과 겹치지 않음)
+constexpr uint32_t kSamplerSlotPost = 6;          // s6 (후처리 셋, 선형 Clamp. 블룸 축소·확대와 TAA·TSR 히스토리 읽기가 씀. 후처리 패스는 프레임 셋을 바인딩하지 않으므로 s4·s5 와 겹치지 않음)
 constexpr uint32_t kSamplerSlotMaterial = 0;      // s0 (재질)
 constexpr uint32_t kSamplerSlotShadow = 4;        // s4 (프레임, 비교 샘플러)
 constexpr uint32_t kSamplerSlotEnvironment = 5;   // s5 (프레임, 큐브맵용 선형 Clamp)
@@ -303,15 +343,16 @@ struct alignas(16) PerFrameConstants
 	DirectX::XMFLOAT3 cameraPosition;
 	float time;
 	DirectX::XMFLOAT4 shadowParams;   // x = 1/맵 크기, y = 깊이 바이어스, z = 세기(0..1), w = 사용 여부
-	DirectX::XMFLOAT4 debugParams;    // x = 디버그 뷰(0 조명, 1 알베도, 2 노멀, 3 깊이, 4 그림자, 5 UV, 6 금속성/거칠기, 7 AO), y = 깊이 범위
+	DirectX::XMFLOAT4 debugParams;    // x = 디버그 뷰 (0 조명, 1 알베도, 2 노멀 … 전체는 Renderer.h 의 debugView), y = 깊이 범위
 	// 환경광(IBL). x = 세기, y = 반사 큐브(t11)의 밉 수, z = 확산 조도 큐브(t10)를 읽을 밉,
 	// w = 환경 큐브가 있음(1) / 없음(0, ambientColor 로 대체)
 	DirectX::XMFLOAT4 environmentParams;
 	// 출력. x = 노출(최종 색에 곱함), y = ACES 톤매핑(1) / 끔(0), z = BRDF LUT(t12) 있음(1) / 해석적 근사(0),
-	// w = 미사용 HDR: x, y 는 톤 패스(TonemapPixelShader)가 읽음. 톤 패스의 Layout_Post 가 이 b0 를 그대로
-	// 다시 씀.
+	// w = 낙뢰 번쩍임의 하늘 배율 − 1 (없으면 0).
+	// HDR: x, y 는 톤 패스(TonemapPixelShader)가 읽음. 톤 패스의 Layout_Post 가 이 b0 를 그대로 다시 씀.
 	DirectX::XMFLOAT4 outputParams;
-	// 노말 섀도. x = 노말맵이 그림자 UV 를 미는 배율 (에디터의 Normal offset). y = 스페큘러 AA 분산 σ² (0 = 끔), z = 스페큘러 AA 상한 κ, w = 미사용
+	// 노말 섀도. x = 노말맵이 그림자 UV 를 미는 배율 (에디터의 Normal offset).
+	// y = 스페큘러 AA 분산 σ² (0 = 끔), z = 스페큘러 AA 상한 κ, w = 미사용
 	DirectX::XMFLOAT4 shadowExtra;
 	// IBL 색 배율. xyz = 확산 조도·반사 프리필터에 곱할 RGB (기본 1,1,1), w = 미사용
 	DirectX::XMFLOAT4 iblTint;
@@ -325,44 +366,52 @@ struct alignas(16) PerFrameConstants
 	// 깊이 → z 슬라이스: slice = floor(f(z) · x + y). 원근은 f = log2 (지수 분할), 직교는 f(z) = z (균등 분할).
 	// zw = 미사용
 	DirectX::XMFLOAT4 clusterDepth;
-	// SSAO. x = 켜짐(이번 뷰에 SSAO 결과가 있음), y = 합치는 방식 (0 = min(재질 AO, SSAO), 1 = 곱), zw = 미사용
+	// SSAO. x = 켜짐(이번 뷰에 SSAO 결과가 있음), y = 합치는 방식 (0 = min(재질 AO, SSAO), 1 = 곱),
+	// z = 머리카락 디더 알파 켬, w = 피부 투과 두께 배율 (0 = 끔)
 	DirectX::XMFLOAT4 aoParams;
 	// ---- 속도 버퍼 · TAA. 모두 "이 뷰" 기준 (뷰마다 지난 프레임 행렬을 따로 가짐 — Renderer::TemporalState) ----
 	// 이번 프레임 viewProj, 지터 없음 (전치). 위의 proj·viewProj·invViewProj 는 TAA 가 켜지면 지터가 들어간 값이고,
 	// 속도는 지터 없는 두 행렬로 계산함 — 지터가 속도에 들어가면 정지 화면에서도 속도가 0 이 아님.
 	DirectX::XMFLOAT4X4 unjitteredViewProj;
-	// 지난 프레임 viewProj, 지터 없음 (전치). 이 뷰에 지난 프레임이 없으면 (첫 프레임·리사이즈·리셋) unjitteredViewProj 와 같음.
+	// 지난 프레임 viewProj, 지터 없음 (전치).
+	// 이 뷰에 지난 프레임이 없으면 (첫 프레임·리사이즈·리셋) unjitteredViewProj 와 같음.
 	DirectX::XMFLOAT4X4 prevUnjitteredViewProj;
-	// x, y = 이번 지터 (NDC), z = 이 뷰의 TAA 히스토리가 유효(1)/아님(0), w = 지터 위상 (0~7)
+	// x, y = 이번 지터 (NDC), z = 이 뷰의 TAA 히스토리가 유효(1)/아님(0),
+	// w = 프레임 번호 % 8 (TSR 배율 < 1 이면 지터 위상과 다름)
 	DirectX::XMFLOAT4 temporalParams;
 	// ---- 비 (docs/features/rain/rain-plan.html, Shaders/Rain.hlsli). 비가 없으면 모두 0 → 젖음·디버그 뷰 18 이 아무것도 하지 않음 ----
 	// x = 빗줄기 세기 0..1, y = 젖음 (보간된 값) 0..1, z = 차폐 맵 있음(1)/없음(0), w = 비 시간 (초, 1000 s 로 감음. 물결)
 	DirectX::XMFLOAT4 rainParams;
 	// 차폐 맵의 xz: x, y = 맵 최소 모서리의 월드 x, z, z = 1 / 한 변 (1/m), w = 텍셀 크기 (m)
 	DirectX::XMFLOAT4 rainMapXZ;
-	// 차폐 맵의 높이: x = 맵 윗면 y (직교 카메라 위치), y = 깊이 범위 (m, 깊이 1 = 윗면 − 범위), z = 높이 비교 여유 (m), w = 해상도 (텍셀)
+	// 차폐 맵의 높이: x = 맵 윗면 y (직교 카메라 위치), y = 깊이 범위 (m, 깊이 1 = 윗면 − 범위),
+	// z = 높이 비교 여유 (m), w = 해상도 (텍셀)
 	DirectX::XMFLOAT4 rainMapY;
-	// 젖은 표면 (3단계): x = 물결 켬 (0 = 끔), y = 웅덩이 양 0..1, z = 링이 생기는 칸 비율 (min(maxDrops / 20000, 1) × 세기),
+	// 젖은 표면 (3단계): x = 물결 켬 (0 = 끔), y = 웅덩이 양 0..1,
+	// z = 링이 생기는 칸 비율 (min(maxDrops / 20000, 1) × 세기),
 	// w = 물결이 이웃 칸까지 봄 (1 = 칸 2×2, 0 = 자기 칸만. 링 반지름 + 반폭이 칸의 0.4 를 넘을 때 1)
 	DirectX::XMFLOAT4 rainSurface;
-	// 물결 링 모양 (Rain::ripple*, CPU 가 자르고 칸 단위로 바꿈): x = 링 단면 배율 π / 반폭 (1/칸), y = 최대 반지름 (칸),
+	// 물결 링 모양 (Rain::ripple*, CPU 가 자르고 칸 단위로 바꿈):
+	// x = 링 단면 배율 π / 반폭 (1/칸), y = 최대 반지름 (칸),
 	// z = 주기 / 다 퍼지는 시간 (≥ 1), w = 노멀 기울기 배율 (0.35 × rippleStrength)
 	DirectX::XMFLOAT4 rainRipple;
-	// 웅덩이 파동 (Rain::wave*, RendererRainWaves.cpp): x, y = 파동 격자 최소 모서리의 월드 x, z, z = 1 / 격자 한 변 (1/m),
+	// 웅덩이 파동 (Rain::wave*, RendererRainWaves.cpp):
+	// x, y = 파동 격자 최소 모서리의 월드 x, z, z = 1 / 격자 한 변 (1/m),
 	// w = 기울기 배율 (Rain::waveStrength). 파동이 없으면 모두 0 → 재질 PS 가 t43 을 읽지 않음
 	DirectX::XMFLOAT4 rainWave;
-	// 지붕 밑 바닥 (Rain::shelter*): x = 경계 상자 평균의 격자 간격 s (m, 0 = 딱 끊김), y = 1 / s, z = 최소 비 맞음 (shelterDamp),
-	// w = 경계 노이즈 주파수 (1/m)
+	// 지붕 밑 바닥 (Rain::shelter*): x = 경계 상자 평균의 격자 간격 s (m, 0 = 딱 끊김),
+	// y = 1 / s, z = 최소 비 맞음 (shelterDamp), w = 경계 노이즈 주파수 (1/m)
 	DirectX::XMFLOAT4 rainShelter;
 	// ---- 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, Shaders/ReflectionProbe.hlsli) ----
 	// x = 프로브 수 (0 = 없음 → 셰이더가 t47 을 읽지 않음. 캡처 뷰도 0), y = 최대 밉 (kProbeMips − 1), zw = 미사용
 	DirectX::XMFLOAT4 probeParams;
-	// 프로브마다 float4 셋 (상자 부피가 작은 순): [3i] = 투영 상자 최소 xyz + 섞임 거리, [3i+1] = 상자 최대 xyz + 세기,
-	// [3i+2] = 찍은 자리 xyz + 배열의 큐브 번호
+	// 프로브마다 float4 셋 (상자 부피가 작은 순): [3i] = 투영 상자 최소 xyz + 섞임 거리,
+	// [3i+1] = 상자 최대 xyz + 세기, [3i+2] = 찍은 자리 xyz + 배열의 큐브 번호
 	DirectX::XMFLOAT4 probeData[3 * kMaxReflectionProbes];
 };
 
-// b4 ProbeConstants — 프로브 복사·프리필터 컴퓨트 (Shaders/ProbeCopyComputeShader.hlsl, ProbePrefilterComputeShader.hlsl). 디스패치마다 올림.
+// b4 ProbeConstants — 프로브 복사·프리필터 컴퓨트
+// (Shaders/ProbeCopyComputeShader.hlsl, ProbePrefilterComputeShader.hlsl). 디스패치마다 올림.
 struct alignas(16) ProbeConstants
 {
 	uint32_t face;         // 복사: 쓰는 면 0..5
@@ -375,12 +424,14 @@ struct alignas(16) ProbeConstants
 	float sourceMaxLod;            // 프리필터: 원본 큐브의 최대 밉
 };
 
-// b3 DecalConstants — 데칼 하나 (Shaders/Decal.hlsli 의 cbuffer Decal). 데칼마다 Dynamic 버퍼 하나, 프레임에 한 번 올림 (PrepareDecals).
+// b3 DecalConstants — 데칼 하나 (Shaders/Decal.hlsli 의 cbuffer Decal).
+// 데칼마다 Dynamic 버퍼 하나, 프레임에 한 번 올림 (PrepareDecals).
 struct alignas(16) DecalConstants
 {
 	DirectX::XMFLOAT4X4 worldToDecal;   // 월드 → 데칼 단위 정육면체 (−0.5 … 0.5). 전치해서 올림 (셰이더는 mul(v, M))
 	// 데칼 → 월드의 네 행 (VS 가 상자 정점을 만듦): xyz = 축 X·Y·Z × 상자 길이, 중심. w 칸은 PS 값:
-	//   [0].w = edgeFade, [1].w = cos(angleFadeStart), [2].w = cos(angleFadeEnd), [3].w = 텍셀 하나의 월드 크기 (기본색 텍스처 기준, m)
+	//   [0].w = edgeFade, [1].w = cos(angleFadeStart), [2].w = cos(angleFadeEnd),
+	//   [3].w = 텍셀 하나의 월드 크기 (기본색 텍스처 기준, m)
 	DirectX::XMFLOAT4 decalToWorld[4];
 	DirectX::XMFLOAT4 color;            // rgb = 기본색 배율 (선형), a = 불투명도
 	DirectX::XMFLOAT4 surface;          // x = 금속성, y = 거칠기, z = 노멀 배율, w = 노멀·거칠기 드로우 플래그 (1 = 노멀, 2 = 거칠기, 합)
@@ -389,8 +440,9 @@ struct alignas(16) DecalConstants
 };
 static_assert(sizeof(DecalConstants) == 192, "DecalConstants: 192");
 
-// b8 Rain — 빗줄기·튐 (Shaders/Rain.hlsli 의 cbuffer Rain, Layout_Rain). 프레임에 한 번 올림 (비가 있을 때만 — 비 셋은 비 패스만
-// 묶음). 뷰마다 다른 값 (카메라 위치·픽셀 크기) 은 넣지 않고 셰이더가 뷰마다 다시 올라오는 b0 에서 구함.
+// b8 Rain — 빗줄기·튐 (Shaders/Rain.hlsli 의 cbuffer Rain, Layout_Rain).
+// 프레임에 한 번 올림 (비가 있을 때만 — 비 셋은 비 패스만 묶음).
+// 뷰마다 다른 값 (카메라 위치·픽셀 크기) 은 넣지 않고 셰이더가 뷰마다 다시 올라오는 b0 에서 구함.
 struct alignas(16) RainConstants
 {
 	DirectX::XMFLOAT3 fallOffset;   // 축마다 fmod(velocity_i × t, boxSize_i) (CPU 가 double 로). 빗방울 궤적의 시간 몫
@@ -407,7 +459,7 @@ struct alignas(16) RainConstants
 	uint32_t splashCount;           // 이번 프레임 그릴 튐 쿼드 수 = 물방울 2 × (splashGrid² × splashFarDrops + splashNearGrid² × (splashNearDrops − splashFarDrops)) + 플립북 2 × splashGrid² (방식에 따라 한쪽만)
 	uint32_t splashGrid;            // 튐 격자 한 변의 칸 수 (칸 = 물결 칸 0.35 m, 카메라가 든 칸이 가운데)
 	float splashRadius;             // 튐이 생기는 원의 반지름 (m, 카메라 xz 중심)
-	float splashPeriod;             // 튐 하나의 수명 (초). 가장 높이 튄 물방울이 다시 떨어지는 시간보다 길어야 함
+	float splashPeriod;             // 튐 하나의 수명 (초). 물방울을 그리면 가장 높이 튄 물방울이 다시 떨어지는 시간보다 길어야 함
 	float splashSize;               // 튐 물방울 하나의 굵기 (m)
 	uint32_t splashNearGrid;        // 가까운 격자 한 변의 칸 수 (splashNearRadius 를 덮음. 이 칸들만 물방울을 더 냄)
 	float splashNearRadius;         // 이 안의 칸은 물방울 splashNearDrops 개, 밖은 splashFarDrops 개 (m)
@@ -423,8 +475,10 @@ struct alignas(16) RainConstants
 	float splashPad1;
 };
 
-// t21 TrailSection — 궤적 단면 하나 (Shaders/Trail.hlsli 의 struct TrailSection). 이웃한 두 단면이 사각형 하나(삼각형 2개).
-// age 가 음수면 "여기서 새 띠 시작" 표시 — 실제 나이는 −age − 1 (−0 과 구별하려고 1 을 더함). 앞 단면과 잇지 않음.
+// t21 TrailSection — 궤적 단면 하나 (Shaders/Trail.hlsli 의 struct TrailSection).
+// 이웃한 두 단면이 사각형 하나(삼각형 2개).
+// age 가 음수면 "여기서 새 띠 시작" 표시 — 실제 나이는 −age − 1 (−0 과 구별하려고 1 을 더함).
+// 앞 단면과 잇지 않음.
 struct TrailSection
 {
 	DirectX::XMFLOAT3 a;   // 밑동 (월드)
@@ -478,8 +532,9 @@ struct alignas(16) LightningConstants
 	float padding;
 };
 
-// t21 InstanceData — 인스턴싱 (Shaders/Mesh.hlsli 의 StructuredBuffer<InstanceData>, 오브젝트 셋). 프레임에 한 번 m_objects 전체를
-// 올림. 행렬 관례는 b1 PerObject 와 같음 (world 는 전치, worldInvTranspose 칸에는 W⁻¹).
+// t21 InstanceData — 인스턴싱 (Shaders/Mesh.hlsli 의 StructuredBuffer<InstanceData>, 오브젝트 셋).
+// 프레임에 한 번 m_objects 전체를 올림.
+// 행렬 관례는 b1 PerObject 와 같음 (world 는 전치, worldInvTranspose 칸에는 W⁻¹).
 struct InstanceData
 {
 	DirectX::XMFLOAT4X4 world;
@@ -487,28 +542,30 @@ struct InstanceData
 	DirectX::XMFLOAT4X4 prevWorld;
 };
 
-// b4 Outline — 선택 외곽선 (Shaders/Outline.hlsli 의 cbuffer Outline, Layout_Outline). 찍기·외곽선 드로우 전에 한 번씩 올림.
+// b4 Outline — 선택 외곽선 (Shaders/Outline.hlsli 의 cbuffer Outline, Layout_Outline).
+// 찍기·외곽선 드로우 전에 한 번씩 올림.
 struct alignas(16) OutlineConstants
 {
 	DirectX::XMFLOAT4 color;    // rgb = 선 색 (선형), a = 미사용
 	DirectX::XMFLOAT4 params;   // x = 두께 (픽셀, 0 = 찍기), yz = 출력 크기 (픽셀), w = 미사용
 };
 
-// 후처리 패스 파라미터 (b4). 패스마다 올림 — 업로드 링을 쓰므로 프레임 안에서 여러 번 올려도 됨 (b0 가
-// 미리보기에서 그렇게 함). 톤 패스도 매 프레임 올리므로 효과가 전부 꺼져 있어도 D3D12 의 "이번 프레임에
-// 갱신되지 않은 Dynamic CB" 경고가 나지 않음.
+// 후처리 패스 파라미터 (b4). 패스마다 올림 — 업로드 링을 쓰므로 프레임 안에서 여러 번 올려도 됨
+// (b0 가 미리보기에서 그렇게 함). 톤 패스도 매 프레임 올리므로 효과가 전부 꺼져 있어도
+// D3D12 의 "이번 프레임에 갱신되지 않은 Dynamic CB" 경고가 나지 않음.
 struct alignas(16) PostParamsConstants
 {
-	// x = 모드 (PS_Post: 0 복사, 1 블러, 2 블룸 밝기 추출+축소, 3 축소, 4 확대), y,z = 블러 방향 (텍셀 단위, 가로
-	// (1,0) / 세로 (0,1)), w = 미사용
+	// x = 모드 (PS_Post: 0 복사, 1 블러, 2 블룸 밝기 추출+축소, 3 축소, 4 확대, 5 깜빡임 값 표시),
+	// y,z = 블러 방향 (텍셀 단위, 가로 (1,0) / 세로 (0,1)), w = 미사용
 	DirectX::XMFLOAT4 pass;
 	// 블러: x = 시그마(픽셀), y = 반경(픽셀, 정수로 읽음). 모션 블러: x = 셔터 배율, y = 최대 길이(픽셀), z = 샘플 수.
-	// TAA: x = 이번 프레임을 섞는 비율. 그 밖의 칸은 미사용
+	// TAA: x = 고정·정지 α, y = 빠른 α 에 닿는 속도 (픽셀/프레임, 0 = 고정), z = 빠른 α, w = 깜빡임 감지 γmax (0 = 끔)
 	DirectX::XMFLOAT4 blur;
 	// x = 임계값, y = knee, z = 확대 결과에 곱할 배율 (축적 확대는 1, 마지막 합성은 intensity), w = 미사용
+	// TAA: x = 재구성 필터 폭 (픽셀, 0 = 끔), y = 필터를 섞는 최소 비율
 	DirectX::XMFLOAT4 bloom;
-	// xy = 입력 텍스처 크기, zw = 출력 타깃 크기 (픽셀). 톤 패스는 Load 좌표를 xy/zw 비로 늘려 읽음 (썸네일 =
-	// 축소 출력)
+	// xy = 입력 텍스처 크기, zw = 출력 타깃 크기 (픽셀).
+	// 톤 패스는 Load 좌표를 xy/zw 비로 늘려 읽음 (썸네일 = 축소 출력)
 	DirectX::XMFLOAT4 view;
 	// x = GreyScale 양 (0..1), y = 1 이면 색 효과를 건너뜀 (단계별 썸네일의 "효과 전" 그림), zw = 미사용
 	DirectX::XMFLOAT4 grade;
@@ -523,9 +580,11 @@ struct alignas(16) PerObjectConstants
 	DirectX::XMFLOAT4 highlightTint;    // rgb = 섞을 색 (선형), a = 섞는 양 [0, 1]
 	DirectX::XMFLOAT4 highlightFlash;   // rgb = 발광에 더할 색 (색 × 세기), a = 디졸브 경계 폭 (≥ 0. 남는 칸을 빌림 — 아래)
 	DirectX::XMFLOAT4 highlightRim;     // rgb = 가장자리 빛 (색 × 세기), a = 지수 (≥ 0.1)
-	// 디졸브 (Scene/Dissolve.h, Shaders/Dissolve.hlsli). PS 가 읽음. 디졸브가 없는 오브젝트는 0 (경계 폭 highlightFlash.a 도 0).
-	// 다섯 값(진행도·폭·경계 색 셋)을 float4 하나 + highlightFlash.a 에 넣어 전체를 256 B 로 맞춤: D3D12 는 루트 CBV 크기를 256 단위로
-	// 올려 업로드 링에서 떼므로(D3D12Device::CreateBuffer), 272 B 면 드로우마다 512 B 를 써서 한 프레임에 그릴 수 있는 드로우가 반으로 줆.
+	// 디졸브 (Scene/Dissolve.h, Shaders/Dissolve.hlsli). PS 가 읽음.
+	// 디졸브가 없는 오브젝트는 0 (경계 폭 highlightFlash.a 도 0).
+	// 다섯 값(진행도·폭·경계 색 셋)을 float4 하나 + highlightFlash.a 에 넣어 전체를 256 B 로 맞춤:
+	// D3D12 는 루트 CBV 크기를 256 단위로 올려 업로드 링에서 떼므로(D3D12Device::CreateBuffer),
+	// 272 B 면 드로우마다 512 B 를 써서 한 프레임에 그릴 수 있는 드로우가 반으로 줆.
 	DirectX::XMFLOAT4 dissolveEdge;     // rgb = 경계 빛 (색 × 세기), a = 진행도 [0, 1] (0 = 끔)
 };
 
@@ -534,11 +593,13 @@ struct alignas(16) SkinConstants
 {
 	DirectX::XMFLOAT4X4 joints[kMaxSkinJoints];   // 전치해서 저장
 };
-// b13 PrevSkin — 지난 프레임 팔레트. 같은 배치라 같은 구조체를 씀 (HLSL cbuffer PrevSkin). 스키닝 드로우가 속도를 쓸 때만 채움.
+// b13 PrevSkin — 지난 프레임 팔레트. 같은 배치라 같은 구조체를 씀 (HLSL cbuffer PrevSkin).
+// 스키닝 드로우가 속도를 쓸 때만 채움.
 using PrevSkinConstants = SkinConstants;
 
-// b9 Ocean — Gerstner 파도 (Shaders/Ocean.hlsli 의 cbuffer Ocean). 프레임에 한 번 올림 (바다가 없어도 파도 0 개로 — D3D12 Dynamic
-// CB 는 프레임마다 한 번은 써야 함). 위상은 CPU 가 double 로 2π 에 감아서 넘김 (셰이더가 ω·t 를 곱하면 시간이 길어질수록 정밀도가 떨어짐).
+// b9 Ocean — Gerstner 파도 (Shaders/Ocean.hlsli 의 cbuffer Ocean).
+// 프레임에 한 번 올림 (바다가 없어도 파도 0 개로 — D3D12 Dynamic CB 는 프레임마다 한 번은 써야 함).
+// 위상은 CPU 가 double 로 2π 에 감아서 넘김 (셰이더가 ω·t 를 곱하면 시간이 길어질수록 정밀도가 떨어짐).
 struct alignas(16) OceanConstants
 {
 	DirectX::XMFLOAT4 waveA[kMaxOceanWaves];   // x = 방향 Dx, y = Dz (단위 벡터), z = 파수 k (2π / 파장), w = 진폭 A (m)
@@ -582,8 +643,9 @@ struct alignas(16) LightConstants
 {
 	DirectX::XMFLOAT3 ambientColor;
 	uint32_t lightCount;
-	// t15 의 앞쪽 directionalCount 개가 방향광 (BuildGpuLights 가 방향광을 앞으로 모음). 클러스터드 경로는 이것만
-	// 전부 돌고, 나머지(지역광)는 클러스터 목록으로 찾음 — 방향광은 범위가 없어 모든 클러스터에 들어가기 때문.
+	// t15 의 앞쪽 directionalCount 개가 방향광 (BuildGpuLights 가 방향광을 앞으로 모음).
+	// 클러스터드 경로는 이것만 전부 돌고,
+	// 나머지(지역광)는 클러스터 목록으로 찾음 — 방향광은 범위가 없어 모든 클러스터에 들어가기 때문.
 	uint32_t directionalCount;
 	uint32_t padding[3];
 };
@@ -600,17 +662,16 @@ struct alignas(16) SsaoConstants
 	DirectX::XMFLOAT4 kernel[kMaxSsaoSamples];   // xyz = 샘플 오프셋, w = 미사용
 };
 
-// b4 (피사계 심도 셋 다섯): RendererDof.cpp PrepareDof 가 뷰마다 계산하고 RenderDof 가 패스마다 올림 (mode.w 만 패스마다 다름).
-// 길이는 m, 반경은 전체 해상도 픽셀. CoC 반경 r = 0.5 · A · f · (d − S) / (d · (S − f)) · lens.z (d = 뷰 공간 z, 앞 음수·뒤 양수, ±lens.w 로 자름).
 // b4 (SSR 추적·합성 셋): RendererSsr.cpp RenderSsr 가 뷰마다 한 번 올림. 길이는 월드 m.
 struct alignas(16) SsrConstants
 {
 	DirectX::XMFLOAT4 trace;   // x = 걸음 수, y = 최대 거리, z = 두께, w = 거칠기 상한
 	DirectX::XMFLOAT4 fade;    // x = 세기, y = 가장자리 페이드 (화면 몫), z = 거칠기 페이드 시작 (0.6 × 상한), w = 두께를 키우기 시작하는 뷰 거리 (m, 0 = 키우지 않음)
-	DirectX::XMFLOAT4 jitter;  // x = 지터 씨앗 (프레임 번호, TAA 가 꺼지면 0), y = 지터 켬, z = 디버그 뷰 24, w = 비움
+	DirectX::XMFLOAT4 jitter;  // x = 지터 씨앗 (프레임 번호, TAA·TSR 누적이 없으면 0), y = 지터 켬, z = 디버그 뷰 24, w = 비움
 };
 
-// b4 (TSR 준비·누적·깊이 셋): RendererTsr.cpp RunTsr 가 프레임마다 한 번 올림. 렌더 = 씬을 그린 크기, 출력 = 후처리·화면 크기.
+// b4 (TSR 준비·누적·깊이 셋): RendererTsr.cpp RunTsr 가 프레임마다 한 번 올림.
+// 렌더 = 씬을 그린 크기, 출력 = 후처리·화면 크기.
 struct alignas(16) TsrConstants
 {
 	DirectX::XMFLOAT4 size;       // xy = 렌더 크기, zw = 출력 크기 (픽셀)
@@ -620,7 +681,8 @@ struct alignas(16) TsrConstants
 	DirectX::XMFLOAT4 extra;      // x = 노출, y = 재구성 필터 폭 (렌더 픽셀), z = 필터 최소 섞기 (배율 1 일 때), w = 깜빡임 상자 최대 배율 γmax (감지 끔 = 1)
 };
 
-// b4 (파동 시뮬레이션·기울기 셋): RendererRainWaves.cpp DispatchRainWaves 가 걸음마다 올림 (shift 와 발 깊이만 걸음마다 다름).
+// b4 (파동 시뮬레이션·기울기 셋): RendererRainWaves.cpp DispatchRainWaves 가 걸음마다 올림
+// (shift·방식 sim.w·발 깊이만 걸음마다 다름).
 // 격자 칸 (i, j) 의 가운데 = (grid.x + (i + 0.5) · grid.z, grid.y + (j + 0.5) · grid.z). 높이 단위는 m.
 struct alignas(16) RainWaveConstants
 {
@@ -632,6 +694,10 @@ struct alignas(16) RainWaveConstants
 	DirectX::XMFLOAT4 feet[kMaxRainWaveFeet];   // x, y = 발 월드 x, z, z = 가우스 반지름 (m), w = 이번 걸음에 깎는 깊이 (m)
 };
 
+// b4 (피사계 심도 셋 다섯): RendererDof.cpp PrepareDof 가 뷰마다 계산하고
+// RenderDof 가 패스마다 올림 (mode.w 만 패스마다 다름).
+// 길이는 m, 반경은 전체 해상도 픽셀.
+// CoC 반경 r = 0.5 · A · f · (d − S) / (d · (S − f)) · lens.z (d = 뷰 공간 z, 앞 음수·뒤 양수, ±lens.w 로 자름).
 struct alignas(16) DofConstants
 {
 	DirectX::XMFLOAT4 lens;    // x = 조리개 지름 A (m), y = 초점 거리 f (m), z = 화면 높이 / 센서 높이 (픽셀/m), w = 반경 상한 (픽셀)
@@ -650,7 +716,7 @@ struct alignas(16) SssConstants
 
 // 재질: uvScale·unlit·normalStrength 를 포함함.
 // PBR. specularColor·shininess 자리(16~31)에 emissive·metallic 이, 끝의 패딩 자리에
-// roughness·occlusionStrength 가 들어감. 그 뒤로 확장 필드가 붙어 지금은 112B (아래 static_assert).
+// roughness·occlusionStrength 가 들어감. 그 뒤로 확장 필드가 붙어 지금은 160B (아래 static_assert).
 struct alignas(16) MaterialConstants
 {
 	DirectX::XMFLOAT4 baseColor;   // 정점 색·텍스처에 곱해짐
@@ -712,17 +778,20 @@ struct alignas(16) ShadowConstants
 	DirectX::XMFLOAT4 csmAtlasParams;   // xy = 1/CSM 아틀라스 (가로, 세로), zw = 미사용
 };
 
-// C++20: consteval 검사 함수. cbuffer 는 16바이트 레지스터 단위로 올라가고 D3D11 은 65,536바이트가 상한임.
-// consteval 이라 런타임에는 존재하지 않는 함수임 — static_assert 안에서만 호출됨. 아래의 정확한 크기 단언은
-// 그대로 두고(HLSL 과 바이트 단위로 대조하는 것이 실제 검사), 이 함수는 새 cbuffer 를 추가할 때 먼저 걸리는
-// 일반 규칙임.
+// C++20: consteval 검사 함수.
+// cbuffer 는 16바이트 레지스터 단위로 올라가고 D3D11 은 65,536바이트가 상한임.
+// consteval 이라 런타임에는 존재하지 않는 함수임 — static_assert 안에서만 호출됨.
+// 아래의 정확한 크기 단언은 그대로 둠 (HLSL 과 바이트 단위로 대조하는 것이 실제 검사).
+// 이 함수는 새 cbuffer 를 추가할 때 먼저 걸리는 일반 규칙임.
 consteval bool IsValidConstantBufferSize(size_t bytes)
 {
 	return bytes > 0 && bytes % 16 == 0 && bytes <= 65536;
 }
-// b8: 파티클 이미터 하나 (Particle.hlsli 의 cbuffer ParticleEmitter 와 같은 순서). 이미터마다 Dynamic 버퍼 한 벌이고
-// 프레임에 한 번 올림 — 시뮬레이션(CS)과 뷰마다의 그리기(VS/PS)가 같은 값을 읽음. 공용 버퍼를 단계 사이에 다시
-// 올리면 D3D12 루트 CBV 주소가 바뀌는 순서 문제가 생기므로 나누지 않음.
+// b8: 파티클 이미터 하나 (Particle.hlsli 의 cbuffer ParticleEmitter 와 같은 순서).
+// 이미터마다 Dynamic 버퍼 한 벌이고 프레임에 한 번 올림 —
+// 시뮬레이션(CS)과 뷰마다의 그리기(VS/PS)가 같은 값을 읽음.
+// 공용 버퍼 하나를 단계 사이에 다시 올리면 D3D12 루트 CBV 주소가 바뀌는 순서 문제가 생기므로
+// 단계별로 나눠 올리지 않음.
 struct alignas(16) ParticleEmitterConstants
 {
 	DirectX::XMFLOAT3 position;    // 이미터 월드 위치 (오브젝트 월드 행렬의 원점). Emit: 생성 위치의 중심
@@ -771,9 +840,9 @@ struct alignas(16) ParticleSortViewConstants
 	DirectX::XMFLOAT4X4 view;
 };
 
-// b11: 바이토닉 정렬 한 단계. 단계마다 Default 상수 버퍼를 초기 데이터로 한 번 만듦 — 디스패치마다 다른 값을 Dynamic
-// 버퍼 하나에 다시 올릴 수 없음 (D3D12 의 프레임당 한 번 규칙). 크기를 256 으로 맞춤: D3D12 백엔드가 상수 버퍼 크기를
-// 256 의 배수로 올리고 그 크기만큼 초기 데이터를 복사함.
+// b11: 바이토닉 정렬 한 단계. 단계마다 Default 상수 버퍼를 초기 데이터로 한 번 만듦 —
+// 디스패치마다 다른 값을 Dynamic 버퍼 하나에 다시 올릴 수 없음 (D3D12 의 프레임당 한 번 규칙).
+// 크기를 256 으로 맞춤: D3D12 백엔드가 상수 버퍼 크기를 256 의 배수로 올리고 그 크기만큼 초기 데이터를 복사함.
 struct alignas(16) ParticleSortStepConstants
 {
 	uint32_t k;
@@ -781,8 +850,9 @@ struct alignas(16) ParticleSortStepConstants
 	uint32_t padding[62];
 };
 
-// b13: GPU 클러스터 비닝 한 뷰의 값. 뷰마다 Dynamic 버퍼 한 벌 (메인, 미리보기) — 같은 Dynamic 버퍼를 한 프레임에 두 번 올리지
-// 않음. 슬라이스 경계 z 는 CPU 비닝과 같은 값 (std::pow) 을 그대로 올려 상자의 앞·뒤 면이 두 경로에서 같게 함.
+// b13: GPU 클러스터 비닝 한 뷰의 값. 뷰마다 Dynamic 버퍼 한 벌 (메인, 미리보기) —
+// 같은 Dynamic 버퍼를 한 프레임에 두 번 올리지 않음.
+// 슬라이스 경계 z 는 CPU 비닝과 같은 값 (std::pow) 을 그대로 올려 상자의 앞·뒤 면이 두 경로에서 같게 함.
 struct alignas(16) ClusterBinConstants
 {
 	DirectX::XMFLOAT4 viewColumn[3];   // 월드 → 뷰: x = dot(float4(p, 1), viewColumn[0]) … (행 벡터 view 의 열 0..2)
@@ -818,7 +888,7 @@ static_assert(IsValidConstantBufferSize(sizeof(ShadowPassConstants)), "ShadowPas
 static_assert(IsValidConstantBufferSize(sizeof(ShadowConstants)), "ShadowConstants 는 16의 배수여야 함");
 static_assert(sizeof(PostParamsConstants) == 80, "PostParamsConstants: 16 * 5");
 
-// lightViewProj 삭제 후: view/proj/viewProj(64*3) + 16 * 6
+// 항목별 크기는 단언 메시지에 적음.
 static_assert(sizeof(PerFrameConstants) == 1088, "PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 7 (비·파동·지붕 밑) + 16 + 16 * 24 (반사 프로브)");
 static_assert(offsetof(PerFrameConstants, rainParams) == 576, "PerFrameConstants.rainParams");
 static_assert(offsetof(PerFrameConstants, rainSurface) == 624, "PerFrameConstants.rainSurface");
@@ -919,7 +989,8 @@ static_assert(offsetof(ShadowConstants, cascadeForward) == 2272, "ShadowConstant
 static_assert(offsetof(ShadowConstants, atlasParams) == 2288, "ShadowConstants.atlasParams");
 static_assert(offsetof(ShadowConstants, csmAtlasParams) == 2304, "ShadowConstants.csmAtlasParams");
 
-// GPU 컬링 (b0, t0, t1 — Layout_InstanceCull). 평면은 CPU Frustum 의 값을 그대로 (같은 식으로 검사해 CPU 컬링과 결과를 맞춤).
+// GPU 컬링 (b0, t0, t1 — Layout_InstanceCull).
+// 평면은 CPU Frustum 의 값을 그대로 (같은 식으로 검사해 CPU 컬링과 결과를 맞춤).
 struct alignas(16) InstanceCullConstants
 {
 	DirectX::XMFLOAT4 planes[6];   // xyz = 안쪽을 향한 단위 법선, w = d (Frustum::planes)
@@ -930,7 +1001,8 @@ struct alignas(16) InstanceCullConstants
 };
 static_assert(sizeof(InstanceCullConstants) == 112, "InstanceCullConstants: 16*6 + 16");
 
-// 후보 하나 = 배치에 든 항목 하나. 구는 ObjectData::sphere (월드), object 는 m_objects 번호 (t21·스트림 값), batch 는 배치 번호.
+// 후보 하나 = 배치에 든 항목 하나.
+// 구는 ObjectData::sphere (월드), object 는 m_objects 번호 (t21·스트림 값), batch 는 배치 번호.
 struct CullCandidate
 {
 	DirectX::XMFLOAT4 sphere;
@@ -940,8 +1012,9 @@ struct CullCandidate
 };
 static_assert(sizeof(CullCandidate) == 32, "CullCandidate: 32");
 
-// 배치 하나. 리셋 CS 가 인자 {indexCount, 0, startIndex, baseVertex, streamBase} 로 씀. streamBase = 스트림에서 이 배치 구간의 시작
-// (= DrawIndexedInstanced 의 StartInstanceLocation). 구간 크기는 배치의 항목 수 (CPU 가 앎).
+// 배치 하나. 리셋 CS 가 인자 {indexCount, 0, startIndex, baseVertex, streamBase} 로 씀.
+// streamBase = 스트림에서 이 배치 구간의 시작 (= DrawIndexedInstanced 의 StartInstanceLocation).
+// 구간 크기는 배치의 항목 수 (CPU 가 앎).
 struct CullBatch
 {
 	uint32_t indexCount;

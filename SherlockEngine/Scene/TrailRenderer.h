@@ -2,15 +2,20 @@
 #include "Core/EngineApi.h"   // SHERLOCK_API (엔진 DLL 내보내기)
 #include "Scene/Behaviour.h"
 
-// 검 궤적 (weapon trail). 칼날의 두 점 — 밑동 start 와 끝 end (소유 오브젝트의 로컬 위치) — 이 프레임마다 지나간 자리를
-// 이어 면을 만들고, 그 면에 셰이더로 만든 연기 줄무늬를 그림. 이 컴포넌트는 값만 들고 있고 기록·보간·그리기는 렌더러가 함
-// (Renderer::CollectTrail → UpdateTrails → DrawTrails, Graphics/RendererTrails.cpp, docs/features/sword-trail/sword-trail-plan.html).
+// 검 궤적 (weapon trail).
+// 칼날의 두 점 — 밑동 start 와 끝 end (소유 오브젝트의 로컬 위치) — 이 프레임마다 지나간 자리를 이어
+// 면을 만들고, 그 면에 셰이더로 만든 연기 줄무늬를 그림.
+// 이 컴포넌트는 값만 들고 있고 기록·보간·그리기는 렌더러가 함
+// (Renderer::CollectTrail → UpdateTrails → DrawTrails, Graphics/RendererTrails.cpp,
+// docs/features/sword-trail/sword-trail-plan.html).
 //
-// 편집 모드에서도 돎 (Update 를 쓰지 않음 — 기즈모로 끌면 궤적이 생김). 궤적은 월드 공간에 남으므로 오브젝트가 멈춰도 이미
-// 생긴 면은 lifetime 동안 그 자리에서 사라짐. emitting 을 끄면 새 단면을 넣지 않고(띠가 칼날에서 떨어짐), 다시 켜면 앞 띠와
-// 잇지 않고 새 띠를 시작함 — 공격 동작 구간에만 켜는 용도. 컴포넌트를 끄면(enabled) 남은 궤적까지 바로 지움.
-// 색은 HDR: color × intensity × (1 + headGlow) 가 1 을 넘으면 블룸에 걸림. blendMode 0 = 가산, 1 = 알파 (프리멀티플라이드,
-// 궤적 안은 정렬하지 않음 — 옅은 연기라 겹침 순서 오차가 잘 안 보임).
+// 편집 모드에서도 돎 (Update 를 쓰지 않음 — 기즈모로 끌면 궤적이 생김).
+// 궤적은 월드 공간에 남으므로 오브젝트가 멈춰도 이미 생긴 면은 lifetime 동안 그 자리에서 사라짐.
+// emitting 을 끄면 새 단면을 넣지 않고(띠가 칼날에서 떨어짐), 다시 켜면 앞 띠와 잇지 않고 새 띠를 시작함 —
+// 공격 동작 구간에만 켜는 용도. 컴포넌트를 끄면(enabled) 남은 궤적까지 바로 지움.
+//
+// 색은 HDR: color × intensity × (1 + headGlow) 가 1 을 넘으면 블룸에 걸림.
+// blendMode 0 = 가산, 1 = 알파 (프리멀티플라이드, 궤적 안은 정렬하지 않음 — 옅은 연기라 겹침 순서 오차가 잘 안 보임).
 class SHERLOCK_API TrailRenderer : public Behaviour
 {
 public:

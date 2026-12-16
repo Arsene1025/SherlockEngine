@@ -28,9 +28,10 @@ constexpr uint32_t kUIMaxCanvases = 32;   // UIConstants 의 행렬 배열 크�
 // 글리프 아틀라스를 가리키는 명령의 텍스처 이름 (TextureCache 가 아니라 Renderer 의 아틀라스 텍스처)
 constexpr const char* kUIGlyphAtlasTexture = "builtin:ui-glyphs";
 
-// 글리프 아틀라스의 CPU 사본 (UI/GlyphAtlas 가 소유). Renderer 는 version 이 바뀌면 텍스처를 새로 만들어 전체를 올리고,
-// 아니면 dirty 사각형만 UpdateTexture 로 올린 뒤 ClearDirty. 올리지 못한 프레임(그리기를 건너뜀)이 있어도 dirty 가 쌓여 있다가
-// 다음에 올라감.
+// 글리프 아틀라스의 CPU 사본 (UI/GlyphAtlas 가 소유).
+// Renderer 는 version 이 바뀌면 텍스처를 새로 만들어 전체를 올리고,
+// 아니면 dirty 사각형만 UpdateTexture 로 올린 뒤 ClearDirty.
+// 올리지 못한 프레임(그리기를 건너뜀)이 있어도 dirty 가 쌓여 있다가 다음에 올라감.
 struct UIAtlasImage
 {
 	std::vector<uint8_t> pixels;   // R8, size × size

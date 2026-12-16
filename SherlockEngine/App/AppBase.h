@@ -39,19 +39,22 @@ protected:
 	HWND GetWindow() const { return m_mainWindow; }
 	const Config& GetConfig() const { return m_config; }
 
-	// 프로젝트. Initialize 가 설정을 읽기 전에 정함 (--project=, exe 상위 폴더의 *.sherlock, 엔진의
-	// Projects\SherlockTestScenes 순). OpenProject 는 실행 중에 프로젝트를 전환함 (Paths 의 프로젝트 루트를 바꿈). 씬
-	// 로드는 앱이 담당함.
+	// 프로젝트. Initialize 가 설정을 읽기 전에 정함
+	// (--project=, exe 상위 폴더의 *.sherlock, 엔진의 Projects\SherlockTestScenes 순).
+	// OpenProject 는 실행 중에 프로젝트를 전환함 (Paths 의 프로젝트 루트를 바꿈). 씬 로드는 앱이 담당함.
 	Project& GetProject() { return m_project; }
 	const Project& GetProject() const { return m_project; }
 	bool OpenProject(const std::wstring& pathOrDir);
 	static std::wstring GetDefaultProjectDir();   // <엔진 저장소>\Projects\SherlockTestScenes\ (소스 트리가 있을 때)
 
-	// 프로젝트 스크립트 DLL. Initialize 가 Engine 초기화 직후(OnInitialize 전, 씬이 빈 때) 한 번 부름.
-	// 열린 프로젝트의 <이름>Scripts.dll 을 찾아 올림: exe 옆(패키지된 게임) → <프로젝트>\Binaries\<구성>\ 순.
-	// 이미 올린 DLL 이 있으면 먼저 씬을 비우고 내림 — 프로젝트를 바꿀 때 에디터가 다시 부름. hotReload 면
-	// 복사본을 올려 원본을 다시 빌드할 수 있게 함. DLL 이 없으면 false (스크립트 없이 동작. 그 스크립트를
-	// 쓰는 컴포넌트는 씬 로드 때 경고와 함께 빠짐).
+	// 프로젝트 스크립트 DLL.
+	// Initialize 가 Engine 초기화 직후(OnInitialize 전, 씬이 빈 때) 한 번 부름.
+	// 열린 프로젝트의 <이름>Scripts.dll 을 찾아 올림:
+	// exe 옆(패키지된 게임) → <프로젝트>\Binaries\<구성>\ 순.
+	// 이미 올린 DLL 이 있으면 먼저 씬을 비우고 내림 — 프로젝트를 바꿀 때 에디터가 다시 부름.
+	// hotReload 면 복사본을 올려 원본을 다시 빌드할 수 있게 함.
+	// DLL 이 없으면 false 를 반환하고 스크립트 없이 동작함.
+	// 이때 프로젝트 스크립트를 쓰는 컴포넌트는 씬 로드 때 경고와 함께 빠짐.
 	bool LoadProjectScripts(bool hotReload);
 	void UnloadProjectScripts();   // 씬을 비운 뒤 DLL 을 내림
 	ScriptModule& GetScripts() { return m_scripts; }
@@ -59,7 +62,8 @@ protected:
 
 	// 실행 인자 "--name=value" 의 value 를 돌려줌. 없으면 빈 문자열.
 	static std::wstring GetCommandLineOption(const wchar_t* name);
-	// 렌더 경로 실행 인자 (--deferred, --clustered, --shadow-priority = 1|0, --ssao = 1|0) 를 설정에 반영. 에디터·게임이 같이 씀.
+	// 렌더 경로 실행 인자 (--deferred, --clustered, --shadow-priority = 1|0, --ssao = 1|0) 를 설정에 반영.
+	// 에디터·게임이 같이 씀.
 	static void ApplyRenderPathOptions(RenderSettings& settings);
 
 private:

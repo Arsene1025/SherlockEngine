@@ -48,10 +48,13 @@ namespace
 		::OutputDebugStringW(wide.c_str());
 	}
 
-	// 공개 API(Log::Info 등)는 printf 서식을 유지함. 호출부 100여 곳을 바꾸지 않기 위한 것도 있지만, 더 중요한 이유는
-	// std::format 오버로드를 같은 이름으로 추가하면 위험하기 때문임: Log::Info("x %d", 3) 은 format_string 오버로드에도
-	// 적법하게 매칭되고(치환 필드가 없는데 인자가 남는 것은 std::format 에서 에러가 아님) "x %d" 를 그대로 찍음.
-	// 그래서 C++20 std::format 은 이 파일 안의 내부 서식(Emit 의 시각 스탬프, HrToString 의 코드)에만 씀.
+	// 공개 API(Log::Info 등)는 printf 서식을 유지함.
+	// 호출부 100여 곳을 바꾸지 않기 위한 것도 있지만,
+	// 더 중요한 이유는 std::format 오버로드를 같은 이름으로 추가하면 위험하기 때문임.
+	// Log::Info("x %d", 3) 은 format_string 오버로드에도 적법하게 매칭되어 "x %d" 를 그대로 찍음
+	// (치환 필드가 없는데 인자가 남는 것은 std::format 에서 에러가 아님).
+	// 그래서 C++20 std::format 은 이 파일 안의 내부 서식
+	// (Emit 의 시각 스탬프, HrToString 의 코드)에만 씀.
 	std::string FormatV(const char* fmt, va_list args)
 	{
 		va_list copy;

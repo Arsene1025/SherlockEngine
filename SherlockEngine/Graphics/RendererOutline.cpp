@@ -5,20 +5,22 @@
 #include "Graphics/ShaderConstants.h"
 #include "Core/Profiler.h"
 
-// 선택 외곽선 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 계획: docs/features/rhi-features/rhi-features-plan.html 2단계,
-// 공부 문서: docs/study/stencil-outline-study.html.
+// 선택 외곽선 (Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 계획: docs/features/rhi-features/rhi-features-plan.html 2단계, 공부 문서: docs/study/stencil-outline-study.html.
 //
 // 스텐실 두 번 그리기:
-//   1. 찍기    고른 오브젝트를 그대로 그리되 색은 쓰지 않고 스텐실에만 1 을 씀 (Always / Replace, 쓰기 마스크 0).
-//   2. 외곽선  같은 오브젝트를 법선 방향으로 몇 픽셀 부풀려 다시 그림. 스텐실이 1 이 아닌 곳 (NotEqual) 만 통과 →
-//              원래 실루엣 안쪽은 지워지고 바깥 테두리만 남음.
-// 두 드로우 사이에 PSO 가 바뀌어도 참조값 1 은 그대로 남음 (RHI::CommandList::SetStencilRef 의 규칙) — 그래서 SetStencilRef 는
-// 패스 안에서 한 번만 부름.
+//   1. 찍기    고른 오브젝트를 그대로 그리되 색은 쓰지 않고 스텐실에만 1 을 씀
+//              (스텐실 Always / Replace, 색 쓰기 마스크 0).
+//   2. 외곽선  같은 오브젝트를 법선 방향으로 몇 픽셀 부풀려 다시 그림.
+//              스텐실이 1 이 아닌 곳 (NotEqual) 만 통과 → 원래 실루엣 안쪽은 지워지고 바깥 테두리만 남음.
+// 두 드로우 사이에 PSO 가 바뀌어도 참조값 1 은 그대로 남음 (RHI::CommandList::SetStencilRef 의 규칙) —
+// 그래서 SetStencilRef 는 패스 안에서 한 번만 부름.
 //
 // 톤 패스 뒤 최종 출력(LDR)에 그림. HDR 단계에 그리면 TAA 가 선을 섞고 블룸이 번지고 노출이 색을 바꿈.
-// 깊이 테스트는 끔 — 가려진 부분의 외곽선도 보임 (에디터 선택 표시. 가려진 쪽을 숨기려면 외곽선 PSO 에 깊이 테스트를 켜면 됨).
-// 메인 뷰의 깊이 텍스처는 D24S8 이고 프레임마다 깊이와 함께 스텐실도 0 으로 지워지므로 (ClearDepthStencilView 의
-// CLEAR_STENCIL) 지난 프레임 표시가 남지 않음.
+// 깊이 테스트는 끔 — 가려진 부분의 외곽선도 보임
+// (에디터 선택 표시. 가려진 쪽을 숨기려면 외곽선 PSO 에 깊이 테스트를 켜면 됨).
+// 메인 뷰의 깊이 텍스처는 D24S8 이고 프레임마다 깊이와 함께 스텐실도 0 으로 지워지므로
+// (ClearDepthStencilView 의 CLEAR_STENCIL) 지난 프레임 표시가 남지 않음.
 
 using namespace DirectX;
 
@@ -34,7 +36,8 @@ PipelineHandle Renderer::GetOutlinePipeline(bool skinned, bool mark)
 	desc.rtvFormats[0] = srgb ? Format::R8G8B8A8_UNORM_SRGB : Format::R8G8B8A8_UNORM;
 	desc.rtvCount = 1;
 	desc.dsvFormat = Format::D24_UNORM_S8_UINT;
-	// 컬링 없음: 부풀린 껍질은 오목한 곳에서 앞면만으로는 틈이 생김. 찍기도 뒷면까지 찍어서 미러(음수 스케일) 판정이 필요 없게 함.
+	// 컬링 없음: 부풀린 껍질은 오목한 곳에서 앞면만으로는 틈이 생김.
+	// 찍기도 뒷면까지 찍어서 미러(음수 스케일) 판정이 필요 없게 함.
 	desc.rasterizer.cull = CullMode::None;
 	// 깊이: 테스트·쓰기 모두 끔 (가려진 부분도 표시). 스텐실만 씀.
 	desc.depthStencil.depthEnable = false;
@@ -43,7 +46,8 @@ PipelineHandle Renderer::GetOutlinePipeline(bool skinned, bool mark)
 	StencilFaceDesc face;
 	if (mark)
 	{
-		// 찍기: 그려지는 모든 픽셀에서 스텐실 비트 0x01 = 참조값 (1). 색은 쓰지 않음. 비트 0x02 (데칼 제외, docs/features/decal/decal-plan.html 4단계) 는 건드리지 않음.
+		// 찍기: 그려지는 모든 픽셀에서 스텐실 비트 0x01 = 참조값 (1). 색은 쓰지 않음.
+		// 비트 0x02 (데칼 제외, docs/features/decal/decal-plan.html 4단계) 는 건드리지 않음.
 		face.func = CompareFunc::Always;
 		face.passOp = StencilOp::Replace;
 		desc.depthStencil.stencilReadMask = 0x01;
@@ -52,7 +56,9 @@ PipelineHandle Renderer::GetOutlinePipeline(bool skinned, bool mark)
 	}
 	else
 	{
-		// 외곽선: 스텐실 비트 0x01 ≠ 참조값 (1) 인 픽셀만 색을 씀 (읽기 마스크 0x01 — 데칼 제외 비트 0x02 는 보지 않음). 스텐실은 바꾸지 않음 (Keep, 쓰기 마스크 0).
+		// 외곽선: 스텐실 비트 0x01 ≠ 참조값 (1) 인 픽셀만 색을 씀
+		// (읽기 마스크 0x01 — 데칼 제외 비트 0x02 는 보지 않음).
+		// 스텐실은 바꾸지 않음 (Keep, 쓰기 마스크 0).
 		face.func = CompareFunc::NotEqual;
 		desc.depthStencil.stencilReadMask = 0x01;
 		desc.depthStencil.stencilWriteMask = 0;
@@ -106,8 +112,8 @@ void Renderer::RenderOutlinePass(RHI::CommandList& cmd, TextureHandle output, Te
 	constants.color = XMFLOAT4(m_outlineColor.x, m_outlineColor.y, m_outlineColor.z, 1.0f);
 	constants.params = XMFLOAT4(0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f);
 
-	// 두 단계를 고른 오브젝트 전체에 대해 차례로 함 (드로우마다 찍기 → 외곽선이 아니라). 서브메시·자식끼리 실루엣이 합쳐져서
-	// 한 오브젝트의 외곽선이 다른 서브메시 안쪽에 그려지지 않음.
+	// 두 단계를 고른 오브젝트 전체에 대해 차례로 함 (드로우마다 찍기 → 외곽선이 아니라).
+	// 서브메시·자식끼리 실루엣이 합쳐져서 한 오브젝트의 외곽선이 다른 서브메시 안쪽에 그려지지 않음.
 	const auto drawAll = [&](PipelineHandle staticPipeline, PipelineHandle skinPipeline)
 	{
 		PipelineHandle lastPipeline;

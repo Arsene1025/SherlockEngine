@@ -118,7 +118,7 @@ float Engine::BeginFrame()
 void Engine::Render()
 {
 	// 프레임 구조: BeginFrame → [ShadowPass → MainPass(HDR) → TonemapPass → UIPass] → EndFrame(Present).
-	// Hierarchy 에서 카메라 오브젝트를 고르면 MainPass 뒤에 PreviewPass 가 하나 더 붙음 (Renderer::Render).
+	// Hierarchy 에서 카메라 오브젝트를 고르면 TonemapPass 뒤에 PreviewPass 가 하나 더 붙음 (Renderer::Render).
 	ProfileScope cpuScope("Engine::Render");
 	m_device->BeginFrame();
 	RHI::CommandList& cmd = m_device->GetCommandList();
@@ -126,7 +126,8 @@ void Engine::Render()
 		GpuProfileScope gpuFrame(cmd, "Frame");
 		{
 			ProfileScope cpu("Renderer::Render");
-			// 디버그 선: 업데이트 중에 쌓인 선(Raycast 등)에 더해 본 표시를 지금 쌓고, Render 가 올려 그린 뒤 조건 없이 비움.
+			// 디버그 선: 업데이트 중에 쌓인 선(Raycast 등)에 더해 본 표시를 지금 쌓고,
+			// Render 가 올려 그린 뒤 조건 없이 비움.
 			// (Render 가 일찍 끝나는 프레임에도 선이 다음 프레임으로 새지 않음)
 			ApplyRestSkinPoses(m_scene);   // 팔레트가 비어 있는 스킨 오브젝트(편집 모드 등)에 기본 자세를 채움. 본 표시도 이 포즈를 읽음
 			DrawSkeletonDebug(m_debugDraw, m_scene, m_renderer.GetSettings().debugBones);
@@ -136,7 +137,8 @@ void Engine::Render()
 			}
 			m_renderer.SetFrameDeltaTime(m_time.GetDeltaTime());   // 모션 블러의 기준 fps 보정용 (이번 프레임에 장면을 움직인 dt)
 			{
-				// 게임 UI: OnGUI 뒤라 이번 프레임의 씬 창 크기·Inspector 수정이 반영됨. CPU 목록만 만들고 업로드·그리기는 Renderer::Render 안에서.
+				// 게임 UI: OnGUI 뒤라 이번 프레임의 씬 창 크기·Inspector 수정이 반영됨.
+				// CPU 목록만 만들고 업로드·그리기는 Renderer::Render 안에서.
 				ProfileScope uiCpu("UI Build");
 				UISystem::ViewSize mainView{ m_renderer.GetMainViewWidth(), m_renderer.GetMainViewHeight(), m_uiVisible, &m_camera };
 				UISystem::ViewSize previewView;

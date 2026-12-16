@@ -5,10 +5,11 @@
 
 // 오브젝트 하나의 로컬 자세: 위치·오일러 회전·스케일 (+ 모델 노드의 고정 행렬).
 //
-// 이 값은 언제나 "부모 기준"이다. 부모가 없으면 로컬 = 월드. 월드 행렬은 GameObject::GetWorldMatrix 가
-// 부모를 따라 올라가며 곱해 만들고, Transform 은 부모를 모른다 (유니티의
-// localPosition/localRotation/localScale 에 해당). 이전에는 GetWorldMatrix 라는 이름으로 이 로컬 행렬을
-// 돌려줬는데, 계층이 생기면서 이름이 거짓이 되어 GetLocalMatrix 로 바꿨다.
+// 이 값은 언제나 "부모 기준"이다. 부모가 없으면 로컬 = 월드.
+// 월드 행렬은 GameObject::GetWorldMatrix 가 부모를 따라 올라가며 곱해 만들고,
+// Transform 은 부모를 모른다 (유니티의 localPosition/localRotation/localScale 에 해당).
+// 이전에는 GetWorldMatrix 라는 이름으로 이 로컬 행렬을 돌려줬는데,
+// 계층이 생기면서 이름이 거짓이 되어 GetLocalMatrix 로 바꿨다.
 class SHERLOCK_API Transform
 {
 public:
@@ -34,7 +35,7 @@ public:
 
 	// 부모 기준 행렬 = pre × S × R × T. 월드 행렬이 필요하면 GameObject::GetWorldMatrix 를 쓸 것.
 	DirectX::XMMATRIX GetLocalMatrix() const;
-	// 회전만 (오일러 → 행렬). GetForward/Right/Up 과 GameObject 의 월드 회전 계산이 씀.
+	// 회전만 (오일러 → 행렬). GetForward/Right/Up 과 GetLocalMatrix, CameraComponent 가 씀.
 	DirectX::XMMATRIX GetRotationMatrix() const;
 	// 역방향: 로컬 행렬(pre 포함)을 S·R·T 로 분해해 저장함. 기즈모와 재부모화가 씀.
 	// pre 가 있으면 pre⁻¹ 을 먼저 곱함. 분해가 불가능하면(스케일 0 등) false 를 돌려주고 값을 바꾸지 않음.
@@ -56,8 +57,9 @@ public:
 	DirectX::XMVECTOR GetRight() const;
 	DirectX::XMVECTOR GetUp() const;
 
-	// 바뀜 번호 (Core/RenderRevision.h). 위의 값을 바꾸는 함수가 부를 때마다 전역에서 새 번호를 받음. 렌더러의 그리기 목록 캐시가
-	// 지난 프레임에 본 번호와 비교해 이 오브젝트의 자세만 다시 계산함 (docs/features/draw-list-cache/draw-list-cache-plan.html). 같은 값을 다시 넣어도 바뀜.
+	// 바뀜 번호 (Core/RenderRevision.h). 위의 값을 바꾸는 함수를 부를 때마다 전역에서 새 번호를 받음.
+	// 렌더러의 그리기 목록 캐시가 지난 프레임에 본 번호와 비교해 이 오브젝트의 자세만 다시 계산함
+	// (docs/features/draw-list-cache/draw-list-cache-plan.html). 같은 값을 다시 넣어도 바뀜.
 	uint64_t GetStamp() const { return stamp; }
 
 private:

@@ -7,16 +7,17 @@
 #include "Editor/EditorHistory.h"
 #include <functional>
 
-// 에디터 앱 (SherlockEditor.exe). "엔진 위의 앱"이며, GameApp(SherlockGame.exe)과 짝을 이룸. 씬 구성·카메라
-// 컨트롤러·단축키·패널만 가짐. TestApp → EditorApp 으로 개명: 저장·불러오기 단위는 프로젝트(11-E)와 씬(11)이
-// 맡으므로, 이 클래스는 에디터 실행 파일 그 자체임. Device·Renderer·Scene·Input·Time 은 GetEngine() 으로
-// 접근함. 렌더 순서는 Engine 이 정함.
+// 에디터 앱 (SherlockEditor.exe). "엔진 위의 앱"이며, GameApp(SherlockGame.exe)과 짝을 이룸.
+// 씬 구성·카메라 컨트롤러·단축키·패널만 가짐.
+// TestApp → EditorApp 으로 개명: 저장·불러오기 단위는 프로젝트(11-E)와 씬(11)이 맡으므로,
+// 이 클래스는 에디터 앱 그 자체임.
+// Device·Renderer·Scene·Input·Time 은 GetEngine() 으로 접근함. 렌더 순서는 Engine 이 정함.
 class EditorApp : public AppBase
 {
 public:
 	// 내장 씬 세 가지. F11 로 순환하며, 설정 engine.scene 또는 실행 인자 --scene=demo|helmet|sponza 로 고름.
-	// Helmet·Sponza 의 모델 파일은 SherlockTestScenes 프로젝트의 Assets\Models 에 있으므로 그 프로젝트를 연
-	// 상태에서만 로드됨.
+	// Helmet·Sponza 의 모델 파일은 SherlockTestScenes 프로젝트의 Assets\Models 에 있으므로
+	// 그 프로젝트를 연 상태에서만 로드됨.
 	enum class SceneMode : uint8_t
 	{
 		Demo,     // 프리미티브 씬 (애니메이션)
@@ -43,16 +44,21 @@ private:
 	bool SaveSceneFile(const std::wstring& path);
 	bool LoadSceneFile(const std::wstring& path);
 	void BuildEmptyScene();                          // 바닥만 있는 새 씬 (File 모드)
-	void AddPrimitive(int type);
+	void AddPrimitive(int type);                     // 0 구, 1 큐브, 2 원기둥, 3 평면, 4 카메라 오브젝트 (11-C)
 	GameObject& AddUIWidget(int kind, GameObject& parent, const std::function<std::string(const char*)>& uniqueName);   // AddUIElement 의 3~7
-	int AddUIElement(int kind, int parentIndex);   // 0 Canvas, 1 Image, 2 Text, 3 Button, 4 Toggle, 5 Slider, 6 Scroll View, 7 Panel, 8 Event System. 새 오브젝트의 인덱스 (docs/features/ui-canvas/ui-canvas-plan.html)                     // 0 구, 1 큐브, 2 원기둥, 3 평면, 4 카메라 오브젝트 (11-C)
+	// UI 요소를 추가하고 새 오브젝트의 인덱스를 반환함
+	// (docs/features/ui-canvas/ui-canvas-plan.html).
+	// kind: 0 Canvas, 1 Image, 2 Text, 3 Button, 4 Toggle,
+	//       5 Slider, 6 Scroll View, 7 Panel, 8 Event System.
+	int AddUIElement(int kind, int parentIndex);
 	GameObject& AddCameraObject(const char* name);   // 11-C: 메시 없는 오브젝트 + CameraComponent 를 현재 에디터 시점에 만듦
 	void DeleteObject(int index);
 	// 명령 큐와 되돌리기 (Editor/EditorHistory.h).
-	// 구조를 바꾸는 편집(추가·삭제·모델·프리팹·복제·씬 불러오기)은 위젯을 그리는 도중에 실행하지 않고 Enqueue
-	// 로 큐에 넣음. OnGUI 가 Editor::Draw 를 끝낸 뒤 FlushCommands 가 순서대로 실행함 — 그때는 어떤 위젯도
-	// 오브젝트 벡터를 순회하고 있지 않고, 결과는 같은 프레임의 렌더에 반영됨. 각 명령은 RunCommand 가 감싸
-	// 실행 앞뒤의 씬 상태를 비교해 되돌리기 한 단계로 기록함.
+	// 구조를 바꾸는 편집(추가·삭제·모델·프리팹·복제·씬 불러오기)은
+	// 위젯을 그리는 도중에 실행하지 않고 Enqueue 로 큐에 넣음.
+	// OnGUI 가 Editor::Draw 를 끝낸 뒤 FlushCommands 가 순서대로 실행함 —
+	// 그때는 어떤 위젯도 오브젝트 벡터를 순회하고 있지 않고, 결과는 같은 프레임의 렌더에 반영됨.
+	// 각 명령은 RunCommand 가 감싸 실행 앞뒤의 씬 상태를 비교해 되돌리기 한 단계로 기록함.
 	struct PendingCommand
 	{
 		std::string label;
@@ -72,8 +78,8 @@ private:
 	// 콘텐츠 브라우저 드롭. 모델(Assets 상대 경로)을 바닥면이 position.y 에 닿도록 position 에 놓음.
 	void PlaceModel(const std::wstring& relativePath, const DirectX::XMFLOAT3& position);
 
-	// 재생 (에디터의 ▶). Play 는 씬+카메라를 JSON 문자열로 스냅샷한 뒤 Scene::BeginPlay 를 호출하고, Stop 은
-	// 스냅샷으로 되돌림.
+	// 재생 (에디터의 ▶). Play 는 씬+카메라를 JSON 문자열로 스냅샷한 뒤 Scene::BeginPlay 를 호출하고,
+	// Stop 은 스냅샷으로 되돌림.
 	enum class PlayState : uint8_t
 	{
 		Editing,
@@ -89,9 +95,10 @@ private:
 	// 프로젝트
 	bool OpenProjectAndScene(const std::wstring& pathOrDir);                                          // AppBase::OpenProject + 에디터 갱신 + 시작 씬 로드 + 최근 목록
 	bool CreateProject(const std::wstring& parentDir, const std::string& name, std::string& error);   // 폴더·스크립트 예제·솔루션·Main.json
-	// 스크립트 DLL. BuildScripts = MSBuild <Name>Scripts → ReloadScripts. ReloadScripts = 씬 스냅샷 → 씬 비움
-	// → DLL 교체 → 스냅샷 복원. 편집 중에만 다시 올림 (재생 중이면 정지 뒤로 미룸). OnUpdate 가 1초마다 DLL
-	// 의 수정 시각을 보고, VS 에서 빌드해도 자동으로 다시 올림.
+	// 스크립트 DLL. BuildScripts = MSBuild <Name>Scripts → ReloadScripts.
+	// ReloadScripts = 씬 스냅샷 → 씬 비움 → DLL 교체 → 스냅샷 복원.
+	// 편집 중에만 다시 올림 (재생 중이면 정지 뒤로 미룸).
+	// OnUpdate 가 1초마다 DLL 의 수정 시각을 보고, VS 에서 빌드해도 자동으로 다시 올림.
 	void BuildScripts();
 	bool ReloadScripts();
 	void PollScripts(float dt);
@@ -110,7 +117,8 @@ private:
 	Editor::Callbacks m_editorCallbacks;
 	ModelStats m_modelStats;   // 모델 씬일 때의 로드 통계 (패널 표시)
 
-	// 자동 검증 (실행 인자로 에디터를 조작함). 인자 목록은 Editor/EditorAutomation.h, 구현은 Editor/EditorAutomation.cpp.
+	// 자동 검증 (실행 인자로 에디터를 조작함).
+	// 인자 목록은 Editor/EditorAutomation.h, 구현은 Editor/EditorAutomation.cpp.
 	EditorAutomation m_auto;
 	bool m_forceBusy = false;   // 자동 검증(--gesture)이 켬: TrackHistory 가 입력 진행 중으로 봄
 	void ParseAutomation();

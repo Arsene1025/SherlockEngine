@@ -13,18 +13,24 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// GPU 클러스터 비닝 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계·검증·읽는 순서: docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html.
-// CPU 비닝(RendererClusters.cpp 의 BuildClusters)과 같은 결과 — t30 (상자마다 시작, 개수), t31 (조명 번호, 상자 안 오름차순) —
-// 를 컴퓨트 셰이더 다섯 개로 만듦 (Shaders/ClusterBin.hlsli).
+// GPU 클러스터 비닝 (Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 설계·검증·읽는 순서: docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html.
+// CPU 비닝(RendererClusters.cpp 의 BuildClusters)과 같은 결과를 컴퓨트 셰이더 다섯 개로 만듦
+// (Shaders/ClusterBin.hlsli).
+// 결과는 t30 (상자마다 시작, 개수), t31 (조명 번호, 상자 안 오름차순).
 //
-//   PrepareGpuClusters        설정·파이프라인·버퍼 확인. 조명 버퍼 용량이 바뀌면 용량에 묶인 버퍼와 셋을 다시 만듦
-//   UploadLightBounds         t7: CullLights 가 만든 m_lightBounds (월드 경계 구) 를 그대로 — t15 와 같은 번호
-//   UploadClusterBinConstants b13: 뷰 행렬의 열, 투영 항, 슬라이스 경계 z (CPU 와 같은 std::pow 값)
-//   DispatchClusterBinning    View → Tile (1단계) → Count → Scan → Fill (2단계). 끝나면 t30·t31 을 ShaderResource 로
-//   ReadGpuClusterStats       몇 프레임 (≥ kFrameCount) 전 메인 뷰의 통계를 Staging 링에서 읽음 (기다리지 않음)
+//   PrepareGpuClusters         설정·파이프라인·버퍼 확인. 조명 버퍼 용량이 바뀌면
+//                              용량에 묶인 버퍼와 셋을 다시 만듦
+//   UploadLightBounds          t7: CullLights 가 만든 m_lightBounds (월드 경계 구) 를 그대로 올림.
+//                              원소 번호는 t15 의 조명 번호와 같음
+//   UploadClusterBinConstants  b13: 뷰 행렬의 열, 투영 항, 슬라이스 경계 z (CPU 와 같은 std::pow 값)
+//   DispatchClusterBinning     View → Tile (1단계) → Count → Scan → Fill (2단계).
+//                              끝나면 t30·t31 을 ShaderResource 로 바꿈
+//   ReadGpuClusterStats        몇 프레임 (≥ kFrameCount) 전 메인 뷰의 통계를 Staging 링에서 읽음 (기다리지 않음)
 //
-// CPU 경로와 다른 점: 1단계(타일)는 타일 절두체의 옆면 평면으로 거름 (CPU 는 경계 구를 감싼 상자의 NDC 투영). 둘 다 보수적이라
-// 픽셀이 받는 조명은 같고, (상자, 조명) 쌍 수는 조금 다를 수 있음 (빛이 0 인 조명이 목록에 더 있거나 덜 있음).
+// CPU 경로와 다른 점: 1단계(타일)는 타일 절두체의 옆면 평면으로 거름
+// (CPU 는 경계 구를 감싼 상자의 NDC 투영). 둘 다 보수적이라 픽셀이 받는 조명은 같고,
+// (상자, 조명) 쌍 수는 조금 다를 수 있음 (빛이 0 인 조명이 목록에 더 있거나 덜 있음).
 
 namespace
 {
@@ -197,10 +203,11 @@ void Renderer::UploadClusterBinConstants(const Camera& camera, uint32_t viewInde
 
 void Renderer::ReadGpuClusterStats()
 {
-	// 복사한 순서대로 (가장 오래된 슬롯부터) 읽을 수 있는 만큼 읽고, 가장 최근에 읽은 값을 통계로 씀. 슬롯은 링이라
-	// 지금 커서 위치가 가장 오래된 복사임. kFrameCount 프레임이 지난 복사만 읽음 — D3D12 는 BeginFrame 이 그 프레임을 이미
-	// 기다렸으므로 끝나 있음 (ReadStagingBuffer 는 D3D12 에서 완료를 확인하지 않음). D3D11 은 끝나지 않았으면 false — 그 슬롯과
-	// 뒤의 슬롯은 다음 프레임에 다시 봄.
+	// 복사한 순서대로 (가장 오래된 슬롯부터) 읽을 수 있는 만큼 읽고, 가장 최근에 읽은 값을 통계로 씀.
+	// 슬롯은 링이라 지금 커서 위치가 가장 오래된 복사임.
+	// kFrameCount 프레임이 지난 복사만 읽음 — D3D12 는 BeginFrame 이 그 프레임을 이미 기다렸으므로 끝나 있음
+	// (ReadStagingBuffer 는 D3D12 에서 완료를 확인하지 않음).
+	// D3D11 은 끝나지 않았으면 false — 그 슬롯과 뒤의 슬롯은 다음 프레임에 다시 봄.
 	++m_clusterBinFrame;
 	static_assert(kClusterStatValues == kClusterStatCount, "Renderer.h 의 kClusterStatValues 와 ShaderConstants.h 의 kClusterStatCount");
 	for (uint32_t k = 0; k < kClusterStatsSlots; ++k)
@@ -232,7 +239,8 @@ void Renderer::DispatchClusterBinning(RHI::CommandList& cmd, uint32_t viewIndex)
 		}
 
 		const uint32_t lightCount = (std::min)(static_cast<uint32_t>(m_lightBounds.size()), m_clusterGpuLightCapacity);
-		// 단계마다 GPU 구간을 남김 (프로파일러 창·--avg-frames 의 gpu:Bin*). 메인 뷰만 — 미리보기는 바깥 PreviewClusterBin 하나.
+		// 단계마다 GPU 구간을 남김 (프로파일러 창·--avg-frames 의 gpu:Bin*).
+		// 메인 뷰만 — 미리보기는 바깥 PreviewClusterBin 하나.
 		const auto run = [&](ComputePassId pass, uint32_t groups, const char* name, uint32_t groupsY = 1)
 		{
 			if (viewIndex == 0)
@@ -251,7 +259,8 @@ void Renderer::DispatchClusterBinning(RHI::CommandList& cmd, uint32_t viewIndex)
 		run(ComputePass_ClusterView, GroupsFor(lightCount), "BinView");
 		cmd.UavBarrier(m_clusterViewBounds);
 		cmd.UavBarrier(m_clusterStatsBuffer);
-		// 2. 1단계: (타일 144 개 × 조명 32 개 워드) → 타일 비트마스크. 끄면 상자가 조명 전체를 봄 — 비교 측정용 --cluster-tiles=0
+		// 2. 1단계: (타일 144 개 × 조명 32 개 워드) → 타일 비트마스크.
+		// 끄면 상자가 조명 전체를 봄 — 비교 측정용 --cluster-tiles=0
 		if (m_settings.clusterGpuTiles)
 		{
 			run(ComputePass_ClusterTile, GroupsFor(MaskWords(lightCount)), "BinTile", kClusterTileCount);
@@ -276,8 +285,9 @@ void Renderer::DispatchClusterBinning(RHI::CommandList& cmd, uint32_t viewIndex)
 
 	if (viewIndex == 0 && m_settings.clustered)
 	{
-		// 통계 → Staging (복사는 Common 에서. ReadGpuClusterStats 가 몇 프레임 뒤에 읽음). 아직 읽지 못한 슬롯이면 이번 프레임은
-		// 건너뜀 — 덮어쓰면 D3D11 에서 CPU 가 읽는 중인 값과 섞이거나, 읽기가 계속 밀림.
+		// 통계 → Staging (복사는 Common 에서. ReadGpuClusterStats 가 몇 프레임 뒤에 읽음).
+		// 아직 읽지 못한 슬롯이면 이번 프레임은 건너뜀 —
+		// 덮어쓰면 D3D11 에서 CPU 가 읽는 중인 값과 섞이거나, 읽기가 계속 밀림.
 		const uint32_t slot = m_clusterStatsCursor;
 		if (!m_clusterStatsPending[slot])
 		{

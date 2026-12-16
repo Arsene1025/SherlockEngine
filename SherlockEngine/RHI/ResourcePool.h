@@ -24,7 +24,7 @@ public:
 	/*
 	ResourcePool<D3D11Buffer, BufferHandle>이기 때문에 T는 D3D11Buffer이다
 
-	D3D11Buffer 구조
+	D3D11Buffer 구조 (일부만 옮김. SRV·UAV 도 ComPtr 로 들고 있음)
 	struct D3D11Buffer
 	{
 	BufferDesc desc;
@@ -33,8 +33,8 @@ public:
 	};
 
 	위 구조를 복사로 진행하면 Comptr에서 AddRef()가 호출되고 원본 소멸시 Release()도 호출 -> 불필요한 호출이고 잠시 소유자가 둘이 됨
-	std::string또한 힙 할당이 일어나고 문자열 전체가 복사.
-	이런 현상을 막기위해서 이동 연산자 사용, T&&이기 때문에 호출시 std::move써야함.
+	std::string또한 문자열 전체가 복사되고, 이름이 길면(16글자 이상) 힙 할당도 일어남.
+	이런 현상을 막기위해서 이동 대입 연산자 사용, T&&이기 때문에 변수를 넘길 때는 std::move써야함(임시 객체는 그대로 넘겨도 됨).
 	*/
 	HandleT Add(T&& item)
 	{
@@ -74,7 +74,7 @@ public:
 		if (Get(handle) == nullptr) return;   // 이미 해제됐거나 세대가 다름
 		Slot& slot = m_slots[handle.index];
 		slot.item = T{};   // 스마트 포인터 멤버가 여기서 해제됨
-		// 빈 객체를 이동 대입하면서 기존 Comptr들이 Release()되면서 GPU리소스 해제
+		// 빈 객체를 이동 대입하면 기존 Comptr들이 Release()되어 GPU 리소스 해제
 		slot.alive = false;
 		++slot.generation;
 		if (slot.generation == 0)

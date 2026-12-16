@@ -10,8 +10,8 @@
 namespace
 {
 	// DirectXTex ScratchImage(밉 체인) → 우리 TextureImage. 픽셀을 한 버퍼로 복사함.
-	// dimension = TextureCube 면 면 6장을 서브리소스 인덱스 순(면 0 의 밉 전부, 면 1 의 밉 전부, ...)으로 옮김.
-	// Texture2D 면 배열의 첫 장만 씀 — 큐브 DDS 를 재질 알베도로 지정해도 예전처럼 +X 면 하나짜리 2D 가 됨.
+	// dimension = TextureCube 일 때는 면 6장을 서브리소스 인덱스 순(면 0 의 밉 전부, 면 1 의 밉 전부, ...)으로 옮김.
+	// Texture2D 일 때는 배열의 첫 장만 씀 — 큐브 DDS 를 재질 알베도로 지정해도 예전처럼 +X 면 하나짜리 2D 가 됨.
 	bool FromScratchImage(const DirectX::ScratchImage& scratch, Format format, TextureDimension dimension, TextureImage& out)
 	{
 		const DirectX::TexMetadata& meta = scratch.GetMetadata();
@@ -60,7 +60,8 @@ namespace
 	}
 
 	// GPU 에 압축 그대로 올릴 수 있는 BC 포맷이면 RHI Format(sRGB 라벨은 srgb 인자로 붙임), 아니면 Unknown.
-	// BC2/BC4/BC5/BC6H 는 지원하지 않아 기존처럼 압축을 풀어 올림 (BC6H 는 HDR 경로, BC5 는 노멀의 Z 를 복원하지 않으므로 같은 결과).
+	// BC2/BC4/BC5/BC6H 는 지원하지 않아 기존처럼 압축을 풀어 올림
+	// (BC6H 는 HDR 경로, BC5 는 노멀의 Z 를 복원하지 않으므로 같은 결과).
 	Format CompressedGpuFormat(DXGI_FORMAT format, bool srgb)
 	{
 		switch (DirectX::MakeLinear(format))
@@ -91,9 +92,11 @@ namespace
 		// 이미 선형이므로 sRGB 라벨을 붙이지 않고, 밉도 선형 그대로 평균 냄. srgb 인자는 무시됨.
 		const DXGI_FORMAT sourceFormat = base.GetMetadata().format;
 
-		// 블록 압축(BC1/BC3/BC7) DDS 에 밉이 이미 있으면(또는 밉을 요청하지 않았으면) 압축 그대로 올림 — VRAM 이 줄고 로드가 빠름.
+		// 블록 압축(BC1/BC3/BC7) DDS 에 밉이 이미 있거나 밉을 요청하지 않았으면 압축 그대로 올림
+		// (VRAM 이 줄고 로드가 빠름).
 		// 밉이 1개뿐인데 밉 생성을 요청한 경우는 압축을 풀어 아래에서 밉을 만듦 (BC 에는 밉을 만들 수 없음).
-		// 밉 0 의 가로·세로가 4 의 배수가 아니면 D3D12 가 거부하므로 풀어서 올림. 큐브는 큐브 DDS(면 6장 + 큐브 플래그)일 때만 그대로 올림.
+		// 밉 0 의 가로·세로가 4 의 배수가 아니면 D3D12 가 거부하므로 풀어서 올림.
+		// 큐브는 큐브 DDS(면 6장 + 큐브 플래그)일 때만 그대로 올림.
 		{
 			const DirectX::TexMetadata& meta = base.GetMetadata();
 			const Format compressed = CompressedGpuFormat(sourceFormat, srgb);
@@ -112,8 +115,8 @@ namespace
 		DirectX::ScratchImage converted;
 		const DirectX::ScratchImage* current = &base;
 		// 블록 압축(BC1~7) DDS 는 Convert 가 다루지 못하므로 먼저 압축을 풂 (내려받은 큐브 DDS 는 대개 BC 압축임).
-		// 압축을 풀면 바로 target(R8G8B8A8_UNORM, BC6H 는 R16G16B16A16_FLOAT)이 되므로 아래 Convert 는
-		// 건너뜀. 바이트는 그대로라 sRGB 라벨 규칙도 같음.
+		// 압축을 풀면 바로 target(R8G8B8A8_UNORM, BC6H 는 R16G16B16A16_FLOAT)이 되므로 아래 Convert 는 건너뜀.
+		// 바이트는 그대로라 sRGB 라벨 규칙도 같음.
 		DirectX::ScratchImage decompressed;
 		if (DirectX::IsCompressed(base.GetMetadata().format))
 		{
@@ -139,8 +142,8 @@ namespace
 		DirectX::ScratchImage mipped;
 		if (generateMips && current->GetMetadata().mipLevels == 1 && (current->GetMetadata().width > 1 || current->GetMetadata().height > 1))
 		{
-			// 박스 필터로 1×1까지. sRGB 데이터면 TEX_FILTER_SRGB(= SRGB_IN | SRGB_OUT): 풀어서 선형에서
-			// 평균 내고 다시 인코딩함. 감마 공간에서 그대로 평균 내면 밉이 어두워짐
+			// 박스 필터로 1×1까지. sRGB 데이터면 TEX_FILTER_SRGB(= SRGB_IN | SRGB_OUT):
+			// 풀어서 선형에서 평균 내고 다시 인코딩함. 감마 공간에서 그대로 평균 내면 밉이 어두워짐
 			// (흰 230 + 검 40 의 절반은 선형에서 ≈ 170, 감마에서 135).
 			const DirectX::TEX_FILTER_FLAGS filter = srgb ? DirectX::TEX_FILTER_SRGB : DirectX::TEX_FILTER_DEFAULT;
 			const HRESULT hr = DirectX::GenerateMipMaps(current->GetImages(), current->GetImageCount(), current->GetMetadata(), filter, 0, mipped);
@@ -338,8 +341,8 @@ bool TextureLoader::CreateTileableNoise(uint32_t size, uint32_t baseCells, uint3
 			values[static_cast<size_t>(y) * size + x] = sum;
 		}
 	}
-	// 순위로 다시 매김: 값이 k 번째로 작은 픽셀 → k / (N − 1). fBm 은 가운데 값이 몰려 있어 그대로 쓰면 진행도 0.5 근처에서 갑자기
-	// 많이 사라짐.
+	// 순위로 다시 매김: 값이 k 번째로 작은 픽셀 → k / (N − 1).
+	// fBm 은 가운데 값이 몰려 있어 그대로 쓰면 진행도 0.5 근처에서 갑자기 많이 사라짐.
 	std::vector<uint32_t> order(values.size());
 	for (uint32_t i = 0; i < order.size(); ++i) order[i] = i;
 	std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return values[a] < values[b] || (values[a] == values[b] && a < b); });
@@ -427,8 +430,8 @@ bool TextureLoader::LoadFromMemory(const uint8_t* data, size_t size, bool srgb, 
 namespace
 {
 	// 면 이미지 파일 이름 후보. 바깥 순서 = D3D 면 순서 +X, −X, +Y, −Y, +Z, −Z. 흔한 세 가지 이름 규칙을 받음.
-	// right/left/top/bottom/front/back 은 LearnOpenGL 등에서 쓰는 이름 — front = +Z 라서 왼손 좌표계(+Z 앞)인
-	// 이 엔진과 그대로 맞음.
+	// right/left/top/bottom/front/back 은 LearnOpenGL 등에서 쓰는 이름 —
+	// front = +Z 라서 왼손 좌표계(+Z 앞)인 이 엔진과 그대로 맞음.
 	const wchar_t* const kFaceNames[6][3] = {
 		{ L"px", L"posx", L"right" },
 		{ L"nx", L"negx", L"left" },
@@ -454,8 +457,8 @@ namespace
 	}
 
 	// 면 face 의 텍셀 좌표 (s, t) ∈ [−1, 1] (s = 오른쪽, t = 아래쪽) → 그 텍셀이 가리키는 방향 (정규화 전).
-	// D3D 큐브맵 규칙 표(면마다 "주축 ma, 가로 sc, 세로 tc")를 거꾸로 푼 것. 예: +X 면은 sc = −z, tc = −y
-	// 이므로 z = −s, y = −t.
+	// D3D 큐브맵 규칙 표(면마다 "주축 ma, 가로 sc, 세로 tc")를 거꾸로 푼 것.
+	// 예: +X 면은 sc = −z, tc = −y 이므로 z = −s, y = −t.
 	void CubeTexelDirection(int face, float s, float t, float direction[3])
 	{
 		switch (face)
@@ -500,9 +503,10 @@ bool TextureLoader::LoadCubeFromFile(const std::wstring& path, bool srgb, bool g
 	std::error_code ec;
 	if (std::filesystem::is_directory(path, ec))
 	{
-		// 면 이미지 6장 → 큐브 ScratchImage 하나. 각 면을 FinishImage(2D, 밉 없음)에 한 번 통과시켜
-		// R8G8B8A8_UNORM 바이트로 맞춘 뒤 행 단위로 복사함. 라벨(sRGB)은 면마다 붙이지 않고 마지막
-		// FinishImage 에서 큐브 전체에 붙임 — 밉 생성도 거기서 sRGB 규칙으로 함.
+		// 면 이미지 6장 → 큐브 ScratchImage 하나.
+		// 각 면을 FinishImage(2D, 밉 없음)에 한 번 통과시켜 R8G8B8A8_UNORM 바이트로 맞춘 뒤 행 단위로 복사함.
+		// 라벨(sRGB)은 면마다 붙이지 않고 마지막 FinishImage 에서 큐브 전체에 붙임 —
+		// 밉 생성도 거기서 sRGB 규칙으로 함.
 		uint32_t size = 0;
 		for (int face = 0; face < 6; ++face)
 		{

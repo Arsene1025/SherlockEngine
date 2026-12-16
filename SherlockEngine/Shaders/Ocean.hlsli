@@ -1,20 +1,24 @@
-// Gerstner 바다 (docs/features/ocean-gerstner/ocean-gerstner-plan.html). b9 Ocean 과 파도 합 함수.
+// Gerstner 바다 (docs/features/ocean-gerstner/ocean-gerstner-plan.html).
+// b9 Ocean 과 파도 합 함수.
 // 상수버퍼 배치는 Graphics/ShaderConstants.h 의 OceanConstants 와 바이트 단위로 같아야 함.
 //
 // 평면 위 원래 위치 x₀ = (x, z) 에서 파도 i (방향 Dᵢ, 파수 kᵢ, 진폭 Aᵢ, 경사 sᵢ, 위상 φᵢ) 를 더함 (Y 위):
-//   θᵢ   = kᵢ (Dᵢ · x₀) − φᵢ
-//   P.xz = x₀ + Σ (sᵢ / kᵢ) Dᵢ cos θᵢ     수평 변위: 마루 쪽으로 점이 모여 마루가 뾰족해짐
-//   P.y  =      Σ  Aᵢ          sin θᵢ     높이
-//   N    = normalize(cross(∂P/∂z, ∂P/∂x)) 평평할 때 (0, 1, 0)
-// Σ sᵢ ≤ 1 이면 마루에서 표면이 겹쳐 뒤집히지 않음 (C++ 가 자름). 수식은 Projects/SherlockTestScenes/Scripts/Tests/
-// check_gerstner_normals.py 가 유한 차분과 대조함.
+//     θᵢ   = kᵢ (Dᵢ · x₀) − φᵢ
+//     P.xz = x₀ + Σ (sᵢ / kᵢ) Dᵢ cos θᵢ     수평 변위: 마루 쪽으로 점이 모여 마루가 뾰족해짐
+//     P.y  =      Σ  Aᵢ          sin θᵢ     높이
+//     N    = normalize(cross(∂P/∂z, ∂P/∂x)) 평평할 때 (0, 1, 0)
+// Σ sᵢ ≤ 1 이면 마루에서 표면이 겹쳐 뒤집히지 않음 (C++ 가 자름).
+// 수식은 아래 스크립트가 유한 차분과 대조함:
+//   Projects/SherlockTestScenes/Scripts/Tests/check_gerstner_normals.py
 //
-// 계산은 월드 xz 에서 함 (정점을 먼저 오브젝트 world 로 옮긴 뒤 더함). 바다 오브젝트를 옮기거나 요로 돌려도 파도 방향은
-// 월드 기준. 피치·롤은 지원하지 않음 (파도는 항상 월드 Y 로 솟음).
+// 계산은 월드 xz 에서 함 (정점을 먼저 오브젝트 world 로 옮긴 뒤 더함).
+// 바다 오브젝트를 옮기거나 요로 돌려도 파도 방향은 월드 기준.
+// 피치·롤은 지원하지 않음 (파도는 항상 월드 Y 로 솟음).
 //
-// 3단계 (픽셀 단위 노멀): 바다 PS (OceanPixelShader·OceanGBufferPixelShader) 가 변위 전 xz 로 GerstnerSampleFiltered 를 다시
-// 불러 노멀을 구함 — 격자 간격과 무관하게 매끈함. 화면 픽셀 하나가 덮는 xz 범위(ddx·ddy)가 파장에 비해 크면 그 파도의 기울기를
-// 빼서(대역 제한) 먼 바다에서 픽셀보다 짧은 파도가 점 표본으로 반짝이는 것을 막음.
+// 3단계 (픽셀 단위 노멀): 바다 PS (OceanPixelShader·OceanGBufferPixelShader) 가 변위 전 xz 로
+// GerstnerSampleFiltered 를 다시 불러 노멀을 구함 — 격자 간격과 무관하게 매끈함.
+// 화면 픽셀 하나가 덮는 xz 범위(ddx·ddy)가 파장에 비해 크면 그 파도의 기울기를 빼서(대역 제한)
+// 먼 바다에서 픽셀보다 짧은 파도가 점 표본으로 반짝이는 것을 막음.
 #ifndef SHERLOCK_OCEAN_HLSLI
 #define SHERLOCK_OCEAN_HLSLI
 
@@ -34,8 +38,9 @@ cbuffer Ocean : register(b9)
 static const uint OCEAN_PHASE_NOW = 0;    // 이번 프레임 (그리는 위치)
 static const uint OCEAN_PHASE_PREV = 1;   // 지난 프레임 (속도 버퍼의 이전 위치)
 
-// 바다 원점에서의 거리로 진폭·경사를 1 → 0 으로 줄이는 배율. 카메라가 아니라 바다 원점 기준이라 이번·지난 위치에 같은 값이
-// 곱해져 속도가 틀어지지 않음. 노멀은 이 배율의 기울기를 무시함 (감쇠 구간이 파장보다 훨씬 넓어 차이가 작음).
+// 바다 원점에서의 거리로 진폭·경사를 1 → 0 으로 줄이는 배율.
+// 카메라가 아니라 바다 원점 기준이라 이번·지난 위치에 같은 값이 곱해져 속도가 틀어지지 않음.
+// 노멀은 이 배율의 기울기를 무시함 (감쇠 구간이 파장보다 훨씬 넓어 차이가 작음).
 float OceanFade(float2 xz)
 {
     const float fadeStart = oceanParams.y;
@@ -88,10 +93,13 @@ struct OceanSample
     float3 dPdz;       // 원래 z 방향 편미분
 };
 
-// 대역 제한 배율: 파도 방향으로 픽셀 하나가 덮는 주기 수가 0.1 (파장당 10 픽셀) → 0.25 (4 픽셀) 사이에서 1 → 0.
-// dx0·dy0 = 화면 x·y 로 한 픽셀 옮길 때 변위 전 xz 의 변화 (ddx·ddy). 0 이면 1 (정점 셰이더).
-// 구간은 OceanHorizon.json (TAA 끔) 에서 정함 — 끔 / 0.25~0.5 / 0.1~0.25 에서 먼 바다 외딴 점 1251 / 906 / 412,
-// 연속 두 프레임 사이 깜빡임 149 / 31 / 25 픽셀. 가까운 바다는 세 경우가 같아 보이고 먼 해 반사 줄만 조금 약해짐.
+// 대역 제한 배율: 파도 방향으로 픽셀 하나가 덮는 주기 수가
+//   0.1 (파장당 10 픽셀) → 0.25 (4 픽셀) 사이일 때 배율이 1 → 0 으로 줄어듦.
+// dx0·dy0 = 화면 x·y 로 한 픽셀 옮길 때 변위 전 xz 의 변화 (ddx·ddy).
+//   0 이면 배율은 1 (정점 셰이더).
+// 구간은 OceanHorizon.json (TAA 끔) 에서 정함 — 끔 / 0.25~0.5 / 0.1~0.25 에서
+//   먼 바다 외딴 점 1251 / 906 / 412, 연속 두 프레임 사이 깜빡임 149 / 31 / 25 픽셀.
+// 가까운 바다는 세 경우가 같아 보이고 먼 해 반사 줄만 조금 약해짐.
 float OceanBandLimit(float2 dir, float k, float2 dx0, float2 dy0)
 {
     const float cyclesPerPixel = k * length(float2(dot(dx0, dir), dot(dy0, dir))) * (1.0f / 6.28318531f);
@@ -149,7 +157,8 @@ float3 OceanSurfaceTangent(OceanSample o, float2 meshTangentXZ)
     return normalize(dot(tangent, tangent) > 1e-12f ? tangent : o.dPdx);
 }
 
-// 픽셀 셰이더: 노멀·탄젠트를 픽셀에서 다시 계산한 VSOutput (나머지 값은 VS 그대로). ddx·ddy 를 쓰므로 분기 밖에서 부를 것.
+// 픽셀 셰이더: 노멀·탄젠트를 픽셀에서 다시 계산한 VSOutput (나머지 값은 VS 그대로).
+// ddx·ddy 를 쓰므로 분기 밖에서 부를 것.
 VSOutput OceanPixelInput(OceanVSOutput input)
 {
     VSOutput v = input.base;

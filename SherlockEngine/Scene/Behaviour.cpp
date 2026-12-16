@@ -17,8 +17,8 @@ namespace
 		BehaviourRegistry::Factory factory;
 		bool isScript = false;
 	};
-	// 정적 초기화 순서 문제를 피하려고 함수 안의 static 을 사용함 (Meyers singleton). 등록은 매크로가 만든
-	// 정적 객체가 하므로 main 보다 먼저 일어남.
+	// 정적 초기화 순서 문제를 피하려고 함수 안의 static 을 사용함 (Meyers singleton).
+	// 등록은 매크로가 만든 정적 객체가 하므로 main 보다 먼저 일어남.
 	std::map<std::string, Entry>& Entries()
 	{
 		static std::map<std::string, Entry> entries;

@@ -16,15 +16,20 @@
 #include <string>
 #include <vector>
 
-// 로컬 리플렉션 프로브 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/puddle-water/reflection-probe-plan.html (3장·4.3~4.6).
+// 로컬 리플렉션 프로브 (Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 설계: docs/features/puddle-water/reflection-probe-plan.html (3장·4.3~4.6).
 //
 // 반사 사슬 SSR → 프로브 → 하늘 의 가운데 단계. 프레임 안에서:
-//   Prepare        PrepareReflectionProbes: ReflectionProbe 를 모아 상자 부피 순으로 정렬, 앞 kMaxReflectionProbes 개에 배열 번호 배정,
-//                  찍힌 것만 b0 probeParams·probeData 로 (m_frameProbes), 다시 찍을 프로브 하나 고름
-//   메인·미리보기  재질 PS 의 환경 반사 (Shading.hlsli → ReflectionProbe.hlsli) 가 t47 을 박스 투영으로 읽어 하늘 몫을 바꿈
-//   프레임 끝      CaptureReflectionProbe: 고른 프로브의 6 면을 캡처 뷰 (kProbeResolution²) 에 그리고 → ProbeCopy (원본 큐브의 모든 밉, 하늘
-//                  마스크) → ProbePrefilter (배열의 그 프로브 6 면, 밉마다 GGX). 결과는 다음 프레임부터 보임
-// 프로브가 하나도 없으면 큰 텍스처를 만들지 않고 b0 프로브 수 0 — 셰이더가 t47 을 읽지 않아 예전과 같은 화면.
+//   Prepare        PrepareReflectionProbes: ReflectionProbe 를 모아 상자 부피 순으로 정렬,
+//                  앞 kMaxReflectionProbes 개에 배열 번호를 배정함.
+//                  찍힌 것만 b0 probeParams·probeData 로 넘기고 (m_frameProbes), 다시 찍을 프로브 하나를 고름.
+//   메인·미리보기  재질 PS 의 환경 반사 (Shading.hlsli → ReflectionProbe.hlsli) 가
+//                  t47 을 박스 투영으로 읽어 하늘 몫을 바꿈.
+//   프레임 끝      CaptureReflectionProbe: 고른 프로브의 6 면을 캡처 뷰 (kProbeResolution²) 에 그림
+//                  → ProbeCopy (원본 큐브의 모든 밉, 하늘 마스크)
+//                  → ProbePrefilter (배열의 그 프로브 6 면, 밉마다 GGX). 결과는 다음 프레임부터 보임.
+// 프로브가 하나도 없으면 큰 텍스처를 만들지 않고 b0 프로브 수를 0 으로 둠 —
+// 셰이더가 t47 을 읽지 않아 예전과 같은 화면임.
 
 using namespace DirectX;
 using namespace RHI;
@@ -35,8 +40,9 @@ namespace
 	constexpr float kFaceFar = 1000.0f;         // 면 카메라 원평면 (m) — Camera 기본값과 같음
 	constexpr float kMovedEpsilon = 1e-4f;      // 찍은 자리에서 이만큼 (m) 움직이면 다시 찍음
 
-	// 면 순서·방향·위 벡터 = D3D 큐브 관례 (RendererShadow.cpp ComputePointFaceViewProj 와 같은 표). 이 방향으로 그린 화면의 픽셀 (x, y) 가
-	// 그대로 큐브 면 텍셀 (x, y) 임 (ProbePrefilterComputeShader.hlsl FaceDirection 과 짝).
+	// 면 순서·방향·위 벡터 = D3D 큐브 관례 (RendererShadow.cpp ComputePointFaceViewProj 와 같은 표).
+	// 이 방향으로 그린 화면의 픽셀 (x, y) 가 그대로 큐브 면 텍셀 (x, y) 임
+	// (ProbePrefilterComputeShader.hlsl FaceDirection 과 짝).
 	const XMFLOAT3 kFaceLook[6] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
 	const XMFLOAT3 kFaceUp[6] = { { 0, 1, 0 }, { 0, 1, 0 }, { 0, 0, -1 }, { 0, 0, 1 }, { 0, 1, 0 }, { 0, 1, 0 } };
 
@@ -56,7 +62,8 @@ namespace
 
 bool Renderer::CreateProbeEmptyArray()
 {
-	// 프로브가 없을 때 t47 에 꽂는 1² 큐브 하나짜리 배열. probeParams.x = 0 이라 읽지 않지만 D3D12 테이블에 유효한 뷰가 있어야 함.
+	// 프로브가 없을 때 t47 에 꽂는 1² 큐브 하나짜리 배열.
+	// probeParams.x = 0 이라 읽지 않지만 D3D12 테이블에 유효한 뷰가 있어야 함.
 	const uint16_t zero[4] = { 0, 0, 0, 0 };   // RGBA16F 0
 	TextureSubresource faces[6];
 	for (TextureSubresource& face : faces)
@@ -246,7 +253,8 @@ void Renderer::PrepareReflectionProbes(const Scene& scene)
 		m_probeStates.emplace(candidate.id, state);
 	}
 
-	// 디버그 뷰가 화면을 진단 색으로 바꾸는 프레임은 찍지 않고 미룸 (계획 4.4). 캡처 뷰의 b0 는 디버그 뷰 0 으로 올리지만 (셰이더 쪽),
+	// 디버그 뷰가 화면을 진단 색으로 바꾸는 프레임은 찍지 않고 미룸 (계획 4.4).
+	// 캡처 뷰의 b0 는 디버그 뷰 0 으로 올리지만 (셰이더 쪽),
 	// C++ 쪽 분기까지 다 막았는지 장담할 수 없어 0 과 프로브를 보려는 24 (SSR 신뢰도)·26 (프로브) 에서만 찍음.
 	const bool canCapture = m_settings.debugView == 0 || m_settings.debugView == 24 || m_settings.debugView == 26;
 
@@ -265,7 +273,7 @@ void Renderer::PrepareReflectionProbes(const Scene& scene)
 			frame.captureComponent = candidate.component;
 		}
 		if (!state.captured) continue;   // 찍힌 적 없는 프로브는 b0 에 넣지 않음 (첫 프레임은 하늘 반사 그대로)
-		// 옮긴 프로브는 다시 찍을 때까지 지난 찍은 자리로 투영 (배열에 든 그림이 그 자리 것)
+		// 옮긴 프로브는 다시 찍을 때까지 이전에 찍은 자리로 투영 (배열에 든 그림이 그 자리 것)
 		const uint32_t i = frame.count++;
 		frame.data[3 * i + 0] = XMFLOAT4(v.boxMin.x, v.boxMin.y, v.boxMin.z, v.blendDistance);
 		frame.data[3 * i + 1] = XMFLOAT4(v.boxMax.x, v.boxMax.y, v.boxMax.z, v.intensity);
@@ -317,7 +325,8 @@ void Renderer::CaptureReflectionProbe(CommandList& cmd, const Scene& scene, floa
 			constants.firstSlice = 1u << mip;   // 복사: 블록 한 변
 			m_device->UpdateBuffer(m_probeCB, &constants, sizeof(constants));
 			cmd.SetComputeResourceSet(kSetProbe, m_probeCopySets[mip]);
-			// 블록 ≤ 4 는 스레드 하나가 텍셀 하나 (8×8 그룹), 블록 ≥ 8 은 그룹 하나가 텍셀 하나 (ProbeCopyComputeShader.hlsl)
+			// 블록 ≤ 4 는 스레드 하나가 텍셀 하나 (8×8 그룹),
+			// 블록 ≥ 8 은 그룹 하나가 텍셀 하나 (ProbeCopyComputeShader.hlsl)
 			const uint32_t groups = constants.firstSlice <= 4 ? (size + 7) / 8 : size;
 			cmd.Dispatch(groups, groups, 1);
 		}

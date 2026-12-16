@@ -17,9 +17,10 @@ namespace
 	const wchar_t* kEditorGuid = L"{6F2E9A10-3C4D-4B5E-9F60-1E2D3C4B5A69}";    // SherlockEditor.vcxproj 의 ProjectGuid (엔진 저장소의 것을 그대로 참조)
 	const wchar_t* kScriptsGuid = L"{8B4C1D32-5E6F-4D70-B182-3F4E5D6C7B8C}";   // 생성 프로젝트의 스크립트 DLL (모든 프로젝트가 같은 GUID — 솔루션마다 하나뿐)
 
-	// 생성기의 형식 번호. vcxproj 첫 주석에 들어가며, EnsureUpToDate 가 이 표시가 없는 프로젝트(옛 형식)를 다시 생성함.
-	// 1 = 11-E 의 <Name>Editor.vcxproj + <Name>.vcxproj (스크립트를 exe 에 컴파일), 2 = <Name>Scripts.vcxproj
-	// (스크립트 DLL).
+	// 생성기의 형식 번호. vcxproj 첫 주석에 들어가며,
+	// EnsureUpToDate 가 이 표시가 없는 프로젝트(옛 형식)를 다시 생성함.
+	// 1 = 11-E 의 <Name>Editor.vcxproj + <Name>.vcxproj (스크립트를 exe 에 컴파일),
+	// 2 = <Name>Scripts.vcxproj (스크립트 DLL).
 	const wchar_t* kGeneratorMarker = L"SherlockEngine ProjectGenerator 2";
 	const char* kGeneratorMarkerUtf8 = "SherlockEngine ProjectGenerator 2";
 	const char* kOldGeneratorMarkerUtf8 = "ProjectGenerator 가 만들었다";   // 형식 1 의 주석. 이 표시가 있는 옛 파일만 지움
@@ -152,8 +153,9 @@ namespace
 			s << L"    </ClCompile>\r\n    <Link>\r\n      <SubSystem>Windows</SubSystem>\r\n      <GenerateDebugInformation>true</GenerateDebugInformation>\r\n";
 			s << L"      <AdditionalDependencies>SherlockEngine.lib;%(AdditionalDependencies)</AdditionalDependencies>\r\n";
 			s << L"      <AdditionalLibraryDirectories>$(SherlockRepo)x64\\$(Configuration)\\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>\r\n";
-			// Release 는 전체 LTCG. 기본값인 증분 LTCG 는 엔진 헤더의 클래스 레이아웃이 바뀌어도 인라인된 옛 기계어를
-			// .iobj 에서 복사해 쓸 수 있음 — 엔진 DLL 에서 실제로 일어난 일 (docs/features/defect-fix/defect-fix-record.html).
+			// Release 는 전체 LTCG. 기본값인 증분 LTCG 는 엔진 헤더의 클래스 레이아웃이 바뀌어도
+			// 인라인된 옛 기계어를 .iobj 에서 복사해 쓸 수 있음 —
+			// 엔진 DLL 에서 실제로 일어난 일 (docs/features/defect-fix/defect-fix-record.html).
 			if (!debug)
 			{
 				s << L"      <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>\r\n";
@@ -166,9 +168,9 @@ namespace
 		s << L"    <ClCompile Include=\"$(SherlockEngineDir)pch.cpp\">\r\n      <PrecompiledHeader>Create</PrecompiledHeader>\r\n    </ClCompile>\r\n";
 		s << L"  </ItemGroup>\r\n  <ItemGroup>\r\n    <ClInclude Include=\"Scripts\\**\\*.h\" />\r\n  </ItemGroup>\r\n";
 		s << L"  <ItemGroup>\r\n    <None Include=\"Assets\\Scenes\\*.json\" />\r\n    <None Include=\"" << projectName << L".sherlock\" />\r\n  </ItemGroup>\r\n";
-		// 엔진은 빌드 순서만 맞추고 링크는 위의 AdditionalDependencies 로 함. 에디터의 Build scripts 는
-		// /p:BuildProjectReferences=false 로 엔진을 건드리지 않음 — 엔진 DLL 은 그 에디터가 쓰는 중이라 다시
-		// 링크할 수 없음.
+		// 엔진은 빌드 순서만 맞추고 링크는 위의 AdditionalDependencies 로 함.
+		// 에디터의 Build scripts 는 /p:BuildProjectReferences=false 로 엔진을 건드리지 않음 —
+		// 엔진 DLL 은 그 에디터가 쓰는 중이라 다시 링크할 수 없음.
 		s << L"  <ItemGroup>\r\n    <ProjectReference Include=\"$(SherlockEngineDir)SherlockEngine.vcxproj\">\r\n      <Project>" << kEngineGuid << L"</Project>\r\n";
 		s << L"      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>\r\n      <LinkLibraryDependencies>false</LinkLibraryDependencies>\r\n    </ProjectReference>\r\n  </ItemGroup>\r\n";
 		s << L"  <Import Project=\"$(VCTargetsPath)\\Microsoft.Cpp.targets\" />\r\n  <ImportGroup Label=\"ExtensionTargets\">\r\n  </ImportGroup>\r\n</Project>\r\n";

@@ -12,12 +12,14 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// HDR 구간 후처리 (TAA → 피사계 심도 → 모션 블러 → 가우시안 블러 → 블룸. 디버그 뷰 16·17 이면 속도 표시만, 23 이면 CoC 색만 그리고 나머지는 건너뜀). Renderer 의 멤버 함수를 파일만 나눠 구현함 — Renderer.cpp 가 너무 길어지지 않게.
+// HDR 구간 후처리. Renderer 의 멤버 함수를 파일만 나눠 구현함 — Renderer.cpp 가 너무 길어지지 않게.
+// 순서는 TAA → 피사계 심도 → 모션 블러 → 가우시안 블러 → 블룸으로 고정임 (사용자가 바꿀 수 없음).
+// 선형 HDR 값에서 해야 1 을 넘는 밝기가 살아 있으므로 톤매핑 앞에 둠.
+// 디버그 뷰 16·17 이면 속도 표시만, 23 이면 CoC 색만 그리고 나머지는 건너뜀.
 //
-// 순서는 고정임 (사용자가 바꿀 수 없음): 선형 HDR 값에서 해야 1 을 넘는 밝기가 살아 있으므로 톤매핑 앞에 둠.
-// 효과 하나를 추가할 때: PostProcessSettings 에 필드 → 여기 ApplyHdrEffects 에 호출 하나 → (새 모드가
-// 필요하면) PostPixelShader.hlsl 에 모드 하나. 결과는 항상 hdr 텍스처에 "제자리"로 남으므로 톤 패스는 효과가
-// 몇 개 켜졌는지 모름.
+// 효과 하나를 추가할 때: PostProcessSettings 에 필드 → 여기 ApplyHdrEffects 에 호출 하나
+// → (새 모드가 필요하면) PostPixelShader.hlsl 에 모드 하나.
+// 결과는 항상 hdr 텍스처에 "제자리"로 남으므로 톤 패스는 효과가 몇 개 켜졌는지 모름.
 
 namespace
 {
@@ -38,21 +40,23 @@ PipelineHandle Renderer::GetPostPipeline(bool additive)
 
 void Renderer::DispatchBlurCompute(RHI::CommandList& cmd, ComputePipelineHandle pipeline, ResourceSetHandle set, TextureHandle output, uint32_t width, uint32_t height)
 {
-	// 출력 → UnorderedAccess. 입력(셋의 t13)은 앞 단계가 남긴 ShaderResource 상태 그대로임. D3D11 에서는 이 전이가
-	// 출력 텍스처를 SRV 슬롯(PS t13 · CS t13)에서 풀어 줌 — 안 풀면 런타임이 "still bound" 경고와 함께 한쪽(문서상 SRV 쪽)을 NULL 로 만듦.
+	// 출력 → UnorderedAccess. 입력(셋의 t13)은 앞 단계가 남긴 ShaderResource 상태 그대로임.
+	// D3D11 에서는 이 전이가 출력 텍스처를 SRV 슬롯(PS t13 · CS t13)에서 풀어 줌 —
+	// 안 풀면 런타임이 "still bound" 경고와 함께 한쪽(문서상 SRV 쪽)을 NULL 로 만듦.
 	cmd.Barrier(output, ResourceState::UnorderedAccess);
 	cmd.SetComputePipeline(pipeline);
 	cmd.SetComputeResourceSet(kSetBlurCompute, set);      // PostParams 를 올린 뒤에 꽂아야 D3D12 루트 CBV 가 새 주소를 가리킴
 	cmd.Dispatch((width + 7) / 8, (height + 7) / 8, 1);   // BlurComputeShader 의 [numthreads(8, 8, 1)]
-	// 다음 단계(세로 패스의 입력, 블룸, 톤 패스)가 SRV 로 읽음. D3D11 에서는 CS UAV 슬롯에서 풀어 줌 (UAV 에 남은 채 SRV 로 꽂으면 그 SRV 가 NULL 이 됨).
+	// 다음 단계(세로 패스의 입력, 블룸, 톤 패스)가 SRV 로 읽음.
+	// D3D11 에서는 CS UAV 슬롯에서 풀어 줌 (UAV 에 남은 채 SRV 로 꽂으면 그 SRV 가 NULL 이 됨).
 	cmd.Barrier(output, ResourceState::ShaderResource);
 	++m_stats.pipelineSwitches;
 }
 
 void Renderer::DispatchBlurWeights(RHI::CommandList& cmd, ComputePipelineHandle pipeline, uint32_t radius)
 {
-	// 쓰기 전 UnorderedAccess. D3D11 에서는 이 전이가 PS t20 · CS t20 의 SRV 바인딩을 풀어 줌 (같은 버퍼가 SRV 와 UAV 에
-	// 동시에 꽂히면 런타임이 경고와 함께 한쪽을 NULL 로 만듦. 문서상 SRV 쪽).
+	// 쓰기 전 UnorderedAccess. D3D11 에서는 이 전이가 PS t20 · CS t20 의 SRV 바인딩을 풀어 줌
+	// (같은 버퍼가 SRV 와 UAV 에 동시에 꽂히면 런타임이 경고와 함께 한쪽을 NULL 로 만듦. 문서상 SRV 쪽).
 	cmd.Barrier(m_blurWeights, ResourceState::UnorderedAccess);
 	cmd.SetComputePipeline(pipeline);
 	cmd.SetComputeResourceSet(kSetBlurWeights, m_blurWeightsSet);   // PostParams 를 올린 뒤 (D3D12 루트 CBV 주소)
@@ -62,7 +66,8 @@ void Renderer::DispatchBlurWeights(RHI::CommandList& cmd, ComputePipelineHandle 
 
 ResourceSetHandle Renderer::CreatePostSet(TextureHandle input, const char* debugName)
 {
-	// 슬롯 순서는 CreateLayouts 의 postLayout.Add(...) 순서: b0 PerFrame, b4 PostParams, t13 입력, s6 선형 Clamp, t20 블러 가중치.
+	// 슬롯 순서는 CreateLayouts 의 postLayout.Add(...) 순서:
+	// b0 PerFrame, b4 PostParams, t13 입력, s6 선형 Clamp, t20 블러 가중치.
 	const ResourceSetDesc desc{
 		.layout = m_layouts[Layout_Post],
 		.bindings = { { .buffer = m_perFrameCB }, { .buffer = m_postParamsCB }, { .texture = input }, { .sampler = GetSampler(SamplerPreset::LinearClamp) }, { .buffer = m_blurWeights } },
@@ -136,7 +141,8 @@ PipelineHandle Renderer::GetTemporalPipeline(PassId pass)
 
 bool Renderer::TaaActive() const
 {
-	// 디버그 뷰는 조명 결과가 아니라 섞으면 읽을 수 없음 → TAA 도 지터도 끔 (뷰를 끈 첫 프레임은 historyValid = false 로 새로 시작)
+	// 디버그 뷰는 조명 결과가 아니라 섞으면 읽을 수 없음 → TAA 도 지터도 끔
+	// (뷰를 끈 첫 프레임은 historyValid = false 로 새로 시작)
 	return m_postSettings.taaEnabled && m_settings.debugView == 0;
 }
 
@@ -232,7 +238,7 @@ bool Renderer::EnsurePostScratch(PostScratch& scratch, TextureHandle hdr, uint32
 		return texture.IsValid() && set.IsValid();
 	};
 
-	// temp: 블러의 가로 패스 결과, 모션 블러의 출력 (둘 다 hdr 크기 FP16)
+	// temp: 블러의 가로 패스 결과, 모션 블러·피사계 심도의 출력 (모두 hdr 크기 FP16)
 	if (needTemp && !scratch.temp.IsValid())
 	{
 		if (!create(width, height, "PostTemp", scratch.temp, scratch.tempSet, TextureBind_UnorderedAccess))
@@ -323,9 +329,9 @@ void Renderer::DestroyPostScratch(PostScratch& scratch)
 void Renderer::RequestPostCapture()
 {
 	m_postCaptureRequested = true;
-	// 썸네일 텍스처는 여기(UI 를 만드는 중)에서 만들고 바꿈. Render 에서 바꾸면 이 프레임의 UI 가 이미 집어
-	// 든 ImGui 텍스처 ID(D3D11 은 SRV 포인터)가 UI 패스가 그리기 전에 해제됨. 씬 뷰 텍스처(SetSceneTarget)를
-	// UI 단계에서 바꾸는 것과 같은 규칙임.
+	// 썸네일 텍스처는 여기(UI 를 만드는 중)에서 만들고 바꿈.
+	// Render 에서 바꾸면 이 프레임의 UI 가 이미 집어 든 ImGui 텍스처 ID(D3D11 은 SRV 포인터)가
+	// UI 패스가 그리기 전에 해제됨. 씬 뷰 텍스처(SetSceneTarget)를 UI 단계에서 바꾸는 것과 같은 규칙임.
 	if (IsOffscreen())
 	{
 		EnsureStageThumbs(m_sceneWidth, m_sceneHeight);
@@ -383,9 +389,10 @@ void Renderer::CapturePostStage(RHI::CommandList& cmd, uint32_t stage, const cha
 {
 	PostStageThumb& thumb = m_stageThumbs[stage];
 	if (!thumb.texture.IsValid() || m_thumbWidth == 0) return;
-	// 지금까지의 HDR 결과를 노출·ACES 로 톤매핑해 작은 텍스처에 그림 (톤 패스의 셰이더가 입력/출력 크기 비로
-	// 읽음 = 최근접 축소). 단계 0~5 (Scene·TAA·DOF·Motion·Blur·Bloom) 는 색 효과를 건너뜀 — "이 효과가 한 일"만 보이게. 마지막 Final 만 색
-	// 효과까지 포함.
+	// 지금까지의 HDR 결과를 노출·ACES 로 톤매핑해 작은 텍스처에 그림
+	// (톤 패스의 셰이더가 입력/출력 크기 비로 읽음 = 최근접 축소).
+	// 단계 0~5 (Scene·TAA·DOF·Motion·Blur·Bloom) 는 색 효과를 건너뜀 — "이 효과가 한 일"만 보이게.
+	// 마지막 Final 만 색 효과까지 포함.
 	RenderTonemapPass(cmd, hdrSet, thumb.texture, ResourceState::ShaderResource, name, hdrWidth, hdrHeight, m_thumbWidth, m_thumbHeight, skipGrade);
 	thumb.active = true;
 }
@@ -436,8 +443,9 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 	const float w = static_cast<float>(width);
 	const float h = static_cast<float>(height);
 
-	// 후처리가 깊이(t23)·속도(t7)를 읽음. 씬 패스가 깊이를 DepthWrite/DepthRead 로 남기므로 SRV 로 읽을 수 있는 DepthRead 로
-	// 둠 (다음 프레임 씬 패스 첫 배리어가 DepthWrite 로 되돌림). 속도는 씬 패스 끝에서 이미 ShaderResource.
+	// 후처리가 깊이(t23)·속도(t7)를 읽음.
+	// 씬 패스가 깊이를 DepthWrite/DepthRead 로 남기므로 SRV 로 읽을 수 있는 DepthRead 로 둠
+	// (다음 프레임 씬 패스 첫 배리어가 DepthWrite 로 되돌림). 속도는 씬 패스 끝에서 이미 ShaderResource.
 	cmd.Barrier(view.depth, ResourceState::DepthRead);
 
 	// ---- 디버그 뷰 16·17: 속도 버퍼를 hdr 에 그대로 그리고 다른 효과는 건너뜀 (디버그 색이 번지면 읽을 수 없음) ----
@@ -479,7 +487,8 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 		return;
 	}
 
-	// 측정용 (--lightning-pre-taa=1): 번개를 TAA 앞에 그려 TAA 가 얼마나 지우는지 비교 (보통은 아래 블룸 앞에서 그림)
+	// 측정용 (--lightning-pre-taa=1): 번개를 TAA 앞에 그려 TAA 가 얼마나 지우는지 비교
+	// (보통은 아래 블룸 앞에서 그림)
 	const bool drawLightning = !m_activeLightningKeys.empty() && m_settings.debugView == 0;
 	if (drawLightning && m_settings.lightningPreTaa && !view.tsrOutput)   // TSR 경로는 RunTsr 가 누적 앞에 그림
 	{
@@ -496,7 +505,8 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 		const uint32_t current = view.temporal.current;
 		cmd.Barrier(view.history[current ^ 1u], ResourceState::ShaderResource);   // 처음 만든 직후에는 한 번도 쓰지 않은 상태
 		PostParamsConstants params = {};
-		// 이번 프레임 비중 (TaaPixelShader.hlsl 머리말): x = 고정 비중 또는 정지 비중, y = 0 이면 고정 / 아니면 빠른 비중에 닿는 속도 (픽셀/프레임),
+		// 이번 프레임 비중 (TaaPixelShader.hlsl 머리말):
+		// x = 고정 비중 또는 정지 비중, y = 0 이면 고정 / 아니면 빠른 비중에 닿는 속도 (픽셀/프레임),
 		// z = 빠른 비중 (docs/features/taa-adaptive/taa-velocity-feedback-plan.html)
 		if (post.taaVelocityFeedback)
 		{
@@ -562,9 +572,9 @@ void Renderer::ApplyHdrEffects(RHI::CommandList& cmd, ViewTarget& view, bool cap
 	{
 		GpuProfileScope gpuScope(cmd, "MotionBlurPass");
 		PostParamsConstants params = {};
-		// 기준 fps 보정: 속도 버퍼는 "지난 프레임 → 이번 프레임" 이동량이라 프레임이 빠를수록 짧음. (1/targetFps) / dt 를 셔터에
-		// 곱해 기준 fps 의 한 프레임 이동량으로 늘리거나 줄임 (프레임이 느리면 줄어듦). dt 가 0 에 가까우면(일시정지 등) 보정 안 함.
-		// 길이는 셰이더에서 maxRadius 로 다시 자름.
+		// 기준 fps 보정: 속도 버퍼는 "지난 프레임 → 이번 프레임" 이동량이라 프레임이 빠를수록 짧음.
+		// (1/targetFps) / dt 를 셔터에 곱해 기준 fps 의 한 프레임 이동량으로 늘리거나 줄임 (프레임이 느리면 줄어듦).
+		// dt 가 0 에 가까우면(일시정지 등) 보정 안 함. 길이는 셰이더에서 maxRadius 로 다시 자름.
 		const float frameDt = m_settings.frameDeltaOverride > 0.0f ? m_settings.frameDeltaOverride : m_frameDeltaTime;
 		const float fpsScale = (post.motionBlurTargetFps > 0.0f && frameDt > 1e-5f) ? 1.0f / (post.motionBlurTargetFps * frameDt) : 1.0f;
 		params.blur = XMFLOAT4((std::min)(post.motionBlurIntensity, 1.0f) * fpsScale, (std::max)(post.motionBlurMaxRadius, 1.0f) * h / kReferenceHeight, static_cast<float>(std::clamp(post.motionBlurSamples, 4, 32)), 0.0f);

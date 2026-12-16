@@ -15,19 +15,24 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// 피부 SSS (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/character-materials/character-materials-plan.html 3.5·4.5~4.7.
+// 피부 SSS (Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 설계: docs/features/character-materials/character-materials-plan.html 3.5·4.5~4.7.
 //
-//   CreateSssTargets    뷰마다 RGBA16F 타깃 둘 (sssDiffuse = 라이팅이 쓴 피부 확산 조도, sssTemp = 가로 블러 결과) 과 셋 둘
-//   UploadSssConstants  b4: 피부 프로필 커널 + 방향·폭. 가로·세로 패스마다 올림 (커널은 표본 수가 바뀔 때만 다시 만듦)
+//   CreateSssTargets    뷰마다 RGBA16F 타깃 둘
+//                       (sssDiffuse = 라이팅이 쓴 피부 확산 조도, sssTemp = 가로 블러 결과) 과 셋 둘
+//   UploadSssConstants  b4: 피부 프로필 커널 + 방향·폭. 가로·세로 패스마다 올림
+//                       (커널은 표본 수가 바뀔 때만 다시 만듦)
 //   RenderSss           sssDiffuse → 가로 → sssTemp → 세로 → hdr 에 × 알베도 가산
 // 셰이더: Shaders/DeferredLightingSssPixelShader.hlsl (라이팅 변형), Shaders/SssBlurPixelShader.hlsl.
 //
-// 디퍼드 프레임에서만 돎 — 피부 확산을 따로 떼어 내는 것이 디퍼드 라이팅 패스라서 (포워드 프레임의 SSS 는 5단계 선택 과제).
+// 디퍼드 프레임에서만 돎 — 피부 확산을 따로 떼어 내는 것이 디퍼드 라이팅 패스라서
+// (포워드 프레임의 SSS 는 5단계 선택 과제).
 // 포워드로 그리는 머리카락·블렌딩은 블러 뒤에 그려져 블러에 섞이지 않음.
 
 namespace
 {
-	// 피부 확산 프로필 (d'Eon·Luebke 2007, GPU Gems 3 14장): 가우시안 여섯 개의 합. 분산 (mm²) 과 채널별 가중치 (채널마다 합 1).
+	// 피부 확산 프로필 (d'Eon·Luebke 2007, GPU Gems 3 14장): 가우시안 여섯 개의 합.
+	// 분산 (mm²) 과 채널별 가중치 (채널마다 합 1).
 	// 빨강이 가장 멀리 퍼짐 (큰 분산의 가중치가 큼) — 그림자 경계가 붉게 번지는 이유.
 	struct SkinGaussian
 	{
@@ -57,7 +62,8 @@ namespace
 		return result;
 	}
 
-	// 블러 폭이 이보다 크게 바뀌는 깊이 차 (m) 이면 표본을 가운데 값으로 (follow-surface). 1 / 이 값이 셰이더의 배율.
+	// 깊이 차가 이 값 (m) 이상이면 표본을 가운데 값으로 바꿈 (follow-surface). 그보다 작으면 비례해서 섞음.
+	// 1 / 이 값이 셰이더의 배율.
 	constexpr float kSssFollowDepth = 0.01f;
 }
 
@@ -84,7 +90,8 @@ bool Renderer::CreateSssTargets(ViewTarget& view, const std::string& base)
 		}
 	}
 
-	// 두 셋은 t13 만 다름: 가로 = sssDiffuse, 세로 = sssTemp. 순서 = CreateLayouts 의 sssLayout: b0, b4, t13, t23, t25, t32.
+	// 두 셋은 t13 만 다름: 가로 = sssDiffuse, 세로 = sssTemp.
+	// 순서 = CreateLayouts 의 sssLayout: b0, b4, t13, t23, t25, t32.
 	const auto makeSet = [&](TextureHandle input, const char* suffix)
 	{
 		const std::string name = "Set" + std::string(suffix) + "_" + base;
@@ -130,8 +137,9 @@ void Renderer::UploadSssConstants(bool vertical)
 {
 	const uint32_t sampleCount = static_cast<uint32_t>(std::clamp(m_settings.sssSamples, 5, static_cast<int>(kMaxSssSamples))) | 1u;   // 홀수 (가운데 + 양쪽 같은 수)
 
-	// 커널: 오프셋 ±kRange mm 를 표본 수만큼, 가운데가 촘촘하도록 제곱 분포 (Jimenez 2015 와 같은 배치). 가중치 = 프로필 × 표본이
-	// 맡는 구간 폭, 채널마다 합 1 로 정규화 (밝기를 바꾸지 않고 퍼뜨리기만 함). 가운데 표본을 [0] 으로 옮김 (셰이더가 먼저 곱함).
+	// 커널: 오프셋 ±kRange mm 를 표본 수만큼, 가운데가 촘촘하도록 제곱 분포 (Jimenez 2015 와 같은 배치).
+	// 가중치 = 프로필 × 표본이 맡는 구간 폭, 채널마다 합 1 로 정규화 (밝기를 바꾸지 않고 퍼뜨리기만 함).
+	// 가운데 표본을 [0] 으로 옮김 (셰이더가 먼저 곱함).
 	if (m_sssKernel.size() != sampleCount)
 	{
 		constexpr float kRange = 6.0f;   // mm. 가장 넓은 가우시안 (σ ≈ 2.7 mm) 의 약 2σ
@@ -179,8 +187,10 @@ bool Renderer::UseSss(ViewTarget& view)
 	return EnsureSssTargets(view);
 }
 
-// 지연 생성 (stage5-plan 3.1): 피부가 없는 씬·뷰는 타깃 두 장 (1080p 약 33 MB) 을 만들지 않음. G-buffer 가 없는 뷰는 SSS 도 없음.
-// 커맨드 기록 중에 불림 — 리소스·셋 생성은 디바이스 일이라 기록과 무관함 (PSO 도 GetSssPipeline 이 같은 때 처음 만듦).
+// 지연 생성 (stage5-plan 3.1): 피부가 없는 씬·뷰는 타깃 두 장 (1080p 약 33 MB) 을 만들지 않음.
+// G-buffer 가 없는 뷰는 SSS 도 없음.
+// 커맨드 기록 중에 불림 — 리소스·셋 생성은 디바이스 일이라 기록과 무관함
+// (PSO 도 GetSssPipeline 이 같은 때 처음 만듦).
 bool Renderer::EnsureSssTargets(ViewTarget& view)
 {
 	if (view.HasSss()) return true;
@@ -196,8 +206,10 @@ bool Renderer::EnsureSssTargets(ViewTarget& view)
 
 namespace
 {
-	// 스키닝 메시의 보수적인 월드 경계 구. 정점 = Σ wⱼ · (v · Pⱼ) 이고 v 가 바인드 경계 구 S 안에 있으면, 각 v · Pⱼ 는 구 S · Pⱼ 안에 있고
-	// 가중 평균 (wⱼ 합 1, 모두 0 이상) 은 그 구들의 볼록 껍질 안에 있음. 조인트마다 옮긴 구를 감싸는 상자 → 상자를 감싸는 구.
+	// 스키닝 메시의 보수적인 월드 경계 구.
+	// 정점 = Σ wⱼ · (v · Pⱼ) 이고 v 가 바인드 경계 구 S 안에 있으면, 각 v · Pⱼ 는 구 S · Pⱼ 안에 있고
+	// 가중 평균 (wⱼ 합 1, 모두 0 이상) 은 그 구들의 볼록 껍질 안에 있음.
+	// 조인트마다 옮긴 구를 감싸는 상자 → 상자를 감싸는 구.
 	// 정점이 쓰지 않는 조인트까지 넣으므로 크게 잡힐 수 있음 (정확한 경계가 아니라 넘지 않는 경계).
 	XMFLOAT4 SkinnedBoundingSphere(const XMFLOAT4X4& worldTransposed, const std::vector<XMFLOAT4X4>* palette, const Mesh& mesh)
 	{
@@ -235,9 +247,12 @@ namespace
 	}
 }
 
-// 피부 블러 사각형 (stage5-plan 3.6). 블러 결과는 피부 픽셀에만 쓰임 — 가로 패스의 피부 아닌 픽셀 값은 세로 패스가 읽지 않고 (피부 아닌
-// 표본은 가운데 값으로 바꿈, GB4 로 판단), 세로 패스는 피부 아닌 픽셀에 0 을 더함. 그래서 사각형은 피부 픽셀만 덮으면 되고 커널 반경만큼
-// 넓힐 필요가 없음. 경계 구의 뷰 공간 상자 꼭짓점 8 개를 투영해 합침 (상자가 구를 덮고, 모두 near 앞이면 투영도 덮음). TAA 지터 몫으로 1 px 여유.
+// 피부 블러 사각형 (stage5-plan 3.6). 블러 결과는 피부 픽셀에만 쓰임 —
+// 가로 패스의 피부 아닌 픽셀 값은 세로 패스가 읽지 않고 (피부 아닌 표본은 가운데 값으로 바꿈, GB4 로 판단),
+// 세로 패스는 피부 아닌 픽셀에 0 을 더함.
+// 그래서 사각형은 피부 픽셀만 덮으면 되고 커널 반경만큼 넓힐 필요가 없음.
+// 경계 구의 뷰 공간 상자 꼭짓점 8 개를 투영해 합침 (상자가 구를 덮고, 모두 near 앞이면 투영도 덮음).
+// TAA 지터 몫으로 1 px 여유를 둠.
 bool Renderer::ComputeSkinScreenRect(const Camera& camera, uint32_t width, uint32_t height, Viewport& rect) const
 {
 	if (!m_settings.sssRect) return false;
@@ -265,7 +280,8 @@ bool Renderer::ComputeSkinScreenRect(const Camera& camera, uint32_t width, uint3
 		const float r = sphere.w;
 		if (perspective)
 		{
-			// 절두체 밖 (카메라 옆·뒤) 구는 이 뷰에 픽셀이 없으므로 건너뜀. 안에 있으면서 near 에 걸치면 투영이 무너지므로 화면 전체.
+			// 절두체 밖 (카메라 옆·뒤) 구는 이 뷰에 픽셀이 없으므로 건너뜀.
+			// 안에 있으면서 near 에 걸치면 투영이 무너지므로 화면 전체.
 			if (frustum.Contains(BoundingSphere(c, r)) == DISJOINT) continue;
 			if (c.z - r <= camera.GetNearZ()) return false;
 		}
@@ -312,7 +328,7 @@ void Renderer::RenderSss(RHI::CommandList& cmd, ViewTarget& view, const Camera& 
 		cmd.BeginRenderPass(pass);
 		if (useRect)
 		{
-			cmd.SetViewport(rect);   // 풀스크린 삼각형이 이 사각형만 덮음. 셰이더는 SV_Position (타깃 픽셀 좌표) 으로 읽어 그대로 (D3D12 는 가위도 같이)
+			cmd.SetViewport(rect);   // 풀스크린 삼각형이 이 사각형만 덮음. 셰이더는 SV_Position (타깃 픽셀 좌표) 으로 그대로 읽음 (D3D12 는 가위도 같이)
 		}
 		cmd.SetPipelineState(GetSssPipeline(passId));
 		cmd.SetResourceSet(kSetSss, set);

@@ -14,9 +14,10 @@
 //
 // C++20: 레이아웃 생성 함수를 consteval 로 바꿈. 이 함수는 런타임 입력이 없고
 // offsetof / sizeof 만 쓰므로 컴파일 시점에 계산되어야 마땅하고, consteval 은 그것을 강제함
-// (런타임 호출은 컴파일 에러). 결과는 아래 kVertexLayoutPCNTT 상수에 담기고, 그 아래 static_assert 가
-// "레이아웃의 stride 가 정점 크기와 같다", "속성 5개" 를 컴파일 시점에 검사함 — 이전에는 런타임에
-// 화면이 깨져야 알 수 있던 종류의 실수임.
+// (런타임 호출은 컴파일 에러).
+// 결과는 아래 kVertexLayoutPCNTT 상수에 담기고, 그 아래 static_assert 가
+// "레이아웃의 stride 가 정점 크기와 같다", "속성 5개" 를 컴파일 시점에 검사함.
+// 이전에는 런타임에 화면이 깨져야 알 수 있던 종류의 실수를 미리 잡음.
 
 struct VERTEX
 {
@@ -79,8 +80,10 @@ consteval VertexLayoutDesc MakeVertexLayoutPCNTTSkin()
 
 inline constexpr VertexLayoutDesc kVertexLayoutPCNTTSkin = MakeVertexLayoutPCNTTSkin();
 
-// 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계): PCNTT 속성 5개 + 슬롯 1 의 인스턴스 단위 오브젝트 번호 (uint, INSTANCE).
-// 슬롯 1 버퍼(인스턴스 스트림)의 stride 는 그 버퍼 Desc 의 stride (4) 를 씀 — 레이아웃의 stride 는 슬롯 0 의 것.
+// 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계):
+// PCNTT 속성 5개 + 슬롯 1 의 인스턴스 단위 오브젝트 번호 (uint, INSTANCE).
+// 슬롯 1 버퍼(인스턴스 스트림)의 stride 는 그 버퍼 Desc 의 stride (4) 를 씀 —
+// 레이아웃의 stride 는 슬롯 0 의 것.
 consteval VertexLayoutDesc MakeVertexLayoutPCNTTInstanced()
 {
 	VertexLayoutDesc layout = MakeVertexLayoutPCNTT();
@@ -96,7 +99,7 @@ static_assert(kVertexLayoutPCNTT.stride == sizeof(VERTEX), "VertexPCNTT 레이�
 static_assert(kVertexLayoutPCNTT.attributeCount == 5, "VertexPCNTT 는 속성 5개(Position/Color/Normal/TexCoord/Tangent)");
 static_assert(kVertexLayoutPCNTT.attributes[4].offset + sizeof(float) * 4 == sizeof(VERTEX), "마지막 속성(Tangent) 뒤에 빈 공간이 없어야 함");
 
-// 이전 이름을 유지함 — 호출처는 그대로임. 이제 상수를 돌려줄 뿐임.
+// 이전 이름을 유지함 — 지금은 부르는 곳이 없고, 상수를 돌려줄 뿐임.
 constexpr const VertexLayoutDesc& GetVertexLayoutPCNTT()
 {
 	return kVertexLayoutPCNTT;

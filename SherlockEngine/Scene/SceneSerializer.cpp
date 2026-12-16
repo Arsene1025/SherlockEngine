@@ -149,7 +149,8 @@ namespace
 		{
 			j["dissolveNoiseScale"] = m.dissolveNoiseScale;
 		}
-		// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html 4.2): 기본값이면 키를 쓰지 않음 — 이전 파일과 같은 모양
+		// 캐릭터 재질 (docs/features/character-materials/character-materials-plan.html 4.2):
+		// 기본값이면 키를 쓰지 않음 — 이전 파일과 같은 모양
 		const Material defaults;
 		if (m.shadingModel != defaults.shadingModel) j["shadingModel"] = ShadingModelName(m.shadingModel);
 		if (!m.detailNormalTexture.empty()) j["detailNormalTexture"] = m.detailNormalTexture;
@@ -194,9 +195,9 @@ namespace
 		}
 		else if (j.contains("shininess"))
 		{
-			// 이전(Blinn-Phong) 파일: 광택 지수 → 거칠기. Blinn-Phong 지수 n 과 Beckmann 거칠기 m 의 관계 n =
-			// 2/m² − 2 를 거꾸로 풀고(m = sqrt(2/(n+2))), GGX 의 α ≈ m 이므로 지각적 거칠기 = sqrt(m).
-			// specularColor 는 버림 (유전체 F0 = 0.04).
+			// 이전(Blinn-Phong) 파일: 광택 지수 → 거칠기.
+			// Blinn-Phong 지수 n 과 Beckmann 거칠기 m 의 관계 n = 2/m² − 2 를 거꾸로 풀고(m = sqrt(2/(n+2))),
+			// GGX 의 α ≈ m 이므로 지각적 거칠기 = sqrt(m). specularColor 는 버림 (유전체 F0 = 0.04).
 			const float shininess = (std::max)(j.value("shininess", 32.0f), 1.0f);
 			m.roughness = std::sqrt(std::sqrt(2.0f / (shininess + 2.0f)));
 		}
@@ -430,7 +431,8 @@ namespace
 		if (!components.is_array()) return;
 		for (const json& c : components)
 		{
-			// "type" 과 "enabled" 는 모든 컴포넌트가 쓰는 키라 Reflect 필드 이름으로 쓰면 안 됨. 잘못된 파일이면 그 컴포넌트만 건너뜀
+			// "type" 과 "enabled" 는 모든 컴포넌트가 쓰는 키라 Reflect 필드 이름으로 쓰면 안 됨.
+			// 잘못된 파일이면 그 컴포넌트만 건너뜀
 			if (!c.is_object() || !c.contains("type") || !c["type"].is_string())
 			{
 				Log::Warn("씬 로드: '%s' 의 컴포넌트에 타입 이름이 없어 건너뜀", object.GetName().c_str());
@@ -481,9 +483,11 @@ namespace
 		return j;
 	}
 
-	// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html): 메시 항목의 farMesh(같은 meshes 배열의 번호)·farDistance(m)·
-	// farFadeBand(m, 크로스페이드 구간 폭. 없으면 2).
-	// 모든 항목을 만든 뒤에 이음 (뒤 항목을 가리킬 수 있음). 잘못된 연결은 경고하고 LOD 없이 씀.
+	// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html).
+	// 메시 항목의 farMesh(같은 meshes 배열의 번호), farDistance(m),
+	// farFadeBand(m, 크로스페이드 구간 폭. 없으면 2)를 읽어 연결함.
+	// 모든 항목을 만든 뒤에 이음 (뒤 항목을 가리킬 수 있음).
+	// 잘못된 연결은 경고하고 LOD 없이 씀.
 	void ApplyMeshLods(Scene& scene, const json& entries, const std::vector<const Mesh*>& meshes)
 	{
 		for (size_t i = 0; i < entries.size() && i < meshes.size(); ++i)
@@ -502,8 +506,10 @@ namespace
 		}
 	}
 
-	// 출처 JSON 으로 메시를 씬에 만듦. 모델 메시는 AssetManager 에서 복사하고, 모델의 이미지는 모델마다 한
-	// 번만 씬에 넣음(loadedModels 로 추적). 실패하면 nullptr (호출자가 인덱스 자리를 nullptr 로 유지함).
+	// 출처 JSON 으로 메시를 씬에 만듦.
+	// 모델 메시는 AssetManager 캐시의 것을 함께 소유하고,
+	// 모델의 이미지는 모델마다 한 번만 씬에 넣음(loadedModels 로 추적).
+	// 실패하면 nullptr (호출자가 인덱스 자리를 nullptr 로 유지함).
 	const Mesh* MeshFromJson(Scene& scene, AssetManager& assets, const json& j, std::vector<std::wstring>& loadedModels)
 	{
 		MeshSource source;
@@ -518,8 +524,8 @@ namespace
 				Log::Warn("씬 로드: 모델 메시를 찾지 못함 (%s #%u)", j.value("path", "").c_str(), source.meshIndex);
 				return nullptr;
 			}
-			// 같은 모델 메시가 이미 씬에 있으면 공유함 (이전 파일의 중복 항목도 하나로 합쳐짐. 인덱스 자리는
-			// 그대로 유지됨).
+			// 같은 모델 메시가 이미 씬에 있으면 공유함
+			// (이전 파일의 중복 항목도 하나로 합쳐짐. 인덱스 자리는 그대로 유지됨).
 			const Mesh* created = scene.FindModelMesh(source.modelPath, source.meshIndex);
 			if (created == nullptr)
 			{
@@ -549,9 +555,10 @@ namespace
 		return source.CreatePrimitive(mesh) ? scene.AddMesh(std::move(mesh), source) : nullptr;
 	}
 
-	// 공유 키가 생기기 전에 저장된 씬 파일 대응: 모델 메시를 쓰는 오브젝트의 슬롯 재질은 Scene::AddModel 이
-	// "슬롯 번호 = 모델 재질 번호"로 넣었으므로 거기서 키를 되살림. 그래야 로드한 씬에 같은 모델을 다시 놓을
-	// 때 재질이 공유됨. 이미 키가 있거나 다른 재질이 그 키를 가졌으면 건드리지 않음.
+	// 공유 키가 생기기 전에 저장된 씬 파일 대응:
+	// 모델 메시를 쓰는 오브젝트의 슬롯 재질은 Scene::AddModel 이 "슬롯 번호 = 모델 재질 번호"로 넣었으므로
+	// 거기서 키를 되살림. 그래야 로드한 씬에 같은 모델을 다시 놓을 때 재질이 공유됨.
+	// 이미 키가 있거나 다른 재질이 그 키를 가졌으면 건드리지 않음.
 	void BackfillModelMaterialKeys(Scene& scene)
 	{
 		for (const auto& object : scene.GetObjects())
@@ -580,8 +587,8 @@ namespace
 		return found == map.end() ? -1 : found->second;
 	}
 
-	// 오브젝트 하나 → JSON. parentIndex: 같은 배열 안의 부모 위치 (−1 = 루트라 키를 쓰지 않음). withId: 안정
-	// ID 를 저장할지 (씬·되돌리기는 저장하고, 프리팹은 인스턴스마다 새 ID 를 받으므로 저장하지 않음).
+	// 오브젝트 하나 → JSON. parentIndex: 같은 배열 안의 부모 위치 (−1 = 루트라 키를 쓰지 않음).
+	// withId: 안정 ID 를 저장할지 (씬·되돌리기는 저장하고, 프리팹은 인스턴스마다 새 ID 를 받으므로 저장하지 않음).
 	json ObjectToJson(const GameObject& object, int parentIndex, bool withId, const IndexMap<Mesh>& meshes, const IndexMap<Material>& materials)
 	{
 		json j;
@@ -593,8 +600,9 @@ namespace
 		if (parentIndex >= 0)
 		{
 			j["parent"] = parentIndex;
-			// 부모 안 순서. 오브젝트 배열 순서와 자식 순서가 다를 수 있으므로 (부모 바꾸기는 자식 목록 끝에 붙임, 형제 순서
-			// 바꾸기) 따로 저장함. 없으면 읽을 때 배열 순서 그대로 (옛 파일).
+			// 부모 안 순서. 오브젝트 배열 순서와 자식 순서가 다를 수 있으므로
+			// (부모 바꾸기는 자식 목록 끝에 붙임, 형제 순서 바꾸기) 따로 저장함.
+			// 없으면 읽을 때 배열 순서 그대로 (옛 파일).
 			j["sibling"] = object.GetSiblingIndex();
 		}
 		j["mesh"] = IndexIn(meshes, object.GetMesh());
@@ -1040,7 +1048,8 @@ std::string SceneSerializer::SaveToString(const Scene& scene, const Camera& came
 	json root;
 	root["version"] = kVersion;
 	root["camera"] = { { "position", ToJson(camera.GetPosition()) }, { "yaw", camera.GetYaw() }, { "pitch", camera.GetPitch() } };
-	// 먼 평면은 기본값(1000 m)과 다를 때만 씀 — 기존 씬 파일이 저장만으로 바뀌지 않게. 수평선까지 가는 바다 씬 (OceanHorizon) 이 씀.
+	// 먼 평면은 기본값(1000 m)과 다를 때만 씀 — 기존 씬 파일이 저장만으로 바뀌지 않게.
+	// 수평선까지 가는 바다 씬 (OceanHorizon) 이 씀.
 	if (camera.GetFarZ() != kDefaultSceneCameraFar)
 	{
 		root["camera"]["farZ"] = camera.GetFarZ();
@@ -1057,8 +1066,8 @@ std::string SceneSerializer::SaveToString(const Scene& scene, const Camera& came
 		meshIndex[mesh.get()] = static_cast<int>(meshes.size());
 		meshes.push_back(MeshSourceToJson(*mesh, scene.GetMeshSource(mesh.get())));
 	}
-	// 메시 LOD: 연결이 있는 항목에만 farMesh·farDistance 를 씀 (ApplyMeshLods). 프리팹 파일에는 쓰지 않음 — 모델 메시는 씬에서
-	// 공유되므로 프리팹 인스턴스도 씬의 연결을 그대로 따름.
+	// 메시 LOD: 연결이 있는 항목에만 farMesh·farDistance·farFadeBand 를 씀 (ApplyMeshLods).
+	// 프리팹 파일에는 쓰지 않음 — 모델 메시는 씬에서 공유되므로 프리팹 인스턴스도 씬의 연결을 그대로 따름.
 	for (const MeshLod& lod : scene.GetMeshLods())
 	{
 		const auto nearIt = meshIndex.find(lod.nearMesh);
@@ -1294,8 +1303,8 @@ bool SceneSerializer::RestoreEditState(Scene& scene, const std::string& text)
 
 GameObject* SceneSerializer::CloneSubtree(Scene& scene, const GameObject& source)
 {
-	// 같은 씬 안의 복제: 메시·재질은 새로 만들지 않고 같은 포인터를 공유함 (유니티의 sharedMaterial). ID 는 새로 받음.
-	// 서브트리 JSON 에는 루트의 parent 키가 없으므로 복제본의 루트는 언제나 최상위 오브젝트임.
+	// 같은 씬 안의 복제: 메시·재질은 새로 만들지 않고 같은 포인터를 공유함 (유니티의 sharedMaterial).
+	// ID 는 새로 받음. 서브트리 JSON 에는 루트의 parent 키가 없으므로 복제본의 루트는 언제나 최상위 오브젝트임.
 	const Subtree tree = CollectSubtree(source, false);
 	std::vector<GameObject*> created = CreateObjects(scene, tree.objectsJson, false, tree.meshes, tree.materials);
 	if (created.empty()) return nullptr;
@@ -1348,9 +1357,9 @@ GameObject* SceneSerializer::InstantiatePrefab(Scene& scene, AssetManager& asset
 	const std::shared_ptr<const json> document = LoadPrefabDocument(fullPath, writeTime);
 	if (document == nullptr) return nullptr;
 
-	// 메시·재질은 프리팹 파일(의 수정 버전)마다 씬에 한 번만 만들고 인스턴스끼리 공유함. 총알을 천 개 쏴도
-	// 재질이 천 벌이 되지 않음. 키에 수정 시각을 넣어, 프리팹을 다시 저장하면 다음 인스턴스부터 새 버전의
-	// 자원을 씀 (이미 만든 인스턴스는 그대로).
+	// 메시·재질은 프리팹 파일(의 수정 버전)마다 씬에 한 번만 만들고 인스턴스끼리 공유함.
+	// 총알을 천 개 쏴도 재질이 천 벌이 되지 않음. 키에 수정 시각을 넣어, 프리팹을 다시 저장하면
+	// 다음 인스턴스부터 새 버전의 자원을 씀 (이미 만든 인스턴스는 그대로).
 	const std::string key = relativePath + "|" + std::to_string(writeTime);
 	PrefabResources* resources = scene.FindPrefabResources(key);
 	if (resources == nullptr)

@@ -8,7 +8,7 @@
 //   - PSO를 찾고 보관하는 곳: PipelineStateCache (D3D11) / D3D12PipelineStateCache
 //   - D3D 상태 객체를 실제로 만드는 곳: PipelineState::Create
 //
-//	 왜 Desc의 "내용"을 해시하나.
+//   왜 Desc의 "내용"을 해시하나.
 //   렌더러가 드로우 직전에 가진 건 PSO가 아니라 "원하는 설정(Desc)"뿐임. 캐시는
 //   "설정 → PSO" 사전이어야 하므로 키는 Desc이고, 해시도 Desc 내용으로 계산해야 함.
 //   PSO 객체 포인터를 해시하면 (1) 찾으려면 이미 그 PSO를 쥐고 있어야 하고

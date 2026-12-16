@@ -1,20 +1,29 @@
 #define RAIN_DRAW
 #include "Rain.hlsli"
 
-// 튐 (docs/features/rain/rain-plan.html 3단계). 빗방울이 면에 닿은 자리에서 작은 물방울 몇 개가 포물선을 그리며 튀었다가 다시 떨어짐.
-// 빗줄기처럼 상태 없이 Draw(물방울 쿼드 수 × 6) 하나. 정점 버퍼 없음.
-//   - 닿은 자리·순간은 물결과 같은 RainImpactInCell (Rain.hlsli) — 물결 링이 퍼지기 시작하는 자리에서 물방울이 튐. 이번 주기에 빗방울이
-//     떨어지지 않은 칸은 그리지 않음 (rainSurface.z 비율만 떨어짐). 칸은 카메라 주변 격자 두 겹, 카메라가 움직여도 월드에 고정.
+// 튐 (docs/features/rain/rain-plan.html 3단계).
+// 빗방울이 면에 닿은 자리에서 작은 물방울 몇 개가 포물선을 그리며 튀었다가 다시 떨어짐.
+// 빗줄기처럼 상태 없이 Draw(튐 쿼드 수 × 6) 하나. 정점 버퍼 없음.
+//   - 닿은 자리·순간은 물결과 같은 RainImpactInCell (Rain.hlsli) — 물결 링이 퍼지기 시작하는 자리에서 물방울이 튐.
+//     이번 주기에 빗방울이 떨어지지 않은 칸은 그리지 않음 (rainSurface.z 비율만 떨어짐).
+//     칸은 카메라 주변 격자 두 겹, 카메라가 움직여도 월드에 고정.
 //   - y : 그 xz 의 차폐 맵 높이 = 비가 처음 닿는 면 (지붕 위·열린 바닥). 맵 밖이거나 아무것도 없으면 그리지 않음.
-//   - 물방울 위치 = 닿은 자리 + v0 t − ½ g t² (t = 닿은 뒤 지난 시간). v0 은 칸·주기·물방울 번호의 해시 — 수평 방향은 황금각으로 흩고,
-//     위로 0.8~1.6 m/s, 옆으로 0.3~1.0 m/s 에 rainSplashSpeed 를 곱함. 다시 닿는 순간 (t = 2 v0.y / g) 에 사라짐.
-//   - 거리에 따른 물방울 수: 쿼드 번호 앞쪽은 모든 칸 × rainSplashFarDrops 개, 뒤쪽은 카메라 둘레 rainSplashNearRadius 를 덮는 작은 격자의
-//     칸 × (rainSplashNearDrops − rainSplashFarDrops) 개. 더 내는 물방울은 번호마다 보이는 거리가 조금씩 짧아서 (반지름의 100 % 에서
-//     40 % 쪽으로 고르게 — 넷이면 100·85·70·55 %) 카메라에서 멀어질수록 하나씩 줄어들고, 경계는 밝기로 흐림. 같은 칸이면 두 구간이 같은 RainImpact 를 봄.
-// 물방울 = 속도 방향으로 조금 늘인, 화면을 향한 쿼드. 폭은 최소 1 픽셀로 키운 만큼 어둡게 함 (빗줄기와 같음). 모양은 PS 가 그림.
-// 플립북 (rainSplashMode = 1 은 플립북만, 2 는 물방울과 둘 다): 쿼드 번호의 물방울 구간 뒤에 칸마다 쿼드 하나 = 튐 하나. 닿은 자리에
-// 월드 위 축으로 선 빌보드를 카메라 쪽으로 돌려 세우고, 닿은 뒤 지난 시간으로 아틀라스 프레임을 고름 (두 프레임을 PS 가 섞음).
-// 둘 다면 같은 칸·같은 순간에 왕관과 물방울이 함께 튐.
+//   - 물방울 위치 = 닿은 자리 + v0 t − ½ g t² (t = 닿은 뒤 지난 시간).
+//     v0 은 칸·주기·물방울 번호의 해시 — 수평 방향은 황금각으로 흩고,
+//     위(0.8~1.6 m/s)와 옆(0.3~1.0 m/s) 속도 모두에 rainSplashSpeed 를 곱함.
+//     다시 닿는 순간 (t = 2 v0.y / g) 에 사라짐.
+//   - 거리에 따른 물방울 수: 쿼드 번호 앞쪽은 모든 칸 × rainSplashFarDrops 개,
+//     뒤쪽은 카메라 둘레 rainSplashNearRadius 를 덮는 작은 격자의 칸 × (rainSplashNearDrops − rainSplashFarDrops) 개.
+//     더 내는 물방울은 번호마다 보이는 거리가 반지름의 100 % 에서 40 % 쪽으로 고르게 짧아져 (넷이면 100·85·70·55 %)
+//     카메라에서 멀어질수록 하나씩 줄어들고, 경계는 밝기로 흐림. 같은 칸이면 두 구간이 같은 RainImpact 를 봄.
+//
+// 물방울 = 속도 방향으로 조금 늘인, 화면을 향한 쿼드. 폭은 최소 1 픽셀로 키운 만큼 어둡게 함 (빗줄기와 같음).
+// 모양은 PS 가 그림.
+// 플립북 (rainSplashMode = 1 은 플립북만, 2 는 물방울과 둘 다):
+// 쿼드 번호의 물방울 구간 뒤에 칸마다 쿼드 하나 = 튐 하나.
+// 닿은 자리에 월드 위 축으로 선 빌보드를 카메라 쪽으로 돌려 세우고,
+// 닿은 뒤 지난 시간으로 아틀라스 프레임을 고름 (두 프레임을 PS 가 섞음).
+// 둘 다 그릴 때는 같은 칸·같은 순간에 플립북(왕관)과 물방울이 함께 튐.
 
 static const float kSplashGravity = 9.8f;     // m/s²
 static const float kSplashStretch = 0.012f;   // 물방울을 속도 × 이 시간 (초) 만큼 늘임 (움직임 방향이 보이게)
@@ -27,8 +36,9 @@ static const float2 kDropCorners[6] =
 };
 
 // 플립북 아틀라스 배치. Projects/SherlockTestScenes/Scripts/Tests/make_rain_splash_flipbook.py 와 같아야 함:
-// 8 × 8 칸, 변형 4 개 × 16 프레임 (변형 v 의 프레임 f = 칸 v × 16 + f, 왼쪽 위부터 가로로). 칸 안 그림은 15° 위에서 본 옆모습,
-// 칸 가로 가운데가 닿은 자리, 칸 아래에서 kFlipAnchor 높이가 그림의 맨 아래 (앞쪽 바닥 고리) — 이 줄을 면 높이에 둠.
+// 8 × 8 칸, 변형 4 개 × 16 프레임 (변형 v 의 프레임 f = 칸 v × 16 + f, 왼쪽 위부터 가로로).
+// 칸 안 그림은 15° 위에서 본 옆모습, 칸 가로 가운데가 닿은 자리,
+// 칸 아래에서 kFlipAnchor 높이가 그림의 맨 아래 (앞쪽 바닥 고리) — 이 줄을 면 높이에 둠.
 static const uint kFlipColumns = 8;
 static const uint kFlipRows = 8;
 static const uint kFlipFrames = 16;
@@ -66,7 +76,8 @@ RainVSOutput FlipbookSplash(uint hc, float2 xz, float surface, float age, float 
     const float4 viewPosition = mul(float4(world, 1.0f), view);
     if (viewPosition.z <= 0.02f) return CulledSplash();
 
-    // 프레임: 16 프레임이 duration 동안 지나감 (둘 다 방식이면 rainSplashPeriod 는 물방울 비행 시간이 정하므로 따로 구함).
+    // 프레임: 16 프레임이 duration 동안 지나감
+    // (둘 다 방식이면 rainSplashPeriod 는 물방울 비행 시간이 정하므로 따로 구함).
     // 프레임 f 의 그림은 [f, f+1) / 16 구간의 평균이라 가운데 시각에 맞춰 섞음
     const float duration = min(kFlipbookDuration / rainSplashSpeed, 1.0f / kRainImpactRate - 0.01f);
     if (age >= duration) return CulledSplash();
@@ -99,7 +110,8 @@ RainVSOutput VS_RainSplash(uint vertexId : SV_VertexID)
     const uint quad = vertexId / 6;
     const float2 corner = kDropCorners[vertexId % 6];
 
-    // 쿼드 번호 → (격자, 칸, 물방울 번호). 물방울 구간: 앞쪽은 모든 칸의 물방울 0..far−1, 뒤쪽은 가까운 격자 칸의 물방울 far..near−1.
+    // 쿼드 번호 → (격자, 칸, 물방울 번호).
+    // 물방울 구간: 앞쪽은 모든 칸의 물방울 0..far−1, 뒤쪽은 가까운 격자 칸의 물방울 far..near−1.
     // 그 뒤 플립북 구간: 모든 칸에 하나씩 (플립북만이면 물방울 구간이 0 개)
     const uint farDrops = max(rainSplashFarDrops, 1u);
     const uint baseQuads = 2u * rainSplashGrid * rainSplashGrid * farDrops;
@@ -145,7 +157,7 @@ RainVSOutput VS_RainSplash(uint vertexId : SV_VertexID)
     const uint hc = impact.hash;
     const float2 xz = impact.xz;
 
-    // 거리: 카메라에서 splashRadius 쪽으로 갈수록 흐려짐. 더 내는 물방울은 번호마다 더 가까운 반지름에서 끊김
+    // 거리: 카메라에서 rainSplashRadius 쪽으로 갈수록 흐려짐. 더 내는 물방울은 번호마다 더 가까운 반지름에서 끊김
     const float distance = length(xz - cameraPosition.xz);
     float distanceFade = saturate((1.0f - distance / rainSplashRadius) / 0.25f);
     if (!flipbook && drop >= farDrops)
@@ -164,12 +176,14 @@ RainVSOutput VS_RainSplash(uint vertexId : SV_VertexID)
         return FlipbookSplash(hc, xz, flipSurface, age, distanceFade, corner);
     }
 
-    // 튐마다 물방울 수를 rainSplashDropsMin..rainSplashNearDrops 에서 고름 (번호가 그보다 뒤인 물방울은 버림). 같으면 모두 그림
+    // 튐마다 물방울 수를 rainSplashDropsMin..rainSplashNearDrops 에서 고름
+    // (번호가 그보다 뒤인 물방울은 버림). 같으면 모두 그림
     const uint dropsMin = min(max(rainSplashDropsMin, 1u), max(rainSplashNearDrops, 1u));
     const uint dropsThis = dropsMin + RainHash(hc ^ 0x7feb352du) % (max(rainSplashNearDrops, dropsMin) - dropsMin + 1u);
     if (drop >= dropsThis) return CulledSplash();
 
-    // 물방울의 초기 속도와 비행 시간. 수평 방향: 튐마다 시작 각 + 물방울마다 황금각 간격 (고르게 퍼짐) 에 ±0.4 rad 흔들림.
+    // 물방울의 초기 속도와 비행 시간.
+    // 수평 방향: 튐마다 시작 각 + 물방울마다 황금각 간격 (고르게 퍼짐) 에 ±0.4 rad 흔들림.
     // rainSplashScatter 만큼 물방울마다 완전히 무작위인 각으로 옮김 (1 이면 한쪽으로 몰린 튐도 생김)
     const uint hd = RainHash(hc ^ ((drop + 1u) * 0x9e3779b9u));
     float angle = 6.2831853f * RainHash01(hc ^ 0x85ebca6bu) + 2.3999632f * (float)drop + 0.8f * (RainHash01(hd) - 0.5f);

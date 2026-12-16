@@ -69,15 +69,18 @@ public:
 	void ResetBufferStates();
 
 private:
-	// 드로우·Dispatch 직전에 현재 루트 시그니처에 맞춰 바인딩함. compute 면 SetComputeRoot*, 아니면 SetGraphicsRoot*.
+	// 드로우·Dispatch 직전에 현재 루트 시그니처에 맞춰 바인딩함.
+	// compute 면 SetComputeRoot*, 아니면 SetGraphicsRoot*.
 	void ApplyBindings(bool compute, const char* caller);
 	static void ErrorOnce(bool& flag, const char* message);
-	// 읽기 전용 깊이 패스에서 깊이 쓰기 PSO 로 그리려 하면 에러 로그(1회) 후 false — 드로우를 건너뜀 (D3D11 과 같음).
+	// 읽기 전용 깊이 패스에서 깊이 쓰기 PSO 로 그리려 하면 에러 로그(1회) 후 false —
+	// 드로우를 건너뜀 (D3D11 과 같음).
 	bool CheckReadOnlyDepthDraw(const char* caller) const;
 
 	void ApplyViewport(const Viewport& viewport);
 	void TrackBufferState(BufferHandle handle, D3D12Buffer* buffer, ResourceState after);
-	// *Indirect 의 인자 버퍼 검사 (IndirectArgs 플래그, 4 의 배수 오프셋, offset + argBytes ≤ size, 상태). 못 쓰면 nullptr.
+	// *Indirect 의 인자 버퍼 검사 (IndirectArgs 플래그, 4 의 배수 오프셋, offset + argBytes ≤ size, 상태).
+	// 못 쓰면 nullptr.
 	ID3D12Resource* GetIndirectArgs(BufferHandle handle, uint32_t offsetBytes, uint32_t argBytes, const char* caller);
 
 private:
@@ -110,7 +113,8 @@ private:
 	uint32_t m_passWidth = 0;
 	uint32_t m_passHeight = 0;
 
-	// 디버그 마커 이름 스택 (짝 검사, 같은 이름의 패스 마커 생략). 리스트가 프레임마다 Reset 되므로 BeginFrame 이 비움.
+	// 디버그 마커 이름 스택 (짝 검사, 같은 이름의 패스 마커 생략).
+	// 리스트가 프레임마다 Reset 되므로 BeginFrame 이 비움.
 	std::vector<std::string> m_eventNames;
 	bool m_passEventOpen = false;   // 이 패스가 마커를 열었는지 (EndRenderPass 가 닫음)
 	std::vector<std::string>* m_eventLog = nullptr;   // SetEventLog (검증용)

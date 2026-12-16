@@ -123,7 +123,7 @@ bool EditorApp::OnInitialize()
 	{
 		const GameObject* object = GetEngine().GetScene().GetObject(index < 0 ? SIZE_MAX : static_cast<size_t>(index));
 		if (object == nullptr) return;
-		const uint64_t id = object->GetId();   // 인덱스가 아니라 ID 로 기억함: 큐에서 실행될 때까지 사이에 벡터가 바뀌어도 같은 오브젝트를 지움
+		const uint64_t id = object->GetId();   // 인덱스가 아니라 ID 로 기억함: 큐에서 실행될 때까지 벡터가 바뀌어도 같은 오브젝트를 지움
 		Enqueue("Delete object", [this, id]()
 		{
 			Scene& scene = GetEngine().GetScene();
@@ -218,9 +218,10 @@ bool EditorApp::OnInitialize()
 		return GetProject().Save();
 	};
 
-	// 프로젝트가 있으면(AppBase 가 --project / exe 상위 폴더 / Projects\SherlockTestScenes 순으로 찾았음) 그 프로젝트의
-	// 시작 씬을 로드함. 없으면 engine.scene 을 씀. 스크립트 DLL 은 AppBase::Initialize 가 이미 올렸음. 옛
-	// 형식 프로젝트면 솔루션을 스크립트 DLL 형식으로 다시 만듦.
+	// 프로젝트가 있으면(AppBase 가 --project / exe 상위 폴더 / Projects\SherlockTestScenes 순으로 찾았음)
+	// 그 프로젝트의 시작 씬을 로드함. 없으면 engine.scene 을 씀.
+	// 스크립트 DLL 은 AppBase::Initialize 가 이미 올렸음.
+	// 옛 형식 프로젝트면 솔루션을 스크립트 DLL 형식으로 다시 만듦.
 	if (GetProject().IsLoaded())
 	{
 		ProjectGenerator::EnsureUpToDate(GetProject());
@@ -323,7 +324,7 @@ void EditorApp::BuildDemoScene()
 {
 	Scene& scene = GetEngine().GetScene();
 	Camera& camera = GetEngine().GetCamera();
-	// 바닥 평면 위에서 여러 개의 구·큐브가 서로 다른 변환으로 움직임.
+	// 바닥 평면 위에서 여러 개의 구·큐브가 서로 다른 변환으로 놓임 (재생 중에는 그중 일부만 움직임).
 	// 같은 구 메시를 서로 다른 Material로 여러 개 그림.
 	// 정점 색은 전부 흰색으로 두고 색은 Material이 정함.
 	const XMFLOAT4 white(1.0f, 1.0f, 1.0f, 1.0f);
@@ -396,8 +397,8 @@ void EditorApp::BuildDemoScene()
 	scene.AddObject(floor, floorMaterial, "Floor");
 
 	// 같은 구 메시에 서로 다른 재질 세 개. 움직임은 프로젝트 Scripts 의 스크립트가 맡고 ▶ Play 중에만 동작함.
-	// 예전의 Orbit·Bob·Pulse 같은 기성 컴포넌트는 없음 — 그런 움직임은 스크립트의 Update 에서 Transform
-	// 함수를 호출해 직접 구현함 (Rotator.cpp 참고).
+	// 예전의 Orbit·Bob·Pulse 같은 기성 컴포넌트는 없음 —
+	// 그런 움직임은 스크립트의 Update 에서 Transform 함수를 호출해 직접 구현함 (Rotator.cpp 참고).
 	GameObject& center = scene.AddObject(sphere, uvMaterial, "SphereCenter");
 	center.GetTransform().SetPosition(0.0f, 2.5f, 0.0f);
 	if (auto* body = dynamic_cast<Rigidbody*>(center.AddBehaviour("Rigidbody")))
@@ -454,7 +455,8 @@ void EditorApp::BuildDemoScene()
 	// 첫 시점: 씬 전체가 보이도록 조금 뒤에서 바라봄.
 	camera.SetLookAt(XMFLOAT3(18.0f, 16.0f, -28.0f), XMFLOAT3(0.0f, 2.0f, 0.0f));
 
-	// 씬 안의 메인 카메라. 에디터에서 옮길 수 있고, 재생 중에는 이 카메라가 놓인 자리에서 보간 없이 그대로 봄.
+	// 씬 안의 메인 카메라. 에디터에서 옮길 수 있고,
+	// 재생 중에는 이 카메라가 놓인 자리에서 보간 없이 그대로 봄.
 	// 추적 카메라를 원하면 Inspector 에서 FollowTarget(target = SphereCenter) 을 붙이면 됨.
 	AddCameraObject("Main Camera");
 }
@@ -584,7 +586,8 @@ void EditorApp::RunCommand(const std::string& label, const std::function<void()>
 {
 	Scene& scene = GetEngine().GetScene();
 	const bool track = m_playState == PlayState::Editing;   // 재생 중의 편집은 Stop 이 버리므로 기록하지 않음
-	// 진행 중이던 위젯 편집이 아직 기록 전이면 먼저 한 단계로 끊음 — 그래야 이 명령의 단계에 섞이지 않고 각각 되돌려짐
+	// 진행 중이던 위젯 편집이 아직 기록 전이면 먼저 한 단계로 끊음 —
+	// 그래야 이 명령의 단계에 섞이지 않고 각각 되돌려짐
 	if (track)
 	{
 		m_history.Commit(scene, "Edit");
@@ -618,9 +621,9 @@ void EditorApp::FlushCommands()
 void EditorApp::TrackHistory()
 {
 	if (m_playState != PlayState::Editing) return;
-	// "입력이 진행 중" = 위젯이 활성이거나(슬라이더 드래그·글자 입력) 마우스 버튼이 눌려 있거나(클릭·계층
-	// 끌기·카메라 룩) 기즈모를 잡고 있음. 진행 중 → 끝난 프레임에 EditorHistory 가 씬을 한 번 직렬화해 이전
-	// 기준과 비교함. 끌기 한 번 = 한 단계.
+	// "입력이 진행 중" = 위젯이 활성이거나(슬라이더 드래그·글자 입력)
+	// 마우스 버튼이 눌려 있거나(클릭·계층 끌기·카메라 룩) 기즈모를 잡고 있음.
+	// 진행 중 → 끝난 프레임에 EditorHistory 가 씬을 한 번 직렬화해 이전 기준과 비교함. 끌기 한 번 = 한 단계.
 	const bool busy = ImGui::IsAnyItemActive() || ImGui::IsMouseDown(ImGuiMouseButton_Left) || ImGui::IsMouseDown(ImGuiMouseButton_Right) || ImGui::IsMouseDown(ImGuiMouseButton_Middle) || m_editor.IsGizmoUsing() || m_forceBusy;
 	std::string label = "Edit";
 	if (busy)
@@ -670,7 +673,8 @@ void EditorApp::UndoRedo(bool undo)
 	// 선택 해제)
 	const GameObject* selected = scene.FindById(selectedId);
 	m_editor.SetSelectedObject(selected != nullptr ? static_cast<int>(scene.IndexOf(selected)) : -1);
-	// 되돌리기는 오브젝트를 한 번에 옛 자세로 옮김 — 움직임이 아니라 편집이므로 속도·TAA 의 지난 프레임을 버림 (한 프레임 번짐·잔상 방지)
+	// 되돌리기는 오브젝트를 한 번에 옛 자세로 옮김 —
+	// 움직임이 아니라 편집이므로 속도·TAA 의 지난 프레임을 버림 (한 프레임 번짐·잔상 방지)
 	GetEngine().GetRenderer().ResetTemporalHistory();
 	m_editor.SetMessage((undo ? "undo: " : "redo: ") + label);
 	Log::Info("%s: '%s' (이력 위치 %zu/%zu)", undo ? "되돌리기" : "다시 실행", label.c_str(), m_history.GetCurrentIndex(), m_history.GetStepCount());
@@ -698,8 +702,8 @@ void EditorApp::SavePrefabOf(uint64_t id)
 	Scene& scene = GetEngine().GetScene();
 	GameObject* object = scene.FindById(id);
 	if (object == nullptr) return;
-	// 파일 이름 = 오브젝트 이름 (경로에 쓸 수 없는 글자는 _ 로). 같은 이름이 있으면 덮어씀 — 이미 놓인
-	// 인스턴스는 그대로고, 다음 Instantiate 부터 새 버전을 씀.
+	// 파일 이름 = 오브젝트 이름 (경로에 쓸 수 없는 글자는 _ 로). 같은 이름이 있으면 덮어씀 —
+	// 이미 놓인 인스턴스는 그대로고, 다음 Instantiate 부터 새 버전을 씀.
 	std::string name = object->GetName().empty() ? std::string("Prefab") : object->GetName();
 	for (char& c : name)
 	{
@@ -974,9 +978,9 @@ bool EditorApp::ReloadScripts()
 	if (m_playState != PlayState::Editing || !GetProject().IsLoaded()) return false;
 	Engine& engine = GetEngine();
 	Scene& scene = engine.GetScene();
-	// 씬을 문자열로 기록 → 비움(DLL 클래스의 컴포넌트를 모두 파괴) → DLL 교체 → 문자열에서 다시 만듦. ■ Stop
-	// 의 스냅샷 복원과 같은 경로. 컴포넌트의 필드는 Reflect 로 저장되므로 새 DLL 에서도 값이 이어짐 (필드
-	// 이름을 바꾸면 그 값은 기본값이 됨).
+	// 씬을 문자열로 기록 → 비움(DLL 클래스의 컴포넌트를 모두 파괴) → DLL 교체 → 문자열에서 다시 만듦.
+	// ■ Stop 의 스냅샷 복원과 같은 경로. 컴포넌트의 필드는 Reflect 로 저장되므로 새 DLL 에서도 값이 이어짐
+	// (필드 이름을 바꾸면 그 값은 기본값이 됨).
 	const std::string snapshot = SceneSerializer::SaveToString(scene, engine.GetCamera());
 	const int selected = m_editor.GetSelectedObject();
 	const bool ok = LoadProjectScripts(true);   // UnloadProjectScripts(씬 비움) → Load
@@ -1120,9 +1124,10 @@ void EditorApp::UpdateCamera(float dt)
 	Input& input = GetEngine().GetInput();
 	Camera& camera = GetEngine().GetCamera();
 
-	// 회전 시작/종료. 시작 여부만 ImGui에 물어봄. 씬 위에서 시작한 드래그는
-	// 커서가 UI 패널 위를 지나가도 회전이 계속되어야 하므로 latch로 유지함.
-	// 씬 뷰(ImGui 이미지) 위에서만 시작함. 씬 뷰 안에서는 WantCaptureMouse 가 항상 참이므로 대신 hover 여부를 확인함.
+	// 카메라 회전 시작/종료. 시작 여부만 ImGui에 물어봄.
+	// 씬 뷰(ImGui 이미지) 위에서만 시작하며,
+	// 씬 뷰 안에서는 WantCaptureMouse 가 항상 참이므로 대신 hover 여부를 확인함.
+	// 씬 위에서 시작한 드래그는 커서가 UI 패널 위를 지나가도 회전이 계속되어야 하므로 latch로 유지함.
 	// 재생 중 게임 카메라 컴포넌트가 카메라를 움직이면 에디터 컨트롤러는 카메라를 건드리지 않음.
 	if (m_playState != PlayState::Editing && GetEngine().GetScene().GetPlayContext().cameraDriven)
 	{
@@ -1160,8 +1165,8 @@ void EditorApp::UpdateCamera(float dt)
 		camera.Rotate(yaw, pitch);
 	}
 
-	// 이동. 텍스트 필드에 입력 중이면 WASD가 UI로 가야 하므로 무시함. 씬 뷰에 포커스가 있거나 커서가 올라가
-	// 있을 때만 이동함.
+	// 이동. 텍스트 필드에 입력 중이면 WASD가 UI로 가야 하므로 무시함.
+	// 씬 뷰에 포커스가 있거나 커서가 올라가 있을 때만 이동함.
 	if (!io.WantTextInput && (m_editor.IsSceneViewFocused() || m_editor.IsSceneViewHovered() || m_lookActive))
 	{
 		float speed = m_moveSpeed * dt;
@@ -1458,7 +1463,7 @@ int EditorApp::AddUIElement(int kind, int parentIndex)
 		return static_cast<int>(scene.IndexOf(&canvas));
 	}
 
-	// Image: 선택한 오브젝트가 캔버스 아래면 그 자식, 아니면 첫 캔버스 루트, 없으면 캔버스부터
+	// Image·Text·위젯: 선택한 오브젝트가 캔버스 아래면 그 자식, 아니면 첫 캔버스 루트, 없으면 캔버스부터
 	GameObject* parent = scene.GetObject(parentIndex < 0 ? SIZE_MAX : static_cast<size_t>(parentIndex));
 	if (parent == nullptr || !UISystem::IsUnderCanvas(*parent))
 	{
@@ -1626,8 +1631,8 @@ void EditorApp::PlaceModel(const std::wstring& relativePath, const XMFLOAT3& pos
 	const size_t first = scene.GetObjects().size();
 	const size_t created = scene.AddModel(*model, placement);   // 같은 모델을 다시 놓으면 씬에 이미 있는 메시·재질을 공유함 (오브젝트만 늘어남)
 
-	// 이름: "<파일명> N". 노드가 여럿이면 "<파일명> N/<노드명>". 번호는 AddPrimitive 처럼 같은 접두어를 가진
-	// 오브젝트 수로 정함.
+	// 이름: "<파일명> N" (노드가 여럿이면 루트의 이름).
+	// 번호는 AddPrimitive 처럼 같은 접두어를 가진 오브젝트 수로 정함.
 	std::string stem = Log::ToUtf8(relativePath.c_str());
 	stem = stem.substr(stem.find_last_of("\\/") + 1);
 	const size_t dot = stem.find_last_of('.');
@@ -1644,9 +1649,9 @@ void EditorApp::PlaceModel(const std::wstring& relativePath, const XMFLOAT3& pos
 		}
 	}
 	const std::string prefix = stem + " " + std::to_string(count);
-	// 노드가 여럿이면 Scene::AddModel 이 빈 루트(첫 오브젝트)를 만들고 노드를 그 자식으로 둔다. 루트가
-	// "<파일명> N" 이고 자식은 노드 이름 그대로 (이전의 "<파일명> N/<노드명>" 접두어는 트리에서 중복이라 뺌).
-	// 노드 하나면 그 오브젝트가 "<파일명> N".
+	// 노드가 여럿이면 Scene::AddModel 이 빈 루트(첫 오브젝트)를 만들고 노드를 그 자식으로 둔다.
+	// 루트가 "<파일명> N" 이고 자식은 노드 이름 그대로
+	// (이전의 "<파일명> N/<노드명>" 접두어는 트리에서 중복이라 뺌). 노드 하나면 그 오브젝트가 "<파일명> N".
 	if (created > 0)
 	{
 		scene.GetObjects()[first]->SetName(prefix);

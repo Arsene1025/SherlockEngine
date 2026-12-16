@@ -1,9 +1,10 @@
 // 게임 UI 캔버스 (docs/features/ui-canvas/ui-canvas-plan.html). UIVertexShader.hlsl / UIPixelShader.hlsl 이 씀.
 //
-// 셋 0 = { b4 UIConstants, s0 }, 셋 1 = { t0 텍스처 } (ShaderConstants.h 의 kCBSlotUI 등). Common.hlsli 를 include 하지 않음 —
-// UI 패스는 프레임 셋(b0)을 묶지 않음.
+// 셋 0 = { b4 UIConstants, s0 }, 셋 1 = { t0 텍스처 } (ShaderConstants.h 의 kCBSlotUI 등).
+// Common.hlsli 를 include 하지 않음 — UI 패스는 프레임 셋(b0)을 묶지 않음.
 //
-// 색은 sRGB 값 그대로 다룸: 텍스처는 UNORM(선형 변환 없음)으로 읽고, UNORM 렌더 타깃 뷰에 써서 감마 공간에서 섞음 (3.2).
+// 색은 sRGB 값 그대로 다룸: 텍스처는 UNORM(선형 변환 없음)으로 읽고,
+// UNORM 렌더 타깃 뷰에 써서 감마 공간에서 섞음 (3.2).
 
 #define MAX_UI_CANVASES 32
 #define UI_GLYPH_FLAG 0x10000u

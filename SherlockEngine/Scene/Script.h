@@ -6,13 +6,15 @@
 
 // 모든 스크립트의 기반 클래스 — 유니티의 MonoBehaviour 에 해당함.
 //
-// 오브젝트의 움직임·규칙은 이 클래스를 상속한 C++ 클래스에 직접 작성함. 스크립트 하나는 언리얼처럼
-// <프로젝트>\Scripts\<이름>.h (선언) + .cpp (구현 + SHERLOCK_SCRIPT) 한 쌍으로 이뤄짐 — Inspector 의 "New
-// Script..." 가 템플릿으로 두 파일을 만들어 줌 (Scripts\**\*.cpp 는 와일드카드로 <프로젝트>Scripts.dll 에
-// 컴파일됨). 빌드하면 에디터가 DLL 을 다시 올려 Inspector 의 "Add Component" 스크립트 목록에 나타나고, 씬
-// 파일에는 이름으로 저장됨. Reflect 에 열거한 필드는 Inspector 에서 편집되고 씬에 저장됨 ([SerializeField] 에
-// 해당). 헤더가 따로 있으므로 다른 스크립트가 이를 #include 한 뒤 Find("이름")->GetBehaviour<이름>() 로
-// 가져올 수 있음.
+// 오브젝트의 움직임·규칙은 이 클래스를 상속한 C++ 클래스에 직접 작성함.
+// 스크립트 하나는 언리얼처럼 <프로젝트>\Scripts\<이름>.h (선언) + .cpp (구현 + SHERLOCK_SCRIPT)
+// 한 쌍으로 이뤄짐 — Inspector 의 "New Script..." 가 템플릿으로 두 파일을 만들어 줌
+// (Scripts\**\*.cpp 는 와일드카드로 <프로젝트>Scripts.dll 에 컴파일됨).
+// 빌드하면 에디터가 DLL 을 다시 올려 스크립트가 Inspector 의 "Add Component" 스크립트 목록에 나타남.
+// 씬 파일에는 스크립트가 이름으로 저장됨.
+// Reflect 에 열거한 필드는 Inspector 에서 편집되고 씬에 저장됨 ([SerializeField] 에 해당).
+// 헤더가 따로 있으므로 다른 스크립트가 이를 #include 한 뒤
+// Find("이름")->GetBehaviour<이름>() 로 가져올 수 있음.
 //
 //   // Bouncer.h
 //   #pragma once
@@ -41,10 +43,13 @@
 //   }
 //   SHERLOCK_SCRIPT(Bouncer)
 //
-// 생명주기: Start(재생 시작 뒤 첫 프레임) → Update(dt, 매 프레임, 시간 배율 반영) → FixedUpdate(고정 스텝, 물리).
+// 생명주기: Start(재생 시작 뒤 첫 프레임) → Update(dt, 매 프레임, 시간 배율 반영) →
+// FixedUpdate(고정 스텝, 물리).
 // 아래 헬퍼는 Start/Update/FixedUpdate 안에서만 사용함 (재생 컨텍스트가 그때만 존재함).
-// 다른 오브젝트/스크립트의 포인터는 Start 에서 찾아 멤버에 저장해 둠. Stop 은 씬을 스냅샷에서 다시 만들므로
-// 재생할 때마다 다시 찾아야 함.
+// 다른 오브젝트/스크립트의 포인터는 Start 에서 찾아 멤버에 저장해 둠.
+// Stop 은 씬을 스냅샷에서 다시 만들므로 재생할 때마다 다시 찾아야 함.
+// 단, 재생 중에 Destroy 될 수 있는 오브젝트는 포인터 대신 ID 를 저장하고 쓸 때마다 다시 찾음
+// (아래 "오브젝트 포인터 규칙").
 class SHERLOCK_API Script : public Behaviour
 {
 public:
@@ -77,19 +82,21 @@ public:
 	float GetTime() { return GetContext().totalTime; }   // 재생 시작 뒤 누적 초
 	GameObject* Find(const std::string& name);           // 이름으로 다른 오브젝트를 찾음. 없으면 nullptr
 
-	// ---- 생성과 지연 파괴 (유니티의 Instantiate / Destroy / FindObjectById) ----
-	// Instantiate: 프리팹(Assets 기준 상대 경로, 예: "Prefabs\\Bullet.prefab")을 position(로컬, 부모 없는
-	// 루트)에 만들고 루트를 돌려줌. 실패하면 nullptr.
-	//   같은 프리팹의 인스턴스는 메시·재질을 공유하므로 매 프레임 불러도 자원이 늘지 않음. 새 오브젝트의
-	//   컴포넌트는 같은 프레임 순회가 거기까지 오면 Start 와 첫 Update 를 받음.
-	// Destroy: 오브젝트(와 자식)를 지우도록 표시함. 프레임 끝에 지워지고, 그때까지 남은 Update 는 받지 않음.
-	// 자기 자신도 지울 수 있음(DestroySelf) —
-	//   호출 뒤 이 함수의 나머지 코드는 계속 실행되지만 멤버 포인터가 가리키는 다른 오브젝트가 같은 프레임에
-	//   지워질 수 있다는 점은 같음.
-	// 오브젝트 포인터 규칙: Find 로 얻은 GameObject* 를 멤버에 오래 들고 있으면 그 오브젝트가 Destroy 됐을 때
-	// dangling 이 됨.
-	//   오래 들고 있을 것은 GetId() 를 저장하고, 쓸 때마다 FindById(id) 로 다시 찾음 (nullptr 이면 이미
-	//   지워진 것). Stop 이후에도 ID 는 같은 오브젝트를 가리킴.
+	// ---- 생성과 지연 파괴 (Instantiate 와 Destroy 는 유니티의 같은 이름 함수에 해당함) ----
+	// Instantiate: 프리팹(Assets 기준 상대 경로, 예: "Prefabs\\Bullet.prefab")을
+	// position(로컬, 부모 없는 루트)에 만들고 루트를 돌려줌. 실패하면 nullptr.
+	//   같은 프리팹의 인스턴스는 메시·재질을 공유하므로 매 프레임 불러도 자원이 늘지 않음.
+	//   새 오브젝트의 컴포넌트는 같은 프레임 순회가 거기까지 오면 Start 와 첫 Update 를 받음.
+	//
+	// Destroy: 오브젝트(와 자손)를 지우도록 표시함. 프레임 끝에 지워지고, 그때까지 남은 Update 는 받지 않음.
+	//   자기 자신도 지울 수 있음(DestroySelf): 호출 뒤에도 자기 자신은 프레임 끝까지 살아 있어
+	//   이 함수의 나머지 코드는 계속 실행됨.
+	//   다만 멤버 포인터가 가리키는 다른 오브젝트가 같은 프레임에 지워질 수 있다는 점은 Destroy 와 같음.
+	//
+	// 오브젝트 포인터 규칙: Find 로 얻은 GameObject* 를 멤버에 오래 들고 있으면
+	// 그 오브젝트가 Destroy 됐을 때 dangling 이 됨.
+	//   오래 들고 있을 것은 GetId() 를 저장하고, 쓸 때마다 FindById(id) 로 다시 찾음
+	//   (nullptr 이면 이미 지워진 것). Stop 이후에도 ID 는 같은 오브젝트를 가리킴.
 	GameObject* Instantiate(const std::string& prefabPath, const DirectX::XMFLOAT3& position);
 	GameObject* Instantiate(const GameObject& source);   // 씬의 오브젝트를 복제 (메시·재질 공유, 이름 뒤에 " (Clone)")
 	void Destroy(GameObject* object);
@@ -122,12 +129,14 @@ inline constexpr SherlockScriptAbi kSherlockScriptAbi{
 	sizeof(Transform),
 };
 
-// 엔진 DLL 밖(스크립트 DLL)에서 이 헤더를 include 한 번역 단위마다 정의되고 링커가 하나로 합침 (selectany). 쓰는 곳이 없어도 dllexport 라 DLL 에 남음.
+// 엔진 DLL 밖(스크립트 DLL)에서 이 헤더를 include 한 번역 단위마다 정의되고 링커가 하나로 합침 (selectany).
+// 쓰는 곳이 없어도 dllexport 라 DLL 에 남음.
 // 데이터 심볼이라 DLL 의 코드를 실행하지 않고 GetProcAddress 로 읽을 수 있음.
 #ifndef SHERLOCK_ENGINE_EXPORTS
 extern "C"
 {
-// const 를 붙이지 않음: const 변수는 내부 연결이라 selectany·dllexport 를 쓸 수 없음 (C2496). 아무도 쓰지 않는 값임.
+// const 를 붙이지 않음: const 변수는 내부 연결이라 selectany·dllexport 를 쓸 수 없음 (C2496).
+// 아무도 쓰지 않는 값임.
 __declspec(dllexport) __declspec(selectany) SherlockScriptAbi SherlockScriptAbiInfo = kSherlockScriptAbi;
 }
 #endif

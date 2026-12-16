@@ -1,16 +1,31 @@
 #include "Ssr.hlsli"
 
-// 화면 공간 반사 ① 추적 (docs/features/puddle-water/puddle-water-plan.html 3.1). 원래 해상도 픽셀마다:
-//   1. 대상 고르기: 셰이딩 모델 0 (GB4.r), 클리어코트 0 (GB3.b), 거칠기 ≤ 상한 (GB2.a). 아니면 a = 0 (큐브맵 반사 그대로)
-//   2. 깊이 + invViewProj → 월드 위치 P, GB1 노멀 N, 시선 V = 카메라 − P (디퍼드 라이팅과 같은 V), 반사 R = reflect(−V, N)
-//   3. P 와 P + R · 길이 를 화면에 투영한 선분을 화면 안으로 자르고, 그 위를 걸음 수만큼 같은 간격으로 진행. 장치 깊이 z/w 는 화면 위에서
-//      선형이라 그대로 보간하고, 광선·깊이 버퍼 둘 다 뷰 z 로 바꿔 비교 (원근·직교 공통). 광선이 표면 뒤로 들어간 걸음 (0 ~ 두께, 또는 앞 걸음에는
-//      앞이었음) 에서 바로 앞 걸음과의 사이를 이진 탐색 5 번으로 좁히고, 좁힌 자리의 깊이 차가 두께 안이면 맞음 (아니면 계속 진행)
-//   4. 맞은 자리의 hdr 색 (Load 네 번 쌍선형) 과 신뢰도 = 거칠기 · 카메라 쪽 광선 · 화면 가장자리 · 최대 거리의 마지막 20 % 페이드의 곱
-// 지터: 시작 위치를 걸음 한 칸 안에서 interleaved gradient noise 로 밂 (씨앗은 TAA 가 켜진 뷰만 프레임마다 바뀜, 계획 4.5).
-// 디버그 뷰 24 (ssrJitter.z): 색 대신 R = 신뢰도, G = 대상 픽셀, B = 맞은 거리 / 최대 거리 — 합성 패스가 덮어써서 보여 줌.
-//   t23 : 깊이   t26 : GB1 노멀   t27 : GB2 F0·거칠기   t28 : GB3 (b = 클리어코트)   t32 : GB4 (r = 셰이딩 모델)
-//   t13 : hdr (디퍼드 라이팅·SSS 까지 끝난 값)   u0 : ssrColor (RGBA16F, 뷰 크기)
+// 화면 공간 반사 ① 추적
+// (docs/features/puddle-water/puddle-water-plan.html 3.1).
+// 원래 해상도 픽셀마다:
+//   1. 대상 고르기: 셰이딩 모델 0 (GB4.r), 클리어코트 0 (GB3.b), 거칠기 ≤ 상한 (GB2.a).
+//      아니면 a = 0 (큐브맵 반사 그대로)
+//   2. 깊이 + invViewProj → 월드 위치 P, GB1 노멀 N,
+//      시선 V = 카메라 − P (디퍼드 라이팅과 같은 V), 반사 R = reflect(−V, N)
+//   3. P 와 P + R · 길이 를 화면에 투영한 선분을 화면 안으로 자르고, 그 위를 걸음 수만큼 같은 간격으로 진행.
+//      장치 깊이 z/w 는 화면 위에서 선형이라 그대로 보간하고,
+//      광선·깊이 버퍼 둘 다 뷰 z 로 바꿔 비교 (원근·직교 공통).
+//      광선이 표면 뒤로 들어간 걸음 (깊이 차가 0 ~ 두께이거나, 앞 걸음에는 표면 앞이었음) 에서
+//      바로 앞 걸음과의 사이를 이진 탐색 5 번으로 좁힘.
+//      좁힌 자리의 깊이 차가 두께 안이면 맞음 (아니면 계속 진행)
+//   4. 맞은 자리의 hdr 색 (Load 네 번 쌍선형) 을 읽음.
+//      신뢰도 = 거칠기 · 카메라 쪽 광선 · 화면 가장자리 · 최대 거리의 마지막 20 % 페이드의 곱
+// 지터: 시작 위치를 걸음 한 칸 안에서 interleaved gradient noise 로 밂
+// (씨앗은 TAA 가 켜진 뷰만 프레임마다 바뀜, 계획 4.5).
+// 디버그 뷰 24 (ssrJitter.z): 색 대신 R = 신뢰도, G = 대상 픽셀, B = 맞은 거리 / 최대 거리 —
+// 합성 패스가 덮어써서 보여 줌.
+//   t23  깊이
+//   t26  GB1 노멀
+//   t27  GB2 F0·거칠기
+//   t28  GB3 (b = 클리어코트)
+//   t32  GB4 (r = 셰이딩 모델)
+//   t13  hdr (디퍼드 라이팅·SSS 까지 끝난 값)
+//   u0   ssrColor (RGBA16F, 뷰 크기)
 
 Texture2D<float> ssrDepth : register(t23);
 Texture2D<float4> ssrGBuffer1 : register(t26);
@@ -44,7 +59,8 @@ float2 ClipToScreen(float4 h)
     return float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f) * screenParams.xy;
 }
 
-// 화면 위 매개변수 t (0 = 시작, 1 = 끝) 에서 광선 뷰 z 와 그 픽셀의 깊이 버퍼 뷰 z 의 차 (양수 = 광선이 표면 뒤). 화면 밖이면 −1.
+// 화면 위 매개변수 t (0 = 시작, 1 = 끝) 에서 광선 뷰 z 와 그 픽셀의 깊이 버퍼 뷰 z 의 차
+// (양수 = 광선이 표면 뒤). 화면 밖이면 −1.
 float RayDepthDelta(float2 s0, float2 s1, float d0, float d1, float t, out float2 screen, out float sceneZ)
 {
     screen = lerp(s0, s1, t);
@@ -82,7 +98,8 @@ void CS_SsrTrace(uint3 id : SV_DispatchThreadID)
     const float3 N = DecodeOct(ssrGBuffer1.Load(int3(pixel, 0)).xy);
     const float3 V = SafeNormalize(cameraPosition - P, float3(0.0f, 0.0f, -1.0f));
     const float3 R = reflect(-V, N);
-    // 카메라 앞 방향 (뷰 행렬의 세 번째 열). 카메라 쪽으로 오는 광선은 물체 뒷면을 봐야 해서 화면에 없음 → R·앞 −0.1 → −0.5 에서 1 → 0
+    // 카메라 앞 방향 (뷰 행렬의 세 번째 열).
+    // 카메라 쪽으로 오는 광선은 물체 뒷면을 봐야 해서 화면에 없음 → R·앞 −0.1 → −0.5 에서 1 → 0
     const float3 forward = normalize(float3(view[0][2], view[1][2], view[2][2]));
     confidence *= saturate((dot(R, forward) + 0.5f) / 0.4f);
 
@@ -133,9 +150,10 @@ void CS_SsrTrace(uint3 id : SV_DispatchThreadID)
             const float2 noisePixel = float2(pixel) + 5.588238f * ssrJitter.x;
             const float jitter = ssrJitter.y > 0.5f ? frac(52.9829189f * frac(dot(noisePixel, float2(0.06711056f, 0.00583715f)))) : 0.5f;
 
-            // 후보: 이번 걸음에서 광선이 표면 뒤로 들어감 (뒤로 0 ~ 두께, 또는 앞 걸음에는 앞이었음 — 걸음이 길어 한 걸음에 두께보다 깊이
-            // 넘어간 경우). 후보마다 이진 탐색으로 넘는 곳을 좁힌 뒤, 그 자리의 깊이 차가 두께 안일 때만 맞음 — 얇은 물체 뒤로 지나간 광선
-            // (깊이가 끊긴 곳) 은 좁혀도 차가 줄지 않아 버리고 계속 진행함.
+            // 후보: 이번 걸음에서 광선이 표면 뒤로 들어감
+            // (뒤로 0 ~ 두께, 또는 앞 걸음에는 앞이었음 — 걸음이 길어 한 걸음에 두께보다 깊이 넘어간 경우).
+            // 후보마다 이진 탐색으로 넘는 곳을 좁힌 뒤, 그 자리의 깊이 차가 두께 안일 때만 맞음 —
+            // 얇은 물체 뒤로 지나간 광선 (깊이가 끊긴 곳) 은 좁혀도 차가 줄지 않아 버리고 계속 진행함.
             float prevT = 0.0f;
             float prevDiff = -1.0f;
             float hitT = -1.0f;

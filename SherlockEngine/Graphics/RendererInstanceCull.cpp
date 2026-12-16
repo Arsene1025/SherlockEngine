@@ -13,17 +13,25 @@
 
 using namespace DirectX;   // 이 파일 안에서만
 
-// GPU 컬링 (docs/features/rhi-features/rhi-features-plan.html 4단계, 공부 문서 docs/study/gpu-culling-study.html). Renderer 의 멤버 함수를 파일만 나눔.
-// 3단계(인스턴싱)에서 CPU 가 하던 "보이는 인스턴스만 스트림에 모으기"를 컴퓨트 셰이더가 함 (Shaders/InstanceCull.hlsli).
+// GPU 컬링 (Renderer 의 멤버 함수를 파일만 나눔).
+// 계획: docs/features/rhi-features/rhi-features-plan.html 4단계, 공부 문서: docs/study/gpu-culling-study.html.
+// 3단계(인스턴싱)에서 CPU 가 하던 "보이는 인스턴스만 스트림에 모으기"를
+// 컴퓨트 셰이더가 함 (Shaders/InstanceCull.hlsli).
 //
-//   BuildInstanceCull     프레임에 한 번. 정렬된 전체 목록(컬링 전)에서 같은 키가 2 개 이상 이어지는 구간 = 배치. 배치마다 스트림 구간
-//                         [streamBase, streamBase + 항목 수) 를 고정으로 줌. 후보(항목마다 구·오브젝트·배치)·배치 표·평면을 올림.
-//   DispatchInstanceCull  MainPass 앞 (렌더 패스 밖). 리셋 CS (인자 = {indexCount, 0, startIndex, 0, streamBase}) → UAV 배리어 →
-//                         컬링 CS (보이면 InstanceCount 를 원자적으로 +1, 받은 자리에 오브젝트 번호). 인자 → IndirectArgument, 스트림 → VertexBuffer.
-//   DrawItems             메인 뷰(gpuCulled)면 배치마다 DrawIndexedInstancedIndirect(args, 배치 × 20) 한 번. CPU 는 보이는 수를 모름.
-//   ReadInstanceCullVerify --verify-gpu-culling: 몇 프레임 뒤 인자를 Staging 으로 읽어 배치마다 CPU 컬링 수와 비교.
+//   BuildInstanceCull       프레임에 한 번. 정렬된 전체 목록(컬링 전)에서 같은 키가 2 개 이상 이어지는 구간 = 배치.
+//                           배치마다 스트림 구간 [streamBase, streamBase + 항목 수) 를 고정으로 줌.
+//                           후보(항목마다 구·오브젝트·배치)·배치 표·평면을 올림.
+//   DispatchInstanceCull    MainPass 앞 (렌더 패스 밖).
+//                           리셋 CS (인자 = {indexCount, 0, startIndex, 0, streamBase}) → UAV 배리어 →
+//                           컬링 CS (보이면 InstanceCount 를 원자적으로 +1, 받은 자리에 오브젝트 번호).
+//                           끝나면 인자는 IndirectArgument, 스트림은 VertexBuffer 상태로 바꿈.
+//   DrawItems               메인 뷰(gpuCulled)면 배치마다 DrawIndexedInstancedIndirect(args, 배치 × 20) 한 번.
+//                           CPU 는 보이는 수를 모름.
+//   ReadInstanceCullVerify  --verify-gpu-culling: 몇 프레임 뒤 인자를 Staging 으로 읽어
+//                           배치마다 CPU 컬링 수와 비교.
 //
-// 범위: 메인 뷰의 G-buffer·포워드 패스만. 그림자 뷰·미리보기 뷰·배치가 아닌 항목(하나뿐, 블렌딩·스킨·바다·강조·디졸브)은 3단계 CPU 경로.
+// 범위: 메인 뷰의 G-buffer·포워드 패스만.
+// 그림자 뷰·미리보기 뷰·배치가 아닌 항목(하나뿐, 블렌딩·스킨·바다·강조·디졸브)은 3단계 CPU 경로.
 
 namespace
 {
@@ -88,10 +96,12 @@ bool Renderer::EnsureInstanceCullCapacity(uint32_t candidates, uint32_t batches)
 														  .bindFlags = BufferBind_ShaderResource, .stride = sizeof(CullCandidate), .debugName = "SB_CullCandidates" });
 	m_cullBatches = m_device->CreateBuffer(BufferDesc{ .size = batchCapacity * static_cast<uint32_t>(sizeof(CullBatch)), .usage = BufferUsage::Dynamic,
 													   .bindFlags = BufferBind_ShaderResource, .stride = sizeof(CullBatch), .debugName = "SB_CullBatches" });
-	// 간접 인자: Raw (ByteAddressBuffer) + UAV + IndirectArgs. D3D11 은 DRAWINDIRECT_ARGS 가 구조체 버퍼와 같이 될 수 없어 raw 여야 함.
+	// 간접 인자: Raw (ByteAddressBuffer) + UAV + IndirectArgs.
+	// D3D11 은 DRAWINDIRECT_ARGS 가 구조체 버퍼와 같이 될 수 없어 raw 여야 함.
 	m_cullArgs = m_device->CreateBuffer(BufferDesc{ .size = batchCapacity * kCullArgsStride, .usage = BufferUsage::Default,
 													.bindFlags = BufferBind_Raw | BufferBind_UnorderedAccess | BufferBind_IndirectArgs, .debugName = "RB_CullArgs" });
-	// 스트림: 컴퓨트가 UAV 로 쓰고 IA 가 슬롯 1 정점 버퍼로 읽음 → Raw + UAV + Vertex, stride = uint (D3D11 은 구조체 버퍼를 정점 버퍼로 쓸 수 없음).
+	// 스트림: 컴퓨트가 UAV 로 쓰고 IA 가 슬롯 1 정점 버퍼로 읽음 → Raw + UAV + Vertex, stride = uint
+	// (D3D11 은 구조체 버퍼를 정점 버퍼로 쓸 수 없음).
 	m_cullStream = m_device->CreateBuffer(BufferDesc{ .size = candidateCapacity * static_cast<uint32_t>(sizeof(uint32_t)), .usage = BufferUsage::Default,
 													  .bindFlags = BufferBind_Raw | BufferBind_UnorderedAccess | BufferBind_Vertex, .stride = sizeof(uint32_t), .debugName = "VB_CullStream" });
 	if (!m_cullCB.IsValid() || !m_cullCandidates.IsValid() || !m_cullBatches.IsValid() || !m_cullArgs.IsValid() || !m_cullStream.IsValid())
@@ -113,7 +123,8 @@ bool Renderer::EnsureInstanceCullCapacity(uint32_t candidates, uint32_t batches)
 	}
 	if (verify)
 	{
-		// CopyBuffer 는 크기가 같아야 하므로 인자 버퍼와 같은 크기. 인자 버퍼를 키우면 같이 다시 만들고 대기 중인 리드백은 버림.
+		// CopyBuffer 는 크기가 같아야 하므로 인자 버퍼와 같은 크기.
+		// 인자 버퍼를 키우면 같이 다시 만들고 대기 중인 리드백은 버림.
 		for (uint32_t i = 0; i < kCullReadbackSlots; ++i)
 		{
 			m_cullReadback[i] = m_device->CreateBuffer(BufferDesc{ .size = batchCapacity * kCullArgsStride, .usage = BufferUsage::Staging, .bindFlags = 0, .debugName = "RB_CullArgsReadback" });
@@ -153,8 +164,9 @@ void Renderer::BuildInstanceCull(const Camera& cullCamera)
 		return;
 	}
 
-	// 배치 = 정렬된 전체 목록(블렌딩 포함, 컬링 전)에서 같은 키가 2 개 이상 이어지는 구간. 패스마다 컬링 결과로 나누던 3단계와 달리
-	// 프레임에 한 번 정하므로 스트림 구간을 배치마다 고정으로 줄 수 있음 (GPU 는 그 구간 앞쪽부터 채우고 InstanceCount 만 씀).
+	// 배치 = 정렬된 전체 목록(블렌딩 포함, 컬링 전)에서 같은 키가 2 개 이상 이어지는 구간.
+	// 패스마다 컬링 결과로 나누던 3단계와 달리 프레임에 한 번 정하므로 스트림 구간을 배치마다 고정으로 줄 수 있음
+	// (GPU 는 그 구간 앞쪽부터 채우고 InstanceCount 만 씀).
 	m_cullRanges.clear();
 	m_cullCandidateData.clear();
 	m_cullBatchData.clear();
@@ -237,8 +249,9 @@ void Renderer::DispatchInstanceCull(RHI::CommandList& cmd)
 	const uint32_t batchCount = static_cast<uint32_t>(m_cullRanges.size());
 	const uint32_t candidateCount = static_cast<uint32_t>(m_cullCandidateData.size());
 
-	// 버퍼 상태는 프레임 끝에 Common 으로 돌아가므로 매 프레임 UnorderedAccess 로. D3D11 은 이 전이가 지난 프레임 IA 슬롯 1 에
-	// 남은 스트림을 풂 (UAV 와 정점 버퍼로 동시에 꽂히면 런타임이 UAV 를 NULL 로 만듦).
+	// 버퍼 상태는 프레임 끝에 Common 으로 돌아가므로 매 프레임 UnorderedAccess 로.
+	// D3D11 은 이 전이가 지난 프레임 IA 슬롯 1 에 남은 스트림을 풂
+	// (UAV 와 정점 버퍼로 동시에 꽂히면 런타임이 UAV 를 NULL 로 만듦).
 	cmd.Barrier(m_cullArgs, ResourceState::UnorderedAccess);
 	cmd.Barrier(m_cullStream, ResourceState::UnorderedAccess);
 
@@ -276,7 +289,8 @@ void Renderer::ReadInstanceCullVerify()
 	{
 		return;
 	}
-	// ReadGpuClusterStats 와 같은 규칙: 가장 오래된 슬롯부터, kFrameCount 프레임 이상 지난 복사만 (D3D12 는 BeginFrame 이 기다렸음).
+	// ReadGpuClusterStats 와 같은 규칙: 가장 오래된 슬롯부터, kFrameCount 프레임 이상 지난 복사만
+	// (D3D12 는 BeginFrame 이 기다렸음).
 	std::vector<uint32_t> args;
 	for (uint32_t k = 0; k < kCullReadbackSlots; ++k)
 	{

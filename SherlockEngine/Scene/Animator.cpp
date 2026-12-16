@@ -17,20 +17,31 @@ using namespace DirectX;
 //
 // 두 가지 모드가 있음.
 //
-//   (1) 스킨 모드: 소유 오브젝트나 그 자손의 메시가 skin 을 가진 노드에서 왔을 때. 클립이 노드 여러 개(본)를 움직여도 됨.
-//       Animator 는 모델 루트 오브젝트에 하나만 붙이면 됨 (유니티와 같음): 같은 모델의 스킨 메시 오브젝트(MasterChief 는 팔·가슴·헬멧·다리 4개)를
-//       자손에서 찾아 노드 월드를 한 번만 계산하고 메시마다 팔레트만 만듦. 메시 오브젝트 자신에 붙여도 되고(그 오브젝트만 구동),
+//   (1) 스킨 모드: 소유 오브젝트나 그 자손의 메시가 skin 을 가진 노드에서 왔을 때.
+//       클립이 노드 여러 개(본)를 움직여도 됨.
+//       Animator 는 모델 루트 오브젝트에 하나만 붙이면 됨 (유니티와 같음):
+//       같은 모델의 스킨 메시 오브젝트(MasterChief 는 팔·가슴·헬멧·다리 4개)를 자손에서 찾아
+//       노드 월드를 한 번만 계산하고 메시마다 팔레트만 만듦.
+//       메시 오브젝트 자신에 붙여도 되고(그 오브젝트만 구동),
 //       자손 중 자기 Animator 를 가진 오브젝트가 있으면 그 아래는 그 Animator 가 맡음.
-//       Scene::AddModel 은 노드를 월드 행렬이 굳은 인스턴스로 펴서 GameObject 를 만들기 때문에 본에는 GameObject 가 없음.
-//       그래서 이 Animator 가 모델의 노드 표(Model::nodes)에서 직접 계층을 계산함: 노드마다 기본 TRS 를 채널로 덮어
-//       쓰고, 부모 → 자식 순으로 곱해 조인트 월드를 구한 뒤, 조인트 행렬 팔레트를 GameObject::SetSkinPalette 로 올림.
-//       Renderer 가 그 팔레트로 정점 셰이더에서 스키닝함. 오브젝트의 배치(Transform)는 그대로 모델 전체에 적용됨.
-//   (2) 단일 노드 모드: 스킨이 없는 모델. 클립의 모든 채널이 같은 노드 하나를 가리키고 그 노드에 부모가 없을 때만 재생하고,
-//       아니면 경고 로그를 남기고 멈춤 (노드 계층을 GameObject 로 펴지 않았으므로). 샘플링 함수는 두 모드가 같이 씀.
+//       Scene::AddModel 은 노드를 월드 행렬이 굳은 인스턴스로 펴서 GameObject 를 만들기 때문에
+//       본에는 GameObject 가 없음.
+//       그래서 이 Animator 가 모델의 노드 표(Model::nodes)에서 직접 계층을 계산함:
+//       노드마다 기본 TRS 를 채널로 덮어쓰고, 부모 → 자식 순으로 곱해 노드 월드를 구한 뒤,
+//       조인트 행렬 팔레트를 GameObject::SetSkinPalette 로 올림.
+//       Renderer 가 그 팔레트로 정점 셰이더에서 스키닝함.
+//       오브젝트의 배치(Transform)는 그대로 모델 전체에 적용됨.
+//   (2) 단일 노드 모드: 스킨이 없는 모델.
+//       클립의 모든 채널이 같은 노드 하나를 가리키고 그 노드에 부모가 없을 때만 재생하고,
+//       아니면 경고 로그를 남기고 멈춤 (노드 계층을 GameObject 로 펴지 않았으므로).
+//       샘플링한 S·R·T 를 Transform 의 pre 행렬(노드 고정 행렬)에 넣으며,
+//       에디터에서 정한 위치·회전·스케일(배치)은 그대로 pre 뒤에 곱해지므로
+//       배치와 애니메이션이 충돌하지 않음.
+//       샘플링 함수는 두 모드가 같이 씀.
 //
-// 적용 방법: 샘플링한 S·R·T 를 Transform 의 pre 행렬(노드 고정 행렬)에 넣음. 에디터에서 정한 위치·회전·스케일(배치)은
-// 그대로 pre 뒤에 곱해지므로 배치와 애니메이션이 충돌하지 않음. 모델을 불러올 때 쓴 루트 스케일(options.scale)은
-// 기본값 1 이라고 가정함 (스킨 모드도 같음).
+// 루트 스케일(모델을 불러올 때의 options.scale, 기본값 1):
+//   스킨 모드는 1 이 아니어도 됨 — 오브젝트의 pre 에 남아 있는 스케일이 그대로 적용됨 (SkinPose.cpp 의 BuildSkinPalette 주석).
+//   단일 노드 모드는 1 이라고 가정함 — pre 를 샘플링한 S·R·T 로 덮어써서 루트 스케일이 사라짐.
 //
 // 클립 데이터는 Model(AssetManager 캐시)에 있고, 씬 파일에는 clip 이름·loop·speed 만 저장됨 (Reflect).
 class Animator : public Behaviour
@@ -186,7 +197,8 @@ private:
 		XMFLOAT4X4 meshRest;               // 메시 노드의 기본 자세 월드 (조인트 월드와 같은 좌표계, options.scale 은 반영하지 않음)
 	};
 
-	// 소유 오브젝트의 메시, 없으면 자손의 메시 중 모델에서 온 첫 번째 출처. 자기 Animator 를 가진 자손 아래는 보지 않음.
+	// 소유 오브젝트의 메시, 없으면 자손의 메시 중 모델에서 온 첫 번째 출처.
+	// 자기 Animator 를 가진 자손 아래는 보지 않음.
 	static const MeshSource* FindModelSource(const Scene& scene, GameObject& object)
 	{
 		const MeshSource* source = scene.GetMeshSource(object.GetMesh());
@@ -224,8 +236,10 @@ private:
 		return found->second.skin != nullptr ? &found->second : nullptr;
 	}
 
-	// 이 Animator 가 구동할 스킨 메시 오브젝트를 모음: 소유 오브젝트와 자손. 자기 Animator 를 가진 자손과 그 아래는 그 Animator 의 몫이라 건너뜀
-	// (오브젝트마다 구동하는 Animator 가 정확히 하나). 오브젝트가 삭제되거나 계층이 바뀔 수 있어서 프레임마다 다시 모으고 포인터를 오래 들고 있지 않음.
+	// 이 Animator 가 구동할 스킨 메시 오브젝트를 모음: 소유 오브젝트와 자손.
+	// 자기 Animator 를 가진 자손과 그 아래는 그 Animator 의 몫이라 건너뜀
+	// (오브젝트마다 구동하는 Animator 가 정확히 하나).
+	// 오브젝트가 삭제되거나 계층이 바뀔 수 있어서 프레임마다 다시 모으고 포인터를 오래 들고 있지 않음.
 	void CollectSkinTargets(GameObject& object, std::vector<GameObject*>& out)
 	{
 		if (ResolveTarget(object) != nullptr)

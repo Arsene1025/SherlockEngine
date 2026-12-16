@@ -127,8 +127,10 @@ uint64_t ShaderCompiler::GetLastWriteTime(const std::wstring& path)
 namespace
 {
 	// path 가 #include "…" 로 끌어오는 파일을 재귀로 out 에 더함 (이미 있는 것은 건너뜀 — include guard 와 순환 대비).
-	// 이름은 D3D_COMPILE_STANDARD_FILE_INCLUDE 처럼 include 하는 파일의 폴더 기준으로 풂. 줄 첫머리(공백 뒤)의
-	// #include 만 봄 — // 주석 안의 것이나 #if 로 꺼진 것을 가리지 않지만, 그래도 의존성이 넓어질 뿐 빠지지는 않음.
+	// 이름은 D3D_COMPILE_STANDARD_FILE_INCLUDE 처럼 include 하는 파일의 폴더 기준으로 풂.
+	// 줄에서 공백 뒤 첫 글자부터 #include 인 줄만 보므로 // 로 시작하는 줄은 걸리지 않음.
+	// /* … */ 블록 주석 안이나 #if 로 꺼진 곳의 #include 는 구분하지 못하고 함께 더하지만,
+	// 그래도 의존성이 넓어질 뿐 빠지지는 않음.
 	void CollectIncludes(const std::wstring& path, std::vector<std::wstring>& out)
 	{
 		std::vector<uint8_t> bytes;
@@ -342,7 +344,7 @@ bool ShaderCompiler::ReflectBindings(std::span<const uint8_t> bytecode, std::vec
 		case D3D_SIT_BYTEADDRESS:       entry.type = BindingType::RawBufferResource; break;          // ByteAddressBuffer (t#)
 		case D3D_SIT_UAV_RWBYTEADDRESS: entry.type = BindingType::RawBufferUnorderedAccess; break;   // RWByteAddressBuffer (u#)
 		default:
-			// 그 밖의 버퍼 UAV(RWByteAddressBuffer, Append/Consume 등)는 아직 레이아웃에 없음. 나오면 경고로 알림.
+			// 그 밖의 버퍼 UAV(Append/Consume 등)는 아직 레이아웃에 없음. 나오면 경고로 알림.
 			Log::Warn("리플렉션: 지원하지 않는 바인딩 타입 %d ('%s', 슬롯 %u).", static_cast<int>(bind.Type), entry.name.c_str(), bind.BindPoint);
 			continue;
 		}

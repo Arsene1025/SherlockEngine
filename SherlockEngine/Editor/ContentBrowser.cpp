@@ -17,7 +17,7 @@ namespace fs = std::filesystem;
 namespace
 {
 	constexpr uint32_t kThumbnailSize = 128;   // 긴 변
-	constexpr size_t kMaxThumbnails = 256;     // 128² RGBA = 64KB → 최악 16MB. D3D12 shader-visible SRV 힙(4096) 한도도 지킴
+	constexpr size_t kMaxThumbnails = 256;     // 128² RGBA = 64KB → 최악 16MB. D3D12 shader-visible SRV 힙(65536) 한도도 지킴
 	constexpr size_t kEvictTo = 192;
 	constexpr uint32_t kThumbnailLoadsPerFrame = 1;   // 2048² JPEG 디코드+축소 ≈ 10~30ms. 한 장씩이면 히치가 한 프레임에 그침
 	constexpr int kMaxTreeDepth = 6;
@@ -123,8 +123,8 @@ const char* ContentBrowser::TypeName(AssetType type)
 
 std::string ContentBrowser::ToMaterialTextureName(const std::wstring& relativePath)
 {
-	// Textures\ 바로 아래 파일은 기존 규칙(파일명만)을 따름 — 예전 씬 파일·데모 씬에 적힌 텍스처 이름과 같은
-	// 형태를 유지함.
+	// Textures\ 바로 아래 파일은 기존 규칙(파일명만)을 따름 —
+	// 예전 씬 파일·데모 씬에 적힌 텍스처 이름과 같은 형태를 유지함.
 	const std::wstring prefix = L"Textures\\";
 	if (StartsWithNoCase(relativePath, prefix) && relativePath.find(L'\\', prefix.size()) == std::wstring::npos)
 	{

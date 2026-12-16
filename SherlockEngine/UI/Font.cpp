@@ -5,7 +5,8 @@
 #include "Core/Log.h"
 #include "Core/Paths.h"
 
-// stb 구현은 이 파일 하나에서 정의 (vcpkg stb 포트). imgui 는 자기 사본을 static 으로 넣으므로 이름이 겹치지 않음.
+// stb 구현은 이 파일 하나에서 정의 (vcpkg stb 포트).
+// imgui 는 자기 사본을 static 으로 넣으므로 이름이 겹치지 않음.
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STB_RECT_PACK_IMPLEMENTATION
 #include <stb_rect_pack.h>

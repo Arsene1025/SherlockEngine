@@ -17,12 +17,17 @@
 #include <cmath>
 #include <string>
 
-// 웅덩이 파동 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/puddle-water/puddle-water-plan.html (3.4~3.6·4.2~4.6).
+// 웅덩이 파동 (Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 설계: docs/features/puddle-water/puddle-water-plan.html (3.4~3.6·4.2~4.6).
 //
-// 카메라 xz 중심 Rain::waveSize 사각형을 waveResolution² 칸 높이장으로 덮고 1/60 초 고정 걸음으로 파동 방정식을 풂. 프레임 안에서:
-//   Prepare            PrepareRainWaves: 걸음 수 (시간 누산, 최대 4), 격자 중심 (칸 단위 스냅, 걸음을 하는 프레임에만 옮김), 발 목록
-//                      (WaterInteractor::CollectFeet 의 발·시험용 발) → m_frameWave (b4 값), b0 rainWave
-//   렌더 패스 밖       DispatchRainWaves: RainWaveSim × 걸음 수 (높이 세 장을 돌려 씀) → RainWaveSlope (기울기·높이 → 프레임 셋 t43)
+// 카메라 xz 중심 Rain::waveSize 사각형을 waveResolution² 칸 높이장으로 덮고
+// 1/60 초 고정 걸음으로 파동 방정식을 풂. 프레임 안에서:
+//   Prepare            PrepareRainWaves: 걸음 수 (시간 누산, 최대 4),
+//                      격자 중심 (칸 단위 스냅, 걸음을 하는 프레임에만 옮김),
+//                      발 목록 (WaterInteractor::CollectFeet 의 발·시험용 발)
+//                      → m_frameWave (b4 값), b0 rainWave
+//   렌더 패스 밖       DispatchRainWaves: RainWaveSim × 걸음 수 (높이 세 장을 돌려 씀)
+//                      → RainWaveSlope (기울기·높이 → 프레임 셋 t43)
 //   G-buffer / 포워드  재질 PS 의 ApplyWetNormal (MaterialSurface.hlsli) 이 웅덩이 노멀에 파동 기울기를 더함
 // 흔드는 것 (WaterInteractor·시험용 발) 이 없으면 텍스처도 만들지 않고 아무것도 하지 않음 (b0 rainWave = 0).
 
@@ -105,7 +110,8 @@ bool Renderer::EnsureRainWaveTargets(uint32_t resolution)
 	}
 	for (uint32_t i = 0; i < 3 && ok; ++i)
 	{
-		// 순서 = CreateLayouts 의 Layout_RainWaveSim: b0, b4, t45 h[n] = h[i], t46 h[n−1] = h[(i+2)%3], u0 h[n+1] = h[(i+1)%3]
+		// 순서 = CreateLayouts 의 Layout_RainWaveSim:
+		// b0, b4, t45 h[n] = h[i], t46 h[n−1] = h[(i+2)%3], u0 h[n+1] = h[(i+1)%3]
 		const std::string simName = "Set_RainWaveSim" + std::to_string(i);
 		m_waveSimSets[i] = m_device->CreateResourceSet(ResourceSetDesc{
 			.layout = m_layouts[Layout_RainWaveSim],
@@ -158,8 +164,8 @@ void Renderer::DestroyRainWaveTargets()
 
 void Renderer::PrepareRainWaves(const Scene& scene, const Camera& camera)
 {
-	// 이번 프레임에 장면을 움직인 dt (Engine 의 Time — 애니메이션과 같은 시간. --frame-dt 가 있으면 그 값). Render 의 totalTime 은 실제 시계라
-	// --frame-dt 로 애니메이션을 고정한 자동 검증에서는 발 속력이 틀어짐.
+	// 이번 프레임에 장면을 움직인 dt (Engine 의 Time — 애니메이션과 같은 시간. --frame-dt 가 있으면 그 값).
+	// Render 의 totalTime 은 실제 시계라 --frame-dt 로 애니메이션을 고정한 자동 검증에서는 발 속력이 틀어짐.
 	const float dt = std::clamp(m_settings.frameDeltaOverride > 0.0f ? m_settings.frameDeltaOverride : m_frameDeltaTime, 0.0f, 0.25f);
 	++m_waveFrame;
 	FrameWave& frame = m_frameWave;
@@ -253,7 +259,8 @@ void Renderer::PrepareRainWaves(const Scene& scene, const Camera& camera)
 		const float strength = std::clamp(interactor->strength, 0.0f, 4.0f);
 		const float contactHeight = std::clamp(interactor->contactHeight, 0.0f, 1.0f);
 
-		// 발 위치: 접촉점 목록 → footNames 이름 찾기 → 오브젝트 위치 (WaterInteractor::CollectFeet, water-contact-points-plan 3.4)
+		// 발 위치: 접촉점 목록 → footNames 이름 찾기 → 오브젝트 위치
+		// (WaterInteractor::CollectFeet, water-contact-points-plan 3.4)
 		interactor->CollectFeet(scene, object, feetOfObject);
 		for (const WaterInteractor::Foot& foot : feetOfObject)
 		{
@@ -279,7 +286,7 @@ void Renderer::PrepareRainWaves(const Scene& scene, const Camera& camera)
 			addFoot(p.x, p.z, radius, kPressDepth * strength * std::clamp(speed / kFullSpeed, 0.0f, 1.0f), landed ? kStompDepth * strength : 0.0f);
 		}
 	}
-	// 사라진 발의 기억을 지움 (지난 프레임에 갱신되지 않은 것)
+	// 사라진 발의 기억을 지움 (이번 프레임에 갱신되지 않은 것)
 	for (auto it = m_waveFootHistory.begin(); it != m_waveFootHistory.end();)
 	{
 		it = it->second.frame == m_waveFrame ? std::next(it) : m_waveFootHistory.erase(it);
@@ -408,8 +415,9 @@ void Renderer::DispatchRainWaves(RHI::CommandList& cmd)
 		RainWaveConstants constants = frame.constants;
 		if (frame.clear)
 		{
-			// 초기화: 첫 걸음은 h[n]·h[n−1] 을 0 으로 읽어 h[n+1] 을 쓰지만, 둘째 걸음의 h[n−1] 은 지금의 h[n] 텍스처라 (한 번도 안 썼으면 쓰레기)
-			// 먼저 0 으로 채움. 셋 (m_waveCurrent + 2) % 3 의 u0 가 h[m_waveCurrent] 임.
+			// 초기화: 첫 걸음은 h[n]·h[n−1] 을 0 으로 읽어 h[n+1] 을 쓰지만,
+			// 둘째 걸음의 h[n−1] 은 지금의 h[n] 텍스처라 (한 번도 안 썼으면 쓰레기) 먼저 0 으로 채움.
+			// 셋 (m_waveCurrent + 2) % 3 의 u0 가 h[m_waveCurrent] 임.
 			RainWaveConstants zero = constants;
 			zero.sim.w = 2.0f;
 			m_wavePendingShiftX = m_wavePendingShiftZ = 0;

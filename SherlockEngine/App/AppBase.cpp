@@ -40,7 +40,7 @@ AppBase::~AppBase()
 	}
 	g_appBase = nullptr;
 
-	// 초기화한 것만 초기화의 역순으로 정리함: Engine(Device·ImGui 렌더러) → ImGui Win32 → ImGui 컨텍스트 → Logger.
+	// 초기화한 것만 이 순서로 정리함: Engine(Device·ImGui 렌더러) → ImGui Win32 → ImGui 컨텍스트 → Logger.
 	m_engine.Shutdown();
 	if (m_guiWin32Initialized)
 	{
@@ -250,7 +250,8 @@ void AppBase::ApplyRenderPathOptions(RenderSettings& settings)
 		}
 	}
 	number(L"rain-wave-halflife", settings.rainWaveHalfLifeOverride);   // 반감기 (초)
-	// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html) — 0 = 끔 (b0 프로브 수 0, 찍지 않음). 비교·검증용, 저장하지 않음
+	// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html) —
+	// 0 = 끔 (b0 프로브 수 0, 찍지 않음). 비교·검증용, 저장하지 않음
 	const std::wstring probes = GetCommandLineOption(L"reflection-probes");
 	if (!probes.empty())
 	{
@@ -287,8 +288,8 @@ std::wstring AppBase::GetCommandLineOption(const wchar_t* name)
 std::wstring AppBase::GetDefaultProjectDir()
 {
 	if (!Paths::HasEngineSourceTree()) return L"";
-	// 엔진 루트 = <repo>\SherlockEngine 폴더 → <repo>\Projects\SherlockTestScenes 폴더 (주석 끝의 백슬래시는 줄 연속으로
-	// 처리되므로 피함)
+	// 엔진 루트 = <repo>\SherlockEngine 폴더 → <repo>\Projects\SherlockTestScenes 폴더
+	// (주석 끝의 백슬래시는 줄 연속으로 처리되므로 피함)
 	const std::wstring engine = Paths::GetEngineRoot();
 	const size_t slash = engine.find_last_of(L'\\', engine.size() - 2);
 	if (slash == std::wstring::npos) return L"";
@@ -346,8 +347,8 @@ void AppBase::UnloadProjectScripts()
 {
 	if (!m_scripts.IsLoaded()) return;
 	// DLL 의 클래스로 만든 컴포넌트가 남아 있으면 FreeLibrary 뒤에 소멸자·vtable 이 사라진 코드를 가리킴.
-	// 그래서 씬을 먼저 비움. Renderer 캐시는 메시·재질 포인터를 키로 쓰므로 Scene::Clear 전에 버림 (텍스처는
-	// 남김).
+	// 그래서 씬을 먼저 비움.
+	// Renderer 캐시는 메시·재질 포인터를 키로 쓰므로 Scene::Clear 전에 버림 (텍스처는 남김).
 	m_engine.GetRenderer().InvalidateScene(m_engine.GetScene(), false);
 	m_engine.GetScene().Clear();
 	m_scripts.Unload();
@@ -359,8 +360,8 @@ bool AppBase::LoadConfig()
 	const std::wstring path = Paths::GetAssetPath(L"Config\\engine.ini");
 	const bool loaded = m_config.LoadFromFile(path);
 
-	// 실행 인자로 덮어쓰기: --backend=, --scene=, --gpu-validation= 은 짧은 이름을 그대로 쓰고, 그 밖에는 일반형
-	// --section.key=value 를 씀.
+	// 실행 인자로 덮어쓰기: --backend=, --scene=, --gpu-validation= 은 짧은 이름을 그대로 쓰고,
+	// 그 밖에는 일반형 --section.key=value 를 씀.
 	int argc = 0;
 	LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
 	if (argv != nullptr)
@@ -436,8 +437,8 @@ void AppBase::InitLogger()
 bool AppBase::Initialize()
 {
 	// COM 을 명시적으로 초기화함. DirectXTex 의 WIC(PNG/JPG 읽기, 스크린샷 저장)가 COM 팩토리를 만들기 때문임.
-	// 에디터에서는 ImGui 쪽에서 COM 이 우연히 초기화되어 동작했지만, 게임 런타임(ImGui 없음)에서는 텍스처
-	// 로드가 E_NOINTERFACE 로 실패했음.
+	// 에디터에서는 ImGui 쪽에서 COM 이 우연히 초기화되어 동작했지만,
+	// 게임 런타임(ImGui 없음)에서는 텍스처 로드가 E_NOINTERFACE 로 실패했음.
 	const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 	m_comInitialized = SUCCEEDED(com);
 	if (FAILED(com) && com != RPC_E_CHANGED_MODE)
@@ -471,9 +472,9 @@ bool AppBase::Initialize()
 
 	if (!InitMainWindow()) return false;
 
-	// ImGui 컨텍스트는 Engine 보다 먼저 만듦 (Engine 이 렌더러 백엔드를 붙이기 때문). Win32 백엔드는 창이
-	// 이미 있으므로 지금 초기화해도 됨. 게임 런타임(WantsGUI false)은 컨텍스트를 만들지 않음 → Engine 도
-	// ImGui 렌더러 백엔드를 건너뜀.
+	// ImGui 컨텍스트는 Engine 보다 먼저 만듦 (Engine 이 렌더러 백엔드를 붙이기 때문).
+	// Win32 백엔드는 Engine 초기화 뒤에 붙임.
+	// 게임 런타임(WantsGUI false)은 컨텍스트를 만들지 않음 → Engine 도 ImGui 렌더러 백엔드를 건너뜀.
 	if (WantsGUI() && !InitGUI()) return false;
 
 	Engine::Desc desc;
@@ -501,14 +502,16 @@ bool AppBase::Initialize()
 
 	if (!OnInitialize()) return false;
 
-	// --fixed-dt=<초>: 프레임마다 같은 시간만큼 진행 (자동 검증에서 실행마다 같은 프레임 = 같은 장면. docs/features/tsr/tsr-plan.html 0단계)
+	// --fixed-dt=<초>: 프레임마다 같은 시간만큼 진행
+	// (자동 검증에서 실행마다 같은 프레임 = 같은 장면. docs/features/tsr/tsr-plan.html 0단계)
 	if (const std::wstring fixedDt = GetCommandLineOption(L"fixed-dt"); !fixedDt.empty())
 	{
 		m_engine.GetTime().forcedDeltaTime = static_cast<float>(_wtof(fixedDt.c_str()));
 		Log::Info("고정 시간 간격 %.6f 초 (--fixed-dt)", static_cast<double>(m_engine.GetTime().forcedDeltaTime));
 	}
 
-	// 자동 검증 모드(--exit-after)에서는 포커스를 가져오지 않음. 사용자가 다른 창(게임 등)을 쓰는 중일 수 있기 때문임.
+	// 자동 검증 모드(--exit-after)에서는 포커스를 가져오지 않음.
+	// 사용자가 다른 창(게임 등)을 쓰는 중일 수 있기 때문임.
 	if (GetCommandLineOption(L"exit-after").empty())
 	{
 		SetForegroundWindow(m_mainWindow);
@@ -529,8 +532,8 @@ int AppBase::Run()
 		}
 
 		// 시간·프로파일러·ImGui 렌더러 프레임 시작. ImGui 프레임은 Update보다 먼저 엶:
-		// io.WantCaptureMouse/Keyboard 는 ImGui::NewFrame 에서 갱신되므로, 그 뒤에 Update 가 읽어야 "이번
-		// 프레임" 값을 얻음.
+		// io.WantCaptureMouse/Keyboard 는 ImGui::NewFrame 에서 갱신되므로,
+		// 그 뒤에 Update 가 읽어야 "이번 프레임" 값을 얻음.
 		const float dt = m_engine.BeginFrame();
 		m_engine.GetInput().PollGamepad();   // 게임패드는 메시지가 없어 프레임마다 읽음
 		const bool gui = m_guiWin32Initialized;   // 게임 런타임에는 ImGui 프레임이 없음
@@ -642,8 +645,8 @@ bool AppBase::InitMainWindow()
 	RECT wr = { 0, 0, m_screenWidth, m_screenHeight };
 	AdjustWindowRect(&wr, WS_OVERLAPPEDWINDOW, false);
 
-	// 자동 검증 모드에서는 창을 화면 밖에 비활성 상태로 만듦 — 스크린샷은 Device 리드백으로 찍으므로 창이
-	// 보일 필요가 없음.
+	// 자동 검증 모드에서는 창을 화면 밖에 비활성 상태로 만듦 —
+	// 스크린샷은 Device 리드백으로 찍으므로 창이 보일 필요가 없음.
 	const bool automation = !GetCommandLineOption(L"exit-after").empty();
 	const int windowX = automation ? -3000 : 100;
 	m_mainWindow = CreateWindow(wc.lpszClassName, GetWindowTitle(), WS_OVERLAPPEDWINDOW, windowX, 100, wr.right - wr.left, wr.bottom - wr.top, NULL, NULL, wc.hInstance, NULL);
@@ -667,7 +670,7 @@ bool AppBase::InitGUI()
 	ImGui::StyleColorsLight();
 
 	// 로그 콘솔에 한글을 표시해야 하므로 시스템의 맑은 고딕을 추가함. 없으면 기본 폰트(ASCII 만)를 씀.
-	// ImGui 1.92 는 글리프를 필요할 때 만들므로 글리프 범위를 미리 지정하지 않아도 됨.
+	// ImGui 1.92 는 글리프를 필요할 때 만드므로 글리프 범위를 미리 지정하지 않아도 됨.
 	if (GetFileAttributesW(L"C:/Windows/Fonts/malgun.ttf") != INVALID_FILE_ATTRIBUTES)
 	{
 		ImFontConfig fontConfig;

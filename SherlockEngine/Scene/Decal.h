@@ -6,8 +6,10 @@
 
 class GameObject;
 
-// 데칼 모양 (docs/features/decal/decal-plan.html 6단계). 배치 데칼 (Decal) 과 런타임 풀 (DecalPool) 이 함께 상속함 — 씬 파일 키와 기본값은
-// 두 컴포넌트가 같음 (풀만 생성자에서 size 를 작게 바꿈). ReflectDecalLook 이 두 컴포넌트의 Reflect 에서 같은 순서로 필드를 엶.
+// 데칼 모양 (docs/features/decal/decal-plan.html 6단계).
+// 배치 데칼 (Decal) 과 런타임 풀 (DecalPool) 이 함께 상속함 —
+// 씬 파일 키와 기본값은 두 컴포넌트가 같음 (풀만 생성자에서 size 를 작게 바꿈).
+// ReflectDecalLook 이 두 컴포넌트의 Reflect 에서 같은 순서로 필드를 엶.
 struct DecalLook
 {
 	// 텍스처 (TextureCache::Load2D 이름 규칙). 빈 이름: 기본색·금속성-거칠기는 흰색, 노멀은 평평한 노멀.
@@ -32,13 +34,20 @@ struct DecalLook
 };
 SHERLOCK_API void ReflectDecalLook(PropertyVisitor& visitor, DecalLook& look);
 
-// 디퍼드 데칼 (docs/features/decal/decal-plan.html). 상자 안에 든 불투명 표면의 G-buffer 에 텍스처를 덧칠함.
+// 디퍼드 데칼 (docs/features/decal/decal-plan.html).
+// 상자 안에 든 불투명 표면의 G-buffer 에 텍스처를 덧칠함.
 //
-// 상자 = 이 오브젝트의 위치·회전 + size (오브젝트 스케일의 절댓값을 곱함). 투영 방향은 데칼의 −Y — 회전 없이 놓으면 바닥에
-// 위에서 찍힘. 데칼 좌표 local 은 상자를 −0.5 … 0.5 정육면체로 편 좌표이고, UV = (local.x + 0.5, 0.5 − local.z) (텍스처 위쪽이 +Z).
-// 렌더러 (Graphics/RendererDecal.cpp) 가 G-buffer 패스 바로 뒤에 상자를 그려 GB0·GB2·GB3 (알베도·F0·금속성) 을 섞고,
-// 노멀·거칠기는 G-buffer 복사본을 읽어 덮어씀. 포워드 재질 (블렌딩·unlit·투과) 과 피부·머리카락에는 묻지 않음.
-// 이 컴포넌트는 값만 들고 있음 (Update 없음). 재생 중에 자주 생기는 자국 (총자국) 은 DecalPool (Scene/DecalPool.h).
+// 상자 = 이 오브젝트의 위치·회전 + size (오브젝트 스케일의 절댓값을 곱함).
+// 투영 방향은 데칼의 −Y — 회전 없이 놓으면 바닥에 위에서 찍힘.
+// 데칼 좌표 local 은 상자를 −0.5 … 0.5 정육면체로 편 좌표이고,
+// UV = (local.x + 0.5, 0.5 − local.z) 이며 텍스처 위쪽이 +Z 임.
+//
+// 렌더러 (Graphics/RendererDecal.cpp) 가 G-buffer 패스 바로 뒤에 상자를 그려
+// GB0·GB2·GB3 (알베도·F0·금속성) 을 섞고, 노멀·거칠기는 G-buffer 복사본을 읽어 덮어씀.
+// 포워드 재질 (블렌딩·unlit·투과) 과 피부·머리카락에는 묻지 않음.
+//
+// 이 컴포넌트는 값만 들고 있음 (Update 없음).
+// 재생 중에 자주 생기는 자국 (총자국) 은 DecalPool (Scene/DecalPool.h) 을 씀.
 class SHERLOCK_API Decal : public Behaviour, public DecalLook
 {
 public:
@@ -53,8 +62,10 @@ public:
 		DirectX::XMFLOAT3 extent;           // 축마다 상자 길이 (m) = size × |스케일|
 		DirectX::XMFLOAT3 center;           // 월드 중심
 	};
-	// 렌더러 (상수·컬링) 와 에디터 (상자 그리기) 가 같이 씀. 크기는 축마다 [0.01, 100] m 로 자름.
+	// 렌더러 (상수·컬링) 와 에디터 (상자 그리기) 가 같이 씀.
+	// size 를 축마다 [0.01, 100] m 로 자른 뒤 오브젝트 스케일을 곱함.
 	Box ComputeBox(const GameObject& owner) const;
-	// 회전 행렬 (행 = 상자 축 X·Y·Z, 단위 벡터) · 중심 · 축마다 길이로 상자를 만듦. ComputeBox 와 DecalPool::Spawn 이 씀.
+	// 회전 행렬 (행 = 상자 축 X·Y·Z, 단위 벡터) · 중심 · 축마다 길이로 상자를 만듦.
+	// ComputeBox 와 DecalPool::Spawn 이 씀.
 	static Box MakeBox(DirectX::FXMMATRIX rotation, const DirectX::XMFLOAT3& center, const DirectX::XMFLOAT3& extent);
 };

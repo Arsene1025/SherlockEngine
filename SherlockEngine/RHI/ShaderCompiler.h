@@ -45,9 +45,12 @@ namespace ShaderCompiler
 	};
 	bool ReflectConstantBuffers(std::span<const uint8_t> bytecode, std::vector<ReflectedConstantBuffer>& out);
 
-	// 셰이더가 실제로 쓰는 바인딩(b#/t#/s#/u#)을 리플렉션으로 읽음. StructuredBuffer 는 BufferResource (t#),
-	// RWTexture2D 는 UnorderedAccess (u#), RWStructuredBuffer 는 BufferUnorderedAccess (u#),
-	// ByteAddressBuffer 는 RawBufferResource (t#), RWByteAddressBuffer 는 RawBufferUnorderedAccess (u#).
+	// 셰이더가 실제로 쓰는 바인딩(b#/t#/s#/u#)을 리플렉션으로 읽음.
+	//   StructuredBuffer    → BufferResource (t#)
+	//   RWTexture2D         → UnorderedAccess (u#)
+	//   RWStructuredBuffer  → BufferUnorderedAccess (u#)
+	//   ByteAddressBuffer   → RawBufferResource (t#)
+	//   RWByteAddressBuffer → RawBufferUnorderedAccess (u#)
 	// Renderer가 직접 선언한 BindingLayout과 대조하는 데 씀.
 	struct ReflectedBinding
 	{
@@ -60,9 +63,11 @@ namespace ShaderCompiler
 	// 파일의 마지막 수정 시각(FILETIME을 64비트 값으로 변환). 파일이 없으면 0.
 	uint64_t GetLastWriteTime(const std::wstring& path);
 
-	// sourcePath(.hlsl 절대 경로)가 #include "…" 로 끌어오는 헤더 전부의 절대 경로 (헤더가 include 하는 헤더까지 재귀).
-	// .cso 신선도 검사와 핫리로드 감시가 씀. MSBuild FxCompile 도 실제 include 만 의존성으로 추적하므로 같은 기준이어야
-	// 함 — 폴더의 헤더 전부를 보면, 헤더 하나를 고치고 빌드했을 때 그 헤더를 안 쓰는 셰이더의 .cso 는 빌드가 다시 만들지
-	// 않아 헤더보다 계속 오래되고, Debug 실행마다 소스에서 다시 컴파일됨.
+	// sourcePath(.hlsl 절대 경로)가 #include "…" 로 끌어오는 헤더 전부의 절대 경로를 돌려줌
+	// (헤더가 include 하는 헤더까지 재귀).
+	// .cso 신선도 검사와 핫리로드 감시가 씀.
+	// MSBuild FxCompile 도 실제 include 만 의존성으로 추적하므로 같은 기준이어야 함 —
+	// 폴더의 헤더 전부를 보면, 헤더 하나를 고치고 빌드했을 때 그 헤더를 안 쓰는 셰이더의 .cso 는
+	// 빌드가 다시 만들지 않아 헤더보다 계속 오래되고, Debug 실행마다 소스에서 다시 컴파일됨.
 	std::vector<std::wstring> ListIncludeFiles(const std::wstring& sourcePath);
 }

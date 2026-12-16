@@ -48,7 +48,8 @@ float CanvasScaler::ComputeScale(float screenWidth, float screenHeight) const
 	{
 		return 1.0f;
 	}
-	// 로그 공간에서 섞어야 가로로 긴 화면과 세로로 긴 화면이 대칭이 됨 (유니티 CanvasScaler.HandleScaleWithScreenSize)
+	// 로그 공간에서 섞어야 가로로 긴 화면과 세로로 긴 화면이 대칭이 됨
+	// (유니티 CanvasScaler.HandleScaleWithScreenSize)
 	const float logW = std::log2(screenWidth / referenceResolution.x);
 	const float logH = std::log2(screenHeight / referenceResolution.y);
 	const float t = (std::clamp)(match, 0.0f, 1.0f);

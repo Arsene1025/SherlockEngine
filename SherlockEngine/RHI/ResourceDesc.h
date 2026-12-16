@@ -26,17 +26,23 @@ enum BufferBind : uint8_t
 	BufferBind_Index = 1 << 1,
 	BufferBind_Constant = 1 << 2,
 	BufferBind_ShaderResource = 1 << 3,   // StructuredBuffer (stride 필요). Raw 와 함께면 ByteAddressBuffer (stride 0).
-	// 컴퓨트 셰이더가 RWStructuredBuffer 로 씀 (u#). Default usage + stride > 0 만 가능 (Raw 와 함께면 RWByteAddressBuffer,
-	// stride 0). 두 백엔드의 CreateBuffer 가 같은 규칙(ValidateBufferDesc)으로 거부함. 상태(ResourceState)를 버퍼마다
-	// 추적하므로 쓰기 전 Barrier(buf, UnorderedAccess), 읽기 전 Barrier(buf, ShaderResource) 가 필요함.
+	// 컴퓨트 셰이더가 RWStructuredBuffer 로 씀 (u#).
+	// Default usage + stride > 0 만 가능 (Raw 와 함께면 RWByteAddressBuffer, stride 0).
+	// 조건을 어기면 두 백엔드의 CreateBuffer 가 같은 규칙(ValidateBufferDesc)으로 거부함.
+	// 상태(ResourceState)를 버퍼마다 추적하므로
+	// 쓰기 전 Barrier(buf, UnorderedAccess), 읽기 전 Barrier(buf, ShaderResource) 가 필요함.
 	BufferBind_UnorderedAccess = 1 << 4,
-	// ByteAddressBuffer / RWByteAddressBuffer 뷰 (BindingType::RawBufferResource / RawBufferUnorderedAccess). 구조체
-	// 버퍼가 아님: stride 0, 크기는 4 의 배수, Default 전용. ShaderResource · UnorderedAccess · IndirectArgs 와 겸하고,
-	// Vertex 와도 겸할 수 있음 (그때 stride = 정점 크기. 컴퓨트가 쓴 것을 IA 가 읽음 — Barrier(buf, VertexBuffer)).
-	// 따로 둔 이유: D3D11 은 간접 인자 버퍼(DRAWINDIRECT_ARGS)를 구조체 버퍼로 만들 수 없음 — GPU 가 인자를 쓰려면 raw UAV 여야 함.
+	// ByteAddressBuffer / RWByteAddressBuffer 뷰
+	// (BindingType::RawBufferResource / RawBufferUnorderedAccess).
+	// 구조체 버퍼가 아님: stride 0, 크기는 4 의 배수, Default 전용.
+	// ShaderResource · UnorderedAccess · IndirectArgs 와 겸하고, Vertex 와도 겸할 수 있음.
+	// Vertex 와 겸하면 stride = 정점 크기이며, 컴퓨트가 쓴 것을 IA 가 읽음 — Barrier(buf, VertexBuffer).
+	// 따로 둔 이유: D3D11 은 간접 인자 버퍼(DRAWINDIRECT_ARGS)를 구조체 버퍼로 만들 수 없음 —
+	// GPU 가 인자를 쓰려면 raw UAV 여야 함.
 	BufferBind_Raw = 1 << 5,
-	// DrawInstancedIndirect / DispatchIndirect 의 인자 버퍼가 될 수 있음. Default 전용, 이 엔진에서는 BufferBind_Raw 필수
-	// (정점·인덱스·상수 버퍼와 겸할 수 없음). 인자를 읽기 전 Barrier(buf, IndirectArgument) 가 필요함.
+	// Draw*Indirect / DispatchIndirect 의 인자 버퍼가 될 수 있음.
+	// Default 전용, 이 엔진에서는 BufferBind_Raw 필수 (정점·인덱스·상수 버퍼와 겸할 수 없음).
+	// 인자를 읽기 전 Barrier(buf, IndirectArgument) 가 필요함.
 	BufferBind_IndirectArgs = 1 << 6,
 };
 
@@ -49,9 +55,12 @@ struct BufferDesc
 	const char* debugName = nullptr;   // Debug Layer 메시지에 나올 이름. 생성 시에만 읽음.
 };
 
-// 버퍼 Desc 의 usage·bindFlags·stride 조합 검사. 맞으면 nullptr, 어긋나면 이유. 두 백엔드의 CreateBuffer 가 같은
-// 규칙으로 거부하도록 여기 둠 (텍스처의 CanBeUnorderedAccess 와 같은 이유). Dynamic 은 GPU 가 쓸 수 없고 D3D12 에서는
-// 리소스가 없는 링 조각이라 UAV·Raw·IndirectArgs 가 될 수 없음.
+// 버퍼 Desc 의 usage·bindFlags·stride 조합 검사.
+// 맞으면 nullptr, 어긋나면 이유를 돌려줌.
+// 두 백엔드의 CreateBuffer 가 같은 규칙으로 거부하도록 여기 둠
+// (텍스처의 CanBeUnorderedAccess 와 같은 이유).
+// Dynamic 은 GPU 가 쓸 수 없고 D3D12 에서는 리소스가 없는 링 조각이라
+// UAV·Raw·IndirectArgs 가 될 수 없음.
 constexpr const char* ValidateBufferDesc(const BufferDesc& desc)
 {
 	const bool raw = (desc.bindFlags & BufferBind_Raw) != 0;
@@ -59,7 +68,8 @@ constexpr const char* ValidateBufferDesc(const BufferDesc& desc)
 	if (raw)
 	{
 		if (desc.usage != BufferUsage::Default) return "Raw 버퍼는 Default usage 만 가능";
-		// 정점 버퍼를 겸하면 stride 는 정점 크기 (raw 뷰는 stride 를 쓰지 않음). 컴퓨트가 쓰고 IA 가 읽는 버퍼 (GPU 컬링의 인스턴스 스트림).
+		// 정점 버퍼를 겸하면 stride 는 정점 크기 (raw 뷰는 stride 를 쓰지 않음).
+		// 컴퓨트가 쓰고 IA 가 읽는 버퍼 (GPU 컬링의 인스턴스 스트림).
 		if (desc.stride != 0 && !(desc.bindFlags & BufferBind_Vertex)) return "Raw 버퍼는 stride 가 0 이어야 함 (구조체 버퍼를 겸할 수 없음. 정점 버퍼를 겸할 때만 정점 크기)";
 		if (desc.size % 4 != 0) return "Raw 버퍼 크기는 4 의 배수여야 함";
 		if (desc.bindFlags & (BufferBind_Index | BufferBind_Constant)) return "Raw·IndirectArgs 버퍼는 인덱스·상수 버퍼를 겸할 수 없음";
@@ -73,8 +83,9 @@ constexpr const char* ValidateBufferDesc(const BufferDesc& desc)
 	return nullptr;
 }
 
-// 상태를 Barrier 로 명시해야 하는 버퍼 (UAV 또는 간접 인자). 그 밖의 Default 버퍼는 쓰기가 없어 Common 그대로 읽힘
-// (D3D12 의 암묵 승격). SRV 로 읽기 전 ShaderResource 상태인지 검사하는 대상도 이것임.
+// 상태를 Barrier 로 명시해야 하는 버퍼 (UAV 또는 간접 인자).
+// 그 밖의 Default 버퍼는 쓰기가 없어 Common 그대로 읽힘 (D3D12 의 암묵 승격).
+// SRV 로 읽기 전 ShaderResource 상태인지 검사하는 대상도 이것임.
 constexpr bool IsStateTrackedBuffer(const BufferDesc& desc)
 {
 	return (desc.bindFlags & (BufferBind_UnorderedAccess | BufferBind_IndirectArgs)) != 0;
@@ -85,18 +96,25 @@ enum TextureBind : uint8_t
 	TextureBind_RenderTarget = 1 << 0,
 	TextureBind_DepthStencil = 1 << 1,
 	TextureBind_ShaderResource = 1 << 2,
-	// 컴퓨트 셰이더가 RWTexture2D 로 씀 (u#). 생성할 때 정해야 하고 깊이·MSAA·sRGB 포맷과는 함께 쓸 수 없음 —
-	// 두 백엔드의 CreateTexture 가 같은 규칙으로 거부함. cs_5_0 에서 float4 같은 다성분 UAV 는 쓰기만 되므로
-	// 읽기는 같은 텍스처의 SRV 로 함 (한 Dispatch 에서 같은 텍스처를 읽고 쓰지 않음).
+	// 컴퓨트 셰이더가 RWTexture2D 로 씀 (u#).
+	// 생성할 때 정해야 하고 깊이·MSAA·sRGB·블록 압축 포맷과는 함께 쓸 수 없음 —
+	// 두 백엔드의 CreateTexture 가 같은 규칙으로 거부함.
+	// cs_5_0 에서 float4 같은 다성분 UAV 는 쓰기만 되므로 읽기는 같은 텍스처의 SRV 로 함
+	// (한 Dispatch 에서 같은 텍스처를 읽고 쓰지 않음).
 	TextureBind_UnorderedAccess = 1 << 3,
 };
 
-// 큐브맵. 큐브는 "면 6장짜리 2D 텍스처 배열 + 큐브로 읽는 뷰"임 — D3D11 은 ArraySize 6 + MISC_TEXTURECUBE,
-// D3D12 는 DepthOrArraySize 6 + SRV_DIMENSION_TEXTURECUBE. 면 순서는 D3D 관례 +X, −X, +Y, −Y, +Z, −Z (DDS
-// 파일 순서와 같음). 큐브 배열은 큐브 arraySize 개를 잇댄 것 (면 6 × arraySize 장, 큐브 i 의 면 f = 장 6i + f),
-// SRV 는 TextureCubeArray. 큐브·큐브 배열은 렌더 타깃·깊이가 될 수 없음 (면별 RTV 가 없음). UAV 는 됨 — 밉 하나의
-// 모든 면을 가리키는 2D 배열 뷰 (RWTexture2DArray, z = 장 번호). 반사 프로브가 컴퓨트로 면을 씀
-// (docs/features/puddle-water/reflection-probe-plan.html 1단계).
+// 큐브맵.
+// 큐브는 "면 6장짜리 2D 텍스처 배열 + 큐브로 읽는 뷰"임 —
+// D3D11 은 ArraySize 6 + MISC_TEXTURECUBE,
+// D3D12 는 DepthOrArraySize 6 + SRV_DIMENSION_TEXTURECUBE.
+//   면 순서    D3D 관례 +X, −X, +Y, −Y, +Z, −Z (DDS 파일 순서와 같음).
+//   큐브 배열  큐브 arraySize 개를 잇댄 것 (면 6 × arraySize 장, 큐브 i 의 면 f = 장 6i + f)이며,
+//              SRV 는 TextureCubeArray 임.
+//   렌더 타깃  큐브·큐브 배열은 렌더 타깃·깊이가 될 수 없음 (면별 RTV 가 없음).
+//   UAV        됨 — 밉 하나의 모든 면을 가리키는 2D 배열 뷰 (RWTexture2DArray, z = 장 번호).
+//              반사 프로브가 컴퓨트로 면을 씀
+//              (docs/features/puddle-water/reflection-probe-plan.html 1단계).
 enum class TextureDimension : uint8_t
 {
 	Texture2D,          // 배열 크기 1
@@ -123,8 +141,8 @@ constexpr bool IsCubeDimension(TextureDimension dimension)
 	return dimension == TextureDimension::TextureCube || dimension == TextureDimension::TextureCubeArray;
 }
 
-// 배열 크기(면 수). 큐브 = 6, 큐브 배열 = 6 × 큐브 수, 그 외 = 1. 백엔드의 ArraySize / DepthOrArraySize 와 초기 데이터 개수가
-// 이 값을 씀.
+// 배열 크기(면 수). 큐브 = 6, 큐브 배열 = 6 × 큐브 수, 그 외 = 1.
+// 백엔드의 ArraySize / DepthOrArraySize 와 초기 데이터 개수가 이 값을 씀.
 constexpr uint32_t GetArraySize(const TextureDesc& desc)
 {
 	return desc.dimension == TextureDimension::TextureCube        ? 6u
@@ -132,8 +150,10 @@ constexpr uint32_t GetArraySize(const TextureDesc& desc)
 		                                                          : 1u;
 }
 
-// TextureBind_UnorderedAccess 를 받을 수 있는 Desc 인가. 두 백엔드의 CreateTexture 가 같은 규칙으로 쓰도록 여기 둠.
-// 2D·큐브·큐브 배열 (큐브는 밉 하나의 모든 면을 가리키는 2D 배열 뷰). 깊이·MSAA·sRGB·블록 압축은 UAV 가 될 수 없음.
+// TextureBind_UnorderedAccess 를 받을 수 있는 Desc 인가.
+// 두 백엔드의 CreateTexture 가 같은 규칙으로 쓰도록 여기 둠.
+// 2D·큐브·큐브 배열 모두 가능함 (큐브는 밉 하나의 모든 면을 가리키는 2D 배열 뷰).
+// 깊이·MSAA·sRGB·블록 압축은 UAV 가 될 수 없음.
 // 포맷별 typed UAV 쓰기 지원은 장치마다 다르므로 백엔드가 따로 물어봄.
 constexpr bool CanBeUnorderedAccess(const TextureDesc& desc)
 {
@@ -193,7 +213,7 @@ struct ShaderDesc
 	const char* debugName = nullptr;
 };
 
-// 상수버퍼를 어느 스테이지에 바인딩할지 지정함. D3D11은 스테이지마다 슬롯이 따로 있음.
+// 슬롯을 어느 스테이지에 바인딩할지 지정함. D3D11은 스테이지마다 슬롯이 따로 있음.
 enum ShaderStageMask : uint8_t
 {
 	ShaderStageMask_Vertex = 1 << 0,

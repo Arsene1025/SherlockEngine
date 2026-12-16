@@ -43,19 +43,26 @@ namespace TextureLoader
 	bool CreateChecker(uint32_t size, uint32_t cellsPerSide, const uint8_t colorA[4], const uint8_t colorB[4], bool srgb, bool generateMips, TextureImage& out);
 	// 단색 (예: 1×1 흰색 = "텍스처 없음"의 기본값, 128 회색 = 감마 검증).
 	bool CreateSolid(uint32_t size, const uint8_t rgba[4], bool srgb, TextureImage& out);
-	// 흰 둥근 사각형 (게임 UI 9-slice 기본 텍스처 builtin:ui-panel). 알파 = 가장자리에서 픽셀 중심까지 거리로 안티앨리어싱. 선형 UNORM
+	// 흰 둥근 사각형 (게임 UI 9-slice 기본 텍스처 builtin:ui-panel).
+	// 알파 = 가장자리에서 픽셀 중심까지 거리로 안티앨리어싱. 선형 UNORM
 	bool CreateRoundedRect(uint32_t size, float radius, TextureImage& out);
-	// 이음매 없이 타일링되는 값 노이즈 (fBm, 옥타브마다 격자 2배). 값은 순위로 다시 매겨 [0, 1] 에 고르게 퍼뜨림 — 디졸브 진행도 a 가
-	// 사라진 면적의 비율과 거의 같아지게 (builtin:noise). RGBA 모두 같은 값, 선형 UNORM, 밉 있음. 같은 seed 면 같은 결과.
+	// 이음매 없이 타일링되는 값 노이즈 (fBm, 옥타브마다 격자 2배).
+	// 값은 순위로 다시 매겨 [0, 1] 에 고르게 퍼뜨림 —
+	// 디졸브 진행도 a 가 사라진 면적의 비율과 거의 같아지게 (builtin:noise).
+	// RGBA 모두 같은 값, 선형 UNORM, 밉 있음. 같은 seed 면 같은 결과.
 	bool CreateTileableNoise(uint32_t size, uint32_t baseCells, uint32_t octaves, uint32_t seed, TextureImage& out);
 
 	// ---- 큐브맵 (desc.dimension = TextureCube, 면 6장) ----
-	// path 가 폴더면 그 안의 면 이미지 6장(px/nx/py/ny/pz/nz, posx/negx/..., right/left/top/bottom/front/back
-	// 중 하나의 규칙, 확장자 .png/.jpg/.jpeg/.bmp)을 읽음. 파일이면 큐브 DDS(면 6장 + 큐브 플래그). 블록 압축
-	// DDS 는 압축을 풀어 R8G8B8A8 로 만듦. 부동소수점(HDR) DDS 는 R16G16B16A16_FLOAT 로 읽음 — 2D 도
-	// 같음(FinishImage). 면 이미지 폴더는 8비트만 받음.
+	// path 가 폴더면 그 안의 면 이미지 6장을 읽음 (8비트만 받음).
+	//   이름 규칙: px/nx/py/ny/pz/nz, posx/negx/..., right/left/top/bottom/front/back 중 하나.
+	//   확장자: .png/.jpg/.jpeg/.bmp.
+	// 파일이면 큐브 DDS(면 6장 + 큐브 플래그)를 읽음.
+	//   블록 압축 DDS 는 BC1/BC3/BC7 이고 밉·크기 조건이 맞으면 압축 그대로, 아니면 풀어서 올림.
+	//   풀면 R8G8B8A8, 부동소수점(HDR) DDS 는 R16G16B16A16_FLOAT 로 읽음.
+	//   이 규칙들은 2D 도 같음(FinishImage).
 	bool LoadCubeFromFile(const std::wstring& path, bool srgb, bool generateMips, TextureImage& out);
-	// 절차적 큐브. 면마다 size×size 텍셀을 돌며 텍셀 중심이 가리키는 정규화된 방향(월드 축 기준)을 shade 에
-	// 넘기고 RGBA 를 받음. 내장 하늘("builtin:sky"), 면 판별용 큐브, 1×1 검은 기본 큐브를 모두 이것으로 만듦.
+	// 절차적 큐브. 면마다 size×size 텍셀을 돌며 텍셀 중심이 가리키는 정규화된 방향(월드 축 기준)을
+	// shade 에 넘기고 RGBA 를 받음.
+	// 내장 하늘("builtin:sky"), 면 판별용 큐브, 1×1 검은 기본 큐브를 모두 이것으로 만듦.
 	bool CreateCube(uint32_t size, const std::function<void(const float direction[3], uint8_t rgba[4])>& shade, bool srgb, bool generateMips, TextureImage& out);
 }

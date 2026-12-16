@@ -8,11 +8,13 @@
 #include "Core/Log.h"
 #include <string>
 
-// 뷰 타깃 (Renderer 의 멤버 함수를 파일만 나눠 구현함): 메인 씬 뷰와 카메라 미리보기가 그리는 텍스처 묶음
-// (최종 색·깊이·HDR·후처리 입력 셋)의 생성·해제, 그리고 백버퍼에 그리는 UI 패스.
+// 뷰 타깃 (Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 메인 씬 뷰와 카메라 미리보기가 그리는 텍스처 묶음 (최종 색·깊이·HDR·후처리 입력 셋) 의 생성·해제,
+// 그리고 백버퍼에 그리는 UI 패스.
 //
-// 메인과 미리보기는 같은 함수(CreateViewTarget)로 만듦 — 텍스처를 하나 추가하면 (G-buffer, SSAO) 두 뷰가 함께
-// 받음. 깊이도 뷰가 가짐: 게임 모드도 장치의 깊이 버퍼가 아니라 여기서 만든 텍스처에 그림.
+// 메인과 미리보기는 같은 함수(CreateViewTarget)로 만듦 —
+// 텍스처(G-buffer, SSAO)를 하나 추가하면 두 뷰가 함께 받음.
+// 깊이도 뷰가 가짐: 게임 모드도 장치의 깊이 버퍼가 아니라 여기서 만든 텍스처에 그림.
 
 bool Renderer::CreateViewTarget(ViewTarget& view, uint32_t width, uint32_t height, bool withColor, const char* name, uint32_t colorWidth, uint32_t colorHeight)
 {
@@ -42,8 +44,8 @@ bool Renderer::CreateViewTarget(ViewTarget& view, uint32_t width, uint32_t heigh
 		view.color = m_device->CreateTexture(color);
 	}
 
-	// 깊이도 셰이더에서 읽을 수 있게 만듦 (TYPELESS 리소스 + DSV + SRV). 디퍼드 라이팅, SSAO, 소프트 파티클·파티클
-	// 충돌, 모션 블러·TAA 가 이 텍스처를 SRV 로 읽음.
+	// 깊이도 셰이더에서 읽을 수 있게 만듦 (TYPELESS 리소스 + DSV + SRV).
+	// 디퍼드 라이팅, SSAO, 소프트 파티클·파티클 충돌, 모션 블러·TAA 가 이 텍스처를 SRV 로 읽음.
 	const TextureDesc depth{
 		.width = width,
 		.height = height,
@@ -72,8 +74,8 @@ bool Renderer::CreateViewTarget(ViewTarget& view, uint32_t width, uint32_t heigh
 		.height = height,
 		.format = Format::R16G16B16A16_FLOAT,   // 선형 half4. 1 을 넘는 값(태양, 강한 조명)을 잘라내지 않고 담음
 		.mipLevels = 1,
-		// UAV: 컴퓨트 블러의 세로 패스가 결과를 hdr 에 되돌려 씀 (RenderSettings::computeBlur). FP16 의 typed UAV
-		// 쓰기는 FL11_0 필수 지원이라 따로 확인하지 않음 (못 만들면 CreateTexture 가 에러로 알림).
+		// UAV: 컴퓨트 블러의 세로 패스가 결과를 hdr 에 되돌려 씀 (RenderSettings::computeBlur).
+		// FP16 의 typed UAV 쓰기는 FL11_0 필수 지원이라 따로 확인하지 않음 (못 만들면 CreateTexture 가 에러로 알림).
 		.bindFlags = TextureBind_RenderTarget | TextureBind_ShaderResource | TextureBind_UnorderedAccess,
 		.debugName = hdrName.c_str(),
 	};
@@ -108,8 +110,8 @@ bool Renderer::CreateViewTarget(ViewTarget& view, uint32_t width, uint32_t heigh
 	view.width = width;
 	view.height = height;
 
-	// 디퍼드 G-buffer + SSAO 타깃 (RendererDeferred.cpp, RendererSsao.cpp). 깊이를 셋에 꽂으므로 깊이 다음에 만듦. 실패해도
-	// 뷰는 유효함 — 그 뷰는 포워드로 그림 (UseDeferred 가 HasGBuffer 를 봄).
+	// 디퍼드 G-buffer + SSAO 타깃 (RendererDeferred.cpp, RendererSsao.cpp). 깊이를 셋에 꽂으므로 깊이 다음에 만듦.
+	// 실패해도 뷰는 유효함 — 그 뷰는 포워드로 그림 (UseDeferred 가 HasGBuffer 를 봄).
 	CreateGBuffer(view, base);
 	return true;
 }
@@ -128,8 +130,8 @@ void Renderer::DestroyViewTarget(ViewTarget& view)
 {
 	if (m_device != nullptr)
 	{
-		// D3D12 는 지연 해제라 이미 기록된 명령(이번 프레임의 ImGui 드로우 등)이 읽어도 안전함. D3D11 은
-		// 참조 카운트로 처리됨.
+		// D3D12 는 지연 해제라 이미 기록된 명령(이번 프레임의 ImGui 드로우 등)이 읽어도 안전함.
+		// D3D11 은 참조 카운트로 처리됨.
 		DestroyGBuffer(view);      // G-buffer 셋이 깊이를 가리키므로 깊이보다 먼저 (SSAO 타깃도 함께)
 		DestroyTaaTargets(view);   // TAA 셋이 깊이·속도·hdr 를 가리킴
 		DestroyDofTargets(view);   // 피사계 심도 셋이 깊이·hdr·post.temp 를 가리킴
@@ -187,7 +189,8 @@ void Renderer::SetSceneTarget(uint32_t width, uint32_t height)
 	DestroyViewTarget(m_mainView);
 	if (width == 0 || height == 0) return;   // 오프스크린 끔. 게임 모드 타깃은 다음 Render 가 만듦 (EnsureGameTarget)
 
-	// TSR 렌더 스케일 (RendererTsr.cpp): 지난 프레임에 정한 배율로 만듦. 배율이 바뀌면 다음 Render 의 UpdateMainRenderScale 이 다시 만듦
+	// TSR 렌더 스케일 (RendererTsr.cpp): 지난 프레임에 정한 배율로 만듦.
+	// 배율이 바뀌면 다음 Render 의 UpdateMainRenderScale 이 다시 만듦
 	const uint32_t renderWidth = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<double>(width) * m_mainRenderScale)));
 	const uint32_t renderHeight = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<double>(height) * m_mainRenderScale)));
 	if (!CreateViewTarget(m_mainView, renderWidth, renderHeight, true, "SceneView", width, height))
@@ -222,7 +225,8 @@ void Renderer::SetOutputSize(uint32_t width, uint32_t height)
 void Renderer::EnsureGameTarget()
 {
 	if (m_device == nullptr || m_outputWidth == 0 || m_outputHeight == 0) return;
-	// HDR·깊이는 백버퍼 × TSR 렌더 배율 (배율 1 이면 백버퍼와 같은 크기). 배율이 바뀐 것은 UpdateMainRenderScale 이 맡음
+	// HDR·깊이는 백버퍼 × TSR 렌더 배율 (배율 1 이면 백버퍼와 같은 크기).
+	// 배율이 바뀐 것은 UpdateMainRenderScale 이 맡음
 	const uint32_t renderWidth = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<double>(m_outputWidth) * m_mainRenderScale)));
 	const uint32_t renderHeight = (std::max)(1u, static_cast<uint32_t>(std::lround(static_cast<double>(m_outputHeight) * m_mainRenderScale)));
 	if (m_mainView.IsValid() && m_gameTargetWidth == m_outputWidth && m_gameTargetHeight == m_outputHeight) return;
@@ -243,15 +247,15 @@ void Renderer::EnsureGameTarget()
 void Renderer::BeginUIPass()
 {
 	if (m_device == nullptr) return;
-	// ImGui 는 sRGB 로 인코딩된 색을 그대로 출력하므로 UNORM 뷰에 그림. 씬 위에 덧그리므로 Load, 깊이
-	// 없음(depth 기본값 = 빈 핸들).
+	// ImGui 는 sRGB 로 인코딩된 색을 그대로 출력하므로 UNORM 뷰에 그림.
+	// 씬 위에 덧그리므로 Load, 깊이 없음(depth 기본값 = 빈 핸들).
 	RenderPassDesc pass{
 		.colors = { { .texture = m_device->GetBackBuffer(), .load = LoadOp::Load, .srgbView = false } },
 		.colorCount = 1,
 		.debugName = "UIPass",
 	};
-	// 게임 모드에서는 톤 패스가 이미 RenderTarget 으로 두었음 (그때는 아무 일도 없음). 에디터, 또는 이번 프레임에
-	// 씬을 그리지 못한 경우에는 여기서 Present → RenderTarget 으로 전이함.
+	// 게임 모드에서는 톤 패스가 이미 RenderTarget 으로 두었음 (그때는 아무 일도 없음).
+	// 에디터, 또는 이번 프레임에 씬을 그리지 못한 경우에는 여기서 Present → RenderTarget 으로 전이함.
 	m_device->GetCommandList().Barrier(m_device->GetBackBuffer(), ResourceState::RenderTarget);
 	if (IsOffscreen())
 	{

@@ -1,5 +1,6 @@
-// 검 궤적 (docs/features/sword-trail/sword-trail-plan.html). 궤적 셋 (Layout_Trail) 의 b8 상수와 t21 단면 배열, 파티클 깊이 셋의 t23, VS → PS 구조체,
-// 연기 줄무늬에 쓰는 값 노이즈.
+// 검 궤적 (docs/features/sword-trail/sword-trail-plan.html).
+// 궤적 셋 (Layout_Trail) 의 b8 상수와 t21 단면 배열, 파티클 깊이 셋의 t23,
+// VS → PS 구조체, 연기 줄무늬에 쓰는 값 노이즈.
 // 상수버퍼와 구조체 배치는 Graphics/ShaderConstants.h 의 TrailConstants·TrailSection 과 바이트 단위로 같아야 함.
 #ifndef SHERLOCK_TRAIL_HLSLI
 #define SHERLOCK_TRAIL_HLSLI
@@ -23,7 +24,8 @@ cbuffer Trail : register(b8)
     float trailPadding;
 }
 
-// 단면 하나 (32 바이트). 이웃한 두 단면이 사각형 하나. age < 0 이면 새 띠의 첫 단면 (실제 나이 = −age − 1) — 앞 단면과 잇지 않음.
+// 단면 하나 (32 바이트). 이웃한 두 단면이 사각형 하나.
+// age < 0 이면 새 띠의 첫 단면 (실제 나이 = −age − 1) — 앞 단면과 잇지 않음.
 struct TrailSection
 {
     float3 a;      // 밑동 (월드)
@@ -48,7 +50,8 @@ struct TrailVSOutput
 // ---- 값 노이즈 (상태 없음 — 같은 입력이면 같은 값, 스크린샷이 결정적) ----
 uint TrailHash(uint v)
 {
-    // PCG (Jarzynski & Olano 2020). Particle.hlsli 의 PcgHash 와 같은 식 (그 파일은 b8 을 다른 cbuffer 로 선언하므로 include 하지 않음).
+    // PCG (Jarzynski & Olano 2020). Particle.hlsli 의 PcgHash 와 같은 식
+    // (그 파일은 b8 을 다른 cbuffer 로 선언하므로 include 하지 않음).
     const uint state = v * 747796405u + 2891336453u;
     const uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
     return (word >> 22u) ^ word;

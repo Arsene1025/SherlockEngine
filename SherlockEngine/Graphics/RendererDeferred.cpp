@@ -14,24 +14,29 @@
 // docs/features/deferred-clustered-ssao/deferred-clustered-ssao-record.html.
 //
 // 디퍼드 프레임의 씬 패스 (RenderDeferredScene):
-//   1. GBuffer        view.hdr (발광) + GB0~GB3 + 속도 + 깊이에 deferred 항목을 그림. 조명은 계산하지 않음
-//   2. (배리어)        G-buffer → ShaderResource, 깊이 → DepthRead (라이팅·SSAO 가 SRV 로 읽음)
-//   3. Ssao           (켜져 있으면) 깊이·노멀 → ssaoRaw → 블러 → ssaoBlur  (RendererSsao.cpp)
-//   4. DeferredLight  풀스크린 삼각형 하나. 픽셀마다 G-buffer → SurfaceData → 포워드와 같은 조명 함수 → view.hdr 에 가산
-//      (피부 SSS 블러, 화면 공간 반사 — 켜져 있으면. RendererSss.cpp, RendererSsr.cpp)
+//   1. GBuffer        view.hdr (발광) + GB0~GB3 + 속도 + GB4 + 깊이에 deferred 항목을 그림.
+//                     조명은 계산하지 않음
+//   2. (배리어)       G-buffer → ShaderResource, 깊이 → DepthRead (라이팅·SSAO 가 SRV 로 읽음)
+//   3. Ssao           (켜져 있으면) 깊이·노멀 → ssaoRaw → 블러 → ssaoBlur (RendererSsao.cpp)
+//   4. DeferredLight  풀스크린 삼각형 하나.
+//                     픽셀마다 G-buffer → SurfaceData → 포워드와 같은 조명 함수 → view.hdr 에 가산
+//                     (피부 SSS 블러, 화면 공간 반사 — 켜져 있으면. RendererSss.cpp, RendererSsr.cpp)
 //   5. Forward        깊이 → DepthWrite. G-buffer 에 못 담는 불투명(unlit·투과·코팅 노멀 맵) → 하늘 → 블렌딩 (먼 것부터)
 // 뒤의 파티클·디버그 선 패스(RenderScenePass)는 포워드 경로와 같은 상태(hdr RenderTarget, depth DepthWrite)에서 이어받음.
 //
-// 포워드와 디퍼드가 같은 재질 함수(MaterialSurface.hlsli)와 조명 함수(Shading.hlsli)를 써서, 두 경로의 화면 차이는
-// G-buffer 양자화(8비트 albedo·F0·거칠기, FP16 옥타헤드럴 노멀)와 깊이에서 복원한 위치의 오차만 남음. 측정: 재질 디버그 뷰는
-// 최대 1, 조명 화면은 대부분 3 이하. 그림자 계수가 픽셀마다 급변하는 곳(노말맵이 옮긴 지역광 그림자 무늬)에서는 복원 위치의
-// 미세한 차이로 비교 결과가 뒤집히는 픽셀이 드문드문 생김 (기록 문서의 검증 절).
+// 포워드와 디퍼드가 같은 재질 함수(MaterialSurface.hlsli)와 조명 함수(Shading.hlsli)를 써서,
+// 두 경로의 화면 차이는 G-buffer 양자화(8비트 albedo·F0·거칠기, FP16 옥타헤드럴 노멀)와
+// 깊이에서 복원한 위치의 오차만 남음. 측정: 재질 디버그 뷰는 최대 1, 조명 화면은 대부분 3 이하.
+// 그림자 계수가 픽셀마다 급변하는 곳(노멀 맵이 옮긴 지역광 그림자 무늬)에서는
+// 복원 위치의 미세한 차이로 비교 결과가 뒤집히는 픽셀이 드문드문 생김 (기록 문서의 검증 절).
 
 namespace
 {
-	// G-buffer 포맷 (Shaders/GBuffer.hlsli 의 배치 표와 같아야 함). 이 배열의 [0]~[3] 은 MRT [1]~[4] (GB0~GB3), [4] 는 MRT [6]
-	// (GB4) — MRT [0] 은 view.hdr (발광), [5] 는 view.velocity (kVelocityFormat). GB4 를 속도 뒤에 둔 것은 기존 MRT 번호
-	// (SV_Target0~5) 를 그대로 두려고 (캐릭터 재질, docs/features/character-materials/character-materials-plan.html).
+	// G-buffer 포맷 (Shaders/GBuffer.hlsli 의 배치 표와 같아야 함).
+	// 이 배열의 [0]~[3] 은 MRT [1]~[4] (GB0~GB3), [4] 는 MRT [6] (GB4) 임.
+	// MRT [0] 은 view.hdr (발광), [5] 는 view.velocity (kVelocityFormat).
+	// GB4 를 속도 뒤에 둔 것은 기존 MRT 번호 (SV_Target0~5) 를 그대로 두기 위해서임
+	// (캐릭터 재질, docs/features/character-materials/character-materials-plan.html).
 	constexpr uint32_t kGBufferCount = 5;
 	constexpr Format kGBufferFormats[kGBufferCount] = {
 		Format::R8G8B8A8_UNORM_SRGB,   // GB0 albedo + AO
@@ -51,13 +56,15 @@ Format Renderer::GBufferFormat(uint32_t index)
 bool Renderer::CanUseDeferred(const Material& material) const
 {
 	// G-buffer 에 담지 못하는 것:
-	//   블렌딩 — 한 픽셀에 표면이 여럿 겹쳐야 하는데 G-buffer 는 한 픽셀에 표면 하나
-	//   unlit  — 조명을 안 받음 (알베도를 그대로 출력). 라이팅 패스를 거치면 안 됨
-	//   투과   — 확산을 줄이고 알파를 바꾸는 값을 저장할 칸이 없음. 지금은 IsBlended 가 투과 재질을 이미 블렌딩으로 분류하므로
-	//            아래 검사는 방어용 (IsBlended 규칙이 바뀌어도 G-buffer 로 오지 않게)
-	//   코팅 노멀 맵 — 세 번째 노멀을 저장할 칸이 없음 (코팅 노멀 = 기하 노멀로 가정하고 GB1 에 노멀 둘만 둠)
-	//   머리카락 — 설정 hairDeferred 를 끄면 포워드의 머리카락 PS 로 (docs/features/character-materials/character-materials-plan.html 4.8). 켜면 G-buffer 에
-	//            가닥 방향·기울임·투과를 담고 라이팅 머리카락 변형이 셰이딩 (stage5-plan 3.7)
+	//   블렌딩        한 픽셀에 표면이 여럿 겹쳐야 하는데 G-buffer 는 한 픽셀에 표면 하나
+	//   unlit         조명을 안 받음 (알베도를 그대로 출력). 라이팅 패스를 거치면 안 됨
+	//   투과          확산을 줄이고 알파를 바꾸는 값을 저장할 칸이 없음.
+	//                 지금은 IsBlended 가 투과 재질을 이미 블렌딩으로 분류하므로
+	//                 아래 검사는 방어용 (IsBlended 규칙이 바뀌어도 G-buffer 로 오지 않게)
+	//   코팅 노멀 맵  세 번째 노멀을 저장할 칸이 없음 (코팅 노멀 = 기하 노멀로 가정하고 GB1 에 노멀 둘만 둠)
+	//   머리카락      설정 hairDeferred 를 끄면 포워드의 머리카락 PS 로 그림
+	//                 (docs/features/character-materials/character-materials-plan.html 4.8).
+	//                 켜면 G-buffer 에 가닥 방향·기울임·투과를 담고 라이팅의 머리카락 변형이 셰이딩함 (stage5-plan 3.7)
 	if (IsBlended(material) || material.unlit) return false;
 	if (material.shadingModel == ShadingModel::Hair && !m_settings.hairDeferred) return false;
 	if (material.transmissionFactor > 0.0f) return false;
@@ -93,9 +100,11 @@ bool Renderer::CreateGBuffer(ViewTarget& view, const std::string& base)
 		}
 	}
 
-	// SSAO 타깃은 G-buffer 가 있을 때만 의미가 있음 (노멀을 GB1 에서 읽음). 실패해도 디퍼드는 됨 — t29 에 흰색을 꽂음.
+	// SSAO 타깃은 G-buffer 가 있을 때만 의미가 있음 (노멀을 GB1 에서 읽음).
+	// 실패해도 디퍼드는 됨 — t29 에 흰색을 꽂음.
 	CreateSsaoTargets(view, base);
-	// 피부 SSS 타깃 (GB0·GB4·깊이를 읽음)은 이 뷰가 SSS 를 처음 돌릴 때 만듦 (UseSss → EnsureSssTargets, stage5-plan 3.1).
+	// 피부 SSS 타깃 (GB0·GB4·깊이를 읽음)은 이 뷰가 SSS 를 처음 돌릴 때 만듦
+	// (UseSss → EnsureSssTargets, stage5-plan 3.1).
 	view.sssName = base;
 	view.sssFailed = false;
 	const TextureHandle ao = view.ssaoBlur.IsValid() ? view.ssaoBlur : m_textures.GetWhite();
@@ -114,8 +123,10 @@ bool Renderer::CreateGBuffer(ViewTarget& view, const std::string& base)
 		return false;
 	}
 
-	// 디퍼드 데칼의 장면 셋 (docs/features/decal/decal-plan.html 4.4). 순서 = CreateLayouts 의 decalSceneLayout: t23 깊이, t26 GB1, t32 GB4,
-	// t33 흰색 (색 드로우는 읽지 않음 — 노멀·거칠기 드로우는 복사본 셋을 씀). 못 만들면 이 뷰는 데칼 없이 그림 (RenderDecals 가 건너뜀).
+	// 디퍼드 데칼의 장면 셋 (docs/features/decal/decal-plan.html 4.4).
+	// 순서 = CreateLayouts 의 decalSceneLayout: t23 깊이, t26 GB1, t32 GB4,
+	// t33 흰색 (색 드로우는 이 슬롯을 읽지 않음 — 노멀·거칠기 드로우는 복사본 셋을 씀).
+	// 이 장면 셋을 못 만들면 이 뷰는 데칼 없이 그림 (RenderDecals 가 건너뜀).
 	view.decalCopyFailed = false;
 	const std::string decalSetName = "Set_DecalScene_" + base;
 	view.decalSceneSet = m_device->CreateResourceSet(ResourceSetDesc{
@@ -175,8 +186,9 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 		RenderPassDesc pass{
 			.colors = {
 				{ .texture = view.hdr, .load = LoadOp::Clear, .srgbView = false, .clearColor = { scene.clearColor[0], scene.clearColor[1], scene.clearColor[2], scene.clearColor[3] } },
-				// sRGB 포맷(GB0·GB2)은 텍스처 자체가 _SRGB 라 srgbView 를 켜지 않아도 쓸 때 인코딩함. GB3 는 UNORM(TYPELESS 리소스)
-				// 이라 srgbView = false 로 UNORM RTV 를 고름 — 켜면 금속성·F90 이 감마 인코딩된 채 저장됨.
+				// sRGB 포맷(GB0·GB2)은 텍스처 자체가 _SRGB 라 srgbView 를 켜지 않아도 쓸 때 인코딩함.
+				// GB3 는 UNORM(TYPELESS 리소스)이라 srgbView = false 로 UNORM RTV 를 고름 —
+				// 켜면 금속성·F90 이 감마 인코딩된 채 저장됨.
 				{ .texture = view.gbuffer[0], .load = LoadOp::Clear, .srgbView = false },
 				{ .texture = view.gbuffer[1], .load = LoadOp::Clear, .srgbView = false },
 				{ .texture = view.gbuffer[2], .load = LoadOp::Clear, .srgbView = false },
@@ -197,8 +209,11 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 		cmd.EndRenderPass();
 	}
 
-	// ---- 1a. 디퍼드 데칼 (docs/features/decal/decal-plan.html 4.3, RendererDecal.cpp): GB0·GB2·GB3 가 아직 렌더 타깃일 때 상자를 그려 섞음.
-	// 이 뷰에 보이는 데칼이 없으면 아무것도 하지 않음 (배리어도 없음). 그렸으면 GB1·GB4 는 ShaderResource, 깊이는 DepthRead 로 나옴 — 아래 2 가 이어받음.
+	// ---- 1a. 디퍼드 데칼 (docs/features/decal/decal-plan.html 4.3, RendererDecal.cpp) ----
+	// GB0·GB2·GB3 가 아직 렌더 타깃일 때 상자를 그려 섞음.
+	// 이 뷰에 보이는 데칼이 없으면 아무것도 하지 않음 (배리어도 없음).
+	// 그렸으면 GB1·GB4 는 ShaderResource, 깊이는 DepthRead 로 나옴 —
+	// 아래 2단계 (읽기 상태로 바꾸는 배리어) 가 이어받음.
 	RenderDecals(cmd, view, camera, viewIndex == 0, &view != &m_probeView);
 
 	// ---- 2. 읽기 상태로: G-buffer → SRV, 깊이 → DepthRead (DepthRead 는 픽셀 셰이더 SRV 읽기도 포함) ----
@@ -221,8 +236,10 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 	}
 
 	// ---- 4. 디퍼드 라이팅: 풀스크린 삼각형, 깊이 없음, view.hdr 에 가산 ----
-	// 피부 SSS (docs/features/character-materials/character-materials-plan.html 4.5): 그리기 목록에 디퍼드 피부가 있으면 SSS 변형 — 피부 픽셀의 확산 조도를
-	// sssDiffuse 에 따로 씀 (하늘 픽셀은 라이팅이 버리므로 0 으로 지우고 시작). 없으면 원래 PSO 그대로.
+	// 피부 SSS (docs/features/character-materials/character-materials-plan.html 4.5):
+	// 그리기 목록에 디퍼드 피부가 있으면 SSS 변형을 써서 피부 픽셀의 확산 조도를 sssDiffuse 에 따로 씀
+	// (하늘 픽셀은 라이팅이 버리므로 0 으로 지우고 시작).
+	// 없으면 보통 디퍼드 라이팅 PSO 를 그대로 씀.
 	const bool sss = !view.probeCapture && UseSss(view);
 	{
 		const std::string name = base + "DeferredLight";
@@ -299,7 +316,9 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 
 PipelineHandle Renderer::GetGBufferPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean, bool instanced, bool lodFade)
 {
-	// 메인 PSO (GetPipelineFor) 와 같은 키에서 블렌딩 비트만 뺀 것 — 블렌딩 재질은 G-buffer 로 오지 않음. 비트 12 = 바다 VS.
+	// 메인 PSO (GetPipelineFor) 와 같은 키에서 블렌딩·머리카락 비트(11·15)만 뺀 것 —
+	// 블렌딩 재질은 G-buffer 로 오지 않음.
+	// 비트 12 = 바다 VS.
 	const bool wireframe = m_settings.wireframe || material.wireframe;
 	const bool cullBack = m_settings.cullBack && !material.doubleSided;
 	const bool skinned = vertexFormat == VertexFormat::PositionColorNormalTexcoordTangentSkin;
@@ -325,9 +344,12 @@ PipelineHandle Renderer::GetGBufferPipelineFor(const Material& material, VertexF
 	desc.rtvFormats[6] = kGBufferFormats[4];  // GB4 (SV_Target6)
 	desc.rtvCount = 7;
 	desc.dsvFormat = Format::D24_UNORM_S8_UINT;
-	// 데칼 제외 스텐실 (docs/features/decal/decal-plan.html 4단계): 모든 G-buffer PSO 가 비트 kStencilNoDecal 을 씀 — 스키닝 메시 (캐릭터 옷·피부·머리카락)
-	// 는 1 (Replace, 참조값 = 그 비트), 나머지는 0 (Zero). 나머지도 써야 하는 이유: 깊이 프리패스가 없고 그리는 순서도 정해져 있지 않아,
-	// 캐릭터를 먼저 그린 뒤 그 앞의 기둥을 그리면 기둥 픽셀에 캐릭터의 비트가 남음. 깊이 실패는 Keep (가려진 드로우가 비트를 바꾸지 않음).
+	// 데칼 제외 스텐실 (docs/features/decal/decal-plan.html 4단계):
+	// 모든 G-buffer PSO 가 비트 kStencilNoDecal 을 씀 —
+	// 스키닝 메시 (캐릭터 옷·피부·머리카락) 는 1 (Replace, 참조값 = 그 비트), 나머지는 0 (Zero).
+	// 나머지도 써야 하는 이유: 깊이 프리패스가 없고 그리는 순서도 정해져 있지 않아,
+	// 캐릭터를 먼저 그린 뒤 그 앞의 기둥을 그리면 기둥 픽셀에 캐릭터의 비트가 남음.
+	// 깊이 실패는 Keep (가려진 드로우가 비트를 바꾸지 않음).
 	desc.depthStencil.stencilEnable = true;
 	desc.depthStencil.stencilReadMask = kStencilNoDecal;
 	desc.depthStencil.stencilWriteMask = kStencilNoDecal;

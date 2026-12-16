@@ -1,5 +1,5 @@
-// 파티클 시뮬레이션 셋 (Layout_ParticleSim, 이미터마다) 과 충돌 셋 (Layout_ParticleCollide). 컴퓨트 셰이더 4개
-// (Reset·Sim·Args·Emit) 가 같이 씀.
+// 파티클 시뮬레이션 셋 (Layout_ParticleSim, 이미터마다) 과 충돌 셋 (Layout_ParticleCollide).
+// 컴퓨트 셰이더 4개 (Reset·Sim·Args·Emit) 가 같이 씀.
 #ifndef SHERLOCK_PARTICLE_SIM_HLSLI
 #define SHERLOCK_PARTICLE_SIM_HLSLI
 
@@ -13,9 +13,11 @@
 //   u0 particlesRW      파티클 capacity 개
 //   u1 particleDead     사망 목록: 비어 있는 슬롯 번호. [0, 카운터 Dead) 가 유효
 //   u2 particleAliveIn  지난 프레임 생존 목록 (시뮬레이션이 읽음)
-//   u3 particleAliveOut 이번 프레임 생존 목록 (시뮬레이션·생성이 씀, 가산 이미터는 VS 가 t22 로 읽음 — 알파 이미터는 정렬 목록). 프레임마다 u2 와 바뀜
+//   u3 particleAliveOut 이번 프레임 생존 목록. 시뮬레이션·생성이 쓰며 프레임마다 u2 와 바뀜
+//                       (가산 이미터는 VS 가 t22 로 읽고, 알파 이미터는 정렬 목록을 씀)
 //   u4 particleCounters 개수들 (Particle.hlsli 의 kCounter*)
-//   u5 particleArgs     간접 인자 (raw). 바이트 0: 그리기 {6, 생존 수, 0, 0}, 바이트 16: 시뮬레이션 디스패치 {그룹 수, 1, 1}
+//   u5 particleArgs     간접 인자 (raw).
+//                       바이트 0: 그리기 {6, 생존 수, 0, 0}, 바이트 16: 시뮬레이션 디스패치 {그룹 수, 1, 1}
 RWStructuredBuffer<Particle> particlesRW : register(u0);
 RWStructuredBuffer<uint> particleDead : register(u1);
 RWStructuredBuffer<uint> particleAliveIn : register(u2);

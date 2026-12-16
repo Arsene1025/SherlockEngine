@@ -21,7 +21,8 @@ struct D3D11Buffer
 	ComPtr<ID3D11ShaderResourceView> srvs[kFrameCount];
 	// RWStructuredBuffer 뷰 (BufferBind_UnorderedAccess). Default 전용이라 복제본이 없음. 처음 요청될 때 만듦.
 	ComPtr<ID3D11UnorderedAccessView> uav;
-	// CommandList::Barrier(BufferHandle) 가 추적 (D3D11 에서는 검사용). 프레임 끝에 Common 으로 돌아감 (D3D12 의 감쇠와 맞춤).
+	// CommandList::Barrier(BufferHandle) 가 추적 (D3D11 에서는 검사용).
+	// 프레임 끝에 Common 으로 돌아감 (D3D12 의 감쇠와 맞춤).
 	ResourceState state = ResourceState::Common;
 
 	ID3D11Buffer* Get(uint32_t frameIndex) const
@@ -31,8 +32,9 @@ struct D3D11Buffer
 	}
 
 	// HLSL StructuredBuffer<T> 로 읽는 뷰. 원소 수 = size / stride.
-	// Raw 버퍼(BufferBind_Raw)면 ByteAddressBuffer 뷰: R32_TYPELESS + BUFFEREX RAW, 원소 = 4바이트 단위 (raw 뷰는
-	// BUFFEREX 차원으로만 만들 수 있음). raw 버퍼는 Default 전용이라 [0] 하나뿐임.
+	// Raw 버퍼(BufferBind_Raw)면 ByteAddressBuffer 뷰: R32_TYPELESS + BUFFEREX RAW, 원소 = 4바이트 단위
+	// (raw 뷰는 BUFFEREX 차원으로만 만들 수 있음).
+	// raw 버퍼는 Default 전용이라 srvs[0] 하나뿐임.
 	ID3D11ShaderResourceView* GetSRV(ID3D11Device* device, uint32_t frameIndex)
 	{
 		if (!(desc.bindFlags & BufferBind_ShaderResource)) return nullptr;

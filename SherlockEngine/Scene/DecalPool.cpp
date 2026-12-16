@@ -7,7 +7,8 @@ using namespace DirectX;
 
 namespace
 {
-	// 모든 풀이 함께 쓰는 순번 — 풀마다 따로 세면 순번이 겹쳐 뷰 상한에서 풀 사이의 오래된 순서가 틀리고, 같은 순번이 함께 빠짐.
+	// 모든 풀이 함께 쓰는 순번 — 풀마다 따로 세면 순번이 겹쳐
+	// 뷰 상한에서 풀 사이의 오래된 순서가 틀리고, 같은 순번이 함께 빠짐.
 	// 메인 스레드에서만 Spawn 하므로 원자적일 필요 없음
 	uint64_t g_nextSerial = 1;
 }
@@ -42,7 +43,8 @@ bool DecalPool::Spawn(const XMFLOAT3& position, const XMFLOAT3& normal, float ro
 	const float length = XMVectorGetX(XMVector3Length(n));
 	if (!(length > 1e-6f)) return false;
 	const XMVECTOR up = n / length;
-	// 기준 축: 노멀이 거의 수직 (바닥·천장) 이면 월드 Z, 아니면 월드 Y. X = 노멀 × 기준 — 바닥 (0,1,0) 이면 X = (1,0,0),
+	// 기준 축: 노멀이 거의 수직 (바닥·천장) 이면 월드 Z, 아니면 월드 Y.
+	// X = 노멀 × 기준 — 바닥 (0,1,0) 이면 X = (1,0,0),
 	// 벽 (0,0,−1) 이면 X = (1,0,0)·Z = (0,1,0) 이라 텍스처 위쪽 (+Z) 이 월드 위쪽.
 	const XMVECTOR reference = std::abs(XMVectorGetY(up)) > 0.999f ? XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f) : XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
 	XMVECTOR axisX = XMVector3Normalize(XMVector3Cross(up, reference));

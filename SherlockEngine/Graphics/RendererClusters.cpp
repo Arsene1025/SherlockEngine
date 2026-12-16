@@ -18,17 +18,20 @@ using namespace DirectX;   // 이 파일 안에서만
 //   ComputeLightBounds  조명 하나의 경계 구 — 감쇠가 정확히 0 이 되는 범위(range, 바깥 원뿔)를 담는 구라 보수적
 //   CullLights (3a)     메인 카메라 절두체로 지역광을 거르고, 그림자 후보를 "화면 기여도" 점수 순으로 줄 세움
 //                       → BuildShadowViews 가 이 순서로 아틀라스 타일 16 장을 나눠 줌
-//   BuildClusters (3b)  뷰마다: 화면 16×9 타일 × 깊이 24 슬라이스 = 3456 상자를 뷰 공간에 만들고, 지역광 경계 구와
-//                       겹치는 상자에 조명 번호를 넣음 → (시작, 개수) 격자 + 번호 목록
+//   BuildClusters (3b)  뷰마다: 화면 16×9 타일 × 깊이 24 슬라이스 = 3456 상자를 뷰 공간에 만들고,
+//                       지역광 경계 구와 겹치는 상자에 조명 번호를 넣음 → (시작, 개수) 격자 + 번호 목록
 //   UploadClusters      그 결과를 t30·t31 (프레임 셋, Dynamic) 에 올림. 셰이더 쪽은 Shaders/Clusters.hlsli
 //
-// BuildClusters·UploadClusters 는 이제 비교·대체 경로임 (--cluster-gpu=0, 또는 컴퓨트를 쓸 수 없을 때). 기본은 같은 결과를
-// 컴퓨트 셰이더로 만드는 GPU 비닝 — Graphics/RendererClusterBin.cpp, docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html. CullLights 는
-// 그림자 점수 때문에 어느 경로든 CPU 에서 돎.
+// BuildClusters·UploadClusters 는 이제 비교·대체 경로임 (--cluster-gpu=0, 또는 컴퓨트를 쓸 수 없을 때).
+// 기본은 같은 결과를 컴퓨트 셰이더로 만드는 GPU 비닝 — Graphics/RendererClusterBin.cpp,
+// docs/features/deferred-clustered-ssao/gpu-cluster-binning-record.html.
+// CullLights 는 그림자 점수 때문에 어느 경로든 CPU 에서 돎.
 //
-// 처음에 CPU 로 만든 이유: 이 엔진의 학습 순서상 컴퓨트 컬링 전에 "무엇을 어떻게 나누는가"를 눈으로 확인하려고. 조명마다 화면에
-// 걸친 타일·슬라이스 범위만 검사함. 측정: Debug ManyLights256 메인 뷰 약 5 ms (2026-11-18), Release Intel Sponza 촛불 1만 개
-// 씬 시점에 따라 3~17 ms (2026-11-21, docs/features/deferred-clustered-ssao/gpu-cluster-binning-test.html).
+// 처음에 CPU 로 만든 이유: 이 엔진의 학습 순서상 컴퓨트 컬링 전에 "무엇을 어떻게 나누는가"를 눈으로 확인하려고 함.
+// 구현은 조명마다 화면에 걸친 타일·슬라이스 범위만 검사함.
+// 측정: Debug ManyLights256 메인 뷰 약 5 ms (2026-11-18),
+// Release Intel Sponza 촛불 1만 개 씬에서는 시점에 따라 3~17 ms
+// (2026-11-21, docs/features/deferred-clustered-ssao/gpu-cluster-binning-test.html).
 
 namespace
 {
@@ -63,10 +66,11 @@ XMFLOAT4 Renderer::ComputeLightBounds(const GpuLight& light)
 	const float range = (std::max)(light.range, 0.0f);
 	if (light.type == static_cast<uint32_t>(LightType::Spot))
 	{
-		// 스팟 = 원뿔(반각 θ, 높이 = range) 과 반경 range 구의 교집합. 이것을 담는 작은 구:
-		//   θ ≤ 45°: 원뿔 밑면 원과 꼭짓점을 지나는 구. 중심 = 꼭짓점 + 방향 · h / (2 cosθ), 반지름 = h / (2 cosθ)
-		//   θ > 45°: 밑면 원을 적도로 하는 구. 중심 = 꼭짓점 + 방향 · h cosθ, 반지름 = h sinθ
-		//   θ ≥ 90°: 원뿔이 반구보다 넓음 → 포인트처럼 (꼭짓점, range)
+		// 스팟 = 원뿔(반각 θ, 높이 h = range) 과 반경 range 구의 교집합. 이것을 담는 작은 구:
+		//   θ ≤ 45°:        원뿔 밑면 원과 꼭짓점을 지나는 구.
+		//                   중심 = 꼭짓점 + 방향 · h / (2 cosθ), 반지름 = h / (2 cosθ)
+		//   45° < θ < 90°:  밑면 원을 적도로 하는 구. 중심 = 꼭짓점 + 방향 · h cosθ, 반지름 = h sinθ
+		//   θ ≥ 90°:        원뿔이 반구보다 넓음 → 포인트처럼 (꼭짓점, range)
 		const float cosTheta = std::clamp(light.outerConeCos, -1.0f, 1.0f);
 		if (cosTheta > 0.0f)
 		{
@@ -125,11 +129,14 @@ void Renderer::CullLights(const Camera& camera)
 		if (!visible)
 		{
 			++m_stats.lightsCulled;
-			// 컬링 고정 디버그 (lights 항목): camera 는 고정된 사본. 그리는 카메라의 클러스터는 m_lightBounds 를 직접 보고
-			// 거르므로 (m_lightVisible 은 그림자 타일에만 씀), 그대로 두면 고정 시점 밖 조명도 자유 시점 화면을 계속 비춤.
-			// w = 0 이면 CPU BuildClusters·GPU 비닝 둘 다 건너뜀 → 컬링된 조명의 빛이 꺼져 보임. 경계 배열이 두 뷰 공용이라
-			// 미리보기 뷰에도 걸리고, 클러스터드를 끈 ShadeAllLights 경로(t15 전부)에는 효과 없음. 고정이 아니면 화면 밖
-			// 조명은 원래 클러스터에 걸리지 않으므로 손대지 않음.
+			// 컬링 고정 디버그 (lights 항목): camera 는 고정된 사본.
+			// 그리는 카메라의 클러스터는 m_lightBounds 를 직접 보고 거르므로
+			// (m_lightVisible 은 그림자 타일 쪽과 에디터 조명 표시에만 씀),
+			// 컬링된 조명을 그대로 두면 고정 시점 밖 조명도 그리는 카메라의 화면을 계속 비춤.
+			// w = 0 으로 두면 CPU BuildClusters·GPU 비닝 둘 다 그 조명을 건너뜀 → 컬링된 조명의 빛이 꺼져 보임.
+			// 이 경계 배열은 메인 뷰와 미리보기 뷰 공용이라 이 효과가 미리보기 뷰에도 적용되고,
+			// 클러스터드를 끈 ShadeAllLights 경로(t15 전부)에는 효과 없음.
+			// 고정이 아니면 화면 밖 조명은 원래 경계 구가 클러스터 상자와 겹치지 않으므로 손대지 않음.
 			if (m_cullFrozen && m_cullFreezeParts.lights)
 			{
 				m_lightBounds[i].w = 0.0f;
@@ -138,10 +145,12 @@ void Renderer::CullLights(const Camera& camera)
 		}
 		++m_stats.lightsVisible;
 
-		// (2) 그림자 점수 = 화면에서 차지하는 정도 × 밝기. (r / D)² 은 경계 구가 화면에서 차지하는 입체각에 비례하는 근사
-		//     (카메라가 구 안이면 1). 지난 프레임에 그림자를 받았으면 가산점 — 점수가 비슷한 두 조명이 프레임마다 자리를
-		//     바꿔 그림자가 깜빡이는 것을 막음 (히스테리시스). 기록은 씬 조명 번호로 (정렬 뒤 번호는 프레임마다 같지만, 씬
-		//     편집으로 방향광이 늘면 밀림).
+		// (2) 그림자 점수 = 화면에서 차지하는 정도 × 밝기.
+		//     (r / D)² 은 경계 구가 화면에서 차지하는 입체각에 비례하는 근사 (카메라가 구 안이면 1).
+		//     지난 프레임에 그림자를 받았으면 가산점 — 점수가 비슷한 두 조명이
+		//     프레임마다 자리를 바꿔 그림자가 깜빡이는 것을 막음 (히스테리시스).
+		//     정렬 뒤 번호는 프레임마다 같지만 씬 편집으로 방향광이 늘면 밀리므로,
+		//     기록은 씬 조명 번호로 함.
 		if (light.castShadows == 0) continue;
 		const float dx = sphere.x - eye.x, dy = sphere.y - eye.y, dz = sphere.z - eye.z;
 		const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
@@ -204,8 +213,11 @@ void Renderer::BuildClusters(const Camera& camera, uint32_t width, uint32_t heig
 		sliceZ[k] = perspective ? nearZ * std::pow(farZ / nearZ, t) : nearZ + (farZ - nearZ) * t;
 	}
 
-	// ---- (2) 상자 3456 개 (뷰 공간 AABB). 타일의 NDC 사각형을 슬라이스의 앞·뒤 z 에서 뷰 공간으로 되돌린 꼭짓점 8 개를 감쌈 ----
-	// LH 투영의 x: 원근 x_ndc = (P00 · x + P20 · z) / z → x = (x_ndc − P20) · z / P00, 직교 x_ndc = P00 · x + P30 → x = (x_ndc − P30) / P00.
+	// ---- (2) 상자 3456 개 (뷰 공간 AABB) ----
+	// 타일의 NDC 사각형을 슬라이스의 앞·뒤 z 에서 뷰 공간으로 되돌린 꼭짓점 8 개를 감쌈.
+	// LH 투영의 x:
+	//   원근  x_ndc = (P00 · x + P20 · z) / z → x = (x_ndc − P20) · z / P00
+	//   직교  x_ndc = P00 · x + P30 → x = (x_ndc − P30) / P00
 	// y 도 같은 꼴 (P11, P21 / P31). 타일 y 는 위→아래 (SV_Position 방향) 라 NDC y 는 1 → −1.
 	struct Box
 	{
@@ -260,8 +272,8 @@ void Renderer::BuildClusters(const Camera& camera, uint32_t width, uint32_t heig
 		const int k0 = SliceOf((std::max)(c.z - r, nearZ), depthParams);
 		const int k1 = SliceOf((std::min)(c.z + r, farZ), depthParams);
 
-		// 타일 범위: 구를 감싼 뷰 공간 상자의 꼭짓점을 투영한 NDC 의 최소·최대. 원근에서 구가 near 평면에 걸치면(꼭짓점의
-		// z ≤ 0 이 생겨 투영이 뒤집힘) 화면 전체로 둠 — 보수적.
+		// 타일 범위: 구를 감싼 뷰 공간 상자의 꼭짓점을 투영한 NDC 의 최소·최대.
+		// 원근에서 구가 near 평면에 걸치면(꼭짓점의 z ≤ 0 이 생겨 투영이 뒤집힘) 화면 전체로 둠 — 보수적.
 		int x0 = 0, x1 = kClusterGridX - 1, y0 = 0, y1 = kClusterGridY - 1;
 		const bool crossesNear = perspective && (c.z - r <= nearZ);
 		if (!crossesNear)
@@ -354,8 +366,9 @@ void Renderer::EnsureClusterCapacity()
 	}
 	if (need <= m_clusterIndexCapacity) return;
 
-	// 두 배씩 (상한 kMaxClusterLightRefs — BuildClusters 가 이미 그 안으로 잘랐음). 프레임 셋(t31)이 옛 버퍼를 가리키므로
-	// 바인딩 기록을 비워 다음 UpdateFrameSet 이 셋을 다시 만들게 함 (UploadLights 의 조명 버퍼 확장과 같은 방식).
+	// 두 배씩 (상한 kMaxClusterLightRefs — BuildClusters 가 이미 그 안으로 잘랐음).
+	// 프레임 셋(t31)이 옛 버퍼를 가리키므로 바인딩 기록을 비워 다음 UpdateFrameSet 이 셋을 다시 만들게 함
+	// (UploadLights 의 조명 버퍼 확장과 같은 방식).
 	uint32_t capacity = (std::max)(m_clusterIndexCapacity, kInitialClusterLightRefs);
 	while (capacity < need)
 	{

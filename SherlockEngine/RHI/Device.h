@@ -35,8 +35,9 @@ namespace RHI
 		int width = 0;
 		int height = 0;
 		bool enableDebugLayer = true;   // Debug 빌드에서만 실제로 켜짐
-		// D3D12 GPU 기반 검증(GBV). enableDebugLayer 가 켜진 Debug 빌드에서만 의미가 있음. 셰이더 실행 시점의
-		// 리소스 상태·디스크립터 오류를 잡지만 매우 느려서 (첫 프레임 직전 1 분 넘게 멈춤) 기본은 끔. D3D11 은 무시.
+		// D3D12 GPU 기반 검증(GBV). enableDebugLayer 가 켜진 Debug 빌드에서만 의미가 있음.
+		// 셰이더 실행 시점의 리소스 상태·디스크립터 오류를 잡지만 매우 느려서 (첫 프레임 직전 1 분 넘게 멈춤)
+		// 기본은 끔. D3D11 은 무시.
 		bool enableGpuValidation = false;
 	};
 
@@ -58,23 +59,28 @@ namespace RHI
 		virtual uint32_t GetFrameIndex() const = 0;
 		virtual CommandList& GetCommandList() = 0;
 
-		// 가장 최근에 완료된 프레임의 타임스탬프. ticks[i] = 그 프레임에서 slot i 에 기록한 값 (기록 안 했으면 0),
-		// frequency = 초당 틱. 아직 어떤 프레임도 끝나지 않았으면 false. 호출해도 CPU 가 대기하지 않음
-		// (D3D12: 펜스가 이미 지난 슬롯, D3D11: 6프레임 전 쿼리 — kTimestampSets). C++20: (uint64_t*, count) → std::span.
-		// 호출자의 C 배열이 크기와 함께 넘어오므로 count 를 따로 적을 일이 없음. ticks.size() 가
-		// kMaxTimestamps 보다 크면 kMaxTimestamps 개까지만 채움.
+		// 가장 최근에 완료된 프레임의 타임스탬프를 돌려줌. 아직 어떤 프레임도 끝나지 않았으면 false.
+		//   ticks[i]   그 프레임에서 slot i 에 기록한 값 (기록 안 했으면 0).
+		//              ticks.size() 가 kMaxTimestamps 보다 크면 kMaxTimestamps 개까지만 채움.
+		//   frequency  초당 틱.
+		// 호출해도 CPU 가 대기하지 않음 (D3D12: 펜스가 이미 지난 슬롯, D3D11: 6프레임 전 쿼리 — kTimestampSets).
+		// C++20: (uint64_t*, count) → std::span.
+		// 호출자의 C 배열이 크기와 함께 넘어오므로 count 를 따로 적을 일이 없음.
 		virtual bool GetTimestampResults(std::span<uint64_t> ticks, uint64_t& frequency, uint64_t& frameNumber) = 0;
 
-		// 다음 EndFrame 에서 Present 직전의 백버퍼를 CPU 로 읽음 (스크린샷). 동기 방식: 그 프레임의 EndFrame
-		// 이 GPU 를 기다림. TakeReadbackResult 는 준비된 결과(RGBA8, 위→아래, 행 간격 = width*4)를 한 번
-		// 돌려주고 비움.
+		// 다음 EndFrame 에서 Present 직전의 백버퍼를 CPU 로 읽음 (스크린샷).
+		// 동기 방식: 그 프레임의 EndFrame 이 GPU 를 기다림.
+		// TakeReadbackResult 는 준비된 결과(RGBA8, 위→아래, 행 간격 = width*4)를 한 번 돌려주고 비움.
 		virtual void RequestBackBufferReadback() = 0;
 		virtual bool TakeReadbackResult(std::vector<uint8_t>& rgba, uint32_t& width, uint32_t& height) = 0;
 
-		// Staging 버퍼(BufferUsage::Staging, CommandList::CopyBuffer 의 대상)의 앞 size 바이트를 CPU 로 읽음. 기다리지 않음:
-		// GPU 가 아직 그 복사를 끝내지 않았으면 false (D3D11 은 DO_NOT_WAIT 로 물어봄). D3D12 는 그 복사를 기록한 프레임이
-		// kFrameCount 프레임 이상 지났어야 함 — BeginFrame 이 그 프레임의 펜스를 기다렸으므로 (호출자가 GetFrameIndex 슬롯마다
-		// 한 벌씩 두고, 같은 슬롯을 다음에 쓰기 전에 읽으면 됨). 버퍼 단위 비동기 리드백 (GPU 통계를 몇 프레임 늦게 읽는 용도).
+		// Staging 버퍼(BufferUsage::Staging, CommandList::CopyBuffer 의 대상)의 앞 size 바이트를 CPU 로 읽음.
+		// 버퍼 단위 비동기 리드백 (GPU 통계를 몇 프레임 늦게 읽는 용도).
+		// 기다리지 않음:
+		//   D3D11  GPU 가 아직 그 복사를 끝내지 않았으면 false (DO_NOT_WAIT 로 물어봄).
+		//   D3D12  끝났는지 검사하지 않으므로, 그 복사를 기록한 프레임이 kFrameCount 프레임 이상 지났어야 함
+		//          (그때는 BeginFrame 이 그 프레임의 펜스를 이미 기다렸으므로 안전함).
+		//          호출자가 GetFrameIndex 슬롯마다 한 벌씩 두고, 같은 슬롯을 다음에 쓰기 전에 읽으면 됨.
 		virtual bool ReadStagingBuffer(BufferHandle buffer, void* out, uint32_t size) = 0;
 
 		virtual void Resize(int width, int height) = 0;
@@ -88,30 +94,38 @@ namespace RHI
 		// Dynamic: 이 프레임 슬롯의 내용을 통째로 교체 (size ≤ desc.size). Default: 전체 크기로만 갱신.
 		virtual void UpdateBuffer(BufferHandle handle, const void* data, uint32_t size) = 0;
 
-		// subresources 는 서브리소스마다 하나(GetArraySize(desc) × desc.mipLevels 개, 면 우선 순서 —
-		// ResourceDesc.h). 2D 면 밉 레벨마다 하나. 비어 있으면(기본값) 빈 텍스처. desc.dimension =
-		// TextureCube 는 정사각형 ShaderResource 전용. DepthStencil | ShaderResource 조합(그림자 맵·씬 깊이)은
-		// 백엔드가 TYPELESS + 포맷별 뷰로 만듦. C++20: (포인터, 개수) → std::span.
-		// std::vector<TextureSubresource> 를 그대로 넘김.
+		// subresources 는 서브리소스마다 하나 (GetArraySize(desc) × desc.mipLevels 개, 면 우선 순서 — ResourceDesc.h).
+		// 2D 텍스처일 때는 밉 레벨마다 하나. 비어 있으면(기본값) 빈 텍스처.
+		// 큐브 텍스처(desc.dimension = TextureCube·TextureCubeArray)는 정사각형이어야 하고
+		// 렌더 타깃·깊이가 될 수 없음 (ShaderResource 와 UnorderedAccess 는 됨).
+		// DepthStencil | ShaderResource 조합(그림자 맵·씬 깊이)은 백엔드가 TYPELESS + 포맷별 뷰로 만듦.
+		// C++20: (포인터, 개수) → std::span. std::vector<TextureSubresource> 를 그대로 넘김.
 		virtual TextureHandle CreateTexture(const TextureDesc& desc, std::span<const TextureSubresource> subresources = {}) = 0;
 		virtual void DestroyTexture(TextureHandle handle) = 0;
-		// 2D 텍스처 밉 0 의 사각형 (x, y, width, height) 를 data 로 덮어씀. 블록 압축이 아닌 형식만, rowPitch 는 data 의 행 간격.
-		// 게임 UI 글리프 아틀라스가 프레임마다 새 글자 영역을 올림 (docs/features/ui-canvas/ui-canvas-plan.html 2단계).
-		// 텍스처는 ShaderResource 상태여야 하고 끝나도 ShaderResource. D3D11 은 UpdateSubresource(즉시 컨텍스트 순서),
-		// D3D12 는 초기 데이터와 같은 업로드 리스트(CopyTextureRegion + 배리어) — 이번 프레임 커맨드 리스트보다 먼저 실행됨.
-		// 앞 프레임들의 읽기는 같은 큐의 앞쪽이라 덮어쓰기 전에 끝남. 묶음(BeginResourceUploads) 밖이면 곧바로 제출하고 기다림.
+		// 2D 텍스처 밉 0 의 사각형 (x, y, width, height) 를 data 로 덮어씀.
+		// 블록 압축이 아닌 형식만 지원하며, rowPitch 는 data 의 행 간격.
+		// 게임 UI 글리프 아틀라스가 프레임마다 새 글자 영역을 올림
+		// (docs/features/ui-canvas/ui-canvas-plan.html 2단계).
+		// 텍스처는 ShaderResource 상태여야 하고 끝나도 ShaderResource.
+		//   D3D11  UpdateSubresource (즉시 컨텍스트 순서).
+		//   D3D12  초기 데이터와 같은 업로드 리스트(CopyTextureRegion + 배리어) —
+		//          이번 프레임 커맨드 리스트보다 먼저 실행됨.
+		//          앞 프레임들의 읽기는 같은 큐의 앞쪽이라 덮어쓰기 전에 끝남.
+		//          묶음(BeginResourceUploads) 밖이면 곧바로 제출하고 기다림.
 		virtual bool UpdateTexture(TextureHandle handle, uint32_t x, uint32_t y, uint32_t width, uint32_t height, const void* data, uint32_t rowPitch) = 0;
 		// Resize 할 때마다 새로 만들어짐. 프레임을 넘겨 보관하지 말 것.
 		virtual TextureHandle GetBackBuffer() const = 0;
-		// 깊이 버퍼는 장치가 갖지 않음. 그리는 쪽(Renderer)이 출력 크기에 맞춰 만들고 소유함 — 에디터의 씬
-		// 뷰와 게임 모드가 같은 경로를 타고, 후처리(SSAO·디퍼드)가 깊이를 SRV 로 읽을 수 있음.
+		// 깊이 버퍼는 장치가 갖지 않음. 그리는 쪽(Renderer)이 출력 크기에 맞춰 만들고 소유함 —
+		// 에디터의 씬 뷰와 게임 모드가 같은 경로를 타고, 후처리(SSAO·디퍼드)가 깊이를 SRV 로 읽을 수 있음.
 
 		// ---- 초기 데이터 업로드 묶기 ----
-		// Begin 과 End 사이에 초기 데이터와 함께 만든 버퍼·텍스처의 GPU 복사를 한 번에 제출함. D3D12 는 리소스마다
-		// "제출 → GPU 대기"를 하지 않고 End 에서 한 번만 기다림 (묶지 않으면 CreateBuffer/CreateTexture 가 즉시
-		// 동기 업로드함). D3D11 은 생성 시 드라이버가 복사하므로 아무 일도 하지 않음. 중첩 가능 (가장 바깥 End
-		// 에서 제출). 묶음 안에서 만든 리소스는 End 뒤에 그리는 명령에서만 쓸 것 — 같은 프레임의 드로우는 EndFrame
-		// 에서 제출되므로 Render 안에서 묶는 것은 안전함.
+		// Begin 과 End 사이에 초기 데이터와 함께 만든 버퍼·텍스처의 GPU 복사를 한 번에 제출함.
+		//   D3D12  리소스마다 "제출 → GPU 대기"를 하지 않고 End 에서 한 번만 기다림
+		//          (묶지 않으면 CreateBuffer/CreateTexture 가 즉시 동기 업로드함).
+		//   D3D11  생성 시 드라이버가 복사하므로 아무 일도 하지 않음.
+		// 중첩 가능 (가장 바깥 End 에서 제출).
+		// 묶음 안에서 만든 리소스는 End 뒤에 그리는 명령에서만 쓸 것 —
+		// 같은 프레임의 드로우는 EndFrame 에서 제출되므로, Render 안에서 묶고 끝낸 뒤 같은 프레임에 그리는 것은 안전함.
 		virtual void BeginResourceUploads() = 0;
 		virtual void EndResourceUploads() = 0;
 
@@ -123,9 +137,9 @@ namespace RHI
 
 		virtual PipelineHandle CreatePipeline(const PipelineStateDesc& desc) = 0;   // 같은 Desc 면 같은 핸들을 돌려줌(캐시)
 		virtual size_t GetPipelineCount() const = 0;
-		// 컴퓨트 PSO. 그래픽스와 캐시·핸들 타입이 따로임 (PipelineTypes.h 의 ComputePipelineDesc). 같은 Desc 면 같은
-		// 핸들. 컴퓨트를 지원하지 않는 백엔드는 에러를 한 번 남기고 빈 핸들을 돌려줌 — 호출 쪽은 IsValid() 로 보고
-		// 그래픽스 경로로 돌아감.
+		// 컴퓨트 PSO. 그래픽스와 캐시·핸들 타입이 따로임 (PipelineTypes.h 의 ComputePipelineDesc).
+		// 같은 Desc 면 같은 핸들. 컴퓨트를 지원하지 않는 백엔드는 에러를 한 번 남기고 빈 핸들을 돌려줌 —
+		// 호출 쪽은 IsValid() 로 보고 그래픽스 경로로 돌아감.
 		virtual ComputePipelineHandle CreateComputePipeline(const ComputePipelineDesc& desc) = 0;
 		virtual void InvalidatePipelines() = 0;   // 그래픽스·컴퓨트 캐시를 전부 버림. 이전 핸들은 무효가 됨. 셰이더 핫리로드 뒤에 호출.
 

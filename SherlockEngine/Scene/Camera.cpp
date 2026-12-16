@@ -8,20 +8,22 @@ using namespace DirectX;   // 이 파일 안에서만
 
 namespace
 {
-	// 90도보다 살짝 작게 제한함. 정확히 90도면 forward가 up과 나란해져 right가 정의되지 않음.
+	// 90도보다 살짝 작게 제한함.
+	// 정확히 90도면 forward가 월드 up과 나란해져 GetYaw가 yaw를 구할 수 없음 (아래 ClampPitch 메모).
 	constexpr float kPitchLimit = XM_PIDIV2 - 0.01f;
 
 	/*
 	카메라를 Yaw로 돌릴 때 360도로 계속 돌릴 수 있어야 하는데 각도를 그대로 두면 Yaw의 값이 끝도 없이 커지거나 작아진다
 	따라서 각도를 360도 더하거나 빼서 각도가 일정한 범위 안에 존재하도록 만드는 것
 	정확히 360도를 빼기 때문에 카메라가 회전할 일은 없음
-	while을 사용함으로서 입력이 얼마가 되든 [−π, π]로 돌아오는걸 보장.
+	if가 아니라 while을 사용해서 여러 바퀴만큼 벗어난 값도 [−π, π]로 돌아옴.
 	*/
 	float WrapAngle(float angle)
 	{
-		// [−π, π] 범위로 되돌림. 오래 돌려도 값이 계속 커지지 않아 값이 커짐으로서 생기는 정밀도 손실을 막음.
-		// float는 유효 숫자의 개수가 고정되어있음, 값이 커지면 자릿수를 정수 쪽에서 사용하고 소수 쪽에 남는
-		// 자릿수가 줄어듬. 소수 자리수가 줄어들면 필연적으로 정밀도가 손실됨.
+		// [−π, π] 범위로 되돌림. 오래 돌려도 값이 계속 커지지 않아 값이 커짐으로써 생기는 정밀도 손실을 막음.
+		// float는 유효 숫자의 개수가 고정되어 있음.
+		// 값이 커지면 자릿수를 정수 쪽에서 사용하고 소수 쪽에 남는 자릿수가 줄어듦.
+		// 소수 자릿수가 줄어들면 필연적으로 정밀도가 손실됨.
 		while (angle > XM_PI)
 		{
 			angle -= XM_2PI;
@@ -33,8 +35,10 @@ namespace
 		return angle;
 	}
 	/*
-	Pitch를 클램프로 처리하는 이유 -> 카메라를 올렸을 때 90도가 되면 월드의 UP벡터와 카메라의 Foward벡터가 일치함.
-	그렇게 되면 LookAt계산의 외적이 0이 되어버리고 90도가 넘으면 화면이 뒤집힘.
+	Pitch를 클램프로 처리하는 이유 -> 카메라를 올렸을 때 90도가 되면 월드의 UP벡터와 카메라의 Forward벡터가 일치함(내리면 반대 방향으로 나란함).
+	이 카메라는 GetYaw에서 Forward의 x, z로 yaw를 구하는데, 그때 둘 다 0이 되어 yaw를 알 수 없게 됨.
+	(LookAt에 월드 UP을 넣는 방식이라면 외적이 0이 되어 Right를 구할 수 없음)
+	90도가 넘으면 화면이 뒤집힘.
 	이를 막기위해 90도보다 0.01 rad(약 0.57도) 작은 약 89.43도로 Pitch를 Clamp함 (kPitchLimit).
 	*/
 	float ClampPitch(float pitch)
@@ -91,8 +95,8 @@ void Camera::SetRotation(const XMMATRIX& rotation)
 
 float Camera::GetYaw() const
 {
-	// forward = (cos p·sin y, −sin p, cos p·cos y) 를 거꾸로 풀면 yaw = atan2(f.x, f.z). roll 은 forward 를
-	// 바꾸지 않으므로 무관함.
+	// forward = (cos p·sin y, −sin p, cos p·cos y) 를 거꾸로 풀면 yaw = atan2(f.x, f.z).
+	// roll 은 forward 를 바꾸지 않으므로 무관함.
 	XMFLOAT3 f;
 	XMStoreFloat3(&f, GetForward());
 	return atan2f(f.x, f.z);
@@ -108,8 +112,8 @@ float Camera::GetPitch() const
 float Camera::GetRoll() const
 {
 	// roll 이 0 일 때의 right/up(월드 +Y 기준)을 만들고, 실제 up 이 그 두 축 사이에서 얼마나 돌아 있는지 잼.
-	// XMMatrixRotationRollPitchYaw(p, y, r) 로 만든 행렬에 대해 r 을 그대로 돌려줌 (부호까지). 자동 검증
-	// 로그와 DebugUI 가 씀.
+	// XMMatrixRotationRollPitchYaw(p, y, r) 로 만든 행렬에 대해 r 을 그대로 돌려줌 (부호까지).
+	// 자동 검증 로그와 DebugUI 가 씀.
 	const XMVECTOR forward = GetForward();
 	const XMVECTOR worldUp = XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
 	if (fabsf(XMVectorGetY(forward)) > 0.9999f) return 0.0f;                             // 수직으로 보면 roll 과 yaw 를 구분할 수 없음 (짐벌락). 0 으로 보고함
@@ -206,16 +210,16 @@ XMMATRIX Camera::GetViewProjectionMatrix() const
 void Camera::UpdateViewMatrix()
 {
 	// 카메라의 월드 변환 = R · T. 뷰행렬은 그 역행렬임.
-	// 회전 행렬은 직교이므로 역행렬이 전치이고, 평행이동의 역은 부호 반전이라
-	// 일반 역행렬을 구할 필요는 없지만, "뷰 = 월드의 역"이라는 정의를 코드에
-	// 그대로 남기기 위해 XMMatrixInverse를 씀. 프레임당 한 번이라 비용은 무시할 만함.
+	// 회전 행렬은 직교이므로 역행렬이 전치이고, 평행이동의 역은 부호 반전이라 일반 역행렬을 구할 필요는 없지만,
+	// "뷰 = 월드의 역"이라는 정의를 코드에 그대로 남기기 위해 XMMatrixInverse를 씀.
+	// 프레임당 한 번이라 비용은 무시할 만함.
 	const XMMATRIX world = GetRotationMatrix() * XMMatrixTranslation(m_position.x, m_position.y, m_position.z);
 	const XMMATRIX view = XMMatrixInverse(nullptr, world);
 
 #if defined(_DEBUG)
 	// 같은 결과를 내야 하는 전용 함수(XMMatrixLookToLH)와 대조함. 기저 벡터의 정의가 어긋나면 여기서 잡힘.
-	// forward/up 을 저장 행렬에서 읽으므로 roll 이 있어도 성립함 (LookToLH 는 up 이 forward 와 직교하면 그
-	// 기저를 그대로 씀).
+	// forward/up 을 저장 행렬에서 읽으므로 roll 이 있어도 성립함
+	// (LookToLH 는 up 이 forward 와 직교하면 그 기저를 그대로 씀).
 	const XMMATRIX lookTo = XMMatrixLookToLH(XMLoadFloat3(&m_position), GetForward(), GetUp());
 	for (int row = 0; row < 4; ++row)
 	{

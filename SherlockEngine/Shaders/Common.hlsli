@@ -1,24 +1,29 @@
 // SherlockEngine 공용 셰이더 헤더: 모든 셰이더가 쓰는 상수·b0 PerFrame·수학 함수만 둠.
-// 나머지는 C++ 바인딩 셋 (Graphics/Renderer.cpp 의 CreateLayouts, Layout_*) 단위로 나눈 헤더에 있음 — 셋 하나의 선언은
-// 그 셋의 헤더에만 두고, 셰이더 하나만 쓰는 슬롯은 그 셰이더 파일에 둠:
-//   Lighting.hlsli      Layout_Frame 의 나머지 (조명·그림자·환경·IBL)
-//   Mesh.hlsli          Layout_Object 의 b1·b7·b13 (오브젝트·스킨 팔레트·지난 팔레트) 와 메시 정점 입출력
-//   Ocean.hlsli         Layout_Object 의 b9 (바다 파도) 와 Gerstner 합
-//   Rain.hlsli          Layout_Frame 의 t24 (비 차폐 맵) 와 젖음 · 비 셋 (Layout_Rain 의 b8) 은 RAIN_DRAW 를 정의한 빗줄기·튐 셰이더만
-//   Material.hlsli      Layout_Material
-//   Post.hlsli          Layout_Post · Layout_BlurCompute · Layout_BlurWeights 공용 (b4, t20)
-//   Sky.hlsli           스카이박스 VS → PS
-//   Particle.hlsli      파티클 공용 (b8, t23, Particle) · ParticleSim.hlsli 시뮬레이션 셋 · ParticleSort.hlsli 정렬 셋
-//   Shading.hlsli       표면 조명 계산 (SurfaceData, 환경광, 조명 루프, 그림자) — 포워드·디퍼드 공용. 셋 선언 없음
-//   Clusters.hlsli      Layout_Frame 의 클러스터 버퍼 (t30, t31) 와 픽셀 → 클러스터 계산
-//   ClusterBin.hlsli    Layout_ClusterBin (b13, t7, u0~u5) — GPU 클러스터 비닝 컴퓨트
+// 나머지는 C++ 바인딩 셋 (Graphics/Renderer.cpp 의 CreateLayouts, Layout_*) 단위로 나눈 헤더에 있음 —
+// 셋 하나의 선언은 그 셋의 헤더에만 두고, 셰이더 하나만 쓰는 슬롯은 그 셰이더 파일에 둠:
+//   Lighting.hlsli         Layout_Frame 의 나머지 (조명·그림자·환경·IBL)
+//   Mesh.hlsli             Layout_Object 의 b1·b7·b13 (오브젝트·스킨 팔레트·지난 팔레트) 와 메시 정점 입출력
+//   Ocean.hlsli            Layout_Object 의 b9 (바다 파도) 와 Gerstner 합
+//   Rain.hlsli             Layout_Frame 의 t24 (비 차폐 맵)·t43 (웅덩이 파동 기울기·높이) 와 젖음.
+//                          비 셋 (Layout_Rain 의 b8) 은 RAIN_DRAW 를 정의한 빗줄기·튐 셰이더만 선언함
+//   Material.hlsli         Layout_Material
+//   Post.hlsli             Layout_Post · Layout_BlurCompute · Layout_BlurWeights 공용 (b4, t20)
+//   Sky.hlsli              스카이박스 VS → PS
+//   Particle.hlsli         파티클 공용 (b8, t23, Particle)
+//   ParticleSim.hlsli      시뮬레이션 셋
+//   ParticleSort.hlsli     정렬 셋
+//   Shading.hlsli          표면 조명 계산 (SurfaceData, 환경광, 조명 루프, 그림자) — 포워드·디퍼드 공용. 셋 선언 없음
+//   Clusters.hlsli         Layout_Frame 의 클러스터 버퍼 (t30, t31) 와 픽셀 → 클러스터 계산
+//   ClusterBin.hlsli       Layout_ClusterBin (b13, t7, u0~u5) — GPU 클러스터 비닝 컴퓨트
 //   MaterialSurface.hlsli  재질 셋 → SurfaceData (포워드 BasicPS · G-buffer PS)
-//   GBuffer.hlsli       Layout_GBuffer (t23 깊이, t25~t28 G-buffer, t29 SSAO) 와 G-buffer → SurfaceData
-//   Ssao.hlsli          Layout_Ssao (b12, t23, t26, t29)
-//   Temporal.hlsli      Layout_Temporal (t23 깊이, t7 속도, t24 히스토리 + Post.hlsli 의 b4·t13·s6) — 속도 디버그·모션 블러·TAA
-//   Velocity.hlsli      속도 버퍼 값 계산 (셋 선언 없음)
-//   UI.hlsli            게임 UI 셋 (Layout_UICommon·Layout_UITexture). 이 파일을 include 하지 않음
-//   Outline.hlsli       Layout_Outline 의 b4 (선택 외곽선) 와 화면 공간 부풀리기
+//   GBuffer.hlsli          Layout_GBuffer (t23 깊이, t25~t28 G-buffer, t29 SSAO, t32 GB4) 와 G-buffer → SurfaceData
+//   Ssao.hlsli             Layout_Ssao (b12, t23, t26, t29)
+//   Temporal.hlsli         Layout_Temporal (t23 깊이, t7 속도, t24 히스토리 + Post.hlsli 의 b4·t13·s6) —
+//                          속도 디버그·모션 블러·TAA
+//   Velocity.hlsli         속도 버퍼 값 계산 (셋 선언 없음)
+//   UI.hlsli               게임 UI 셋 (Layout_UICommon·Layout_UITexture). 이 파일을 include 하지 않음
+//   Outline.hlsli          Layout_Outline 의 b4 (선택 외곽선) 와 화면 공간 부풀리기
+//
 // 깊이 → 뷰 z·월드 위치·뷰 위치 복원과 옥타헤드럴 노멀 인코딩은 디퍼드 라이팅·SSAO 가 함께 쓰므로 이 파일에 둠.
 // 셰이더가 include 하는 헤더는 (재귀로) .cso 신선도 검사와 핫리로드 감시 대상 (ShaderCompiler::ListIncludeFiles).
 //
@@ -33,7 +38,7 @@
 static const float EPSILON = 0.0001f;
 static const float PI = 3.14159265f;
 
-// b0: 프레임에 한 번 (뷰마다 — 미리보기 패스가 다른 카메라로 다시 올림). VS와 PS 모두 읽음. (672바이트)
+// b0: 프레임에 한 번 (뷰마다 — 미리보기 패스가 다른 카메라로 다시 올림). VS와 PS 모두 읽음. (1088바이트)
 cbuffer PerFrame : register(b0)
 {
     matrix view;
@@ -52,10 +57,11 @@ cbuffer PerFrame : register(b0)
     float4 clusterParams;     // x = 클러스터드 켜짐, y = 원근(1)/직교(0), z = near, w = far
     float4 clusterDepth;      // slice = floor(f(z) · x + y). 원근 f = log2, 직교 f = z
     float4 aoParams;          // x = SSAO 결과 있음, y = 0 min(재질 AO, SSAO) / 1 곱, z = 머리카락 디더 알파 (TAA 가 켜진 뷰 + 설정, Hair.hlsli)
-    // 속도 버퍼·TAA. proj·viewProj·invViewProj 는 TAA 가 켜지면 지터가 들어간 값이고, 속도는 아래 지터 없는 두 행렬로 계산함
+    // 속도 버퍼·TAA. proj·viewProj·invViewProj 는 TAA 가 켜지면 지터가 들어간 값이고,
+    // 속도는 아래 지터 없는 두 행렬로 계산함
     matrix unjitteredViewProj;      // 이번 프레임, 지터 없음
     matrix prevUnjitteredViewProj;  // 지난 프레임, 지터 없음 (이 뷰에 지난 프레임이 없으면 unjitteredViewProj 와 같음)
-    float4 temporalParams;          // xy = 이번 지터 (NDC), z = TAA 히스토리 유효, w = 지터 위상 (0~7)
+    float4 temporalParams;          // xy = 이번 지터 (NDC), z = TAA 히스토리 유효, w = 프레임 번호 % 8
     // 비 (Rain.hlsli, docs/features/rain/rain-plan.html). 비가 없으면 모두 0
     float4 rainParams;    // x = 빗줄기 세기, y = 젖음, z = 차폐 맵 있음, w = 비 시간 (초, 감음)
     float4 rainMapXZ;     // xy = 차폐 맵 최소 모서리 월드 xz, z = 1 / 한 변, w = 텍셀 크기 (m)
@@ -69,8 +75,10 @@ cbuffer PerFrame : register(b0)
     float4 probeData[24];   // 프로브마다 셋: (상자 최소, 섞임 거리), (상자 최대, 세기), (찍은 자리, 큐브 번호). 24 = 3 × kMaxReflectionProbes
 }
 
-// 깊이 버퍼 값(0..1) → 뷰 공간 z (카메라 앞쪽 거리). LH 투영: 원근 d = (P22 · z + P32) / z, 직교 d = P22 · z + P32.
-// proj 는 C++ 의 행 벡터 행렬을 전치해서 올렸으므로 HLSL 의 proj[r][c] 가 C++ 의 M(r, c) 와 같음. 원근이면 proj[2][3] = 1.
+// 깊이 버퍼 값(0..1) → 뷰 공간 z (카메라 앞쪽 거리).
+// LH 투영: 원근 d = (P22 · z + P32) / z, 직교 d = P22 · z + P32.
+// proj 는 C++ 의 행 벡터 행렬을 전치해서 올렸으므로 HLSL 의 proj[r][c] 가 C++ 의 M(r, c) 와 같음.
+// 원근이면 proj[2][3] = 1.
 float ViewDepthFromDevice(float deviceDepth)
 {
     const float p22 = proj[2][2];

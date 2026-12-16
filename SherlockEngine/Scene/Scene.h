@@ -54,11 +54,16 @@ struct MeshSource
 	bool CreatePrimitive(Mesh& out) const;
 };
 
-// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html): 카메라와 오브젝트 경계 구 중심의 거리가 distance(m) 이상이면
-// nearMesh 대신 farMesh 를 그림 (예: 풀 덤불 → 교차 판 카드). 씬 파일 meshes 항목의 farMesh(메시 번호)·farDistance·farFadeBand.
-// distance 앞뒤 fadeBand(m) 구간에서는 두 메시를 디더로 나눠 그려 툭 바뀌지 않게 함 (Renderer 의 크로스페이드, 0 = 바로 바꿈).
-// 메시는 모델 메시를 여러 씬이 함께 쓰므로 연결은 Mesh 가 아니라 씬이 들고 있음. 한 단계만 (farMesh 의 연결은 따라가지 않음).
-// 이름에 near/far 를 그대로 쓰지 않는 이유: Windows 헤더(minwindef.h)가 near·far 를 빈 매크로로 정의함.
+// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html).
+// 카메라와 오브젝트 경계 구 중심의 거리가 distance(m) 이상이면
+// nearMesh 대신 farMesh 를 그림 (예: 풀 덤불 → 교차 판 카드).
+// 씬 파일 meshes 항목의 farMesh(메시 번호)·farDistance·farFadeBand 로 저장됨.
+// distance 를 가운데에 둔 전체 폭 fadeBand(m) 구간(앞뒤 절반씩)에서는
+// 두 메시를 디더로 나눠 그려 툭 바뀌지 않게 함 (Renderer 의 크로스페이드, 0 = 바로 바꿈).
+// 메시는 모델 메시를 여러 씬이 함께 쓰므로 연결은 Mesh 가 아니라 씬이 들고 있음.
+// 한 단계만 적용됨 (farMesh 의 연결은 따라가지 않음).
+// 이름에 near/far 를 그대로 쓰지 않는 이유:
+// Windows 헤더(minwindef.h)가 near·far 를 빈 매크로로 정의함.
 struct MeshLod
 {
 	const Mesh* nearMesh = nullptr;
@@ -68,16 +73,19 @@ struct MeshLod
 };
 
 // 씬의 환경 — 배경(스카이박스)과 환경광(IBL)과 출력(노출·톤매핑).
+// 이 환경 설정은 씬 전체에 하나뿐이고 트랜스폼이 없으므로
+// GameObject 가 아니라 주변광처럼 씬이 값 멤버로 둠.
 //
-// 큐브맵·LUT 는 재질 텍스처처럼 핸들이 아니라 이름으로 참조하고, 이름 → GPU 텍스처 변환은 Renderer 가 함.
+// 큐브맵·LUT 는 재질 텍스처처럼 핸들이 아니라 이름으로 참조하고,
+// 이름 → GPU 텍스처 변환은 Renderer 가 함.
 //   - 빈 문자열: 없음
-//   - 내장: "builtin:sky" (절차적 하늘 그라데이션), "builtin:skyfaces" (면마다 다른 색 — 방향 검증용)
-//   - 파일: Assets/Textures/ 기준 상대 경로, 또는 "asset:<Assets 기준 상대 경로>". 큐브는 큐브 DDS 나 면
-//     이미지 6장이 든 폴더, LUT 는 2D 이미지(보통 부동소수점 DDS)
-// 씬 전체에 하나뿐이고 트랜스폼이 없으므로 GameObject 가 아니라 주변광과 같은 값으로 둠.
+//   - 내장: "builtin:sky" (절차적 하늘 그라데이션),
+//           "builtin:skyfaces" (면마다 다른 색 — 방향 검증용)
+//   - 파일: Assets/Textures/ 기준 상대 경로, 또는 "asset:<Assets 기준 상대 경로>".
+//           큐브는 큐브 DDS 나 면 이미지 6장이 든 폴더, LUT 는 2D 이미지(보통 부동소수점 DDS)
 //
-// IBL 맵이 비어 있으면: 스카이박스가 있으면 그 큐브를 밉으로 흐려 확산·반사에 대신 쓰고(근사), 스카이박스도
-// 없으면 ambientColor 를 씀.
+// IBL 맵이 비어 있으면: 스카이박스가 있으면 그 큐브를 밉으로 흐려 확산·반사에 대신 쓰고(근사),
+// 스카이박스도 없으면 ambientColor 를 씀.
 struct SceneEnvironment
 {
 	std::string skybox;                                                // 배경 큐브맵 (보통 HDR 원본)
@@ -88,7 +96,7 @@ struct SceneEnvironment
 	DirectX::XMFLOAT3 iblTint = DirectX::XMFLOAT3(1.0f, 1.0f, 1.0f);   // 환경광 색 배율 (확산 조도·반사 프리필터에 곱함). 스카이박스 배경에는 적용 안 함
 	float exposure = 1.0f;                                             // 최종 색(물체·하늘)에 곱함
 	bool toneMapping = false;                                          // ACES 근사. HDR 환경에서 켬. 끄면 1 을 넘는 값이 잘림
-	PostProcessSettings post;                                          // 후처리 (블러·블룸·GreyScale). 환경에 두어 저장·되돌리기가 환경과 함께 됨
+	PostProcessSettings post;                                          // 후처리 (PostProcessSettings.h). 환경에 두어 저장·되돌리기가 환경과 함께 됨
 	ShadowSettings shadow;                                             // 그림자 (바이어스·세기·노말 오프셋·직교 크기·거리). 씬 크기에 맞는 값이 씬 파일에 들어감
 	SsaoSettings ssao;                                                 // SSAO (반경·바이어스·세기·샘플 수). 반경이 씬 크기에 달려 씬 파일에 들어감. 디퍼드 프레임에서만 그림
 };
@@ -99,32 +107,37 @@ struct SceneEnvironment
 // Renderer는 Render(const Scene&, const Camera&)로 씬을 입력받아 그리기만 함.
 // 예전에는 Renderer가 구 하나, 조명 배열, ImGui 패널을 직접 들고 있었음(D3).
 //
-// 메시와 재질은 포인터(주소)가 바뀌지 않게 따로 할당해 둠. GameObject가 그 포인터를 들고 있고, Renderer의
-// GPU 캐시도 그 포인터를 키로 사용함. 재질은 씬이 편집하는 값이라 unique_ptr 로 혼자 소유함. 메시는 만든
-// 뒤로 바뀌지 않는 데이터라 shared_ptr<const Mesh> 로 들고, 모델에서 온 메시는 AssetManager 캐시의 것을
-// 복사하지 않고 함께 소유함 (정점·인덱스 배열이 메모리에 한 벌).
+// 메시와 재질은 포인터(주소)가 바뀌지 않게 따로 할당해 둠. GameObject가 그 포인터를 들고 있고,
+// Renderer의 GPU 캐시도 그 포인터를 키로 사용함.
+// 재질은 씬이 편집하는 값이라 unique_ptr 로 혼자 소유함.
+// 메시는 만든 뒤로 바뀌지 않는 데이터라 shared_ptr<const Mesh> 로 들고,
+// 모델에서 온 메시는 AssetManager 캐시의 것을 복사하지 않고 함께 소유함 (정점·인덱스 배열이 메모리에 한 벌).
 //
-// 모델(Model)의 메시·재질·이미지를 받음. 이미지는 인코딩된 바이트 상태로 이름으로 찾을 수 있게 보관하고
-// (이것도 캐시와 함께 소유함), Renderer 의 텍스처 캐시가 재질 이름 → 씬 이미지 → 디코딩 순으로 텍스처를 만듦.
+// 모델(Model)의 메시·재질·이미지를 받음.
+// 이미지는 인코딩된 바이트 상태로 이름으로 찾을 수 있게 보관함 (이것도 캐시와 함께 소유함).
+// Renderer 의 텍스처 캐시가 재질의 텍스처 이름 → 씬 이미지 → 디코딩 순으로 텍스처를 만듦.
 class SHERLOCK_API Scene
 {
 public:
 	Scene();
 	~Scene();
-	// 복사 금지를 명시함. 엔진 DLL 이 클래스를 통째로 내보내면(SHERLOCK_API) 암묵적 복사 생성자까지 인스턴스화되는데,
-	// unique_ptr 벡터 멤버 때문에 그 복사 생성자는 컴파일되지 않음.
+	// 복사 금지를 명시함. 엔진 DLL 이 클래스를 통째로 내보내면(SHERLOCK_API)
+	// 암묵적 복사 생성자까지 인스턴스화되는데, unique_ptr 벡터 멤버 때문에 그 복사 생성자는 컴파일되지 않음.
 	Scene(const Scene&) = delete;
 	Scene& operator=(const Scene&) = delete;
 
 	Mesh* AddMesh(Mesh&& mesh);
 	Mesh* AddMesh(Mesh&& mesh, const MeshSource& source);   // 출처 정보와 함께 추가 (저장 가능)
-	// 이미 있는 메시를 복사하지 않고 함께 소유함 (AssetManager 캐시의 모델 메시). 메시는 const 라 씬에서 바꿀 수 없음.
+	// 이미 있는 메시를 복사하지 않고 함께 소유함 (AssetManager 캐시의 모델 메시).
+	// 메시는 const 라 씬에서 바꿀 수 없음.
 	const Mesh* AddSharedMesh(std::shared_ptr<const Mesh> mesh, const MeshSource& source);
 	const MeshSource* GetMeshSource(const Mesh* mesh) const;
-	// 메시 LOD (MeshLod). farMesh 가 nullptr·nearMesh 자신이거나 distance ≤ 0 이면 nearMesh 의 연결을 지움. fadeBand 는 0 이상으로 자름.
+	// 메시 LOD (MeshLod). farMesh 가 nullptr·nearMesh 자신이거나 distance ≤ 0 이면 nearMesh 의 연결을 지움.
+	// fadeBand 는 0 이상으로 자름.
 	void SetMeshLod(const Mesh* nearMesh, const Mesh* farMesh, float distance, float fadeBand = 2.0f);
 	const std::vector<MeshLod>& GetMeshLods() const { return m_meshLods; }
-	// 모델의 이미지 바이트만 씬에 넣음 (씬 로드 시 재질은 JSON 에서, 이미지는 모델에서 가져옴). 바이트는 복사하지 않고 모델과 함께 소유함.
+	// 모델의 이미지 바이트만 씬에 넣음 (씬 로드 시 재질은 JSON 에서, 이미지는 모델에서 가져옴).
+	// 바이트는 복사하지 않고 모델과 함께 소유함.
 	void AddModelImages(const Model& model);
 	Material* AddMaterial(const Material& material);
 	GameObject& AddObject(const Mesh* mesh, const Material* material, const char* name);
@@ -134,8 +147,9 @@ public:
 	// 노드가 둘 이상이면 빈 루트 오브젝트(파일 이름)를 먼저 만들고 인스턴스를 그 자식으로 둠 — 반환값에 루트가 포함됨.
 	// 루트가 transform 을 갖고 자식은 pre(노드 행렬)만 가지므로 월드 행렬은 이전 방식(pre × transform)과 같음.
 	size_t AddModel(Model&& model, const Transform& transform);
-	// AssetManager 캐시의 모델을 넣음 (원본은 그대로 남아 다음 전환 때 다시 쓰임). 메시와 이미지 바이트는
-	// 캐시의 것을 함께 소유하고(복사 없음), 재질은 씬에서 편집하는 값이라 씬에 없는 것만 복사함 (아래).
+	// AssetManager 캐시의 모델을 넣음 (원본은 그대로 남아 다음 전환 때 다시 쓰임).
+	// 메시와 이미지 바이트는 캐시의 것을 함께 소유하고(복사 없음),
+	// 재질은 씬에서 편집하는 값이라 씬에 없는 것만 복사함 (아래).
 	size_t AddModel(const Model& model, const Transform& transform);
 
 	// ---- 모델 자원 공유 ----
@@ -159,15 +173,17 @@ public:
 	const std::vector<std::unique_ptr<GameObject>>& GetObjects() const { return m_objects; }
 	GameObject* GetObject(size_t index) { return index < m_objects.size() ? m_objects[index].get() : nullptr; }
 	GameObject* FindObject(const std::string& name);
-	// 안정 ID 로 찾음. 없으면(지워졌거나 모르는 ID) nullptr — 오브젝트 포인터를 오래 들고 있는 대신 ID 를
-	// 들고 이것으로 다시 찾음. ID → 오브젝트 표(m_objectsById)를 보므로 오브젝트 수와 무관하게 빠름.
+	// 안정 ID 로 찾음. 없으면(지워졌거나 모르는 ID) nullptr —
+	// 오브젝트 포인터를 오래 들고 있는 대신 ID 를 들고 이것으로 다시 찾음.
+	// ID → 오브젝트 표(m_objectsById)를 보므로 오브젝트 수와 무관하게 빠름.
 	GameObject* FindById(uint64_t id);
 	const GameObject* FindById(uint64_t id) const;
-	// 오브젝트의 ID 를 바꿈 (직렬화가 파일에 저장된 ID 를 되살릴 때). 그 ID 를 다른 오브젝트가 쓰고 있거나 0
-	// 이면 바꾸지 않고 false. ID 는 반드시 이 함수로 바꿀 것 — GameObject::SetId 를 직접 부르면 표와 어긋남.
+	// 오브젝트의 ID 를 바꿈 (직렬화가 파일에 저장된 ID 를 되살릴 때).
+	// 그 ID 를 다른 오브젝트가 쓰고 있거나 0 이면 바꾸지 않고 false.
+	// ID 는 반드시 이 함수로 바꿀 것 — GameObject::SetId 를 직접 부르면 표와 어긋남.
 	bool SetObjectId(GameObject& object, uint64_t id);
-	// 직렬화가 읽은 ID 보다 큰 값부터 새 ID 가 나가도록 카운터를 올림 (SceneSerializer 가 오브젝트를 만들기
-	// 전에 호출함).
+	// 직렬화가 읽은 ID 보다 큰 값부터 새 ID 가 나가도록 카운터를 올림
+	// (SceneSerializer 가 오브젝트를 만들기 전에 호출함).
 	void ReserveIds(uint64_t maxUsed)
 	{
 		if (m_nextId <= maxUsed)
@@ -209,13 +225,14 @@ public:
 	bool IsPlaying() const { return m_playing; }
 	PlayContext& GetPlayContext() { return m_playContext; }
 
-	// 씬 안의 카메라. enabled 인 CameraComponent 중 priority 가 가장 높은 것이 활성 카메라가 되어 재생 중 매
-	// 프레임 엔진 Camera 에 자세를 기록함 (Update 끝에서). 활성 카메라가 바뀌면 새 카메라의 blendTime 동안
-	// 이전 시점에서 보간함. 카메라가 없으면 에디터 카메라를 그대로 씀.
+	// 씬 안의 카메라. enabled 인 CameraComponent 중 priority 가 가장 높은 것이 활성 카메라가 되어
+	// 재생 중 매 프레임 엔진 Camera 에 자세를 기록함 (Update 끝에서).
+	// 활성 카메라가 바뀌면 새 카메라의 blendTime 동안 이전 시점에서 보간함.
+	// 카메라가 없으면 에디터 카메라를 그대로 씀.
 	CameraComponent* FindActiveCamera();
 	CameraComponent* GetActiveCamera() const { return m_activeCamera; }
 	// 지난 호출 뒤로 활성 카메라가 보간 없이 바뀌었는가 (재생 시작·blendTime 0 전환). 읽으면 지움.
-	// Engine::Render 가 참이면 렌더러의 속도·TAA 히스토리를 버림 — 컷 프레임이 앞 카메라 화면과 섞이지 않게.
+	// 참이면 Engine::Render 가 렌더러의 속도·TAA 히스토리를 버림 — 컷 프레임이 앞 카메라 화면과 섞이지 않게.
 	bool ConsumeCameraCut()
 	{
 		const bool cut = m_cameraCut;
@@ -268,8 +285,8 @@ private:
 	std::unordered_map<std::string, PrefabResources> m_prefabResources;
 	bool m_destroyPending = false;   // Destroy 로 표시된 오브젝트가 있음 → 프레임 끝에 FlushDestroyed
 
-	// 투영 선택. 재생 시작 때의 렌즈(투영 방식 포함)를 기억했다가 정지에서 되돌림 — 카메라 컴포넌트가
-	// 직교였으면 에디터 카메라가 직교로 남지 않게.
+	// 투영 선택. 재생 시작 때의 렌즈(투영 방식 포함)를 기억했다가 정지에서 되돌림 —
+	// 카메라 컴포넌트가 직교였으면 에디터 카메라가 직교로 남지 않게.
 	struct SavedLens
 	{
 		bool valid = false;
@@ -283,6 +300,7 @@ private:
 	float m_blendFromOrthoHeight = 25.0f;   // 전환 시작 시점의 직교 크기 (보간용)
 	void FlushDestroyed();
 
-	// ID → 오브젝트. m_objects 와 항상 같은 집합 (AddObject / SetObjectId / RemoveObject / ClearObjects / Clear 가 함께 고침).
+	// ID → 오브젝트. m_objects 와 항상 같은 집합
+	// (AddObject / SetObjectId / RemoveObject / ClearObjects / Clear 가 함께 고침).
 	std::unordered_map<uint64_t, GameObject*> m_objectsById;
 };

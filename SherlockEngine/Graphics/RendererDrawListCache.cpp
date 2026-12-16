@@ -14,23 +14,27 @@
 
 // 그리기 목록 캐시 (docs/features/draw-list-cache/draw-list-cache-plan.html).
 //
-// 예전에는 BuildDrawList 가 매 프레임 씬의 모든 오브젝트를 처음부터 다시 훑어 m_objects·m_drawList·m_farItems 를 새로 만들었음 —
-// 풀 1만 개 씬에서 약 1.6 ms. 움직이지 않는 풀도 움직이는 것과 같은 값을 냄. 여기서는 목록을 프레임 사이에 들고 있다가:
+// 예전에는 BuildDrawList 가 매 프레임 씬의 모든 오브젝트를 처음부터 다시 훑어
+// m_objects·m_drawList·m_farItems 를 새로 만들었음 — 풀 1만 개 씬에서 약 1.6 ms.
+// 움직이지 않는 풀도 움직이는 것과 같은 비용이 듦.
+// 여기서는 목록을 프레임 사이에 들고 있다가:
 //
 //   자세 바뀜 (위치·회전·스케일, 부모의 이동, 강조 색·디졸브 진행도·스키닝 팔레트)
 //     → 그 오브젝트의 m_objects 칸만 다시 계산. 정렬 키(PSO·재질·메시·범위)가 그대로라 m_drawList 는 손대지 않음.
-//   구조 바뀜 (추가·삭제·부모·메시·재질 교체·컴포넌트·재질의 PSO 필드·거울 뒤집힘·렌더 설정·외곽선 대상…)
+//   구조 바뀜 (추가·삭제, 부모·메시·재질 교체, 컴포넌트, 재질의 PSO 필드, 거울 뒤집힘, 렌더 설정, 외곽선 대상…)
 //     → RebuildDrawList (예전 BuildDrawList 그대로) 가 전부 다시 만듦. 이 경로가 유일한 정답.
 //
-// 바뀜을 아는 방법: Transform 은 바뀜 번호 (Core/RenderRevision.h), 구조는 전역 구조 번호. 알림을 걸 수 없는 public 필드
-// (재질 값, Highlight·Dissolve·Ocean·ParticleEmitter 값, Behaviour::enabled)는 재질 단위·컴포넌트가 있는 오브젝트 단위로 매 프레임 확인.
+// 바뀜을 아는 방법: Transform 은 바뀜 번호 (Core/RenderRevision.h), 구조는 전역 구조 번호.
+// 알림을 걸 수 없는 public 필드 (재질 값, Highlight·Dissolve·Ocean·ParticleEmitter 값, Behaviour::enabled) 는
+// 재질 단위·컴포넌트가 있는 오브젝트 단위로 매 프레임 확인함.
 // 검증: --verify-draw-list-cache=1 이 같은 프레임에 두 경로를 모두 돌려 비트 단위로 비교함.
 
 using namespace DirectX;
 
 namespace
 {
-	// ReuseDrawList 가 캐시를 쓰지 못한 이유 (m_stats.drawListRebuildReason). 순서 = DrawListCache::reasonCounts 의 칸.
+	// ReuseDrawList 가 캐시를 쓰지 못한 이유 (m_stats.drawListRebuildReason).
+	// 순서 = DrawListCache::reasonCounts 의 칸.
 	constexpr const char* kDrawListReasons[] = { "off", "invalid", "scene", "structure", "settings", "rain", "outline", "material", "mirror", "component", "ocean", "dissolve" };
 
 	// Renderer.cpp 의 ResolveInherited 와 같은 규칙 (켜진 첫 컴포넌트, 없으면 물려받은 것).
@@ -48,11 +52,14 @@ namespace
 
 void Renderer::BuildDrawList(const Scene& scene)
 {
-	// b13 PrevSkin 도 b7 처럼 오브젝트 셋에 항상 묶임 — 스키닝 드로우가 없는 프레임에도 한 번 씀 (D3D12 Dynamic CB 규칙)
+	// b13 PrevSkin 도 b7 처럼 오브젝트 셋에 항상 묶임 —
+	// 스키닝 드로우가 없는 프레임에도 한 번 씀 (D3D12 Dynamic CB 규칙)
 	XMStoreFloat4x4(&m_skinScratch[0], XMMatrixIdentity());
 	m_device->UpdateBuffer(m_prevSkinCB, m_skinScratch.data(), static_cast<uint32_t>(sizeof(XMFLOAT4X4)));
-	// b7 Skin 은 오브젝트 셋에 항상 묶여 있음. D3D12 의 Dynamic 상수버퍼는 프레임마다 한 번은 써야 하므로(안 쓰면
-	// ApplyBindings 가 에러를 한 번 남기고 옛 링 조각이나 빈 루트 CBV 로 그대로 그림) 스키닝 드로우가 없는 프레임에도 단위행렬 하나로 채워 둠. 스키닝 드로우는 그리기 직전에 다시 씀.
+	// b7 Skin 은 오브젝트 셋에 항상 묶여 있음.
+	// D3D12 의 Dynamic 상수버퍼는 프레임마다 한 번은 써야 하므로
+	// (안 쓰면 ApplyBindings 가 에러를 한 번 남기고 옛 링 조각이나 빈 루트 CBV 로 그대로 그림)
+	// 스키닝 드로우가 없는 프레임에도 단위행렬 하나로 채워 둠. 스키닝 드로우는 그리기 직전에 다시 씀.
 	XMStoreFloat4x4(&m_skinScratch[0], XMMatrixIdentity());
 	m_device->UpdateBuffer(m_skinCB, m_skinScratch.data(), static_cast<uint32_t>(sizeof(XMFLOAT4X4)));
 
@@ -114,9 +121,11 @@ bool Renderer::ReuseDrawList(const Scene& scene)
 	if (cache.rain != m_frameRain.active) { reason = "rain"; return false; }   // 비 차폐 PSO 를 만들지 여부
 	if (cache.outlineIds != m_outlineIds) { reason = "outline"; return false; }
 
-	// ---- 1. 확인 (부수 효과 없음 — 실패하면 아무것도 바꾸지 않은 채 다시 만들기로 감) ----
-	// 재질: PSO·플래그를 가르는 필드와 GPU 재질. GetOrCreateGpuMaterial 은 재질마다 이번 프레임 상수도 올림 (D3D12 Dynamic CB 는 매 프레임
-	// 써야 함 — 다시 만들 때는 fillItem 이 하던 일). 텍스처가 바뀌었으면 셋도 여기서 다시 만듦 (GpuMaterial 주소는 그대로).
+	// ---- 1. 확인 (m_objects·m_drawList 는 바꾸지 않음 — 실패하면 그대로 둔 채 다시 만들기로 감) ----
+	// 재질: 재질마다 PSO·플래그를 가르는 필드와 GPU 재질이 지난번과 같은지 확인함.
+	// GetOrCreateGpuMaterial 은 재질마다 이번 프레임 상수도 올림
+	// (D3D12 Dynamic CB 는 매 프레임 써야 함 — 다시 만들 때는 fillItem 이 하던 일).
+	// 텍스처가 바뀌었으면 셋도 여기서 다시 만듦 (GpuMaterial 주소는 그대로).
 	for (const DrawCacheMaterial& entry : cache.materials)
 	{
 		if (MaterialStructureKey(*entry.material) != entry.key || GetOrCreateGpuMaterial(*entry.material, &scene) != entry.gpu)
@@ -125,8 +134,9 @@ bool Renderer::ReuseDrawList(const Scene& scene)
 			return false;
 		}
 	}
-	// 칸: 부모 → 자식 순서라 앞에서부터 돌면 부모의 이번 월드가 먼저 정해짐. 이 단계에서 칸의 stamp·world 를 이번 값으로 바꾸지만,
-	// 실패해서 다시 만들면 칸을 모두 새로 만들므로 상관없음 (m_objects 는 아직 지난 프레임 그대로 — 속도 버퍼 동기화가 읽음).
+	// 칸: 부모 → 자식 순서라 앞에서부터 돌면 부모의 이번 월드가 먼저 정해짐.
+	// 이 단계에서 칸의 stamp·world 를 이번 값으로 바꾸지만, 실패해서 다시 만들면 칸을 모두 새로 만드므로 상관없음
+	// (m_objects 는 아직 지난 프레임 그대로 — 속도 버퍼 동기화가 읽음).
 	cache.touched.clear();
 	bool oceanTaken = false;
 	const size_t nodeCount = cache.nodes.size();
@@ -240,8 +250,9 @@ bool Renderer::ReuseDrawList(const Scene& scene)
 
 void Renderer::VerifyDrawListCache(const Scene& scene)
 {
-	// 같은 프레임에 두 경로를 모두 돌려 비교함. 먼저 지금 상태(캐시·속도 버퍼 표·목록)를 떠 두고 RebuildDrawList 로 정답을 만든 뒤,
-	// 상태를 되돌려 ReuseDrawList 를 돌림. 남는 것은 캐시 경로의 결과 (캐시가 여러 프레임 이어지는 경우를 시험하려고).
+	// 같은 프레임에 두 경로를 모두 돌려 비교함. 먼저 지금 상태(캐시·속도 버퍼 표·목록)를 떠 두고
+	// RebuildDrawList 로 정답을 만든 뒤, 상태를 되돌려 ReuseDrawList 를 돌림.
+	// 남는 것은 캐시 경로의 결과 (캐시가 여러 프레임 이어지는 경우를 시험하려고).
 	MotionTable savedMotion = m_motionTable;
 	std::vector<XMFLOAT4X4> savedPalettes[2] = { m_motionPalettes[0], m_motionPalettes[1] };
 	const uint32_t savedCurrent = m_motionCurrent;

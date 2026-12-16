@@ -54,8 +54,9 @@ public:
 	void ResetBufferStates();
 	// 프레임 끝까지 열린 디버그 마커를 닫음 (에러 로그 1회). D3D11Device::EndFrame 이 부름.
 	void CloseOpenEvents();
-	// 쥐고 있는 COM 참조를 놓음. D3D11Device::ReleaseDevice 가 살아 있는 객체 보고 전에 부름 (커맨드 리스트는 장치의 멤버라
-	// 장치보다 늦게 소멸하므로, 놓지 않으면 컨텍스트·깊이스텐실 상태가 "Live" 로 보고됨).
+	// 쥐고 있는 COM 참조를 놓음. D3D11Device::ReleaseDevice 가 살아 있는 객체 보고 전에 부름
+	// (커맨드 리스트는 장치의 멤버라 장치보다 늦게 소멸하므로,
+	// 놓지 않으면 컨텍스트·깊이스텐실 상태가 "Live" 로 보고됨).
 	void Release()
 	{
 		m_annotation.Reset();
@@ -69,14 +70,16 @@ private:
 	// D3D11 은 배리어가 빠져도 화면이 맞게 나올 수 있어 D3D12 에서만 드러나는 실수를 여기서 미리 잡음.
 	void CheckSrvState(const D3D11Texture* texture);
 	void CheckUavState(const D3D11Texture* texture);
-	// 버퍼판. 상태 추적 버퍼(UAV·IndirectArgs, IsStateTrackedBuffer)만 검사함 — SRV 로 읽을 때는 ShaderResource 상태여야 함 (D3D12 에서
-	// Common 버퍼를 SRV 로 읽으면 암묵 승격되어 추적 상태와 실제 상태가 어긋남).
+	// 버퍼판. 상태 추적 버퍼(UAV·IndirectArgs, IsStateTrackedBuffer)만 검사함 —
+	// SRV 로 읽을 때는 ShaderResource 상태여야 함
+	// (D3D12 에서 Common 버퍼를 SRV 로 읽으면 암묵 승격되어 추적 상태와 실제 상태가 어긋남).
 	void UnbindShaderResourcesOf(BufferHandle buffer);
 	void UnbindUavsOf(BufferHandle buffer);
 	void CheckSrvState(const D3D11Buffer* buffer);
 	void CheckUavState(const D3D11Buffer* buffer);
 	void TrackBufferState(BufferHandle handle, D3D11Buffer* buffer, ResourceState after);
-	// *Indirect 의 인자 버퍼 검사 (IndirectArgs 플래그, 4 의 배수 오프셋, offset + argBytes ≤ size, 상태). 못 쓰면 nullptr.
+	// *Indirect 의 인자 버퍼 검사 (IndirectArgs 플래그, 4 의 배수 오프셋, offset + argBytes ≤ size, 상태).
+	// 못 쓰면 nullptr.
 	const D3D11Buffer* GetIndirectArgs(BufferHandle handle, uint32_t offsetBytes, uint32_t argBytes, const char* caller);
 	static void ErrorOnce(bool& flag, const char* message);
 	// 읽기 전용 깊이 패스에서 깊이 쓰기 PSO 로 그리려 하면 에러 로그(1회) 후 false — 드로우를 건너뜀.
@@ -96,23 +99,25 @@ private:
 	// 예외: 읽기 전용 DSV(DepthAttachment::readOnly) 는 같은 리소스의 SRV 와 함께 바인딩될 수 있으므로 풀지 않음.
 	TextureHandle m_vsSrv[kMaxSrvRegister];
 	TextureHandle m_psSrv[kMaxSrvRegister];
-	// 컴퓨트도 같은 규칙: 같은 리소스가 CS 의 SRV 와 UAV 에 (또는 UAV 와 다른 스테이지의 SRV·RTV 에) 동시에
-	// 바인딩되면 런타임이 한쪽(문서상 SRV 쪽)을 NULL 로 만들고 경고함. Barrier 가 UAV 상태에 드나들 때 겹치는 쪽을 먼저 풂.
+	// 컴퓨트도 같은 규칙: 같은 리소스가 CS 의 SRV 와 UAV 에 (또는 UAV 와 다른 스테이지의 SRV·RTV 에)
+	// 동시에 바인딩되면 런타임이 한쪽(문서상 SRV 쪽)을 NULL 로 만들고 경고함.
+	// Barrier 가 UAV 상태에 드나들 때 겹치는 쪽을 먼저 풂.
 	TextureHandle m_csSrv[kMaxSrvRegister];
 	TextureHandle m_csUav[kMaxUavRegister];
-	// 같은 레지스터의 버퍼판 (구조체 버퍼 SRV·UAV). 한 레지스터에는 텍스처 아니면 버퍼 하나만 기록됨 — 한쪽을
-	// 꽂으면 다른 쪽 기록을 지움.
+	// 같은 레지스터의 버퍼판 (구조체 버퍼 SRV·UAV). 한 레지스터에는 텍스처 아니면 버퍼 하나만 기록됨 —
+	// 한쪽을 꽂으면 다른 쪽 기록을 지움.
 	BufferHandle m_vsSrvBuf[kMaxSrvRegister];
 	BufferHandle m_psSrvBuf[kMaxSrvRegister];
 	BufferHandle m_csSrvBuf[kMaxSrvRegister];
 	BufferHandle m_csUavBuf[kMaxUavRegister];
 	std::vector<BufferHandle> m_touchedBuffers;   // 이번 프레임에 상태가 Common 에서 바뀐 버퍼 (ResetBufferStates 가 되돌림)
 	bool m_computePipelineSet = false;
-	// 마지막 SetPipelineState 의 PSO 가 깊이를 쓰는지 (depthEnable && depthWrite). D3D11 의 PSO 는 패스를 넘어 남으므로
-	// 패스 밖에서 설정한 PSO 도 드로우 때 검사함.
+	// 마지막 SetPipelineState 의 PSO 가 깊이를 쓰는지 (depthEnable && depthWrite).
+	// D3D11 의 PSO 는 패스를 넘어 남으므로 패스 밖에서 설정한 PSO 도 드로우 때 검사함.
 	bool m_pipelineDepthWrite = false;
-	// 정점 버퍼 슬롯마다 꽂힌 버퍼 (GPU 컬링 4단계). 컴퓨트가 UAV 로 쓰려는 버퍼가 IA 에 남아 있으면 런타임이 겹치는 바인딩 하나를
-	// NULL 로 만들고 경고하므로, Barrier(buf, UnorderedAccess) 가 그 슬롯을 먼저 풂. 앞 두 슬롯만 기록 (메시 0, 인스턴스 스트림 1).
+	// 정점 버퍼 슬롯마다 꽂힌 버퍼 (GPU 컬링 4단계).
+	// 컴퓨트가 UAV 로 쓰려는 버퍼가 IA 에 남아 있으면 런타임이 겹치는 바인딩 하나를 NULL 로 만들고 경고하므로,
+	// Barrier(buf, UnorderedAccess) 가 그 슬롯을 먼저 풂. 앞 두 슬롯만 기록 (메시 0, 인스턴스 스트림 1).
 	static constexpr uint32_t kTrackedVertexSlots = 2;
 	BufferHandle m_vertexBuffers[kTrackedVertexSlots];
 	// 스텐실 참조값. D3D11 은 참조값이 OMSetDepthStencilState 의 인자라, PSO 를 바인딩할 때 이 값을 같이 넘기고

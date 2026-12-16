@@ -18,8 +18,10 @@ struct ShadowSettings
 	// 몰아줌. 직교 카메라에서는 켜져 있어도 단일 뷰. CSM 일 때 distance 는 "절두체 조각 뒤쪽 캐스터까지 잡는
 	// 거리"로, orthoSize 는 바이어스 환산 기준으로만 쓰임.
 	bool cascadeEnabled = true;
-	// CSM 을 껐을 때 그림자 맵 한 장이 카메라를 따라다님. 중심 = 카메라에서 수평 앞쪽으로 orthoSize / 4 (뒤 1/4, 앞 3/4 을 덮음).
-	// 끄면 월드 (0, 2, 0) 에 고정 — 원점에서 orthoSize / 2 보다 먼 곳은 그림자가 없음. 직교 카메라는 켜져 있어도 고정.
+	// CSM 을 껐을 때 그림자 맵 한 장이 카메라를 따라다님.
+	// 중심 = 카메라에서 수평 앞쪽으로 orthoSize / 4 (뒤 1/4, 앞 3/4 을 덮음).
+	// singleFollowCamera 를 끄면 월드 (0, 2, 0) 에 고정 — 원점에서 orthoSize / 2 보다 먼 곳은 그림자가 없음.
+	// 직교 카메라는 켜져 있어도 고정.
 	// cascadeEnabled 뒤의 빈 바이트에 둠: 다른 멤버의 자리와 크기가 그대로라 스크립트 API 번호를 올리지 않음.
 	bool singleFollowCamera = true;
 	int cascadeCount = 4;

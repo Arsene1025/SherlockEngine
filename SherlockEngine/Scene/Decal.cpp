@@ -35,7 +35,8 @@ void Decal::Reflect(PropertyVisitor& v)
 
 Decal::Box Decal::ComputeBox(const GameObject& owner) const
 {
-	// 월드 행렬을 크기·회전·위치로 나누고, 크기는 절댓값만 씀 — 음수 스케일(미러)이어도 상자의 감김 방향이 바뀌지 않음
+	// 월드 행렬을 크기·회전·위치로 나누고, 크기는 절댓값만 씀 —
+	// 음수 스케일(미러)이어도 상자의 감김 방향이 바뀌지 않음
 	// (렌더러가 상자의 뒷면만 그리므로 감김이 뒤집히면 데칼이 사라짐).
 	XMVECTOR scale, rotation, translation;
 	if (!XMMatrixDecompose(&scale, &rotation, &translation, owner.GetWorldMatrix()))

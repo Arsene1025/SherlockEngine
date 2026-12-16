@@ -1,17 +1,23 @@
 #include "Tsr.hlsli"
 
-// TSR 누적 (출력 크기, 8×8). docs/features/tsr/tsr-plan.html. 옛 TAA (TaaPixelShader.hlsl PS_Taa) 를 출력 해상도로 옮기고
-// FSR2 의 잠금·깊이 거절·반응 마스크를 더함. 출력 픽셀마다:
-//   (1) 이번 프레임: 표본이 가장 가까운 렌더 픽셀 ri 둘레 3×3 → YCoCg 평균·표준편차·최소·최대, 재구성 필터 (가우시안 × 1/(1+Y)),
+// TSR 누적 (출력 크기, 8×8). docs/features/tsr/tsr-plan.html.
+// 옛 TAA (TaaPixelShader.hlsl PS_Taa) 를 출력 해상도로 옮기고 FSR2 의 잠금·깊이 거절·반응 마스크를 더함.
+// 출력 픽셀마다:
+//   (1) 이번 프레임: 표본이 가장 가까운 렌더 픽셀 ri 둘레 3×3 에서 다음을 구함 —
+//       YCoCg 평균·표준편차·최소·최대, 재구성 필터 (가우시안 × 1/(1+Y)),
 //       표본 신뢰도 (가장 가까운 표본까지 출력 픽셀 거리의 가우시안), 가장 가까운 깊이와 그 속도 (팽창)
-//   (2) 깊이 거절 (FSR2 ComputeDepthClip): ri 의 지난 자리에서 재구성 깊이 (준비 패스) 가 이번 깊이보다 필요한 간격 이상 가까우면
+//   (2) 깊이 거절 (FSR2 ComputeDepthClip):
+//       ri 의 지난 자리에서 재구성 깊이 (준비 패스) 가 이번 깊이보다 필요한 간격 이상 가까우면
 //       지난 프레임에 그 자리를 다른 것이 가렸던 것 → 히스토리를 버리는 정도 depthClip (0~1)
-//   (3) 잠금 (FSR2 lock): 가는 선·점 (ComputeThinFeatureConfidence 의 능선 판정) 이면 새 잠금. 수명이 1 을 넘는 잠금은 히스토리를
-//       이웃 상자로 자르는 것을 그만큼 풂 (lockContribution). 거친 밝기가 10 % 넘게 바뀌면·깊이 거절·반응 마스크면 풂
-//   (4) 히스토리 Catmull-Rom → 상자 자르기 (정지 + 업스케일이면 상자를 넓히고 이웃 최소·최대로 묶음) → 잠금만큼 원래 값으로
-//   (5) 이번 프레임 비중 α = 속도 비중 (잠금만큼 정지 비중 쪽으로) × 표본 신뢰도 / 평균 신뢰도, 깜빡임 f 면 절반까지 줄이고,
-//       반응·깊이 거절만큼 1 쪽으로
-//   (6) 1/(1+Y) 무게로 섞음 → 히스토리 (u0) · 출력 hdr (u2). 메타 (u1) = (±깜빡임, 잠금 수명, 잠금 밝기, 0)
+//   (3) 잠금 (FSR2 lock): 가는 선·점 (ComputeThinFeatureConfidence 의 능선 판정) 이면 새 잠금을 걺.
+//       수명이 1 을 넘는 잠금은 히스토리를 이웃 상자로 자르는 것을 그만큼 완화함 (lockContribution).
+//       깊이 거절·반응 마스크면 잠금을 풂. 거친 밝기가 10 % 넘게 바뀔 때도 풀지만, 업스케일이 아닐 때만
+//   (4) 히스토리 Catmull-Rom → 상자 자르기 (정지 + 업스케일이면 상자를 넓히고 이웃 최소·최대로 묶음)
+//       → 잠금만큼 원래 값으로 되돌림
+//   (5) 이번 프레임 비중 α = 속도 비중 (잠금만큼 정지 비중 쪽으로) × 표본 신뢰도 / 평균 신뢰도.
+//       깜빡임 f 면 절반까지 줄이고, 반응·깊이 거절만큼 1 쪽으로 올림
+//   (6) 1/(1+Y) 무게로 섞음 → 히스토리 (u0) · 출력 hdr (u2).
+//       메타 (u1) = (±깜빡임, 잠금 수명, 잠금 밝기, 0)
 Texture2D<float4> tsrHistory : register(t24);
 Texture2D<float4> tsrMetaPrev : register(t0);
 Texture2D<uint> tsrReconDepth : register(t1);
@@ -25,7 +31,8 @@ RWTexture2D<float4> tsrOutput : register(u2);
 
 static const float kSampleWeightScale = 2.29f;      // exp(−2.29 d²): Blackman-Harris 근사 (옛 TAA 재구성 필터와 같음)
 static const float kAverageSampleWeight = 0.70f;    // 배율 1 에서 지터가 고를 때 표본 신뢰도의 평균 (∫ exp(−2.29 x²), 축마다 0.839)
-// 깜빡임 감지 (옛 TAA 와 같은 값, taa-flicker-detection-plan 4.3). 옛 TAA 와 달리 움직이는 픽셀도 감지함 (아래 (4))
+// 깜빡임 감지 (옛 TAA 와 같은 값, taa-flicker-detection-plan 4.3).
+// 옛 TAA 와 달리 움직이는 픽셀도 감지함 (아래 (4))
 static const float kFlickerThreshold = 0.02f;
 static const float kFlickerRise = 0.25f;
 static const float kFlickerDecay = 0.9f;
@@ -57,7 +64,8 @@ float3 SampleHistoryCatmullRom(float2 uv)
     return max(sum / weight, 0.0f);
 }
 
-// FSR2 ComputeThinFeatureConfidence: 가운데가 "비슷하지 않은" 이웃 (밝기 비 ≥ 1.05) 의 최소·최대 밖에 있고 (능선),
+// FSR2 ComputeThinFeatureConfidence:
+// 가운데가 "비슷하지 않은" 이웃 (밝기 비 ≥ 1.05) 의 최소·최대 밖에 있고 (능선),
 // 가운데를 포함한 2×2 네 묶음 중 어느 것도 모두 비슷하지 않으면 (넓은 면이 아님) 가는 선·점
 bool IsThinFeature(int2 pixel)
 {
@@ -101,7 +109,8 @@ float MinDividedByMax(float a, float b)
     return m > 0.0f ? min(a, b) / m : 0.0f;
 }
 
-// FSR2 ComputeDepthClip (ffx_fsr2_depth_clip.h). prevUv = 렌더 픽셀 ri 표본의 지난 자리, currentDepth = 팽창 깊이 (장치 값)
+// FSR2 ComputeDepthClip (ffx_fsr2_depth_clip.h).
+// prevUv = 렌더 픽셀 ri 표본의 지난 자리, currentDepth = 팽창 깊이 (장치 값)
 float ComputeDepthClip(float2 prevUv, float currentDepth)
 {
     const int2 size = int2(tsrSize.xy);
@@ -111,7 +120,8 @@ float ComputeDepthClip(float2 prevUv, float currentDepth)
     const float2 f = pos - float2(base);
     const float weights[4] = { (1.0f - f.x) * (1.0f - f.y), f.x * (1.0f - f.y), (1.0f - f.x) * f.y, f.x * f.y };
     const int2 offsets[4] = { int2(0, 0), int2(1, 0), int2(0, 1), int2(1, 1) };
-    // 필요한 깊이 간격 = Ksep · Kfov · |렌더 크기| · 깊이. Kfov = 화면 모서리 방향 길이 / 가운데 방향 길이 (원근 행렬의 1/P00·1/P11 로)
+    // 필요한 깊이 간격 = Ksep · Kfov · |렌더 크기| · 깊이.
+    // Kfov = 화면 모서리 방향 길이 / 가운데 방향 길이 (원근 행렬의 1/P00·1/P11 로)
     const float kfov = sqrt(1.0f + 1.0f / (proj[0][0] * proj[0][0]) + 1.0f / (proj[1][1] * proj[1][1]));
     const float diagonal = length(tsrSize.xy);
     const float power = lerp(1.0f, 3.0f, saturate(diagonal / length(float2(1920.0f, 1080.0f))));
@@ -251,8 +261,9 @@ void CS_TsrAccumulate(uint3 id : SV_DispatchThreadID)
         {
             lockLife = 0.0f;
         }
-        // 업스케일이면 밝기 변화로 풀지 않음: 렌더 8×8 묶음 밝기가 지터 위상마다 가는 선이 걸리고 빠지는 것만으로 10 % 넘게 바뀌어
-        // lock 이 군데군데 풀리고 선이 구슬처럼 끊김 (docs/features/tsr/tsr-record.html 5장). 반응 마스크·깊이 거절로는 계속 풂
+        // 업스케일이면 밝기 변화로 풀지 않음: 렌더 8×8 묶음 밝기가 지터 위상마다 가는 선이 걸리고 빠지는 것만으로
+        // 10 % 넘게 바뀌어 lock 이 군데군데 풀리고 선이 구슬처럼 끊김 (docs/features/tsr/tsr-record.html 5장).
+        // 반응 마스크·깊이 거절로는 계속 풂
         if (!upscaling)
         {
             reactiveFactor = max(reactiveFactor, saturate((lumaDiff - 0.1f) * 10.0f));
@@ -285,8 +296,9 @@ void CS_TsrAccumulate(uint3 id : SV_DispatchThreadID)
             float side = prev >= 0.0f ? 1.0f : -1.0f;
             const float3 detect = upscaling ? filtered : center;
             const float d = log2(1.0f + max(detect.x, 0.0f)) - log2(1.0f + max(historyRaw.x, 0.0f));
-            // 옛 TAA 는 0.25 px/프레임 넘게 움직이면 f 를 매 프레임 절반으로 줄였지만, 그러면 움직이는 동안 가는 선이 표본에 걸렸다
-            // 빠졌다 하는 깜빡임을 못 잡음 (Nereides BaseTutorial_KJW). 움직여도 부호가 번갈아 바뀌는 픽셀만 f 가 쌓이므로 그대로 감지
+            // 옛 TAA 는 0.25 px/프레임 넘게 움직이면 f 를 매 프레임 절반으로 줄였지만,
+            // 그러면 움직이는 동안 가는 선이 표본에 걸렸다 빠졌다 하는 깜빡임을 못 잡음 (Nereides BaseTutorial_KJW).
+            // 움직여도 부호가 번갈아 바뀌는 픽셀만 f 가 쌓이므로 그대로 감지
             if (abs(d) > kFlickerThreshold)
             {
                 const float s = d >= 0.0f ? 1.0f : -1.0f;
@@ -304,8 +316,9 @@ void CS_TsrAccumulate(uint3 id : SV_DispatchThreadID)
             current = lerp(center, filtered, max(abs(flickerOut), tsrExtra.z));
         }
 
-        // 상자: 정지 + 업스케일이면 넓히고 (FSR2 RectifyHistory 의 fScaleFactorInfluence, 최대 20) 이웃 최소·최대로 묶음.
-        // 깜빡이는 픽셀은 옛 TAA 처럼 γ 만큼 더 넓힘 (γ = lerp(1, γmax, f)). 배율 1 은 옛 TAA 와 같은 mean ± σγ (최소·최대로 묶지 않음)
+        // 상자: 정지 + 업스케일이면 넓히고 (FSR2 RectifyHistory 의 fScaleFactorInfluence, 최대 20)
+        // 이웃 최소·최대로 묶음. 깜빡이는 픽셀은 옛 TAA 처럼 γ 만큼 더 넓힘 (γ = lerp(1, γmax, f)).
+        // 배율 1 은 옛 TAA 와 같은 mean ± σγ (최소·최대로 묶지 않음)
         const float influence = min(20.0f, pow(ratio.x * ratio.y, 3.0f));
         const float gamma = lerp(1.0f, max(tsrExtra.w, 1.0f), abs(flickerOut));
         const float boxScale = lerp(influence, 1.0f, max(depthClip, saturate(speed / 20.0f))) * gamma;
@@ -325,8 +338,9 @@ void CS_TsrAccumulate(uint3 id : SV_DispatchThreadID)
         if (tsrFeedback.y > 0.0f)
         {
             alpha = lerp(tsrFeedback.x, tsrFeedback.z, saturate(speed / tsrFeedback.y));
-            // 잠긴 가는 선은 움직여도 정지 비중 쪽으로: 빠른 비중(0.2)이면 선을 한 표본이 맞히고 못 맞히는 차가 그대로 화면에 나와
-            // 움직이는 동안 선이 깜빡임. 잠금은 깊이 거절·반응 마스크에서 이미 풀리므로 가려졌던 곳에 잔상을 남기지 않음
+            // 잠긴 가는 선은 움직여도 정지 비중 쪽으로:
+            // 빠른 비중(0.2)이면 선을 한 표본이 맞히고 못 맞히는 차가 그대로 화면에 나와 움직이는 동안 선이 깜빡임.
+            // 잠금은 깊이 거절·반응 마스크에서 이미 풀리므로 가려졌던 곳에 잔상을 남기지 않음
             alpha = lerp(alpha, tsrFeedback.x, lockContribution);
         }
         alpha = min(1.0f, alpha * sampleWeight / kAverageSampleWeight);
@@ -339,7 +353,8 @@ void CS_TsrAccumulate(uint3 id : SV_DispatchThreadID)
         result = (current * wCurrent + history * wHistory) / max(wCurrent + wHistory, 1e-6f);
     }
 
-    // 잠금 수명: 다음 프레임 자리가 화면 밖이면 풂, 아니면 받은 표본 몫만큼 줄임 (FSR2 FinalizeLockStatus: 위상 한 바퀴에 평균 1)
+    // 잠금 수명: 다음 프레임 자리가 화면 밖이면 풂, 아니면 받은 표본 몫만큼 줄임
+    // (FSR2 FinalizeLockStatus: 위상 한 바퀴에 평균 1)
     const float2 nextUv = uv + velocity;
     if (any(nextUv < 0.0f) || any(nextUv > 1.0f))
     {

@@ -8,12 +8,17 @@
 class Scene;
 struct Model;
 
-// 모델에서 재질 다시 읽기 (docs/features/character-materials/character-materials-stage5-plan.html 3.3).
-// 요청자가 glTF 를 다시 내보낸 뒤, 이미 씬에 놓인 모델 공유 재질에 새 값을 반영함. 씬 JSON 이 재질 값을 들고 있으므로
-// 모델을 다시 놓지 않는 한 glTF 의 변경이 들어오지 않았음.
-//   1) Prepare: glTF 를 임시로 읽어 (AssetManager 캐시는 건드리지 않음 — 이미 놓인 메시가 캐시의 모델을 가리킴) 씬 재질과
-//      필드마다 비교. 짝은 modelMaterialIndex (재질 수가 다르면 그 번호의 이름도 같을 때만). 맞지 않는 것은 경고하고 이름이 같은 것끼리 짝지음.
-//   2) 사용자가 필드마다 고름 (기본 모두). Apply 가 고른 필드만 씬 재질에 씀. 되돌리기는 호출 쪽이 RunCommand 로 감쌈.
+// 모델에서 재질 다시 읽기
+// (docs/features/character-materials/character-materials-stage5-plan.html 3.3).
+// 사용자가 glTF 를 다시 내보낸 뒤, 이미 씬에 놓인 모델 공유 재질에 새 값을 반영함.
+// 씬 JSON 이 재질 값을 들고 있으므로 모델을 다시 놓지 않는 한 glTF 의 변경이 들어오지 않았음.
+//   1) Prepare: glTF 를 임시로 읽어 씬 재질과 필드마다 비교함.
+//      AssetManager 캐시는 건드리지 않음 (이미 놓인 메시가 캐시의 모델을 가리킴).
+//      짝은 modelMaterialIndex 로 맞춤 (재질 수가 다르면 그 번호의 이름도 같을 때만).
+//      번호로 짝지을 수 없는 재질은 경고를 남기고 그 재질들만 이름이 같은 것끼리 짝지으며,
+//      이름으로도 짝을 못 찾은 재질은 경고하고 건너뜀.
+//   2) 사용자가 필드마다 고름 (기본 모두). Apply 가 고른 필드만 씬 재질에 씀.
+//      되돌리기는 호출 쪽이 RunCommand 로 감쌈.
 // 이름이 같고 내용만 바뀐 텍스처, 바뀐 메시는 반영하지 않음 (캐시가 그대로).
 namespace ModelMaterialReload
 {

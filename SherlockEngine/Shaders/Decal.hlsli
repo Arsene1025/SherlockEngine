@@ -1,11 +1,13 @@
-// 디퍼드 데칼 (docs/features/decal/decal-plan.html, Graphics/RendererDecal.cpp). G-buffer 패스 바로 뒤에 데칼마다 상자를 그려
-// 상자 안 불투명 표면의 G-buffer 를 바꿈.
+// 디퍼드 데칼 (docs/features/decal/decal-plan.html, Graphics/RendererDecal.cpp).
+// G-buffer 패스 바로 뒤에 데칼마다 상자를 그려 상자 안 불투명 표면의 G-buffer 를 바꿈.
 //
 // 셋 (Graphics/ShaderConstants.h 의 데칼 절):
-//   0 프레임 셋        b0 (카메라·비), t24·t43 (젖음) — 다른 패스와 같은 셋
-//   1 데칼 장면 셋     t23 깊이, t26 GB1 (zw = 기하 노멀), t32 GB4 (r = 셰이딩 모델), t33 거칠기 — 뷰마다. 노멀·거칠기 데칼이 보이는 뷰는
-//                      복사본 셋: t26 = GB1 복사본, t33 = GB2.a 복사본 (그 패스에서 GB1·GB2 는 렌더 타깃). 아니면 t26 = GB1, t33 = 흰색 (읽지 않음)
-//   2 데칼 셋          b3 Decal, t0 기본색, t1 노멀, t2 금속성-거칠기, s0 — 데칼마다
+//   0 프레임 셋     b0 (카메라·비), t24·t43 (젖음) — 다른 패스와 같은 셋
+//   1 데칼 장면 셋  t23 깊이, t26 GB1 (zw = 기하 노멀), t32 GB4 (r = 셰이딩 모델), t33 거칠기 — 뷰마다.
+//                   노멀·거칠기 데칼이 보이는 뷰는 복사본 셋: t26 = GB1 복사본, t33 = GB2.a 복사본
+//                   (그 패스에서 GB1·GB2 는 렌더 타깃).
+//                   아니면 t26 = GB1 이고 t33 은 흰색 (읽지 않음)
+//   2 데칼 셋       b3 Decal, t0 기본색, t1 노멀, t2 금속성-거칠기, s0 — 데칼마다
 //
 // 상자 = 데칼 단위 정육면체 (−0.5 … 0.5) 를 decalToWorld 로 편 것. 투영은 데칼 −Y, UV = (local.x + 0.5, 0.5 − local.z).
 // 뒷면만 그리고 (앞면 컬링) 깊이 GreaterEqual — 카메라가 상자 안에 들어가도 데칼이 사라지지 않음 (계획 3.7).
@@ -35,8 +37,9 @@ Texture2D<float4> decalSceneGBuffer1 : register(t26);
 Texture2D<float4> decalSceneGBuffer4 : register(t32);
 Texture2D<float> decalSceneRoughness : register(t33);   // GB2.a 복사본 (노멀·거칠기 드로우만 읽음)
 
-// 상자 정점 36 개 (삼각형 12 개). 꼭짓점 번호의 비트 0·1·2 = x·y·z 가 +0.5. 각 삼각형은 바깥에서 볼 때 시계 방향 (= 앞면,
-// frontCounterClockwise = false) 이라 앞면 컬링을 켜면 안쪽 면만 남음.
+// 상자 정점 36 개 (삼각형 12 개). 꼭짓점 번호의 비트 0·1·2 = x·y·z 가 +0.5.
+// 각 삼각형은 바깥에서 볼 때 시계 방향 (= 앞면, frontCounterClockwise = false) 이라
+// 앞면 컬링을 켜면 안쪽 면만 남음.
 static const uint kDecalBoxIndices[36] = {
     4, 6, 2, 4, 2, 0,   // −X
     1, 3, 7, 1, 7, 5,   // +X
@@ -77,14 +80,17 @@ DecalPixel LoadDecalPixel(float4 svPosition)
     const float depth = decalSceneDepth.Load(int3(pixel, 0));
     d.worldPosition = ReconstructWorldPosition(svPosition.xy, depth);
     d.local = mul(float4(d.worldPosition, 1.0f), worldToDecal).xyz;
-    // 피부·머리카락 (GB4 셰이딩 모델 ≠ 0) 은 받지 않음 — 캐릭터를 지나가는 바닥 데칼이 피부에 묻지 않게 (계획 4.1). 스키닝 메시 전체 (옷 포함) 는
-    // 4단계의 스텐실 비트가 PSO 에서 거름 — 이 검사는 스키닝이 아닌 피부·머리카락 메시 몫으로 남김.
+    // 피부·머리카락 (GB4 셰이딩 모델 ≠ 0) 은 받지 않음 —
+    // 캐릭터를 지나가는 바닥 데칼이 피부에 묻지 않게 (계획 4.1).
+    // 스키닝 메시 전체 (옷 포함) 는 4단계의 스텐실 비트가 PSO 에서 거름 —
+    // 이 검사는 스키닝이 아닌 피부·머리카락 메시 몫으로 남김.
     // 상자 밖 (깊이 테스트는 뒷면 앞의 표면을 모두 통과시킴) 도 버림.
     const bool character = decalSceneGBuffer4.Load(int3(pixel, 0)).r > 0.5f / 255.0f;
     if (!character && all(abs(d.local) <= 0.5f))
     {
         d.geometricNormal = DecodeOct(decalSceneGBuffer1.Load(int3(pixel, 0)).zw);
-        // 각도 페이드 (계획 3.4): 기하 노멀과 데칼 위쪽 축의 cos. 시작각보다 작으면 1, 끝각보다 크면 0 — 벽·뒷면에 늘어난 줄무늬를 막음
+        // 각도 페이드 (계획 3.4): 기하 노멀과 데칼 위쪽 축의 cos.
+        // 시작각보다 작으면 1, 끝각보다 크면 0 — 벽·뒷면에 늘어난 줄무늬를 막음
         const float3 axisY = normalize(decalToWorld[1].xyz);
         const float c = dot(d.geometricNormal, axisY);
         const float angleWeight = saturate((c - decalToWorld[2].w) / max(decalToWorld[1].w - decalToWorld[2].w, 1e-4f));
@@ -94,8 +100,10 @@ DecalPixel LoadDecalPixel(float4 svPosition)
         d.weight = angleWeight * edgeWeight;
         d.uv = float2(d.local.x + 0.5f, 0.5f - d.local.z) * decalUvTransform.xy + decalUvTransform.zw;
 
-        // 해석적 밉 (계획 3.6): 화면 미분은 물체 윤곽에서 옆 픽셀이 먼 배경이라 가장 작은 밉을 골라 1 px 테두리가 깜빡임.
-        // 픽셀 하나의 월드 크기 w = 2 · (원근이면 뷰 깊이, 직교면 1) / (proj[1][1] · 화면 높이). 비스듬히 볼수록 한 픽셀이 더 넓게 덮음.
+        // 해석적 밉 (계획 3.6): 화면 미분은 물체 윤곽에서 옆 픽셀이 먼 배경이라
+        // 가장 작은 밉을 골라 1 px 테두리가 깜빡임.
+        // 픽셀 하나의 월드 크기 w = 2 · (원근이면 뷰 깊이, 직교면 1) / (proj[1][1] · 화면 높이).
+        // 비스듬히 볼수록 한 픽셀이 더 넓게 덮음.
         const bool perspective = proj[2][3] > 0.5f;
         const float viewDepth = ViewDepthFromDevice(depth);
         const float pixelWorld = 2.0f * (perspective ? viewDepth : 1.0f) / (proj[1][1] * screenParams.y);

@@ -1,6 +1,8 @@
-// 화면 공간 반사 (SSR) 공용 선언 (docs/features/puddle-water/puddle-water-plan.html 3.1·3.2, Graphics/RendererSsr.cpp). 두 셰이더가 include 함:
-//   SsrTraceComputeShader     반사 광선 추적 → ssrColor (rgb = 맞은 자리의 hdr 색, a = 신뢰도)
-//   SsrCompositePixelShader   큐브맵 반사를 SSR 색으로 바꿔치기 (hdr 가산)
+// 화면 공간 반사 (SSR) 공용 선언.
+// (docs/features/puddle-water/puddle-water-plan.html 3.1·3.2, Graphics/RendererSsr.cpp)
+// 두 셰이더가 include 함:
+//   SsrTraceComputeShader    반사 광선 추적 → ssrColor (rgb = 맞은 자리의 hdr 색, a = 신뢰도)
+//   SsrCompositePixelShader  큐브맵 반사를 SSR 색으로 바꿔치기 (hdr 가산)
 // 슬롯은 셰이더마다 자기 것만 선언함 (추적 = Layout_SsrTrace, 합성 = 프레임 + G-buffer + Layout_SsrComposite).
 #ifndef SHERLOCK_SSR_HLSLI
 #define SHERLOCK_SSR_HLSLI

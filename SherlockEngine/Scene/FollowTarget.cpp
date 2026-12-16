@@ -37,8 +37,8 @@ public:
 		}
 		if (targetObject == nullptr || targetObject == &GetOwner()) return;
 
-		// 월드 좌표로 계산함. target 이나 자기 자신이 다른 오브젝트의 자식이어도 맞게 따라가도록 (Transform
-		// 의 값은 부모 기준 로컬).
+		// 월드 좌표로 계산함. target 이나 자기 자신이 다른 오브젝트의 자식이어도 맞게 따라가도록
+		// (Transform 의 값은 부모 기준 로컬).
 		const DirectX::XMFLOAT3 tp = targetObject->GetWorldPosition();
 		const DirectX::XMFLOAT3 desired(tp.x + offset.x, tp.y + offset.y, tp.z + offset.z);
 		DirectX::XMFLOAT3 p = GetOwner().GetWorldPosition();
@@ -48,8 +48,8 @@ public:
 		p.z += (desired.z - p.z) * k;
 		GetOwner().SetWorldPosition(p);
 
-		// target 을 바라보는 월드 회전 (Camera::SetLookAt 과 같은 식: forward = (cos p·sin y, −sin p, cos
-		// p·cos y)). roll 0.
+		// target 을 바라보는 월드 회전
+		// (Camera::SetLookAt 과 같은 식: forward = (cos p·sin y, −sin p, cos p·cos y)). roll 0.
 		const float dx = tp.x + lookOffset.x - p.x;
 		const float dy = tp.y + lookOffset.y - p.y;
 		const float dz = tp.z + lookOffset.z - p.z;

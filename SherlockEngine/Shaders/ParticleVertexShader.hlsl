@@ -1,17 +1,19 @@
 #include "Particle.hlsli"
 
-// GPU 파티클 그리기 (VFX 2단계). 정점 버퍼 없이 DrawInstancedIndirect — 인스턴스 하나가 파티클 하나(쿼드 = 삼각형
-// 2개, 정점 6개)이고 인스턴스 수는 GPU 가 센 생존 수 (CS_ParticleArgs 가 인자 버퍼에 씀). SV_InstanceID 로 생존 목록에서
-// 파티클 번호를, SV_VertexID 로 쿼드 모서리를 정함.
+// GPU 파티클 그리기 (VFX 2단계). 정점 버퍼 없이 DrawInstancedIndirect —
+// 인스턴스 하나가 파티클 하나(쿼드 = 삼각형 2개, 정점 6개)이고,
+// 인스턴스 수는 GPU 가 센 생존 수임 (CS_ParticleArgs 가 인자 버퍼에 씀).
+// SV_InstanceID 로 생존 목록에서 파티클 번호를, SV_VertexID 로 쿼드 모서리를 정함.
 //
 //   b0  : PerFrame (view, proj — 뷰마다 다시 올라오므로 미리보기 뷰도 같은 드로우로 그려짐)
 //   b8  : 이미터 상수 (크기·색)
 //   t21 : 파티클 버퍼 (StructuredBuffer<Particle>)
 //   t22 : 이번 프레임 생존 목록 (StructuredBuffer<uint>. 알파 이미터는 정렬한 목록 — 아래)
 //
-// 빌보드: 뷰 공간에서 중심에 모서리 오프셋을 더함 — 카메라의 오른쪽·위 축을 따로 뽑지 않아도 늘 화면을 향함.
-// 알파 이미터는 t22 가 생존 목록이 아니라 이 뷰의 카메라로 먼 것부터 정렬한 목록 (앞 생존 수 칸이 유효).
+// 알파 이미터는 t22 가 생존 목록이 아니라 이 뷰의 카메라에서 먼 것부터 정렬한 목록임
+// (앞에서부터 생존 수만큼의 칸이 유효).
 // t21·t22 선언은 Particle.hlsli (정렬 셋과 같이 씀).
+// 빌보드: 뷰 공간에서 중심에 모서리 오프셋을 더함 — 카메라의 오른쪽·위 축을 따로 뽑지 않아도 늘 화면을 향함.
 
 //쿼드 모서리 6 개 (삼각형 2 개). -1 ~ 1 범위
 static const float2 kQuadCorners[6] =

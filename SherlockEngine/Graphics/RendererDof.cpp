@@ -21,10 +21,15 @@ using namespace DirectX;   // 이 파일 안에서만
 
 // 피사계 심도 (Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/dof/dof-plan.html.
 //
-//   PrepareDof        CPU, 뷰마다: 카메라 fovY 와 센서 높이 → 렌즈 초점 거리 f, 조리개 지름 A = f / N, 목표 초점 거리 (수동·오브젝트),
-//                     지수 감쇠 비율 k, 반경 상한 → view.dof. 오브젝트에 맞추기면 그 오브젝트 앞뒤 끝으로 N 을 정함
-//   RenderDof         GPU (ApplyHdrEffects 의 TAA 뒤·모션 블러 앞): 초점 → 준비 → 타일 줄이기·넓히기 → 모으기 → 합성 → hdr 복사
-//   EnsureDofTargets  DOF 가 처음 켜질 때 타깃·초점 버퍼·셋을 만듦 (1080p 약 12 MB). 뷰 타깃을 다시 만들면 같이 버림
+//   PrepareDof        CPU, 뷰마다: 렌즈 초점 거리 f (카메라 fovY 와 센서 높이에서 계산),
+//                     조리개 지름 A = f / N, 목표 초점 거리 (수동·오브젝트), 지수 감쇠 비율 k,
+//                     반경 상한을 구해 view.dof 에 담음.
+//                     오브젝트에 맞추기를 켰으면 그 오브젝트 앞뒤 끝으로 N 을 정함
+//   RenderDof         GPU (ApplyHdrEffects 의 TAA 뒤·모션 블러 앞):
+//                     초점 → 준비 → 타일 줄이기·넓히기 → 모으기 → 합성 → hdr 복사
+//   EnsureDofTargets  DOF 가 처음 켜질 때 타깃·초점 버퍼·셋을 만듦 (1080p 약 12 MB).
+//                     뷰 타깃을 다시 만들면 같이 버림
+//
 // 셰이더: Shaders/Dof.hlsli, DofFocus·DofPrepare·DofTile·DofGather·DofCompositeComputeShader.hlsl.
 
 namespace
@@ -36,10 +41,14 @@ namespace
 
 	uint32_t DivUp(uint32_t value, uint32_t divisor) { return (value + divisor - 1) / divisor; }
 
-	// 오브젝트와 그 자식들의 메시 경계를 모아 월드 공간 상자로. 메시 경계 상자 꼭짓점 8 개를 월드로 옮겨 합침.
-	// 스키닝 메시는 조인트마다 그 꼭짓점을 v · Pⱼ · W 로 옮겨 모두 합침: 정점 = Σ wⱼ · (v · Pⱼ) (wⱼ ≥ 0, 합 1) 이고 v 가 바인드 상자 안이면
-	// 각 v · Pⱼ 는 옮긴 상자 안, 가중 평균은 그 상자들의 볼록 껍질 안 → 넘지 않는 경계. 바인드 자세 (팔레트가 단위행렬) 면 정확한 상자.
-	// (RendererSss.cpp 의 SkinnedBoundingSphere 는 같은 방식을 구로 해서 깊이 범위가 크게 잡혀 dofFitObject 에 쓰기 어려움)
+	// 오브젝트와 그 자식들의 메시 경계를 모아 월드 공간 상자로 만듦.
+	// 메시 경계 상자 꼭짓점 8 개를 월드로 옮겨 합침.
+	// 스키닝 메시는 조인트마다 그 꼭짓점을 v · Pⱼ · W 로 옮겨 모두 합침:
+	// 정점 = Σ wⱼ · (v · Pⱼ) (wⱼ ≥ 0, 합 1) 이고 v 가 바인드 상자 안에 있으면,
+	// 각 v · Pⱼ 는 옮긴 상자 안에 있고 가중 평균은 그 상자들의 볼록 껍질 안에 있으므로 넘지 않는 경계가 됨.
+	// 팔레트가 단위행렬인 바인드 자세에서는 정확한 상자가 됨.
+	// RendererSss.cpp 의 SkinnedBoundingSphere 는 같은 방식을 구로 해서
+	// 깊이 범위가 크게 잡혀 dofFitObject 에 쓰기 어려움.
 	void AccumulateObjectBounds(const GameObject& object, XMVECTOR& lo, XMVECTOR& hi, bool& any)
 	{
 		if (const Mesh* mesh = object.GetMesh())
@@ -167,9 +176,11 @@ void Renderer::PrepareDof(const Scene& scene, const Camera& camera, ViewTarget& 
 			target = centerZ;
 			if (post.dofFitObject)
 			{
-				// 오브젝트 앞뒤 끝 (Dn, Df) 이 피사계 심도 끝이 되게: S = 2·Dn·Df / (Dn + Df) (1/Dn + 1/Df = 2/S, f ≪ S 근사),
-				// 과초점 거리 H = (S·Dn + f·(S − 2·Dn)) / (S − Dn) (앞 끝 식 Dn = S(H − f) / (H + S − 2f) 을 H 로 푼 것),
-				// N = f² / (c · (H − f)). 0.7~32 로 자름.
+				// 오브젝트 앞뒤 끝 (Dn, Df) 이 피사계 심도 끝이 되게 계산함:
+				//   S = 2·Dn·Df / (Dn + Df)                           — 1/Dn + 1/Df = 2/S, f ≪ S 근사
+				//   과초점 거리 H = (S·Dn + f·(S − 2·Dn)) / (S − Dn)
+				//     — 앞 끝 식 Dn = S(H − f) / (H + S − 2f) 을 H 로 푼 것
+				//   N = f² / (c · (H − f))                            — 0.7~32 로 자름
 				const float dn = (std::max)(nearZ, minFocus);
 				const float df = (std::max)(farZ, dn);
 				if (df - dn > 1.0e-3f)
@@ -246,7 +257,8 @@ bool Renderer::EnsureDofTargets(ViewTarget& view)
 {
 	if (view.HasDof() && view.dofCompositeSet.IsValid() && view.dofCompositeTemp == view.post.temp) return true;
 	if (view.dofFailed) return false;
-	// 합성 결과를 post.temp 에 쓰고 hdr 로 복사함 (모션 블러와 같은 방식). 블룸 체인은 여기서 만들지 않음 (bloomCount 그대로)
+	// 합성 결과를 post.temp 에 쓰고 hdr 로 복사함 (모션 블러와 같은 방식).
+	// 블룸 체인은 여기서 만들지 않음 (bloomCount 그대로)
 	if (!EnsurePostScratch(view.post, view.hdr, view.width, view.height, true, view.post.bloomCount > 0))
 	{
 		return false;
@@ -405,7 +417,8 @@ void Renderer::RenderDof(RHI::CommandList& cmd, ViewTarget& view)
 	dispatch(ComputePass_DofFocus, view.dofFocusSet, 0.0f, 1, 1, "DofFocus");
 	if (state.mainView && m_dofReadback[0].IsValid())
 	{
-		// 리드백 (통계·로그 dofFocus=): 아직 읽지 않은 슬롯이면 이번 프레임은 건너뜀 (ReadDofFocus 가 몇 프레임 뒤에 읽음)
+		// 리드백 (통계·로그 dofFocus=): 아직 읽지 않은 슬롯이면 이번 프레임은 건너뜀
+		// (ReadDofFocus 가 몇 프레임 뒤에 읽음)
 		const uint32_t slot = m_dofReadbackCursor;
 		if (!m_dofReadbackPending[slot])
 		{
@@ -465,8 +478,9 @@ void Renderer::RenderDof(RHI::CommandList& cmd, ViewTarget& view)
 
 void Renderer::ReadDofFocus()
 {
-	// 복사한 순서대로 (가장 오래된 슬롯부터) 읽을 수 있는 만큼 읽음. kFrameCount 프레임이 지난 복사만 — D3D12 는 BeginFrame 이 그 프레임을
-	// 이미 기다렸음. D3D11 은 끝나지 않았으면 false — 그 슬롯과 뒤의 슬롯은 다음 프레임에 다시 봄 (ReadGpuClusterStats 와 같음).
+	// 복사한 순서대로 (가장 오래된 슬롯부터) 읽을 수 있는 만큼 읽음.
+	// kFrameCount 프레임이 지난 복사만 — D3D12 는 BeginFrame 이 그 프레임을 이미 기다렸음.
+	// D3D11 은 끝나지 않았으면 false — 그 슬롯과 뒤의 슬롯은 다음 프레임에 다시 봄 (ReadGpuClusterStats 와 같음).
 	++m_dofFrame;
 	if (!m_dofReadback[0].IsValid())
 	{

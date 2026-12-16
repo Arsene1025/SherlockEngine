@@ -13,15 +13,23 @@
 
 // RHI::Device 의 D3D12 구현 (최소 구성).
 //
-//   장치·직접 커맨드 큐·flip 스왑체인(백버퍼 3장), 프레임별 커맨드 할당자 + 단일 커맨드 리스트,
-//   펜스로 프레임 N−kFrameCount 완료 대기, 디스크립터 힙(RTV·DSV·스테이징 SRV/샘플러 CPU 전용,
-//   셰이더 가시 CBV/SRV/UAV·샘플러), 프레임별 업로드 링(Dynamic 버퍼), 동기 업로드(초기 데이터),
-//   지연 해제(GPU 가 아직 쓰는 리소스·디스크립터는 그 프레임의 펜스가 지난 뒤에 해제함).
+//   장치·큐·스왑체인  직접 커맨드 큐, flip 스왑체인(백버퍼 3장)
+//   커맨드 기록       프레임별 커맨드 할당자 + 단일 커맨드 리스트
+//   프레임 동기화     펜스로 프레임 N−kFrameCount 완료 대기
+//   디스크립터 힙     CPU 전용(RTV·DSV·스테이징 SRV/샘플러), 셰이더 가시(CBV/SRV/UAV·샘플러)
+//   업로드            프레임별 업로드 링(Dynamic 버퍼), 동기 업로드(초기 데이터)
+//   지연 해제         GPU 가 아직 쓰는 리소스·디스크립터는 그 프레임의 펜스가 지난 뒤에 해제함
 //
-// D3D11 에서 no-op 이던 것들이 여기서 실제로 동작함: Barrier → ResourceBarrier, BindingLayout → 루트 시그니처,
-// ResourceSet → 디스크립터 테이블, kFrameCount → 펜스와 링의 기준, RTV/DSV 포맷 → PSO 필수 항목.
-// 셰이더는 fxc 가 만든 DXBC(SM 5.0) 를 그대로 씀. D3D12 도 DXBC 를 받음 — 두 백엔드가 같은 .cso 를
-// 쓰므로 픽셀 비교가 의미 있음. DXIL(dxc, SM 6.x) 은 SM 6 기능이 필요해지면 도입함.
+// D3D11 에서 no-op 이던 것들이 여기서 실제로 동작함:
+//   Barrier        → ResourceBarrier
+//   BindingLayout  → 루트 시그니처
+//   ResourceSet    → 디스크립터 테이블
+//   kFrameCount    → 펜스와 링의 기준
+//   RTV/DSV 포맷   → PSO 필수 항목
+//
+// 셰이더는 fxc 가 만든 DXBC(SM 5.0) 를 그대로 씀. D3D12 도 DXBC 를 받음 —
+// 두 백엔드가 같은 .cso 를 쓰므로 픽셀 비교가 의미 있음.
+// DXIL(dxc, SM 6.x) 은 SM 6 기능이 필요해지면 도입함.
 class D3D12Device final : public RHI::Device
 {
 public:
@@ -129,9 +137,10 @@ private:
 	void ReleaseTextureNow(TextureHandle handle);   // GPU 유휴 상태에서만 (Resize)
 	void WaitForGpu();
 	void ReleaseGarbage(uint32_t slot);
-	// 초기 데이터 업로드: 별도 커맨드 리스트에 기록함. 묶음(BeginResourceUploads) 밖이면 바로 실행하고 GPU 를
-	// 기다림. 묶음 안이면 기록만 하고 EndResourceUploads 가 한 번에 실행·대기함. keepAlive = 복사 원본인 업로드
-	// 힙 버퍼 — 실행이 끝날 때까지 살아 있어야 하므로 여기서 붙들어 둠.
+	// 초기 데이터 업로드: 별도 커맨드 리스트에 기록함.
+	// 묶음(BeginResourceUploads) 밖이면 바로 실행하고 GPU 를 기다림.
+	// 묶음 안이면 기록만 하고 EndResourceUploads 가 한 번에 실행·대기함.
+	// keepAlive = 복사 원본인 업로드 힙 버퍼 — 실행이 끝날 때까지 살아 있어야 하므로 여기서 붙들어 둠.
 	bool RecordUpload(const std::function<void(ID3D12GraphicsCommandList*)>& record, ComPtr<ID3D12Resource> keepAlive);
 	void FlushUploads();   // 기록된 업로드를 실행하고 GPU 를 기다림 (기록된 것이 없으면 아무것도 안 함)
 	// 프레임 업로드 링에서 조각 할당 (256B 정렬). 실패하면 nullptr.

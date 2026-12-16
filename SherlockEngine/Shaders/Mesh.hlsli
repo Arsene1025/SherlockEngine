@@ -1,7 +1,8 @@
 // 메시 그리기: 오브젝트 셋 (Layout_Object) 과 정점 입출력.
 // 상수버퍼 배치는 Graphics/ShaderConstants.h 와 바이트 단위로 같아야 함.
 //
-//   b1 PerObject (VS·PS), b7 Skin (스킨 VS), b13 PrevSkin (스킨 VS, 속도 버퍼), t21 인스턴스 행렬 (INSTANCED VS 변형만)
+//   b1 PerObject (VS·PS), b7 Skin (스킨 VS), b13 PrevSkin (스킨 VS, 속도 버퍼),
+//   t21 인스턴스 행렬 (INSTANCED VS 변형만)
 #ifndef SHERLOCK_MESH_HLSLI
 #define SHERLOCK_MESH_HLSLI
 
@@ -10,7 +11,8 @@
 #include "LodFade.hlsli"   // 메시 LOD 크로스페이드 변형의 VS·PS (BasicLodFade*, GBufferLodFade*)
 #endif
 
-// b1: 드로우마다. 행렬은 VS, 강조 색·디졸브는 PS (MaterialSurface.hlsli, Dissolve.hlsli). (256바이트 — 넘기지 말 것, ShaderConstants.h 참고)
+// b1: 드로우마다. 행렬은 VS, 강조 색·디졸브는 PS (MaterialSurface.hlsli, Dissolve.hlsli).
+// (256바이트 — 넘기지 말 것, ShaderConstants.h 참고)
 cbuffer PerObject : register(b1)
 {
     matrix world;
@@ -24,9 +26,11 @@ cbuffer PerObject : register(b1)
     float4 dissolveEdge;        // rgb = 경계 빛 색 × 세기, a = 진행도 [0, 1] (0 = 끔)
 }
 
-// t21: 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계). INSTANCED 를 정의한 VS 변형(Basic·Shadow·ShadowAlpha Instanced)만 선언하고
-// 읽음. 원소는 오브젝트 하나 (C++ InstanceData, m_objects 순서), 행렬 관례는 b1 과 같음. 번호는 인스턴스 단위 정점 속성 INSTANCE
-// (슬롯 1) — DrawIndexedInstanced 의 startInstance 가 더해진 값이라 배치마다 오프셋을 따로 넘기지 않음.
+// t21: 인스턴싱 (docs/features/rhi-features/rhi-features-plan.html 3단계).
+// INSTANCED 를 정의한 VS 변형(Basic·Shadow·ShadowAlpha Instanced, BasicLodFade)만 선언하고 읽음.
+// 원소는 오브젝트 하나 (C++ InstanceData, m_objects 순서), 행렬 관례는 b1 과 같음.
+// 오브젝트 번호는 인스턴스 단위 정점 속성 INSTANCE (슬롯 1) 로 받음 —
+// DrawIndexedInstanced 의 startInstance 가 더해진 값이라 배치마다 오프셋을 따로 넘기지 않음.
 #ifdef INSTANCED
 struct InstanceData
 {
@@ -45,7 +49,8 @@ StructuredBuffer<InstanceData> instances : register(t21);
 #define INSTANCE_INDEX(input) 0u
 #endif
 
-// 오브젝트 행렬 셋: 일반 VS 는 b1 에서, 인스턴스 VS 는 t21[인스턴스 번호] 에서. VS 본문은 이 함수 하나로 두 변형을 같이 씀.
+// 오브젝트 행렬 셋: 일반 VS 는 b1 에서, 인스턴스 VS 는 t21[인스턴스 번호] 에서.
+// VS 본문은 이 함수 하나로 두 변형을 같이 씀.
 struct ObjectMatrices
 {
     matrix world;
@@ -68,8 +73,9 @@ ObjectMatrices LoadObjectMatrices(uint instanceIndex)
     return m;
 }
 
-// b7: 스키닝 조인트 행렬 팔레트. 스킨 VS(BasicSkinVertexShader, ShadowSkinVertexShader)만 읽음. (16384바이트)
-// palette[j] = 역바인드 · 조인트 월드 · (메시 노드 월드)⁻¹ 를 C++ 가 전치해서 올림 (world 와 같은 관례, mul(v, M)).
+// b7: 스키닝 조인트 행렬 팔레트. 스킨 VS(*SkinVertexShader.hlsl)만 읽음. (16384바이트)
+// palette[j] = 역바인드 · 조인트 월드 · (메시 노드 월드)⁻¹ 를 C++ 가 전치해서 올림
+// (world 와 같은 관례, mul(v, M)).
 static const uint MAX_JOINTS = 256;   // ShaderConstants.h 의 kMaxSkinJoints 와 같아야 함
 cbuffer Skin : register(b7)
 {
@@ -85,8 +91,8 @@ matrix SkinMatrix(uint4 jointIndices, float4 jointWeights)
          + joints[jointIndices.w] * jointWeights.w;
 }
 
-// b13: 지난 프레임 팔레트 (b7 과 같은 배치). 메인·G-buffer 스킨 VS 가 속도용 이전 위치를 만들 때만 읽음. 지난 프레임이
-// 없는 오브젝트는 C++ 가 이번 팔레트를 그대로 올림 (속도 0).
+// b13: 지난 프레임 팔레트 (b7 과 같은 배치). 메인·G-buffer 스킨 VS 가 속도용 이전 위치를 만들 때만 읽음.
+// 지난 프레임이 없는 오브젝트는 C++ 가 이번 팔레트를 그대로 올림 (속도 0).
 cbuffer PrevSkin : register(b13)
 {
     matrix prevJoints[MAX_JOINTS];
@@ -120,7 +126,8 @@ struct VSOutput
     float2 uv : TEXCOORD0;
     float3 worldPosition : TEXCOORD1;
     float4 tangent : TANGENT0;
-    // 속도 버퍼: 같은 정점을 이번·지난 프레임의 지터 없는 행렬로 투영한 클립 좌표 (Velocity.hlsli 의 VelocityUV 가 받음)
+    // 속도 버퍼: 같은 정점을 이번·지난 프레임의 지터 없는 행렬로 투영한 클립 좌표
+    // (Velocity.hlsli 의 VelocityUV 가 받음)
     float4 currClip : TEXCOORD2;
     float4 prevClip : TEXCOORD3;
 #ifdef LOD_FADE

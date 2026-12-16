@@ -1,8 +1,9 @@
 // 프레임 셋 (Layout_Frame) 중 조명·그림자·환경 — b0 PerFrame 은 Common.hlsli.
 // 상수버퍼와 구조체 배치는 Graphics/ShaderConstants.h 와 바이트 단위로 같아야 함.
 //
-//   b2 Lights, t15 조명 배열, b5 ShadowPass (그림자 패스 VS), b6 Shadows,
-//   t8 그림자 맵, s4 비교 샘플러, t14 CSM 아틀라스, t9 스카이박스, s5 환경 샘플러,
+//   b2 Lights, t15 조명 배열, b5 ShadowPass (그림자 패스 VS), b6 Shadows
+//   t8 그림자 맵, s4 비교 샘플러, t14 CSM 아틀라스
+//   t9 스카이박스, s5 환경 샘플러
 //   t10 IBL 확산 조도, t11 IBL 반사 프리필터, t12 BRDF LUT
 #ifndef SHERLOCK_LIGHTING_HLSLI
 #define SHERLOCK_LIGHTING_HLSLI
@@ -78,8 +79,8 @@ cbuffer Shadows : register(b6)
 // 그림자 맵은 R32_FLOAT 로 읽는 깊이 텍스처.
 Texture2D shadowMap : register(t8);
 SamplerComparisonState shadowSampler : register(s4);
-// 방향광 CSM 전용 아틀라스 (캐스케이드 칸은 모두 1024², Graphics/RendererShadow.cpp 의 CsmRect). ShadowViewData.params.w == 1 인 뷰가 읽음. 같은
-// 비교 샘플러(s4)를 씀.
+// 방향광 CSM 전용 아틀라스 (캐스케이드 칸은 모두 1024², Graphics/RendererShadow.cpp 의 CsmRect).
+// ShadowViewData.params.w == 1 인 뷰가 읽음. 같은 비교 샘플러(s4)를 씀.
 Texture2D csmMap : register(t14);
 // 씬의 스카이박스 큐브맵 (없으면 1×1 검은 큐브). 방향 벡터로 샘플함 — 길이는 상관없음.
 // 프레임 셋에 둔 이유: 스카이박스뿐 아니라 이후 반사·환경광(IBL)도 모든 재질이 같은 큐브를 읽기 때문.

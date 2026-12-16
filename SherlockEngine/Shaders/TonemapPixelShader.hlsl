@@ -1,9 +1,11 @@
 #include "Post.hlsli"
 
-// 톤매핑 패스 픽셀 셰이더 (ScreenVertexShader 와 짝). HDR 씬 텍스처를 읽어 노출·ACES 를 적용함.
+// 톤매핑 패스 픽셀 셰이더 (ScreenVertexShader 와 짝).
+// HDR 씬 텍스처를 읽어 노출·ACES 를 적용함.
 // 샘플러 없이 Load 를 쓰는 이유: 출력과 입력이 같은 크기면 1:1 대응이라 필터가 필요 없음.
-// 출력이 입력보다 작을 수 있음 (단계별 썸네일). 좌표를 postView 의 입력/출력 비로 늘려 읽음 — 같은 크기면
-// 비가 1 이라 이전과 같음. 결과는 선형 — 이 패스의 sRGB RTV 가 인코딩함.
+// 다만 출력이 입력보다 작을 수 있음 (단계별 썸네일).
+// 좌표를 postView 의 입력/출력 비로 늘려 읽음 — 같은 크기면 비가 1 이라 좌표를 늘리지 않고 읽는 것과 같음.
+// 결과는 선형 — 이 패스의 sRGB RTV 가 인코딩함.
 
 float4 PS_Tonemap(float4 position : SV_POSITION) : SV_TARGET
 {

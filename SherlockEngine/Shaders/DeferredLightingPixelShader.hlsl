@@ -1,17 +1,22 @@
-// 디퍼드 라이팅 패스 PS (2단계). 화면을 덮는 삼각형(ScreenVS) 하나로, 픽셀마다 G-buffer 를 읽어 포워드와 같은
-// 조명 함수(Shading.hlsli)를 한 번 부름. 출력은 view.hdr 에 가산 블렌딩 (One + One) — G-buffer 패스가 써 둔 발광 위에
-// 환경광 + 직접광이 더해짐. 깊이 1 (아무것도 안 그려진 배경)은 버림 — 하늘은 뒤의 포워드 패스가 그림.
+// 디퍼드 라이팅 패스 PS (2단계). 화면을 덮는 삼각형(ScreenVS) 하나로, 픽셀마다 G-buffer 를 읽어
+// 포워드와 같은 조명 함수(Shading.hlsli)를 한 번 부름.
+// 출력은 view.hdr 에 가산 블렌딩 (One + One) — G-buffer 패스가 써 둔 발광 위에 환경광 + 직접광이 더해짐.
+// 깊이 1 (아무것도 안 그려진 배경)은 버림 — 하늘은 뒤의 포워드 패스가 그림.
 //
 // 입력: G-buffer 셋 (GBuffer.hlsli: t23 깊이, t25~t28, t29 SSAO, t32 GB4) + 프레임 셋 (조명·그림자·IBL·클러스터).
 //
-// SSS 변형 (DeferredLightingSssPixelShader.hlsl 이 SHERLOCK_SSS_SPLIT 을 정의하고 이 파일을 include, docs/features/character-materials/character-materials-plan.html
-// 4.6): 출력이 둘. SV_Target0 → view.hdr 가산 (피부 픽셀은 반사만, 아닌 픽셀은 원래와 같은 합), SV_Target1 → view.sssDiffuse 덮어쓰기
-// (피부 픽셀은 알베도를 곱하기 전 확산 조도, 아닌 픽셀은 0). 모든 반환 경로가 두 출력을 다 씀. 이 변형은 디버그 뷰 0 (조명) 과
-// 20 (블러 전 SSS 조도) 에서만 씀 — 다른 디버그 뷰는 원래 PSO.
+// SSS 변형 (DeferredLightingSssPixelShader.hlsl 이 SHERLOCK_SSS_SPLIT 을 정의하고 이 파일을 include,
+// docs/features/character-materials/character-materials-plan.html 4.6):
+// 출력이 둘이며 모든 반환 경로가 두 출력을 다 씀:
+//   SV_Target0  view.hdr 가산 (피부 픽셀은 반사만, 아닌 픽셀은 원래와 같은 합)
+//   SV_Target1  view.sssDiffuse 덮어쓰기 (피부 픽셀은 알베도를 곱하기 전 확산 조도, 아닌 픽셀은 0)
+// 이 변형은 디버그 뷰 0 (조명) 과 20 (블러 전 SSS 조도) 에서만 씀 — 다른 디버그 뷰는 원래 PSO.
 //
-// 머리카락 변형 (stage5-plan 3.7, DeferredLightingHairPixelShader·DeferredLightingSssHairPixelShader 가 SHERLOCK_HAIR_DEFERRED 를 정의):
-// GB4 셰이딩 모델 2 (Kajiya-Kay)·3 (Marschner) 픽셀을 포워드 머리카락 PS 와 같은 셰이딩 (Hair.hlsli) 으로. 그리기 목록에 디퍼드
-// 머리카락이 있는 프레임만 이 변형을 씀 (Renderer::m_drawListHasHair) — 머리카락이 없는 씬의 라이팅은 원래 셰이더 그대로.
+// 머리카락 변형 (stage5-plan 3.7,
+// DeferredLightingHairPixelShader·DeferredLightingSssHairPixelShader 가 SHERLOCK_HAIR_DEFERRED 를 정의):
+// GB4 셰이딩 모델 2 (Kajiya-Kay)·3 (Marschner) 픽셀을 포워드 머리카락 PS 와 같은 셰이딩 (Hair.hlsli) 으로 그림.
+// 그리기 목록에 디퍼드 머리카락이 있는 프레임만 이 변형을 씀 (Renderer::m_drawListHasHair) —
+// 머리카락이 없는 씬의 라이팅은 원래 셰이더 그대로.
 #include "GBuffer.hlsli"
 #ifdef SHERLOCK_HAIR_DEFERRED
 #define SHERLOCK_HAIR_LIGHTING_ONLY
@@ -23,7 +28,8 @@ bool IsDeferredHair(float4 character)
     return model == 2u || model == 3u;
 }
 
-// G-buffer 의 머리카락 칸 (GBufferPixelShader.hlsl): GB3 g·a = 기울임 + 0.5, b = 투과 ÷ 4, GB4 g = 다중 산란 배율 × 127/255, b·a = 가닥 각도.
+// G-buffer 의 머리카락 칸 (GBufferPixelShader.hlsl):
+// GB3 g·a = 기울임 + 0.5, b = 투과 ÷ 4, GB4 g = 다중 산란 배율 × 127/255, b·a = 가닥 각도.
 HairData LoadDeferredHair(int2 pixel, float4 character, float3 normal)
 {
     const float4 g3 = gbuffer3.Load(int3(pixel, 0));
@@ -63,7 +69,8 @@ LIGHTING_OUTPUT PS_DeferredLighting(float4 position : SV_POSITION) LIGHTING_SEMA
     const float3 worldPosition = ReconstructWorldPosition(position.xy, depth);
     SurfaceData s = LoadGBufferSurface(pixel);
 #ifdef SHERLOCK_HAIR_DEFERRED
-    // 머리카락 픽셀의 GB3 g·b·a 는 F90·클리어코트가 아님 — 포워드 머리카락과 같게 F90 1 (반사율 기본값일 때의 값), 코팅 없음
+    // 머리카락 픽셀의 GB3 g·b·a 는 F90·클리어코트가 아님 —
+    // 포워드 머리카락과 같게 F90 1 (반사율 기본값일 때의 값), 코팅 없음
     const float4 hairCharacter = LoadGBufferCharacter(pixel);
     const bool hair = IsDeferredHair(hairCharacter);
     HairData hairData = (HairData)0;
@@ -84,8 +91,8 @@ LIGHTING_OUTPUT PS_DeferredLighting(float4 position : SV_POSITION) LIGHTING_SEMA
     const float ao = aoParams.y > 0.5f ? s.ao * ssao : min(s.ao, ssao);
 
 #ifdef SHERLOCK_SSS_SPLIT
-    // 피부 픽셀 (GB4 의 셰이딩 모델 1): 반사는 hdr 로, 확산 조도는 sssDiffuse 로. SSS 세기 0 인 피부도 나눔 — 블러 폭이 0 이라
-    // 블러 뒤 알베도를 곱해 그대로 돌아옴.
+    // 피부 픽셀 (GB4 의 셰이딩 모델 1): 반사는 hdr 로, 확산 조도는 sssDiffuse 로.
+    // SSS 세기 0 인 피부도 나눔 — 블러 폭이 0 이라 블러 뒤 알베도를 곱해 그대로 돌아옴.
     LightingOutput o;
     const float4 character = LoadGBufferCharacter(pixel);
     const bool skin = (uint)round(character.r * 255.0f) == 1u;
@@ -93,7 +100,8 @@ LIGHTING_OUTPUT PS_DeferredLighting(float4 position : SV_POSITION) LIGHTING_SEMA
     {
         float3 irradiance;
         const float3 environment = ShadeEnvironmentSplit(s, viewDirection, ao, worldPosition, irradiance);
-        // 피부 투과 (stage5-plan 3.2): GB4.b × 4 = 세기, b0 aoParams.w = 두께 mm 배율 (0 = 설정에서 끔). 조도에 더해 블러·알베도를 같이 받음.
+        // 피부 투과 (stage5-plan 3.2): GB4.b × 4 = 세기, b0 aoParams.w = 두께 mm 배율 (0 = 설정에서 끔).
+        // 조도에 더해 블러·알베도를 같이 받음.
         const float transmission = aoParams.w > 0.0f ? character.b * 4.0f : 0.0f;
         float3 transmitted = float3(0.0f, 0.0f, 0.0f);
         const float3 color = ShadeLightsSplit(s, worldPosition, viewDirection, position.xy, viewZ, environment, irradiance, transmission, transmitted);
@@ -138,13 +146,15 @@ LIGHTING_OUTPUT PS_DeferredLighting(float4 position : SV_POSITION) LIGHTING_SEMA
     if (debugView == 20 || debugView == 21) return float4(0.0f, 0.0f, 0.0f, 0.0f);   // SSS 조도·투과 (SSS 변형이 그림). 이 PSO 면 피부가 없는 프레임 — 검정
 
 #ifdef SHERLOCK_HAIR_DEFERRED
-    // 디버그 뷰 22: 가닥 방향 (× 0.5 + 0.5). 포워드 머리카락 PS 와 같은 값이어야 함 (각도 인코딩 검사). 머리카락이 아니면 검정
+    // 디버그 뷰 22: 가닥 방향 (× 0.5 + 0.5).
+    // 포워드 머리카락 PS 와 같은 값이어야 함 (각도 인코딩 검사). 머리카락이 아니면 검정
     if (debugView == 22) return float4(hair ? hairData.tangent * 0.5f + 0.5f : float3(0.0f, 0.0f, 0.0f), 0.0f);
     float3 color;
     [branch]
     if (hair)
     {
-        // 포워드 머리카락과 같은 셰이딩 (Hair.hlsli). 환경광은 거칠기를 올린 표면, AO 는 재질 AO 와 SSAO 를 합친 값 (포워드는 재질 AO 만)
+        // 포워드 머리카락과 같은 셰이딩 (Hair.hlsli).
+        // 환경광은 거칠기를 올린 표면, AO 는 재질 AO 와 SSAO 를 합친 값 (포워드는 재질 AO 만)
         const float3 environment = ShadeEnvironment(HairEnvironmentSurface(s), viewDirection, ao, worldPosition);
         color = ShadeHairLights(s, hairData, worldPosition, viewDirection, position.xy, viewZ, environment);
     }

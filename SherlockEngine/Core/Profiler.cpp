@@ -31,8 +31,8 @@ namespace
 		std::vector<Profiler::CpuSample> cpuLast;
 		std::vector<OpenCpu> cpuOpen;
 
-		// GPU: 프레임마다 기록한 구간 목록을 프레임 번호와 함께 몇 개 보관하다가, Device 가 그 프레임의
-		// 결과를 주면 짝지음.
+		// GPU: 프레임마다 기록한 구간 목록을 프레임 번호와 함께 몇 개 보관하다가,
+		// Device 가 그 프레임의 결과를 주면 짝지음.
 		struct GpuFrame
 		{
 			uint64_t frameNumber;
@@ -221,7 +221,8 @@ namespace Profiler
 	}
 	uint64_t GetCpuFrameNumber()
 	{
-		// BeginFrame 은 끝난 프레임(번호 frameCounter − 1)을 cpuLast 로 넘긴 뒤 frameCounter 를 올림 → 지금은 frameCounter − 2.
+		// BeginFrame 은 끝난 프레임(번호 frameCounter − 1)을 cpuLast 로 넘긴 뒤 frameCounter 를 올림
+		// → 지금은 frameCounter − 2.
 		const uint64_t counter = S().frameCounter;
 		return counter >= 2 ? counter - 2 : 0;
 	}

@@ -141,9 +141,10 @@ bool D3D12Device::InitDevice(bool debugLayer, bool gpuValidation)
 #if defined(_DEBUG)
 	if (debugLayer)
 	{
-		// Debug Layer 는 항상 (API 사용 오류). GPU 기반 검증(GBV)은 옵션 — 배리어 누락·디스크립터 오용을 셰이더
-		// 실행 시점에 잡아내지만, 셰이더마다 검증 코드를 끼워 넣느라 첫 프레임 직전에 1 분 넘게 멈추고 프레임도
-		// 수십 배 느려짐. 상용 엔진처럼 필요할 때만 켬: engine.ini 의 engine.gpuvalidation 또는 --gpu-validation=1.
+		// Debug Layer 는 항상 켬 (API 사용 오류 검증).
+		// GPU 기반 검증(GBV)은 옵션 — 배리어 누락·디스크립터 오용을 셰이더 실행 시점에 잡아내지만,
+		// 셰이더마다 검증 코드를 끼워 넣느라 첫 프레임 직전에 1 분 넘게 멈추고 프레임도 수십 배 느려짐.
+		// 상용 엔진처럼 필요할 때만 켬: engine.ini 의 engine.gpuvalidation 또는 --gpu-validation=1.
 		ComPtr<ID3D12Debug> debug;
 		if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(debug.GetAddressOf()))))
 		{
@@ -197,8 +198,8 @@ bool D3D12Device::InitDevice(bool debugLayer, bool gpuValidation)
 #if defined(_DEBUG)
 	if (SUCCEEDED(m_device.As(&m_infoQueue)))
 	{
-		// 클리어 값 불일치 경고: 스왑체인 백버퍼에는 최적화 클리어 값을 줄 수 없으므로 항상 발생함. 성능
-		// 힌트일 뿐이라 걸러냄.
+		// 클리어 값 불일치 경고: 스왑체인 백버퍼에는 최적화 클리어 값을 줄 수 없으므로 항상 발생함.
+		// 성능 힌트일 뿐이라 걸러냄.
 		D3D12_MESSAGE_ID denyIds[] = {
 			D3D12_MESSAGE_ID_CLEARRENDERTARGETVIEW_MISMATCHINGCLEARVALUE,
 			D3D12_MESSAGE_ID_CLEARDEPTHSTENCILVIEW_MISMATCHINGCLEARVALUE,
@@ -311,7 +312,8 @@ bool D3D12Device::InitFrameResources()
 	m_uploadList->Close();
 	SetDebugName(m_uploadList.Get(), "UploadCommandList");
 
-	// 업로드 링: 프레임 슬롯마다 UPLOAD 힙 버퍼 하나, 영구 매핑. Dynamic 버퍼의 UpdateBuffer 가 여기서 조각을 할당받음.
+	// 업로드 링: 프레임 슬롯마다 UPLOAD 힙 버퍼 하나, 영구 매핑.
+	// Dynamic 버퍼의 UpdateBuffer 가 여기서 조각을 할당받음.
 	for (uint32_t i = 0; i < kFrameCount; ++i)
 	{
 		const D3D12_HEAP_PROPERTIES heap = D3D12Convert::HeapProperties(D3D12_HEAP_TYPE_UPLOAD);
@@ -333,16 +335,19 @@ bool D3D12Device::InitFrameResources()
 
 	// 디스크립터 힙
 	if (!m_rtvHeap.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 64, false, L"RTVHeap")) return false;
-	// DSV: 깊이 텍스처마다 쓰기용 + (읽기 전용 깊이 패스에 쓰면) 읽기 전용 한 칸. 리사이즈는 해제가 미뤄져 옛것과 새것이 잠시 겹침.
+	// DSV: 깊이 텍스처마다 쓰기용 + (읽기 전용 깊이 패스에 쓰면) 읽기 전용 한 칸.
+	// 리사이즈는 해제가 미뤄져 옛것과 새것이 잠시 겹침.
 	if (!m_dsvHeap.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 32, false, L"DSVHeap")) return false;
-	// 스테이징 SRV: 텍스처마다 한 칸 (CPU 전용이라 크게 잡아도 GPU 메모리를 쓰지 않음). 셰이더 가시 SRV: ResourceSet 테이블을 영구로 잡음
-	// (재질 · 파티클 이미터마다 셋 7개 · 후처리). 4096 · 1024 는 큰 씬(DockToCarrier)에서 모자랐음 — 칸당 32 B 라 65536 칸 = 2 MB.
+	// 스테이징 SRV: 텍스처마다 한 칸 (CPU 전용이라 크게 잡아도 GPU 메모리를 쓰지 않음).
+	// 셰이더 가시 SRV: ResourceSet 테이블을 영구로 잡음 (재질 · 파티클 이미터마다 셋 7개 · 후처리).
+	// 이전 크기(셰이더 가시 4096 · 스테이징 1024)는 큰 씬(DockToCarrier)에서 모자랐음 —
+	// 셰이더 가시 힙은 칸당 32 B 라 65536 칸 = 2 MB.
 	// 리소스 바인딩 티어 1 의 셰이더 가시 힙 한도는 1,000,000. 끝날 때 최대 사용량을 로그로 남김.
 	if (!m_srvStaging.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 16384, false, L"SRVStaging")) return false;
 	if (!m_samplerStaging.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, 64, false, L"SamplerStaging")) return false;
 	if (!m_srvHeap.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 65536, true, L"SRVHeap(GPU)")) return false;
-	// 셰이더 가시 샘플러: 셋마다 자기 샘플러를 복사해 둠 (같은 프리셋도 셋마다 따로). 256 은 DockToCarrier 에서 가득 참 — 2048 이 D3D12 한도
-	// (D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE).
+	// 셰이더 가시 샘플러: 셋마다 자기 샘플러를 복사해 둠 (같은 프리셋도 셋마다 따로).
+	// 256 은 DockToCarrier 에서 가득 참 — 2048 이 D3D12 한도 (D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE).
 	if (!m_samplerHeap.Init(m_device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE, true, L"SamplerHeap(GPU)")) return false;
 	// 빈 SRV 한 칸 (스테이징 힙이 가득 찼을 때 GetSRV 가 돌려주는 대체 — 셰이더가 읽으면 0)
 	{
@@ -554,8 +559,9 @@ void D3D12Device::FlushUploads()
 	}
 	ID3D12CommandList* lists[] = { m_uploadList.Get() };
 	m_queue->ExecuteCommandLists(1, lists);
-	// 큐는 명령을 순서대로 실행하므로 이 펜스까지 기다리면 업로드도 끝난 것임. 프레임 커맨드 리스트는 EndFrame
-	// 에서 그 뒤에 제출되므로, 같은 프레임의 드로우가 이 리소스를 읽어도 순서가 맞음.
+	// 큐는 명령을 순서대로 실행하므로 이 펜스까지 기다리면 업로드도 끝난 것임.
+	// 프레임 커맨드 리스트는 EndFrame 에서 그 뒤에 제출되므로,
+	// 같은 프레임의 드로우가 이 리소스를 읽어도 순서가 맞음.
 	WaitForGpu();
 	m_uploadKeepAlive.clear();   // GPU 가 복사를 끝냈으므로 원본을 놓아도 됨
 }
@@ -604,8 +610,8 @@ uint32_t D3D12Device::BeginFrame()
 {
 	m_frameIndex = static_cast<uint32_t>(m_frameCounter % kFrameCount);
 
-	// 이 슬롯을 마지막으로 쓴 프레임(N − kFrameCount)이 GPU 에서 끝날 때까지 기다림. D3D11 에서는 드라이버
-	// 안에서 하던 대기임.
+	// 이 슬롯을 마지막으로 쓴 프레임(N − kFrameCount)이 GPU 에서 끝날 때까지 기다림.
+	// D3D11 에서는 드라이버 안에서 하던 대기임.
 	if (m_fenceValues[m_frameIndex] != 0 && m_fence->GetCompletedValue() < m_fenceValues[m_frameIndex])
 	{
 		m_fence->SetEventOnCompletion(m_fenceValues[m_frameIndex], m_fenceEvent);
@@ -738,8 +744,10 @@ BufferHandle D3D12Device::CreateBuffer(const BufferDesc& descIn, const void* ini
 		buffer.desc.size = (buffer.desc.size + 255) & ~255u;   // 루트 CBV: 256 바이트 정렬
 	}
 
-	// D3D11 백엔드와 같은 규칙 (ValidateBufferDesc). Dynamic 은 리소스가 없는 링 조각이라 UAV·Raw·IndirectArgs 가 될 수 없음.
-	// Raw·IndirectArgs 는 리소스 수준에서 할 일이 없음 — raw 는 뷰(디스크립터)의 성질이고, 간접 인자는 상태로만 구분됨.
+	// D3D11 백엔드와 같은 규칙 (ValidateBufferDesc).
+	// Dynamic 은 리소스가 없는 링 조각이라 UAV·Raw·IndirectArgs 가 될 수 없음.
+	// Raw·IndirectArgs 는 리소스 수준에서 할 일이 없음 —
+	// raw 는 뷰(디스크립터)의 성질이고, 간접 인자는 상태로만 구분됨.
 	if (const char* reason = ValidateBufferDesc(descIn))
 	{
 		Log::Error("CreateBuffer : %s (%s).", reason, buffer.name.c_str());
@@ -840,7 +848,8 @@ void D3D12Device::UpdateBuffer(BufferHandle handle, const void* data, uint32_t s
 			Log::Error("UpdateBuffer : Default 버퍼는 전체 크기로만 갱신할 수 있음 (%s, %u != %u).", buffer->name.c_str(), size, buffer->desc.size);
 			return;
 		}
-		// 업로드는 별도 커맨드 리스트라 프레임 리스트가 기록 중인 상태와 섞이면 안 됨 — UAV·간접 인자 버퍼는 Common 일 때만.
+		// 업로드는 별도 커맨드 리스트라 프레임 리스트가 기록 중인 상태와 섞이면 안 됨 —
+		// UAV·간접 인자 버퍼는 Common 일 때만.
 		if (IsStateTrackedBuffer(buffer->desc) && buffer->state != ResourceState::Common)
 		{
 			Log::Error("UpdateBuffer : 상태 추적 버퍼 '%s' 가 %s 상태 — Common 상태에서만 갱신할 수 있음.", buffer->name.c_str(), ToString(buffer->state));
@@ -890,13 +899,15 @@ TextureHandle D3D12Device::CreateTexture(const TextureDesc& descIn, std::span<co
 	const bool isDepth = (descIn.bindFlags & TextureBind_DepthStencil) != 0;
 	const bool isSrv = (descIn.bindFlags & TextureBind_ShaderResource) != 0;
 	const bool isRt = (descIn.bindFlags & TextureBind_RenderTarget) != 0;
-	// 렌더 타깃 + SRV 인 UNORM 색 텍스처(에디터 씬 뷰)도 TYPELESS 로 만듦 — sRGB RTV 와 UNORM SRV 를 함께 만들기 위함.
+	// 렌더 타깃 + SRV 인 UNORM 색 텍스처(에디터 씬 뷰)도 TYPELESS 로 만듦 —
+	// sRGB RTV 와 UNORM SRV 를 함께 만들기 위함.
 	const bool colorRtAndSrv = isRt && isSrv && format == DXGI_FORMAT_R8G8B8A8_UNORM;
 	texture.typeless = (isDepth && isSrv && D3D12Convert::IsDepthFormat(format)) || colorRtAndSrv;
 
-	// 큐브·큐브 배열은 정사각형이고 렌더 타깃·깊이가 될 수 없음 (ResourceDesc.h). D3D12 에는 "큐브 리소스"가 따로 없고
-	// 면 6장(× 큐브 수)짜리 2D 배열임 — 큐브라는 해석은 SRV(TEXTURECUBE / TEXTURECUBEARRAY) 가 붙임. D3D11 처럼 리소스에
-	// MISC 플래그를 다는 단계가 없음.
+	// 큐브·큐브 배열은 정사각형이고 렌더 타깃·깊이가 될 수 없음 (ResourceDesc.h).
+	// D3D12 에는 "큐브 리소스"가 따로 없고 면 6장(× 큐브 수)짜리 2D 배열임 —
+	// 큐브라는 해석은 SRV(TEXTURECUBE / TEXTURECUBEARRAY) 가 붙임.
+	// D3D11 처럼 리소스에 MISC 플래그를 다는 단계가 없음.
 	const bool isCube = IsCubeDimension(descIn.dimension);
 	const uint32_t arraySize = GetArraySize(descIn);
 	if (isCube && (descIn.width != descIn.height || isRt || isDepth))
@@ -965,9 +976,9 @@ TextureHandle D3D12Device::CreateTexture(const TextureDesc& descIn, std::span<co
 		pClear = &clear;
 	}
 
-	// 초기 상태. 초기 데이터가 있으면 COPY_DEST, 깊이 전용(SRV 없음)이면 DEPTH_WRITE, 그 외(그림자 맵·씬
-	// 깊이 포함)는 COMMON — Renderer 의 첫 배리어가 Common → DepthWrite 임 (D3D11
-	// 의 상태 추적과 출발점이 같음).
+	// 초기 상태. 초기 데이터가 있으면 COPY_DEST, 깊이 전용(SRV 없음)이면 DEPTH_WRITE,
+	// 그 외(그림자 맵·씬 깊이 포함)는 COMMON —
+	// Renderer 의 첫 배리어가 Common → DepthWrite 임 (D3D11 의 상태 추적과 출발점이 같음).
 	const bool hasInit = !subresources.empty();   // span: (nullptr, 0) 검사가 empty() 하나로
 	D3D12_RESOURCE_STATES initial = D3D12_RESOURCE_STATE_COMMON;
 	if (hasInit)
@@ -999,8 +1010,8 @@ TextureHandle D3D12Device::CreateTexture(const TextureDesc& descIn, std::span<co
 			Log::Error("CreateTexture : 초기 데이터가 서브리소스 수(면 %u × 밉 %u)보다 적음 (%s, %zu < %u).", arraySize, descIn.mipLevels, texture.name.c_str(), subresources.size(), count);
 			return TextureHandle{};
 		}
-		// 업로드 힙 → CopyTextureRegion(서브리소스마다) → 배리어. D3D11 에서 D3D11_SUBRESOURCE_DATA[] 로 하던
-		// 초기화를 여기서는 이렇게 처리함.
+		// 업로드 힙 → CopyTextureRegion(서브리소스마다) → 배리어.
+		// D3D11 에서 D3D11_SUBRESOURCE_DATA[] 로 하던 초기화를 여기서는 이렇게 처리함.
 		std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> layouts(count);
 		std::vector<UINT> numRows(count);
 		std::vector<UINT64> rowSizes(count);
@@ -1215,7 +1226,7 @@ D3D12_CPU_DESCRIPTOR_HANDLE D3D12Device::GetDSV(D3D12Texture& texture)
 
 bool D3D12Device::GetReadOnlyDSV(D3D12Texture& texture, D3D12_CPU_DESCRIPTOR_HANDLE& out)
 {
-	// 처음 요청될 때 만듦 — DSV 힙(16칸)을 읽기 전용 깊이 패스에 쓰는 텍스처만 한 칸 더 씀.
+	// 처음 요청될 때 만듦 — DSV 힙(32칸)을 읽기 전용 깊이 패스에 쓰는 텍스처만 한 칸 더 씀.
 	if (texture.dsvReadOnly == D3D12DescriptorHeap::kInvalid)
 	{
 		const uint32_t index = m_dsvHeap.Allocate(1);
@@ -1317,8 +1328,8 @@ SamplerHandle D3D12Device::CreateSampler(const SamplerDesc& descIn)
 	sd.AddressW = D3D12Convert::ToD3D12(descIn.addressW);
 	sd.MipLODBias = descIn.mipLodBias;
 	sd.MaxAnisotropy = descIn.maxAnisotropy;
-	// 비교 필터가 아니면 ComparisonFunc 는 무시되지만 Debug Layer 가 "의도가 아닐 것"이라 경고함. 그래서
-	// NEVER 로 채워 둠.
+	// 비교 필터가 아니면 ComparisonFunc 는 무시되지만 Debug Layer 가 "의도가 아닐 것"이라 경고함.
+	// 그래서 NEVER 로 채워 둠.
 	sd.ComparisonFunc = (descIn.filter == SamplerFilter::Comparison) ? D3D12Convert::ToD3D12(descIn.compareFunc) : D3D12_COMPARISON_FUNC_NEVER;
 	std::memcpy(sd.BorderColor, descIn.borderColor, sizeof(sd.BorderColor));
 	sd.MinLOD = descIn.minLod;
@@ -1342,8 +1353,8 @@ ShaderHandle D3D12Device::CreateShader(const ShaderDesc& desc)
 		Log::Error("CreateShader : 바이트코드가 비어 있음.");
 		return ShaderHandle{};
 	}
-	// D3D12 에는 셰이더 객체가 없음. 바이트코드(DXBC)를 보관했다가 PSO 생성 시 넘김. span 은 소유하지
-	// 않으므로 여기서 복사함.
+	// D3D12 에는 셰이더 객체가 없음. 바이트코드(DXBC)를 보관했다가 PSO 생성 시 넘김.
+	// span 은 소유하지 않으므로 여기서 복사함.
 	D3D12Shader shader;
 	shader.stage = desc.stage;
 	shader.name = desc.debugName ? desc.debugName : "";
@@ -1404,8 +1415,8 @@ std::shared_ptr<D3D12RootLayout> D3D12Device::GetOrCreateRootLayout(const Bindin
 		return stageMask == visibilityAll ? D3D12_SHADER_VISIBILITY_ALL : VisibilityOf(stageMask);
 	};
 
-	// 한 PSO 의 셋끼리 같은 (종류, 레지스터)를 같은 스테이지에 선언하면 루트 시그니처를 만들 수 없음. 서로 다른
-	// PSO 는 같은 번호를 다른 용도로 써도 되므로, 이 검사는 레이아웃이 아니라 조합(PSO) 단위임.
+	// 한 PSO 의 셋끼리 같은 (종류, 레지스터)를 같은 스테이지에 선언하면 루트 시그니처를 만들 수 없음.
+	// 서로 다른 PSO 는 같은 번호를 다른 용도로 써도 되므로, 이 검사는 레이아웃이 아니라 조합(PSO) 단위임.
 	for (uint32_t a = 0; a < layoutCount; ++a)
 	{
 		const D3D12BindingLayout* la = m_bindingLayouts.Get(layouts[a]);
@@ -1474,8 +1485,8 @@ std::shared_ptr<D3D12RootLayout> D3D12Device::GetOrCreateRootLayout(const Bindin
 			}
 			case BindingType::BufferResource:
 			{
-				// 구조체 버퍼: 루트 SRV. Dynamic 버퍼는 링 주소가 프레임마다 바뀌므로 테이블에 넣을 영구
-				// 디스크립터를 만들 수 없음 — CBV 와 같이 드로우마다 GPU 주소를 바인딩함.
+				// 구조체 버퍼: 루트 SRV. Dynamic 버퍼는 링 주소가 프레임마다 바뀌므로
+				// 테이블에 넣을 영구 디스크립터를 만들 수 없음 — CBV 와 같이 드로우마다 GPU 주소를 바인딩함.
 				D3D12_ROOT_PARAMETER p = {};
 				p.ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
 				p.Descriptor.ShaderRegister = slot.reg;
@@ -1803,8 +1814,8 @@ ResourceSetHandle D3D12Device::CreateResourceSet(const ResourceSetDesc& descIn)
 		else if (slot.type == BindingType::UnorderedAccess)
 		{
 			// UAV 는 스테이징 사본 없이 셰이더 가시 힙에 바로 만듦 (CPU 가 읽을 일이 없으므로 복사 원본이 필요 없음).
-			// 포맷은 typed 포맷 그대로 (sRGB·깊이는 CreateTexture 가 이미 거부함). 밉 하나만 봄. 큐브·큐브 배열은 그 밉의
-			// 모든 면을 가리키는 2D 배열 뷰 (RWTexture2DArray).
+			// 포맷은 typed 포맷 그대로 (sRGB·깊이는 CreateTexture 가 이미 거부함). 밉 하나만 봄.
+			// 큐브·큐브 배열은 그 밉의 모든 면을 가리키는 2D 배열 뷰 (RWTexture2DArray).
 			D3D12Texture* texture = m_textures.Get(binding.texture);
 			D3D12_UNORDERED_ACCESS_VIEW_DESC vd = {};
 			vd.Format = D3D12Convert::ToDXGI(texture->desc.format);
@@ -1945,9 +1956,10 @@ void D3D12Device::RenderImGui()
 void D3D12Device::ShutdownImGui()
 {
 	if (!m_imguiInitialized) return;
-	// imgui_impl_dx12 는 폰트 텍스처·프레임별 정점 버퍼·PSO 를 바로 Release 함. Engine::Shutdown 은 장치를 놓기(ReleaseDevice 의
-	// WaitForGpu) 전에 이것을 부르므로, 여기서 먼저 GPU 를 기다리지 않으면 무거운 프레임 뒤에 "쓰는 중인 객체 삭제" (디버그 레이어가
-	// 예외 0x87D 로 프로세스를 끝냄) 가 남.
+	// imgui_impl_dx12 는 폰트 텍스처·프레임별 정점 버퍼·PSO 를 바로 Release 함.
+	// Engine::Shutdown 은 장치를 놓기(ReleaseDevice 의 WaitForGpu) 전에 이것을 부름.
+	// 따라서 여기서 먼저 GPU 를 기다리지 않으면 무거운 프레임 뒤에 "쓰는 중인 객체 삭제" 오류가 남
+	// (디버그 레이어가 예외 0x87D 로 프로세스를 끝냄).
 	WaitForGpu();
 	ImGui_ImplDX12_Shutdown();
 	m_imguiInitialized = false;
@@ -2009,8 +2021,8 @@ void D3D12Device::WriteTimestamp(uint32_t slot)
 
 void D3D12Device::ReadTimestamps(uint32_t slot)
 {
-	// BeginFrame 이 이 슬롯의 펜스를 기다린 직후에 호출함. 리드백 버퍼는 READBACK 힙에 있으므로 Map 하면 바로
-	// 읽을 수 있음.
+	// BeginFrame 이 이 슬롯의 펜스를 기다린 직후에 호출함.
+	// 리드백 버퍼는 READBACK 힙에 있으므로 Map 하면 바로 읽을 수 있음.
 	const uint32_t written = m_timestampWritten[slot];
 	if (!m_timestampReadback || written == 0)
 	{
@@ -2132,8 +2144,8 @@ bool D3D12Device::ReadStagingBuffer(BufferHandle handle, void* out, uint32_t siz
 		Log::Error("ReadStagingBuffer : Staging 버퍼가 아니거나 크기가 큼.");
 		return false;
 	}
-	// 리드백 힙. 복사를 기록한 프레임의 펜스는 BeginFrame 이 이미 기다렸음 (호출자 규칙 — Device.h). 읽은 범위만 알리고
-	// 쓴 범위는 비움 (CPU 가 쓰지 않음).
+	// 리드백 힙. 복사를 기록한 프레임의 펜스는 BeginFrame 이 이미 기다렸음 (호출자 규칙 — Device.h).
+	// 읽은 범위만 알리고 쓴 범위는 비움 (CPU 가 쓰지 않음).
 	const D3D12_RANGE readRange{ 0, size };
 	void* mapped = nullptr;
 	const HRESULT hr = buffer->resource->Map(0, &readRange, &mapped);

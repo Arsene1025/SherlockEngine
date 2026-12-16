@@ -1,8 +1,11 @@
 // 선택 외곽선 (docs/features/rhi-features/rhi-features-plan.html 2단계, docs/study/stencil-outline-study.html).
-// 같은 오브젝트를 두 번 그림: 찍기(두께 0, 스텐실에 1 을 씀, 색 없음) → 외곽선(법선 방향으로 부풀림, 스텐실이 1 이 아닌 곳만 색).
-// 톤 패스 뒤 최종 출력에 그리므로 TAA 지터가 없는 행렬(unjitteredViewProj)을 씀 — 지터가 걸린 행렬이면 선이 프레임마다 반 픽셀 흔들림.
+// 같은 오브젝트를 두 번 그림:
+// 찍기(두께 0, 스텐실에 1 을 씀, 색 없음) → 외곽선(법선 방향으로 부풀림, 스텐실이 1 이 아닌 곳만 색).
+// 톤 패스 뒤 최종 출력에 그리므로 TAA 지터가 없는 행렬(unjitteredViewProj)을 씀 —
+// 지터가 걸린 행렬이면 선이 프레임마다 반 픽셀 흔들림.
 //
-//   b4 Outline (Layout_Outline, VS·PS). 후처리 b4·UI b4 와 같은 번호지만 한 패스에 같이 묶이지 않음 (b9·b13 공유와 같은 규칙).
+//   b4 Outline (Layout_Outline, VS·PS).
+//     후처리 b4·UI b4 와 같은 번호지만 한 패스에 같이 묶이지 않음 (b9·b13 공유와 같은 규칙).
 #ifndef SHERLOCK_OUTLINE_HLSLI
 #define SHERLOCK_OUTLINE_HLSLI
 
@@ -14,8 +17,9 @@ cbuffer Outline : register(b4)
     float4 outlineParams;   // x = 두께 (픽셀, 0 = 찍기: 부풀리지 않음), yz = 출력 크기 (픽셀), w = 미사용
 }
 
-// 클립 좌표 clip 을 화면에 투영한 법선 방향으로 outlineParams.x 픽셀만큼 밂. w 를 곱해서 원근 나눗셈 뒤 거리와 상관없이
-// 같은 픽셀 수가 됨. 법선이 시선과 평행하면(화면 방향 길이 0) 밀지 않음.
+// 클립 좌표 clip 을 화면에 투영한 법선 방향으로 outlineParams.x 픽셀만큼 밂.
+// w 를 곱해서 원근 나눗셈 뒤 거리와 상관없이 같은 픽셀 수가 됨.
+// 법선이 시선과 평행하면(화면 방향 길이 0) 밀지 않음.
 // 조기 return 대신 곱으로 끔 — fxc 가 분기 뒤 값을 "초기화되지 않았을 수 있음"(X4000)으로 경고하지 않게.
 float4 ExtrudeOutline(float4 clip, float3 worldNormal)
 {

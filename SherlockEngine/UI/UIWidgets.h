@@ -89,8 +89,8 @@ public:
 	const char* GetTypeName() const override;
 	void Reflect(PropertyVisitor& v) override;
 
-	// 값을 바꾸고 (바뀌었으면) onValueChanged. 그룹 규칙(다른 토글 끄기, allowSwitchOff)은 UISystem 이 적용함 — 코드에서
-	// 그룹 규칙까지 원하면 UISystem::SetToggle 을 쓸 것.
+	// 값을 바꾸고 (바뀌었으면) onValueChanged. 그룹 규칙(다른 토글 끄기, allowSwitchOff)은 UISystem 이 적용함 —
+	// 코드에서 그룹 규칙까지 원하면 UISystem::SetToggle 을 쓸 것.
 	void SetIsOn(bool on, bool notify = true);
 
 	bool isOn = true;

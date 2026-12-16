@@ -150,8 +150,10 @@ namespace ModelMaterialReload
 		out.loaded = true;
 		out.modelMaterials = model->materials.size();
 
-		// 짝: 번호 (modelMaterialIndex). 재질 수가 같으면 번호만으로, 다르면 그 번호의 glTF 재질 이름이 같을 때만 번호로 —
-		// "Make unique" 로 씬의 공유 재질이 줄어든 경우가 여기에 듦. 번호가 맞지 않는 것만 이름이 같은 것끼리 (glTF 안에서 이름이 겹치면 짝짓지 않음).
+		// 짝: 번호 (modelMaterialIndex).
+		// 재질 수가 같으면 번호만으로, 다르면 그 번호의 glTF 재질 이름이 같을 때만 번호로 —
+		// "Make unique" 로 씬의 공유 재질이 줄어든 경우가 여기에 듦.
+		// 번호가 맞지 않는 것만 이름이 같은 것끼리 (glTF 안에서 이름이 겹치면 짝짓지 않음).
 		const bool sameCount = model->materials.size() == sceneMaterials.size();
 		bool warnedByName = false;
 		for (const Material* current : sceneMaterials)

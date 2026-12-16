@@ -1,11 +1,16 @@
-// 반사 프로브 ① 복사 (docs/features/puddle-water/reflection-probe-plan.html 3.4·4.3, Graphics/RendererReflectionProbe.cpp CaptureReflectionProbe).
-// 캡처 뷰 (kProbeResolution², 면 카메라 시야각 90°) 에 그린 hdr·깊이를 원본 큐브의 면 하나·밉 하나에 씀. 밉 m 텍셀 하나 = 캡처 2^m × 2^m 칸의
-// 상자 평균. 깊이가 1 (아무것도 그리지 않음 = 하늘) 이면 마스크 0, 나머지 1. 색은 마스크를 곱해 담음 (premultiplied):
+// 반사 프로브 ① 복사
+// (docs/features/puddle-water/reflection-probe-plan.html 3.4·4.3,
+//  Graphics/RendererReflectionProbe.cpp CaptureReflectionProbe).
+// 캡처 뷰 (kProbeResolution², 면 카메라 시야각 90°) 에 그린 hdr·깊이를 원본 큐브의 면 하나·밉 하나에 씀.
+// 밉 m 텍셀 하나 = 캡처 2^m × 2^m 칸의 상자 평균.
+// 깊이가 1 (아무것도 그리지 않음 = 하늘) 이면 마스크 0, 나머지는 1. 색은 마스크를 곱해 담음 (premultiplied):
 //   out.rgb = Σ 색 · 마스크 / 칸 수, out.a = Σ 마스크 / 칸 수
 // 면 카메라의 방향·위 벡터가 D3D 큐브 관례 (+X, −X, +Y, −Y, +Z, −Z) 라 캡처 픽셀 (x, y) 가 그대로 면 텍셀 (x, y) 임.
-// 두 가지로 나눠 셈 (probeBlock 은 상수버퍼 값이라 그룹 안에서 같음):
+// 블록 (텍셀 하나가 평균 내는 캡처 칸의 한 변 2^m, probeBlock) 의 크기에 따라 두 가지로 나눠 셈
+// (probeBlock 은 상수버퍼 값이라 그룹 안에서 같음):
 //   블록 ≤ 4 (밉 0~2): 스레드 하나 = 출력 텍셀 하나, 칸 16 개 이하를 혼자 더함. 그룹 수 = ⌈한 변 / 8⌉²
-//   블록 ≥ 8 (밉 3~7): 그룹 하나 = 출력 텍셀 하나. 64 스레드가 (블록 / 8)² 칸씩 더하고 그룹 공유 메모리에서 합침. 그룹 수 = 한 변²
+//   블록 ≥ 8 (밉 3~7): 그룹 하나 = 출력 텍셀 하나.
+//                      64 스레드가 (블록 / 8)² 칸씩 더하고 그룹 공유 메모리에서 합침. 그룹 수 = 한 변²
 //   (처음에는 밉 7 을 스레드 하나가 16,384 칸 더해 캡처 한 번이 GPU 16~27 ms 였음 — reflection-probe-record)
 
 cbuffer ProbeConstants : register(b4)

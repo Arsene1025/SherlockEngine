@@ -1,4 +1,5 @@
-// GPU 파티클 (VFX) 공용: 이미터 상수 b8 (시뮬레이션·정렬·그리기 셋이 모두 꽂음), 씬 깊이 t23, 파티클 구조체, 난수.
+// GPU 파티클 (VFX) 공용: 이미터 상수 b8 (시뮬레이션·정렬·그리기 셋이 모두 꽂음),
+// 씬 깊이 t23, 파티클 구조체, 난수.
 // 상수버퍼와 구조체 배치는 Graphics/ShaderConstants.h 와 바이트 단위로 같아야 함.
 // 시뮬레이션 셋은 ParticleSim.hlsli, 정렬 셋은 ParticleSort.hlsli.
 #ifndef SHERLOCK_PARTICLE_HLSLI
@@ -6,9 +7,10 @@
 
 #include "Common.hlsli"
 
-// b8: 이미터 하나. ShaderConstants.h 의 ParticleEmitterConstants 와 같은 순서 (144바이트 = 16 × 9). CPU 가 프레임에 한 번
-// 올리고 (Renderer::UpdateParticleEmitters), 시뮬레이션 셋(CS)·정렬 셋(CS)과 그리기 셋(VS/PS)이 같은 버퍼를 꽂음.
-// 괄호 안: 값의 출처 (ParticleEmitter 컴포넌트 속성 / 오브젝트 / 렌더러) → 읽는 셰이더.
+// b8: 이미터 하나. ShaderConstants.h 의 ParticleEmitterConstants 와 같은 순서 (144바이트 = 16 × 9).
+// CPU 가 프레임에 한 번 올리고 (Renderer::UpdateParticleEmitters),
+// 시뮬레이션 셋(CS)·정렬 셋(CS)과 그리기 셋(VS/PS)이 같은 버퍼를 꽂음.
+// 아래 멤버 주석의 괄호 안: 값의 출처 (ParticleEmitter 컴포넌트 속성 / 오브젝트 / 렌더러) → 읽는 셰이더.
 // float3 다음에 float 하나를 붙여 16바이트 칸을 채움 (HLSL 상수 버퍼는 float4 단위로 묶임).
 cbuffer ParticleEmitter : register(b8)
 {
@@ -60,10 +62,12 @@ struct Particle
     float lifetime;    // 초. 태어날 때 이미터 값을 복사함
 };
 
-// t21 파티클 버퍼, t22 번호 목록. 그리기 셋 (VS) 과 정렬 셋 (CS) 이 같은 레지스터·같은 C++ 슬롯 (kSRVSlotParticles,
-// kSRVSlotParticleAlive) 으로 꽂음. t22 는 정렬 셋과 가산 이미터의 그리기에서는 이번 프레임 생존 목록이고, 알파 이미터의
-// 그리기에서는 그 뷰의 카메라로 먼 것부터 정렬한 번호 (앞 생존 수 칸이 유효).
-//그리기(VS)·정렬(CS)이 읽기 전용으로 꽂는 입자 버퍼와 번호 목록
+// t21 파티클 버퍼, t22 번호 목록.
+// 그리기 셋 (VS) 과 정렬 셋 (CS) 이 같은 레지스터·같은 C++ 슬롯 (kSRVSlotParticles, kSRVSlotParticleAlive) 으로 꽂음.
+// t22 는 정렬 셋과 가산 이미터의 그리기에서는 이번 프레임 생존 목록이고,
+// 알파 이미터의 그리기에서는 그 뷰의 카메라에서 먼 것부터 정렬한 번호임 (앞에서부터 생존 수만큼의 칸이 유효).
+//
+// 그리기(VS)·정렬(CS)이 읽기 전용으로 꽂는 입자 버퍼와 번호 목록
 StructuredBuffer<Particle> particles : register(t21);
 StructuredBuffer<uint> aliveList : register(t22);
 

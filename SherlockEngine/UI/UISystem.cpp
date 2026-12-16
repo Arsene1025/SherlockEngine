@@ -301,8 +301,9 @@ void UISystem::Build(const Scene& scene, ViewSize mainView, ViewSize previewView
 	m_builder.SetTextureSizeProvider(&m_textureSize);
 	UIObjectRef::SetSceneContext(&scene);
 	// 글리프 아틀라스가 넘치면 키우거나(1024 → 2048) 비운 뒤 한 번 더 만듦. 두 번째에도 넘친 글자는 □.
-	// 가장 큰 크기로 비워도 넘치면(포화) 매 프레임 비우고 다시 굽지 않도록 kSaturatedRetryFrames 동안은 있는 글자만 쓰고
-	// 나머지는 □ 로 그림 — 그 뒤 한 번 더 비워 봄 (화면의 글자가 바뀌었을 수 있음).
+	// 가장 큰 크기로 비워도 넘치면(포화) 매 프레임 비우고 다시 굽지 않도록
+	// kSaturatedRetryFrames 동안은 있는 글자만 쓰고 나머지는 □ 로 그림 —
+	// 그 뒤 한 번 더 비워 봄 (화면의 글자가 바뀌었을 수 있음).
 	if (m_atlasSaturated && ++m_saturatedFrames < kSaturatedRetryFrames)
 	{
 		BuildAll(scene, mainView, previewView, true);
@@ -371,8 +372,8 @@ void UISystem::BuildView(const Scene& scene, ViewSize view, uint32_t viewIndex)
 	m_tints.clear();
 	m_hidden.clear();
 
-	// 캔버스 루트: Canvas 가 붙었고 그 위로 켜진 Canvas 가 없는 오브젝트. World 를 먼저 (깊이 검사 패스), 같은 모드 안에서는
-	// sortOrder, 같으면 씬 순서 (안정 정렬).
+	// 캔버스 루트: Canvas 가 붙었고 그 위로 켜진 Canvas 가 없는 오브젝트.
+	// World 를 먼저 (깊이 검사 패스), 같은 모드 안에서는 sortOrder, 같으면 씬 순서 (안정 정렬).
 	struct Root
 	{
 		const GameObject* object;
@@ -427,7 +428,8 @@ void UISystem::BuildView(const Scene& scene, ViewSize view, uint32_t viewIndex)
 		XMFLOAT4X4 m;
 		if (world)
 		{
-			// 루트 사각형 = 루트 RectTransform 의 크기·피벗 (부모 없이, 위치는 Transform 이 정함). 캔버스 좌표 → 월드 = 루트의 월드 행렬,
+			// 루트 사각형 = 루트 RectTransform 의 크기·피벗 (부모 없이, 위치는 Transform 이 정함).
+			// 캔버스 좌표 → 월드 = 루트의 월드 행렬,
 			// → 클립 = 그 카메라의 지터 없는 viewProj (TAA 지터를 따라 흔들리지 않음 — 깊이 경계 1 px 은 3.2 의 한계).
 			const RectTransform* rt = root.object->GetBehaviour<RectTransform>();
 			const XMFLOAT2 size = rt != nullptr ? rt->sizeDelta : XMFLOAT2(100.0f, 100.0f);
@@ -441,8 +443,8 @@ void UISystem::BuildView(const Scene& scene, ViewSize view, uint32_t viewIndex)
 		{
 			const CanvasScaler* scaler = FindEnabled<CanvasScaler>(*root.object);
 			scale = scaler != nullptr ? scaler->ComputeScale(screenW, screenH) : 1.0f;
-			// 캔버스 좌표 → 클립: x_clip = x·scale·2/W − 1, y_clip = y·scale·2/H − 1 (캔버스 y 위 + 와 클립 y 위 + 가 같아 뒤집지 않음).
-			// 행벡터 관례 행렬 (mul(float4(x, y, 0, 1), M)).
+			// 캔버스 좌표 → 클립: x_clip = x·scale·2/W − 1, y_clip = y·scale·2/H − 1
+			// (캔버스 y 위 + 와 클립 y 위 + 가 같아 뒤집지 않음). 행벡터 관례 행렬 (mul(float4(x, y, 0, 1), M)).
 			XMStoreFloat4x4(&m, XMMatrixIdentity());
 			m._11 = 2.0f * scale / screenW;
 			m._22 = 2.0f * scale / screenH;
@@ -1129,7 +1131,8 @@ void UISystem::LayoutChildren(const GameObject& object, const UIRect& rect)
 bool UISystem::PixelToCanvas(const CanvasInfo& canvas, float px, float py, XMFLOAT2& out, float* w) const
 {
 	if (canvas.viewWidth == 0 || canvas.viewHeight == 0) return false;
-	// 출력 픽셀 → NDC, 그리고 [cx cy 0 1]·M 의 x/w = nx, y/w = ny 를 cx, cy 에 대해 풂 (World 는 캔버스 평면과 시선의 교점)
+	// 출력 픽셀 → NDC, 그리고 [cx cy 0 1]·M 의 x/w = nx, y/w = ny 를 cx, cy 에 대해 풂
+	// (World 는 캔버스 평면과 시선의 교점)
 	const float nx = 2.0f * px / static_cast<float>(canvas.viewWidth) - 1.0f;
 	const float ny = 1.0f - 2.0f * py / static_cast<float>(canvas.viewHeight);
 	const XMFLOAT4X4& m = canvas.toClip;
@@ -1383,7 +1386,8 @@ void UISystem::UpdatePointer(Scene& scene, Input& input, float dt)
 	const uint64_t hitId = inside ? HitTest(px, py) : 0;
 	m_pointerOverUI = hitId != 0;
 
-	// 맞은 Graphic 에서 위로: 처음 만나는 Selectable(누르기·클릭), 처음 만나는 드래그 대상(Slider·Scrollbar·ScrollRect)
+	// 맞은 Graphic 에서 위로: 처음 만나는 Selectable(누르기·클릭),
+	// 처음 만나는 드래그 대상(Slider·Scrollbar·ScrollRect)
 	uint64_t hoverSel = 0;
 	bool hoverInteractable = false;
 	uint64_t dragTarget = 0;
@@ -1965,7 +1969,8 @@ uint64_t UISystem::FindNavigationTarget(Scene& scene, uint64_t from, int dx, int
 	if (s->navigation == UISelectable::NavHorizontal && dy != 0) return 0;
 	if (s->navigation == UISelectable::NavVertical && dx != 0) return 0;
 
-	// 유니티 Selectable.FindSelectable: 방향 쪽 가장자리 점에서 후보 중심까지의 벡터 v, dot(dir, v) > 0 인 것 중 dot / |v|² 가 가장 큰 것.
+	// 유니티 Selectable.FindSelectable: 방향 쪽 가장자리 점에서 후보 중심까지의 벡터 v,
+	// dot(dir, v) > 0 인 것 중 dot / |v|² 가 가장 큰 것.
 	// 화면 픽셀(y 아래 +)로 계산 — 캔버스가 달라도 같은 공간.
 	XMFLOAT2 quad[4];
 	if (!GetScreenQuad(fromObject, quad)) return 0;
@@ -2082,7 +2087,8 @@ void UISystem::UpdateNavigation(Scene& scene, Input& input, float dt)
 	const bool submit = input.IsKeyPressed(VK_RETURN) || input.IsKeyPressed(VK_SPACE) || input.IsPadPressed(PadButton::A);
 	const bool cancel = input.IsKeyPressed(VK_ESCAPE) || input.IsPadPressed(PadButton::B);
 
-	// 선택 표시가 꺼져 있을 때의 첫 방향·Submit 은 선택만 보이게 함 (마지막 선택 → 처음 선택할 요소 → 포인터 아래 → 처음 그린 것)
+	// 선택 표시가 꺼져 있을 때의 첫 방향·Submit 은 선택만 보이게 함
+	// (마지막 선택 → 처음 선택할 요소 → 포인터 아래 → 처음 그린 것)
 	const auto showSelection = [&]()
 	{
 		if (m_selectedId == 0 && es != nullptr && esObject != nullptr)

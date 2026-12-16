@@ -1,11 +1,13 @@
 #include "ClusterBin.hlsli"
 
 // GPU 클러스터 비닝 4: 상자 3456 개의 개수 → 시작 위치 (배타적 누적합, exclusive prefix sum). 그룹 하나 (1024 스레드).
-// 스레드 하나가 이어진 상자 4 개를 맡아 부분합을 내고, 1024 개 부분합을 공유 메모리에서 힐리스-스틸 방식(거리 1, 2, 4 …
-// 512 만큼 앞의 값을 더하기 10 번)으로 누적함. 반복 횟수가 상수라 루프 안의 그룹 동기화가 문제없음.
+// 스레드 하나가 이어진 상자 4 개를 맡아 부분합을 내고, 1024 개 부분합을 공유 메모리에서
+// 힐리스-스틸 방식(거리 1, 2, 4 … 512 만큼 앞의 값을 더하기 10 번)으로 누적함.
+// 반복 횟수가 상수라 루프 안의 그룹 동기화가 문제없음.
 //
-// 용량 자르기 = CPU 와 같은 규칙: 상자 순서대로 쌓다가 maxRefs 를 넘는 부분을 버림. 시작 = min(앞의 합, 용량),
-// 개수 = min(앞의 합 + 개수, 용량) − 시작. 버린 쌍 수 = max(전체 − 용량, 0). 최대 조명 수는 자르기 전 값 (CPU 와 같음).
+// 용량 자르기 = CPU 와 같은 규칙: 상자 순서대로 쌓다가 용량(maxRefs)을 넘는 부분을 버림.
+// 시작 = min(앞의 합, 용량), 자른 뒤 개수 = min(앞의 합 + 원래 개수, 용량) − 시작.
+// 버린 쌍 수 = max(전체 − 용량, 0). 최대 조명 수는 자르기 전 값 (CPU 와 같음).
 static const uint SCAN_THREADS = 1024;
 static const uint SCAN_PER_THREAD = 4;   // 1024 × 4 = 4096 ≥ 3456
 
@@ -35,8 +37,9 @@ void CS_ClusterScan(uint t : SV_GroupIndex)
     [unroll]
     for (uint offset = 1; offset < SCAN_THREADS; offset <<= 1)
     {
-        //삼항 연산자(t >= offset ? gsScan[t − offset] : 0)는 양쪽을 다 계산해 t < offset 이면 공유 메모리를 범위 밖으로 읽음
-        //— D3D11 에서 그룹 공유 메모리의 범위 밖 접근은 정의되지 않은 동작이라 if 로 막음
+        // 삼항 연산자(t >= offset ? gsScan[t − offset] : 0)는 양쪽을 다 계산해
+        // t < offset 이면 공유 메모리를 범위 밖으로 읽음 —
+        // D3D11 에서 그룹 공유 메모리의 범위 밖 접근은 정의되지 않은 동작이라 if 로 막음
         uint add = 0;
         if (t >= offset) add = gsScan[t - offset];
         GroupMemoryBarrierWithGroupSync();

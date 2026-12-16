@@ -1,5 +1,7 @@
-// 웅덩이 파동 기울기 (docs/features/puddle-water/puddle-water-plan.html 4.3·4.4, Graphics/RendererRainWaves.cpp DispatchRainWaves).
-// 최신 높이에서 중앙 차분으로 기울기를 구해 기울기·높이 텍스처 (프레임 셋 t43) 에 씀: r·g = ∂h/∂x·∂h/∂z, b = 높이 (m), a = 0.
+// 웅덩이 파동 기울기
+// (docs/features/puddle-water/puddle-water-plan.html 4.3·4.4, Graphics/RendererRainWaves.cpp DispatchRainWaves).
+// 최신 높이에서 중앙 차분으로 기울기를 구해 기울기·높이 텍스처 (프레임 셋 t43) 에 씀:
+// r = ∂h/∂x, g = ∂h/∂z, b = 높이 (m), a = 0.
 // 재질 PS (Rain.hlsli RainWaveSlope) 가 노멀에 (−∂h/∂x, 0, −∂h/∂z) 를 더함.
 #include "RainWave.hlsli"
 

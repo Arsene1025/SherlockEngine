@@ -10,13 +10,16 @@
 #include <algorithm>
 #include <string>
 
-// 화면 공간 반사 (SSR, Renderer 의 멤버 함수를 파일만 나눠 구현함). 설계: docs/features/puddle-water/puddle-water-plan.html (3.1·3.2·4.1·4.3·4.4).
+// 화면 공간 반사 (SSR, Renderer 의 멤버 함수를 파일만 나눠 구현함).
+// 설계: docs/features/puddle-water/puddle-water-plan.html (3.1·3.2·4.1·4.3·4.4).
 //
 // 디퍼드 프레임 (RenderDeferredScene) 의 디퍼드 라이팅·피부 SSS 블러 뒤, 포워드 앞에서 뷰마다:
-//   1. SsrTrace      컴퓨트. 매끈한 G-buffer 픽셀 (셰이딩 모델 0, 클리어코트 0, 거칠기 ≤ 상한) 의 반사 광선을 화면 위에서 선형 진행 + 이진 탐색으로
-//                    깊이 버퍼와 맞추고, 맞은 자리의 hdr 색과 신뢰도를 ssrColor 에 씀 (Shaders/SsrTraceComputeShader.hlsl)
-//   2. SsrComposite  풀스크린 PS. 디퍼드 라이팅이 더해 둔 큐브맵 반사 P·W·I·ao 를 빼고 SSR 색 S·W·ao 를 신뢰도만큼 더함 (hdr 가산).
-//                    W (프레넬 포함) 는 큐브맵 반사와 같은 BRDF 항 (Shaders/SsrCompositePixelShader.hlsl)
+//   1. SsrTrace      컴퓨트. 매끈한 G-buffer 픽셀 (셰이딩 모델 0, 클리어코트 0, 거칠기 ≤ 상한) 의
+//                    반사 광선을 화면 위에서 선형 진행 + 이진 탐색으로 깊이 버퍼와 맞추고,
+//                    맞은 자리의 hdr 색과 신뢰도를 ssrColor 에 씀 (Shaders/SsrTraceComputeShader.hlsl).
+//   2. SsrComposite  풀스크린 PS. 디퍼드 라이팅이 더해 둔 큐브맵 반사 P·W·I·ao 를 빼고
+//                    SSR 색 S·W·ao 를 신뢰도만큼 더함 (hdr 가산).
+//                    W (프레넬 포함) 는 큐브맵 반사와 같은 BRDF 항 (Shaders/SsrCompositePixelShader.hlsl).
 // 포워드 경로는 노멀·거칠기 버퍼가 없어 SSR 을 하지 않음.
 
 namespace
@@ -108,7 +111,8 @@ PipelineHandle Renderer::GetSsrCompositePipeline(bool debug)
 {
 	PipelineHandle& cached = m_ssrCompositePipelines[debug ? 1 : 0];
 	if (cached.IsValid()) return cached;
-	// FP16 view.hdr 에 가산 (BuildPassDescs 의 Pass_SsrComposite 블렌드). 디버그 뷰 24 는 덮어써서 진단 색을 그대로 보임. 깊이 없음.
+	// FP16 view.hdr 에 가산 (BuildPassDescs 의 Pass_SsrComposite 블렌드).
+	// 디버그 뷰 24 는 덮어써서 진단 색을 그대로 보임. 깊이 없음.
 	PipelineStateDesc desc = m_passDesc[Pass_SsrComposite];
 	if (debug)
 	{
@@ -127,8 +131,10 @@ void Renderer::RenderSsr(RHI::CommandList& cmd, ViewTarget& view, bool mainView)
 	const uint32_t steps = static_cast<uint32_t>(std::clamp(post.ssrSteps, 8, 128));
 	const float maxRoughness = std::clamp(post.ssrMaxRoughness, 0.05f, 0.6f);
 
-	// b4: 뷰마다 한 번. 상수를 먼저 올리고 셋을 꽂음 (D3D12 루트 CBV 가 새 주소를 가리키도록). 합성도 같은 값을 읽음.
-	// 지터 씨앗: TAA 가 켜진 뷰는 프레임마다 바꿔 TAA 가 평균함. 꺼져 있으면 0 — 매 프레임 같은 그림 (스크린샷 비교, 계획 4.5).
+	// b4: 뷰마다 한 번. 상수를 먼저 올리고 셋을 꽂음 (D3D12 루트 CBV 가 새 주소를 가리키도록).
+	// 합성도 같은 값을 읽음.
+	// 지터 씨앗: TAA 가 켜진 뷰는 프레임마다 바꿔 TAA 가 평균함.
+	// 꺼져 있으면 0 — 매 프레임 같은 그림 (스크린샷 비교, 계획 4.5).
 	SsrConstants constants = {};
 	constants.trace = DirectX::XMFLOAT4(static_cast<float>(steps), std::clamp(post.ssrMaxDistance, 1.0f, 100.0f), std::clamp(post.ssrThickness, 0.02f, 2.0f), maxRoughness);
 	constants.fade = DirectX::XMFLOAT4(std::clamp(post.ssrIntensity, 0.0f, 1.0f), std::clamp(post.ssrEdgeFade, 0.0f, 0.5f), 0.6f * maxRoughness, 10.0f);
@@ -136,8 +142,9 @@ void Renderer::RenderSsr(RHI::CommandList& cmd, ViewTarget& view, bool mainView)
 	constants.jitter = DirectX::XMFLOAT4(taa ? static_cast<float>(view.temporal.frameIndex % 64) : 0.0f, 1.0f, debug ? 1.0f : 0.0f, 0.0f);
 	m_device->UpdateBuffer(m_ssrCB, &constants, sizeof(constants));
 
-	// ① 추적: hdr 를 RenderTarget → ShaderResource (컴퓨트가 읽음), ssrColor → UnorderedAccess. 깊이는 DepthRead 그대로
-	// (D3D12 의 DepthRead 는 NON_PIXEL_SHADER_RESOURCE 를 포함), G-buffer 는 라이팅 때부터 ShaderResource.
+	// ① 추적: hdr 를 RenderTarget → ShaderResource (컴퓨트가 읽음), ssrColor → UnorderedAccess.
+	// 깊이는 DepthRead 그대로 (D3D12 의 DepthRead 는 NON_PIXEL_SHADER_RESOURCE 를 포함),
+	// G-buffer 는 라이팅 때부터 ShaderResource.
 	{
 		GpuProfileScope gpuScope(cmd, "SsrTrace");
 		cmd.Barrier(view.hdr, ResourceState::ShaderResource);
