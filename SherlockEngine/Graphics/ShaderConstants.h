@@ -632,7 +632,7 @@ struct GpuLight
 	float outerConeCos;
 	uint32_t castShadows;
 	int32_t shadowIndex;   // 이 조명의 첫 그림자 뷰 번호 (b6 의 views 인덱스). −1 = 그림자 없음. Renderer 가 프레임마다 정함
-	float padding;
+	float shadowFade;      // 그림자 농도 0..1 (Renderer::SelectLocalShadows. 방향광은 1)
 };
 static_assert(sizeof(GpuLight) == 80, "GpuLight 는 HLSL LightData 와 같이 80바이트(16바이트 레지스터 5개)여야 함");
 static_assert(offsetof(GpuLight, castShadows) == 68, "castShadows 는 HLSL LightData 의 68바이트 위치여야 함");

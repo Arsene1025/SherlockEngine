@@ -193,10 +193,12 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 </figure>
 <h3>4-1. 그림자 점수 (<code>Renderer::CullLights</code>)</h3>
 <p><code>Graphics/RendererClusters.cpp</code>의 <code>CullLights</code>는 클러스터드 라이팅을 위한 조명 컬링(<a href="clustered-lighting-study.html">클러스터드 라이팅 학습</a>)과 그림자 후보 정렬을 같이 합니다. 지역광마다 경계 구(<code>ComputeLightBounds</code>)를 만들고, 메인 카메라 절두체 밖이면 <code>m_lightVisible = 0</code>으로 두고 그림자 후보에서도 뺍니다. 화면 안에 있고 <code>castShadows</code>인 조명은 점수를 받습니다.</p>
-<pre><code>score = (r / max(D, r))² × max(intensity, 0) × Luminance(color)
-        r = 경계 구 반지름, D = 카메라 ~ 구 중심 거리 (카메라가 구 안이면 1)
+<pre><code>score = (1 / (1 + (D / r)²))² / (c + l·D + q·D²) × max(intensity, 0) × Luminance(color)
+        r = 경계 구 반지름, D = 기준점 ~ 구 중심 거리, (c, l, q) = 조명의 attenuation
+        기준점 = 카메라 앞 kShadowFocusDistance (6.5 m)
 지난 프레임에 그림자를 받았으면 score × kShadowHistoryBonus (1.25)</code></pre>
-<p>(r/D)²는 구가 화면에서 차지하는 입체각에 비례하는 근사입니다. 1.25배 가산점은 점수가 비슷한 두 조명이 프레임마다 자리를 바꿔 그림자가 깜빡이는 것을 막는 히스테리시스입니다(코드 주석, <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-priority">기록 2.8</a>). 기록은 <code>BuildShadowViews</code> 끝에서 씬 조명 번호를 키로 <code>m_shadowHistory</code>에 남깁니다. 점수가 같으면 조명 번호 순이라 실행마다 결과가 같습니다.</p>
+<p>기준점은 3인칭 카메라가 바라보는 캐릭터 자리입니다. 카메라가 캐릭터 둘레를 돌아도 거의 움직이지 않습니다. 분모는 셰이더의 거리 감쇠와 같고, 앞의 항은 범위 밖에서도 0이 되지 않아 먼 조명끼리도 순서가 정해집니다. 2026-12-17 전에는 카메라 거리로 <code>(r / max(D, r))²</code>을 썼는데, 카메라가 범위 안에 든 조명은 거리와 상관없이 모두 1이 되어 가까운 조명이 앞서지 못했습니다. 1.25배 가산점은 점수가 비슷한 두 조명이 프레임마다 자리를 바꿔 그림자가 깜빡이는 것을 막는 히스테리시스입니다(코드 주석, <a href="../features/deferred-clustered-ssao/deferred-clustered-ssao-record.html#c-priority">기록 2.8</a>). 기록은 <code>SelectLocalShadows</code>가 씬 조명 번호를 키로 <code>m_shadowFade</code>에 남깁니다. 점수가 같으면 조명 번호 순이라 실행마다 결과가 같습니다.</p>
+<p>자리가 바뀔 때 그림자가 갑자기 나타나지 않도록 <code>SelectLocalShadows</code>가 조명마다 농도(<code>GpuLight::shadowFade</code>)를 둡니다. 순위에서 밀려난 조명은 0.35초 동안 옅어지며 자리를 지키고, 새 조명은 빈 자리가 난 뒤 0.6초 동안 진해집니다. 셰이더 <code>ShadowForLight</code>가 이 값으로 그림자를 섞습니다. 화면에 막 들어온 조명, 씬을 연 직후, 카메라 컷에서는 빈 자리가 있으면 페이드 없이 바로 진하게 그립니다.</p>
 
 <h3>4-2. 배정 규칙 (<code>Renderer::BuildShadowViews</code>)</h3>
 <ol>

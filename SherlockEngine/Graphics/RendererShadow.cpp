@@ -45,6 +45,10 @@ namespace
 	// (경계가 바닥을 쓸고 다니는 선으로 보이지 않게).
 	constexpr float kSingleFollowFade = 0.08f;
 
+	// 지역광 그림자가 나타나고 사라지는 시간 (초). 자리에서 밀려난 조명이 다 사라져야 새 조명이 시작하므로 사라지는 쪽을 짧게 둠.
+	constexpr float kShadowFadeInTime = 0.6f;
+	constexpr float kShadowFadeOutTime = 0.35f;
+
 	// CSM 전용 아틀라스 (2048×2048)의 캐스케이드 칸. 크기는 Renderer::kCsmCascadeSize.
 	// 배치를 바꾸면 헤더의 그림도 같이 고칠 것.
 	//   C0 = (0, 0), C1 = (1024, 0), C2 = (0, 1024), C3 = (1024, 1024) — 모두 1024
@@ -411,6 +415,77 @@ void Renderer::SetCullFreeze(bool freeze, const Camera& camera, CullFreezeParts 
 	}
 }
 
+void Renderer::SelectLocalShadows(std::vector<GpuLight>& lights, std::vector<uint32_t>& granted)
+{
+	const uint32_t count = static_cast<uint32_t>(lights.size());
+	const bool snap = m_shadowFadeSnap;
+	m_shadowFadeSnap = false;
+	if (snap)
+	{
+		m_shadowFade.clear();
+	}
+	const auto sceneIndexOf = [this](uint32_t i) { return i < m_lightSceneIndex.size() ? m_lightSceneIndex[i] : i; };
+
+	// 자리 예산: 스팟 1 타일, 포인트 6 타일 (BuildShadowViews 의 검사와 같은 값)
+	struct Budget
+	{
+		uint32_t tiles = 0;
+		bool Take(const GpuLight& light)
+		{
+			const uint32_t need = light.type == static_cast<uint32_t>(LightType::Point) ? 6u : 1u;
+			if (tiles + need > kShadowLocalTileCount) return false;
+			tiles += need;
+			return true;
+		}
+	};
+
+	// 1) 점수만 보면 자리를 받아야 할 조명
+	static thread_local std::vector<uint8_t> wanted;
+	wanted.assign(count, 0);
+	Budget plan;
+	for (const uint32_t i : m_shadowOrder)
+	{
+		wanted[i] = plan.Take(lights[i]) ? 1 : 0;
+	}
+
+	// 2) 이미 자리를 가진 조명이 먼저: 뽑혔으면 진해지고, 밀려났으면 옅어지다가 0 에서 자리를 내놓음. 화면 밖으로 나간 조명은
+	//    m_shadowOrder 에 없으므로 바로 자리를 내놓음 (보이지 않아 튀지 않음).
+	std::unordered_map<uint32_t, float> next;
+	Budget used;
+	const auto grant = [&](uint32_t i, float fade)
+	{
+		if (!used.Take(lights[i])) return;
+		next[sceneIndexOf(i)] = fade;
+		lights[i].shadowFade = fade * fade * (3.0f - 2.0f * fade);   // smoothstep
+		granted.push_back(i);
+	};
+	for (const uint32_t i : m_shadowOrder)
+	{
+		const auto found = m_shadowFade.find(sceneIndexOf(i));
+		if (found == m_shadowFade.end()) continue;
+		const float fade = found->second + (wanted[i] ? m_effectDt / kShadowFadeInTime : -m_effectDt / kShadowFadeOutTime);
+		if (!wanted[i] && fade <= 0.0f) continue;
+		grant(i, (std::min)(fade, 1.0f));
+	}
+
+	// 3) 새로 뽑힌 조명은 남은 자리만. 화면에 막 들어온 조명은 지난 모습이 없으므로 바로 다 진하게.
+	for (const uint32_t i : m_shadowOrder)
+	{
+		const uint32_t sceneIndex = sceneIndexOf(i);
+		if (!wanted[i] || next.count(sceneIndex) != 0) continue;
+		const bool appeared = snap || sceneIndex >= m_shadowWasVisible.size() || m_shadowWasVisible[sceneIndex] == 0;
+		grant(i, appeared ? 1.0f : (std::min)(m_effectDt / kShadowFadeInTime, 1.0f));
+	}
+	m_skippedShadowLights += static_cast<uint32_t>(m_shadowOrder.size() - next.size());
+	m_shadowFade.swap(next);
+
+	m_shadowWasVisible.assign(m_lightSceneIndex.size(), 0);
+	for (uint32_t i = 0; i < m_lightSceneIndex.size() && i < count; ++i)
+	{
+		m_shadowWasVisible[m_lightSceneIndex[i]] = m_lightVisible[i];
+	}
+}
+
 void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>& lights)
 {
 	// 고정 중(cascades 항목)이면 캐스케이드와 카메라를 따라가는 단일 뷰는 잡아 둔 사본 기준.
@@ -425,13 +500,17 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 	{
 		light.shadowIndex = -1;
 	}
-	if (!m_settings.shadows) return;
+	if (!m_settings.shadows)
+	{
+		m_shadowFadeSnap = true;   // 다시 켰을 때 바로 보이게
+		return;
+	}
 
 	// 타일을 나눠 줄 순서.
 	// 방향광은 앞쪽(BuildGpuLights 가 모아 둠)에서 씬 순서대로 — 첫 castShadows 방향광이 CSM 을 받음.
 	// 지역광은 3a(shadowPriority)가 켜져 있으면 CullLights 가 만든 점수 순서 (메인 카메라 절두체 안의 것만),
 	// 꺼져 있으면 예전처럼 조명 번호 순서를 따름.
-	// 아틀라스(16 타일)가 모자랄 때 "어느 조명이 그림자를 못 받는가"가 이 순서로 정해짐 —
+	// 점수 순서일 때는 SelectLocalShadows 가 자리를 받을 조명만 골라 넣음 (페이드 포함).
 	// 스팟 1 타일, 포인트 6 연속 타일.
 	// 자리가 없으면 그 조명은 건너뛰고 다음 후보를 봄 (포인트 6 타일은 없어도 스팟 1 타일은 남았을 수 있음).
 	static thread_local std::vector<uint32_t> order;
@@ -447,10 +526,11 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 	const bool priority = m_settings.shadowPriority && m_lightVisible.size() == count;
 	if (priority)
 	{
-		order.insert(order.end(), m_shadowOrder.begin(), m_shadowOrder.end());
+		SelectLocalShadows(lights, order);
 	}
 	else
 	{
+		m_shadowFadeSnap = true;
 		for (uint32_t i = 0; i < count; ++i)
 		{
 			if (lights[i].type != static_cast<uint32_t>(LightType::Directional))
@@ -553,16 +633,6 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 		}
 	}
 
-	// 3a 히스테리시스: 이번 프레임에 그림자를 받은 지역광을 씬 조명 번호로 기록
-	// (다음 프레임 CullLights 가 가산점을 줌).
-	m_shadowHistory.clear();
-	for (uint32_t i = 0; i < count; ++i)
-	{
-		if (lights[i].shadowIndex >= 0 && lights[i].type != static_cast<uint32_t>(LightType::Directional))
-		{
-			m_shadowHistory[i < m_lightSceneIndex.size() ? m_lightSceneIndex[i] : i] = true;
-		}
-	}
 	// 그림자 뷰의 lightIndex 는 에디터 표시(아틀라스 미리보기의 "L번호")용이라 씬 조명 번호로 바꿔 둠
 	// (t15 는 방향광이 앞으로 정렬돼 있음).
 	for (uint32_t v = 0; v < m_shadowViewCount; ++v)

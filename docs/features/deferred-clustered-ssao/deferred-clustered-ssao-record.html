@@ -343,6 +343,7 @@ for (j = 0; j &lt; cell.y; ++j) color += ShadeLight(s, lights[clusterLightIndice
 <li><b>히스테리시스</b>: 지난 프레임에 그림자를 받은 조명은 점수 × 1.25. 점수가 비슷한 두 조명이 프레임마다 자리를 바꾸면 그림자가 깜빡이기 때문입니다. 기록 키는 <b>씬 조명 번호</b>입니다 (<a href="#notes">6장</a>).</li>
 <li><b>정렬과 배정</b>: 점수 내림차순(같으면 번호 순 — 결정적). <code>BuildShadowViews</code> 가 방향광(CSM) 다음에 이 순서로 타일을 나눠 줍니다. 포인트 6 장이 안 남으면 그 조명은 건너뛰고 다음 후보를 봅니다 (스팟 1 장은 남았을 수 있음).</li>
 </ol>
+<p><b>2026-12-17 변경</b>: 점수를 카메라 앞 6.5 m 기준점에 닿는 빛의 세기로 바꾸고, 자리가 바뀔 때 그림자가 서서히 나타나고 사라지게 했습니다 (<code>SelectLocalShadows</code>). 지금 식은 <a href="../../study/shadow-atlas-study.html">그림자 아틀라스 학습</a> 4-1 에 있습니다.</p>
 <p>결과 (<a href="#v-stats">8.2</a>): 3a 를 끄면 ManyLights 씬에서 16 장 중 6~12 장이 화면 밖 조명에 갔고, 켜면 0 장입니다.</p>
 </section>
 

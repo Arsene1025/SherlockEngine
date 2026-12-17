@@ -36,6 +36,9 @@ using namespace DirectX;   // 이 파일 안에서만
 namespace
 {
 	constexpr float kShadowHistoryBonus = 1.25f;   // 지난 프레임에 그림자를 받은 조명의 점수 배율 (경계에서 타일이 오락가락하지 않게)
+	// 그림자 점수의 기준점 = 카메라 앞 이만큼 (m). 3인칭 카메라가 바라보는 캐릭터 자리에 맞춤 —
+	// 카메라가 캐릭터 둘레를 돌아도 기준점이 거의 그대로라 순위가 바뀌지 않음.
+	constexpr float kShadowFocusDistance = 6.5f;
 
 	float Luminance(const XMFLOAT3& c)
 	{
@@ -108,6 +111,8 @@ void Renderer::CullLights(const Camera& camera)
 
 	const Frustum frustum = Frustum::FromViewProj(camera.GetViewMatrix() * camera.GetProjectionMatrix());
 	const XMFLOAT3 eye = camera.GetPosition();
+	XMFLOAT3 focus;
+	XMStoreFloat3(&focus, XMVectorAdd(XMLoadFloat3(&eye), XMVectorScale(camera.GetForward(), kShadowFocusDistance)));
 	struct Candidate
 	{
 		uint32_t index;
@@ -145,19 +150,21 @@ void Renderer::CullLights(const Camera& camera)
 		}
 		++m_stats.lightsVisible;
 
-		// (2) 그림자 점수 = 화면에서 차지하는 정도 × 밝기.
-		//     (r / D)² 은 경계 구가 화면에서 차지하는 입체각에 비례하는 근사 (카메라가 구 안이면 1).
+		// (2) 그림자 점수 = 기준점(캐릭터 근처)에 닿는 빛의 세기.
+		//     셰이더 CalculateDistanceAttenuation 의 분모에, 범위 밖에서도 0 이 되지 않는 (1 / (1 + (D/r)²))² 을 곱함 —
+		//     범위 밖 조명끼리도 가까운 쪽이 앞서고, 범위 안에서도 거리에 따라 계속 달라짐.
 		//     지난 프레임에 그림자를 받았으면 가산점 — 점수가 비슷한 두 조명이
 		//     프레임마다 자리를 바꿔 그림자가 깜빡이는 것을 막음 (히스테리시스).
 		//     정렬 뒤 번호는 프레임마다 같지만 씬 편집으로 방향광이 늘면 밀리므로,
 		//     기록은 씬 조명 번호로 함.
 		if (light.castShadows == 0) continue;
-		const float dx = sphere.x - eye.x, dy = sphere.y - eye.y, dz = sphere.z - eye.z;
-		const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
-		const float ratio = sphere.w / (std::max)(distance, sphere.w);
-		float score = ratio * ratio * (std::max)(light.intensity, 0.0f) * Luminance(light.color);
+		const float dx = sphere.x - focus.x, dy = sphere.y - focus.y, dz = sphere.z - focus.z;
+		const float distanceSq = dx * dx + dy * dy + dz * dz;
+		const float falloff = (std::max)(light.attenuation.x + light.attenuation.y * std::sqrt(distanceSq) + light.attenuation.z * distanceSq, 1.0e-4f);
+		const float window = 1.0f / (1.0f + distanceSq / (sphere.w * sphere.w));
+		float score = window * window / falloff * (std::max)(light.intensity, 0.0f) * Luminance(light.color);
 		const uint32_t sceneIndex = i < m_lightSceneIndex.size() ? m_lightSceneIndex[i] : i;
-		if (m_shadowHistory.count(sceneIndex) != 0)
+		if (m_shadowFade.count(sceneIndex) != 0)
 		{
 			score *= kShadowHistoryBonus;
 		}

@@ -35,7 +35,7 @@ struct LightData
     // shadow옵션
     uint castShadows;
     int shadowIndex;
-    float padding;
+    float shadowFade;   // 그림자 농도 0..1. 그림자 자리를 얻거나 잃은 지역광이 서서히 바뀌게 함 (방향광은 1)
 };
 
 // b2: 조명 공통 값. PS만. (32바이트)

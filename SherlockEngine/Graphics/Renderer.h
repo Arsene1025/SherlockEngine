@@ -1687,6 +1687,9 @@ private:
 	// 다중 광원 그림자. lights[i].shadowIndex 를 채우고 m_shadowViews 를 만듦
 	// (Render 가 UploadPerFrameConstants 보다 먼저 부름).
 	void BuildShadowViews(const Camera& camera, std::vector<GpuLight>& lights);
+	// 이번 프레임에 그림자를 받을 지역광을 m_shadowOrder 에서 골라 granted 뒤에 붙이고 shadowFade 를 채움. 자리에서 밀려난 조명은
+	// 다 사라질 때까지 자리를 지키고, 새 조명은 빈 자리가 난 뒤 서서히 나타남.
+	void SelectLocalShadows(std::vector<GpuLight>& lights, std::vector<uint32_t>& granted);
 	// 씬의 조명을 GPU 배치로 옮김 (방향 정규화, shadowIndex = −1) → m_gpuLights
 	void BuildGpuLights(const Scene& scene);
 	// 조명 구조체 버퍼(t15)와 b2 를 올림. 버퍼가 모자라면 두 배로 다시 만들고 프레임 셋을 다시 만들게 함.
@@ -1833,7 +1836,9 @@ private:
 	std::vector<DirectX::XMFLOAT4> m_lightBounds;         // 조명마다의 경계 구 (ComputeLightBounds, 이번 프레임)
 	std::vector<uint8_t> m_lightVisible;                  // 3a: 메인 카메라 절두체 안 (방향광은 항상 1)
 	std::vector<uint32_t> m_shadowOrder;                  // 3a: 그림자 후보 조명 번호, 점수 높은 순
-	std::unordered_map<uint32_t, bool> m_shadowHistory;   // 3a: 지난 프레임에 그림자를 받은 씬 조명 번호 (깜빡임 억제용 가산점)
+	std::unordered_map<uint32_t, float> m_shadowFade;     // 3a: 지금 그림자 자리를 가진 지역광 (씬 조명 번호 → 페이드 진행도 0..1). 점수 가산점도 이것으로 판정
+	std::vector<uint8_t> m_shadowWasVisible;              // 3a: 지난 프레임에 화면에 보였는가 (씬 조명 번호). 막 화면에 들어온 조명은 페이드하지 않음
+	bool m_shadowFadeSnap = true;                         // 다음 프레임은 페이드 없이 바로 (첫 프레임·씬 교체·카메라 컷)
 	std::vector<uint32_t> m_lightSceneIndex;              // 정렬 뒤 m_gpuLights[i] 가 씬의 몇 번째 조명이었는지
 
 	// ---- SSAO (5단계) ----

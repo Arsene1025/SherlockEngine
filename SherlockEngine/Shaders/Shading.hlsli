@@ -233,6 +233,7 @@ float ShadowForLight(LightData light, float3 worldPosition, float3 geometricNorm
             const uint face = PointFace(worldPosition - light.position);
             result = SampleShadowView((uint)light.shadowIndex + face, worldPosition, geometricNormal, normalDelta, distanceToLight);
         }
+        result = lerp(1.0f, result, light.shadowFade);
     }
     return result;
 }

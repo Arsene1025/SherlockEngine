@@ -1928,6 +1928,7 @@ void Renderer::ResetTemporalHistory()
 	m_drawCache.valid = false;
 	m_drawCache.motionStale = false;
 	m_oceanHasPrev = false;   // 바다: 다음 프레임은 지난 위상 = 이번 위상 (속도 0)
+	m_shadowFadeSnap = true;  // 지역광 그림자: 다음 프레임은 페이드 없이 바로 (지난 화면과 이어지지 않음)
 	m_rainSnapWetness = true; // 비: 씬 불러오기·재생 시작/정지 직후는 젖음을 바로 목표값으로 (천천히 젖어 가는 연출은 같은 씬 안에서만)
 	ClearTrailHistory();      // 검 궤적: 정지 자리와 재생 자리 (또는 다른 씬) 사이에 띠가 그어지지 않게 기록을 비움
 	ClearLightningHistory();  // 낙뢰: 진행 중 낙뢰를 끊고 첫 낙뢰 대기(firstDelay)부터 다시 — 재생할 때마다 같은 시각에 침
@@ -2346,6 +2347,7 @@ void Renderer::BuildGpuLights(const Scene& scene)
 			gpu.outerConeCos = light.outerConeCos;
 			gpu.castShadows = light.castShadows ? 1u : 0u;
 			gpu.shadowIndex = -1;   // BuildShadowViews 가 채움
+			gpu.shadowFade = 1.0f;  // 지역광은 SelectLocalShadows 가 덮어씀
 
 			// 셰이더는 정규화된 방향을 기대함. 0벡터면 아래를 향하게 함.
 			const XMVECTOR direction = XMLoadFloat3(&light.direction);
