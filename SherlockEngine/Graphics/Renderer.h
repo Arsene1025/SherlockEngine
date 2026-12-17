@@ -457,12 +457,13 @@ public:
 		const char* drawListRebuildReason = ""; // 다시 만들었으면 그 이유 (캐시를 끈 경우 "off")
 	};
 
-	// 2048² 메인 아틀라스는 지역광(스팟·포인트) 전용: 512² 타일 16개를 4×4 로 배치 (D32 약 16MB).
+	// 2048² 메인 아틀라스는 지역광(스팟·포인트) 전용: 256² 타일 64개를 8×8 로 배치 (D32 약 16MB).
 	// 스팟 = 1타일, 포인트 = 연속 6타일.
 	// 방향광(캐스케이드 1~4 모두)은 이 아틀라스가 아니라 아래의 CSM 전용 아틀라스에 그림.
 	static constexpr uint32_t kShadowAtlasSize = 2048;
-	static constexpr uint32_t kShadowTileSize = 512;   // 지역광 타일
-	static constexpr uint32_t kShadowLocalTileCount = 16;
+	static constexpr uint32_t kShadowTileSize = 256;   // 지역광 타일
+	static constexpr uint32_t kShadowLocalTileCount = 64;
+	static constexpr uint32_t kMaxPointShadows = 4;   // 한 프레임에 그림자를 만드는 포인트 수 상한. 하나가 장면을 여섯 번 그려 GPU 비용이 큼 (남는 타일은 스팟이 씀)
 	static constexpr uint32_t kShadowPcfBorder = 3;   // PCF 5×5 반경 2 + 쌍선형 1 (텍셀)
 
 	// 방향광 전용 아틀라스. 캐스케이드 2~4개면 아래 그림처럼 1024² 칸 네 개, 단일 뷰(캐스케이드 1)면 2048²

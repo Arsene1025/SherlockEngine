@@ -4444,7 +4444,7 @@ compileFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
 <tr><td class="mono">b4</td><td class="mono">SssParams</td><td class="mono">SssConstants</td><td class="n">432</td><td>피부 SSS 가로·세로 블러 패스마다 한 번씩 (2026-12-07, <a href="../features/character-materials/character-materials-record.html">캐릭터 재질 구현 기록</a>).<br>커널 25 칸 + 방향·폭.<br>SSS 셋 <code>Layout_Sss</code> 전용</td><td>PS</td><td class="mono">m_sssCB</td></tr>
 <tr><td class="mono">b4</td><td class="mono">ProbeParams</td><td class="mono">ProbeConstants</td><td class="n">32</td><td>반사 프로브를 찍는 프레임에 디스패치마다 (2026-12-10, <a href="../features/puddle-water/reflection-probe-record.html">반사 프로브 구현 기록</a>).<br>면·밉·크기·첫 면, 거칠기·표본 수·원본 텍셀 입체각·원본 최대 밉.<br>복사·프리필터 셋 <code>Layout_ProbeCopy</code>·<code>Layout_ProbePrefilter</code> 전용</td><td>CS</td><td class="mono">m_probeCB</td></tr>
 <tr><td class="mono">b5</td><td class="mono">ShadowPass</td><td class="mono">ShadowPassConstants</td><td class="n">64</td><td>그림자 뷰마다 (2026-10-29)</td><td>VS</td><td class="mono">m_shadowPassCB</td></tr>
-<tr><td class="mono">b6</td><td class="mono">Shadows</td><td class="mono">ShadowConstants</td><td class="n">2000</td><td>프레임에 한 번 (2026-10-29). 뷰 20개 × 96 + 16 × 5</td><td>PS</td><td class="mono">m_shadowsCB</td></tr>
+<tr><td class="mono">b6</td><td class="mono">Shadows</td><td class="mono">ShadowConstants</td><td class="n">7696</td><td>프레임에 한 번 (2026-10-29 도입). 현재 뷰 68개 × 112 + 16 × 5</td><td>PS</td><td class="mono">m_shadowsCB</td></tr>
 <tr><td class="mono">b8</td><td class="mono">Rain</td><td class="mono">RainConstants</td><td class="n">144</td><td>비가 있는 프레임에 한 번 (2026-11-26, 2026-12-07 튐 물방울·플립북·무작위 칸을 더해 96 → 144).<br>비 셋 <code>Layout_Rain</code> 전용이라 비가 없으면 올리지 않음.<br>같은 번호의 <code>ParticleEmitter</code> 는 파티클 셋 전용</td><td>VS + PS (빗줄기·튐 셰이더만)</td><td class="mono">m_rainCB</td></tr>
 <tr><td class="mono">b9</td><td class="mono">Ocean</td><td class="mono">OceanConstants</td><td class="n">288</td><td>프레임에 한 번 (2026-11-23). 바다가 없어도 파도 0 개로 올림(D3D12 Dynamic).<br>같은 번호의 <code>ParticleCollision</code> 은 컴퓨트 충돌 셋 전용</td><td>VS + PS (바다 셰이더만)</td><td class="mono">m_oceanCB</td></tr>
 <tr><td class="mono">b12</td><td class="mono">SsaoParams</td><td class="mono">SsaoConstants</td><td class="n">544</td><td>프레임에 한 번 (2026-11-18). SSAO 가 꺼져 있어도 올림(D3D12 Dynamic)</td><td>PS</td><td class="mono">m_ssaoCB</td></tr>
@@ -5202,13 +5202,13 @@ tangentNormal.xy *= normalStrength;
 <tbody>
 <tr><td>방향광, CSM 끔 (또는 직교 카메라)</td><td class="n">1</td><td>CSM 전용 t14 (2048²)</td><td>아틀라스 전체 2048² (<code>CsmSingleRect</code>)</td></tr>
 <tr><td>방향광, CSM 켬</td><td class="n">2~4 (기본 4)</td><td>CSM 전용 t14</td><td>1024² 칸 네 개, 2×2 (<code>CsmRect</code>)</td></tr>
-<tr><td>스팟</td><td class="n">1</td><td>메인 t8 (2048²)</td><td>512² 타일 1개 (<code>LocalTileRect</code>)</td></tr>
-<tr><td>포인트</td><td class="n">6</td><td>메인 t8</td><td>연속한 512² 타일 6개 (면 순서 +X −X +Y −Y +Z −Z)</td></tr>
+<tr><td>스팟</td><td class="n">1</td><td>메인 t8 (2048²)</td><td>256² 타일 1개 (<code>LocalTileRect</code>)</td></tr>
+<tr><td>포인트</td><td class="n">6</td><td>메인 t8</td><td>연속한 256² 타일 6개 (면 순서 +X −X +Y −Y +Z −Z)</td></tr>
 </tbody></table></div>
 <ul>
   <li><strong>방향광은 첫 번째 <code>castShadows</code> 방향광 하나만</strong> 자리를 받습니다. 두 번째부터는 건너뛰고 건너뛴 수(<code>m_skippedShadowLights</code>)에 셉니다. 예전의 "0번 조명이 방향광일 때만" 제약은 없어졌습니다.</li>
-  <li><strong>지역광 타일은 16개</strong>(4×4)입니다. 스팟은 1개, 포인트는 6개를 쓰므로 포인트 2개와 스팟 4개 같은 조합이 됩니다. 포인트는 면 6개가 연속이어야 해서 6칸이 안 남으면 일부만 주지 않고 통째로 건너뜁니다.</li>
-  <li><strong>뷰는 최대 20개</strong>(<code>MAX_SHADOW_VIEWS</code>: 캐스케이드 4 + 타일 16)입니다. b6 는 뷰 20개(96B × 20) + 캐스케이드 정보와 아틀라스 파라미터 5개(16B × 5) = 2000B 입니다.</li>
+  <li><strong>지역광 타일은 64개</strong>(8×8)입니다. 스팟은 1개, 포인트는 6개를 쓰고, 그림자를 받는 포인트는 동시에 4개까지입니다(<code>kMaxPointShadows</code>). 예를 들어 포인트 4개와 스팟 40개가 함께 그림자를 받을 수 있습니다. 포인트는 면 6개가 연속이어야 해서 타일 6개가 안 남으면 일부만 주지 않고 통째로 건너뜁니다.</li>
+  <li><strong>뷰는 최대 68개</strong>(<code>MAX_SHADOW_VIEWS</code>: 캐스케이드 4 + 타일 64)입니다. b6 는 뷰 68개(112B × 68) + 캐스케이드 정보와 아틀라스 파라미터 5개(16B × 5) = 7696B 입니다.</li>
   <li><strong>메모리.</strong> 두 아틀라스 모두 2048² D32 라서 16MB + 16MB = 32MB 입니다(예전에 쓰던 4096² 한 장은 64MB).</li>
 </ul>
 
@@ -10904,7 +10904,7 @@ concept ResourceHandle = kIsHandle&lt;T&gt; &amp;&amp; std::is_trivially_copyabl
   <li><b>CSM 전용 아틀라스(t14).</b> 방향광을 지역광과 다른 텍스처에 그립니다. 캐스케이드 해상도를 따로 정할 수 있고, 지역광 타일이 줄지 않습니다. 대신 패스가 아틀라스마다 한 번씩 총 두 번 돌고, D3D12 는 상태를 <code>m_csmMapState</code> 로 따로 추적합니다. <span class="sub">(2026-11-25 기준: 지금은 Renderer 가 상태 멤버를 두지 않고 RHI 가 텍스처마다 상태를 기록합니다 — <a href="#c8-7">8.7절</a>)</span> 뷰의 <code>params.w</code> 가 어느 쪽을 읽을지 정합니다.</li>
   <li><b>칸 크기.</b> 1024/512/512/256 을 시도했으나 분할식이 "해상도 같음"을 전제하고 있어서 C1~C3 이 오히려 나빠졌습니다(예: C3 텍셀 25cm → 101cm). 균등 1024² 로 되돌렸습니다.</li>
   <li><b>경계 블렌딩.</b> <code>cascadeBlend</code>(기본 0.15)만큼의 띠에서 다음 캐스케이드와 섞고, 마지막 캐스케이드는 서서히 사라지게 합니다. 구 밖 가드(<code>coverage</code>)가 있습니다. <code>cascadeDistance</code> 기본값은 60 에서 200 으로 올렸습니다.</li>
-  <li><b>메인 아틀라스 축소.</b> 방향광이 전부 CSM 아틀라스로 가서 메인 아틀라스는 지역광 전용이 됐고, 4096²(64MB)를 2048²에 512² 타일 16개로 줄였습니다. 총 메모리는 16MB + 16MB = 32MB, <code>MAX_SHADOW_VIEWS</code> 는 20, b6 는 2000B 입니다.</li>
+  <li><b>메인 아틀라스 축소.</b> 방향광이 전부 CSM 아틀라스로 가서 메인 아틀라스는 지역광 전용이 됐고, 4096²(64MB)를 2048²에 512² 타일 16개로 줄였습니다. 총 메모리는 16MB + 16MB = 32MB, <code>MAX_SHADOW_VIEWS</code> 는 20, b6 는 2000B 입니다. <span class="sub">(2026-12-17 기준: 지금은 256² 타일 64개, 뷰 상한 68, b6 7696B 입니다)</span></li>
   <li><b>CSM 켜기/끄기.</b> <code>ShadowSettings::cascadeEnabled</code>(기본 켬)와 <code>cascadeCount</code>(2~4, 기본 4)로 나눴습니다. 예전에는 <code>cascadeCount</code> 1 이 "끔"이었습니다. 끄면 방향광 단일 뷰를 CSM 아틀라스 전체(2048²)에 그립니다. 옛 씬 파일의 <code>cascadeCount</code> 1 은 읽을 때 <code>cascadeEnabled = false</code> 로 옮깁니다.</li>
   <li><b>고친 문서.</b> 이 문서의 11.8절 재작성, 10.6절의 상수버퍼 표(b0 288, b5, b6)와 레이아웃 격자, 7.7절 프레임 셋 표, 4·8장의 그림자 서술, 용어집의 PCF. <code>csm-study-guide.html</code> 과 <code>multi-light-shadow-plan.html</code> 도 같이 고쳤습니다. <code>shadow-map-interview.html</code> 은 2026-10-27 시점의 스냅샷이라 머리에 안내를 붙였습니다.</li>
   <li><b>일부러 그대로 둔 곳.</b> 20장의 이전 적용 기록(10-15, 10-28 등)과 21장의 옛 질문·답, 부록의 호출 흐름 표(단계별 루트 파라미터 번호, 배리어 수)는 그 시점의 기록이라 고치지 않았습니다. 부록 흐름표의 그림자 패스는 아틀라스가 하나이던 때의 모양입니다.</li>

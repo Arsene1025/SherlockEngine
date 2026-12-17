@@ -30,5 +30,5 @@ struct Light
 	bool castShadows = true;
 };
 
-// 그림자 뷰(아틀라스 타일) 수의 상한. 방향광 4(캐스케이드) + 지역광 타일 16 = 20.
-constexpr uint32_t MAX_SHADOW_VIEWS = 20;
+// 그림자 뷰(아틀라스 타일) 수의 상한. 방향광 4(캐스케이드) + 지역광 타일 64 = 68. Shaders/Lighting.hlsli 의 값과 같아야 함.
+constexpr uint32_t MAX_SHADOW_VIEWS = 68;

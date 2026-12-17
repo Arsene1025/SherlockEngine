@@ -147,7 +147,7 @@ ol.read > li { margin: 10px 0; }
 <table>
 <tr><th>단계</th><th>무엇을 했나</th><th>켜고 끄기</th><th>핵심 파일</th></tr>
 <tr><td>2 · 디퍼드</td><td>G-buffer 패스(MRT 5장) → 풀스크린 라이팅 → 포워드 패스(G-buffer 에 못 담는 재질·하늘·블렌딩). 위치는 저장하지 않고 깊이에서 복원, 노멀 둘은 옥타헤드럴로 FP16 한 장에. 포워드 PS 와 같은 재질·조명 함수를 셰이더 헤더로 나눠 두 경로가 함께 씀.</td><td>Render Settings <b>Deferred</b> · <code>--deferred=1|0</code> (기본 켬)</td><td><code>Graphics/RendererDeferred.cpp</code>, <code>Shaders/GBuffer.hlsli</code>, <code>GBufferPixelShader.hlsl</code>, <code>DeferredLightingPixelShader.hlsl</code>, <code>Shading.hlsli</code>, <code>MaterialSurface.hlsli</code></td></tr>
-<tr><td>3a · 조명 컬링·그림자 우선순위</td><td>조명마다 경계 구를 만들고 메인 카메라 절두체로 거름. 그림자를 드리우는 지역광은 "화면에서 차지하는 정도 × 밝기" 점수 순으로 아틀라스 타일 16 장을 받음 (지난 프레임에 받은 조명은 가산점).</td><td><b>Shadow priority</b> · <code>--shadow-priority=1|0</code> (기본 켬)</td><td><code>Graphics/RendererClusters.cpp</code> (<code>CullLights</code>), <code>RendererShadow.cpp</code> (<code>BuildShadowViews</code>)</td></tr>
+<tr><td>3a · 조명 컬링·그림자 우선순위</td><td>조명마다 경계 구를 만들고 메인 카메라 절두체로 거름. 그림자를 드리우는 지역광은 "카메라 앞 기준점에 닿는 빛의 세기" 점수 순으로 아틀라스 타일 64 장을 받음(지난 프레임에 받은 조명은 가산점). 포인트는 동시에 4 개까지.</td><td><b>Shadow priority</b> · <code>--shadow-priority=1|0</code> (기본 켬)</td><td><code>Graphics/RendererClusters.cpp</code> (<code>CullLights</code>), <code>RendererShadow.cpp</code> (<code>BuildShadowViews</code>)</td></tr>
 <tr><td>3b · 클러스터드 라이팅</td><td>화면 16×9 타일 × 깊이 24 슬라이스 = 3,456 상자. CPU 가 상자마다 겹치는 지역광 목록을 만들어 구조체 버퍼 두 개(t30·t31)로 올리고, 포워드·디퍼드 셰이더가 픽셀의 상자 목록만 돎. 방향광은 앞으로 모아 항상 전부 돎.</td><td><b>Clustered lights</b> · <code>--clustered=1|0</code> (기본 켬)</td><td><code>Graphics/RendererClusters.cpp</code> (<code>BuildClusters</code>), <code>Shaders/Clusters.hlsli</code></td></tr>
 <tr><td>5 · SSAO</td><td>깊이·G-buffer 노멀로 반구 샘플 16 개(기본) → R8 → 4×4 깊이 가중 블러 → 라이팅에서 재질 AO 와 min 또는 곱으로 합쳐 환경광에만 곱함. 디퍼드 프레임에서만.</td><td>씬 환경 <b>SSAO</b> (씬 파일에 저장) · <code>--ssao=1|0</code> 로 덮어쓰기</td><td><code>Graphics/RendererSsao.cpp</code>, <code>Shaders/Ssao.hlsli</code>, <code>SsaoPixelShader.hlsl</code>, <code>SsaoBlurPixelShader.hlsl</code></td></tr>
 </table>
@@ -336,7 +336,7 @@ for (j = 0; j &lt; cell.y; ++j) color += ShadeLight(s, lights[clusterLightIndice
 
 <section id="c-priority">
 <h2>2.8 그림자 타일 우선순위 (3a, <code>Renderer::CullLights</code>)</h2>
-<p>지역광 그림자는 2048² 아틀라스의 512² 타일 16 장을 나눠 씁니다. 스팟은 1 장, 포인트는 큐브 6 면이라 연속 6 장입니다. 그림자를 드리우는 조명이 많으면 누군가는 못 받습니다. 예전에는 조명 번호 순으로 받아서, 화면 밖 조명이 타일을 차지하고 눈앞의 조명이 그림자를 못 받는 일이 생겼습니다.</p>
+<p>지역광 그림자는 2048² 아틀라스의 256² 타일 64 장을 나눠 씁니다 (처음에는 512² 타일 16 장). 스팟은 1 장, 포인트는 큐브 6 면이라 연속 6 장을 쓰며 동시에 4 개까지만 받습니다 (<code>kMaxPointShadows</code>). 그림자를 드리우는 조명이 많으면 누군가는 못 받습니다. 예전에는 조명 번호 순으로 받아서, 화면 밖 조명이 타일을 차지하고 눈앞의 조명이 그림자를 못 받는 일이 생겼습니다.</p>
 <ol>
 <li><b>절두체 컬링</b>: 경계 구가 메인 카메라 절두체 밖이면 그 조명은 이 프레임 화면에 빛을 주지 않습니다 (<code>m_lightVisible</code> = 0). 그림자 후보에서 빠집니다.</li>
 <li><b>점수</b>: <code>score = (r / D)² × intensity × luminance(color)</code>. r 은 경계 구 반지름, D 는 카메라와 구 중심의 거리입니다 (카메라가 구 안이면 D = r 로 두어 (r / D)² 이 1 이 됩니다). (r/D)² 은 구가 화면에서 차지하는 입체각에 비례하는 근사입니다.</li>
@@ -344,7 +344,7 @@ for (j = 0; j &lt; cell.y; ++j) color += ShadeLight(s, lights[clusterLightIndice
 <li><b>정렬과 배정</b>: 점수 내림차순(같으면 번호 순 — 결정적). <code>BuildShadowViews</code> 가 방향광(CSM) 다음에 이 순서로 타일을 나눠 줍니다. 포인트 6 장이 안 남으면 그 조명은 건너뛰고 다음 후보를 봅니다 (스팟 1 장은 남았을 수 있음).</li>
 </ol>
 <p><b>2026-12-17 변경</b>: 점수를 카메라 앞 6.5 m 기준점에 닿는 빛의 세기로 바꾸고, 자리가 바뀔 때 그림자가 서서히 나타나고 사라지게 했습니다 (<code>SelectLocalShadows</code>). 지금 식은 <a href="../../study/shadow-atlas-study.html">그림자 아틀라스 학습</a> 4-1 에 있습니다.</p>
-<p>결과 (<a href="#v-stats">8.2</a>): 3a 를 끄면 ManyLights 씬에서 16 장 중 6~12 장이 화면 밖 조명에 갔고, 켜면 0 장입니다.</p>
+<p>결과 (<a href="#v-stats">8.2</a>): 타일이 16 장이던 때의 측정값입니다. 3a 를 끄면 ManyLights 씬에서 16 장 중 6~12 장이 화면 밖 조명에 갔고, 켜면 0 장입니다.</p>
 </section>
 
 <section id="c-ssao">
@@ -490,7 +490,7 @@ for (j = 0; j &lt; cell.y; ++j) color += ShadeLight(s, lights[clusterLightIndice
 <p>모두 <code>Projects/SherlockTestScenes/Assets/Scenes/</code> 에 있고, 생성기 <code>Projects/SherlockTestScenes/Scripts/Tests/make_deferred_test_scenes.py</code> 가 만듭니다 (시드 고정 — 다시 돌려도 같은 파일). 실험 씬은 Sample 프로젝트가 아니라 이 실험 프로젝트에 둡니다.</p>
 <table>
 <tr><th>씬</th><th>내용</th><th>무엇을 확인하나</th></tr>
-<tr><td><code>ManyLights64.json</code> · <code>ManyLights.json</code> (128) · <code>ManyLights256.json</code></td><td><code>Sponza.json</code> 복사 + 포인트·스팟을 1층·2층 회랑과 마당에 무작위 배치<br>(포인트 범위 3.5~7 m·세기 3~7, 스팟은 범위 +2 m·세기 ×2, 다섯에 하나가 아래를 비추는 스팟).<br>방향광 0.25, IBL 0.12 로 낮춤.<br>그림자: 스팟 14 개 + 포인트 최대 6 개 (요청 타일이 16 장보다 훨씬 많음)</td><td>클러스터드 성능과 켬/끔 동일성, 3a 우선순위, t31 확장, 업로드 링</td></tr>
+<tr><td><code>ManyLights64.json</code> · <code>ManyLights.json</code> (128) · <code>ManyLights256.json</code></td><td><code>Sponza.json</code> 복사 + 포인트·스팟을 1층·2층 회랑과 마당에 무작위 배치<br>(포인트 범위 3.5~7 m·세기 3~7, 스팟은 범위 +2 m·세기 ×2, 다섯에 하나가 아래를 비추는 스팟).<br>방향광 0.25, IBL 0.12 로 낮춤.<br>그림자: 스팟 14 개 + 포인트 최대 6 개 (요청 타일이 이 씬을 만들 때의 16 장보다 훨씬 많음)</td><td>클러스터드 성능과 켬/끔 동일성, 3a 우선순위, t31 확장, 업로드 링</td></tr>
 <tr><td><code>DeferredMaterials.json</code></td><td>범프 바닥 + 디퍼드 재질 4 개(유전체·금속·코팅·컷아웃)<br>+ 포워드로 남는 재질 4 개(코팅 노멀 맵·투과·unlit·블렌딩)<br>+ 블렌딩 뒤의 디퍼드 구.<br>지역광 3, SSAO 켬</td><td>한 프레임에서 두 경로가 깊이·순서가 맞게 합쳐지는지, 포워드 대비 차이</td></tr>
 <tr><td><code>SsaoBalls.json</code></td><td>구(반지름 0.5)를 면심 입방으로 쌓은 더미 두 개(가운데 4·3·2·1 층 30 개, 벽 모서리에 붙은 3·2·1 층 14 개)와 뒷벽에 붙은 구 줄, 상자와 그 옆 구.<br>바닥·벽 두 장, Cubemap IBL 0.8, 방향광 0.35, SSAO 켬</td><td>SSAO 를 눈으로 확인하는 기본 씬 (그림 2-2). 접촉 틈·모서리·열린 면이 한 화면에 다 있음</td></tr>
 <tr><td><code>SponzaSsao.json</code></td><td><code>Sponza.json</code> + SSAO (반경 0.5, 세기 1.2)</td><td>SSAO 의 모양 (디버그 뷰 13), 켬/끔 차이</td></tr>

@@ -19,7 +19,7 @@ using namespace DirectX;   // 이 파일 안에서만
 namespace
 {
 	// ---- 섀도 아틀라스 배치 ----
-	// 메인 아틀라스 (2048², 지역광 전용): 512² 타일 16개, 4×4. 타일 번호는 왼→오, 위→아래.
+	// 메인 아틀라스 (2048², 지역광 전용): 256² 타일 64개, 8×8. 타일 번호는 왼→오, 위→아래.
 	//   ┌────┬────┬────┬────┐
 	//   │ 0  │ 1  │ 2  │ 3  │
 	//   ├────┼────┼────┼────┤   스팟 = 1타일, 포인트 = 연속 6타일 (행을 넘어가도 됨 — 뷰마다 사각형을 따로 가짐)
@@ -60,7 +60,7 @@ namespace
 		return { kX[index], kY[index], Renderer::kCsmCascadeSize[index] };
 	}
 
-	// 지역광 타일 0..15. 메인 아틀라스의 4×4 격자 (왼→오, 위→아래).
+	// 지역광 타일 0..63. 메인 아틀라스의 8×8 격자 (왼→오, 위→아래).
 	AtlasRect LocalTileRect(uint32_t tile)
 	{
 		constexpr uint32_t kColumns = Renderer::kShadowAtlasSize / Renderer::kShadowTileSize;
@@ -228,8 +228,8 @@ uint32_t Renderer::AddCascadeViews(const Camera& camera, const GpuLight& light, 
 {
 	//캐스케이드 1은 일반 방향광과 똑같기 때문에 2~4만 처리
 	const uint32_t count = static_cast<uint32_t>(std::clamp(m_shadowSettings.cascadeCount, 2, 4));
-	// 방향광 4개, 섀도우 아틀라스 16개 = 20
-	// 20개가 넘어가면 그림자를 못 그림
+	// 방향광 4개, 섀도우 아틀라스 64개 = 68
+	// 68개가 넘어가면 그림자를 못 그림
 	if (m_shadowViewCount + count > MAX_SHADOW_VIEWS) return UINT32_MAX;   // 캐스케이드는 번호가 연속이어야 하므로 통째로 거절
 
 	// ---- 분할 (practical split): s[i] = λ · n · (f/n)^(i/N) + (1 − λ) · (n + (f − n) · i/N), s[0] = n, s[N] = f ----
@@ -426,15 +426,18 @@ void Renderer::SelectLocalShadows(std::vector<GpuLight>& lights, std::vector<uin
 	}
 	const auto sceneIndexOf = [this](uint32_t i) { return i < m_lightSceneIndex.size() ? m_lightSceneIndex[i] : i; };
 
-	// 자리 예산: 스팟 1 타일, 포인트 6 타일 (BuildShadowViews 의 검사와 같은 값)
+	// 자리 예산: 스팟 1 타일, 포인트 6 타일에 개수 상한 (BuildShadowViews 의 검사와 같은 값)
 	struct Budget
 	{
 		uint32_t tiles = 0;
+		uint32_t points = 0;
 		bool Take(const GpuLight& light)
 		{
-			const uint32_t need = light.type == static_cast<uint32_t>(LightType::Point) ? 6u : 1u;
-			if (tiles + need > kShadowLocalTileCount) return false;
+			const bool point = light.type == static_cast<uint32_t>(LightType::Point);
+			const uint32_t need = point ? 6u : 1u;
+			if (tiles + need > kShadowLocalTileCount || (point && points >= kMaxPointShadows)) return false;
 			tiles += need;
+			points += point ? 1u : 0u;
 			return true;
 		}
 	};
@@ -541,6 +544,7 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 	}
 
 	bool directionalDone = false;
+	uint32_t pointShadows = 0;
 	for (const uint32_t i : order)
 	{
 		GpuLight& light = lights[i];
@@ -606,8 +610,8 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 		else if (light.type == static_cast<uint32_t>(LightType::Point))
 		{
 			// 면 6개가 연속 타일이어야 함 (PS 가 shadowIndex + face 로 찾음).
-			// 6칸이 안 남으면 일부만 주지 않고 통째로 건너뜀.
-			if (m_usedLocalTiles + 6 > kShadowLocalTileCount || m_shadowViewCount + 6 > MAX_SHADOW_VIEWS)
+			// 6칸이 안 남으면 일부만 주지 않고 통째로 건너뜀. 점수가 높은 kMaxPointShadows 개까지만.
+			if (pointShadows >= kMaxPointShadows || m_usedLocalTiles + 6 > kShadowLocalTileCount || m_shadowViewCount + 6 > MAX_SHADOW_VIEWS)
 			{
 				++m_skippedShadowLights;
 				continue;
@@ -629,6 +633,7 @@ void Renderer::BuildShadowViews(const Camera& drawCamera, std::vector<GpuLight>&
 			if (first != UINT32_MAX)
 			{
 				light.shadowIndex = static_cast<int32_t>(first);
+				++pointShadows;
 			}
 		}
 	}

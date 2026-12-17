@@ -17,7 +17,7 @@ using namespace DirectX;   // 이 파일 안에서만
 //
 //   ComputeLightBounds  조명 하나의 경계 구 — 감쇠가 정확히 0 이 되는 범위(range, 바깥 원뿔)를 담는 구라 보수적
 //   CullLights (3a)     메인 카메라 절두체로 지역광을 거르고, 그림자 후보를 "화면 기여도" 점수 순으로 줄 세움
-//                       → BuildShadowViews 가 이 순서로 아틀라스 타일 16 장을 나눠 줌
+//                       → BuildShadowViews 가 이 순서로 아틀라스 타일 64 장을 나눠 줌
 //   BuildClusters (3b)  뷰마다: 화면 16×9 타일 × 깊이 24 슬라이스 = 3456 상자를 뷰 공간에 만들고,
 //                       지역광 경계 구와 겹치는 상자에 조명 번호를 넣음 → (시작, 개수) 격자 + 번호 목록
 //   UploadClusters      그 결과를 t30·t31 (프레임 셋, Dynamic) 에 올림. 셰이더 쪽은 Shaders/Clusters.hlsli

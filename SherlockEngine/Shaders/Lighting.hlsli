@@ -10,7 +10,7 @@
 
 #include "Common.hlsli"
 
-static const uint MAX_SHADOW_VIEWS = 20;   // Scene/Light.h 의 MAX_SHADOW_VIEWS 와 같아야 함 (b6 크기 2320B 가 이 값에 달림)
+static const uint MAX_SHADOW_VIEWS = 68;   // Scene/Light.h 의 MAX_SHADOW_VIEWS 와 같아야 함 (b6 크기 7696B 가 이 값에 달림)
 static const uint LIGHT_DIRECTIONAL = 0;
 static const uint LIGHT_POINT = 1;
 static const uint LIGHT_SPOT = 2;
@@ -65,7 +65,7 @@ cbuffer ShadowPass : register(b5)
     matrix shadowViewProj;
 }
 
-// b6: 그림자 뷰 배열. PS 만 (2320바이트)
+// b6: 그림자 뷰 배열. PS 만 (7696바이트)
 cbuffer Shadows : register(b6)
 {
     ShadowViewData shadowViews[MAX_SHADOW_VIEWS];

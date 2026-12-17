@@ -982,12 +982,12 @@ static_assert(offsetof(ShadowViewData, atlasRect) == 64, "ShadowViewData.atlasRe
 static_assert(offsetof(ShadowViewData, params) == 80, "ShadowViewData.params");
 static_assert(offsetof(ShadowViewData, depthRange) == 96, "ShadowViewData.depthRange");
 
-static_assert(sizeof(ShadowConstants) == 2320, "ShadowConstants: 112*20 + 16*5");
-static_assert(offsetof(ShadowConstants, cascadeSplits) == 2240, "ShadowConstants.cascadeSplits");
-static_assert(offsetof(ShadowConstants, cascadeOrigin) == 2256, "ShadowConstants.cascadeOrigin");
-static_assert(offsetof(ShadowConstants, cascadeForward) == 2272, "ShadowConstants.cascadeForward");
-static_assert(offsetof(ShadowConstants, atlasParams) == 2288, "ShadowConstants.atlasParams");
-static_assert(offsetof(ShadowConstants, csmAtlasParams) == 2304, "ShadowConstants.csmAtlasParams");
+static_assert(sizeof(ShadowConstants) == 7696, "ShadowConstants: 112*68 + 16*5");
+static_assert(offsetof(ShadowConstants, cascadeSplits) == 7616, "ShadowConstants.cascadeSplits");
+static_assert(offsetof(ShadowConstants, cascadeOrigin) == 7632, "ShadowConstants.cascadeOrigin");
+static_assert(offsetof(ShadowConstants, cascadeForward) == 7648, "ShadowConstants.cascadeForward");
+static_assert(offsetof(ShadowConstants, atlasParams) == 7664, "ShadowConstants.atlasParams");
+static_assert(offsetof(ShadowConstants, csmAtlasParams) == 7680, "ShadowConstants.csmAtlasParams");
 
 // GPU 컬링 (b0, t0, t1 — Layout_InstanceCull).
 // 평면은 CPU Frustum 의 값을 그대로 (같은 식으로 검사해 CPU 컬링과 결과를 맞춤).
