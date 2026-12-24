@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "Editor/Editor.h"
 #include "Editor/DebugUI.h"
+#include "Editor/StatsPanel.h"
 #include "Editor/ScriptCreator.h"
 #include "Editor/GameBuilder.h"
 #include "Editor/ProjectLauncher.h"
@@ -3913,8 +3914,7 @@ void Editor::DrawStats(Engine& engine, const char* sceneName, const ModelStats& 
 {
 	DebugUI::BeginPanel("Stats");
 	const Renderer::Stats& stats = engine.GetRenderer().GetStats();
-	const Time& time = engine.GetTime();
-	ImGui::TextWrapped("%.1f FPS   %.2f ms/frame   scene view %ux%u", time.GetFps(), time.GetAverageFrameMs(), m_sceneWidth, m_sceneHeight);
+	StatsPanel::DrawSummary(engine);
 	{
 		// 재생 중 stat 기록 (Editor/StatCapture.h). 켜 두면 ▶ 부터 ■ 까지 프레임마다 모아 Stop 에서 CSV 로 씀
 		bool armed = StatCapture::IsArmed();
@@ -3932,18 +3932,21 @@ void Editor::DrawStats(Engine& engine, const char* sceneName, const ModelStats& 
 			ImGui::TextDisabled("saved: %s", Log::ToUtf8(StatCapture::GetLastOutputDir().c_str()).c_str());
 		}
 	}
-	ImGui::TextWrapped("draws %u (+%u shadow, %u views)   draw items %u, culled main %u / shadow %u   triangles %u (main only)   PSO switches %u   set switches %u   mesh switches %u   PSO cache %zu", stats.draws, stats.shadowDraws, stats.shadowViews, stats.drawItems, stats.culled, stats.shadowCulled, stats.triangles, stats.pipelineSwitches, stats.resourceSetSwitches, stats.meshSwitches, engine.GetRenderer().GetPipelineCount());
-	if (stats.particleEmitters + stats.particleEmittersIdle > 0)   // 모두 쉬어도 idle 수가 보이게
+	StatsPanel::DrawDetails(engine);
+	if (ImGui::TreeNodeEx("Effects", ImGuiTreeNodeFlags_DefaultOpen))
 	{
-		ImGui::TextWrapped("particles: emitters %u (+%u idle, skipped)   capacity %u (only alive ones are drawn)   spawn requested this frame %u", stats.particleEmitters, stats.particleEmittersIdle, stats.particleCapacity, stats.particlesSpawned);
-	}
-	if (stats.trails > 0)
-	{
-		ImGui::TextWrapped("trails: %u   sections %u (after curve fill)", stats.trails, stats.trailSections);
-	}
-	if (stats.lightning > 0 || stats.lightningLights > 0)
-	{
-		ImGui::TextWrapped("lightning: %u   points %u   flash lights %u   flash %.2f", stats.lightning, stats.lightningPoints, stats.lightningLights, stats.lightningFlash);
+		if (stats.particleEmitters + stats.particleEmittersIdle > 0)   // 모두 쉬어도 idle 수가 보이게
+		{
+			ImGui::TextWrapped("particles: emitters %u (+%u idle, skipped)   capacity %u (only alive ones are drawn)   spawn requested this frame %u", stats.particleEmitters, stats.particleEmittersIdle, stats.particleCapacity, stats.particlesSpawned);
+		}
+		if (stats.trails > 0)
+		{
+			ImGui::TextWrapped("trails: %u   sections %u (after curve fill)", stats.trails, stats.trailSections);
+		}
+		if (stats.lightning > 0 || stats.lightningLights > 0)
+		{
+			ImGui::TextWrapped("lightning: %u   points %u   flash lights %u   flash %.2f", stats.lightning, stats.lightningPoints, stats.lightningLights, stats.lightningFlash);
+		}
 		if (stats.dof)
 		{
 			// 피사계 심도 (docs/features/dof/dof-plan.html): GPU 초점 거리는 리드백이라 몇 프레임 전 값
@@ -3959,30 +3962,30 @@ void Editor::DrawStats(Engine& engine, const char* sceneName, const ModelStats& 
 			ImGui::TextWrapped("dof: focus %.2f m (GPU)   N %.2f   f %.1f mm   in focus %.2f .. %s m   max radius %.1f px", stats.dofFocusGpu, stats.dofFStop, stats.dofFocalLength * 1000.0f,
 							   stats.dofNearLimit, farText, stats.dofMaxRadius);
 		}
-	}
-	if (stats.ssr)
-	{
-		ImGui::TextWrapped("ssr: steps %u   max roughness %.2f", stats.ssrSteps, stats.ssrMaxRoughness);   // 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html)
-	}
-	if (stats.rainActive)
-	{
-		ImGui::TextWrapped("rain: drops %u   splash drops %u   wetness %.2f   occlusion map draws %u (culled %u)", stats.rainDrops, stats.rainSplashes, stats.rainWetness, stats.rainOcclusionDraws, stats.rainOcclusionCulled);
-	}
-	if (stats.rainWaves)
-	{
-		ImGui::TextWrapped("rain waves: steps %u   feet %u", stats.rainWaveSteps, stats.rainWaveFeet);   // 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html)
-	}
-	if (stats.decals > 0)
-	{
-		ImGui::TextWrapped("decals: %u (runtime %u)   drawn %u%s", stats.decals, stats.runtimeDecals, stats.decalsDrawn, stats.decalSurface ? "   (normal/roughness copy)" : "");   // 디퍼드 데칼 (docs/features/decal/decal-plan.html): 켜진 수, 메인 뷰에 그린 수
-	}
-	if (stats.probes > 0 || stats.probeCaptureTotal > 0)
-	{
-		// 반사 프로브 (docs/features/puddle-water/reflection-probe-plan.html):
-		// 이번 프레임 b0 에 올린 수, 지금까지 찍은 횟수
-		ImGui::TextWrapped("reflection probes: %u   captures %llu%s", stats.probes, static_cast<unsigned long long>(stats.probeCaptureTotal), stats.probeCaptured ? "   (captured)" : "");
+		if (stats.ssr)
+		{
+			ImGui::TextWrapped("ssr: steps %u   max roughness %.2f", stats.ssrSteps, stats.ssrMaxRoughness);   // 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html)
+		}
+		if (stats.rainActive)
+		{
+			ImGui::TextWrapped("rain: drops %u   splash drops %u   wetness %.2f   occlusion map draws %u (culled %u)", stats.rainDrops, stats.rainSplashes, stats.rainWetness, stats.rainOcclusionDraws, stats.rainOcclusionCulled);
+		}
+		if (stats.rainWaves)
+		{
+			ImGui::TextWrapped("rain waves: steps %u   feet %u", stats.rainWaveSteps, stats.rainWaveFeet);   // 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html)
+		}
+		if (stats.decals > 0)
+		{
+			ImGui::TextWrapped("decals: %u (runtime %u)   drawn %u%s", stats.decals, stats.runtimeDecals, stats.decalsDrawn, stats.decalSurface ? "   (normal/roughness copy)" : "");   // 디퍼드 데칼 (docs/features/decal/decal-plan.html): 켜진 수, 메인 뷰에 그린 수
+		}
+		if (stats.probes > 0 || stats.probeCaptureTotal > 0)
+		{
+			// 반사 프로브 (docs/features/puddle-water/reflection-probe-plan.html):
+			// 이번 프레임 b0 에 올린 수, 지금까지 찍은 횟수
+			ImGui::TextWrapped("reflection probes: %u   captures %llu%s", stats.probes, static_cast<unsigned long long>(stats.probeCaptureTotal), stats.probeCaptured ? "   (captured)" : "");
+		}
+		ImGui::TreePop();
 	}
 	DebugUI::DrawModelPanel(sceneName, modelStats, engine.GetScene().GetImageCount(), engine.GetScene().GetObjects().size());
-	DebugUI::DrawProfilerPanel();
 	DebugUI::EndPanel();
 }

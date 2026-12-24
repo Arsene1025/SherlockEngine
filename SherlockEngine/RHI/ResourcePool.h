@@ -90,6 +90,16 @@ public:
 		m_free.clear();
 	}
 
+	// 살아 있는 항목마다 visit(const T&).
+	template <typename Visit>
+	void ForEach(Visit&& visit) const
+	{
+		for (const Slot& slot : m_slots)
+		{
+			if (slot.alive) visit(slot.item);
+		}
+	}
+
 	size_t AliveCount() const
 	{
 		return m_slots.size() - m_free.size();

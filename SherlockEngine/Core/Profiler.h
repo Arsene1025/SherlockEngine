@@ -28,7 +28,8 @@ namespace Profiler
 	{
 		const char* name;
 		float milliseconds;
-		uint32_t depth;   // 중첩 깊이 (패널 들여쓰기)
+		uint32_t depth;     // 중첩 깊이 (패널 들여쓰기)
+		int32_t parent;     // 같은 목록에서 바깥 구간의 위치 (−1 = 최상위). 이름이 같은 구간을 부모로 구분함
 	};
 
 	struct GpuSample
@@ -36,6 +37,22 @@ namespace Profiler
 		const char* name;
 		float milliseconds;
 		uint32_t depth;
+		int32_t parent;
+		// 이 구간 안에서 커맨드 리스트에 기록한 수 (안쪽 구간 포함). ImGui 의 드로우는 세지 않음
+		uint32_t draws;
+		uint32_t indirectDraws;
+		uint32_t pipelineSwitches;
+		uint32_t barriers;
+	};
+
+	// 파이프라인 통계를 재는 패스 (RHI 의 slot 번호). 메인 뷰만 재고 서로 겹치지 않음.
+	enum PipelineStatsPass : uint32_t
+	{
+		PipelineStats_ShadowLocal = 0,
+		PipelineStats_ShadowCsm,
+		PipelineStats_GBuffer,
+		PipelineStats_Forward,   // 디퍼드면 포워드 패스, 포워드 경로면 장면 패스 전체
+		PipelineStats_Count,
 	};
 
 	// 프레임 시작. 직전 프레임의 CPU 목록을 확정하고, Device 에서 완료된 GPU 결과를 읽음.
@@ -58,6 +75,12 @@ namespace Profiler
 	uint64_t GetCpuFrameNumber();                    // GetCpuSamples 가 담은 직전 프레임의 번호 (GPU 프레임 번호와 같은 기준)
 	float GetCpuFrameMs();                           // 직전 프레임의 최상위 구간 합
 	float GetGpuFrameMs();                           // GPU 최상위 구간 합
+	// 직전 프레임(GetCpuSamples 와 같은 프레임)에 CPU 가 GPU·화면을 기다린 시간. GetCpuFrameMs 안에 들어 있음.
+	void SetFrameWaitMs(float milliseconds);   // Engine 이 Present 뒤에 부름
+	float GetCpuWaitMs();
+	// 파이프라인 통계 쿼리. GPU 에 부담을 줄 수 있어 기본은 끔.
+	bool IsPipelineStatsEnabled();
+	void SetPipelineStatsEnabled(bool enabled);
 	bool IsEnabled();
 	void SetEnabled(bool enabled);
 }
@@ -70,6 +93,19 @@ public:
 	~ProfileScope() { Profiler::EndCpu(); }
 	ProfileScope(const ProfileScope&) = delete;
 	ProfileScope& operator=(const ProfileScope&) = delete;
+};
+
+// 파이프라인 통계 구간. active 가 거짓이거나 통계를 끄면 아무것도 안 함.
+class PipelineStatsScope
+{
+public:
+	PipelineStatsScope(RHI::CommandList& cmd, Profiler::PipelineStatsPass pass, bool active = true);
+	~PipelineStatsScope();
+	PipelineStatsScope(const PipelineStatsScope&) = delete;
+	PipelineStatsScope& operator=(const PipelineStatsScope&) = delete;
+private:
+	RHI::CommandList* m_cmd = nullptr;   // nullptr = 재지 않음
+	Profiler::PipelineStatsPass m_pass;
 };
 
 class GpuProfileScope

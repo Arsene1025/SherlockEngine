@@ -170,6 +170,7 @@
     <ClInclude Include="Editor\EditorApp.h" />
     <ClInclude Include="Editor\EditorAutomation.h" />
     <ClInclude Include="Editor\StatCapture.h" />
+    <ClInclude Include="Editor\StatsPanel.h" />
     <ClInclude Include="Editor\EditorHistory.h" />
     <ClInclude Include="Editor\ModelMaterialReload.h" />
     <ClInclude Include="Editor\Editor.h" />
@@ -280,6 +281,7 @@
     <ClCompile Include="Editor\EditorApp.cpp" />
     <ClCompile Include="Editor\EditorAutomation.cpp" />
     <ClCompile Include="Editor\StatCapture.cpp" />
+    <ClCompile Include="Editor\StatsPanel.cpp" />
     <ClCompile Include="Editor\EditorHistory.cpp" />
     <ClCompile Include="Editor\ModelMaterialReload.cpp" />
     <ClCompile Include="Editor\Editor.cpp" />

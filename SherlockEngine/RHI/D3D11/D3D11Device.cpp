@@ -2,6 +2,8 @@
 #include "RHI/D3D11/D3D11Device.h"
 #include "RHI/D3D11/D3D11Convert.h"
 #include "Core/Log.h"
+#include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <format>   // C++20: 디버그 이름 조립
 #include <imgui.h>
@@ -59,6 +61,10 @@ void D3D11Device::ReleaseDevice()
 		{
 			query.Reset();
 		}
+		for (ComPtr<ID3D11Query>& query : set.pipelineStats)
+		{
+			query.Reset();
+		}
 		set.active = false;
 	}
 	m_resourceSets.Clear();
@@ -70,6 +76,7 @@ void D3D11Device::ReleaseDevice()
 	m_backBuffer = TextureHandle{};
 
 	m_swapChain.Reset();
+	m_adapter3.Reset();
 	m_context.Reset();
 
 #if defined(_DEBUG)
@@ -204,6 +211,11 @@ uint32_t D3D11Device::BeginFrame()
 		{
 			w = false;
 		}
+		for (uint32_t i = 0; i < kMaxPipelineStats; ++i)
+		{
+			set.statsBegun[i] = false;
+			set.statsWritten[i] = false;
+		}
 		set.frameNumber = m_frameCounter;
 		set.active = true;
 		m_context->Begin(set.disjoint.Get());
@@ -230,7 +242,9 @@ void D3D11Device::EndFrame()
 		// SyncInterval 1 = 수직 동기화(모니터 주사율로 제한), 0 = 제한 없음.
 		// flip 모델의 창 모드에서 프레임을 제한 없이 내려면 ALLOW_TEARING 플래그가 있어야 컴포지터에 막히지 않음.
 		const UINT flags = (!m_vsync && m_tearingSupported) ? DXGI_PRESENT_ALLOW_TEARING : 0;
+		const auto start = std::chrono::steady_clock::now();
 		m_swapChain->Present(m_vsync ? 1 : 0, flags);
+		m_lastWaitMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
 	}
 	if (m_timestampSets[0].disjoint)
 	{
@@ -1013,6 +1027,7 @@ bool D3D11Device::InitDirect3D()
 		Log::Error("IDXGIFactory2 얻기 실패.");
 		return false;
 	}
+	adapter.As(&m_adapter3);   // Windows 10 이전이면 비어 있음 (비디오 메모리 표시만 안 나옴)
 
 	// 창 모드에서 무제한 프레임(VSync 끔)을 내려면 tearing 지원이 필요함.
 	ComPtr<IDXGIFactory5> factory5;
@@ -1091,6 +1106,17 @@ bool D3D11Device::CreateTimestampQueries()
 				return false;
 			}
 		}
+		D3D11_QUERY_DESC statsDesc = {};
+		statsDesc.Query = D3D11_QUERY_PIPELINE_STATISTICS;
+		for (ComPtr<ID3D11Query>& query : set.pipelineStats)
+		{
+			hr = m_device->CreateQuery(&statsDesc, query.GetAddressOf());
+			if (FAILED(hr))
+			{
+				Log::Warn("CreateQuery(PIPELINE_STATISTICS) 실패. 파이프라인 통계 없이 계속함. %s", Log::HrToString(hr).c_str());
+				query.Reset();
+			}
+		}
 	}
 	return true;
 }
@@ -1125,11 +1151,84 @@ void D3D11Device::ResolveTimestamps(TimestampSet& set)
 		}
 		ticks[i] = value;
 	}
+	RHI::PipelineStatsResult stats[kMaxPipelineStats];
+	bool statsComplete = true;
+	for (uint32_t i = 0; i < kMaxPipelineStats; ++i)
+	{
+		if (!set.statsWritten[i]) continue;
+		D3D11_QUERY_DATA_PIPELINE_STATISTICS data = {};
+		if (m_context->GetData(set.pipelineStats[i].Get(), &data, sizeof(data), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK)
+		{
+			statsComplete = false;
+			continue;
+		}
+		stats[i] = { .valid = true, .inputTriangles = data.IAPrimitives, .rasterTriangles = data.CPrimitives, .vsInvocations = data.VSInvocations, .psInvocations = data.PSInvocations };
+	}
+	if (statsComplete)
+	{
+		std::copy(std::begin(stats), std::end(stats), m_lastPipelineStats);
+		m_hasPipelineStats = true;
+	}
 	if (!complete || disjoint.Disjoint || disjoint.Frequency == 0) return;
 	std::memcpy(m_lastTicks, ticks, sizeof(ticks));
 	m_lastFrequency = disjoint.Frequency;
 	m_lastFrameNumber = set.frameNumber;
 	m_hasTimestampResults = true;
+}
+
+void D3D11Device::BeginPipelineStats(uint32_t slot)
+{
+	if (slot >= kMaxPipelineStats || !m_context) return;
+	TimestampSet& set = m_timestampSets[m_frameCounter % kTimestampSets];
+	if (!set.active || !set.pipelineStats[slot] || set.statsBegun[slot]) return;
+	m_context->Begin(set.pipelineStats[slot].Get());
+	set.statsBegun[slot] = true;
+}
+
+void D3D11Device::EndPipelineStats(uint32_t slot)
+{
+	if (slot >= kMaxPipelineStats || !m_context) return;
+	TimestampSet& set = m_timestampSets[m_frameCounter % kTimestampSets];
+	if (!set.statsBegun[slot] || set.statsWritten[slot]) return;
+	m_context->End(set.pipelineStats[slot].Get());
+	set.statsWritten[slot] = true;
+}
+
+bool D3D11Device::GetPipelineStatsResults(std::span<RHI::PipelineStatsResult> results)
+{
+	if (!m_hasPipelineStats) return false;
+	for (size_t i = 0; i < results.size(); ++i)
+	{
+		results[i] = i < kMaxPipelineStats ? m_lastPipelineStats[i] : RHI::PipelineStatsResult{};
+	}
+	return true;
+}
+
+void D3D11Device::ListRenderTextures(std::vector<RHI::RenderTextureInfo>& out) const
+{
+	out.clear();
+	m_textures.ForEach([&](const D3D11Texture& texture)
+	{
+		if ((texture.desc.bindFlags & (TextureBind_RenderTarget | TextureBind_DepthStencil | TextureBind_UnorderedAccess)) == 0) return;
+		RHI::RenderTextureInfo info;
+		info.name = texture.name;
+		info.desc = texture.desc;
+		info.desc.debugName = nullptr;
+		info.bytes = GetTextureBytes(texture.desc);
+		out.push_back(std::move(info));
+	});
+}
+
+bool D3D11Device::QueryVideoMemory(RHI::VideoMemoryInfo& info) const
+{
+	if (!m_adapter3) return false;
+	DXGI_QUERY_VIDEO_MEMORY_INFO local = {}, nonLocal = {};
+	if (FAILED(m_adapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &local))) return false;
+	if (FAILED(m_adapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL, &nonLocal))) return false;
+	info.localUsage = local.CurrentUsage;
+	info.localBudget = local.Budget;
+	info.nonLocalUsage = nonLocal.CurrentUsage;
+	return true;
 }
 
 bool D3D11Device::GetTimestampResults(std::span<uint64_t> ticks, uint64_t& frequency, uint64_t& frameNumber)

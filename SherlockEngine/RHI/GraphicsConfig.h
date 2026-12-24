@@ -18,4 +18,8 @@ constexpr uint32_t kFrameCount = 2;
 // (디퍼드·SSAO·블룸·파티클·미리보기를 모두 켜도 남게).
 // 반사 프로브 캡처 프레임은 장면 패스를 6 번 더 그려 (면마다 G-buffer·라이팅·포워드 구간)
 // 64 → 128 로 늘림 (docs/features/puddle-water/reflection-probe-record.html).
-constexpr uint32_t kMaxTimestamps = 128;
+// 포워드·그림자·G-buffer 를 더 잘게 나누면서 캡처 프레임(장면 패스 6 번 더)에 맞춰 128 → 256 으로 늘림.
+constexpr uint32_t kMaxTimestamps = 256;
+
+// 프레임마다 쓸 수 있는 파이프라인 통계 쿼리 수 (Profiler::PipelineStatsPass 의 개수 이상).
+constexpr uint32_t kMaxPipelineStats = 4;

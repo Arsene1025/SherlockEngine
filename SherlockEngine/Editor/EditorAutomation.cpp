@@ -8,6 +8,7 @@
 #include "Core/Paths.h"
 #include "Core/Log.h"
 #include "Core/Profiler.h"
+#include "Editor/StatsPanel.h"
 #include "Core/Input.h"
 #include "UI/UIComponents.h"
 #include "UI/UISystem.h"
@@ -1063,6 +1064,7 @@ void EditorApp::RunAutomation()
 			timings += std::format(" gpu:{}={:.3f}", sample.name, sample.milliseconds);
 		}
 		Log::Info("자동 검증: 구간 ms%s", timings.c_str());
+		StatsPanel::LogSnapshot(engine);
 		if (!averages.empty())
 		{
 			std::string line;

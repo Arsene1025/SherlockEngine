@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include <cstdint>
 #include <cstddef>
+#include <string>
 #include <span>   // C++20: 배열 인자는 (포인터, 개수) 대신 std::span 으로 받음
 #include <vector>
 #include "RHI/Handle.h"
@@ -41,6 +42,32 @@ namespace RHI
 		bool enableGpuValidation = false;
 	};
 
+	// 파이프라인 통계 쿼리 하나의 결과 (D3D11·D3D12 의 PIPELINE_STATISTICS 중 쓰는 값만).
+	struct PipelineStatsResult
+	{
+		bool valid = false;             // 그 프레임에 이 slot 을 기록했는가
+		uint64_t inputTriangles = 0;    // 입력 조립기가 읽은 프리미티브 (GPU 컬링 배치의 인스턴스 포함)
+		uint64_t rasterTriangles = 0;   // 클리핑 뒤 래스터라이저로 간 프리미티브
+		uint64_t vsInvocations = 0;
+		uint64_t psInvocations = 0;     // 2×2 픽셀 묶음 단위라 삼각형 가장자리의 보조 픽셀도 들어갈 수 있음
+	};
+
+	// 이 프로세스의 비디오 메모리 (IDXGIAdapter3::QueryVideoMemoryInfo). 바이트.
+	struct VideoMemoryInfo
+	{
+		uint64_t localUsage = 0;      // 전용 VRAM (외장 GPU)
+		uint64_t localBudget = 0;     // OS 가 이 프로세스에 준 한도. 다른 프로그램에 따라 바뀜
+		uint64_t nonLocalUsage = 0;   // GPU 가 쓰는 시스템 메모리 (업로드 버퍼 포함)
+	};
+
+	// 렌더 타깃·깊이·UAV 텍스처 하나 (메모리 표용).
+	struct RenderTextureInfo
+	{
+		std::string name;   // debugName
+		TextureDesc desc;   // debugName 은 비어 있음 (name 을 쓸 것)
+		uint64_t bytes = 0; // 크기 × 포맷으로 계산한 값. 드라이버의 정렬·압축 정보는 빠져 있음
+	};
+
 	class Device
 	{
 	public:
@@ -67,6 +94,14 @@ namespace RHI
 		// C++20: (uint64_t*, count) → std::span.
 		// 호출자의 C 배열이 크기와 함께 넘어오므로 count 를 따로 적을 일이 없음.
 		virtual bool GetTimestampResults(std::span<uint64_t> ticks, uint64_t& frequency, uint64_t& frameNumber) = 0;
+		// 가장 최근에 완료된 프레임의 파이프라인 통계. 기다리지 않음. 아직 결과가 없으면 false.
+		virtual bool GetPipelineStatsResults(std::span<PipelineStatsResult> results) = 0;
+		// 지난 프레임에 CPU 가 GPU·화면을 기다린 시간(ms): D3D12 = 펜스 대기 + Present, D3D11 = Present.
+		// D3D11 은 드라이버가 Map 같은 다른 호출 안에서 기다릴 수 있는데 그 시간은 알 수 없음.
+		virtual float GetLastWaitMs() const = 0;
+		virtual bool QueryVideoMemory(VideoMemoryInfo& info) const = 0;
+		// 살아 있는 렌더 타깃·깊이·UAV 텍스처를 모두 모음 (백버퍼 포함).
+		virtual void ListRenderTextures(std::vector<RenderTextureInfo>& out) const = 0;
 
 		// 다음 EndFrame 에서 Present 직전의 백버퍼를 CPU 로 읽음 (스크린샷).
 		// 동기 방식: 그 프레임의 EndFrame 이 GPU 를 기다림.

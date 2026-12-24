@@ -20,7 +20,10 @@ namespace
 		uint32_t beginSlot;
 		uint32_t endSlot;
 		uint32_t depth;
+		int32_t parent;
+		RHI::CommandList::Stats counts;   // 시작 때의 값 → 끝에서 차이로 바꿈
 	};
+	static_assert(Profiler::PipelineStats_Count <= kMaxPipelineStats);
 
 	struct State
 	{
@@ -48,6 +51,9 @@ namespace
 		std::vector<Profiler::GpuSample> gpuLast;
 		uint64_t gpuLastFrame = 0;
 		float cpuFrameMs = 0.0f;
+		float cpuWaitMs = 0.0f;       // cpuLast 와 같은 프레임
+		float cpuWaitCurrent = 0.0f;
+		bool pipelineStats = false;
 		float gpuFrameMs = 0.0f;
 	};
 
@@ -75,6 +81,8 @@ namespace Profiler
 		s.cpuLast.swap(s.cpuCurrent);
 		s.cpuCurrent.clear();
 		s.cpuFrameMs = 0.0f;
+		s.cpuWaitMs = s.cpuWaitCurrent;
+		s.cpuWaitCurrent = 0.0f;
 		for (const CpuSample& sample : s.cpuLast)
 		{
 			if (sample.depth == 0)
@@ -118,7 +126,7 @@ namespace Profiler
 						const uint64_t begin = ticks[range.beginSlot];
 						const uint64_t end = ticks[range.endSlot];
 						const float ms = (end >= begin) ? static_cast<float>(static_cast<double>(end - begin) * 1000.0 / static_cast<double>(frequency)) : 0.0f;
-						s.gpuLast.push_back(GpuSample{ range.name, ms, range.depth });
+						s.gpuLast.push_back(GpuSample{ range.name, ms, range.depth, range.parent, range.counts.draws, range.counts.indirectDraws, range.counts.pipelineSwitches, range.counts.barriers });
 						if (range.depth == 0)
 						{
 							s.gpuFrameMs += ms;
@@ -141,7 +149,7 @@ namespace Profiler
 		open.name = name;
 		QueryPerformanceCounter(&open.start);
 		open.index = s.cpuCurrent.size();
-		s.cpuCurrent.push_back(CpuSample{ name, 0.0f, static_cast<uint32_t>(s.cpuOpen.size()) });
+		s.cpuCurrent.push_back(CpuSample{ name, 0.0f, static_cast<uint32_t>(s.cpuOpen.size()), s.cpuOpen.empty() ? -1 : static_cast<int32_t>(s.cpuOpen.back().index) });
 		s.cpuOpen.push_back(open);
 	}
 
@@ -185,6 +193,14 @@ namespace Profiler
 		range.beginSlot = s.gpuNextSlot++;
 		range.endSlot = UINT32_MAX;
 		range.depth = s.gpuDepth++;
+		range.parent = -1;
+		for (size_t i = s.gpuOpen.size(); i-- > 0;)
+		{
+			if (s.gpuOpen[i] == UINT32_MAX) continue;   // 슬롯 부족으로 건너뛴 구간
+			range.parent = static_cast<int32_t>(s.gpuOpen[i]);
+			break;
+		}
+		range.counts = cmd.GetStats();
 		cmd.WriteTimestamp(range.beginSlot);
 		s.gpuOpen.push_back(static_cast<uint32_t>(s.gpuCurrent.size()));
 		s.gpuCurrent.push_back(range);
@@ -204,6 +220,11 @@ namespace Profiler
 		}
 		GpuRange& range = s.gpuCurrent[index];
 		range.endSlot = s.gpuNextSlot++;
+		const RHI::CommandList::Stats& now = cmd.GetStats();
+		range.counts.draws = now.draws - range.counts.draws;
+		range.counts.indirectDraws = now.indirectDraws - range.counts.indirectDraws;
+		range.counts.pipelineSwitches = now.pipelineSwitches - range.counts.pipelineSwitches;
+		range.counts.barriers = now.barriers - range.counts.barriers;
 		cmd.WriteTimestamp(range.endSlot);
 	}
 
@@ -234,6 +255,22 @@ namespace Profiler
 	{
 		return S().gpuFrameMs;
 	}
+	void SetFrameWaitMs(float milliseconds)
+	{
+		S().cpuWaitCurrent = milliseconds;
+	}
+	float GetCpuWaitMs()
+	{
+		return S().cpuWaitMs;
+	}
+	bool IsPipelineStatsEnabled()
+	{
+		return S().pipelineStats;
+	}
+	void SetPipelineStatsEnabled(bool enabled)
+	{
+		S().pipelineStats = enabled;
+	}
 	bool IsEnabled()
 	{
 		return S().enabled;
@@ -241,5 +278,21 @@ namespace Profiler
 	void SetEnabled(bool enabled)
 	{
 		S().enabled = enabled;
+	}
+}
+
+PipelineStatsScope::PipelineStatsScope(RHI::CommandList& cmd, Profiler::PipelineStatsPass pass, bool active)
+	: m_pass(pass)
+{
+	if (!active || !Profiler::IsPipelineStatsEnabled()) return;
+	m_cmd = &cmd;
+	cmd.BeginPipelineStats(pass);
+}
+
+PipelineStatsScope::~PipelineStatsScope()
+{
+	if (m_cmd != nullptr)
+	{
+		m_cmd->EndPipelineStats(m_pass);
 	}
 }

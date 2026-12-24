@@ -55,6 +55,54 @@ enum class Format : uint8_t
 	BC7_UNORM_SRGB,   // 위와 같되 색(알베도)
 };
 
+// 픽셀 하나의 바이트 수. 블록 압축과 Unknown 은 0 (픽셀 단위로 셀 수 없음).
+constexpr uint32_t GetBytesPerPixel(Format format)
+{
+	switch (format)
+	{
+	case Format::R8_UNORM: return 1;
+	case Format::R16_UINT:
+	case Format::R16_FLOAT: return 2;
+	case Format::R8G8B8A8_UNORM:
+	case Format::R8G8B8A8_UNORM_SRGB:
+	case Format::R8G8B8A8_UINT:
+	case Format::D24_UNORM_S8_UINT:
+	case Format::D32_FLOAT:
+	case Format::R32_FLOAT:
+	case Format::R32_UINT:
+	case Format::R16G16_FLOAT:
+	case Format::R10G10B10A2_UNORM:
+	case Format::R11G11B10_FLOAT: return 4;
+	case Format::R32G32_FLOAT:
+	case Format::R16G16B16A16_FLOAT: return 8;
+	case Format::R32G32B32_FLOAT: return 12;
+	case Format::R32G32B32A32_FLOAT: return 16;
+	default: return 0;
+	}
+}
+
+// 화면에 보일 포맷 이름 (렌더 타깃에 쓰는 것만. 나머지는 "?").
+constexpr const char* GetFormatName(Format format)
+{
+	switch (format)
+	{
+	case Format::R8_UNORM: return "R8";
+	case Format::R16_FLOAT: return "R16F";
+	case Format::R8G8B8A8_UNORM: return "RGBA8";
+	case Format::R8G8B8A8_UNORM_SRGB: return "RGBA8 sRGB";
+	case Format::D24_UNORM_S8_UINT: return "D24S8";
+	case Format::D32_FLOAT: return "D32F";
+	case Format::R32_FLOAT: return "R32F";
+	case Format::R16G16_FLOAT: return "RG16F";
+	case Format::R10G10B10A2_UNORM: return "RGB10A2";
+	case Format::R11G11B10_FLOAT: return "R11G11B10F";
+	case Format::R32G32_FLOAT: return "RG32F";
+	case Format::R16G16B16A16_FLOAT: return "RGBA16F";
+	case Format::R32G32B32A32_FLOAT: return "RGBA32F";
+	default: return "?";
+	}
+}
+
 // 블록 압축 포맷인가 (BC1/BC3/BC7). 새 BC 포맷을 추가하면 여기도 고침 — enum 번호 비교(>=)에 기대지 않음.
 constexpr bool IsBlockCompressed(Format format)
 {

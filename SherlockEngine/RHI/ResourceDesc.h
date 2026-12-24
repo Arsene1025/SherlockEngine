@@ -150,6 +150,19 @@ constexpr uint32_t GetArraySize(const TextureDesc& desc)
 		                                                          : 1u;
 }
 
+// 밉과 배열까지 더한 크기(바이트). 블록 압축은 0.
+constexpr uint64_t GetTextureBytes(const TextureDesc& desc)
+{
+	uint64_t pixels = 0;
+	for (uint32_t mip = 0; mip < desc.mipLevels; ++mip)
+	{
+		const uint64_t w = (desc.width >> mip) > 0 ? (desc.width >> mip) : 1u;
+		const uint64_t h = (desc.height >> mip) > 0 ? (desc.height >> mip) : 1u;
+		pixels += w * h;
+	}
+	return pixels * GetArraySize(desc) * (desc.sampleCount > 0 ? desc.sampleCount : 1u) * GetBytesPerPixel(desc.format);
+}
+
 // TextureBind_UnorderedAccess 를 받을 수 있는 Desc 인가.
 // 두 백엔드의 CreateTexture 가 같은 규칙으로 쓰도록 여기 둠.
 // 2D·큐브·큐브 배열 모두 가능함 (큐브는 밉 하나의 모든 면을 가리키는 2D 배열 뷰).

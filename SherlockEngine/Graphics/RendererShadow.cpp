@@ -8,6 +8,7 @@
 #include "Graphics/Mesh.h"
 #include "Scene/Camera.h"
 #include "Core/Log.h"
+#include "Core/Profiler.h"
 #include <algorithm>
 #include <cmath>
 
@@ -726,6 +727,8 @@ void Renderer::RenderShadowAtlasPass(RHI::CommandList& cmd, uint32_t atlas)
 		.depth = { .texture = map, .load = LoadOp::Clear, .clearDepth = 1.0f },
 		.debugName = (atlas == 1) ? "CsmShadowPass" : "ShadowPass",
 	};
+	GpuProfileScope gpuScope(cmd, atlas == 1 ? "ShadowCsm" : "ShadowLocal");
+	PipelineStatsScope statsScope(cmd, atlas == 1 ? Profiler::PipelineStats_ShadowCsm : Profiler::PipelineStats_ShadowLocal);
 	cmd.BeginRenderPass(pass);   // 아틀라스 전체를 한 번 클리어. 뷰포트는 뷰마다 아래에서 바꿈
 
 	DepthDrawState state;   // 알파 테스트 변형만 재질 셋을 묶음 (PS 없는 변형의 PSO 는 셋이 둘이라 꽂혀 있어도 무시됨)

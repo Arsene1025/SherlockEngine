@@ -76,6 +76,5 @@ namespace DebugUI
 	void DrawModelPanel(const char* sceneName, const ModelStats& stats, size_t sceneImages, size_t sceneObjects);
 
 	void DrawEnginePanel(Engine& engine);   // 백엔드·설정 파일·로그 파일·AssetManager·Time
-	void DrawProfilerPanel();               // CPU 구간 + GPU 타임스탬프 구간 (직전 완료 프레임)
 	void DrawLogConsole(bool* open);        // 별도 창 "Console": 레벨 필터·검색·자동 스크롤·지우기
 }

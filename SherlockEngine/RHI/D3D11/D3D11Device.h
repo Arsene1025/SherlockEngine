@@ -34,6 +34,12 @@ public:
 	void RequestBackBufferReadback() override { m_readbackRequested = true; }
 	bool TakeReadbackResult(std::vector<uint8_t>& rgba, uint32_t& width, uint32_t& height) override;
 	bool ReadStagingBuffer(BufferHandle buffer, void* out, uint32_t size) override;
+	bool GetPipelineStatsResults(std::span<RHI::PipelineStatsResult> results) override;
+	float GetLastWaitMs() const override { return m_lastWaitMs; }
+	bool QueryVideoMemory(RHI::VideoMemoryInfo& info) const override;
+	void ListRenderTextures(std::vector<RHI::RenderTextureInfo>& out) const override;
+	void BeginPipelineStats(uint32_t slot);   // 커맨드 리스트가 이쪽으로 위임함
+	void EndPipelineStats(uint32_t slot);
 	void WriteTimestamp(uint32_t slot);   // D3D11CommandList 가 이쪽으로 위임함
 
 	void Resize(int width, int height) override;
@@ -148,6 +154,9 @@ private:
 		ComPtr<ID3D11Query> disjoint;
 		ComPtr<ID3D11Query> timestamps[kMaxTimestamps];
 		bool written[kMaxTimestamps] = {};
+		ComPtr<ID3D11Query> pipelineStats[kMaxPipelineStats];   // 만들지 못했으면 비어 있음 (통계만 안 나옴)
+		bool statsBegun[kMaxPipelineStats] = {};
+		bool statsWritten[kMaxPipelineStats] = {};
 		uint64_t frameNumber = 0;
 		bool active = false;
 	};
@@ -156,6 +165,10 @@ private:
 	uint64_t m_lastFrequency = 0;
 	uint64_t m_lastFrameNumber = 0;
 	bool m_hasTimestampResults = false;
+	RHI::PipelineStatsResult m_lastPipelineStats[kMaxPipelineStats];
+	bool m_hasPipelineStats = false;
+	float m_lastWaitMs = 0.0f;
+	ComPtr<IDXGIAdapter3> m_adapter3;   // 비디오 메모리 조회용. 없으면 비어 있음
 	bool CreateTimestampQueries();
 	void ReadBackBuffer();   // EndFrame 이 Present 직전에 호출함
 	bool m_readbackRequested = false;

@@ -337,6 +337,7 @@ void D3D12CommandList::SetPipelineState(PipelineHandle handle)
 	if (handle == m_currentPipeline) return;
 
 	m_list->SetPipelineState(pso->Get());
+	++m_stats.pipelineSwitches;
 	const D3D12RootLayout* root = pso->GetRootLayout();
 	if (root != m_currentRoot)
 	{
@@ -578,6 +579,7 @@ void D3D12CommandList::DrawIndexed(uint32_t indexCount, uint32_t startIndex, int
 	if (!CheckReadOnlyDepthDraw("DrawIndexed")) return;
 	ApplyBindings(false, "DrawIndexed");
 	m_list->DrawIndexedInstanced(indexCount, 1, startIndex, baseVertex, 0);
+	++m_stats.draws;
 }
 
 void D3D12CommandList::DrawIndexedInstanced(uint32_t indexCount, uint32_t instanceCount, uint32_t startIndex, int32_t baseVertex, uint32_t startInstance)
@@ -592,6 +594,7 @@ void D3D12CommandList::DrawIndexedInstanced(uint32_t indexCount, uint32_t instan
 	if (!CheckReadOnlyDepthDraw("DrawIndexedInstanced")) return;
 	ApplyBindings(false, "DrawIndexedInstanced");
 	m_list->DrawIndexedInstanced(indexCount, instanceCount, startIndex, baseVertex, startInstance);
+	++m_stats.draws;
 }
 
 void D3D12CommandList::Draw(uint32_t vertexCount, uint32_t startVertex)
@@ -606,6 +609,7 @@ void D3D12CommandList::Draw(uint32_t vertexCount, uint32_t startVertex)
 	if (!CheckReadOnlyDepthDraw("Draw")) return;
 	ApplyBindings(false, "Draw");
 	m_list->DrawInstanced(vertexCount, 1, startVertex, 0);
+	++m_stats.draws;
 }
 
 ID3D12Resource* D3D12CommandList::GetIndirectArgs(BufferHandle handle, uint32_t offsetBytes, uint32_t argBytes, const char* caller)
@@ -662,6 +666,8 @@ void D3D12CommandList::DrawInstancedIndirect(BufferHandle args, uint32_t offsetB
 	if (resource == nullptr) return;
 	ApplyBindings(false, "DrawInstancedIndirect");
 	m_list->ExecuteIndirect(signature, 1, resource, offsetBytes, nullptr, 0);
+	++m_stats.draws;
+	++m_stats.indirectDraws;
 }
 
 void D3D12CommandList::DrawIndexedInstancedIndirect(BufferHandle args, uint32_t offsetBytes)
@@ -685,6 +691,8 @@ void D3D12CommandList::DrawIndexedInstancedIndirect(BufferHandle args, uint32_t 
 	if (resource == nullptr) return;
 	ApplyBindings(false, "DrawIndexedInstancedIndirect");
 	m_list->ExecuteIndirect(signature, 1, resource, offsetBytes, nullptr, 0);
+	++m_stats.draws;
+	++m_stats.indirectDraws;
 }
 
 // ------------------------------------------------------------------ 전이·복사
@@ -770,6 +778,7 @@ void D3D12CommandList::SetComputePipeline(ComputePipelineHandle handle)
 	if (handle == m_currentComputePipeline) return;
 
 	m_list->SetPipelineState(pso->Get());
+	++m_stats.pipelineSwitches;
 	const D3D12RootLayout* root = pso->GetRootLayout();
 	if (root != m_currentComputeRoot)
 	{
@@ -1006,6 +1015,22 @@ void D3D12CommandList::CopyBuffer(BufferHandle dst, BufferHandle src)
 	m_list->CopyResource(d->resource.Get(), s->resource.Get());
 	TrackBufferState(dst, d, ResourceState::CopyDest);
 	TrackBufferState(src, s, ResourceState::CopySource);
+}
+
+void D3D12CommandList::BeginPipelineStats(uint32_t slot)
+{
+	if (m_device)
+	{
+		m_device->BeginPipelineStats(slot);
+	}
+}
+
+void D3D12CommandList::EndPipelineStats(uint32_t slot)
+{
+	if (m_device)
+	{
+		m_device->EndPipelineStats(slot);
+	}
 }
 
 void D3D12CommandList::WriteTimestamp(uint32_t slot)

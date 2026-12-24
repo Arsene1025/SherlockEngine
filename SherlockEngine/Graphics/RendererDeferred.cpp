@@ -203,6 +203,7 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 			.debugName = name.c_str(),
 		};
 		GpuProfileScope gpuScope(cmd, "GBuffer");
+		PipelineStatsScope statsScope(cmd, Profiler::PipelineStats_GBuffer, viewIndex == 0);
 		cmd.BeginRenderPass(pass);
 		cmd.SetStencilRef(kStencilNoDecal);   // 스키닝 PSO 의 Replace 가 쓰는 값 (데칼 제외 비트, 4단계). BeginRenderPass 가 0 으로 되돌리므로 그 뒤에 정함
 		DrawItems(cmd, scene, camera, ObjectCullCamera(camera, viewIndex), DrawMode::GBuffer, viewIndex == 0 && m_gpuCullThisFrame);
@@ -301,6 +302,8 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 			.depth = { .texture = view.depth, .load = LoadOp::Load },
 			.debugName = name.c_str(),
 		};
+		GpuProfileScope gpuScope(cmd, "Forward");
+		PipelineStatsScope statsScope(cmd, Profiler::PipelineStats_Forward, viewIndex == 0);
 		cmd.BeginRenderPass(pass);
 		DrawItems(cmd, scene, camera, ObjectCullCamera(camera, viewIndex), DrawMode::ForwardRest, viewIndex == 0 && m_gpuCullThisFrame);   // 셋 1 을 오브젝트 셋으로 되돌려 꽂음 (라이팅이 G-buffer 셋을 꽂았음)
 		cmd.EndRenderPass();

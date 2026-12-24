@@ -2,6 +2,7 @@
 #include "RHI/D3D12/D3D12Device.h"
 #include "RHI/D3D12/D3D12Convert.h"
 #include "Core/Log.h"
+#include <chrono>
 #include <imgui.h>
 #include <imgui_impl_dx12.h>
 #include <algorithm>
@@ -66,6 +67,11 @@ bool D3D12Device::Init(const RHI::DeviceDesc& desc)
 	m_commandList.Init(this);
 	CreateIndirectSignatures();   // 실패해도 초기화는 계속함 (간접 호출만 안 됨)
 	if (!CreateTimestampResources()) return false;
+	CreatePipelineStatsResources();
+	if (FAILED(m_factory->EnumAdapterByLuid(m_device->GetAdapterLuid(), IID_PPV_ARGS(m_adapter3.GetAddressOf()))))
+	{
+		m_adapter3.Reset();   // 비디오 메모리 표시만 안 나옴
+	}
 	if (!CreateBackBufferTextures()) return false;
 	return true;
 }
@@ -430,6 +436,9 @@ void D3D12Device::ReleaseDevice()
 	m_uploadKeepAlive.clear();
 
 	m_timestampHeap.Reset();
+	m_statsHeap.Reset();
+	m_statsReadback.Reset();
+	m_adapter3.Reset();
 	m_timestampReadback.Reset();
 	m_readbackBuffer.Reset();
 	m_drawIndirectSignature.Reset();
@@ -612,12 +621,16 @@ uint32_t D3D12Device::BeginFrame()
 
 	// 이 슬롯을 마지막으로 쓴 프레임(N − kFrameCount)이 GPU 에서 끝날 때까지 기다림.
 	// D3D11 에서는 드라이버 안에서 하던 대기임.
+	m_fenceWaitMs = 0.0f;
 	if (m_fenceValues[m_frameIndex] != 0 && m_fence->GetCompletedValue() < m_fenceValues[m_frameIndex])
 	{
+		const auto start = std::chrono::steady_clock::now();
 		m_fence->SetEventOnCompletion(m_fenceValues[m_frameIndex], m_fenceEvent);
 		WaitForSingleObject(m_fenceEvent, INFINITE);
+		m_fenceWaitMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
 	}
 	ReleaseGarbage(m_frameIndex);       // 그 프레임이 쓰던 리소스·디스크립터를 이제 해제해도 됨
+	ReadPipelineStats(m_frameIndex);
 	ReadTimestamps(m_frameIndex);       // 그 프레임(N − kFrameCount)의 타임스탬프는 이제 리드백 버퍼에 있음
 	m_rings[m_frameIndex].offset = 0;   // 그 프레임의 업로드 링도 재사용
 
@@ -655,6 +668,12 @@ void D3D12Device::EndFrame()
 		m_list->ResolveQueryData(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, m_frameIndex * kMaxTimestamps, m_timestampWritten[m_frameIndex], m_timestampReadback.Get(), static_cast<UINT64>(m_frameIndex) * kMaxTimestamps * sizeof(uint64_t));
 	}
 	m_timestampFrame[m_frameIndex] = m_frameCounter;
+	for (uint32_t i = 0; m_statsHeap && i < kMaxPipelineStats; ++i)
+	{
+		if (!m_statsWritten[m_frameIndex][i]) continue;
+		const uint32_t index = m_frameIndex * kMaxPipelineStats + i;
+		m_list->ResolveQueryData(m_statsHeap.Get(), D3D12_QUERY_TYPE_PIPELINE_STATISTICS, index, 1, m_statsReadback.Get(), static_cast<UINT64>(index) * sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS));
+	}
 	if (m_readbackRequested)
 	{
 		RecordBackBufferReadback();
@@ -665,7 +684,9 @@ void D3D12Device::EndFrame()
 	m_commandList.ResetBufferStates();   // 실행이 끝나면 버퍼는 COMMON 으로 감쇠함. 다음 프레임의 배리어 before 가 맞도록
 
 	const UINT flags = (!m_vsync && m_tearingSupported) ? DXGI_PRESENT_ALLOW_TEARING : 0;
+	const auto presentStart = std::chrono::steady_clock::now();
 	const HRESULT hr = m_swapChain->Present(m_vsync ? 1 : 0, flags);
+	m_lastWaitMs = m_fenceWaitMs + std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - presentStart).count();
 	if (FAILED(hr))
 	{
 		static bool warned = false;
@@ -2006,6 +2027,111 @@ bool D3D12Device::CreateTimestampResources()
 	{
 		m_timestampWritten[i] = 0;
 	}
+	return true;
+}
+
+void D3D12Device::CreatePipelineStatsResources()
+{
+	D3D12_QUERY_HEAP_DESC heapDesc = {};
+	heapDesc.Type = D3D12_QUERY_HEAP_TYPE_PIPELINE_STATISTICS;
+	heapDesc.Count = kFrameCount * kMaxPipelineStats;
+	HRESULT hr = m_device->CreateQueryHeap(&heapDesc, IID_PPV_ARGS(m_statsHeap.GetAddressOf()));
+	if (SUCCEEDED(hr))
+	{
+		const D3D12_HEAP_PROPERTIES heap = D3D12Convert::HeapProperties(D3D12_HEAP_TYPE_READBACK);
+		const D3D12_RESOURCE_DESC desc = D3D12Convert::BufferDesc(static_cast<UINT64>(heapDesc.Count) * sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS));
+		hr = m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(m_statsReadback.GetAddressOf()));
+	}
+	if (FAILED(hr))
+	{
+		Log::Warn("파이프라인 통계 쿼리를 만들지 못함. 통계 없이 계속함. %s", Log::HrToString(hr).c_str());
+		m_statsHeap.Reset();
+		m_statsReadback.Reset();
+		return;
+	}
+	SetDebugName(m_statsHeap.Get(), "PipelineStatsHeap");
+	SetDebugName(m_statsReadback.Get(), "PipelineStatsReadback");
+}
+
+void D3D12Device::BeginPipelineStats(uint32_t slot)
+{
+	if (slot >= kMaxPipelineStats || !m_statsHeap || !m_list || m_statsBegun[m_frameIndex][slot]) return;
+	m_list->BeginQuery(m_statsHeap.Get(), D3D12_QUERY_TYPE_PIPELINE_STATISTICS, m_frameIndex * kMaxPipelineStats + slot);
+	m_statsBegun[m_frameIndex][slot] = true;
+}
+
+void D3D12Device::EndPipelineStats(uint32_t slot)
+{
+	if (slot >= kMaxPipelineStats || !m_statsHeap || !m_list || !m_statsBegun[m_frameIndex][slot] || m_statsWritten[m_frameIndex][slot]) return;
+	m_list->EndQuery(m_statsHeap.Get(), D3D12_QUERY_TYPE_PIPELINE_STATISTICS, m_frameIndex * kMaxPipelineStats + slot);
+	m_statsWritten[m_frameIndex][slot] = true;
+}
+
+void D3D12Device::ReadPipelineStats(uint32_t slot)
+{
+	// ReadTimestamps 와 같이 이 슬롯의 펜스를 기다린 뒤에 부름.
+	bool any = false;
+	for (const bool written : m_statsWritten[slot]) any = any || written;
+	for (RHI::PipelineStatsResult& result : m_lastPipelineStats) result = RHI::PipelineStatsResult{};
+	if (any && m_statsReadback)
+	{
+		constexpr SIZE_T kStride = sizeof(D3D12_QUERY_DATA_PIPELINE_STATISTICS);
+		const D3D12_RANGE readRange = { slot * kMaxPipelineStats * kStride, (slot + 1) * kMaxPipelineStats * kStride };
+		void* mapped = nullptr;
+		if (SUCCEEDED(m_statsReadback->Map(0, &readRange, &mapped)) && mapped != nullptr)
+		{
+			const auto* values = reinterpret_cast<const D3D12_QUERY_DATA_PIPELINE_STATISTICS*>(static_cast<const uint8_t*>(mapped) + readRange.Begin);
+			for (uint32_t i = 0; i < kMaxPipelineStats; ++i)
+			{
+				if (!m_statsWritten[slot][i]) continue;
+				m_lastPipelineStats[i] = { .valid = true, .inputTriangles = values[i].IAPrimitives, .rasterTriangles = values[i].CPrimitives, .vsInvocations = values[i].VSInvocations, .psInvocations = values[i].PSInvocations };
+			}
+			const D3D12_RANGE noWrite = { 0, 0 };
+			m_statsReadback->Unmap(0, &noWrite);
+			m_hasPipelineStats = true;
+		}
+	}
+	for (uint32_t i = 0; i < kMaxPipelineStats; ++i)
+	{
+		m_statsBegun[slot][i] = false;
+		m_statsWritten[slot][i] = false;
+	}
+}
+
+bool D3D12Device::GetPipelineStatsResults(std::span<RHI::PipelineStatsResult> results)
+{
+	if (!m_hasPipelineStats) return false;
+	for (size_t i = 0; i < results.size(); ++i)
+	{
+		results[i] = i < kMaxPipelineStats ? m_lastPipelineStats[i] : RHI::PipelineStatsResult{};
+	}
+	return true;
+}
+
+void D3D12Device::ListRenderTextures(std::vector<RHI::RenderTextureInfo>& out) const
+{
+	out.clear();
+	m_textures.ForEach([&](const D3D12Texture& texture)
+	{
+		if ((texture.desc.bindFlags & (TextureBind_RenderTarget | TextureBind_DepthStencil | TextureBind_UnorderedAccess)) == 0) return;
+		RHI::RenderTextureInfo info;
+		info.name = texture.name;
+		info.desc = texture.desc;
+		info.desc.debugName = nullptr;
+		info.bytes = GetTextureBytes(texture.desc);
+		out.push_back(std::move(info));
+	});
+}
+
+bool D3D12Device::QueryVideoMemory(RHI::VideoMemoryInfo& info) const
+{
+	if (!m_adapter3) return false;
+	DXGI_QUERY_VIDEO_MEMORY_INFO local = {}, nonLocal = {};
+	if (FAILED(m_adapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &local))) return false;
+	if (FAILED(m_adapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL, &nonLocal))) return false;
+	info.localUsage = local.CurrentUsage;
+	info.localBudget = local.Budget;
+	info.nonLocalUsage = nonLocal.CurrentUsage;
 	return true;
 }
 

@@ -3129,6 +3129,7 @@ void Renderer::RenderScenePass(RHI::CommandList& cmd, const Scene& scene, ViewTa
 			.depth = { .texture = view.depth, .load = LoadOp::Clear },
 			.debugName = debugName,
 		};
+		PipelineStatsScope statsScope(cmd, Profiler::PipelineStats_Forward, viewIndex == 0);
 		cmd.BeginRenderPass(pass);
 		DrawItems(cmd, scene, camera, ObjectCullCamera(camera, viewIndex), DrawMode::All, viewIndex == 0 && m_gpuCullThisFrame);
 		cmd.EndRenderPass();
@@ -3508,6 +3509,14 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 	// 불투명: 컬링을 통과한 것을 정렬 순서 그대로 배치로 나눠 그림 (인스턴싱을 끄면 모두 하나짜리 배치).
 	// 드로우 통계는 호출 수.
 	PrepareInstanceRuns(cmd, anyFade);
+	// GPU 시간은 CPU 가 제출한 드로우와 GPU 컬링 간접 드로우 둘로만 나눔.
+	// 배리어 없이 이어지는 드로우는 GPU 에서 겹쳐 실행되므로 더 잘게 나누면 값을 믿기 어려움.
+	const bool hasIndirect = !m_cullDrawScratch.empty();
+	const bool directScope = !m_instanceRuns.empty() && (!gbufferPass || hasIndirect);   // G-buffer 전체가 한 종류면 부모 구간과 같아 나누지 않음
+	if (directScope)
+	{
+		Profiler::BeginGpu(cmd, "OpaqueDirect");
+	}
 	for (const InstanceRun& run : m_instanceRuns)
 	{
 		if (run.count == 1 && !run.fade)
@@ -3527,6 +3536,14 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 			++m_stats.forwardOpaqueDraws;
 		}
 	}
+	if (directScope)
+	{
+		Profiler::EndGpu(cmd);
+	}
+	if (hasIndirect)
+	{
+		Profiler::BeginGpu(cmd, "OpaqueIndirect");
+	}
 	for (const uint32_t batch : m_cullDrawScratch)
 	{
 		drawCulledBatch(batch);
@@ -3539,11 +3556,16 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 			++m_stats.forwardOpaqueDraws;
 		}
 	}
+	if (hasIndirect)
+	{
+		Profiler::EndGpu(cmd);
+	}
 	if (gbufferPass) return;   // G-buffer 패스에는 하늘·블렌딩이 없음 (블렌딩 항목은 위에서 걸러져 목록이 비어 있음)
 
 	// 불투명 물체를 다 그린 뒤 하늘. 깊이 버퍼가 채워져 있으므로 가려진 픽셀은 깊이 테스트에서 떨어짐.
 	if (!scene.environment.skybox.empty())
 	{
+		GpuProfileScope gpuScope(cmd, "Sky");
 		DrawSkybox(cmd);
 	}
 
@@ -3552,6 +3574,7 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 	// 하늘 패스가 PSO 를 바꿨으므로 직전 상태 기억을 비우고 프레임·오브젝트 셋을 다시 꽂음.
 	if (!m_blendedScratch.empty())
 	{
+		GpuProfileScope gpuScope(cmd, "Blended");
 		const XMFLOAT3 eye = camera.GetPosition();
 		const auto distanceSq = [&](const DrawItem* item)
 		{

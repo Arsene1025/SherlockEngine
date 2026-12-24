@@ -120,7 +120,10 @@ void Engine::Render()
 	// 프레임 구조: BeginFrame → [ShadowPass → MainPass(HDR) → TonemapPass → UIPass] → EndFrame(Present).
 	// Hierarchy 에서 카메라 오브젝트를 고르면 TonemapPass 뒤에 PreviewPass 가 하나 더 붙음 (Renderer::Render).
 	ProfileScope cpuScope("Engine::Render");
-	m_device->BeginFrame();
+	{
+		ProfileScope waitScope("Device::BeginFrame");   // D3D12 는 여기서 GPU 를 기다림 (펜스)
+		m_device->BeginFrame();
+	}
 	RHI::CommandList& cmd = m_device->GetCommandList();
 	{
 		GpuProfileScope gpuFrame(cmd, "Frame");
@@ -169,6 +172,7 @@ void Engine::Render()
 		ProfileScope cpu("Present");
 		m_device->EndFrame();
 	}
+	Profiler::SetFrameWaitMs(m_device->GetLastWaitMs());
 	if (!m_screenshotPath.empty())
 	{
 		std::vector<uint8_t> pixels;

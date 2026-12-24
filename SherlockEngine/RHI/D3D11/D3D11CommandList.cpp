@@ -484,6 +484,11 @@ void D3D11CommandList::SetPipelineState(PipelineHandle handle)
 		return;
 	}
 	state->Bind(m_device->GetContext(), m_stencilRef);
+	if (handle != m_countedPipeline)
+	{
+		m_countedPipeline = handle;
+		++m_stats.pipelineSwitches;
+	}
 	m_boundDepthStencilState = state->GetDepthStencilState();   // SetStencilRef 가 다시 바인딩할 상태 (AddRef)
 	const DepthStencilDesc& ds = state->GetDesc().depthStencil;
 	m_pipelineDepthWrite = ds.depthEnable && ds.depthWrite;   // 테스트를 끄면 쓰기도 일어나지 않음
@@ -622,6 +627,11 @@ void D3D11CommandList::SetComputePipeline(ComputePipelineHandle handle)
 		return;
 	}
 	m_device->GetContext()->CSSetShader(pipeline->cs.Get(), nullptr, 0);
+	if (handle != m_countedCompute)
+	{
+		m_countedCompute = handle;
+		++m_stats.pipelineSwitches;
+	}
 	m_computePipelineSet = true;
 }
 
@@ -833,6 +843,7 @@ void D3D11CommandList::DrawIndexed(uint32_t indexCount, uint32_t startIndex, int
 	}
 	if (!CheckReadOnlyDepthDraw("DrawIndexed")) return;
 	m_device->GetContext()->DrawIndexed(indexCount, startIndex, baseVertex);
+	++m_stats.draws;
 }
 
 void D3D11CommandList::DrawIndexedInstanced(uint32_t indexCount, uint32_t instanceCount, uint32_t startIndex, int32_t baseVertex, uint32_t startInstance)
@@ -845,6 +856,7 @@ void D3D11CommandList::DrawIndexedInstanced(uint32_t indexCount, uint32_t instan
 	}
 	if (!CheckReadOnlyDepthDraw("DrawIndexedInstanced")) return;
 	m_device->GetContext()->DrawIndexedInstanced(indexCount, instanceCount, startIndex, baseVertex, startInstance);
+	++m_stats.draws;
 }
 
 void D3D11CommandList::Draw(uint32_t vertexCount, uint32_t startVertex)
@@ -857,6 +869,7 @@ void D3D11CommandList::Draw(uint32_t vertexCount, uint32_t startVertex)
 	}
 	if (!CheckReadOnlyDepthDraw("Draw")) return;
 	m_device->GetContext()->Draw(vertexCount, startVertex);
+	++m_stats.draws;
 }
 
 void D3D11CommandList::DrawInstancedIndirect(BufferHandle args, uint32_t offsetBytes)
@@ -871,6 +884,8 @@ void D3D11CommandList::DrawInstancedIndirect(BufferHandle args, uint32_t offsetB
 	const D3D11Buffer* buffer = GetIndirectArgs(args, offsetBytes, 16, "DrawInstancedIndirect");
 	if (buffer == nullptr) return;
 	m_device->GetContext()->DrawInstancedIndirect(buffer->buffers[0].Get(), offsetBytes);
+	++m_stats.draws;
+	++m_stats.indirectDraws;
 }
 
 void D3D11CommandList::DrawIndexedInstancedIndirect(BufferHandle args, uint32_t offsetBytes)
@@ -885,6 +900,8 @@ void D3D11CommandList::DrawIndexedInstancedIndirect(BufferHandle args, uint32_t 
 	const D3D11Buffer* buffer = GetIndirectArgs(args, offsetBytes, 20, "DrawIndexedInstancedIndirect");
 	if (buffer == nullptr) return;
 	m_device->GetContext()->DrawIndexedInstancedIndirect(buffer->buffers[0].Get(), offsetBytes);
+	++m_stats.draws;
+	++m_stats.indirectDraws;
 }
 
 // ------------------------------------------------------------------ 전이·복사
@@ -1045,6 +1062,22 @@ void D3D11CommandList::CopyBuffer(BufferHandle dst, BufferHandle src)
 	m_device->GetContext()->CopyResource(d->Get(frameIndex), s->Get(frameIndex));
 	TrackBufferState(dst, d, ResourceState::CopyDest);
 	TrackBufferState(src, s, ResourceState::CopySource);
+}
+
+void D3D11CommandList::BeginPipelineStats(uint32_t slot)
+{
+	if (m_device)
+	{
+		m_device->BeginPipelineStats(slot);
+	}
+}
+
+void D3D11CommandList::EndPipelineStats(uint32_t slot)
+{
+	if (m_device)
+	{
+		m_device->EndPipelineStats(slot);
+	}
 }
 
 void D3D11CommandList::WriteTimestamp(uint32_t slot)

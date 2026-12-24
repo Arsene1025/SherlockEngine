@@ -9,6 +9,7 @@
 #include "Scene/ParticleEmitter.h"
 #include "Scene/Camera.h"
 #include "Core/Log.h"
+#include "Core/Profiler.h"
 #include <algorithm>
 #include <cmath>
 
@@ -633,6 +634,7 @@ void Renderer::DrawParticles(RHI::CommandList& cmd, const ViewTarget& view, uint
 	//PSO 하나로 알파·가산 두 모드를 다 그림 (프리멀티플라이드 블렌드)
 	const PipelineHandle pipeline = GetParticlePipeline();
 	if (!pipeline.IsValid()) return;
+	GpuProfileScope gpuScope(cmd, "ParticleDraw");
 	cmd.SetPipelineState(pipeline);
 	++m_stats.pipelineSwitches;
 	cmd.SetResourceSet(kSetFrame, m_frameSet);                      // b0 = 지금 뷰의 카메라 (미리보기 패스는 b0 를 다시 올렸음)

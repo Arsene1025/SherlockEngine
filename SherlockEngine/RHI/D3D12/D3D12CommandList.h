@@ -52,6 +52,8 @@ public:
 	void UavBarrier(BufferHandle buffer) override;
 	void CopyBuffer(BufferHandle dst, BufferHandle src) override;
 
+	void BeginPipelineStats(uint32_t slot) override;
+	void EndPipelineStats(uint32_t slot) override;
 	void WriteTimestamp(uint32_t slot) override;   // Device 의 쿼리 힙에 위임
 	void BeginEvent(const char* name) override;    // ID3D12GraphicsCommandList::BeginEvent (PIX 의 UTF-16 문자열 형식)
 	void EndEvent() override;

@@ -54,6 +54,12 @@ public:
 	void RequestBackBufferReadback() override { m_readbackRequested = true; }
 	bool TakeReadbackResult(std::vector<uint8_t>& rgba, uint32_t& width, uint32_t& height) override;
 	bool ReadStagingBuffer(BufferHandle buffer, void* out, uint32_t size) override;
+	bool GetPipelineStatsResults(std::span<RHI::PipelineStatsResult> results) override;
+	float GetLastWaitMs() const override { return m_lastWaitMs; }
+	bool QueryVideoMemory(RHI::VideoMemoryInfo& info) const override;
+	void ListRenderTextures(std::vector<RHI::RenderTextureInfo>& out) const override;
+	void BeginPipelineStats(uint32_t slot);   // 커맨드 리스트가 이쪽으로 위임함
+	void EndPipelineStats(uint32_t slot);
 	void WriteTimestamp(uint32_t slot);   // D3D12CommandList 가 위임함
 
 	void Resize(int width, int height) override;
@@ -242,6 +248,18 @@ private:
 	uint64_t m_lastFrequency = 0;
 	uint64_t m_lastFrameNumber = 0;
 	bool m_hasTimestampResults = false;
+	// 파이프라인 통계. 타임스탬프와 같은 방식 (프레임 슬롯마다 kMaxPipelineStats 개). 만들지 못하면 통계만 안 나옴.
+	ComPtr<ID3D12QueryHeap> m_statsHeap;
+	ComPtr<ID3D12Resource> m_statsReadback;
+	bool m_statsBegun[kFrameCount][kMaxPipelineStats] = {};
+	bool m_statsWritten[kFrameCount][kMaxPipelineStats] = {};
+	RHI::PipelineStatsResult m_lastPipelineStats[kMaxPipelineStats];
+	bool m_hasPipelineStats = false;
+	void CreatePipelineStatsResources();
+	void ReadPipelineStats(uint32_t slot);
+	float m_fenceWaitMs = 0.0f;   // 이번 프레임 BeginFrame 의 펜스 대기
+	float m_lastWaitMs = 0.0f;    // 지난 프레임의 펜스 대기 + Present
+	ComPtr<IDXGIAdapter3> m_adapter3;   // 비디오 메모리 조회용. 없으면 비어 있음
 	bool CreateTimestampResources();
 	// 간접 드로우·Dispatch 의 커맨드 시그니처 (인자 하나짜리, 루트 인자를 바꾸지 않음). 장치 초기화 때 한 번 만듦.
 	ComPtr<ID3D12CommandSignature> m_drawIndirectSignature;

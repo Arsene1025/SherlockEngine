@@ -600,6 +600,9 @@ public:
 	// 메인 뷰 출력 크기 (에디터 = 씬 창, 게임 = 백버퍼)
 	uint32_t GetMainViewWidth() const;
 	uint32_t GetMainViewHeight() const;
+	// 메인 뷰를 실제로 그리는 크기 (TSR 렌더 배율 적용)
+	uint32_t GetMainRenderWidth() const { return m_mainView.width; }
+	uint32_t GetMainRenderHeight() const { return m_mainView.height; }
 	const Camera* GetPreviewCamera() const { return m_previewCamera; }
 	// UI 텍스처의 픽셀 크기 (9-slice·preserveAspect·레이아웃).
 	// 처음 물으면 읽어 둠 (UI 가 그릴 때와 같은 선형 색공간). 실패면 false

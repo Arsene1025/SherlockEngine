@@ -42,12 +42,19 @@ public:
 	void UavBarrier(BufferHandle buffer) override;
 	void CopyBuffer(BufferHandle dst, BufferHandle src) override;
 
+	void BeginPipelineStats(uint32_t slot) override;
+	void EndPipelineStats(uint32_t slot) override;
 	void WriteTimestamp(uint32_t slot) override;   // Device 의 쿼리 세트에 위임
 	void BeginEvent(const char* name) override;    // ID3DUserDefinedAnnotation::BeginEvent (UTF-16)
 	void EndEvent() override;
 	void SetEventLog(std::vector<std::string>* log) override { m_eventLog = log; }
 	const Stats& GetStats() const override { return m_stats; }
-	void ResetStats() override { m_stats = Stats{}; }
+	void ResetStats() override
+	{
+		m_stats = Stats{};
+		m_countedPipeline = PipelineHandle{};
+		m_countedCompute = ComputePipelineHandle{};
+	}
 	void SetViewport(const Viewport& viewport) override;
 
 	// 이번 프레임에 상태가 바뀐 버퍼를 Common 으로 되돌림. D3D11Device::EndFrame 이 부름.
@@ -92,6 +99,8 @@ private:
 	bool m_inPass = false;
 	RenderPassDesc m_currentPass;
 	Stats m_stats;
+	PipelineHandle m_countedPipeline;          // pipelineSwitches 를 셀 때의 직전 PSO (같은 것을 다시 꽂으면 세지 않음)
+	ComputePipelineHandle m_countedCompute;
 
 	// 현재 SRV 슬롯마다 어떤 텍스처가 바인딩돼 있는지 기록함. 렌더 패스가 그 텍스처를 타깃으로 잡기 전에
 	// 풀어 주기 위함임. D3D11은 같은 리소스가 SRV와 RTV/DSV에 동시에 바인딩되면 경고한 뒤

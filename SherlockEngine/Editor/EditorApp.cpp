@@ -19,6 +19,8 @@
 #include "Editor/ProjectGenerator.h"
 #include "Editor/ProjectLauncher.h"
 #include "Editor/StatCapture.h"
+#include "Editor/StatsPanel.h"
+#include "Core/Profiler.h"
 #include <filesystem>
 #include <imgui.h>
 #include <imgui_internal.h>   // 호버 중인 창 이름 (되돌리기 단계의 이름)
@@ -60,6 +62,10 @@ bool EditorApp::OnInitialize()
 	if (GetCommandLineOption(L"stat-capture") == L"1")
 	{
 		StatCapture::SetArmed(true);
+	}
+	if (GetCommandLineOption(L"pipeline-stats") == L"1")
+	{
+		Profiler::SetPipelineStatsEnabled(true);
 	}
 	TextureImporter::SetBuildEnabled(true);   // 에디터만 텍스처 변환 캐시를 만듦 (게임 빌드는 있으면 쓰기만 함)
 
@@ -984,6 +990,7 @@ bool EditorApp::ReloadScripts()
 	const std::string snapshot = SceneSerializer::SaveToString(scene, engine.GetCamera());
 	const int selected = m_editor.GetSelectedObject();
 	const bool ok = LoadProjectScripts(true);   // UnloadProjectScripts(씬 비움) → Load
+	StatsPanel::SkipLoading();
 	if (!SceneSerializer::LoadFromString(scene, engine.GetCamera(), engine.GetAssets(), snapshot, "script reload"))
 	{
 		Log::Error("스크립트 다시 올리기 뒤 씬을 복원하지 못해 빈 씬으로 시작한다.");
@@ -1082,6 +1089,7 @@ void EditorApp::StopPlay()
 	// 스냅샷 복원 = 씬 로드. Renderer 캐시는 메시·재질 포인터를 키로 쓰므로 먼저 버림 (텍스처는 그대로 둠 —
 	// 다시 읽을 필요 없음).
 	engine.GetRenderer().InvalidateScene(scene, false);
+	StatsPanel::SkipLoading();
 	const int selected = m_editor.GetSelectedObject();
 	if (!SceneSerializer::LoadFromString(scene, engine.GetCamera(), engine.GetAssets(), m_playSnapshot, "play snapshot"))
 	{
@@ -1258,6 +1266,7 @@ bool EditorApp::LoadSceneFile(const std::wstring& path)
 {
 	Engine& engine = GetEngine();
 	// Renderer 캐시는 포인터를 키로 씀. 그래서 씬을 비우기 전에 버림 (LoadSceneMode 와 같은 순서).
+	StatsPanel::SkipLoading();
 	engine.GetRenderer().InvalidateScene(engine.GetScene(), true);
 	m_editor.ClearSelection();
 	if (!SceneSerializer::Load(engine.GetScene(), engine.GetCamera(), engine.GetAssets(), path))

@@ -25,6 +25,9 @@ namespace RHI
 			uint32_t dispatches = 0;
 			uint32_t uavUnbinds = 0;   // 렌더 패스 시작·상태 전이 때 겹쳐서 바인딩을 풀어 준 UAV 수 (D3D11)
 			uint32_t events = 0;       // 이번 프레임에 연 디버그 마커 수 (렌더 패스 마커 포함)
+			uint32_t draws = 0;            // 드로우 호출 수 (간접 포함. ImGui 는 API 를 직접 불러 세지 않음)
+			uint32_t indirectDraws = 0;    // 그중 간접 드로우
+			uint32_t pipelineSwitches = 0; // 실제로 다른 PSO 로 바꾼 수 (컴퓨트 포함)
 		};
 
 		virtual ~CommandList() = default;
@@ -142,6 +145,12 @@ namespace RHI
 		// 이 시점의 GPU 시각을 slot 에 기록함 (0 ≤ slot < kMaxTimestamps, 프레임 안에서 증가 순서로).
 		// 결과는 Device::GetTimestampResults 로 몇 프레임 뒤에 읽음. 렌더 패스 안팎 어디서든 부를 수 있음.
 		virtual void WriteTimestamp(uint32_t slot) = 0;
+
+		// ---- 파이프라인 통계 (Profiler) ----
+		// 두 호출 사이의 그래픽스 작업량(삼각형, 셰이더 실행 수)을 slot 에 기록함 (0 ≤ slot < kMaxPipelineStats).
+		// 한 프레임에 slot 마다 한 번, 서로 겹치지 않게. 결과는 Device::GetPipelineStatsResults 로 몇 프레임 뒤에 읽음.
+		virtual void BeginPipelineStats(uint32_t slot) = 0;
+		virtual void EndPipelineStats(uint32_t slot) = 0;
 
 		// ---- 디버그 마커 (RenderDoc·PIX 의 이벤트 트리) ----
 		// GPU 는 아무 일도 하지 않고, 캡처 도구만 이 이름으로 명령을 묶어 보여 줌.
