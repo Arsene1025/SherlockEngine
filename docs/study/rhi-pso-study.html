@@ -54,7 +54,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
     <li>2026-12-08: 피사계 심도(<a href="../features/dof/dof-record.html">구현 기록</a>)의 컴퓨트 패스 다섯(<code>DofFocus</code>·<code>DofPrepare</code>·<code>DofTile</code>·<code>DofGather</code>·<code>DofComposite</code>)에 맞춰 ComputePassId 20개, 셰이더 71개로 고쳤습니다. 그래픽스 PSO 상한은 그대로입니다(합성 결과 복사는 기존 후처리 PSO 를 씀).</li>
     <li>2026-12-09: 웅덩이 물(<a href="../features/puddle-water/puddle-water-record.html">구현 기록</a>)의 SSR 추적·파동 시뮬레이션·파동 기울기 컴퓨트와 <code>Pass_SsrComposite</code> 에 맞춰 PassId 43개, ComputePassId 23개, 셰이더 75개, PSO 상한 약 234개로 고쳤습니다.</li>
     <li>2026-12-10: 로컬 리플렉션 프로브(<a href="../features/puddle-water/reflection-probe-record.html">구현 기록</a>)의 복사·프리필터 컴퓨트(<code>ProbeCopy</code>·<code>ProbePrefilter</code>)에 맞춰 ComputePassId 25개, 셰이더 77개로 고쳤습니다. 그래픽스 패스는 늘지 않아 PSO 상한은 그대로입니다(캡처는 기존 장면 패스 PSO 를 씀).</li>
-    <li>2026-12-24: <code>ResourcePool::ForEach</code> 추가와 통계 표시 위치(<code>Editor/StatsPanel.cpp</code>)를 반영했습니다.</li>
+    <li>2026-12-24: <code>ResourcePool::ForEach</code> 추가와 통계 표시 위치(<code>Editor/StatsPanel.cpp</code>), 2단계 Hi-Z 가림 컬링 컴퓨트 4개(<code>OcclusionReset</code>·<code>OcclusionEarly</code>·<code>OcclusionLate</code>·<code>HiZBuild</code>)와 높이 안개(<code>Pass_Fog</code>), 현재 개수(<code>ShaderId</code> 89개, <code>PassId</code> 48개, <code>ComputePassId</code> 31개)를 반영했습니다.</li>
   </ul>
   <div class="box"><b>이 문서를 읽는 법.</b><br>1장은 RHI가 왜 필요하고 어떤 모양을 골랐는가,<br>2장은 RHI의 어휘(핸들·풀·Desc),<br>3장은 계층과 두 인터페이스,<br>4장은 PSO가 상태를 묶는 이유,<br>5장은 <code>PipelineStateDesc</code>의 필드와 해시,<br>6장은 Renderer와 Device의 두 단계 캐시,<br>7장은 두 백엔드의 PSO 구현,<br>8장은 셰이더 컴파일과 바인딩 대조,<br>9장은 리소스 생성 규칙,<br>10장은 코드 지도,<br>11장은 실험,<br>12장은 함정과 한계·다음 단계,<br>13장은 공부할 개념과 참고 문서입니다.<br>주제마다 "무슨 문제를 푸는가 → 왜 이 방법인가 → 코드 어디인가 → 한계" 순서로 썼습니다.</div>
   <div class="box warn"><b>숫자에 대해.</b> 키 비트 수, PSO 조합 수 같은 값은 코드에서 센 값입니다 <span class="tag chk">계산값</span>. 로그와 화면으로 확인한 결과는 날짜와 함께 <span class="tag ok">확인함</span>으로 표시하고 출처를 링크했습니다. "D3D12 PSO 생성은 수~수십 ms"라는 말은 코드 주석(<code>RHI/PipelineTypes.cpp</code>)과 문서에 적힌 일반론이며, 이 엔진에서 잰 값이 아닙니다.</div>
@@ -538,7 +538,7 @@ uint64_t PipelineStateDesc::Hash() const
 <section id="cache">
 <h2>6. 두 단계 캐시: Renderer의 작은 키, Device의 Desc 키</h2>
 <h3>6-1. 패스 표와 m_passDesc</h3>
-<p>Renderer는 그래픽스 패스를 <code>Graphics/Renderer.h</code>의 <code>PassId</code>(43개 <span class="tag chk">계산값</span>)로 나누고, <code>Graphics/Renderer.cpp</code>의 <code>kPasses</code> 표에 패스마다 (이름, VS, PS, 레이아웃 목록)을 적습니다.</p>
+<p>Renderer는 그래픽스 패스를 <code>Graphics/Renderer.h</code>의 <code>PassId</code>(48개, 2026-12-24 기준)로 나누고, <code>Graphics/Renderer.cpp</code>의 <code>kPasses</code> 표에 패스마다 (이름, VS, PS, 레이아웃 목록)을 적습니다.</p>
 <pre><code>// Graphics/Renderer.cpp — PassInfo와 kPasses (앞 다섯 줄)
 struct Renderer::PassInfo
 {
@@ -556,7 +556,7 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
     { "Tonemap", Shader_ScreenVS, Shader_TonemapPS, { Layout_Post }, 1 },
     { "Post", Shader_ScreenVS, Shader_PostPS, { Layout_Post }, 1 },
     // …</code></pre>
-<p>레이아웃 순서가 곧 셋 인덱스(<code>kSetFrame</code> = 0 등)입니다. 컴퓨트는 <code>ComputePassId</code>(25개 <span class="tag chk">계산값</span>)와 <code>kComputePasses</code>가 따로 있습니다. 뒤쪽 12개는 순서대로 GPU 컬링의 리셋·컬링 2개(<a href="gpu-culling-study.html">GPU 컬링</a>), 피사계 심도의 초점·준비·타일·모으기·합성 5개(<a href="../features/dof/dof-record.html">피사계 심도 구현 기록</a>), 화면 공간 반사 추적과 웅덩이 파동 시뮬레이션·기울기 3개(<a href="../features/puddle-water/puddle-water-record.html">웅덩이 물 구현 기록</a>), 로컬 리플렉션 프로브 복사·프리필터 2개(<a href="../features/puddle-water/reflection-probe-record.html">로컬 리플렉션 프로브 구현 기록</a>)입니다.</p>
+<p>레이아웃 순서가 곧 셋 인덱스(<code>kSetFrame</code> = 0 등)입니다. 컴퓨트는 <code>ComputePassId</code>(31개, 2026-12-24 기준)와 <code>kComputePasses</code>가 따로 있습니다. GPU 컬링의 리셋·컬링 2개(<a href="gpu-culling-study.html">GPU 컬링</a>), 피사계 심도의 초점·준비·타일·모으기·합성 5개(<a href="../features/dof/dof-record.html">피사계 심도 구현 기록</a>), 화면 공간 반사 추적과 웅덩이 파동 시뮬레이션·기울기 3개(<a href="../features/puddle-water/puddle-water-record.html">웅덩이 물 구현 기록</a>), 로컬 리플렉션 프로브 복사·프리필터 2개(<a href="../features/puddle-water/reflection-probe-record.html">로컬 리플렉션 프로브 구현 기록</a>), 그리고 2026-12-24에 더해진 2단계 Hi-Z 가림 컬링 4개(<code>OcclusionReset</code>·<code>OcclusionEarly</code>·<code>OcclusionLate</code>·<code>HiZBuild</code>) 등이 들어 있습니다.</p>
 <p><code>Renderer::BuildPassDescs</code>는 이 표와 지금의 셰이더 핸들로 <code>m_passDesc[Pass_Count]</code>를 채운 뒤, 패스마다 다른 고정 부분만 덮어씁니다.</p>
 <ul>
 <li>그림자 여섯 패스(<code>Pass_Shadow</code>, <code>Pass_ShadowSkin</code>, 알파 테스트 변형 <code>Pass_ShadowAlpha</code>, <code>Pass_ShadowAlphaSkin</code>, 인스턴스 변형 <code>Pass_ShadowInstanced</code>, <code>Pass_ShadowAlphaInstanced</code>): <code>rtvCount = 0</code>, <code>dsvFormat = D32_FLOAT</code>, <code>depthBias = 2000</code>·<code>depthBiasClamp = 0.01</code>·<code>slopeScaledDepthBias = 2.0</code>입니다.</li>
@@ -566,6 +566,7 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
 <li>스카이·풀스크린·UI: 스카이는 <code>LessEqual</code>에 쓰기 끔, 풀스크린 패스는 깊이 없음(<code>dsvFormat = Unknown</code>), UI는 알파 블렌딩과 UNORM 출력입니다.</li>
 <li>인스턴스·메시 LOD 크로스페이드: 인스턴스 패스(<code>Pass_MainInstanced</code>, <code>Pass_GBufferInstanced</code>)와 메시 LOD 크로스페이드 패스(<code>Pass_MainLodFade</code>, <code>Pass_GBufferLodFade</code>)는 표의 셰이더만 다르고 덮어쓰는 것이 없습니다.</li>
 <li>외곽선 두 패스(<code>Pass_Outline</code>, <code>Pass_OutlineSkin</code>): 스텐실·깊이 설정은 <code>GetOutlinePipeline</code>이 PSO를 만들 때 넣습니다.</li>
+<li>높이 안개 패스(<code>Pass_Fog</code>, 2026-12-24): 풀스크린 삼각형(<code>ScreenVS</code> + <code>FogPS</code>), 레이아웃 <code>{ Layout_Frame, Layout_GBuffer }</code>, 깊이 없음(<code>dsvFormat = Unknown</code>), 블렌드 색 <code>One / InvSrcAlpha</code>·알파 <code>Zero / One</code>으로 <code>hdr</code>에 합성합니다(<code>Renderer::GetFogPipeline</code>).</li>
 </ul>
 <p>마지막에 작은 키 캐시와 패스별 핸들을 전부 비웁니다. 셰이더를 추가하는 절차(<code>ShaderId</code> → <code>kShaders</code> → 필요하면 <code>PassId</code>·<code>kPasses</code> → <code>BuildPassDescs</code>)는 <code>Graphics/Renderer.cpp</code> 머리 주석에 있고, 로드·핫리로드 감시·cbuffer 대조·바인딩 대조·해제는 모두 표를 돌기 때문에 다른 곳을 고칠 필요가 없습니다.</p>
 
@@ -829,7 +830,7 @@ uint64_t Hash() const
 <section id="shaders">
 <h2>8. 셰이더 컴파일, 리플렉션, 바인딩 대조</h2>
 <h3>8-1. fxc, DXBC, SM 5.0</h3>
-<p>셰이더는 <code>kShaders</code> 표의 71개입니다 <span class="tag chk">계산값</span>. 빌드 때 MSBuild <code>FxCompile</code>(<code>SherlockEngine.vcxproj</code>, <code>&lt;ShaderModel&gt;5.0</code>)이 <code>.cso</code>를 만들고, 실행 시 <code>ShaderCompiler::LoadOrCompile</code>이 이를 읽습니다. Debug 빌드에서는 소스 <code>.hlsl</code>이나 그것이 include 하는 헤더 중 하나라도 <code>.cso</code>보다 새로우면 <code>D3DCompileFromFile</code>로 다시 컴파일합니다. 런타임 컴파일 플래그는 Debug 빌드에서 <code>D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION</code>, Release 빌드에서 <code>OPTIMIZATION_LEVEL3</code>입니다. 프로파일은 <code>RHI/DXBC/ShaderCompiler.cpp</code>의 <code>GetTargetProfile</code>이 스테이지로 정합니다(<code>vs_5_0</code>, <code>ps_5_0</code>, <code>cs_5_0</code>). 호출자는 셰이더 모델을 모릅니다.</p>
+<p>셰이더는 <code>kShaders</code> 표의 89개입니다(2026-12-24 기준). 빌드 때 MSBuild <code>FxCompile</code>(<code>SherlockEngine.vcxproj</code>, <code>&lt;ShaderModel&gt;5.0</code>)이 <code>.cso</code>를 만들고, 실행 시 <code>ShaderCompiler::LoadOrCompile</code>이 이를 읽습니다. Debug 빌드에서는 소스 <code>.hlsl</code>이나 그것이 include 하는 헤더 중 하나라도 <code>.cso</code>보다 새로우면 <code>D3DCompileFromFile</code>로 다시 컴파일합니다. 런타임 컴파일 플래그는 Debug 빌드에서 <code>D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION</code>, Release 빌드에서 <code>OPTIMIZATION_LEVEL3</code>입니다. 프로파일은 <code>RHI/DXBC/ShaderCompiler.cpp</code>의 <code>GetTargetProfile</code>이 스테이지로 정합니다(<code>vs_5_0</code>, <code>ps_5_0</code>, <code>cs_5_0</code>). 호출자는 셰이더 모델을 모릅니다.</p>
 <p>D3D12는 DXBC(SM 5.x)와 DXIL(SM 6.x)을 모두 받습니다. 이 엔진은 두 백엔드에 같은 DXBC를 넘깁니다. <code>D3D12Device.h</code> 주석의 이유는 "두 백엔드가 같은 <code>.cso</code>를 쓰므로 픽셀 비교가 의미 있다"는 것이고, DXIL(dxc)은 SM 6 기능이 필요해지면 들인다고 적혀 있습니다. SM 5.0 DXBC라서 D3D12 루트 시그니처의 레지스터 space도 전부 0입니다(<code>D3D12PipelineState.h</code> 주석).</p>
 <h3>8-2. 리플렉션으로 C++와 HLSL을 대조한다</h3>
 <p><code>Renderer::LoadShaders</code>는 바이트코드를 얻은 뒤 두 가지를 검사하고, 통과해야 <code>CreateShader</code>로 핸들을 바꿉니다. 둘 다 <code>D3DReflect</code>(<code>ID3D11ShaderReflection</code>)로 DXBC를 읽습니다.</p>

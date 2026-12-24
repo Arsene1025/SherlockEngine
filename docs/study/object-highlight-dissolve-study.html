@@ -48,7 +48,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <li>rendering-analysis <a href="../overview/rendering-analysis.html#c7-7">7.7</a> — 재질 셋 t20</li>
 </ul>
 <p>계획 문서는 따로 없습니다. 이 문서는 설계 이유부터 다시 설명하고 지금 코드에 맞춰 정리합니다. 기존 문서는 그대로 두었습니다.</p>
-  <p class="foot">기준: 커밋 0e20f6c(2026-11-26). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.</p>
+  <p class="foot">기준: 커밋 0e20f6c(2026-11-26). 코드 위치는 파일과 함수·타입 이름으로 적었습니다.<br>2026-12-24: D3D12 업로드 링 크기(8 → 32 MB)와 넘칠 때의 두 배 확장 동작(<code>CreateUploadRing</code>·<code>DeferRelease</code>)을 4-2·9·10장에 반영했습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b><br>1장: 왜 이 방식인가(다른 방법과 비교)<br>2장: 원리(강조 세 가지, 디졸브 문턱, 노이즈 분포)<br>3장: 한 프레임에서 값이 지나는 길과 계층 상속<br>4장: b1·b3·t20 배치와 256 바이트<br>5장: 셰이더<br>6장: 그림자의 알파 테스트 변형<br>7장: 렌더러의 다른 기능과 만나는 자리(디퍼드·포워드, 속도 버퍼·TAA, 비)<br>8장: 코드 지도<br>9장: 실험<br>10장: 함정<br>11장: 공부할 개념과 참고 문서</div>
   <div class="box warn"><b>숫자에 대해.</b> 노이즈 분포와 면적 비율은 <code>TextureLoader::CreateTileableNoise</code> 를 Python(float64)으로 옮겨 계산한 값이고, 가장자리 빛 곡선과 업로드 링 드로우 수도 코드의 식을 옮겨 계산했습니다 <span class="tag chk">계산값</span>. 화면에서 잰 픽셀 수는 2026-11-26 구현 때 기록 문서에 남은 것이고 <span class="tag ok">확인함 (2026-11-26)</span>으로 표시했습니다. 이번 작업에서는 엔진을 실행하지 않았고, 돌려 보지 않은 실험은 <span class="tag chk">예상</span>으로 적었습니다.</div>
 </header>
@@ -250,7 +250,7 @@ const uint64_t aligned = (ring.offset + 255) &amp; ~255ull;</code></pre>
 </svg>
 <figcaption>그림 3. 위: 지금의 b1 배치. 행렬 셋이 192 B 를 쓰고 남은 64 B 에 float4 넷이 들어갑니다. 아래: 업로드 링에서 드로우마다 떼는 조각. 272 B 면 조각이 512 B 가 됩니다.</figcaption>
 </figure>
-<p>링은 프레임 슬롯마다 <code>kUploadRingSize</code> = 8 MB 입니다. b1 만으로 셈하면 256 B 조각은 프레임당 최대 32,768 번, 512 B 조각은 16,384 번입니다 <span class="tag chk">계산값</span>.</p><p>실제 상한은 이보다 낮습니다. 같은 링을 b0·b3·b5(그림자 뷰마다)·b9 와 스킨 드로우의 b7 이 같이 쓰는데, b7 은 앞의 n 개 조인트만 복사해도 <code>desc.size</code> 인 16,384 B 를 통째로 뗍니다. 드로우 수에는 그림자 뷰마다 다시 그리는 드로우도 들어갑니다. 링이 차면 <code>AllocateUpload</code> 가 에러를 한 번 남기고 그 갱신을 버리므로, 그 드로우는 지난 조각의 값으로 그려집니다.</p>
+<p>링은 프레임 슬롯마다 기본 <code>kUploadRingSize</code> = 32 MB 입니다. b1 만으로 셈하면 256 B 조각은 프레임당 최대 131,072 번, 512 B 조각은 65,536 번입니다 <span class="tag chk">계산값</span>.</p><p>실제 상한은 이보다 낮습니다. 같은 링을 b0·b3·b5(그림자 뷰마다)·b9 와 스킨 드로우의 b7 이 같이 쓰는데, b7 은 앞의 n 개 조인트만 복사해도 <code>desc.size</code> 인 16,384 B 를 통째로 뗍니다. 드로우 수에는 그림자 뷰마다 다시 그리는 드로우도 들어갑니다. 링이 차면 <code>AllocateUpload</code> 가 두 배 이상 큰 링으로 교체(<code>CreateUploadRing</code>, <code>UploadRing::capacity</code>)하고 옛 링은 <code>DeferRelease</code> 로 이 프레임의 펜스 뒤에 해제하며 <code>"D3D12 업로드 링 확장"</code> 경고 로그를 남깁니다(예전에는 갱신을 버려 지난 조각의 값으로 그려지거나 GPU 가 멈출 수 있었습니다).</p>
 <p>처음 구현은 디졸브에 float4 두 칸을 더해 272 B 였습니다. 다섯 값(진행도, 폭, 경계 색 셋) 중 넷을 <code>dissolveEdge</code> 하나에 넣고, 폭은 번쩍임의 쓰지 않던 a 에 넣어 256 B 로 되돌렸습니다. 셰이더는 <code>DissolveAmount()</code>·<code>DissolveWidth()</code> 로만 읽으므로 칸 배치를 아는 곳은 <code>Dissolve.hlsli</code> 와 <code>addObject</code> 두 곳입니다. 접기 전과 뒤의 디졸브 화면은 픽셀이 같았습니다 <span class="tag ok">확인함 (2026-11-26)</span> <a href="../features/object-highlight/object-highlight-record.html#dissolve-verify">기록 7.6</a>.</p><p>D3D11 은 <code>Map(WRITE_DISCARD)</code> 로 드라이버가 메모리를 바꿔 주므로 이 제약이 없고, 16 바이트 배수만 지키면 됩니다. 다음에 칸이 더 필요하면 b1 을 512 B 로 키우는 비용(드로우 상한 절반)과 구조화 버퍼·인스턴스 데이터로 옮기는 비용을 비교해야 합니다.</p>
 
 <h3>4-3. 재질 쪽: b3 <code>dissolveNoiseScale</code> 과 t20</h3>
@@ -405,7 +405,7 @@ DissolveClip(DissolveNoise(uv));       // 메인 PS 와 같은 노이즈·문턱
 <h3>E6. 짧은 번쩍임과 TAA <span class="tag chk">예상</span></h3>
 <p><code>HighlightHitFlash.json</code> 을 <code>--play=1 --taa=1</code> 로 돌려 번쩍임 첫 몇 프레임을 TAA 끈 화면과 비교합니다. <code>duration</code> 기본 0.15 초는 60 fps 에서 약 9 프레임이라 크게 흐려지지 않겠지만, 첫 프레임은 1/(1 + 밝기) 가중치 때문에 덜 밝게 들어올 것입니다. <code>duration</code> 을 0.03 초(약 2 프레임)로 줄이면 차이가 더 커질 것입니다.</p>
 <h3>E7. b1 을 272 B 로 <span class="tag chk">예상</span></h3>
-<p><code>PerObjectConstants</code> 끝에 float4 하나를 더하고 셰이더도 맞추면(HLSL cbuffer 와 <code>static_assert</code> 를 같이 고쳐야 로드가 됨) D3D12 에서 드로우당 링 사용이 두 배가 됩니다. 링 최고 사용량(<code>UploadRing::peak</code>)은 로그로 나오지 않으므로, 드로우가 많은 씬에서 "프레임 업로드 링이 가득 참" 에러가 나는지로 봅니다. D3D11 화면은 바뀌지 않을 것입니다. 확인한 뒤 되돌립니다.</p>
+<p><code>PerObjectConstants</code> 끝에 float4 하나를 더하고 셰이더도 맞추면(HLSL cbuffer 와 <code>static_assert</code> 를 같이 고쳐야 로드가 됨) D3D12 에서 드로우당 링 사용이 두 배가 됩니다. 링 최고 사용량(<code>UploadRing::peak</code>)은 로그로 나오지 않으므로, 드로우가 많은 씬에서 <code>"D3D12 업로드 링 확장"</code> 경고 로그가 나오는지로 봅니다. D3D11 화면은 바뀌지 않을 것입니다. 확인한 뒤 되돌립니다.</p>
 <h3>E8. 비와 디졸브 <span class="tag chk">예상</span></h3>
 <p><code>Rain.json</code> 의 상자 지붕(<code>RainTest/Roof</code>)에 Dissolve 를 붙여 <code>amount</code> 0.5 로 두고 디버그 뷰 18(R = 비를 맞음)로 봅니다. 차폐 맵에도 노이즈 구멍이 나므로 지붕 아래 바닥에 같은 무늬로 젖은 점이 생길 것입니다. 지붕 상자가 컷아웃이 아니라도 디졸브 중이면 알파 변형으로 가기 때문입니다.</p>
 <h3>E9. 가장자리 지수 <span class="tag chk">예상</span></h3>
@@ -423,7 +423,7 @@ DissolveClip(DissolveNoise(uv));       // 메인 PS 와 같은 노이즈·문턱
 <tr><td>화면에서 경계 띠 두께가 들쭉날쭉</td><td><code>edgeWidth</code> 는 노이즈 값 단위</td><td>화면 두께는 노이즈 기울기와 UV 밀도, <code>dissolveNoiseScale</code> 에 따라 달라짐</td></tr>
 <tr><td>자식의 강조가 부모 값과 섞이지 않음</td><td>컴포넌트 포인터 하나를 고르는 상속</td><td>필드 단위 병합 없음 (3-1)</td></tr>
 <tr><td>강조를 켜니 디졸브 경계가 사라짐</td><td><code>highlightFlash.a</code> 를 두 기능이 나눠 씀</td><td><code>addObject</code> 에서 Dissolve 블록이 Highlight 블록 뒤에 있어야 함</td></tr>
-<tr><td>b1 에 값을 하나 더 넣었더니 D3D12 에서 일부 드로우가 엉뚱한 행렬·색으로 그려짐</td><td>256 B 를 넘으면 링 조각이 512 B 라 링이 빨리 참. 찬 뒤의 갱신은 버려져 지난 조각의 값으로 그려짐</td><td><code>static_assert(sizeof(PerObjectConstants) == 256)</code> 이 막음 (4-2)</td></tr>
+<tr><td>b1 에 값을 하나 더 넣었더니 D3D12 에서 업로드 링 소비가 두 배가 됨</td><td>256 B 를 넘으면 링 조각이 512 B 라 기본 32 MB 링이 두 배 빨리 차고 확장이 일찍 일어남(예전에는 찬 뒤 갱신이 버려져 엉뚱한 행렬·색으로 그려졌음)</td><td><code>static_assert(sizeof(PerObjectConstants) == 256)</code> 이 막음 (4-2)</td></tr>
 <tr><td>정면 픽셀이 NaN 으로 번짐</td><td><code>pow(0, 0)</code></td><td>지수 0.1 하한을 C++·셰이더 양쪽에</td></tr>
 <tr><td>디버그 뷰에서 번쩍임이 안 보임</td><td>디버그 뷰는 발광을 쓰지 않음</td><td>뷰 0 에서 볼 것 (7장)</td></tr>
 <tr><td>한두 프레임 번쩍임이 흐림</td><td>TAA 히스토리와 섞임</td><td>확인하지 않음 (E6)</td></tr>

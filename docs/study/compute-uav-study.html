@@ -41,7 +41,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <h1>컴퓨트 셰이더와 UAV 학습 문서</h1>
   <p>스레드·그룹·디스패치, UAV와 SRV, 상태 전이와 UAV 배리어 — 우리 RHI가 컴퓨트를 어떻게 드러내고 두 백엔드가 어떻게 다르게 구현하는가, 블러 컴퓨트 셰이더로 따라가 보기</p>
   <p>2026-11-25 · 렌더러 공부 순서 중 "색 파이프라인과 컴퓨트 기초" 묶음에 속하는 문서입니다. 컴퓨트와 UAV 이야기는 지금까지 <a href="../features/compute-uav/compute-uav-record.html">컴퓨트 RHI 구현 기록</a>과 <a href="../overview/rendering-analysis.html#c7">rendering-analysis 7장</a>(바인딩)·<a href="../overview/rendering-analysis.html#c8">8장</a>(배리어)·<a href="../overview/rendering-analysis.html#c9">9장</a>(두 백엔드)에 나뉘어 있었습니다. 이 문서는 원리부터 다시 설명하고, 클러스터 비닝과 GPU 파티클이 들어온 뒤의 현재 코드에 맞춰 정리합니다. 기존 기록 문서는 그대로 두었습니다.</p>
-  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 D3D11 언바인드 주석 서술(1fc0e12)과 언바인드 조건, D3D11 <code>UavBarrier</code> 통계, 컴퓨트 해시 방식, t20 번호 공유를 고쳤습니다.</p>
+  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 D3D11 언바인드 주석 서술(1fc0e12)과 언바인드 조건, D3D11 <code>UavBarrier</code> 통계, 컴퓨트 해시 방식, t20 번호 공유를 고쳤습니다.<br>2026-12-24: <code>kComputePasses</code> 31개(2단계 Hi-Z 가림 컬링 4개 <code>OcclusionReset</code>·<code>OcclusionEarly</code>·<code>OcclusionLate</code>·<code>HiZBuild</code> 포함), <code>HiZBuildComputeShader.hlsl</code> 의 <code>groupshared</code>·<code>SV_GroupThreadID</code>·<code>SV_GroupIndex</code>, D3D11 <code>SetComputeResourceSet</code> 의 CS UAV 슬롯 해제를 반영했습니다.</p>
   <div class="box"><p><b>이 문서를 읽는 법.</b></p><ul><li>1~2장: 이론(컴퓨트가 왜 필요한가, 스레드·그룹·디스패치)</li><li>3장: UAV와 SRV·버퍼와 텍스처</li><li>4장: RHI가 컴퓨트를 드러내는 모양</li><li>5장: 상태 전이와 UAV 배리어</li><li>6장: 두 백엔드의 차이</li><li>7장: 블러 예제로 한 바퀴</li><li>8장: 다른 컴퓨트 사용처</li><li>9장: 코드 지도</li><li>10장: 실험</li><li>11장: 함정</li><li>12장: 공부할 개념과 참고 문서</li></ul><p>루트 시그니처·PSO 캐시 일반론은 <a href="../study/binding-study.html">바인딩 학습</a>과 <a href="../study/rhi-pso-study.html">RHI·PSO 학습</a>, 블러가 후처리 체인에서 차지하는 자리는 <a href="../study/post-process-study.html">후처리 학습</a>에서 다룹니다.</p></div>
   <div class="box warn"><b>숫자에 대해.</b> 그룹 수·스레드 수는 코드의 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. PS 블러와 CS 블러의 픽셀 차이는 2026-11-17에 기록된 측정입니다 <span class="tag ok">확인함 (2026-11-17)</span>(<a href="../features/compute-uav/compute-uav-record.html#verify">compute-uav 기록</a>). Debug 셰이더, GPU 한 대에서 잰 값이라 다른 GPU나 Release 셰이더에서는 다를 수 있습니다.</div>
 </header>
@@ -59,8 +59,9 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>블러 가중치</td><td>결과가 이미지가 아닌 1차원 배열(<code>float</code> 65 칸). 버퍼 UAV의 첫 사용처</td><td><code>BlurWeights</code></td></tr>
 <tr><td>클러스터 비닝</td><td>상자마다 조명 수 세기, 누적합, 목록 채우기. 원자 연산과 공유 메모리가 필요</td><td><code>ClusterView</code>·<code>Tile</code>·<code>Count</code>·<code>Scan</code>·<code>Fill</code></td></tr>
 <tr><td>GPU 파티클</td><td>생사 판정 결과를 목록에 쌓고, 다음 디스패치·드로우 크기를 GPU가 정함(간접 인자)</td><td><code>ParticleReset</code>·<code>Sim</code>·<code>Args</code>·<code>Emit</code>·<code>SortInit</code>·<code>SortStep</code></td></tr>
+<tr><td>2단계 Hi-Z 가림 컬링</td><td>깊이 피라미드 4단계 축소(<code>groupshared</code>)와 2패스 간접 드로우 스트림 압축</td><td><code>OcclusionReset</code>·<code>OcclusionEarly</code>·<code>OcclusionLate</code>·<code>HiZBuild</code></td></tr>
 </table>
-<p>표의 패스에 GPU 컬링 두 패스(<code>InstanceCullReset</code>·<code>InstanceCull</code>)를 더해 모두 15개 패스입니다. <code>kComputePasses</code>의 순서는 <code>Graphics/Renderer.h</code> 의 <code>ComputePassId</code>와 같습니다(블러 2 → 파티클 6 → 클러스터 5 → GPU 컬링 2). 이 문서는 블러 두 패스로 기본기를 설명하고, 나머지는 8장에서 짧게 소개한 뒤 해당 문서로 넘깁니다.</p>
+<p>표의 패스들에 GPU 컬링 두 패스(<code>InstanceCullReset</code>·<code>InstanceCull</code>)와 이후 더해진 피사계 심도·SSR·웅덩이 파동·반사 프로브 패스 등을 포함해 2026-12-24 기준 <code>kComputePasses</code>(<code>ComputePassId</code>)는 모두 31개 패스입니다. 이 문서는 블러 두 패스로 기본기를 설명하고, 나머지는 8장에서 짧게 소개한 뒤 해당 문서로 넘깁니다.</p>
 </section>
 
 <section id="threads">
@@ -110,17 +111,17 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <table>
 <tr><th>시맨틱</th><th>뜻</th><th>우리 셰이더</th></tr>
 <tr><td><code>SV_GroupID</code></td><td>디스패치 안에서 이 그룹의 번호 (uint3)</td><td>쓰는 셰이더 없음</td></tr>
-<tr><td><code>SV_GroupThreadID</code></td><td>그룹 안에서 이 스레드의 번호 (uint3)</td><td>쓰는 셰이더 없음</td></tr>
+<tr><td><code>SV_GroupThreadID</code></td><td>그룹 안에서 이 스레드의 번호 (uint3)</td><td><code>HiZBuildComputeShader.hlsl</code> 의 <code>CS_HiZBuild</code> (8×8 타일 안 위치)</td></tr>
 <tr><td><code>SV_DispatchThreadID</code></td><td>디스패치 전체에서의 번호. <code>GroupID × numthreads + GroupThreadID</code></td><td>블러·가중치·파티클·클러스터 대부분</td></tr>
-<tr><td><code>SV_GroupIndex</code></td><td>그룹 안 번호를 1차원으로 편 값. <code>z·X·Y + y·X + x</code></td><td><code>ClusterScanComputeShader.hlsl</code> 의 <code>CS_ClusterScan</code> (그룹 하나라 이것이 곧 전체 번호)</td></tr>
+<tr><td><code>SV_GroupIndex</code></td><td>그룹 안 번호를 1차원으로 편 값. <code>z·X·Y + y·X + x</code></td><td><code>ClusterScanComputeShader.hlsl</code> 의 <code>CS_ClusterScan</code>, <code>HiZBuildComputeShader.hlsl</code> 의 <code>CS_HiZBuild</code></td></tr>
 </table>
-<p>우리 셰이더는 한 스레드가 원소 하나(픽셀 하나, 파티클 칸 하나, 상자 하나)를 맡는 단순한 배치가 대부분이라 <code>SV_DispatchThreadID</code>만으로 충분합니다. 그룹 번호와 그룹 안 번호를 따로 쓰는 것은 그룹이 타일 하나를 공유 메모리에 올려 같이 처리하는 경우인데, 지금 엔진에는 그런 셰이더가 없습니다.</p>
+<p>우리 셰이더는 한 스레드가 원소 하나(픽셀 하나, 파티클 칸 하나, 상자 하나)를 맡는 단순한 배치가 대부분이라 <code>SV_DispatchThreadID</code>만으로 충분합니다. <code>CS_HiZBuild</code>(2026-12-24)는 64×64 픽셀 타일을 공유 메모리(<code>groupshared float gsDepth[64]</code>)에 올려 4단계 최대 깊이를 한 번에 축소하므로 <code>SV_GroupThreadID</code>와 <code>SV_GroupIndex</code>를 함께 씁니다.</p>
 <h3>2-3. 그룹 크기와 가장자리 스레드</h3>
 <p>블러는 <code>[numthreads(8, 8, 1)]</code>, 1차원 작업(가중치, 파티클, 클러스터 대부분)은 <code>[numthreads(64, 1, 1)]</code>입니다. 크기를 왜 이렇게 정했는지 적힌 주석은 없습니다.</p>
 <p>일반적인 이유는 이렇습니다. GPU는 스레드를 32개(NVIDIA warp)나 64개(AMD wave) 단위로 함께 실행하므로 그룹 크기가 그 배수여야 노는 레인이 없습니다. 64는 두 쪽 모두의 배수입니다. 2차원 작업을 8×8 정사각형으로 묶으면 이웃 픽셀을 읽는 패턴이 캐시에 잘 맞습니다. 그룹이 너무 크면 레지스터와 공유 메모리를 많이 잡아 한 유닛에 동시에 올라가는 그룹 수가 줄어듭니다.</p>
 <p>이미지 크기가 8의 배수가 아니면 그룹 수를 올림으로 잡으므로 마지막 줄의 그룹에 텍스처 밖 스레드가 생깁니다. 그래서 블러 CS의 첫 줄은 <code>if (id.x &gt;= (uint)postView.z || id.y &gt;= (uint)postView.w) return;</code>이고, 가중치 CS는 <code>if (i &gt; radius) return;</code>입니다. 예를 들어 1366×768이면 그룹은 (171, 96)이고 오른쪽 마지막 그룹 열의 8 열 중 6 열만 텍스처 안입니다(171 × 8 = 1368) <span class="tag chk">계산값</span>. 1920×1080과 1280×720은 8로 나누어떨어져 남는 스레드가 없습니다.</p>
 <h3>2-4. 공유 메모리와 그룹 동기화</h3>
-<p><code>groupshared</code> 변수는 그룹의 스레드들이 함께 보는 빠른 메모리입니다(cs_5_0에서 그룹당 32 KB). 한 스레드가 쓴 값을 다른 스레드가 읽으려면 그 사이에 <code>GroupMemoryBarrierWithGroupSync()</code>를 둬야 합니다. 이 함수는 그룹의 모든 스레드가 이 지점에 올 때까지 기다리고, 그때까지의 공유 메모리 쓰기가 보이게 합니다. 엔진에서 이것을 쓰는 셰이더는 클러스터 누적합 하나입니다.</p>
+<p><code>groupshared</code> 변수는 그룹의 스레드들이 함께 보는 빠른 메모리입니다(cs_5_0에서 그룹당 32 KB). 한 스레드가 쓴 값을 다른 스레드가 읽으려면 그 사이에 <code>GroupMemoryBarrierWithGroupSync()</code>를 둬야 합니다. 이 함수는 그룹의 모든 스레드가 이 지점에 올 때까지 기다리고, 그때까지의 공유 메모리 쓰기가 보이게 합니다. 엔진에서 이것을 쓰는 셰이더는 클러스터 누적합(<code>CS_ClusterScan</code>)과 Hi-Z 피라미드 생성(<code>CS_HiZBuild</code>, <code>groupshared float gsDepth[64]</code>)입니다.</p>
 <pre><code>groupshared uint gsScan[SCAN_THREADS];   // 1024 × 4 B = 4 KB
 
 for (uint offset = 1; offset &lt; SCAN_THREADS; offset &lt;&lt;= 1)
@@ -241,7 +242,7 @@ for (uint offset = 1; offset &lt; SCAN_THREADS; offset &lt;&lt;= 1)
 <tr><th>항목</th><th>D3D11 (<code>D3D11CommandList</code>·<code>D3D11Device</code>)</th><th>D3D12 (<code>D3D12CommandList</code>·<code>D3D12Device</code>)</th></tr>
 <tr><td>컴퓨트 PSO</td><td>API 객체 없음. <code>D3D11ComputePipeline{desc, cs}</code>를 기록하고 <code>SetComputePipeline</code>이 <code>CSSetShader</code></td><td><code>CreateComputePipelineState</code>(루트 시그니처 + CS). <code>SetComputePipeline</code>이 <code>SetPipelineState</code>를 부르고, 루트 시그니처가 바뀌었으면 <code>SetComputeRootSignature</code>도 호출</td></tr>
 <tr><td>그래픽스와의 분리</td><td>CS 슬롯이 원래 스테이지별로 따로</td><td>PSO 자리는 공용이라 <code>SetComputePipeline</code>이 그래픽스 PSO 기록을 지움. 루트 인자는 그래픽스·컴퓨트가 별개</td></tr>
-<tr><td>셋 바인딩 시점</td><td><code>SetComputeResourceSet</code>이 바로 <code>CSSetConstantBuffers</code>·<code>CSSetShaderResources</code>·<code>CSSetUnorderedAccessViews</code>. <code>setIndex</code>는 무시하고 레지스터 번호로 바로 바인딩</td><td><code>SetComputeResourceSet</code>은 <code>m_computeSets[setIndex]</code>에 기록만. <code>Dispatch</code> 직전의 <code>ApplyBindings(true, …)</code>가 실제로 꽂음</td></tr>
+<tr><td>셋 바인딩 시점</td><td><code>SetComputeResourceSet</code>이 바로 <code>CSSetConstantBuffers</code>·<code>CSSetShaderResources</code>·<code>CSSetUnorderedAccessViews</code>. <code>setIndex</code>는 무시하고 레지스터 번호로 바로 바인딩. 같은 버퍼를 다른 CS UAV 슬롯에 꽂기 전에 <code>UnbindUavsOf</code>로 옛 슬롯을 풂(Hi-Z 피라미드 <code>u3</code> ↔ <code>u0</code> 등, 2026-12-24)</td><td><code>SetComputeResourceSet</code>은 <code>m_computeSets[setIndex]</code>에 기록만. <code>Dispatch</code> 직전의 <code>ApplyBindings(true, …)</code>가 실제로 꽂음</td></tr>
 <tr><td>상수버퍼·구조체 SRV</td><td>슬롯마다 <code>CSSet*</code></td><td>루트 CBV(<code>SetComputeRootConstantBufferView</code>)와 루트 SRV. Dispatch마다 그때의 GPU 주소로 다시 설정</td></tr>
 <tr><td>텍스처 SRV·UAV, 버퍼 UAV</td><td>뷰는 처음 필요할 때 만들어 리소스에 붙여 둠(<code>D3D11Texture::GetUAV(device, mip)</code>, <code>D3D11Buffer::GetUAV</code>)</td><td>셋을 만들 때 CBV/SRV/UAV 힙에 SRV와 UAV를 슬롯 순서대로 한 범위에 씀(<code>CreateResourceSet</code>). 루트 시그니처에서는 SRV 범위와 UAV 범위가 한 디스크립터 테이블</td></tr>
 <tr><td>버퍼 UAV를 루트에 두지 않는 이유</td><td>—</td><td>루트 UAV는 범위 검사가 없어 범위 밖 쓰기가 다른 메모리를 덮고, 디스크립터(원소 수가 있는 뷰)는 범위 밖 쓰기를 버림 (<code>GetOrCreateRootLayout</code> 주석)</td></tr>
@@ -253,7 +254,7 @@ for (uint offset = 1; offset &lt; SCAN_THREADS; offset &lt;&lt;= 1)
 <h3>6-1. D3D11의 "같은 리소스가 SRV와 UAV에 동시에" 문제</h3>
 <p>D3D11 런타임은 한 리소스가 SRV 슬롯과 UAV 슬롯에 동시에 꽂히는 것을 허용하지 않습니다. 이때 런타임은 "still bound" 경고를 내고 한쪽 바인딩을 NULL로 만듭니다. Microsoft 문서(<code>OMSetRenderTargets</code>, <code>PSSetShaderResources</code> 설명)는 NULL이 되는 쪽을 입력(SRV)으로 적습니다. 우리 코드 주석(<code>D3D11CommandList::Barrier</code>, <code>Renderer::DispatchBlurCompute</code>·<code>DispatchBlurWeights</code>)도 "한쪽(문서상 SRV 쪽)"으로 적고 있고, 어느 쪽인지 측정한 기록은 없습니다.</p>
 <p>어느 경우든 블러 핑퐁에서 세로 패스가 hdr를 u0에 꽂을 때 hdr가 아직 SRV(가로 패스가 꽂아 둔 CS t13)로 남아 있으면 결과가 깨집니다. 그래서 <code>D3D11CommandList::Barrier</code>는 <code>UnorderedAccess</code>로 들어갈 때 그 리소스의 SRV 바인딩을 모두 풀고, 나올 때 CS UAV 바인딩을 풉니다. 버퍼는 <code>IndirectArgument</code>·<code>VertexBuffer</code>로 바꿀 때도 CS UAV 바인딩을 풀고, <code>UnorderedAccess</code>로 들어갈 때 IA 정점 슬롯(0·1)에 꽂혀 있으면 그 정점 슬롯 바인딩도 풉니다(정점 버퍼와 UAV에 동시에 꽂혀도 같은 경고가 나기 때문, 2026-12-01).</p>
-<p>푼 횟수는 <code>CommandList::Stats</code>의 <code>srvUnbinds</code>·<code>uavUnbinds</code>에 셉니다. D3D12에는 슬롯에 "꽂혀 있는" 상태가 없으므로 이 문제가 없습니다.</p>
+<p>또한 같은 버퍼를 다른 CS UAV 슬롯으로 옮겨 꽂을 때도 D3D11 런타임 경고가 나므로, <code>D3D11CommandList::SetComputeResourceSet</code>은 버퍼 UAV를 꽂기 전에 다른 슬롯에 남아 있는 같은 버퍼를 <code>UnbindUavsOf</code>로 먼저 풉니다(Hi-Z 피라미드 <code>RB_HiZ</code>의 <code>u3</code> ↔ <code>u0</code> 등, 2026-12-24). 푼 횟수는 <code>CommandList::Stats</code>의 <code>srvUnbinds</code>·<code>uavUnbinds</code>에 셉니다. D3D12에는 슬롯에 "꽂혀 있는" 상태가 없으므로 이 문제가 없습니다.</p>
 </section>
 
 <section id="blur">
@@ -338,11 +339,11 @@ void CS_Blur(uint3 id : SV_DispatchThreadID)
 <tr><td>커맨드 리스트 인터페이스</td><td><code>RHI/CommandList.h</code> 의 <code>SetComputePipeline</code>·<code>SetComputeResourceSet</code>·<code>Dispatch</code>·<code>DispatchIndirect</code>·<code>Barrier</code>·<code>UavBarrier</code></td><td>4-3, 5장의 규칙이 주석으로 적힌 곳</td></tr>
 <tr><td>D3D11 구현</td><td><code>RHI/D3D11/D3D11CommandList.cpp</code> 의 <code>SetComputeResourceSet</code>·<code>Dispatch</code>·<code>Barrier</code>·<code>UnbindShaderResourcesOf</code>·<code>UnbindUavsOf</code>·<code>CheckUavState</code><br><code>D3D11Device::CreateComputePipeline</code>·<code>CreateTexture</code>·<code>CreateBuffer</code></td><td>즉시 바인딩, UAV 드나들 때 언바인드</td></tr>
 <tr><td>D3D12 구현</td><td><code>RHI/D3D12/D3D12CommandList.cpp</code> 의 <code>ApplyBindings</code>·<code>Dispatch</code>·<code>DispatchIndirect</code>·<code>Barrier</code>·<code>UavBarrier</code>·<code>ResetBufferStates</code><br><code>D3D12Device::GetOrCreateRootLayout</code>·<code>CreateResourceSet</code><br><code>D3D12PipelineState.cpp</code> 의 <code>D3D12ComputePipelineState::Create</code></td><td>루트 시그니처, SRV+UAV 테이블, 배리어</td></tr>
-<tr><td>컴퓨트 패스 표·캐시</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::kComputePasses</code>, <code>Renderer::GetComputePipeline</code></td><td>15개 패스, 실패 시 한 번만 시도</td></tr>
+<tr><td>컴퓨트 패스 표·캐시</td><td><code>Graphics/Renderer.cpp</code> 의 <code>Renderer::kComputePasses</code>, <code>Renderer::GetComputePipeline</code></td><td>31개 패스(2026-12-24 기준), 실패 시 한 번만 시도</td></tr>
 <tr><td>블러 레이아웃·버퍼</td><td><code>Renderer::CreateLayouts</code>(<code>Layout_BlurCompute</code>·<code>Layout_BlurWeights</code>), <code>Renderer::Initialize</code>(<code>m_blurWeights</code>·<code>m_blurWeightsSet</code>)</td><td>슬롯 b4·t13·u0·t20, 가중치 버퍼 65칸</td></tr>
 <tr><td>블러 호출</td><td><code>Graphics/RendererPost.cpp</code> 의 <code>Renderer::ApplyHdrEffects</code>·<code>DispatchBlurWeights</code>·<code>DispatchBlurCompute</code>·<code>EnsurePostScratch</code></td><td>7-1의 순서, PS 경로로의 대체</td></tr>
 <tr><td>블러 셰이더</td><td><code>Shaders/BlurWeightsComputeShader.hlsl</code> 의 <code>CS_BlurWeights</code><br><code>Shaders/BlurComputeShader.hlsl</code> 의 <code>CS_Blur</code><br><code>Shaders/Post.hlsli</code>(<code>postInput</code> t13, <code>blurWeights</code> t20, <code>kMaxBlurRadius</code>)</td><td>7-2, 7-3</td></tr>
-<tr><td>공유 메모리 예</td><td><code>Shaders/ClusterScanComputeShader.hlsl</code> 의 <code>CS_ClusterScan</code></td><td><code>groupshared</code>, 그룹 동기화 (2-4)</td></tr>
+<tr><td>공유 메모리 예</td><td><code>Shaders/ClusterScanComputeShader.hlsl</code> 의 <code>CS_ClusterScan</code>, <code>Shaders/HiZBuildComputeShader.hlsl</code> 의 <code>CS_HiZBuild</code></td><td><code>groupshared</code>, 그룹 동기화 (2-4)</td></tr>
 <tr><td>스위치</td><td><code>Graphics/Renderer.h</code> 의 <code>RenderSettings::computeBlur</code><br><code>Editor/DebugUI.cpp</code> 의 <code>Compute blur</code> 체크박스<br><code>--compute-blur=0|1</code>(<code>Editor/EditorAutomation.cpp</code>, <code>App/GameApp.cpp</code>)</td><td>CS·PS 블러 전환</td></tr>
 </table>
 </section>
@@ -381,7 +382,7 @@ void CS_Blur(uint3 id : SV_DispatchThreadID)
 <tr><td>밉 단위 UAV를 쓸 곳이 없음</td><td>—</td><td><code>ResourceBinding::mip</code>과 <code>GetUAV(device, mip)</code>는 있지만 지금 <code>Graphics</code>에서 <code>mip</code>을 채우는 셋은 없음. 큐브 UAV도 아직 없음</td></tr>
 <tr><td>UAV 배리어가 필요한지 헷갈림</td><td>전이와 UAV 의존은 다른 문제</td><td>다른 리소스에 쓰거나 사이에 SRV 전이가 있으면 불필요(블러), 같은 UAV를 연달아 쓰면 필요(클러스터·파티클)</td></tr>
 </table>
-<div class="box warn"><b>기록 문서와 다른 점.</b> <a href="../features/compute-uav/compute-uav-record.html">구현 기록</a>(2026-11-17)은 <code>blurWeights</code>(t20)와 <code>kMaxBlurRadius</code>가 <code>Common.hlsli</code>에 있다고 적고 있지만, 지금은 <code>Shaders/Post.hlsli</code>에 있습니다. 또 기록의 버퍼 상태 목록(Common·ShaderResource·UnorderedAccess)과 두 칸짜리 <code>kComputePasses</code> 표는 그 뒤 GPU 파티클·클러스터 비닝·GPU 컬링이 들어오면서 버퍼 상태에 <code>IndirectArgument</code>·<code>VertexBuffer</code>가 더해지고 패스는 15개로 늘었습니다.</div>
+<div class="box warn"><b>기록 문서와 다른 점.</b> <a href="../features/compute-uav/compute-uav-record.html">구현 기록</a>(2026-11-17)은 <code>blurWeights</code>(t20)와 <code>kMaxBlurRadius</code>가 <code>Common.hlsli</code>에 있다고 적고 있지만, 지금은 <code>Shaders/Post.hlsli</code>에 있습니다. 또 기록의 버퍼 상태 목록(Common·ShaderResource·UnorderedAccess)과 두 칸짜리 <code>kComputePasses</code> 표는 그 뒤 GPU 파티클·클러스터 비닝·GPU 컬링·가림 컬링 등이 들어오면서 버퍼 상태에 <code>IndirectArgument</code>·<code>VertexBuffer</code>가 더해지고 패스는 31개(2026-12-24 기준)로 늘었습니다.</div>
 </section>
 
 <section id="study">

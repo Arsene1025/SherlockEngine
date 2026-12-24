@@ -39,7 +39,7 @@ img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--lin
   <h1>인스턴싱 공부 문서</h1>
   <p>같은 메시·재질로 그리는 오브젝트 수천 개를 드로우 수천 번이 아니라 배치마다 <code>DrawIndexedInstanced</code> 한 번으로 그리는 방법을 다룹니다. 드로우 호출이 왜 비싼지, 정점 입력의 "인스턴스 단위" 분류가 무엇인지, <code>SV_InstanceID</code> 와 <code>StartInstanceLocation</code> 에 어떤 함정이 있는지를 먼저 봅니다. 이어서 우리 엔진이 행렬 버퍼·인스턴스 스트림·셰이더 변형·배치 나누기로 인스턴싱을 어떻게 짰는지를 차례로 살펴봅니다.</p>
   <p>2026-12-01 · <a href="../features/rhi-features/rhi-features-plan.html#s3">RHI 기능 추가 계획 3단계</a>를 구현한 뒤 쓴 문서입니다.</p>
-  <p class="foot">기준: 커밋 385a4ad + 작업 트리(2026-12-01, 1~3단계 구현). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다.<br>2026-12-02: 메시 LOD 크로스페이드(<a href="../features/foliage-billboard-lod/foliage-billboard-lod-plan.html">계획</a>, <a href="../report/foliage-lod-before-after.html">보고서</a>)에서 스트림 값의 위 비트, 셰이더 변형, PSO 키 비트 14, <code>PrepareInstanceRuns</code> 의 <code>withFade</code> 가 추가돼 3~6장을 고치고 6-4를 추가했습니다.</p>
+  <p class="foot">기준: 커밋 385a4ad + 작업 트리(2026-12-01, 1~3단계 구현). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다.<br>2026-12-02: 메시 LOD 크로스페이드(<a href="../features/foliage-billboard-lod/foliage-billboard-lod-plan.html">계획</a>, <a href="../report/foliage-lod-before-after.html">보고서</a>)에서 스트림 값의 위 비트, 셰이더 변형, PSO 키 비트 14, <code>PrepareInstanceRuns</code> 의 <code>withFade</code> 가 추가돼 3~6장을 고치고 6-4를 추가했습니다.<br>2026-12-24: D3D12 업로드 링 크기(8 → 32 MB)와 넘칠 때의 두 배 확장 동작(<code>CreateUploadRing</code>·<code>DeferRelease</code>)을 8~9장에 반영했습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b> 1~3장은 일반 개념(비용, API, 인스턴스 번호)을 다루고, 그 개념이 우리 엔진에서 어떻게 쓰이는지(2-1 우리 RHI, 3-1 실험)도 함께 적었습니다. 4~6장이 우리 구현(데이터, 셰이더, 배치), 7장이 결과와 측정, 8장이 한계입니다. 3장 끝의 "일부러 틀려 보기"는 그림 한 장으로 3장 전체를 요약합니다.</div>
   <div class="box warn"><b>확인한 범위.</b> D3D11·D3D12, 디퍼드 경로(에디터 기본값)와 포워드 경로(<code>--deferred=0</code>), Debug 빌드에서 확인했습니다. 카메라 미리보기 뷰는 같은 <code>DrawItems</code> 를 지나지만 3단계에서는 따로 찍지 않았습니다(4단계에서 미리보기가 있는 변형 씬으로 확인 — <a href="gpu-culling-study.html#verify">GPU 컬링 문서 7-2</a>). 시간은 Debug 빌드 값이라 절대값보다 켬·끔의 비율을 보세요.</div>
 </header>
@@ -326,7 +326,7 @@ for (run : m_instanceRuns)
 <h2>8. 한계와 함정</h2>
 <table>
 <tr><th>상황</th><th>무슨 일이 생기나</th><th>왜</th></tr>
-<tr><td>오브젝트가 아주 많을 때 (D3D12)</td><td>16,384 개를 넘으면 행렬 버퍼가 32,768 개(6 MB)로 커져 다른 업로드와 합쳐 링(프레임당 8 MB)이 빠듯해짐.<br>32,768 개를 넘으면 65,536 개(12 MB)라 혼자서도 링 용량을 넘김</td><td>D3D12 의 Dynamic 버퍼 <code>UpdateBuffer</code> 는 실제로 쓰는 크기가 아니라 <b>버퍼 크기 전체</b>를 링에서 받음(<code>AllocateUpload(desc.size)</code>).<br>링 용량을 넘으면 로그 "프레임 업로드 링이 가득 참".<br>큰 씬이면 Default 버퍼 + 복사, 또는 바뀐 오브젝트만 올리기가 필요</td></tr>
+<tr><td>오브젝트가 아주 많을 때 (D3D12)</td><td>65,536 개를 넘으면 행렬 버퍼가 131,072 개(24 MB)로 커져 다른 업로드와 합쳐 기본 링(프레임당 32 MB)이 빠듯해짐.<br>131,072 개를 넘으면 262,144 개(48 MB)라 혼자서도 기본 링 용량을 넘김</td><td>D3D12 의 Dynamic 버퍼 <code>UpdateBuffer</code> 는 실제로 쓰는 크기가 아니라 <b>버퍼 크기 전체</b>를 링에서 받음(<code>AllocateUpload(desc.size)</code>).<br>링 용량을 넘으면 갱신을 버리지 않고 두 배 이상 큰 링으로 교체(<code>CreateUploadRing</code>, <code>UploadRing::capacity</code>)하고 옛 링은 <code>DeferRelease</code> 로 펜스 뒤에 해제하며 <code>"D3D12 업로드 링 확장"</code> 경고 로그를 남김.<br>큰 씬이면 Default 버퍼 + 복사, 또는 바뀐 오브젝트만 올리기가 필요</td></tr>
 <tr><td>강조·디졸브를 건 오브젝트</td><td>배치에서 빠져 하나씩 그림</td><td>PS 가 읽는 b1 강조 칸이 오브젝트마다 다름. 이 값도 t21 원소에 넣으면 배치에 넣을 수 있음</td></tr>
 <tr><td>나중에 PS 가 b1 의 다른 칸을 읽게 되면</td><td>배치의 두 번째 인스턴스부터 첫 오브젝트 값으로 그려짐</td><td>배치는 b1 을 첫 오브젝트 것 하나만 올림. 오브젝트마다 다른 값은 <code>InstanceData</code> 로 옮겨야 함</td></tr>
 <tr><td>스킨·바다·블렌딩</td><td>배치 없음</td><td>6-1 표</td></tr>
@@ -351,7 +351,7 @@ for (run : m_instanceRuns)
 <ul>
 <li>PS 가 읽는 강조 값(b1 의 <code>highlightTint</code>·<code>highlightFlash</code>·<code>highlightRim</code>)을 <code>InstanceData</code> 로 옮겨 강조된 오브젝트도 배치에 넣어 보기.<br>VS 가 읽어 보간하지 않는 <code>nointerpolation</code> 출력으로 PS 에 넘겨야 함.</li>
 <li>인스턴스 스트림 대신 <code>SV_InstanceID</code> + b1 의 오프셋 칸으로 바꿔 보기.<br>b1 이 256 B 를 넘는 순간 D3D12 업로드 조각이 어떻게 되는지 확인(<code>ShaderConstants.h</code> 의 <code>static_assert</code>).</li>
-<li><code>Instancing.json</code> 의 격자를 128 × 128 로 키워 D3D12 업로드 링이 어디서 가득 차는지 확인하기 (8장 첫 줄).</li>
+<li><code>Instancing.json</code> 의 격자를 키워 기본 32 MB 업로드 링이 어느 규모에서 확장되며 <code>"D3D12 업로드 링 확장"</code> 경고가 나오는지 확인하기 (8장 첫 줄).</li>
 </ul>
 <h3 id="refs">참고 문서</h3>
 <ul>

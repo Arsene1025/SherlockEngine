@@ -41,7 +41,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <h1>가시성 컬링 학습 문서</h1>
   <p>절두체 평면, 경계 구, 평면 검사, 그리고 컬링 카메라 고정: 우리 엔진은 무엇을 언제 버리고, 그 결과를 어떻게 눈으로 확인하는가</p>
   <p>2026-11-25 · 컬링 이야기는 지금까지 <a href="../overview/rendering-analysis.html#c14-6">rendering-analysis 14.6</a>(드로우 목록은 컬링하지 않는다), <a href="../overview/rendering-analysis.html#c14-7">14.7</a>(드로우 루프와 통계), <a href="../overview/rendering-analysis.html#c20-30">20.30 적용 기록</a>, <a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html">컬링 카메라 고정 계획</a>, <a href="csm-study.html#debug">CSM 학습 5장</a>(캐스케이드 고정)에 나뉘어 있었습니다. 이 문서는 원리부터 다시 설명하고 지금 코드에 맞춰 한곳에 모읍니다. 기존 문서는 그대로 두었습니다.</p>
-  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 그림자 뷰 그리기의 <code>DrawDepthView</code>·<code>DepthDrawState</code> 분리, 비 차폐 맵 뷰의 컬링과 통계, <code>drawItems</code> 주석, 디졸브가 끝난 오브젝트의 비용을 고쳤습니다.</p>
+  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 그림자 뷰 그리기의 <code>DrawDepthView</code>·<code>DepthDrawState</code> 분리, 비 차폐 맵 뷰의 컬링과 통계, <code>drawItems</code> 주석, 디졸브가 끝난 오브젝트의 비용을 고쳤습니다.<br>2026-12-24: 메인 뷰 G-buffer 의 2단계 Hi-Z 가림 컬링(<code>Graphics/RendererOcclusion.cpp</code>, <code>Shaders/Occlusion.hlsli</code>), 가림 컬링 통계, <code>--occlusion-culling</code>·<code>--cam-look-at</code> 인자를 반영했습니다.</p>
   <div class="box"><p><b>이 문서를 읽는 법.</b></p><ul><li>1~2장: 이론(왜 버리는가, 평면을 어떻게 뽑고 구를 어떻게 검사하는가)</li><li>3장: 경계 구를 만드는 법</li><li>4장: 한 프레임에서 컬링이 일어나는 자리</li><li>5~6장: 그림자 뷰와 조명 컬링</li><li>7장: 통계</li><li>8장: 컬링 카메라 고정</li><li>9장: 코드 지도</li><li>10장: 실험</li><li>11장: 함정과 한계</li><li>12장: 공부할 개념과 참고 문서</li></ul><p>클러스터 상자 단위의 조명 컬링은 <a href="clustered-lighting-study.html">클러스터드 라이팅 학습</a>에서 다룹니다.</p></div>
   <div class="box warn"><b>숫자에 대해.</b> 각도·반지름 같은 값은 식으로 계산한 값입니다 <span class="tag chk">계산값</span>. 드로우 수·컬링 수·픽셀 차이는 <a href="../features/freeze-culling-camera/freeze-culling-camera-record.html#v-table">컬링 카메라 고정 구현 기록 5.2</a>에 2026-11-24 기록된 측정을 옮겼습니다 <span class="tag ok">확인함</span>. 그 측정에 쓴 <code>FreezeCulling.json</code> 의 원본인 <code>CascadeBigScene.json</code> 은 작업 트리에서 카메라·환경·재질·오브젝트가 바뀌었으므로, 같은 숫자를 다시 보려면 10장의 주의를 먼저 읽어야 합니다.</div>
 </header>
@@ -166,7 +166,14 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <p><code>BuildDrawList</code> 끝의 <code>std::sort</code> 는 블렌딩 여부(불투명이 앞) → PSO 번호 → 재질 → 메시 → <code>indexStart</code> 순입니다. 같은 상태가 이어지면 <code>DrawItems</code> 가 바인딩을 건너뜁니다. 컬링은 이 정렬된 목록에서 항목을 빼기만 하므로 순서가 깨지지 않고, 빠진 항목 때문에 상태 전환이 늘어나는 일도 없습니다. 정렬을 컬링 뒤로 미루면 뷰마다 다시 정렬해야 합니다.</p>
 <p>반투명(<code>item.blended</code>)은 예외입니다. 컬링을 통과한 것만 <code>m_blendedScratch</code> 에 모았다가, 하늘을 그린 뒤 경계 구 중심에서 그리는 카메라의 눈까지의 거리로 먼 것부터 다시 정렬합니다(<code>std::stable_sort</code>). 컬링 카메라와 그리는 카메라가 다를 수 있으므로(8장) 정렬에는 늘 그리는 카메라를 씁니다.</p>
 <h3>4-2. 디퍼드 프레임에서 두 번 세지 않기</h3>
-<p>디퍼드 경로는 <code>DrawItems</code> 를 <code>DrawMode::GBuffer</code> 와 <code>DrawMode::ForwardRest</code> 로 두 번 부릅니다. 각 호출은 자기가 맡은 항목(G-buffer = 디퍼드 가능한 불투명, 나머지 = 그 밖)만 보고 그 항목만 컬링 통계에 셉니다. 그래서 한 항목이 두 번 컬링되거나 두 번 세지지 않습니다. G-buffer와 라이팅은 <a href="deferred-gbuffer-study.html">디퍼드 G-buffer 학습</a>을 봅니다.</p>
+<p>디퍼드 경로는 <code>DrawItems</code> 를 <code>DrawMode::GBuffer</code> 와 <code>DrawMode::ForwardRest</code>(높이 안개가 켜진 프레임은 <code>DrawMode::ForwardOpaque</code>·<code>DrawMode::Blended</code>)로 나누어 부릅니다. 각 호출은 자기가 맡은 항목(G-buffer = 디퍼드 가능한 불투명, 나머지 = 그 밖)만 보고 그 항목만 컬링 통계에 셉니다. 그래서 한 항목이 두 번 컬링되거나 두 번 세지지 않습니다. G-buffer와 라이팅은 <a href="deferred-gbuffer-study.html">디퍼드 G-buffer 학습</a>을 봅니다.</p>
+<h3>4-3. 메인 뷰 G-buffer 의 2단계 Hi-Z 가림 컬링 (2026-12-24)</h3>
+<p>메인 뷰의 G-buffer 패스에는 2단계 Hi-Z 가림 컬링(<code>Graphics/RendererOcclusion.cpp</code>, <code>Shaders/Occlusion.hlsli</code>)이 적용됩니다. <code>RenderSettings::occlusionCulling</code> 이 기본 켬이며, <code>--occlusion-culling=0|1</code> 과 Render Settings 의 <code>Occlusion culling</code> 체크박스로 끄고 켤 수 있습니다. 디퍼드와 인스턴싱이 켜져 있어야 하고 컬링 고정 중(<code>m_cullFrozen</code>)에는 꺼집니다. 가림 컬링이 켜진 프레임은 기존 GPU 컬링(<code>gpuCulling</code>)을 쓰지 않습니다.</p>
+<ol>
+<li><b>앞 패스(<code>OcclusionEarly</code>)</b>: <code>BuildOcclusionCull</code> 이 CPU 절두체 검사를 통과한 대상(<code>Renderer::IsOcclusionItem</code>)을 배치로 묶고 앞에서 뒤 순서로 정렬합니다. <code>DispatchOcclusionEarly</code> 가 인자 버퍼를 초기화(<code>OcclusionReset</code>)한 뒤 지난 프레임 깊이 피라미드로 검사(<code>OcclusionEarly</code>)해, 보인 것은 첫 G-buffer 패스에서 간접 드로우로 그리고 가려진 것은 <code>occFlags</code> 에 표시해 미룹니다.</li>
+<li><b>뒤 패스(<code>OcclusionLate</code> → <code>GBufferLate</code>)</b>: 첫 G-buffer 패스가 끝난 뒤 이번 프레임 깊이로 4단계 Hi-Z 피라미드를 다시 만들고(<code>HiZBuild</code>), 미룬 후보만 현재 프레임 깊이로 다시 검사(<code>OcclusionLate</code>)해 실제로 보이는 것을 두 번째 G-buffer 패스(<code>GBufferLate</code>, <code>Load</code>)로 그립니다.</li>
+</ol>
+<p><code>Fog.json</code>·<code>Sponza</code>(D3D11·D3D12)와 <code>HighlightHierarchy</code>(D3D12)에서 켬·끔 화면이 같음을 확인했습니다. <code>Fog.json</code> 시작 시점에서 후보 122개 중 71개를 그립니다. 그림자·비 차폐 맵·미리보기·반사 프로브·포워드 패스에는 적용되지 않고 기존 절두체 컬링만 씁니다.</p>
 </section>
 
 <section id="shadow">
@@ -212,6 +219,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td><code>lightsVisible</code>, <code>lightsCulled</code></td><td>절두체와 겹치는 / 밖인 지역광</td><td>방향광 제외. lights 항목을 고정 중일 때만 고정 시점 값<br>(<code>Renderer::Render</code> 가 <code>m_cullFrozen &amp;&amp; m_cullFreezeParts.lights</code> 이면 사본으로 <code>CullLights</code> 를 부름)</td></tr>
 <tr><td><code>shadowViewsOffscreen</code></td><td>화면에 빛이 닿지 않는 조명에 배정된 그림자 타일</td><td><code>shadowPriority</code> 를 끄면(<code>--shadow-priority=0</code>) 늘어날 수 있음</td></tr>
 <tr><td><code>rainOcclusionDraws</code>, <code>rainOcclusionCulled</code></td><td>비 차폐 맵 패스에서 그린 / 맵 상자 밖이라 건너뛴 드로우</td><td>비가 있을 때만. 에디터 표기 "occlusion map draws … (culled …)". <code>draws</code>·<code>shadowDraws</code> 에는 들어가지 않음</td></tr>
+<tr><td><code>occlusionBatches</code>, <code>occlusionCandidates</code>,<br><code>occlusionEarly</code>, <code>occlusionLate</code></td><td>2단계 Hi-Z 가림 컬링의 배치 수·후보 수·앞 패스가 그린 오브젝트 수·뒤 패스가 그린 오브젝트 수</td><td><code>ReadOcclusionStats</code> 가 몇 프레임 늦게 리드백한 값. <code>occlusionCandidates &gt; 0</code> 일 때 Stats 패널에 <code>occlusion</code> 줄로 표시되고, 자동 검증 로그에 <code>자동 검증: 가림 컬링 배치=… 후보=… 앞=… 뒤=…</code> 로 남음</td></tr>
 </table>
 <p><code>Renderer.h</code> 의 <code>drawItems</code> 주석도 "draws·culled 는 미리보기 뷰와 풀스크린·파티클·UI 드로우까지 세므로 draws + culled 와 같지 않음"이라고 적고 있습니다. 오브젝트 컬링이 제대로 되는지 볼 때는 <code>culled</code> 를 미리보기를 끈 상태에서 보는 편이 안전합니다.</p>
 </section>
@@ -270,13 +278,14 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td><code>objects</code></td><td><code>DrawItems</code> (<code>ObjectCullCamera</code>)</td><td>메인 뷰(viewIndex 0)만</td><td>사본 절두체 밖 메시가 사라짐. 흰 절두체 와이어</td></tr>
 <tr><td><code>lights</code></td><td><code>CullLights</code> (<code>Render</code> 에서 카메라를 고름)</td><td>프레임 공용</td><td>컬링된 지역광이 꺼짐(<code>m_lightBounds[i].w = 0</code>), 아이콘이 회색 X. 클러스터드를 끈 <code>ShadeAllLights</code> 경로에는 효과 없음</td></tr>
 </table>
-<p>사본으로 바꾸는 것은 절두체와 눈 위치(그림자 점수)뿐입니다. <code>b0</code> 카메라 상수, 클러스터 상자, 반투명 정렬, 파티클, 비 차폐 맵, SSAO·TAA·모션 블러는 늘 그리는 카메라를 씁니다. 클러스터 상자는 그리는 화면의 픽셀을 나눈 것이라 사본으로 만들면 픽셀과 맞지 않기 때문입니다(<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#concept">고정 계획 2장</a>).</p><p>오브젝트 항목을 미리보기에 걸지 않은 이유도 계획 문서에 있습니다. 미리보기는 게임 카메라가 보는 것을 확인하는 창이라 메시가 빠지면 안 됩니다. 반면 캐스케이드·그림자 타일은 프레임에 한 벌뿐이라 뷰별로 나누려면 그림자 패스가 두 배가 되므로 미리보기에도 같은 것이 걸립니다(<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#d-table">3.2 결정 표</a>).</p>
+<p>사본으로 바꾸는 것은 절두체와 눈 위치(그림자 점수)뿐입니다. <code>b0</code> 카메라 상수, 클러스터 상자, 반투명 정렬, 파티클, 비 차폐 맵, SSAO·TAA·모션 블러는 늘 그리는 카메라를 씁니다. 클러스터 상자는 그리는 화면의 픽셀을 나눈 것이라 사본으로 만들면 픽셀과 맞지 않기 때문입니다(<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#concept">고정 계획 2장</a>). 컬링 고정 중(<code>m_cullFrozen</code>)에는 2단계 Hi-Z 가림 컬링이 자동으로 꺼집니다(<code>BuildOcclusionCull</code>).</p><p>오브젝트 항목을 미리보기에 걸지 않은 이유도 계획 문서에 있습니다. 미리보기는 게임 카메라가 보는 것을 확인하는 창이라 메시가 빠지면 안 됩니다. 반면 캐스케이드·그림자 타일은 프레임에 한 벌뿐이라 뷰별로 나누려면 그림자 패스가 두 배가 되므로 미리보기에도 같은 것이 걸립니다(<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#d-table">3.2 결정 표</a>).</p>
 
 <h3>8-3. 켜고 끄는 곳</h3>
 <ul>
 <li><b>에디터 UI</b>: <code>Editor::DrawRenderSettings</code> 의 <code>Freeze culling camera</code> 체크박스와 그 아래 <code>Cascades</code>·<code>Objects</code>·<code>Lights</code> 로 켜고 끕니다(<code>Editor.cpp</code>, <code>SetCullFreezeParts</code> 는 사본을 그대로 두고 항목만 바꿈). 고정 중에는 "frozen view: culled draws …, lights visible … / culled …" 줄이 함께 보입니다.</li>
 <li><b>자동 해제</b>: <code>EditorApp::ReleaseCullFreeze</code> 가 씬 교체(<code>EditorApp::ResetHistory</code>), 재생 시작, 재생 정지에서 풀고 "컬링 고정 해제: …" 로그를 남깁니다. 항목 선택은 남깁니다. 다른 씬이나 게임 카메라에 옛 시점이 남지 않게 하려는 것입니다.</li>
-<li><b>자동 검증 인자</b> (<code>EditorAutomation.h</code>): 아래 인자로 제어합니다.<ul><li><code>--freeze-culling=N</code>: N 프레임째 고정합니다.</li><li><code>--freeze-parts=col</code>: 글자 c·o·l로 항목을 고릅니다(없으면 셋 다).</li><li><code>--freeze-cascades=N</code>: 캐스케이드만 고정합니다(예전 동작이며, 둘 다 주면 <code>--freeze-culling</code> 이 우선합니다).</li><li><code>--cam-look</code>: 고정 다음 프레임에 카메라를 옮깁니다.</li></ul></li>
+<li><b>자동 검증 인자</b> (<code>EditorAutomation.h</code>): 아래 인자로 제어합니다.<ul><li><code>--freeze-culling=N</code>: N 프레임째 고정합니다.</li><li><code>--freeze-parts=col</code>: 글자 c·o·l로 항목을 고릅니다(없으면 셋 다).</li><li><code>--freeze-cascades=N</code>: 캐스케이드만 고정합니다(예전 동작이며, 둘 다 주면 <code>--freeze-culling</code> 이 우선합니다).</li><li><code>--cam-look</code>: 고정 다음 프레임에 카메라를 옮깁니다. <code>--cam-look-at=프레임</code> 으로 적용할 프레임을 직접 지정할 수도 있습니다(가림 컬링 뒤 패스 확인 등에 사용).</li>
+<li><code>--occlusion-culling=0|1</code>: 2단계 Hi-Z 가림 컬링을 끄거나 켭니다(기본 1, <code>AppBase::ApplyRenderPathOptions</code>).</li></ul></li>
 </ul>
 
 <h3>8-4. 오버레이 그리기</h3>
@@ -301,6 +310,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>바다 변위 상한</td><td><code>Scene/Ocean.cpp</code> 의 <code>Ocean::MaxDisplacement</code></td><td>Σ|A| + Σ s/k</td></tr>
 <tr><td>드로우 목록 정렬</td><td><code>Renderer::BuildDrawList</code> 끝의 <code>std::sort</code></td><td>블렌딩 → PSO → 재질 → 메시 → 인덱스 시작</td></tr>
 <tr><td>오브젝트 컬링</td><td><code>Renderer::DrawItems</code>, <code>Renderer::ObjectCullCamera</code> (<code>Renderer.h</code>)</td><td>맡은 항목만 검사, <code>culled</code> 셈, 반투명은 그리는 카메라의 눈 기준으로 다시 정렬</td></tr>
+<tr><td>2단계 Hi-Z 가림 컬링</td><td><code>Graphics/RendererOcclusion.cpp</code> (<code>BuildOcclusionCull</code>·<code>DispatchOcclusionEarly</code>·<code>DispatchOcclusionLate</code>·<code>DrawOcclusionBatches</code>·<code>ReadOcclusionStats</code>), <code>Shaders/Occlusion.hlsli</code>, <code>OcclusionReset</code>·<code>OcclusionEarly</code>·<code>OcclusionLate</code>·<code>HiZBuild</code> CS</td><td>메인 뷰 G-buffer 대상 앞·뒤 2패스 Hi-Z 가림 컬링과 지연 통계 리드백</td></tr>
 <tr><td>그림자 컬링</td><td><code>Graphics/RendererShadow.cpp</code> 의 <code>RenderShadowAtlasPass</code>·<code>DrawDepthView</code>(<code>DepthDrawState</code>), <code>AddShadowView</code>, <code>BuildShadowViews</code><br><code>Graphics/RendererRain.cpp</code> 의 <code>RenderRainOcclusionPass</code></td><td><code>cullSphere</code> 범위 검사, 직교는 near 제외, <code>shadowCulled</code>·<code>rainOcclusionCulled</code></td></tr>
 <tr><td>조명 컬링</td><td><code>Graphics/RendererClusters.cpp</code> 의 <code>Renderer::CullLights</code>, <code>ComputeLightBounds</code>, <code>IsLightCulledByFreeze</code></td><td>지역광 경계 구, 그림자 점수 순서, 고정 중 <code>w = 0</code></td></tr>
 <tr><td>고정 API</td><td><code>Graphics/Renderer.h</code> 의 <code>CullFreezeParts</code>, <code>SetCullFreeze</code>(구현은 <code>RendererShadow.cpp</code>), <code>SetCullFreezeParts</code>, <code>IsCascadeFrozen</code></td><td>사본 카메라와 항목</td></tr>
@@ -346,7 +356,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><th>증상</th><th>원인</th><th>이 엔진에서</th></tr>
 <tr><td>화면 가장자리에서 메시가 갑자기 사라짐</td><td>경계 구가 정점 셰이더 변위를 덮지 못함</td><td>스키닝은 1e9, 바다는 <code>MaxDisplacement</code> 로 막음. 새 정점 변위(바람에 흔들리는 풀 등)를 넣으면 같은 처리가 필요함</td></tr>
 <tr><td>절두체 밖인데 그려짐</td><td>평면별 구 검사의 모서리 몫, 길쭉한 물체의 헐렁한 구</td><td>의도된 손해 (2-3, 3-1)</td></tr>
-<tr><td>다른 물체 뒤에 완전히 가려진 것도 그림</td><td>가림(occlusion) 컬링 없음</td><td>포워드용 깊이 프리패스, Hi-Z, 가림 쿼리 모두 없음. 깊이 테스트가 픽셀 셰이딩만 줄임</td></tr>
+<tr><td>다른 물체 뒤에 완전히 가려진 것도 그림 (그림자·미리보기·포워드 등)</td><td>메인 뷰 G-buffer 외 패스에는 가림 컬링 없음</td><td>2026-12-24 에 메인 뷰 G-buffer 용 2단계 Hi-Z 가림 컬링(<code>RenderSettings::occlusionCulling</code>, 기본 켬)이 구현되었습니다(4-3). 그림자·비 차폐 맵·미리보기·반사 프로브·포워드 패스는 여전히 절두체 컬링만 쓰며, 깊이 테스트가 픽셀 셰이딩만 줄입니다</td></tr>
 <tr><td>오브젝트 수에 비례해 CPU 시간이 늘어남</td><td>계층 구조(BVH·옥트리) 없이 목록 전체를 선형으로 검사</td><td>그림자 뷰 최대 20 개 + 비 차폐 맵 + 메인 + 미리보기가 각각 전체 목록을 돎. 같은 오브젝트의 서브메시마다 같은 구를 다시 검사함</td></tr>
 <tr><td>큰 메시의 일부만 보여도 전체를 그림</td><td>오브젝트(서브메시) 단위 컬링, 메시렛·클러스터 단위 없음</td><td>Sponza처럼 한 오브젝트인 씬은 오브젝트 전체가 절두체 밖일 때만 컬링됨(고정 계획의 ManyLights64 관찰)</td></tr>
 <tr><td>스키닝 캐릭터는 화면 밖에서도 그림자 뷰마다 그려짐</td><td>반지름 1e9</td><td>포즈별 경계가 생기기 전까지의 한계</td></tr>
@@ -355,7 +365,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>Lights 고정을 켰는데 빛이 안 꺼짐</td><td>클러스터드를 끈 <code>ShadeAllLights</code> 경로는 경계 구를 보지 않음</td><td>정답 비교용 경로라 게이트를 넣지 않음 (<a href="../features/freeze-culling-camera/freeze-culling-camera-plan.html#d-table">결정 표</a>)</td></tr>
 <tr><td><code>drawItems</code> 와 <code>draws + culled</code> 가 안 맞음</td><td><code>draws</code> 에 패스 드로우가 섞이고 <code>culled</code> 에 미리보기가 섞임</td><td>7장</td></tr>
 </table>
-<div class="box"><p><b>대안을 고르는 기준.</b> 지금 씬 규모(오브젝트 수백 개, 그림자 뷰 20 개 이하)에서는 선형 구 검사가 단순하고 빠르며, 결정적이라 스크린샷 비교에 유리합니다. 규모나 씬 성격이 바뀌면 아래가 다음 후보입니다.</p><ul><li>오브젝트가 수천~수만 개가 되면 BVH나 격자로 검사 횟수를 줄이는 방법</li><li>실내처럼 가림이 많은 씬이면 Hi-Z 가림 컬링</li><li>큰 메시가 많으면 메시렛 단위 GPU 컬링(간접 드로우)</li></ul><p>간접 드로우 쪽 기반은 <a href="gpu-particles-study.html">GPU 파티클 학습</a>의 인자 버퍼와 같습니다. 오브젝트 단위 GPU 컬링(인스턴스 배치의 절두체 검사를 컴퓨트로 옮기고 <code>DrawIndexedInstancedIndirect</code> 로 그림)은 2026-12-01 에 들어왔습니다(<a href="gpu-culling-study.html">GPU 컬링</a>, 기본 꺼짐).</p></div>
+<div class="box"><p><b>대안을 고르는 기준.</b> 지금 씬 규모(오브젝트 수백 개, 그림자 뷰 20 개 이하)에서는 선형 구 검사가 단순하고 빠르며, 결정적이라 스크린샷 비교에 유리합니다. 규모나 씬 성격이 바뀌면 아래가 후보입니다.</p><ul><li>오브젝트가 수천~수만 개가 되면 BVH나 격자로 검사 횟수를 줄이는 방법 (아직 없음)</li><li>실내처럼 가림이 많은 씬이면 Hi-Z 가림 컬링 — 2026-12-24 에 메인 뷰 G-buffer 용 2단계 Hi-Z 가림 컬링이 기본 켬으로 구현되었습니다(4-3).</li><li>큰 메시가 많으면 메시렛 단위 GPU 컬링(간접 드로우, 아직 없음)</li></ul><p>간접 드로우 쪽 기반은 <a href="gpu-particles-study.html">GPU 파티클 학습</a>의 인자 버퍼와 같습니다. 오브젝트 단위 GPU 컬링(인스턴스 배치의 절두체 검사를 컴퓨트로 옮기고 <code>DrawIndexedInstancedIndirect</code> 로 그림)은 2026-12-01 에 들어왔습니다(<a href="gpu-culling-study.html">GPU 컬링</a>, 기본 꺼짐, 가림 컬링이 켜진 프레임에는 쓰지 않음).</p></div>
 </section>
 
 <section id="study">
@@ -370,7 +380,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>변위하는 메시의 경계</td><td>스키닝·파도처럼 셰이더가 정점을 옮기는 경우</td><td>3-2, 3-3</td></tr>
 <tr><td>뷰별 컬링과 그림자 캐스터</td><td>카메라 밖 캐스터, 직교 뷰의 near 제외</td><td>5</td></tr>
 <tr><td>컬링 시점과 그리는 시점 분리</td><td>디버그 고정, 무엇을 사본으로 하고 무엇을 남기나</td><td>8</td></tr>
-<tr><td>가림 컬링·BVH·메시렛</td><td>이 엔진에 없는 것, 언제 필요해지나</td><td>11</td></tr>
+<tr><td>가림 컬링·BVH·메시렛</td><td>2단계 Hi-Z 가림 컬링은 메인 뷰 G-buffer 에 구현됨(4-3, 11). BVH·메시렛은 아직 없음</td><td>4-3, 11</td></tr>
 </table>
 <h3 id="refs">참고 문서</h3>
 <ul>

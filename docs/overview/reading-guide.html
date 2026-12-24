@@ -423,7 +423,7 @@ svg text.badge{fill:#fff;font-size:10.5px;font-weight:600;font-family:"IBM Plex 
         <li><code>Graphics/Renderer.h</code> 전체 → <code>Renderer.cpp</code>의 <code>Render</code>·<code>BuildDrawList</code>·<code>DrawItems</code>·<code>UploadPerFrameConstants</code>·<code>UploadObjectConstants</code>·<code>GetOrCreateGpuMesh</code></li>
       </ul></div>
     </div>
-    <div class="check"><b>확인 포인트</b> — <code>PerFrameConstants</code>의 크기 432B(2026-11-18 기준, 칸 배치는 <a href="rendering-analysis.html#c10-6">10.6</a>)를 손으로 계산해 <code>static_assert</code>와 맞춘다.<br>데모 씬에서 바닥 위 오브젝트들이 각자 다른 변환으로 그려진다.<br><code>RHI/D3D11/</code>·<code>RHI/D3D12/</code>·<code>RHI/DXBC/</code>·<code>RHI/RHI.cpp</code> 밖의 <em>코드</em>에서 <code>ID3D11</code>이 검색되지 않는다(주석에는 남아 있음).</div>
+    <div class="check"><b>확인 포인트</b> — <code>PerFrameConstants</code>의 크기 1136 B(2026-12-24 기준, 칸 배치는 <a href="rendering-analysis.html#c10-6">10.6</a>)를 손으로 계산해 <code>static_assert</code>와 맞춘다.<br>데모 씬에서 바닥 위 오브젝트들이 각자 다른 변환으로 그려진다.<br><code>RHI/D3D11/</code>·<code>RHI/D3D12/</code>·<code>RHI/DXBC/</code>·<code>RHI/RHI.cpp</code> 밖의 <em>코드</em>에서 <code>ID3D11</code>이 검색되지 않는다(주석에는 남아 있음).</div>
   </div>
 </div>
 
