@@ -54,6 +54,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
     <li>2026-12-08: 피사계 심도(<a href="../features/dof/dof-record.html">구현 기록</a>)의 컴퓨트 패스 다섯(<code>DofFocus</code>·<code>DofPrepare</code>·<code>DofTile</code>·<code>DofGather</code>·<code>DofComposite</code>)에 맞춰 ComputePassId 20개, 셰이더 71개로 고쳤습니다. 그래픽스 PSO 상한은 그대로입니다(합성 결과 복사는 기존 후처리 PSO 를 씀).</li>
     <li>2026-12-09: 웅덩이 물(<a href="../features/puddle-water/puddle-water-record.html">구현 기록</a>)의 SSR 추적·파동 시뮬레이션·파동 기울기 컴퓨트와 <code>Pass_SsrComposite</code> 에 맞춰 PassId 43개, ComputePassId 23개, 셰이더 75개, PSO 상한 약 234개로 고쳤습니다.</li>
     <li>2026-12-10: 로컬 리플렉션 프로브(<a href="../features/puddle-water/reflection-probe-record.html">구현 기록</a>)의 복사·프리필터 컴퓨트(<code>ProbeCopy</code>·<code>ProbePrefilter</code>)에 맞춰 ComputePassId 25개, 셰이더 77개로 고쳤습니다. 그래픽스 패스는 늘지 않아 PSO 상한은 그대로입니다(캡처는 기존 장면 패스 PSO 를 씀).</li>
+    <li>2026-12-24: <code>ResourcePool::ForEach</code> 추가와 통계 표시 위치(<code>Editor/StatsPanel.cpp</code>)를 반영했습니다.</li>
   </ul>
   <div class="box"><b>이 문서를 읽는 법.</b><br>1장은 RHI가 왜 필요하고 어떤 모양을 골랐는가,<br>2장은 RHI의 어휘(핸들·풀·Desc),<br>3장은 계층과 두 인터페이스,<br>4장은 PSO가 상태를 묶는 이유,<br>5장은 <code>PipelineStateDesc</code>의 필드와 해시,<br>6장은 Renderer와 Device의 두 단계 캐시,<br>7장은 두 백엔드의 PSO 구현,<br>8장은 셰이더 컴파일과 바인딩 대조,<br>9장은 리소스 생성 규칙,<br>10장은 코드 지도,<br>11장은 실험,<br>12장은 함정과 한계·다음 단계,<br>13장은 공부할 개념과 참고 문서입니다.<br>주제마다 "무슨 문제를 푸는가 → 왜 이 방법인가 → 코드 어디인가 → 한계" 순서로 썼습니다.</div>
   <div class="box warn"><b>숫자에 대해.</b> 키 비트 수, PSO 조합 수 같은 값은 코드에서 센 값입니다 <span class="tag chk">계산값</span>. 로그와 화면으로 확인한 결과는 날짜와 함께 <span class="tag ok">확인함</span>으로 표시하고 출처를 링크했습니다. "D3D12 PSO 생성은 수~수십 ms"라는 말은 코드 주석(<code>RHI/PipelineTypes.cpp</code>)과 문서에 적힌 일반론이며, 이 엔진에서 잰 값이 아닙니다.</div>
@@ -289,7 +290,7 @@ void D3D11Device::DestroyTexture(TextureHandle handle)
 {
     m_textures.Remove(handle);
 }</code></pre>
-<p>풀의 <code>Clear</code>는 세대를 올리지 않고 슬롯 배열을 통째로 버리므로 세대가 1부터 다시 시작합니다. 그래서 옛 핸들을 막아 주지 못하지만, 장치를 해제할 때(<code>D3D11Device::ReleaseDevice</code>)만 부르므로 문제가 되지 않습니다. 실행 중에 한꺼번에 버리는 PSO 캐시는 이와 달리 세대를 올립니다(6-4).</p>
+<p>풀의 <code>Clear</code>는 세대를 올리지 않고 슬롯 배열을 통째로 버리므로 세대가 1부터 다시 시작합니다. 그래서 옛 핸들을 막아 주지 못하지만, 장치를 해제할 때(<code>D3D11Device::ReleaseDevice</code>)만 부르므로 문제가 되지 않습니다. 살아 있는 슬롯을 순회하는 <code>ForEach</code>도 있으며(<code>Device::ListRenderTextures</code>가 텍스처 풀을 훑을 때 씀), 실행 중에 한꺼번에 버리는 PSO 캐시는 이와 달리 세대를 올립니다(6-4).</p>
 <p>PSO 캐시는 같은 생각을 캐시 단위로 씁니다. 슬롯마다 세대를 두지 않고 캐시 전체에 세대 하나를 두며, 비울 때 그 값을 올립니다(6-4).</p>
 
 <h3>2-3. Desc를 넘기면 핸들이 돌아온다</h3>
@@ -896,7 +897,7 @@ constexpr const char* ValidateBufferDesc(const BufferDesc&amp; desc)
 <tr><td>정렬·전환 생략</td><td><code>Renderer::BuildDrawList</code>, <code>DrawItems</code></td><td>PSO 인덱스 순 정렬, <code>lastPipeline</code></td></tr>
 <tr><td>셰이더 로드·대조</td><td><code>Renderer::LoadShaders</code>, <code>ValidateBindings</code>, <code>ReloadShaders</code></td><td>cbuffer 크기·바인딩 대조, 핫리로드와 무효화</td></tr>
 <tr><td>컴파일러</td><td><code>RHI/DXBC/ShaderCompiler.cpp</code> 의 <code>CompileFromFile</code>, <code>LoadOrCompile</code>, <code>ReflectBindings</code></td><td>fxc·DXBC, <code>.cso</code> 우선, 리플렉션</td></tr>
-<tr><td>통계</td><td><code>Editor/DebugUI.cpp</code>, <code>Editor/Editor.cpp</code> (Stats)</td><td><code>PSO switches</code>, <code>PSO cache</code></td></tr>
+<tr><td>통계</td><td><code>Editor/StatsPanel.cpp</code>, <code>Editor/Editor.cpp</code> (Stats)</td><td><code>PSO switches</code>, <code>PSO cache</code></td></tr>
 </table>
 </section>
 

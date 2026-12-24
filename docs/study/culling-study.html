@@ -202,7 +202,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 
 <section id="stats">
 <h2>7. 에디터에 보이는 통계</h2>
-<p><code>Renderer::Stats</code> 는 <code>Render</code> 첫머리에서 <code>Stats{}</code> 로 비우고 프레임 동안 셉니다. 에디터 통계 줄(<code>Editor::DrawStats</code>), 디버그 UI(<code>Editor/DebugUI.cpp</code>), 자동 검증 로그("자동 검증: 렌더 통계", <code>EditorAutomation.cpp</code>)에 나옵니다.</p>
+<p><code>Renderer::Stats</code> 는 <code>Render</code> 첫머리에서 <code>Stats{}</code> 로 비우고 프레임 동안 셉니다. Stats 패널(<code>Editor/StatsPanel.cpp</code>의 <code>Draws, culling, lights</code> 표, <code>Editor::DrawStats</code>가 호출)과 자동 검증 로그("자동 검증: 렌더 통계", <code>EditorAutomation.cpp</code>)에 나옵니다.</p>
 <table>
 <tr><th>필드</th><th>세는 것</th><th>주의</th></tr>
 <tr><td><code>drawItems</code></td><td>이번 프레임 드로우 목록 크기 (서브메시 단위, 컬링 전)</td><td>오브젝트 수가 아니라 서브메시 수</td></tr>
@@ -307,7 +307,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>에디터 UI·오버레이</td><td><code>Editor/Editor.cpp</code> 의 <code>Editor::DrawFreezeOverlay</code>, <code>ProjectSegmentToView</code>, <code>Editor::DrawLightIcons</code>, 렌더 설정 패널</td><td>흰·색 절두체, 회색 X 아이콘, 체크박스와 통계 줄</td></tr>
 <tr><td>자동 해제</td><td><code>Editor/EditorApp.cpp</code> 의 <code>EditorApp::ReleaseCullFreeze</code></td><td>씬 교체·재생 시작·정지</td></tr>
 <tr><td>자동 검증</td><td><code>Editor/EditorAutomation.cpp</code>·<code>.h</code></td><td><code>--freeze-culling</code>·<code>--freeze-parts</code>·<code>--freeze-cascades</code>, 렌더 통계 로그</td></tr>
-<tr><td>통계 표시</td><td><code>Editor::DrawStats</code>, <code>Editor/DebugUI.cpp</code></td><td>draw items, culled main / shadow, lights visible / culled</td></tr>
+<tr><td>통계 표시</td><td><code>Editor::DrawStats</code>, <code>Editor/StatsPanel.cpp</code></td><td>draw items, culled main / shadow, lights visible / culled</td></tr>
 </table>
 </section>
 

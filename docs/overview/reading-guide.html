@@ -491,7 +491,7 @@ svg text.badge{fill:#fff;font-size:10.5px;font-weight:600;font-family:"IBM Plex 
         <li><code>Renderer.cpp</code>의 <code>UpdateFrameSet</code>·<code>DrawSkybox</code>·<code>GetSkyPipeline</code>, <code>Shaders/SkyboxVertexShader.hlsl</code>·<code>SkyboxPixelShader.hlsl</code>, <code>Lighting.hlsli</code>의 t9·s5</li>
       </ul></div>
     </div>
-    <div class="check"><b>확인 포인트</b> — 바닥에 그림자가 떨어지고 F7(광원 공전)로 그림자가 따라온다.<br>F8·F9로 그림자·노멀 매핑을 끄고 켠다.<br>Render Settings 창의 패스 수·배리어 수를 <a href="rendering-analysis.html#c14-8">14.8</a>의 표와 맞춰 본다(<code>Renderer::Render</code> 끝에서 읽으므로 UI 패스와 백버퍼 전이는 빠진 값).<br>Debug Layer에 "SRV를 강제로 unbind" 경고가 없다.<br>Render Settings 창에서 그림자 맵을 미리 볼 수 있다.<br>Lights 창의 Skybox 를 <code>builtin:skyfaces</code> 로 바꾸고 +Z 를 보면 파랑, 오른쪽이 빨강(+X), 위가 초록(+Y)이다(<a href="rendering-analysis.html#c12-14">12.14</a>의 그림).<br><code>Projects/SherlockTestScenes</code> 의 <code>Cubemap</code> 씬을 열면 거칠기 0 의 금속 구에 하늘이 선명하게 비치고 오른쪽으로 갈수록 흐려진다(그림 12-14d).<br>디버그 뷰 6 으로 금속성/거칠기를 확인한다.</div>
+    <div class="check"><b>확인 포인트</b> — 바닥에 그림자가 떨어지고 F7(광원 공전)로 그림자가 따라온다.<br>F8·F9로 그림자·노멀 매핑을 끄고 켠다.<br>Stats 창의 <code>Draws, culling, lights</code> 표에서 패스 수·배리어 수를 <a href="rendering-analysis.html#c14-8">14.8</a>의 표와 맞춰 본다(<code>EndUIPass</code>에서 옮긴 지난 프레임 전체 값).<br>Debug Layer에 "SRV를 강제로 unbind" 경고가 없다.<br>Render Settings 창에서 그림자 맵을 미리 볼 수 있다.<br>Lights 창의 Skybox 를 <code>builtin:skyfaces</code> 로 바꾸고 +Z 를 보면 파랑, 오른쪽이 빨강(+X), 위가 초록(+Y)이다(<a href="rendering-analysis.html#c12-14">12.14</a>의 그림).<br><code>Projects/SherlockTestScenes</code> 의 <code>Cubemap</code> 씬을 열면 거칠기 0 의 금속 구에 하늘이 선명하게 비치고 오른쪽으로 갈수록 흐려진다(그림 12-14d).<br>디버그 뷰 6 으로 금속성/거칠기를 확인한다.</div>
   </div>
 </div>
 <h2 id="s5"><span class="num">5.</span>스텝 8~9: 인터페이스와 D3D12</h2>
@@ -577,12 +577,12 @@ svg text.badge{fill:#fff;font-size:10.5px;font-weight:600;font-family:"IBM Plex 
         <li><a href="rendering-analysis.html#d16">D16</a> 반환 규약과 로그, <a href="rendering-analysis.html#d19">D19</a> 콘솔 서브시스템</li>
       </ul></div>
       <div><h5>함께 볼 소스</h5><ul>
-        <li><code>Core/Log.h/.cpp</code>, <code>SherlockEditor/EditorMain.cpp</code>의 <code>wWinMain</code> 주석</li>
-        <li><code>Core/Profiler.h</code>(<code>ProfileScope</code>·<code>GpuProfileScope</code>) → <code>RHI/CommandList.h</code>의 <code>WriteTimestamp</code> → <code>D3D11Device</code>·<code>D3D12Device</code>의 <code>GetTimestampResults</code></li>
-        <li><code>Core/Paths.h/.cpp</code>, <code>Core/AssetManager.h/.cpp</code>, <code>Editor/DebugUI.cpp</code>(Console·Profiler 창)</li>
+        <li><code>Core/Log.h/.cpp</code>, <code>Core/UsageLog.h/.cpp</code>, <code>SherlockEditor/EditorMain.cpp</code>의 <code>wWinMain</code> 주석</li>
+        <li><code>Core/Profiler.h</code>(<code>ProfileScope</code>·<code>GpuProfileScope</code>·<code>PipelineStatsScope</code>) → <code>RHI/CommandList.h</code>의 <code>WriteTimestamp</code>·<code>BeginPipelineStats</code> → <code>D3D11Device</code>·<code>D3D12Device</code>의 <code>GetTimestampResults</code>·<code>GetPipelineStatsResults</code></li>
+        <li><code>Core/Paths.h/.cpp</code>, <code>Core/AssetManager.h/.cpp</code>, <code>Editor/DebugUI.cpp</code>(Console 창), <code>Editor/StatsPanel.h/.cpp</code>(Stats 창)</li>
       </ul></div>
     </div>
-    <div class="check"><b>확인 포인트</b> — 명령줄에서 실행하면 부모 콘솔에 로그가 붙고, 탐색기에서 실행하면 콘솔이 열리지 않는다(<code>log.allocConsole = true</code>면 새로 연다).<br>Profiler 창에서 CPU 구간과 GPU 구간이 계층으로 보이고 GPU 시간이 CPU 시간과 다르다.<br>같은 모델을 다시 로드하면 AssetManager 캐시 적중이 늘어난다.</div>
+    <div class="check"><b>확인 포인트</b> — 명령줄에서 실행하면 부모 콘솔에 로그가 붙고, 탐색기에서 실행하면 콘솔이 열리지 않는다(<code>log.allocConsole = true</code>면 새로 연다).<br>Stats 창의 <code>CPU scopes</code>·<code>GPU passes</code> 표에서 구간이 계층으로 보이고 GPU 시간이 CPU 시간과 다르다.<br>같은 모델을 다시 로드하면 AssetManager 캐시 적중이 늘어난다.</div>
   </div>
 </div>
 
@@ -762,7 +762,7 @@ SherlockEditor.exe --project=..\..\Projects\TestGame --exit-after=40 --play=1 --
         <li><code>Graphics/RendererDeferred.cpp</code>의 <code>RenderDeferredScene</code><br><code>RendererClusters.cpp</code>의 <code>CullLights</code>·<code>BuildClusters</code>(CPU 비닝, 비교 경로)<br><code>RendererClusterBin.cpp</code>의 <code>DispatchClusterBinning</code>과 <code>Shaders/ClusterBin.hlsli</code>(GPU 비닝)<br><code>RendererSsao.cpp</code>의 <code>UploadSsaoConstants</code>·<code>RenderSsao</code></li>
       </ul></div>
     </div>
-    <div class="check"><b>확인 포인트</b> — SherlockTestScenes 프로젝트의 <code>ManyLights256.json</code> 에서 Render Settings 의 Clustered lights 를 끄고 켜도 화면이 같고 Profiler 의 MainPass(GPU) 시간만 크게 달라진다.<br>디버그 뷰 14(상자당 조명 수)와 15(깊이 슬라이스)로 비닝을 눈으로 본다.<br>GPU clustering·Tile pre-pass 를 꺼도 화면은 같고, Profiler 에서 CPU <code>BuildClusters</code> 와 GPU <code>ClusterBin</code>(<code>BinTile</code>~<code>BinFill</code>) 시간이 바뀐다.<br><code>SsaoBalls.json</code> 에서 디버그 뷰 13 으로 SSAO 만 보고, 환경 패널의 SSAO 반경을 바꿔 본다.</div>
+    <div class="check"><b>확인 포인트</b> — SherlockTestScenes 프로젝트의 <code>ManyLights256.json</code> 에서 Render Settings 의 Clustered lights 를 끄고 켜도 화면이 같고 Stats 창 <code>GPU passes</code> 표의 <code>MainPass</code> 시간만 크게 달라진다.<br>디버그 뷰 14(상자당 조명 수)와 15(깊이 슬라이스)로 비닝을 눈으로 본다.<br>GPU clustering·Tile pre-pass 를 꺼도 화면은 같고, Stats 창에서 CPU <code>BuildClusters</code> 와 GPU <code>ClusterBin</code>(<code>BinTile</code>~<code>BinFill</code>) 시간이 바뀐다.<br><code>SsaoBalls.json</code> 에서 디버그 뷰 13 으로 SSAO 만 보고, 환경 패널의 SSAO 반경을 바꿔 본다.</div>
   </div>
 </div>
 
@@ -849,7 +849,7 @@ SherlockEditor.exe --project=..\..\Projects\TestGame --exit-after=40 --play=1 --
 <dl class="kv">
   <dt>백엔드 전환</dt><dd><code>Assets/Config/engine.ini</code>의 <code>backend = d3d11 | d3d12</code>, 또는 실행 인자 <code>--backend=d3d12</code></dd>
   <dt>시작 씬</dt><dd><code>scene = demo | helmet | sponza</code>, 또는 <code>--scene=</code> (프로젝트가 열려 있으면 <code>scene</code>보다 프로젝트의 시작 씬이 앞서고, <code>--scene=</code>이 가장 우선)</dd>
-  <dt>로그</dt><dd><code>[log]</code>의 <code>level</code>·<code>file</code>·<code>console</code>·<code>allocConsole</code>. 파일은 exe 기준 <code>Logs\SherlockEngine.log</code></dd>
+  <dt>로그</dt><dd><code>[log]</code>의 <code>level</code>·<code>file</code>·<code>console</code>·<code>allocConsole</code>·<code>usageInterval</code>(게임 런타임 사용량 로그 주기). 파일은 exe 기준 <code>Logs\SherlockEngine.log</code></dd>
   <dt>Debug Layer</dt><dd>Debug 빌드에서 켜짐(<code>engine.debuglayer</code>). 종료 시 장치 한 건 외의 Live Object 보고가 없고, 실행 중 경고가 없는지가 대부분 스텝의 합격 기준</dd>
   <dt>스크린샷</dt><dd><code>--screenshot=path</code> (Device 리드백이라 창이 가려져 있어도 정확). 문서의 스크린샷과 나란히 비교</dd>
 </dl>

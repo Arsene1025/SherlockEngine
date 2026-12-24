@@ -300,7 +300,7 @@ for (uint j = 0; j &lt; cell.y; ++j)                                  // t31: �
 </table>
 <ul>
 <li><b>실행 인자</b>: <code>App/AppBase.cpp</code>의 <code>AppBase::ApplyRenderPathOptions</code>가 읽고, 씬 파일에는 저장하지 않습니다. 디버그 뷰는 <code>--debug-view=14</code>·<code>15</code>입니다.</li>
-<li><b>통계</b>: <code>Renderer::Stats</code>의 <code>clusterLightRefs</code>(쌍 수), <code>clusterMaxLights</code>, <code>clusterOverflow</code>, <code>clusterTileRefs</code>, <code>clusterTileMaxLights</code>, <code>clusterGpu</code>입니다. <code>Editor/DebugUI.cpp</code>의 통계 줄과 <code>Editor/EditorAutomation.cpp</code>의 자동 검증 종료 로그("자동 검증: 렌더 통계 … clusterRefs=… overflow=… tileRefs=…")에 나옵니다.</li>
+<li><b>통계</b>: <code>Renderer::Stats</code>의 <code>clusterLightRefs</code>(쌍 수), <code>clusterMaxLights</code>, <code>clusterOverflow</code>, <code>clusterTileRefs</code>, <code>clusterTileMaxLights</code>, <code>clusterGpu</code>입니다. Stats 패널(<code>Editor/StatsPanel.cpp</code>)의 <code>Draws, culling, lights</code> 표와 <code>Editor/EditorAutomation.cpp</code>의 자동 검증 종료 로그("자동 검증: 렌더 통계 … clusterRefs=… overflow=… tileRefs=…")에 나옵니다.</li>
 <li><b>프로파일러 구간</b>: CPU는 <code>BuildClusters</code>(GPU 경로에서는 입력 업로드), GPU는 <code>ClusterBin</code>과 <code>BinView</code>·<code>BinTile</code>·<code>BinCount</code>·<code>BinScan</code>·<code>BinFill</code>이며, 미리보기는 <code>PreviewClusterBin</code> 하나입니다.</li>
 </ul>
 <h3>8-2. 테스트 씬</h3>

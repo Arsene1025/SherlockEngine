@@ -41,7 +41,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <h1>CPU·GPU 동기화와 리소스 상태 학습 문서</h1>
   <p>CPU 와 GPU 가 서로 다른 프레임을 처리하는 동안 데이터가 섞이지 않게 하는 장치 — 프레임 슬롯, 펜스, Present, 리소스 상태와 배리어, 지연 해제, 리드백</p>
   <p>2026-11-25 · 지금까지 이 주제는 <a href="../overview/rendering-analysis.html#c8">rendering-analysis 8장</a>(배리어·프레임 자원)과 <a href="../overview/rendering-analysis.html#c9">9장</a>(두 백엔드)에, 타임스탬프는 <a href="../overview/rendering-analysis.html#c15">15장</a>에, 버퍼 리드백은 <a href="../features/deferred-clustered-ssao/gpu-cluster-binning-record.html#readback">GPU 클러스터 비닝 기록 6장</a>에 나뉘어 있었습니다. 이 문서는 "왜 기다리는가, 언제 기다리는가"를 한 줄기로 다시 설명하고 현재 코드와 맞춥니다. 8장에는 버퍼 배리어가 생기기 전의 설명이 일부 남아 있어서, 어긋나는 곳은 이 문서가 코드를 따랐습니다.</p>
-  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 b1 256 B와 업로드 링 조각, 비 상수 b8 의 갱신 시점, 갱신하지 않은 Dynamic 버퍼의 동작, 비 차폐 맵 전이, D3D11 SRV·UAV 겹침 설명을 고쳤습니다.</p>
+  <p class="foot">기준: 커밋 f3a337e + 작업 트리(2026-11-25). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 2026-11-27: 강조·디졸브·비(36ef141~0e20f6c)에 맞춰 b1 256 B와 업로드 링 조각, 비 상수 b8 의 갱신 시점, 갱신하지 않은 Dynamic 버퍼의 동작, 비 차폐 맵 전이, D3D11 SRV·UAV 겹침 설명을 고쳤습니다.<br>2026-12-24: <code>kMaxTimestamps</code>(128 → 256), <code>kMaxPipelineStats</code>(4)와 파이프라인 통계 리드백, <code>Device::GetLastWaitMs</code>와 D3D11 VSync의 <code>UIPass</code> 대기, Stats 패널(<code>Editor/StatsPanel.cpp</code>) 위치를 반영했습니다.</p>
   <div class="box"><p><b>이 문서를 읽는 법.</b></p><ul><li>1장은 왜 동기화가 필요한가</li><li>2~4장은 시간 축의 동기화(프레임 슬롯·펜스·Present)</li><li>5장은 CPU 가 매 프레임 쓰는 메모리</li><li>6~7장은 한 프레임 안의 순서(리소스 상태와 배리어, D3D11 의 대응)</li><li>8~9장은 GPU 결과를 CPU 로 읽기와 해제 미루기</li><li>10장은 코드 지도</li><li>11장은 실험</li><li>12장은 함정과 한계</li><li>13장은 공부할 개념과 참고 문서</li></ul><p>컴퓨트의 UAV 배리어는 <a href="../study/compute-uav-study.html">컴퓨트·UAV 학습</a>, 바인딩과 디스크립터 힙은 <a href="../study/binding-study.html">바인딩 학습</a>, RHI 전체 구조는 <a href="../study/rhi-pso-study.html">RHI·PSO 학습</a>, 패스 순서는 <a href="../study/frame-structure-study.html">프레임 구조 학습</a>에 있어 여기서는 링크만 겁니다.</p></div>
   <div class="box warn"><b>숫자에 대해.</b> 프레임 수·링 크기·슬롯 수는 코드의 상수입니다. "몇 프레임 늦게 읽히는가"는 상수에서 따라 계산한 값입니다 <span class="tag chk">계산값</span>. 실제로 측정해 기록된 값은 클러스터 통계 리드백 한 건뿐이고 <span class="tag ok">확인함</span>으로 표시했습니다. 대기 시간(ms)은 기록된 측정이 없어 적지 않았습니다.</div>
 </header>
@@ -92,7 +92,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>펜스 값</td><td><code>m_fenceValues[kFrameCount]</code>. 펜스 객체 <code>m_fence</code> 는 하나</td><td>없음</td><td>슬롯을 다시 쓸 때 기다릴 값</td></tr>
 <tr><td>Dynamic 데이터</td><td>업로드 링 <code>m_rings[kFrameCount]</code>, 슬롯마다 8 MB</td><td>Dynamic 버퍼마다 <code>ID3D11Buffer</code> 2개 (<code>D3D11Buffer::buffers</code>)</td><td>5장</td></tr>
 <tr><td>지연 해제 목록</td><td><code>m_garbage[kFrameCount]</code></td><td>없음 (드라이버가 붙들어 줌)</td><td>9장</td></tr>
-<tr><td>타임스탬프 쿼리</td><td>쿼리 힙의 <code>kMaxTimestamps</code>(128)칸 구간 하나</td><td>쿼리 세트 6개를 따로 돌림 (<code>kTimestampSets</code>)</td><td>8장</td></tr>
+<tr><td>타임스탬프·파이프라인 통계 쿼리</td><td>타임스탬프 쿼리 힙의 <code>kMaxTimestamps</code>(256)칸 구간 하나, 파이프라인 통계 쿼리 힙의 <code>kMaxPipelineStats</code>(4)칸 구간 하나</td><td>쿼리 세트 6개를 따로 돌림 (<code>kTimestampSets</code>, 세트마다 타임스탬프·파이프라인 통계 쿼리 포함)</td><td>8장</td></tr>
 </table>
 <p>디스크립터에는 프레임별 링이 없습니다. <code>ResourceSet</code> 은 셰이더 가시 힙에서 연속 범위를 영구히 받고(<code>D3D12DescriptorHeap</code> 의 bump + free list), 드로우 때는 테이블 시작 핸들만 넘깁니다. 프레임마다 바뀌는 상수버퍼는 디스크립터가 아니라 루트 CBV 의 GPU 주소로 넘기므로 디스크립터를 매 프레임 새로 쓸 일이 없습니다. 자세한 구조는 <a href="../study/binding-study.html">바인딩 학습</a>에 있습니다.</p>
 <p><code>GraphicsConfig.h</code> 주석은 "<code>kFrameCount</code> 가 1..3 중 어느 값이든 화면은 같아야 함. 다르면 이전 프레임 데이터에 기대는 버그가 있다는 뜻"이라고 적어 둡니다. 값 1 이면 <code>Engine::Render</code> 의 <code>BeginFrame</code> 마다 앞 프레임의 GPU 일이 끝나기를 기다리므로 겹침이 크게 줄어듭니다. 다만 게임 업데이트와 ImGui <code>OnGUI</code> 는 <code>BeginFrame</code> 보다 먼저 돌아 여전히 겹칩니다. 3 이면 CPU 가 두 프레임 앞설 수 있습니다. 값을 바꾸어도 화면이 같다는 확인은 <a href="../features/roadmap/rhi-roadmap-plan.html#compute">RHI 로드맵</a>의 검증 항목으로 적혀 있습니다.</p>
@@ -139,6 +139,7 @@ m_allocators[m_frameIndex]-&gt;Reset();  m_list-&gt;Reset(...);</code></pre>
 </table>
 <p>tearing 지원은 <code>IDXGIFactory5::CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING)</code> 로 확인하고, 지원하면 스왑체인을 <code>DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING</code> 로 만듭니다(<code>ResizeBuffers</code> 도 같은 플래그).</p><p>vsync 는 다음 세 곳에서 바꿉니다.</p><ul><li><code>engine.vsync</code> (기본 끔)</li><li>Render Settings 의 VSync 체크박스 (<code>Editor/DebugUI.cpp</code>)</li><li>에디터의 F3 (<code>EditorApp</code>)</li></ul>
 <p>입력 지연은 CPU 가 GPU 보다 얼마나 앞서 가는가로 정해집니다. D3D12 에서는 <code>kFrameCount</code> 의 펜스 대기가 CPU 를 붙잡는 첫 장치이고, DXGI 의 Present 큐가 둘째입니다. <code>D3D11Device.h</code> 의 타임스탬프 주석은 "DXGI 가 최대 3프레임을 큐에 둘 수 있어"라고 적고 있고, D3D11 에서는 이 DXGI 의 Present 큐(최대 3프레임)가 유일한 제한입니다. 엔진은 <code>SetMaximumFrameLatency</code> 나 waitable 스왑체인(<code>GetFrameLatencyWaitableObject</code>)을 쓰지 않습니다.</p>
+<p>각 백엔드는 CPU 대기 시간을 <code>Device::GetLastWaitMs()</code>로 돌려줍니다(D3D12는 <code>BeginFrame</code> 펜스 대기 + <code>EndFrame</code> Present 시간, D3D11은 <code>EndFrame</code> Present 시간). <code>Engine::Render</code>는 <code>Device::BeginFrame</code>을 CPU 구간 <code>Device::BeginFrame</code>으로 감싸고, 이 대기 시간을 <code>Profiler::SetFrameWaitMs</code>로 넘겨 Stats 패널이 CPU 작업 시간과 대기 시간을 분리해 보여 주도록 합니다. 또한 VSync를 켠 D3D11에서는 <code>UIPass</code> GPU 타임스탬프 구간에 화면 갱신 대기가 섞이는 것이 확인되어 <span class="tag ok">확인함</span>, Stats 패널의 병목 판정에서는 이 값을 GPU 작업 시간에서 뺍니다.</p>
 </section>
 
 <section id="dynamic">
@@ -232,7 +233,7 @@ m_allocators[m_frameIndex]-&gt;Reset();  m_list-&gt;Reset(...);</code></pre>
 <tr><td><code>BeginRenderPass</code></td><td>-</td><td>attachment 와 겹치는 SRV·UAV 슬롯을 풂 (<code>Stats::srvUnbinds</code>·<code>uavUnbinds</code>, 읽기 전용 깊이는 풀지 않음)</td></tr>
 <tr><td><code>EndRenderPass</code></td><td><code>m_inPass</code> 만 내림</td><td><code>OMSetRenderTargets(0, …)</code> 로 타깃을 풂</td></tr>
 </table>
-<p>전이 배리어는 두 백엔드가 같게 셉니다. 실제로 상태가 바뀐 <code>Barrier</code> 만 <code>barriers</code> 에 들어갑니다.</p><p>다른 점은 <code>UavBarrier</code> 입니다. D3D12 는 실제 배리어를 기록하며 <code>barriers</code> 를 올리고, D3D11 은 <code>CheckUavState</code> 만 부르고 세지 않습니다. 그래서 GPU 클러스터 비닝(기본 켬)이나 GPU 파티클이 도는 장면에서는 D3D12 쪽 값이 <code>UavBarrier</code> 호출 수만큼 큽니다.</p><p>D3D11 쪽에만 <code>srvUnbinds</code>·<code>uavUnbinds</code> 가 올라갑니다. 디버그 패널(<code>Editor/DebugUI.cpp</code>)의 "passes … barriers …" 줄은 <code>Renderer::EndUIPass</code> 가 읽은 값이라 한 프레임 늦게 보입니다.</p>
+<p>전이 배리어는 두 백엔드가 같게 셉니다. 실제로 상태가 바뀐 <code>Barrier</code> 만 <code>barriers</code> 에 들어갑니다.</p><p>다른 점은 <code>UavBarrier</code> 입니다. D3D12 는 실제 배리어를 기록하며 <code>barriers</code> 를 올리고, D3D11 은 <code>CheckUavState</code> 만 부르고 세지 않습니다. 그래서 GPU 클러스터 비닝(기본 켬)이나 GPU 파티클이 도는 장면에서는 D3D12 쪽 값이 <code>UavBarrier</code> 호출 수만큼 큽니다.</p><p>D3D11 쪽에만 <code>srvUnbinds</code>·<code>uavUnbinds</code> 가 올라갑니다. Stats 패널(<code>Editor/StatsPanel.cpp</code>)의 <code>Draws, culling, lights</code> 표에 나오는 <code>passes</code>·<code>barriers</code> 값은 <code>Renderer::EndUIPass</code> 가 읽은 값이라 한 프레임 늦게 보입니다.</p>
 <p>D3D11 로만 개발하면 배리어를 빠뜨려도 화면이 맞게 나옵니다. 그래서 배리어가 맞는지는 D3D12 Debug Layer(Debug 빌드)와 GPU 기반 검증(<code>--gpu-validation=1</code>, 매우 느림)으로만 확인됩니다. D3D12 백엔드 자체도 몇 가지를 미리 잡습니다.</p><ul><li>읽기 전용 깊이 패스인데 깊이가 <code>DepthRead</code> 가 아니면 <code>BeginRenderPass</code> 가 에러를 한 번 남깁니다.</li><li>UAV·SRV 로 바인딩한 상태 추적 버퍼가 맞는 상태가 아니면 <code>ApplyBindings</code> 가 에러를 한 번 남깁니다.</li></ul>
 </section>
 
@@ -242,6 +243,7 @@ m_allocators[m_frameIndex]-&gt;Reset();  m_list-&gt;Reset(...);</code></pre>
 <table>
 <tr><th>무엇</th><th>D3D12</th><th>D3D11</th><th>지연</th></tr>
 <tr><td>GPU 타임스탬프 (<code>Profiler</code>, <code>GpuProfileScope</code>)</td><td><code>EndQuery(TIMESTAMP)</code><br>→ <code>EndFrame</code> 이 슬롯 구간을 READBACK 버퍼로 <code>ResolveQueryData</code><br>→ 슬롯을 다시 쓰는 <code>BeginFrame</code> 이 펜스 대기 직후 <code>ReadTimestamps</code></td><td>프레임마다 <code>TIMESTAMP_DISJOINT</code> + <code>TIMESTAMP</code> 쿼리<br>세트 6개를 돌려 6프레임 뒤 <code>GetData(DONOTFLUSH)</code><br>준비 안 됐거나 disjoint 면 버림</td><td>D3D12 2프레임, D3D11 6프레임 뒤 <code>BeginFrame</code> 에서 읽힘 <span class="tag chk">계산값</span></td></tr>
+<tr><td>파이프라인 통계 (<code>PipelineStatsScope</code>)</td><td><code>BeginQuery</code>/<code>EndQuery(PIPELINE_STATISTICS)</code> (슬롯 <code>kMaxPipelineStats = 4</code>)<br>→ <code>EndFrame</code> 이 READBACK 버퍼로 <code>ResolveQueryData</code><br>→ 슬롯을 다시 쓰는 <code>BeginFrame</code> 이 펜스 대기 직후 <code>ReadPipelineStats</code></td><td><code>D3D11_QUERY_PIPELINE_STATISTICS</code> (세트당 4개, 6세트)<br>6프레임 뒤 <code>GetData(DONOTFLUSH)</code></td><td>타임스탬프와 같음 (D3D12 2프레임, D3D11 6프레임 뒤 <code>BeginFrame</code>) <span class="tag chk">계산값</span></td></tr>
 <tr><td>Staging 버퍼 (<code>ReadStagingBuffer</code>, 클러스터 통계)</td><td>완료를 확인하지 않음. 호출자가 <code>kFrameCount</code> 프레임 지난 복사만 읽어야 함</td><td><code>Map(READ, DO_NOT_WAIT)</code>. 아직이면 false</td><td>4칸 링(<code>kClusterStatsSlots</code>), 2프레임 이상 지난 칸부터</td></tr>
 <tr><td>스크린샷 (<code>RequestBackBufferReadback</code>)</td><td>Close 전에 복사 기록, Signal 뒤 <code>WaitForGpu</code></td><td>Present 전에 staging 복사 + <code>Map(READ)</code></td><td>없음 (그 프레임에 CPU 가 기다림)</td></tr>
 </table>
@@ -268,20 +270,20 @@ m_allocators[m_frameIndex]-&gt;Reset();  m_list-&gt;Reset(...);</code></pre>
 <h2>10. 코드 지도</h2>
 <table>
 <tr><th>무엇</th><th>위치</th><th>하는 일</th></tr>
-<tr><td>프레임 수·타임스탬프 칸</td><td><code>RHI/GraphicsConfig.h</code> — <code>kFrameCount</code>, <code>kMaxTimestamps</code></td><td>2, 128</td></tr>
+<tr><td>프레임 수·쿼리 칸</td><td><code>RHI/GraphicsConfig.h</code> — <code>kFrameCount</code>, <code>kMaxTimestamps</code>, <code>kMaxPipelineStats</code></td><td>2, 256, 4</td></tr>
 <tr><td>상태 열거</td><td><code>RHI/RenderPassTypes.h</code> — <code>ResourceState</code></td><td>상태 11개, <code>ToString</code></td></tr>
-<tr><td>배리어 인터페이스</td><td><code>RHI/CommandList.h</code> — <code>Barrier</code>, <code>UavBarrier</code>, <code>CopyBuffer</code>, <code>WriteTimestamp</code></td><td>"after 만 말한다" 규칙, 버퍼 상태의 프레임 끝 복귀</td></tr>
-<tr><td>프레임 경계·리드백 인터페이스</td><td><code>RHI/Device.h</code> — <code>BeginFrame</code>, <code>EndFrame</code>, <code>GetTimestampResults</code>, <code>ReadStagingBuffer</code>, <code>BeginResourceUploads</code></td><td>두 백엔드가 지킬 의미</td></tr>
+<tr><td>배리어·쿼리 인터페이스</td><td><code>RHI/CommandList.h</code> — <code>Barrier</code>, <code>UavBarrier</code>, <code>CopyBuffer</code>, <code>WriteTimestamp</code>, <code>BeginPipelineStats</code>, <code>EndPipelineStats</code></td><td>"after 만 말한다" 규칙, 버퍼 상태의 프레임 끝 복귀, 타임스탬프·파이프라인 통계 쿼리</td></tr>
+<tr><td>프레임 경계·리드백 인터페이스</td><td><code>RHI/Device.h</code> — <code>BeginFrame</code>, <code>EndFrame</code>, <code>GetTimestampResults</code>, <code>GetPipelineStatsResults</code>, <code>GetLastWaitMs</code>, <code>ReadStagingBuffer</code>, <code>BeginResourceUploads</code></td><td>두 백엔드가 지킬 의미</td></tr>
 <tr><td>펜스·프레임 자원</td><td><code>RHI/D3D12/D3D12Device.cpp</code> — <code>InitFrameResources</code>, <code>BeginFrame</code>, <code>EndFrame</code>, <code>WaitForGpu</code></td><td>할당자 2, 링 2×8 MB, 펜스 대기·Signal</td></tr>
 <tr><td>업로드 링</td><td><code>D3D12Device::AllocateUpload</code>, <code>UpdateBuffer</code></td><td>256 B 정렬 조각, 가득 차면 에러 1회</td></tr>
 <tr><td>동기 업로드</td><td><code>D3D12Device::RecordUpload</code>, <code>FlushUploads</code></td><td>업로드 리스트 실행 후 <code>WaitForGpu</code></td></tr>
 <tr><td>지연 해제</td><td><code>D3D12Device::DeferRelease</code>, <code>DeferFree</code>, <code>ReleaseGarbage</code>, <code>ReleaseTextureNow</code></td><td>슬롯별 지연 해제 목록</td></tr>
 <tr><td>D3D12 배리어</td><td><code>RHI/D3D12/D3D12CommandList.cpp</code> — <code>Barrier</code>, <code>UavBarrier</code>, <code>TrackBufferState</code>, <code>ResetBufferStates</code>; <code>D3D12Convert::ToD3D12</code>, <code>TransitionBarrier</code></td><td>추적 상태를 before 로 한 Transition 하나씩</td></tr>
 <tr><td>D3D11 배리어</td><td><code>RHI/D3D11/D3D11CommandList.cpp</code> — <code>Barrier</code>, <code>UnbindShaderResourcesOf</code>, <code>UnbindUavsOf</code>, <code>CheckUavState</code></td><td>상태 기록 + 겹치는 바인딩 풀기</td></tr>
-<tr><td>D3D11 Dynamic·쿼리</td><td><code>RHI/D3D11/D3D11Device.cpp</code> — <code>UpdateBuffer</code>, <code>WriteTimestamp</code>, <code>ResolveTimestamps</code>, <code>ReadStagingBuffer</code></td><td><code>WRITE_DISCARD</code>, 쿼리 세트 6개, <code>DO_NOT_WAIT</code></td></tr>
+<tr><td>D3D11 Dynamic·쿼리</td><td><code>RHI/D3D11/D3D11Device.cpp</code> — <code>UpdateBuffer</code>, <code>WriteTimestamp</code>, <code>ResolveTimestamps</code>, <code>GetPipelineStatsResults</code>, <code>ReadStagingBuffer</code></td><td><code>WRITE_DISCARD</code>, 쿼리 세트 6개(타임스탬프·파이프라인 통계), <code>DO_NOT_WAIT</code></td></tr>
 <tr><td>스왑체인</td><td><code>D3D12Device::InitSwapChain</code>, <code>D3D11Device::InitDirect3D</code>, 두 <code>EndFrame</code></td><td>FLIP_DISCARD, 백버퍼 3 / 2, tearing</td></tr>
 <tr><td>렌더러의 배리어</td><td><code>Graphics/Renderer.cpp</code> — <code>Render</code>, <code>RenderScenePass</code><br><code>RendererPost.cpp</code> — <code>RenderPostPass</code>, <code>DispatchBlurCompute</code>, <code>ApplyHdrEffects</code><br><code>RendererTargets.cpp</code> — <code>BeginUIPass</code>, <code>EndUIPass</code><br><code>RendererShadow.cpp</code> — <code>RenderShadowAtlasPass</code><br><code>RendererRain.cpp</code> — <code>RenderRainOcclusionPass</code></td><td>그림 3 의 전이, 비 차폐 맵의 DepthWrite → ShaderResource(프레임 셋 t24)</td></tr>
-<tr><td>GPU 시간</td><td><code>Core/Profiler.cpp</code> — <code>Profiler::BeginFrame</code>; <code>Core/Engine.cpp</code> — <code>Engine::Render</code> 의 <code>GpuProfileScope</code></td><td>지연된 결과를 <code>frameNumber</code> 로 짝 맞춤</td></tr>
+<tr><td>GPU 시간·대기</td><td><code>Core/Profiler.cpp</code> — <code>Profiler::BeginFrame</code>, <code>SetFrameWaitMs</code>; <code>Core/Engine.cpp</code> — <code>Engine::Render</code> 의 <code>ProfileScope("Device::BeginFrame")</code>, <code>GpuProfileScope</code>; <code>Editor/StatsPanel.cpp</code></td><td>지연된 결과를 <code>frameNumber</code> 로 짝 맞춤, 대기 시간 분리 표시</td></tr>
 <tr><td>통계 리드백</td><td><code>Graphics/RendererClusterBin.cpp</code> — <code>ReadGpuClusterStats</code>, <code>DispatchClusterBinning</code></td><td>4칸 Staging 링</td></tr>
 </table>
 </section>
@@ -289,9 +291,9 @@ m_allocators[m_frameIndex]-&gt;Reset();  m_list-&gt;Reset(...);</code></pre>
 <section id="lab">
 <h2>11. 실험</h2>
 <h3>E1. 백엔드를 바꿔 barriers 값 비교 <span class="tag chk">예상</span></h3>
-<p>같은 씬을 <code>--backend=d3d11</code> 과 <code>--backend=d3d12</code> 로 열고 Render Settings 의 "passes … barriers …" 줄을 봅니다. 클러스터 비닝(<code>--cluster-gpu=0</code>)과 파티클을 끈 씬이면 두 값이 같아야 합니다. 켜면 D3D12 쪽이 <code>UavBarrier</code> 호출 수만큼 커야 합니다(7장). 그 밖의 차이는 한쪽 백엔드의 "이미 그 상태면 아무 일도 없음" 처리가 어긋났다는 뜻입니다.</p>
+<p>같은 씬을 <code>--backend=d3d11</code> 과 <code>--backend=d3d12</code> 로 열고 Stats 패널의 <code>Draws, culling, lights</code> 표에서 <code>passes</code>·<code>barriers</code> 값을 봅니다. 클러스터 비닝(<code>--cluster-gpu=0</code>)과 파티클을 끈 씬이면 두 값이 같아야 합니다. 켜면 D3D12 쪽이 <code>UavBarrier</code> 호출 수만큼 커야 합니다(7장). 그 밖의 차이는 한쪽 백엔드의 "이미 그 상태면 아무 일도 없음" 처리가 어긋났다는 뜻입니다.</p>
 <h3>E2. vsync 와 tearing <span class="tag chk">예상</span></h3>
-<p>에디터에서 F3 으로 vsync 를 켜고 끄며 프로파일러의 CPU "Present" 구간과 프레임률을 봅니다. vsync 를 켜면 프레임률이 주사율에 묶이고 대기가 Present(또는 D3D12 의 <code>BeginFrame</code> 펜스 대기)로 옮겨 가야 합니다. 체크박스 옆의 "(tearing OK)"가 안 보이는 환경에서는 vsync 를 꺼도 창 모드에서 주사율에 묶일 수 있습니다.</p>
+<p>에디터에서 F3 으로 vsync 를 켜고 끄며 Stats 패널 상단의 <code>wait</code>·프레임률과 <code>CPU scopes</code> 표의 <code>Present</code>·<code>Device::BeginFrame</code> 구간을 봅니다. vsync 를 켜면 프레임률이 주사율에 묶이고 대기가 Present(또는 D3D12 의 <code>Device::BeginFrame</code> 펜스 대기)로 옮겨 가야 합니다. 체크박스 옆의 "(tearing OK)"가 안 보이는 환경에서는 vsync 를 꺼도 창 모드에서 주사율에 묶일 수 있습니다.</p>
 <h3>E3. kFrameCount 를 1, 3 으로 빌드 <span class="tag chk">예상</span></h3>
 <p><code>GraphicsConfig.h</code> 의 값을 바꿔 다시 빌드하고 같은 씬의 스크린샷을 비교합니다. 화면은 같아야 하고, 1 에서는 렌더 기록과 GPU 실행이 겹치지 않아 GPU 가 느린 씬에서 프레임 시간이 늘어야 합니다. Staging 리드백은 <code>kFrameCount</code> 프레임 지난 복사만 읽으므로 3 에서도 규칙이 지켜집니다.</p>
 <h3>E4. 배리어 하나를 빼고 검증 레이어 보기 <span class="tag chk">예상</span></h3>

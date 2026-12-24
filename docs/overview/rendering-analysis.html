@@ -527,7 +527,7 @@ h2,h3,.decision,.phase,tr[id],.part{scroll-margin-top:16px}
   <div><div class="k">실행 파일</div><div class="v">SherlockEditor · SherlockGame<small>엔진은 DLL 하나(SherlockEngine.dll). 두 exe 와 프로젝트 스크립트 DLL 이 그것을 공유</small></div></div>
   <div><div class="k">그리는 것</div><div class="v">씬 파일 · glTF 모델<small>PBR(Cook-Torrance GGX) + IBL, 광원 최대 8개, 그림자(방향광 CSM 최대 4단 · 스팟/포인트 아틀라스 · 5×5 PCF), 노멀 매핑, sRGB, HDR 큐브맵 스카이박스</small></div></div>
   <div><div class="k">셰이더</div><div class="v">HLSL · SM 5.0 DXBC<small>한 번 컴파일한 바이트코드를 두 백엔드가 함께 씀</small></div></div>
-  <div><div class="k">기준 시점</div><div class="v">2026-10-08 작업 트리 + 그림자 장은 2026-11-03<small>커밋 4595bb0 기준 본문.<br>그림자는 11.8절·20.21·20.22절이 2026-11-03 작업 트리(커밋 cd5f680 + 미커밋) 기준.<br>셰이더 헤더 구성(10.1·10.3·10.4절)은 2026-11-17 커밋 45f796c 기준.<br>게임 UI(1.2 폴더, 4.10, 10.3·10.6, 15.5, 16.12, 17.17, 20.31)는 2026-11-24 작업 트리(커밋 3d19842 + 미커밋) 기준.<br>프레임 흐름과 RHI 서술(4.7~4.12·4.15, 6.10·6.12·6.13, 7.7, 8.5·8.7·8.10, 9.1·9.3·9.11, 12.2, 14.8, D21·D22, 22.1·22.4, 부록 D 의 --cam-orbit)은 커밋 f3a337e + 작업 트리(2026-11-25) 기준</small></div></div>
+  <div><div class="k">기준 시점</div><div class="v">2026-10-08 작업 트리 + 2026-12-24 갱신<small>커밋 4595bb0 기준 본문.<br>그림자는 11.8절·20.21·20.22절이 2026-11-03 작업 트리(커밋 cd5f680 + 미커밋) 기준.<br>셰이더 헤더 구성(10.1·10.3·10.4절)은 2026-11-17 커밋 45f796c 기준.<br>게임 UI(1.2 폴더, 4.10, 10.3·10.6, 15.5, 16.12, 17.17, 20.31)는 2026-11-24 작업 트리(커밋 3d19842 + 미커밋) 기준.<br>프레임 흐름과 RHI 서술(4.7~4.12·4.15, 6.10·6.12·6.13, 7.7, 8.5·8.7·8.10, 9.1·9.3·9.11, 12.2, 14.8, D21·D22, 22.1·22.4, 부록 D 의 --cam-orbit)은 커밋 f3a337e + 작업 트리(2026-11-25) 기준.<br>2026-12-24: Stats 패널(<code>Editor/StatsPanel</code>), Profiler 확장·상수(<code>kMaxTimestamps</code> = 256, <code>kMaxPipelineStats</code> = 4), RHI 파이프라인 통계·VRAM·렌더 텍스처 조회, 게임 사용량 로그(<code>Core/UsageLog</code>)와 실행 인자(<code>--pipeline-stats=1</code>)를 반영했습니다.</small></div></div>
 </div>
 
 <div class="callout">
@@ -673,7 +673,7 @@ h2,h3,.decision,.phase,tr[id],.part{scroll-margin-top:16px}
 <div class="tbl"><table>
 <thead><tr><th>프로젝트</th><th>종류와 산출물</th><th>컴파일하는 것</th></tr></thead>
 <tbody>
-<tr><td class="mono">SherlockEngine</td><td><code>DynamicLibrary</code><span class="sub">x64\&lt;구성&gt;\SherlockEngine.dll + 가져오기 라이브러리 .lib</span></td><td><code>Core/</code>, <code>RHI/</code>(두 백엔드와 <code>DXBC/</code> 포함), <code>Graphics/</code>, <code>Scene/</code><br><code>App/</code>(<code>AppBase</code>·<code>GameApp</code>, 진입점 함수 <code>EntryPoints</code>)<br><code>Editor/</code>(<code>EditorApp</code>·<code>Editor</code>·<code>ContentBrowser</code>·<code>ScriptCreator</code>·<code>GameBuilder</code>·<code>DebugUI</code>·<code>ProjectLauncher</code>·<code>ProjectGenerator</code>·<code>EditorHistory</code>·<code>EditorAutomation</code>)<br><code>UI/</code>(게임 UI).<br><code>SHERLOCK_ENGINE_EXPORTS</code> 를 정의합니다.<br>셰이더 77개(2026-12-10 반사 프로브 기준)의 <code>FxCompile</code> 과 <code>Shaders\</code>·<code>Assets\</code> 복사 타깃도 이 프로젝트에 있습니다.</td></tr>
+<tr><td class="mono">SherlockEngine</td><td><code>DynamicLibrary</code><span class="sub">x64\&lt;구성&gt;\SherlockEngine.dll + 가져오기 라이브러리 .lib</span></td><td><code>Core/</code>, <code>RHI/</code>(두 백엔드와 <code>DXBC/</code> 포함), <code>Graphics/</code>, <code>Scene/</code><br><code>App/</code>(<code>AppBase</code>·<code>GameApp</code>, 진입점 함수 <code>EntryPoints</code>)<br><code>Editor/</code>(<code>EditorApp</code>·<code>Editor</code>·<code>ContentBrowser</code>·<code>ScriptCreator</code>·<code>GameBuilder</code>·<code>DebugUI</code>·<code>StatsPanel</code>·<code>ProjectLauncher</code>·<code>ProjectGenerator</code>·<code>EditorHistory</code>·<code>EditorAutomation</code>)<br><code>UI/</code>(게임 UI).<br><code>SHERLOCK_ENGINE_EXPORTS</code> 를 정의합니다.<br>셰이더 77개(2026-12-10 반사 프로브 기준)의 <code>FxCompile</code> 과 <code>Shaders\</code>·<code>Assets\</code> 복사 타깃도 이 프로젝트에 있습니다.</td></tr>
 <tr><td class="mono">SherlockEditor</td><td><code>Application</code><span class="sub">SherlockEditor.exe</span></td><td><code>SherlockEditor/EditorMain.cpp</code> 하나. <code>wWinMain</code> 이 엔진 DLL 의 <code>RunEditor()</code> 를 부릅니다.</td></tr>
 <tr><td class="mono">SherlockGame</td><td><code>Application</code><span class="sub">SherlockGame.exe</span></td><td><code>SherlockGame/GameMain.cpp</code> 하나. <code>wWinMain</code> 이 <code>RunGame()</code> 을 부르고, <code>GameApp</code> 은 엔진 DLL 안에 있습니다.</td></tr>
 <tr><td class="mono">SampleScripts</td><td><code>DynamicLibrary</code><span class="sub">Projects\Sample\Binaries\&lt;구성&gt;\SampleScripts.dll</span></td><td><code>Projects\Sample\Scripts\**\*.cpp</code>. 에디터의 생성기가 Sample 폴더에 만든 프로젝트 파일(<a href="#c17-13">17.13절</a>)을 엔진 솔루션에도 넣은 것이라 엔진과 함께 빌드됩니다.</td></tr>
@@ -730,9 +730,9 @@ vcpkg.json                  <span class="cm">의존성 매니페스트 (1.4절)<
 .editorconfig               <span class="cm">인코딩·줄 끝 규약 (1.3절)</span>
 SherlockEngine\             <span class="cm">엔진 DLL. "엔진 루트"</span>
 ├─ pch.h, pch.cpp
-├─ App\         AppBase, GameApp, EditorApp, Editor, ContentBrowser, DebugUI, ScriptCreator,
-│               GameBuilder, ProjectLauncher, ProjectGenerator, EntryPoints  <span class="cm">← 모두 DLL 에</span>
-├─ Core\        Engine, Config, Log, Paths, Project, Time, GameTimer, Input, Profiler, AssetManager,
+├─ App\         AppBase, GameApp, EditorApp, Editor, ContentBrowser, DebugUI, StatsPanel, ScriptCreator,
+│               GameBuilder, ProjectLauncher, ProjectGenerator, EntryPoints  <span class="cm">← 모두 DLL 에 (에디터 파일은 Editor\)</span>
+├─ Core\        Engine, Config, Log, UsageLog, Paths, Project, Time, GameTimer, Input, Profiler, AssetManager,
 │               ScriptModule, EngineApi.h
 ├─ Scene\       Scene, GameObject, Transform, Camera, CameraComponent, Behaviour, Script,
 │               SceneSerializer, Material.h, Light.h
@@ -867,6 +867,7 @@ vcpkg_installed\, docs\, images\, logs\
 <tr><td class="mono">log.file</td><td class="mono">Logs\SherlockEngine.log</td><td><code>AppBase::InitLogger</code></td><td>exe 폴더 기준 상대 경로. 비우면 파일로 남기지 않음</td></tr>
 <tr><td class="mono">log.console</td><td class="mono">true</td><td><code>AppBase::InitLogger</code></td><td>콘솔 출력. 명령줄에서 실행하면 부모 콘솔에 붙음</td></tr>
 <tr><td class="mono">log.allocConsole</td><td class="mono">false</td><td><code>AppBase::InitLogger</code></td><td><code>true</code> 면 콘솔이 없을 때 새 콘솔 창을 엶</td></tr>
+<tr><td class="mono">log.usageInterval</td><td class="mono">5</td><td><code>GameApp::OnInitialize</code></td><td>게임 런타임 사용량 로그(<code>UsageLog</code>) 주기(초). 0 이면 끄고, 0 보다 크면 0.5 초 미만은 0.5 초로 올림</td></tr>
 </tbody></table></div>
 
 <p>모든 키는 실행 인자 <code>--section.key=value</code> 로 덮어쓸 수 있고, <code>--backend=</code> 와 <code>--scene=</code> 은 각각 <code>engine.backend</code>·<code>engine.scene</code> 의 짧은 이름입니다(<a href="#app-d">부록 D</a>). 게임 빌드(File &gt; Build Game…)는 빌드 폴더에 복사한 <code>engine.ini</code> 의 끝에 <code>[game]</code> 절을 덧붙여 시작 씬과 제목을 기록하고, 원본은 건드리지 않습니다.</p>
@@ -1032,6 +1033,7 @@ Time m_time;
 <p>한 층 위의 <code>~AppBase()</code> 도 "초기화한 것만, 초기화의 역순으로" 정리합니다.</p>
 <ol>
   <li><code>DestroyWindow</code>. 이 함수는 <code>WM_DESTROY</code> 를 동기적으로 보내므로 전역 <code>g_appBase</code> 가 아직 살아 있을 때 불러야 합니다. 그다음 <code>g_appBase = nullptr</code>.</li>
+  <li><code>UsageLog::Stop()</code> — 게임 런타임에서 사용량 로그가 켜져 있었으면 백그라운드 샘플링 스레드를 멈추고 요약 줄을 남깁니다(엔진과 로그가 아직 살아 있을 때).</li>
   <li><code>m_engine.Shutdown()</code> — 위 표의 여섯 단계.</li>
   <li><code>ImGui_ImplWin32_Shutdown()</code>, <code>ImGui::DestroyContext()</code>. 각각 <code>m_guiWin32Initialized</code>·<code>m_guiContextCreated</code> 가 참일 때만 부릅니다. 초기화가 도중에 실패해도 소멸자가 안전하도록, 실제로 초기화된 것만 플래그로 기록해 둡니다.</li>
   <li><code>Log::Info("종료.")</code>, <code>Log::Shutdown()</code>. 로그를 엔진보다 늦게 닫으므로 Device 가 종료하면서 남기는 Debug Layer 메시지가 파일에 들어갑니다.</li>
@@ -1048,7 +1050,8 @@ Time m_time;
 <tr><td class="mono">AppBase::m_scripts</td><td><code>App/AppBase.h</code></td><td>열린 프로젝트의 스크립트 DLL(<code>ScriptModule</code>). 전역은 아니지만 레지스트리에 이름을 넣고 빼므로 여기 적습니다. 소멸자는 DLL 을 내리지 않습니다(엔진이 씬을 비우는 시점이 더 늦을 수 있음, <a href="#c17-13">17.13절</a>)</td></tr>
 <tr><td class="mono">Log::</td><td><code>Core/Log.h</code></td><td>자유 함수 묶음과 파일 지역 상태(싱크, 히스토리, 뮤텍스). 어느 계층에서든 부릅니다</td></tr>
 <tr><td class="mono">Paths::</td><td><code>Core/Paths.h</code></td><td>exe 폴더, 엔진 루트, 프로젝트 루트. <code>AppBase::OpenProject</code> 가 루트를 바꿉니다</td></tr>
-<tr><td class="mono">Profiler::</td><td><code>Core/Profiler.h</code></td><td>CPU·GPU 구간 기록. <code>ProfileScope</code>·<code>GpuProfileScope</code> 로 감쌉니다</td></tr>
+<tr><td class="mono">Profiler::</td><td><code>Core/Profiler.h</code></td><td>CPU·GPU 구간과 파이프라인 통계 기록. <code>ProfileScope</code>·<code>GpuProfileScope</code>·<code>PipelineStatsScope</code> 로 감쌉니다</td></tr>
+<tr><td class="mono">UsageLog::</td><td><code>Core/UsageLog.h</code></td><td>게임 런타임의 주기적 CPU·GPU·메모리·프레임 로그, 끊김 기록, 로딩 구간 분리(<code>LoadingScope</code>)</td></tr>
 <tr><td class="mono">BehaviourRegistry::</td><td><code>Scene/Behaviour.h</code></td><td>컴포넌트 이름 → 생성 함수 대응표. 정적 초기화와 스크립트 DLL 의 <code>LoadLibrary</code> 때 채워지고, DLL 을 내릴 때 <code>Unregister</code> 로 지워집니다. 엔진 DLL 안에 하나뿐입니다(<a href="#c1">1장</a>)</td></tr>
 <tr><td>ImGui 컨텍스트</td><td>ImGui 내부</td><td><code>ImGui::GetCurrentContext()</code>. <code>Engine::Initialize</code> 는 이 값이 있는지로 ImGui 렌더러 백엔드를 붙일지 정합니다</td></tr>
 </tbody></table></div>
@@ -1365,6 +1368,7 @@ Time m_time;
 <tr><td>씬을 읽은 뒤</td><td>편집 상태. 재생은 ▶ 를 눌러야 시작</td><td>곧바로 <code>scene.BeginPlay(&amp;input, &amp;camera)</code>. 스냅샷과 Stop 이 없습니다</td></tr>
 <tr><td>메인 패스가 그리는 곳</td><td>오프스크린 씬 타깃. ImGui 의 Scene 창이 그 텍스처를 표시</td><td>백버퍼에 직접. 씬 타깃을 요청하지 않으므로 <code>Renderer::IsOffscreen()</code> 이 거짓</td></tr>
 <tr><td>종료</td><td>창 닫기</td><td>ESC 또는 창 닫기</td></tr>
+<tr><td>사용량 로그</td><td>쓰지 않음 (Stats 패널로 확인)</td><td><code>OnInitialize</code> 에서 <code>UsageLog::Start(log.usageInterval)</code> 시작, <code>~AppBase</code> 에서 <code>UsageLog::Stop()</code> 종료</td></tr>
 </tbody></table></div>
 <p>게임 런타임에도 ImGui 라이브러리는 링크됩니다(엔진 DLL 의 Device 백엔드가 참조합니다). 컨텍스트가 없어 실행되는 코드가 없을 뿐입니다. 재생 루프와 게임 빌드(패키징)는 <a href="#c17">17장</a>에서 다룹니다.</p>
 
@@ -1434,6 +1438,7 @@ Time m_time;
     }
     m_engine.Render();                                <span class="cm">// ⑤ 그림자 → 씬 → 후처리 → 톤 → UI → Present</span>
     m_engine.EndFrame();                              <span class="cm">// ⑥ Input 프레임 종료</span>
+    UsageLog::OnFrame();                              <span class="cm">//    게임 런타임 사용량 로그 갱신(켜져 있을 때)</span>
 }
 </code></pre>
 
@@ -1552,6 +1557,7 @@ Time m_time;
 <tr><td class="mono">WM_KILLFOCUS</td><td><code>Input::OnFocusLost</code> 와 앱의 <code>OnFocusLost</code> (<a href="#c4-13">4.13절</a>)</td></tr>
 <tr><td class="mono">WM_CAPTURECHANGED</td><td>새 캡처 창이 자기 자신이 아니면 <code>Input::OnCaptureLost</code> 와 앱의 <code>OnFocusLost</code></td></tr>
 <tr><td class="mono">WM_SIZE</td><td>엔진이 초기화된 뒤이고 최소화가 아니면 <code>Engine::OnResize</code> (<a href="#c4-13">4.13절</a>)</td></tr>
+<tr><td class="mono">WM_EXITSIZEMOVE</td><td><code>UsageLog::SkipFrame()</code> — 창 이동·크기 조절로 멈춘 프레임을 사용량 로그의 끊김 집계에서 제외합니다</td></tr>
 <tr><td class="mono">WM_DESTROY</td><td><code>PostQuitMessage(0)</code> (<a href="#c4-14">4.14절</a>)</td></tr>
 </tbody></table></div>
 
@@ -1647,11 +1653,12 @@ m_device-&gt;EndFrame();                  <span class="cm">// Present</span>
 <tr><td>업로드 메모리</td><td>없음</td><td>이 슬롯의 업로드 링 오프셋을 0 으로 되돌립니다(8MB, 영구 매핑).</td></tr>
 <tr><td>명령 기록 준비</td><td>없음. 호출이 곧 실행입니다.</td><td>이 슬롯의 커맨드 할당자 <code>Reset</code>, 커맨드 리스트 <code>Reset</code>, <code>SetDescriptorHeaps</code>(셰이더 가시 SRV 힙과 샘플러 힙)</td></tr>
 <tr><td>백버퍼</td><td>핸들 하나(<code>GetBuffer(0)</code>)</td><td><code>GetCurrentBackBufferIndex</code> 로 이번 프레임의 버퍼를 고릅니다(3장 중 하나). <code>GetBackBuffer()</code> 가 그 핸들을 돌려줍니다.</td></tr>
-<tr><td>GPU 타임스탬프</td><td>6개 쿼리 세트 중 이번 세트의 이전 결과를 <code>GetData</code> 로 읽고 <code>Begin(disjoint)</code></td><td><code>ReadTimestamps(slot)</code> — 리드백 버퍼를 <code>Map</code> 해서 읽습니다.</td></tr>
+<tr><td>GPU 타임스탬프·통계</td><td>6개 쿼리 세트 중 이번 세트의 이전 타임스탬프·파이프라인 통계 결과를 <code>GetData</code> 로 읽고 <code>Begin(disjoint)</code></td><td><code>ReadTimestamps(slot)</code>·<code>ReadPipelineStats(slot)</code> — 리드백 버퍼를 <code>Map</code> 해서 읽습니다.</td></tr>
 <tr><td>상태 캐시</td><td>CommandList 통계 초기화</td><td>통계 초기화 + <code>D3D12CommandList::BeginFrame</code>: 현재 PSO·루트 시그니처 기억을 지우고 모든 셋의 테이블을 다시 바인딩해야 하는 것으로 표시합니다. <code>Reset</code> 한 커맨드 리스트에는 이전 상태가 남지 않기 때문입니다.</td></tr>
 </tbody></table></div>
 
-<p>펜스·업로드 링·지연 해제의 원리는 <a href="#c8">8장</a>에 있습니다. <code>GpuProfileScope</code> 는 생성과 소멸 시점에 <code>CommandList::WriteTimestamp</code> 를 한 번씩 부릅니다. D3D11 에서는 <code>ID3D11DeviceContext::End(타임스탬프 쿼리)</code>, D3D12 에서는 <code>EndQuery</code> 가 됩니다. 프레임에는 Frame, ShadowPass, MainPass, UIPass 네 구간(미리보기가 켜지면 PreviewPass 까지 다섯)이 있으므로 타임스탬프가 8개(또는 10개) 기록됩니다.</p>
+<p><code>Engine::Render</code> 는 <code>Device::BeginFrame</code> 호출을 CPU 구간 <code>ProfileScope("Device::BeginFrame")</code> 으로 감싸고, 이어서 <code>Profiler::SetFrameWaitMs(m_device-&gt;GetLastWaitMs())</code> 로 지난 프레임의 대기 시간(D3D12 는 펜스 대기 + Present, D3D11 은 Present)을 프로파일러에 넘깁니다. 그래서 D3D12 의 펜스 대기가 CPU 작업 시간과 섞이지 않고 대기 시간으로 분리되어 보입니다.</p>
+<p>펜스·업로드 링·지연 해제의 원리는 <a href="#c8">8장</a>에 있습니다. <code>GpuProfileScope</code> 는 생성과 소멸 시점에 <code>CommandList::WriteTimestamp</code> 와 디버그 마커(<code>BeginEvent</code>·<code>EndEvent</code>)를 함께 부릅니다. D3D11 에서는 <code>ID3D11DeviceContext::End(타임스탬프 쿼리)</code>, D3D12 에서는 <code>EndQuery</code> 가 됩니다. 타임스탬프 슬롯은 <code>kMaxTimestamps = 256</code>(한 프레임당 GPU 구간 최대 128개)이며, 프레임 전체 <code>Frame</code> 안에 <code>ClusterBin</code>, <code>ShadowPass</code>(하위 <code>ShadowLocal</code>·<code>ShadowCsm</code>), <code>MainPass</code>(하위 <code>GBuffer</code>·<code>Ssao</code>·<code>DeferredLight</code>·<code>Forward</code>·<code>ParticleSim</code>·<code>ParticleSort</code>·<code>ParticleDraw</code>·<code>Rain</code> 및 <code>DrawItems</code> 안 조건부 <code>OpaqueDirect</code>·<code>OpaqueIndirect</code>·<code>Sky</code>·<code>Blended</code>), 후처리 패스들, <code>TonemapPass</code>, <code>PreviewPass</code>, <code>UIPass</code> 등이 기록됩니다(<a href="#c15-8">15.8절</a>).</p>
 
 <h3 id="c4-7">4.7 <code>Renderer::Render</code> ① — 패스에 들어가기 전</h3>
 
@@ -1799,10 +1806,10 @@ cmd.DrawIndexed(item.indexCount, item.indexStart, 0);
 <thead><tr><th>순서</th><th>D3D11 (<code>D3D11Device::EndFrame</code>)</th><th>D3D12 (<code>D3D12Device::EndFrame</code>)</th></tr></thead>
 <tbody>
 <tr><td class="n">1</td><td colspan="2">렌더 패스가 열린 채면 에러 로그를 한 번 남기고 닫습니다.</td></tr>
-<tr><td class="n">2</td><td>—</td><td><code>ResolveQueryData</code> — 이번 슬롯의 타임스탬프를 리드백 버퍼로</td></tr>
+<tr><td class="n">2</td><td>—</td><td><code>ResolveQueryData</code> — 이번 슬롯의 타임스탬프와 파이프라인 통계를 리드백 버퍼로</td></tr>
 <tr><td class="n">3</td><td>스크린샷 요청이 있으면 백버퍼를 스테이징 텍스처로 <code>CopyResource</code> 하고 <code>Map(READ)</code> (여기서 GPU 를 기다림)</td><td>스크린샷 요청이 있으면 백버퍼 → 리드백 버퍼 복사를 기록 (<code>PRESENT</code> ↔ <code>COPY_SOURCE</code> 배리어 포함)</td></tr>
 <tr><td class="n">4</td><td>—</td><td><code>Close</code> → <code>ExecuteCommandLists</code>. 이 프레임에 기록한 모든 명령이 여기서 한꺼번에 큐로 갑니다.</td></tr>
-<tr><td class="n">5</td><td colspan="2"><code>IDXGISwapChain::Present(vsync ? 1 : 0, flags)</code>. VSync 가 꺼져 있고 티어링이 지원되면 <code>DXGI_PRESENT_ALLOW_TEARING</code></td></tr>
+<tr><td class="n">5</td><td colspan="2"><code>IDXGISwapChain::Present(vsync ? 1 : 0, flags)</code>. VSync 가 꺼져 있고 티어링이 지원되면 <code>DXGI_PRESENT_ALLOW_TEARING</code>. Present 에 걸린 시간을 재 <code>GetLastWaitMs</code> 에 반영합니다(D3D12 는 <code>BeginFrame</code> 펜스 대기 시간과 합산).</td></tr>
 <tr><td class="n">6</td><td><code>End(disjoint)</code> — 타임스탬프 세트 종료</td><td><code>Signal(fence, 값)</code> 을 큐에 넣고 그 값을 이 슬롯의 <code>m_fenceValues</code> 에 기록. 스크린샷이 있으면 <code>WaitForGpu</code> 후 <code>Map</code></td></tr>
 <tr><td class="n">7</td><td colspan="2">Debug Layer 메시지를 로그로 내보내고(<code>DumpDebugLayerMessages</code>) 프레임 카운터를 1 올립니다.</td></tr>
 </tbody></table></div>
@@ -1890,8 +1897,8 @@ cmd.DrawIndexed(item.indexCount, item.indexStart, 0);
 
 <p>프레임이 이 장의 설명대로 도는지는 에디터에서 확인합니다.</p>
 <ul>
-  <li><strong>Stats 창</strong>: 드로우 수(그림자 포함), 삼각형 수, PSO·리소스 셋·메시 전환 수가 나옵니다. Profiler 구간으로는 CPU 의 Update, GUI, Engine::Render 와 GPU 의 Frame, ShadowPass, MainPass, TaaPass·MotionBlurPass·BlurPass·BloomPass, TonemapPass, UIPass 등이 나옵니다.</li>
-  <li><strong>Render Settings 창</strong>: 렌더 패스 수와 배리어 수가 나옵니다. 이 두 값은 <code>EndUIPass</code> 가 UI 패스와 마지막 Present 전이까지 센 뒤 옮긴 프레임 전체 값이며, 수는 켜진 기능에 따라 달라집니다.</li>
+  <li><strong>Stats 창</strong>(<code>Editor/StatsPanel.cpp</code>): 맨 위에 백엔드, 해상도·TSR 렌더 크기, VSync, FPS, 1% low, 병목 판정, CPU work / wait / GPU, VRAM·시스템 메모리를 요약하고, 프레임 그래프와 Freeze(및 끊김 자동 고정)를 제공합니다. 아래 접을 수 있는 표에 <code>GPU passes</code>, <code>CPU scopes</code>, <code>Pipeline statistics</code>, <code>Render target memory</code>, <code>Draws, culling, lights</code>(드로우·삼각형·패스·배리어·전환 수·캐시 크기), <code>Effects</code> 가 들어 있습니다.</li>
+  <li><strong>Render Settings 창</strong>: 파이프라인 토글·디버그 뷰·그림자·카메라·엔진 설정을 다룹니다. 예전에 이 창 아래에 있던 긴 렌더 통계 문장은 2026-12-24 에 Stats 창의 <code>Draws, culling, lights</code> 표로 옮겼습니다.</li>
 </ul>
 <p>표시되는 값은 모두 직전 프레임의 것입니다. 같은 씬을 <code>--backend=d3d11</code> 과 <code>--backend=d3d12</code> 로 실행해 화면과 수치가 같은지 비교하는 것이 두 백엔드 검증의 기본입니다(<a href="#app-d">부록 D</a>).</p>
 
@@ -2094,6 +2101,7 @@ PipelineStateCache m_pipelines;   <span class="cm">// PSO 만 풀이 아니라 �
     <span class="kw">void</span> Remove(HandleT handle);
     <span class="kw">void</span> Clear();
     size_t AliveCount() <span class="kw">const</span>;      <span class="cm">// m_slots.size() - m_free.size()</span>
+    <span class="kw">template</span> &lt;<span class="kw">typename</span> Visit&gt; <span class="kw">void</span> ForEach(Visit&amp;&amp; visit) <span class="kw">const</span>;  <span class="cm">// 살아 있는 슬롯 순회 (ListRenderTextures 등에서 사용)</span>
 <span class="kw">private</span>:
     <span class="kw">struct</span> Slot { T item{}; uint32_t generation = 1; <span class="kw">bool</span> alive = <span class="kw">false</span>; };
     std::vector&lt;Slot&gt; m_slots;
@@ -2254,7 +2262,7 @@ PipelineStateCache m_pipelines;   <span class="cm">// PSO 만 풀이 아니라 �
 <span class="kw">struct</span> TextureSubresource { <span class="kw">const void</span>* data = <span class="kw">nullptr</span>; uint32_t rowPitch = 0; };   <span class="cm">// 서브리소스(면 × 밉 레벨)마다 하나</span></code></pre>
 <p>초기 데이터는 서브리소스(면 × 밉 레벨)마다 <code>TextureSubresource</code> 하나입니다. 2D 텍스처는 면이 하나라 밉 레벨마다 하나이고, 큐브(<code>dimension = TextureDimension::TextureCube</code>)는 면 6장 × 밉입니다. 밉맵은 CPU 에서 만들어 함께 올리며, 개수가 <code>GetArraySize(desc) × mipLevels</code> 보다 적으면 백엔드가 생성을 거부합니다.</p>
 <p><code>DepthStencil | ShaderResource</code> 조합(그림자 맵)과 <code>RenderTarget | ShaderResource</code>인 UNORM 색 텍스처(에디터 씬 뷰)는 백엔드가 TYPELESS 리소스와 포맷별 뷰로 만듭니다. 호출 코드는 이 사정을 모릅니다(<a href="#c12">12장</a>).</p>
-<p>백버퍼는 장치가 만들어 두고 <code>GetBackBuffer()</code>로 핸들을 돌려줍니다. Resize 마다 새 핸들이 되므로 프레임을 넘겨 보관하지 않습니다. 깊이 버퍼는 장치가 갖지 않고 Renderer 가 일반 <code>CreateTexture</code> 로 만듭니다(<code>ViewTarget::depth</code>).</p>
+<p>백버퍼는 장치가 만들어 두고 <code>GetBackBuffer()</code>로 핸들을 돌려줍니다. Resize 마다 새 핸들이 되므로 프레임을 넘겨 보관하지 않습니다. 깊이 버퍼는 장치가 갖지 않고 Renderer 가 일반 <code>CreateTexture</code> 로 만듭니다(<code>ViewTarget::depth</code>). <code>RHI/ResourceDesc.h</code> 의 <code>GetTextureBytes(const TextureDesc&amp;)</code> 는 <code>Format</code> 별 바이트 수와 밉·면 수를 합산해 텍스처의 이론 바이트 크기(드라이버 패딩 제외)를 계산합니다.</p>
 
 <h4>SamplerDesc 와 ShaderDesc</h4>
 <pre><code><span class="kw">struct</span> SamplerDesc
@@ -2315,8 +2323,9 @@ PipelineStateCache m_pipelines;   <span class="cm">// PSO 만 풀이 아니라 �
 <h3 id="c5-6">5.6 GraphicsConfig.h 와 크기 상수</h3>
 
 <pre><code><span class="cm">// RHI/GraphicsConfig.h</span>
-<span class="kw">constexpr</span> uint32_t kFrameCount = 2;       <span class="cm">// 동시에 진행 중일 수 있는 프레임 수</span>
-<span class="kw">constexpr</span> uint32_t kMaxTimestamps = 128;  <span class="cm">// 프레임마다 기록할 수 있는 GPU 타임스탬프 슬롯 수 (Profiler). 반사 프로브를 찍는 프레임은 장면 패스를 6 번 더 그려 64 로는 모자람 (2026-12-10)</span></code></pre>
+<span class="kw">constexpr</span> uint32_t kFrameCount = 2;        <span class="cm">// 동시에 진행 중일 수 있는 프레임 수</span>
+<span class="kw">constexpr</span> uint32_t kMaxTimestamps = 256;   <span class="cm">// 프레임마다 기록할 수 있는 GPU 타임스탬프 슬롯 수 (구간 128개, 2026-12-24 에 128 에서 늘림)</span>
+<span class="kw">constexpr</span> uint32_t kMaxPipelineStats = 4;  <span class="cm">// 프레임마다 파이프라인 통계를 잴 수 있는 패스 슬롯 수 (2026-12-24 추가)</span></code></pre>
 
 <p><code>kFrameCount</code>는 "CPU 가 기록 중인 프레임과 GPU 가 아직 처리 중인 프레임이 몇 개까지 겹칠 수 있는가"입니다. 두 백엔드 모두 <code>BeginFrame</code>에서 <code>프레임 번호 % kFrameCount</code>로 프레임 인덱스를 정합니다.</p>
 <ul>
@@ -2324,7 +2333,7 @@ PipelineStateCache m_pipelines;   <span class="cm">// PSO 만 풀이 아니라 �
   <li><strong>D3D12</strong>: GPU 가 아직 읽고 있는 메모리를 CPU 가 덮어쓰면 안 됩니다. 커맨드 할당자, 펜스 값, 업로드 링, 지연 해제 목록이 모두 <code>kFrameCount</code>개씩 있고, <code>D3D12Device::BeginFrame</code>이 펜스로 프레임 N − <code>kFrameCount</code>의 완료를 기다린 뒤 그 슬롯을 재사용합니다(<a href="#c8">8장</a>).</li>
 </ul>
 <p><code>kFrameCount</code>가 1·2·3 중 어느 값이든 화면은 같아야 합니다. 다르면 "이전 프레임 데이터에 기대는" 버그가 있다는 뜻이고, 세 값으로 각각 빌드해 같은 화면임을 확인한 바 있습니다.</p>
-<p><code>kMaxTimestamps</code>는 <code>CommandList::WriteTimestamp(slot)</code>의 슬롯 상한이자 <code>Device::GetTimestampResults</code>가 채우는 최대 개수입니다(<a href="#c15">15장</a>의 Profiler).</p>
+<p><code>kMaxTimestamps</code>는 <code>CommandList::WriteTimestamp(slot)</code>의 슬롯 상한이자 <code>Device::GetTimestampResults</code>가 채우는 최대 개수이고, <code>kMaxPipelineStats</code>는 <code>CommandList::BeginPipelineStats(slot)</code>·<code>EndPipelineStats(slot)</code>와 <code>Device::GetPipelineStatsResults</code>의 슬롯 상한입니다(<a href="#c15-8">15.8절</a>의 Profiler).</p>
 
 <p>Desc 안의 고정 길이 배열 크기를 정하는 상수는 각 Desc 헤더에 있습니다. Desc 가 동적 할당 없는 값 타입이 되도록 배열을 고정 길이로 두고, "앞에서 몇 개가 유효한가"를 개수 필드로 따로 적는 것이 공통 규칙입니다.</p>
 <div class="tbl"><table>
@@ -2478,7 +2487,7 @@ PipelineStateCache m_pipelines;   <span class="cm">// PSO 만 풀이 아니라 �
 <tr><td class="mono">Format</td><td>Unknown, R8G8B8A8_UNORM, R8G8B8A8_UNORM_SRGB, D24_UNORM_S8_UINT, D32_FLOAT,<br>R32_FLOAT, R32G32_FLOAT, R32G32B32_FLOAT, R32G32B32A32_FLOAT, R16_UINT, R32_UINT, R16G16B16A16_FLOAT,<br>R8_UNORM, R16_FLOAT, R16G16_FLOAT, R10G10B10A2_UNORM, R11G11B10_FLOAT, R8G8B8A8_UINT,<br>BC1_UNORM, BC1_UNORM_SRGB, BC3_UNORM, BC3_UNORM_SRGB, BC7_UNORM, BC7_UNORM_SRGB</td><td>텍스처·정점 속성·인덱스의 데이터 형식. UNORM 은 0~255 정수를 0~1 실수로 읽음. <code>_SRGB</code>는 읽을 때 sRGB→선형, 쓸 때 선형→sRGB 변환(<a href="#c12">12장</a>)</td></tr>
 </tbody></table></div>
 
-<p>블렌딩 식은 <code>최종 = Src × srcFactor &lt;op&gt; Dst × dstFactor</code>이고 RGB 와 알파에 계수와 연산이 따로 있습니다. 기본값(One, Zero, Add)은 셰이더 출력으로 덮어쓰기이고, 일반적인 알파 블렌딩은 (SrcAlpha, InvSrcAlpha, Add)입니다.</p>
+<p>블렌딩 식은 <code>최종 = Src × srcFactor &lt;op&gt; Dst × dstFactor</code>이고 RGB 와 알파에 계수와 연산이 따로 있습니다. 기본값(One, Zero, Add)은 셰이더 출력으로 덮어쓰기이고, 일반적인 알파 블렌딩은 (SrcAlpha, InvSrcAlpha, Add)입니다. <code>RHI/PipelineTypes.h</code> 는 <code>Format</code> 의 픽셀당 바이트 수를 돌려주는 <code>GetBytesPerPixel(Format)</code> 와 표시용 이름을 돌려주는 <code>GetFormatName(Format)</code> 도 함께 제공합니다.</p>
 
 <div class="tbl"><table>
 <thead><tr><th>하위 Desc</th><th>필드 (기본값)</th></tr></thead>
@@ -3373,7 +3382,8 @@ m_list-&gt;IASetPrimitiveTopology(pso-&gt;GetTopology());</code></pre>
 <tr><td class="mono">Barrier(tex, after)<br>Barrier(buf, after)</td><td>상태 기록만 갱신. 이미 그 상태면 아무것도 하지 않음. UAV 에 드나들 때 겹치는 SRV·UAV·정점 버퍼 바인딩을 풂</td><td>기록된 상태를 before 로 <code>ResourceBarrier</code>(전이). 이미 그 상태면 생략</td></tr>
 <tr><td class="mono">CopyBuffer(dst, src)</td><td><code>CopyResource</code></td><td><code>CopyResource</code>. 버퍼는 암묵적 상태 승격이 있어 배리어 없음. Dynamic 버퍼는 리소스가 없어 대상이 될 수 없음</td></tr>
 <tr><td class="mono">WriteTimestamp(slot)</td><td colspan="2">장치의 타임스탬프 쿼리에 위임합니다 (<a href="#c15">15장</a>)</td></tr>
-<tr><td class="mono">GetStats / ResetStats</td><td colspan="2"><code>renderPasses</code>, <code>barriers</code>, <code>srvUnbinds</code>(D3D11 에서만 증가). <code>BeginFrame</code> 이 0 으로 돌립니다</td></tr>
+<tr><td class="mono">BeginPipelineStats(slot)<br>EndPipelineStats(slot)<br><span class="sub">2026-12-24</span></td><td><code>D3D11_QUERY_PIPELINE_STATISTICS</code> 쿼리의 <code>Begin</code> / <code>End</code> (<code>0 ≤ slot &lt; kMaxPipelineStats</code>)</td><td><code>D3D12_QUERY_HEAP_TYPE_PIPELINE_STATISTICS</code> 에 <code>BeginQuery</code> / <code>EndQuery</code></td></tr>
+<tr><td class="mono">GetStats / ResetStats</td><td colspan="2"><code>renderPasses</code>, <code>barriers</code>, <code>srvUnbinds</code>·<code>uavUnbinds</code>(D3D11 에서만 증가), <code>draws</code>, <code>indirectDraws</code>, <code>pipelineSwitches</code>, <code>dispatches</code>, <code>events</code>(ImGui 드로우는 포함하지 않음). <code>BeginFrame</code> 이 0 으로 돌립니다</td></tr>
 </tbody></table></div>
 <p>두 구현이 똑같이 지키는 규칙이 있습니다.</p>
 <ul>
@@ -3444,7 +3454,7 @@ m_list-&gt;IASetPrimitiveTopology(pso-&gt;GetTopology());</code></pre>
 <tr><td><code>RenderTarget</code> → <code>Present</code></td><td><code>EndUIPass</code></td><td><code>Present</code> 직전의 마지막 전이</td></tr>
 </tbody></table></div>
 <p><b>(2026-11-17 주)</b> 위 표에 적힌 대로, 파티클이나 디버그 선이 있는 프레임에는 뷰마다 깊이 전이가 하나 더 붙습니다: 메인 패스 뒤 <code>DepthWrite → DepthRead</code>(두 번째 패스와 파티클 컴퓨트가 같은 깊이를 읽음), 다음 프레임 메인 패스 앞에서 <code>DepthRead → DepthWrite</code>. 파티클 버퍼들의 <code>UnorderedAccess</code> / <code>ShaderResource</code> / <code>IndirectArgument</code> 전이도 더해집니다(<a href="#c20-24">20.24</a>).</p>
-<p>프레임당 배리어 수는 켜진 기능(그림자 아틀라스 두 장, 디퍼드·SSAO, 파티클, 후처리 단계, 게임 UI, 미리보기)에 따라 달라지고, 이미 목표 상태인 호출은 세지 않습니다. 디버그 패널(<code>Editor/DebugUI.cpp</code>)의 passes·barriers 값은 <code>EndUIPass</code> 가 UI 패스와 마지막 Present 전이까지 센 뒤 <code>m_stats</code> 에 옮긴 값이라, 패널은 지난 프레임 전체를 보여 줍니다.</p>
+<p>프레임당 배리어 수는 켜진 기능(그림자 아틀라스 두 장, 디퍼드·SSAO, 파티클, 후처리 단계, 게임 UI, 미리보기)에 따라 달라지고, 이미 목표 상태인 호출은 세지 않습니다. Stats 패널(<code>Editor/StatsPanel.cpp</code>)의 <code>Draws, culling, lights</code> 표에 나오는 passes·barriers 값은 <code>EndUIPass</code> 가 UI 패스와 마지막 Present 전이까지 센 뒤 <code>m_stats</code> 에 옮긴 값이라, 패널은 지난 프레임 전체를 보여 줍니다.</p>
 <p>엔진의 <code>Barrier</code> 를 거치지 않는 전이도 있습니다. 로드 시점의 업로드 전이(앞의 초기 상태 표 마지막 행)와, 스크린샷을 요청한 프레임에 <code>D3D12Device::RecordBackBufferReadback</code> 이 백버퍼에 직접 거는 <code>PRESENT → COPY_SOURCE → PRESENT</code> 입니다.</p>
 <p>버퍼는 컴퓨트·간접 인자가 들어온 뒤 <code>Barrier(BufferHandle, after)</code> 를 씁니다. 쓸 수 있는 상태는 <code>Common</code>·<code>ShaderResource</code>·<code>UnorderedAccess</code>·<code>IndirectArgument</code>·<code>VertexBuffer</code> 다섯 가지이고(마지막 상태는 2026-12-01 추가, <code>BufferBind_Vertex</code> 버퍼만 허용), 리소스가 없는 Dynamic 버퍼는 에러 로그를 남기고 거부합니다. D3D12 의 버퍼는 실행이 끝나면 <code>COMMON</code> 으로 돌아가므로(감쇠) D3D11 도 프레임마다 상태를 <code>Common</code> 으로 맞추고, Renderer 는 프레임마다 처음 쓰기 전에 다시 전이합니다(예: <code>Renderer::Render</code> 의 <code>Barrier(m_blurWeights, ShaderResource)</code>). 복사 상태는 배리어 호출이 아니라 <code>CopyBuffer</code> 가 정합니다.</p>
 <div class="callout">
@@ -3586,7 +3596,7 @@ m_fenceValues[m_frameIndex] = m_nextFenceValue++;</code></pre>
 <dl class="kv">
   <dt><code>RHI/Device.h</code>, <code>RHI/CommandList.h</code></dt><dd>두 가상 인터페이스. <code>Backend</code>, <code>DeviceDesc</code> 도 <code>Device.h</code> 에 있습니다.</dd>
   <dt><code>RHI/RHI.h</code>, <code>RHI/RHI.cpp</code></dt><dd>백엔드 팩토리 <code>RHI::CreateDevice</code>, <code>RHI::ToString(Backend)</code>.</dd>
-  <dt><code>RHI/GraphicsConfig.h</code></dt><dd><code>kFrameCount</code>(2), <code>kMaxTimestamps</code>(64).</dd>
+  <dt><code>RHI/GraphicsConfig.h</code></dt><dd><code>kFrameCount</code>(2), <code>kMaxTimestamps</code>(256), <code>kMaxPipelineStats</code>(4).</dd>
   <dt><code>RHI/D3D11/</code></dt><dd><code>D3D11Common.h</code>, <code>D3D11Device</code>, <code>D3D11CommandList</code>, <code>D3D11Resources.h</code>, <code>D3D11Convert</code>, <code>PipelineState</code>, <code>PipelineStateCache</code>.</dd>
   <dt><code>RHI/D3D12/</code></dt><dd><code>D3D12Common.h</code>, <code>D3D12Device</code>, <code>D3D12CommandList</code>, <code>D3D12Resources.h</code>, <code>D3D12DescriptorHeap.h</code>, <code>D3D12Convert</code>, <code>D3D12PipelineState</code>.</dd>
   <dt><code>RHI/ShaderCompiler.h</code>, <code>RHI/DXBC/ShaderCompiler.cpp</code></dt><dd>HLSL 컴파일과 리플렉션. 두 백엔드가 공유합니다(<a href="#c10">10장</a>).</dd>
@@ -3652,7 +3662,7 @@ m_fenceValues[m_frameIndex] = m_nextFenceValue++;</code></pre>
 
 <!-- c09-02.html -->
 <h3 id="c9-2">9.2 RHI::Device — 인터페이스 전체</h3>
-<p><code>RHI::Device</code>(<code>RHI/Device.h</code>)는 리소스 생성과 프레임 경계를 맡는 순수 가상 클래스이고 메서드는 41개입니다(2026-11-25 기준). 같은 파일에 백엔드 열거 <code>enum class Backend : uint8_t { D3D11, D3D12 }</code> 와 생성 인자 <code>DeviceDesc { void* windowHandle; int width, height; bool enableDebugLayer; bool enableGpuValidation; }</code> 가 있습니다. <code>enableGpuValidation</code> 은 D3D12 GPU 기반 검증이고 매우 느려서 기본은 끕니다. 기능 묶음별로 나누면 다음과 같습니다.</p>
+<p><code>RHI::Device</code>(<code>RHI/Device.h</code>)는 리소스 생성과 프레임 경계를 맡는 순수 가상 클래스입니다. 2026-11-25 기준 41개였고, 2026-12-24 에 파이프라인 통계·대기 시간·VRAM·렌더 텍스처 조회 메서드 4개(<code>GetPipelineStatsResults</code>·<code>GetLastWaitMs</code>·<code>QueryVideoMemory</code>·<code>ListRenderTextures</code>)와 결과 구조체(<code>PipelineStatsResult</code>·<code>VideoMemoryInfo</code>·<code>RenderTextureInfo</code>)가 더해졌습니다. 같은 파일에 백엔드 열거 <code>enum class Backend : uint8_t { D3D11, D3D12 }</code> 와 생성 인자 <code>DeviceDesc { void* windowHandle; int width, height; bool enableDebugLayer; bool enableGpuValidation; }</code> 가 있습니다. <code>enableGpuValidation</code> 은 D3D12 GPU 기반 검증이고 매우 느려서 기본은 끕니다. 기능 묶음별로 나누면 다음과 같습니다.</p>
 <div class="tbl"><table>
 <thead><tr><th>묶음</th><th>메서드</th><th>약속</th></tr></thead>
 <tbody>
@@ -3663,7 +3673,7 @@ m_fenceValues[m_frameIndex] = m_nextFenceValue++;</code></pre>
 <tr><td>갱신</td><td class="mono">UpdateBuffer · UpdateTexture</td><td>Dynamic 버퍼는 "이 프레임 슬롯의 내용을 통째로 교체"(<code>size ≤ desc.size</code>), Default 버퍼는 전체 크기로만 갱신합니다. 버퍼의 부분 갱신과 이전 내용 읽기는 약속하지 않습니다. <code>UpdateTexture</code> 는 2D 텍스처 밉 0 의 사각형 하나를 덮어씁니다(블록 압축 제외). 게임 UI 글리프 아틀라스가 씁니다.</td></tr>
 <tr><td>업로드 묶기</td><td class="mono">BeginResourceUploads · EndResourceUploads</td><td>사이에서 초기 데이터와 함께 만든 리소스의 GPU 복사를 End 에서 한 번에 제출합니다. D3D12 는 리소스마다 기다리지 않고 End 에서 한 번만 기다리고, D3D11 은 아무 일도 하지 않습니다. 중첩할 수 있습니다.</td></tr>
 <tr><td>백버퍼·리사이즈</td><td class="mono">GetBackBuffer · Resize · SetVSync · IsVSync · IsTearingSupported</td><td>백버퍼는 Device 가 소유하고 핸들로 빌려줍니다. <code>Resize</code> 때마다 새 핸들이 되므로 프레임을 넘겨 보관하면 안 되며, D3D12 에서는 프레임마다 다른 백버퍼의 핸들이 돌아옵니다.<br>깊이 버퍼는 장치가 갖지 않고 Renderer 가 출력 크기에 맞춰 만듭니다(<code>Renderer::ViewTarget::depth</code>). 에디터 씬 뷰와 게임 모드가 같은 경로를 타고 후처리가 깊이를 SRV 로 읽을 수 있게 하려는 것입니다.</td></tr>
-<tr><td>타임스탬프</td><td class="mono">GetTimestampResults</td><td>가장 최근에 완료된 프레임의 GPU 타임스탬프를 <code>std::span&lt;uint64_t&gt;</code> 에 채웁니다. CPU 가 기다리지 않습니다. 기록은 <code>CommandList::WriteTimestamp</code> 가 합니다(<a href="#c15">15장</a>의 Profiler).</td></tr>
+<tr><td>타임스탬프·통계·메모리 조회</td><td class="mono">GetTimestampResults<br>GetPipelineStatsResults<br>GetLastWaitMs<br>QueryVideoMemory<br>ListRenderTextures</td><td><code>GetTimestampResults</code> 는 가장 최근에 완료된 프레임의 GPU 타임스탬프를 <code>std::span&lt;uint64_t&gt;</code> 에, <code>GetPipelineStatsResults</code> 는 같은 지연으로 파이프라인 통계(<code>PipelineStatsResult</code>: 입력·출력 프리미티브, VS·PS 호출 수)를 채웁니다. 둘 다 CPU 가 기다리지 않습니다.<br><code>GetLastWaitMs</code> 는 직전 프레임의 대기 시간(D3D12 펜스 대기 + Present, D3D11 Present)을 돌려줍니다.<br><code>QueryVideoMemory</code> 는 <code>IDXGIAdapter3::QueryVideoMemoryInfo</code> 로 VRAM 사용량·예산과 GPU 가 쓰는 시스템 메모리(<code>VideoMemoryInfo</code>)를 조회합니다.<br><code>ListRenderTextures</code> 는 <code>m_textures.ForEach</code> 로 <code>RenderTarget | DepthStencil | UnorderedAccess</code> 텍스처(백버퍼 포함) 목록(<code>RenderTextureInfo</code>)을 채웁니다(2026-12-24).</td></tr>
 <tr><td>리드백</td><td class="mono">RequestBackBufferReadback · TakeReadbackResult · ReadStagingBuffer</td><td>다음 <code>EndFrame</code> 이 Present 직전의 백버퍼를 CPU 로 읽습니다(RGBA8, 위에서 아래로, 행 간격 <code>width*4</code>). 동기 방식이라 그 프레임은 GPU 를 기다리며, 스크린샷 전용입니다.<br><code>ReadStagingBuffer</code> 는 Staging 버퍼의 앞부분을 기다리지 않고 읽는 버퍼 단위 비동기 리드백입니다(GPU 가 복사를 아직 끝내지 않았으면 false). GPU 통계를 몇 프레임 늦게 읽는 데 씁니다.</td></tr>
 <tr><td>ImGui 어댑터</td><td class="mono">InitImGui · NewFrameImGui · RenderImGui · ShutdownImGui · GetImGuiTextureId</td><td>ImGui 의 렌더러 구현(<code>imgui_impl_dx11</code>/<code>dx12</code>)을 Device 가 고릅니다. <code>RenderImGui</code> 는 <code>Renderer::BeginUIPass</code> 와 <code>EndUIPass</code> 사이에서 부릅니다. <code>GetImGuiTextureId</code> 의 반환값은 <code>ImTextureID</code> 로 캐스팅해 <code>ImGui::Image</code> 에 넘깁니다.</td></tr>
 </tbody></table></div>
@@ -3690,7 +3700,7 @@ device-&gt;EndFrame();                  <span class="cm">// Present</span>
 <span class="kw">if</span> (스크린샷 요청) device-&gt;TakeReadbackResult(pixels, width, height);</code></pre>
 
 <h3 id="c9-3">9.3 RHI::CommandList 와 "핸들은 값, Device 만 가상"</h3>
-<p><code>RHI::CommandList</code>(<code>RHI/CommandList.h</code>)는 GPU 명령을 기록하는 곳이고 메서드는 2026-12-01 기준 순수 가상 29개입니다(디버그 마커 셋, <code>SetStencilRef</code>, <code>DrawIndexedInstanced</code>, <code>DrawIndexedInstancedIndirect</code> 이 11-25 의 23개에 더해짐). Device 가 소유하며 <code>GetCommandList()</code> 로 참조를 빌려줍니다. 지금은 프레임에 하나뿐입니다.</p>
+<p><code>RHI::CommandList</code>(<code>RHI/CommandList.h</code>)는 GPU 명령을 기록하는 곳이고 메서드는 2026-12-24 기준 순수 가상 31개입니다(2026-12-01 의 29개에 <code>BeginPipelineStats</code>·<code>EndPipelineStats</code> 2개가 더해짐). Device 가 소유하며 <code>GetCommandList()</code> 로 참조를 빌려줍니다. 지금은 프레임에 하나뿐입니다.</p>
 <div class="tbl"><table>
 <thead><tr><th>묶음</th><th>메서드</th><th>약속</th></tr></thead>
 <tbody>
@@ -3698,9 +3708,9 @@ device-&gt;EndFrame();                  <span class="cm">// Present</span>
 <tr><td>상태·바인딩</td><td class="mono">SetPipelineState · SetStencilRef · SetResourceSet · SetVertexBuffer · SetIndexBuffer · SetViewport</td><td>파이프라인 상태는 PSO 핸들 하나로만 바꿉니다. PSO 밖에 남는 동적 상태는 스텐실 참조값(2026-12-01, <a href="../study/stencil-outline-study.html">선택 외곽선</a>)과 패스 안 뷰포트입니다. 정점 버퍼의 stride 는 <code>BufferDesc::stride</code> 를 씁니다. 인덱스 포맷 기본값은 <code>R32_UINT</code> 입니다.</td></tr>
 <tr><td>드로우·컴퓨트</td><td class="mono">DrawIndexed · DrawIndexedInstanced · Draw · DrawInstancedIndirect · DrawIndexedInstancedIndirect<br>SetComputePipeline · SetComputeResourceSet · Dispatch · DispatchIndirect</td><td>인덱스·비인덱스 드로우와 인스턴싱 드로우(2026-12-01, <a href="../study/instancing-study.html">인스턴싱</a>), 컴퓨트 디스패치입니다.<br>GPU 가 쓴 인자로 그리는 간접 드로우도 포함합니다(인덱스 간접은 2026-12-01, <a href="../study/gpu-culling-study.html">GPU 컬링</a>).</td></tr>
 <tr><td>전이·복사</td><td class="mono">Barrier · UavBarrier · CopyBuffer</td><td><code>Barrier(texture, after)</code>·<code>Barrier(buffer, after)</code> 는 용도 전환을 선언합니다(현재 상태는 백엔드가 기록). <code>CopyBuffer</code> 는 크기가 같은 두 버퍼의 전체 복사입니다.</td></tr>
-<tr><td>타임스탬프</td><td class="mono">WriteTimestamp</td><td>이 시점의 GPU 시각을 슬롯(0 이상 <code>kMaxTimestamps</code> 미만)에 기록합니다. 패스 안팎 어디서든 부를 수 있습니다.</td></tr>
+<tr><td>타임스탬프·파이프라인 통계</td><td class="mono">WriteTimestamp<br>BeginPipelineStats · EndPipelineStats</td><td><code>WriteTimestamp</code> 는 이 시점의 GPU 시각을 슬롯(0 이상 <code>kMaxTimestamps</code> 미만)에 기록합니다. <code>BeginPipelineStats</code>·<code>EndPipelineStats</code> 는 슬롯(0 이상 <code>kMaxPipelineStats</code> 미만) 구간의 파이프라인 통계 쿼리를 열고 닫습니다(2026-12-24).</td></tr>
 <tr><td>디버그 마커</td><td class="mono">BeginEvent · EndEvent · SetEventLog</td><td>PIX·RenderDoc 에 보이는 이름 구간을 엽니다(2026-12-01, <a href="../features/rhi-features/rhi-features-plan.html">RHI 기능 계획</a> 1단계). 짝이 맞지 않으면 프레임 끝에 닫고 에러 로그를 한 번 남기며, <code>SetEventLog</code> 는 검증용으로 연 이름을 모읍니다.</td></tr>
-<tr><td>통계</td><td class="mono">GetStats · ResetStats</td><td><code>Stats { renderPasses, barriers, srvUnbinds }</code>. Device 의 <code>BeginFrame</code> 이 비웁니다.</td></tr>
+<tr><td>통계</td><td class="mono">GetStats · ResetStats</td><td><code>Stats { renderPasses, barriers, srvUnbinds, uavUnbinds, draws, indirectDraws, pipelineSwitches, dispatches, events }</code>. Device 의 <code>BeginFrame</code> 이 비웁니다.</td></tr>
 </tbody></table></div>
 
 <h4>리소스는 값, Device 와 CommandList 만 가상</h4>
@@ -3754,11 +3764,11 @@ std::unique_ptr&lt;Device&gt; CreateDevice(Backend backend, <span class="kw">con
 <p><code>D3D11Device::Init</code> 의 순서는 <code>InitDirect3D</code>, <code>m_commandList.Init(this)</code>, <code>CreateTimestampQueries</code>, <code>CreateBackBufferTexture</code> 입니다. <code>InitDirect3D</code> 가 하는 일은 다음과 같습니다.</p>
 <ol>
   <li><code>D3D11CreateDevice</code> 로 장치(<code>ID3D11Device</code>)와 즉시 컨텍스트(<code>ID3D11DeviceContext</code>)를 만듭니다. 기능 수준은 <code>D3D_FEATURE_LEVEL_11_0</code> 하나만 요청합니다. Debug 빌드에서 <code>enableDebugLayer</code> 가 참이면 <code>D3D11_CREATE_DEVICE_DEBUG</code> 를 더합니다.</li>
-  <li>장치에서 <code>IDXGIDevice</code>, <code>IDXGIAdapter</code>, <code>IDXGIFactory2</code> 를 차례로 얻습니다. 장치를 만든 어댑터의 팩토리로 스왑체인을 만들어야 합니다.</li>
+  <li>장치에서 <code>IDXGIDevice</code>, <code>IDXGIAdapter</code>(<code>IDXGIAdapter3</code> 는 <code>QueryVideoMemory</code> 용으로 보관), <code>IDXGIFactory2</code> 를 차례로 얻습니다. 장치를 만든 어댑터의 팩토리로 스왑체인을 만들어야 합니다.</li>
   <li><code>IDXGIFactory5::CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING)</code> 으로 tearing 지원을 확인해 스왑체인 플래그를 정합니다.</li>
   <li><code>CreateSwapChainForHwnd</code> 로 flip 모델 스왑체인을 만듭니다. 포맷 <code>R8G8B8A8_UNORM</code>, 버퍼 2장, <code>DXGI_SWAP_EFFECT_FLIP_DISCARD</code> 입니다. flip 모델의 제약과 sRGB 뷰는 <a href="#c12">12장</a>에 있습니다.</li>
 </ol>
-<p>장치와 스왑체인을 따로 만드는 구조라서 D3D12 백엔드가 스왑체인 코드를 거의 그대로 씁니다. 백버퍼는 <code>GetBuffer(0)</code> 을 <code>D3D11Texture</code> 로 감싸 풀에 등록한 것입니다(<code>CreateBackBufferTexture</code>). 장치는 깊이 버퍼를 만들지 않습니다. <code>D24_UNORM_S8_UINT</code> 깊이 텍스처는 Renderer 가 일반 <code>CreateTexture</code> 로 만듭니다(<code>Renderer::ViewTarget::depth</code>).</p>
+<p>장치와 스왑체인을 따로 만드는 구조라서 D3D12 백엔드가 스왑체인 코드를 거의 그대로 씁니다. 백버퍼는 <code>GetBuffer(0)</code> 을 <code>D3D11Texture</code> 로 감싸 풀에 등록한 것입니다(<code>CreateBackBufferTexture</code>). 장치는 깊이 버퍼를 만들지 않습니다. <code>D24_UNORM_S8_UINT</code> 깊이 텍스처는 Renderer 가 일반 <code>CreateTexture</code> 로 만듭니다(<code>Renderer::ViewTarget::depth</code>). <code>CreateTimestampQueries</code> 는 세트마다 <code>D3D11_QUERY_PIPELINE_STATISTICS</code> 쿼리 <code>kMaxPipelineStats</code> 개도 함께 만들고, <code>EndFrame</code> 은 <code>Present</code> 에 걸린 시간을 <code>m_lastWaitMs</code> 에 기록합니다.</p>
 
 <h4>리소스 구조체</h4>
 <p>풀에 들어가는 항목은 <code>RHI/D3D11/D3D11Resources.h</code> 에 있습니다. 풀 여섯 개(<code>ResourcePool&lt;T, Handle&gt;</code>)와 PSO 캐시는 <code>m_device</code> 보다 뒤에 선언되어 장치보다 먼저 파괴됩니다.</p>
@@ -3825,6 +3835,7 @@ m_frameIndex = <span class="kw">static_cast</span>&lt;uint32_t&gt;(m_frameCounte
 }
 ReleaseGarbage(m_frameIndex);       <span class="cm">// 그 프레임이 쓰던 리소스·디스크립터 해제</span>
 ReadTimestamps(m_frameIndex);
+ReadPipelineStats(m_frameIndex);    <span class="cm">// 파이프라인 통계 리드백 읽기</span>
 m_rings[m_frameIndex].offset = 0;   <span class="cm">// 업로드 링 재사용</span>
 m_allocators[m_frameIndex]-&gt;Reset();
 m_list-&gt;Reset(m_allocators[m_frameIndex].Get(), <span class="kw">nullptr</span>);
@@ -3846,7 +3857,7 @@ m_queue-&gt;Signal(m_fence.Get(), m_nextFenceValue);
 m_fenceValues[m_frameIndex] = m_nextFenceValue++;
 …                                   <span class="cm">// 리드백 마무리, Debug Layer 메시지 출력</span>
 ++m_frameCounter;</code></pre>
-<p>읽는 법은 이렇습니다. <code>EndFrame</code> 은 이 프레임의 명령을 큐에 넣고 그 뒤에 "여기까지 끝나면 펜스를 이 값으로" 라는 표시를 넣습니다. 그 값이 슬롯에 기록됩니다. 같은 슬롯을 다시 쓰게 되는 <code>BeginFrame</code>(두 프레임 뒤)은 펜스가 그 값에 도달했는지 보고, 아직이면 기다립니다. 기다림이 끝났다는 것은 GPU 가 그 슬롯의 명령을 전부 실행했다는 뜻이므로, 그 슬롯의 할당자를 <code>Reset</code> 하고 업로드 링을 처음부터 다시 쓰고 지연 해제 목록을 비워도 안전합니다. D3D11 에서는 드라이버 안에서 일어나던 대기입니다. 펜스와 링의 자세한 동작은 <a href="#c8">8장</a>에 있습니다.</p>
+<p>읽는 법은 이렇습니다. <code>EndFrame</code> 은 이 프레임의 명령을 큐에 넣고 그 뒤에 "여기까지 끝나면 펜스를 이 값으로" 라는 표시를 넣습니다. 그 값이 슬롯에 기록됩니다. 같은 슬롯을 다시 쓰게 되는 <code>BeginFrame</code>(두 프레임 뒤)은 펜스가 그 값에 도달했는지 보고, 아직이면 기다립니다(그 대기 시간은 <code>EndFrame</code> 의 Present 시간과 합쳐 <code>GetLastWaitMs</code> 로 돌려줍니다). 기다림이 끝났다는 것은 GPU 가 그 슬롯의 명령을 전부 실행했다는 뜻이므로, 그 슬롯의 할당자를 <code>Reset</code> 하고 업로드 링을 처음부터 다시 쓰고 지연 해제 목록을 비워도 안전합니다. VRAM 조회(<code>QueryVideoMemory</code>)는 <code>EnumAdapterByLuid</code> 로 얻은 <code>IDXGIAdapter3</code> 를 씁니다. D3D11 에서는 드라이버 안에서 일어나던 대기입니다. 펜스와 링의 자세한 동작은 <a href="#c8">8장</a>에 있습니다.</p>
 <p><code>D3D12CommandList</code>(<code>RHI/D3D12/D3D12CommandList.h</code>)는 커맨드 리스트를 소유하지 않습니다. Device 가 <code>Reset</code> 한 <code>m_list</code> 의 포인터를 <code>BeginFrame(list)</code> 로 넘겨받아 거기에 기록하고, 현재 PSO 와 루트 시그니처, 바인딩된 리소스 셋을 기억합니다. 커맨드 리스트를 <code>Reset</code> 하면 바인딩 상태가 전부 사라지므로 프레임 처음에 이 기억도 "다시 바인딩 필요"로 표시합니다.</p>
 
 <h4>WaitForGpu 가 쓰이는 곳</h4>
@@ -6713,7 +6724,7 @@ QuaternionLookTestEditor.exe --scene=quat_roll_world.json --play=1 --exit-after=
   <dt><code>Graphics/Renderer.cpp</code></dt><dd><code>Initialize</code>·<code>Shutdown</code>, <code>Render</code>, <code>BuildDrawList</code>, <code>DrawItems</code>, <code>RenderScenePass</code>, <code>GetOrCreateGpuMesh</code>·<code>GetOrCreateGpuMaterial</code>, <code>GetPipelineFor</code>·<code>GetShadowPipelineFor</code>, <code>InvalidateMesh</code>·<code>InvalidateMaterial</code>·<code>InvalidateScene</code></dd>
   <dt><code>Graphics/RendererShadow.cpp</code> · <code>Graphics/RendererPost.cpp</code> · <code>Graphics/RendererTargets.cpp</code></dt><dd><code>RenderShadowPass</code>(RendererShadow.cpp), <code>ApplyHdrEffects</code>·<code>RenderTonemapPass</code>(RendererPost.cpp), <code>SetSceneTarget</code>·<code>SetPreviewTarget</code>·<code>BeginUIPass</code>·<code>EndUIPass</code>(RendererTargets.cpp)</dd>
   <dt><code>Shaders/BasicPixelShader.hlsl</code></dt><dd>디버그 뷰 분기(<code>debugParams</code>)</dd>
-  <dt><code>Editor/Editor.cpp</code>, <code>Editor/DebugUI.cpp</code></dt><dd><code>SetSceneTarget</code>·<code>SetPreviewTarget</code> 호출, Render Settings·Stats 패널</dd>
+  <dt><code>Editor/Editor.cpp</code>, <code>Editor/DebugUI.cpp</code>, <code>Editor/StatsPanel.cpp</code></dt><dd><code>SetSceneTarget</code>·<code>SetPreviewTarget</code> 호출, Render Settings·Stats 패널</dd>
   <dt><code>Editor/EditorApp.cpp</code>, <code>App/GameApp.cpp</code>, <code>Core/Engine.cpp</code></dt><dd><code>InvalidateScene</code> 을 부르는 곳</dd>
 </dl>
 
@@ -6977,7 +6988,7 @@ std::sort(m_drawList.begin(), m_drawList.end(), drawOrder);</code></pre>
 
 <h4>통계가 세는 것</h4>
 
-<p><code>Render</code> 는 첫머리에서 <code>m_stats</code> 를 0 으로 되돌립니다. 누적 값인 <code>shaderReloads</code> 와, UI 패스까지 센 지난 프레임의 <code>renderPasses</code>·<code>barriers</code> 는 보존합니다. 숫자는 에디터 Stats 패널(<code>Editor::DrawStats</code>)과 렌더 설정 패널(<code>DebugUI::DrawRenderSettingsPanel</code>)에 나오고, 뜻은 코드가 어디서 증가시키는지로 정해집니다(2026-11-25 기준).</p>
+<p><code>Render</code> 는 첫머리에서 <code>m_stats</code> 를 0 으로 되돌립니다. 누적 값인 <code>shaderReloads</code> 와, UI 패스까지 센 지난 프레임의 <code>renderPasses</code>·<code>barriers</code> 는 보존합니다. 숫자는 에디터 Stats 패널(<code>Editor/StatsPanel.cpp</code>, <code>Editor::DrawStats</code> 가 호출)의 <code>Draws, culling, lights</code> 표에 나오고, 뜻은 코드가 어디서 증가시키는지로 정해집니다(2026-12-24 기준).</p>
 
 <div class="tbl"><table>
   <thead><tr><th>Stats 필드</th><th>증가하는 곳</th><th>읽는 법</th></tr></thead>
@@ -6997,7 +7008,7 @@ std::sort(m_drawList.begin(), m_drawList.end(), drawOrder);</code></pre>
 </table></div>
 
 <p>이 숫자는 정렬이 의도대로 동작하는지 확인하는 수단입니다. 프리미티브 103개를 정점·인덱스 버퍼 한 벌로 합친 Sponza 에서 9단계 당시 측정값은 draws 103, set switches 25, mesh switches 2 였습니다(<a href="#p9">9단계</a>). 메시 전환 2 는 그림자 패스와 메인 패스에서 한 번씩이고, 재질 전환 25 는 드로우 103개가 재질별로 묶였다는 뜻입니다. 지금 <code>RenderShadowPass</code> 는 <code>lastPipeline</code>·<code>lastMesh</code> 를 그림자 뷰 루프 바깥에 두므로, 그림자 뷰가 여럿이어도 뷰가 바뀔 때 메시가 달라지는 경우에만 전환이 더해집니다.</p>
-<p>렌더 설정 패널에는 캐시 크기도 함께 나옵니다. <code>GetPipelineCount()</code>(Device 의 PSO 캐시), <code>GetGpuMeshCount()</code>, <code>GetGpuMaterialCount()</code>, <code>GetTextureCount()</code> 입니다.</p>
+<p>같은 표에는 캐시 크기도 함께 나옵니다. <code>GetPipelineCount()</code>(Device 의 PSO 캐시), <code>GetGpuMeshCount()</code>, <code>GetGpuMaterialCount()</code>, <code>GetTextureCount()</code> 입니다.</p>
 
 <!-- c14-4.html -->
 <h3 id="c14-8">14.8 씬 타깃 — 메인 패스는 어디에 그리는가</h3>
@@ -7191,7 +7202,7 @@ RenderCanvasPass(cmd, 0, output, m_mainView.depth, after, …);                <
     <tr><td>에디터에서 백버퍼가 지워지지 않고 잔상이 남음</td><td>씬 타깃 모드에서는 메인 패스가 백버퍼를 건드리지 않음</td><td><code>BeginUIPass</code> 가 Present → RenderTarget 전이와 Clear 를 맡음(14.8절)</td></tr>
     <tr><td>씬 뷰 텍스처의 sRGB RTV 생성 실패</td><td>타입이 정해진 UNORM 텍스처에 다른 포맷의 뷰를 만듦</td><td>RT + SRV 색 텍스처는 Device 가 TYPELESS 로 만들고 뷰마다 포맷 지정(<a href="#c12">12장</a>)</td></tr>
     <tr><td>Scene 창 크기를 바꾸면 한 프레임 깨짐</td><td>이전 씬 텍스처를 즉시 해제했는데 GPU 가 앞 프레임에서 아직 읽는 중</td><td>D3D12 는 <code>DestroyTexture</code> 가 지연 해제(<a href="#c8">8장</a>), D3D11 은 참조 카운트.<br>같은 프레임의 <code>OnGUI</code> 에서 크기를 바꾸므로 ImGui 는 늘 새 텍스처 ID 를 받음</td></tr>
-    <tr><td>Stats 의 barriers 가 실제 호출 수보다 작음</td><td><code>Render</code> 끝에서 <code>cmd.GetStats()</code> 를 복사하므로 UI 패스의 배리어가 빠짐</td><td>동작 자체는 정상. 값의 뜻을 14.7절·14.8절 표대로 읽음</td></tr>
+    <tr><td>Stats 의 barriers 가 이번 프레임과 한 프레임 차이 남</td><td><code>EndUIPass</code> 에서 UI 패스와 마지막 <code>Present</code> 전이까지 센 뒤 <code>cmd.GetStats()</code> 를 복사하므로, UI 패스 안에서 그리는 패널에는 지난 프레임 전체 값이 보임</td><td>동작 자체는 정상. 값의 뜻을 14.7절·14.8절 표대로 읽음</td></tr>
     <tr><td>미리보기를 켜면 draws 가 두 배가 됨</td><td>미리보기 패스가 같은 드로우 목록을 다시 그림</td><td>의도된 동작. 카메라를 선택하지 않으면 타깃을 반납해 비용이 0</td></tr>
     <tr><td>컷아웃 재질의 그림자에 구멍이 없음</td><td>예전 그림자 패스에는 픽셀 셰이더도 재질 셋도 없었음</td><td>2026-11-26 해결. 컷아웃 재질·디졸브 중인 오브젝트는 알파 테스트 그림자 PSO(<code>Pass_ShadowAlpha</code>)와 재질 셋으로 그림(<a href="#c14-7">14.7절</a>)</td></tr>
     <tr><td>디버그 뷰에서 회색 카드가 그대로임</td><td><code>unlit</code> 반환이 디버그 분기보다 앞에 있음</td><td>의도된 동작. 카드는 색공간 검증용이라 항상 알베도를 냄(14.10절)</td></tr>
@@ -7220,13 +7231,15 @@ RenderCanvasPass(cmd, 0, output, m_mainView.depth, after, …);                <
   <dt><code>Core/GameTimer.*</code> · <code>Core/Time.*</code></dt><dd>Luna 의 <code>GameTimer</code>(시계)와 그 위의 <code>class Time</code>(클램프·FPS·고정 스텝 누적기)</dd>
   <dt><code>Core/Input.h</code> · <code>Input.cpp</code></dt><dd><code>class Input</code>. 키·마우스의 프레임 상태</dd>
   <dt><code>Core/Paths.h</code> · <code>Paths.cpp</code></dt><dd><code>namespace Paths</code>. exe·엔진·프로젝트 세 루트와 경로 해석</dd>
-  <dt><code>Core/Profiler.h</code> · <code>Profiler.cpp</code></dt><dd><code>namespace Profiler</code>, <code>ProfileScope</code>, <code>GpuProfileScope</code></dd>
+  <dt><code>Core/Profiler.h</code> · <code>Profiler.cpp</code></dt><dd><code>namespace Profiler</code>, <code>ProfileScope</code>, <code>GpuProfileScope</code>, <code>PipelineStatsScope</code></dd>
+  <dt><code>Core/UsageLog.h</code> · <code>UsageLog.cpp</code></dt><dd><code>namespace UsageLog</code>, <code>LoadingScope</code>. 게임 런타임 주기 사용량·끊김·로딩 로그(2026-12-24)</dd>
   <dt><code>Core/AssetManager.*</code></dt><dd><code>class AssetManager</code>. 경로 → <code>Model</code>·파일 바이트 캐시</dd>
   <dt><code>Core/Engine.*</code></dt><dd><code>class Engine</code>. 위 시스템들과 Device·Renderer·Scene·Camera 를 소유</dd>
   <dt><code>App/AppBase.cpp</code></dt><dd><code>LoadConfig</code>, <code>InitLogger</code>, <code>MsgProc</code>(입력 공급), <code>InitGUI</code>(한글 폰트), <code>GetCommandLineOption</code></dd>
   <dt><code>Editor/EditorApp.cpp</code></dt><dd><code>UpdateCamera</code>, <code>BeginLook</code>, <code>EndLook</code>, <code>OnFocusLost</code></dd>
-  <dt><code>Editor/DebugUI.cpp</code></dt><dd><code>DrawEnginePanel</code>, <code>DrawProfilerPanel</code>, <code>DrawLogConsole</code></dd>
-  <dt><code>RHI/D3D11/D3D11Device.cpp</code> · <code>RHI/D3D12/D3D12Device.cpp</code></dt><dd><code>WriteTimestamp</code>, <code>GetTimestampResults</code> 의 두 구현</dd>
+  <dt><code>Editor/DebugUI.cpp</code></dt><dd><code>DrawEnginePanel</code>, <code>DrawLogConsole</code></dd>
+  <dt><code>Editor/StatsPanel.h</code> · <code>StatsPanel.cpp</code></dt><dd><code>DrawSummary</code>, <code>DrawDetails</code>, <code>SkipLoading</code>, <code>LogSnapshot</code> (2026-12-24)</dd>
+  <dt><code>RHI/D3D11/D3D11Device.cpp</code> · <code>RHI/D3D12/D3D12Device.cpp</code></dt><dd><code>WriteTimestamp</code>, <code>GetTimestampResults</code>, <code>GetPipelineStatsResults</code>, <code>GetLastWaitMs</code>, <code>QueryVideoMemory</code>, <code>ListRenderTextures</code> 의 두 구현</dd>
 </dl>
 
 <h3 id="c15-1">15.1 Log — 네임스페이스 파사드와 네 개의 출력 대상</h3>
@@ -7345,6 +7358,7 @@ HRESULT hr = m_device-&gt;CreateQuery(&amp;disjointDesc, set.disjoint.GetAddress
     <tr><td class="mono">log.file</td><td class="mono">Logs\SherlockEngine.log</td><td><code>AppBase::InitLogger</code></td><td>exe 폴더 기준 상대 경로. 빈 값이면 파일 출력 없음</td></tr>
     <tr><td class="mono">log.console</td><td class="mono">true</td><td><code>AppBase::InitLogger</code></td><td>콘솔 출력 사용 여부</td></tr>
     <tr><td class="mono">log.allocConsole</td><td class="mono">false</td><td><code>AppBase::InitLogger</code></td><td>콘솔이 전혀 없을 때 새 콘솔 창을 열지 여부</td></tr>
+    <tr><td class="mono">log.usageInterval</td><td class="mono">5</td><td><code>GameApp::OnInitialize</code></td><td>게임 런타임 사용량 로그 주기(초). 0 이면 끔, 최소 0.5초 (2026-12-24)</td></tr>
   </tbody>
 </table></div>
 
@@ -7558,23 +7572,26 @@ EndFrame()        : prev ← cur, m_dx = m_dy = 0, m_wheel = 0</code></pre>
   <li><code>.cso</code> 를 읽지 못하면 <code>GetShaderPath</code> 가 준 <code>.hlsl</code> 을 런타임 컴파일합니다.</li>
 </ol>
 <p>프로젝트 솔루션으로 빌드한 에디터는 exe 옆에 <code>.cso</code> 가 없으므로 이 폴백으로 엔진 루트의 원본을 컴파일합니다. 셰이더 컴파일 자체는 <a href="#c10">10장</a>, 프로젝트 구조는 <a href="#c17">17장</a>에 있습니다.</p>
-<h3 id="c15-8">15.8 Profiler — CPU 구간과 GPU 타임스탬프</h3>
+<h3 id="c15-8">15.8 Profiler — CPU 구간, GPU 타임스탬프, 파이프라인 통계, UsageLog</h3>
 
-<p><code>Profiler</code> 도 <code>Log</code> 처럼 namespace 자유 함수와 파일 지역 상태로 되어 있고, 렌더 스레드 하나에서만 쓴다고 가정합니다. 측정 구간은 RAII 객체로 감쌉니다. <code>ProfileScope scope("Update");</code> 는 생성자에서 <code>BeginCpu</code>, 소멸자에서 <code>EndCpu</code> 를 부르고, <code>GpuProfileScope gpu(cmd, "MainPass");</code> 는 <code>BeginGpu</code>/<code>EndGpu</code> 를 부릅니다. 이름은 포인터만 저장하므로 문자열 리터럴이어야 합니다.</p>
+<p><code>Profiler</code> 도 <code>Log</code> 처럼 namespace 자유 함수와 파일 지역 상태로 되어 있고, 렌더 스레드 하나에서만 쓴다고 가정합니다. 측정 구간은 RAII 객체로 감쌉니다. <code>ProfileScope scope("Update");</code> 는 생성자에서 <code>BeginCpu</code>, 소멸자에서 <code>EndCpu</code> 를 부르고, <code>GpuProfileScope gpu(cmd, "MainPass");</code> 는 <code>BeginGpu</code>/<code>EndGpu</code> 와 함께 디버그 마커(<code>BeginEvent</code>/<code>EndEvent</code>)를 열고 닫습니다. <code>PipelineStatsScope pipe(cmd, Profiler::PipelineStats_GBuffer, active);</code> 는 파이프라인 통계 측정을 켠 프레임에서 하드웨어 파이프라인 통계 쿼리를 열고 닫습니다(2026-12-24). 이름은 포인터만 저장하므로 문자열 리터럴이어야 합니다.</p>
 
 <h4>CPU 구간</h4>
-<p><code>BeginCpu</code> 는 <code>QueryPerformanceCounter</code> 로 시작 틱을 찍고, 결과 목록 <code>cpuCurrent</code> 에 자리(이름, 0 ms, 깊이 = 현재 열린 구간 수)를 만든 뒤 열린 구간 스택에 올립니다. <code>EndCpu</code> 는 스택에서 꺼내 <code>(지금 − 시작) × 1000 ÷ 주파수</code> 를 그 자리에 채웁니다. 깊이를 같이 저장하므로 패널이 들여쓰기로 중첩을 보여 줍니다. <code>Engine::BeginFrame</code> 이 부르는 <code>Profiler::BeginFrame</code> 은 닫히지 않은 구간을 닫고 <code>cpuCurrent</code> 를 <code>cpuLast</code> 로 넘기므로, 패널은 항상 완성된 직전 프레임을 봅니다. <code>GetCpuFrameMs()</code> 는 깊이 0 구간의 합입니다. 현재 구간은 <code>AppBase::Run</code> 의 <code>Update</code>·<code>GUI</code> 와 <code>Engine::Render</code> 의 <code>Engine::Render</code>(안에 <code>Renderer::Render</code>·<code>UIPass</code>·<code>Present</code>)입니다.</p>
+<p><code>BeginCpu</code> 는 <code>QueryPerformanceCounter</code> 로 시작 틱을 찍고, 결과 목록 <code>cpuCurrent</code> 에 자리(이름, 0 ms, 깊이 = 현재 열린 구간 수, <code>parent</code> = 부모 표본 인덱스, 없으면 −1)를 만든 뒤 열린 구간 스택에 올립니다. <code>EndCpu</code> 는 스택에서 꺼내 <code>(지금 − 시작) × 1000 ÷ 주파수</code> 를 그 자리에 채웁니다. 깊이와 부모를 함께 저장하므로 이름과 깊이가 같은 구간도 부모가 다르면 따로 집계됩니다(2026-12-24). <code>Engine::BeginFrame</code> 이 부르는 <code>Profiler::BeginFrame</code> 은 닫히지 않은 구간을 닫고 <code>cpuCurrent</code> 를 <code>cpuLast</code> 로 넘기므로, 패널은 항상 완성된 직전 프레임을 봅니다. <code>GetCpuFrameMs()</code> 는 깊이 0 구간의 합이고, <code>SetFrameWaitMs</code>/<code>GetCpuWaitMs</code> 는 <code>Device::GetLastWaitMs()</code> 로 얻은 펜스·Present 대기 시간을 따로 기록해 CPU 일 시간과 구분합니다. 현재 주요 CPU 구간은 <code>AppBase::Run</code> 의 <code>Update</code>·<code>GUI</code> 와 <code>Engine::Render</code> 의 <code>Engine::Render</code>(안에 <code>Device::BeginFrame</code>·<code>Renderer::Render</code>·<code>UIPass</code>·<code>Present</code>)입니다. D3D12 펜스 대기가 일어나는 <code>Device::BeginFrame</code> 에 구간을 두어 대기가 빈 CPU 일로 보이지 않게 했습니다.</p>
 
 <!-- c15-6.html -->
-<h4>GPU 구간: 왜 타임스탬프 쿼리인가</h4>
+<h4>GPU 구간과 파이프라인 통계</h4>
 <p>드로우 호출은 명령을 기록할 뿐이고 GPU 는 나중에 실행합니다. 그래서 CPU 시계로 드로우 앞뒤를 재면 "기록하는 데 걸린 시간"만 나옵니다. GPU 가 실제로 쓴 시간을 알려면 GPU 에게 "명령 스트림의 이 지점을 지날 때 네 시계 값을 적어 둬"라고 시켜야 하는데, 이것이 타임스탬프 쿼리입니다. 구간의 시작과 끝에 하나씩 찍고 두 값의 차를 GPU 시계의 주파수(초당 틱)로 나누면 시간이 됩니다. 결과는 GPU 가 그 지점을 실제로 지난 뒤에야 읽을 수 있으므로 몇 프레임 늦게 도착합니다. 기다렸다 읽으면 그 대기가 곧 CPU–GPU 동기화가 되어 측정 대상을 바꾸어 버리기 때문에 기다리지 않습니다.</p>
 <p>RHI 에는 두 백엔드의 공통점인 "기록은 커맨드 리스트, 읽기는 장치"만 남겼습니다.</p>
-<pre><code><span class="cm">// RHI/CommandList.h — 0 ≤ slot &lt; kMaxTimestamps(32), 프레임 안에서 증가 순서로</span>
+<pre><code><span class="cm">// RHI/CommandList.h — 0 ≤ slot &lt; kMaxTimestamps(256), 0 ≤ pipeSlot &lt; kMaxPipelineStats(4)</span>
 <span class="kw">virtual void</span> WriteTimestamp(uint32_t slot) = 0;
-<span class="cm">// RHI/Device.h — 가장 최근에 완료된 프레임의 틱. CPU 가 대기하지 않음</span>
-<span class="kw">virtual bool</span> GetTimestampResults(std::span&lt;uint64_t&gt; ticks, uint64_t&amp; frequency, uint64_t&amp; frameNumber) = 0;</code></pre>
-<p><code>BeginGpu</code> 는 슬롯 번호를 프레임 안에서 0 부터 순서대로 배정해 <code>WriteTimestamp(beginSlot)</code> 을 부르고, <code>EndGpu</code> 가 다음 번호로 <code>WriteTimestamp(endSlot)</code> 을 부릅니다. 구간 하나가 슬롯 두 개를 쓰므로 프레임당 16 구간까지이고, 넘치면 경고를 한 번 남기고 그 구간을 건너뜁니다. 현재 구간은 <code>Frame</code>(안에 <code>ShadowPass</code>·<code>MainPass</code>·<code>PreviewPass</code>·<code>UIPass</code>)입니다.</p>
-<p>결과가 늦게 오므로 짝을 맞추는 장치가 필요합니다. <code>Profiler::BeginFrame</code> 은 직전 프레임의 구간 목록(이름·슬롯·깊이)을 프레임 번호와 함께 <code>gpuPending</code> 에 넣어 두고(최대 8프레임), <code>GetTimestampResults</code> 가 돌려준 <code>frameNumber</code> 와 같은 번호의 목록을 찾아 변환합니다.</p>
+<span class="kw">virtual void</span> BeginPipelineStats(uint32_t slot) = 0;
+<span class="kw">virtual void</span> EndPipelineStats(uint32_t slot) = 0;
+<span class="cm">// RHI/Device.h — 가장 최근에 완료된 프레임의 결과. CPU 가 대기하지 않음</span>
+<span class="kw">virtual bool</span> GetTimestampResults(std::span&lt;uint64_t&gt; ticks, uint64_t&amp; frequency, uint64_t&amp; frameNumber) = 0;
+<span class="kw">virtual bool</span> GetPipelineStatsResults(std::span&lt;PipelineStatsResult&gt; results) = 0;</code></pre>
+<p><code>BeginGpu</code> 는 슬롯 번호를 프레임 안에서 0 부터 순서대로 배정해 <code>WriteTimestamp(beginSlot)</code> 을 부르고, <code>EndGpu</code> 가 다음 번호로 <code>WriteTimestamp(endSlot)</code> 을 부릅니다. 구간 하나가 슬롯 두 개를 쓰므로 <code>kMaxTimestamps</code> = 256 기준 프레임당 128 구간까지이며, 넘치면 경고를 한 번 남기고 그 구간을 건너뜁니다. <code>GpuSample</code> 은 시간·깊이 외에 <code>parent</code> 와, 구간 앞뒤 <code>CommandList::GetStats()</code> 차이로 구한 <code>draws</code>·<code>indirectDraws</code>·<code>pipelineSwitches</code>·<code>barriers</code> 도 담습니다(ImGui 드로우는 포함하지 않음). 현재 주요 GPU 구간은 <code>Frame</code> 아래의 <code>ClusterBin</code>, <code>ShadowPass</code>(안에 <code>ShadowLocal</code>·<code>ShadowCsm</code>), <code>MainPass</code>(안에 <code>GBuffer</code>·<code>Ssao</code>·<code>DeferredLight</code>·<code>Forward</code>·<code>ParticleSim</code>·<code>ParticleSort</code>·<code>ParticleDraw</code>·<code>Rain</code> 과 <code>DrawItems</code> 의 <code>OpaqueDirect</code>·<code>OpaqueIndirect</code>·<code>Sky</code>·<code>Blended</code>), 후처리 패스들, <code>TonemapPass</code>, <code>PreviewPass</code>, <code>UIPass</code> 입니다. <code>DrawItems</code> 의 <code>OpaqueDirect</code> 는 직접 드로우가 있고(<code>!m_instanceRuns.empty()</code>) G-buffer 패스가 아니거나 간접 드로우가 함께 있을 때(<code>!gbufferPass || hasIndirect</code>)만, <code>OpaqueIndirect</code> 는 간접 드로우가 있을 때(<code>hasIndirect</code>)만, <code>Sky</code>·<code>Blended</code> 는 G-buffer 패스가 아니고 해당 항목이 있을 때만 엽니다. G-buffer 에 직접 드로우만 있으면 <code>GBuffer</code> 구간 하나로 충분하기 때문입니다. <code>PipelineStatsScope</code> 는 <code>Profiler::IsPipelineStatsEnabled()</code> 가 참일 때만 메인 뷰의 <code>ShadowLocal</code>·<code>ShadowCsm</code>·<code>GBuffer</code>·<code>Forward</code> 4개 패스(<code>Profiler::PipelineStatsPass</code>, <code>kMaxPipelineStats</code> = 4)에서 삼각형 수(<code>inputTriangles</code>·<code>rasterTriangles</code>)와 VS·PS 호출 수(<code>vsInvocations</code>·<code>psInvocations</code>)를 잽니다.</p>
+<p>결과가 늦게 오므로 짝을 맞추는 장치가 필요합니다. <code>Profiler::BeginFrame</code> 은 직전 프레임의 구간 목록(이름·슬롯·깊이·부모·카운터)을 프레임 번호와 함께 <code>gpuPending</code> 에 넣어 두고(최대 8프레임), <code>GetTimestampResults</code> 가 돌려준 <code>frameNumber</code> 와 같은 번호의 목록을 찾아 변환합니다. 파이프라인 통계는 고정 슬롯(<code>PipelineStatsPass</code>)을 쓰므로 <code>StatsPanel</code> 이 <code>Device::GetPipelineStatsResults</code> 에서 최신 결과를 직접 읽습니다.</p>
 <pre><code><span class="cm">// Core/Profiler.cpp — BeginFrame (줄임). 틱 → 밀리초</span>
 <span class="kw">const</span> uint64_t begin = ticks[range.beginSlot];
 <span class="kw">const</span> uint64_t end = ticks[range.endSlot];
@@ -7584,10 +7601,10 @@ EndFrame()        : prev ← cur, m_dx = m_dy = 0, m_wheel = 0</code></pre>
 <div class="tbl"><table>
   <thead><tr><th></th><th>D3D11 (<code>D3D11Device</code>)</th><th>D3D12 (<code>D3D12Device</code>)</th></tr></thead>
   <tbody>
-    <tr><td>자원</td><td>쿼리 세트 6개(<code>kTimestampSets</code>). 세트 하나 = <code>D3D11_QUERY_TIMESTAMP_DISJOINT</code> 1개 + <code>D3D11_QUERY_TIMESTAMP</code> 32개</td><td>타임스탬프 쿼리 힙 하나(<code>kFrameCount × 32</code> 개)와 같은 배치의 <code>uint64</code> 리드백 버퍼(READBACK 힙)</td></tr>
-    <tr><td><code>WriteTimestamp</code></td><td><code>m_context-&gt;End(set.timestamps[slot])</code>. TIMESTAMP 쿼리는 <code>Begin</code> 없이 <code>End</code> 만 부릅니다</td><td><code>m_list-&gt;EndQuery(heap, D3D12_QUERY_TYPE_TIMESTAMP, frameIndex × 32 + slot)</code>. 기록한 최대 슬롯 + 1 을 <code>m_timestampWritten</code> 에 보관</td></tr>
-    <tr><td>프레임 경계</td><td><code>BeginFrame</code> 이 DISJOINT 쿼리를 <code>Begin</code>, <code>EndFrame</code> 이 Present 뒤에 <code>End</code></td><td><code>EndFrame</code> 이 <code>Close</code> 전에 <code>ResolveQueryData</code> 로 기록된 범위 <code>[0, written)</code> 만 리드백 버퍼에 복사하도록 기록</td></tr>
-    <tr><td>읽기</td><td>세트를 다시 쓰기 직전(6프레임 뒤)의 <code>BeginFrame</code> 에서 <code>GetData(…, D3D11_ASYNC_GETDATA_DONOTFLUSH)</code>. 하나라도 준비되지 않았거나 <code>Disjoint</code> 가 참이면 그 세트의 결과를 버립니다</td><td>슬롯을 다시 쓰는 <code>BeginFrame</code>(<code>kFrameCount</code> = 2프레임 뒤)이 그 프레임의 펜스를 기다린 직후 <code>ReadTimestamps</code> 가 리드백 버퍼를 <code>Map</code> 해서 읽습니다</td></tr>
+    <tr><td>자원</td><td>쿼리 세트 6개(<code>kTimestampSets</code>). 세트 하나 = <code>D3D11_QUERY_TIMESTAMP_DISJOINT</code> 1개 + <code>D3D11_QUERY_TIMESTAMP</code> <code>kMaxTimestamps</code>(256)개 + <code>D3D11_QUERY_PIPELINE_STATISTICS</code> <code>kMaxPipelineStats</code>(4)개</td><td>타임스탬프 쿼리 힙(<code>kFrameCount × 256</code>) + <code>uint64</code> 리드백 버퍼, 파이프라인 통계 쿼리 힙(<code>kFrameCount × 4</code>, <code>D3D12_QUERY_HEAP_TYPE_PIPELINE_STATISTICS</code>) + 리드백 버퍼</td></tr>
+    <tr><td><code>WriteTimestamp</code> ·<br><code>Begin/EndPipelineStats</code></td><td>타임스탬프는 <code>m_context-&gt;End(set.timestamps[slot])</code> 만 호출. 파이프라인 통계는 <code>Begin</code> / <code>End</code></td><td>타임스탬프는 <code>EndQuery(heap, D3D12_QUERY_TYPE_TIMESTAMP, frameIndex × 256 + slot)</code>. 파이프라인 통계는 <code>BeginQuery</code> / <code>EndQuery</code></td></tr>
+    <tr><td>프레임 경계</td><td><code>BeginFrame</code> 이 DISJOINT 쿼리를 <code>Begin</code>, <code>EndFrame</code> 이 Present 뒤에 <code>End</code></td><td><code>EndFrame</code> 이 <code>Close</code> 전에 <code>ResolveQueryData</code> 로 기록된 타임스탬프·파이프라인 통계 범위를 각각 리드백 버퍼에 복사</td></tr>
+    <tr><td>읽기</td><td>세트를 다시 쓰기 직전(6프레임 뒤)의 <code>BeginFrame</code> 에서 <code>GetData(…, D3D11_ASYNC_GETDATA_DONOTFLUSH)</code>. 하나라도 준비되지 않았거나 <code>Disjoint</code> 가 참이면 그 세트의 결과를 버립니다</td><td>슬롯을 다시 쓰는 <code>BeginFrame</code>(<code>kFrameCount</code> = 2프레임 뒤)이 그 프레임의 펜스를 기다린 직후 <code>ReadTimestamps</code>·<code>ReadPipelineStats</code> 가 리드백 버퍼를 <code>Map</code> 해서 읽습니다</td></tr>
     <tr><td>주파수</td><td>DISJOINT 쿼리 결과의 <code>Frequency</code></td><td><code>ID3D12CommandQueue::GetTimestampFrequency</code>(한 번 읽어 보관)</td></tr>
   </tbody>
 </table></div>
@@ -7595,7 +7612,15 @@ EndFrame()        : prev ← cur, m_dx = m_dy = 0, m_wheel = 0</code></pre>
 <p>D3D11 의 DISJOINT 쿼리는 프레임을 감싸는 구간 동안 GPU 시계가 끊겼는지(전원 상태 변화 등으로 틱을 믿을 수 없는지)와 주파수를 알려 줍니다. 세트가 6개인 이유는 Debug Layer 경고 때문입니다. DXGI 가 프레임을 최대 3개까지 큐에 둘 수 있어 2~3 프레임 전의 쿼리는 아직 GPU 에 있을 수 있고, 결과를 읽지 않은 쿼리에 다시 <code>End</code> 를 부르면 경고가 납니다. 그래서 충분히 뒤에(다시 쓰기 직전에) 읽고, 기록한 타임스탬프는 DISJOINT 결과와 무관하게 전부 <code>GetData</code> 해 둡니다.</p>
 <p>D3D12 는 <a href="#c8">8장</a>의 프레임 슬롯 구조를 그대로 씁니다. 슬롯을 재사용하는 시점에는 그 프레임의 펜스가 이미 지났으므로 리드백 버퍼를 읽어도 안전하고 추가 대기가 없습니다. 기록하지 않은 쿼리를 Resolve 하면 값이 정의되지 않으므로 기록된 범위만 Resolve 합니다.</p>
 <p>결과적으로 패널의 GPU 값은 D3D11 에서 6프레임, D3D12 에서 2프레임 전의 것이고, 패널은 그 프레임 번호를 같이 표시합니다. 쿼리와 쿼리 힙도 장치가 만든 객체이므로 <code>ReleaseDevice</code> 가 장치보다 먼저 해제합니다.</p>
-<p><code>DebugUI::DrawProfilerPanel</code> 이 에디터의 Stats 창에 결과를 그립니다. 체크박스로 <code>Profiler::SetEnabled</code> 를 바꾸고, CPU 열과 GPU 열을 나란히 보여 줍니다.</p>
+<p>에디터의 Stats 창은 <code>Editor/StatsPanel.cpp</code>(<code>StatsPanel::DrawSummary</code>·<code>DrawDetails</code>, <code>Editor::DrawStats</code> 가 호출)가 그립니다(예전 <code>DebugUI::DrawProfilerPanel</code> 은 2026-12-24 에 삭제됨). 표본 집계는 <code>parent</code> 로 부모가 다른 동명 구간(예: 메인 뷰와 미리보기의 <code>GBuffer</code>)을 구분하고, 주기 동안 돌지 않은 꺼진 패스는 옛 값을 남기지 않고 표에서 뺍니다. 또 VSync 를 켠 D3D11 에서는 <code>UIPass</code> GPU 구간에 화면 갱신 대기가 섞이는 현상이 확인되어, 병목 판정용 GPU 일 시간 계산에서 해당 <code>UIPass</code> 구간을 뺍니다.</p>
+
+<h4>게임 실행 사용량 로그 — UsageLog</h4>
+<p><code>Core/UsageLog.h</code> · <code>UsageLog.cpp</code> 는 게임 런타임(<code>SherlockGame.exe</code>, <code>GameApp</code>) 실행 중 FPS·CPU·GPU·RAM·VRAM 을 로그 파일에 주기적으로 남깁니다(2026-12-24). 에디터에는 Stats 패널과 자동 검증 <code>stat</code> 스냅샷이 있어 게임 런타임에서만 <code>GameApp::OnInitialize</code> 가 <code>UsageLog::Start(config.GetFloat("log.usageInterval", 5.0f))</code> 로 켭니다(<code>engine.ini [log] usageInterval</code>, 0 이면 끔, 최소 0.5초).</p>
+<ul>
+  <li><strong>측정 스레드 분리.</strong> Windows PDH GPU 카운터 조회는 수 밀리초가 걸릴 수 있어, 낮은 우선순위 전용 스레드가 주기마다 GPU(PDH)·CPU(<code>GetProcessTimes</code>/<code>GetSystemTimes</code>)·메모리(<code>GetProcessMemoryInfo</code>/<code>GlobalMemoryStatusEx</code>)를 읽습니다. 메인 스레드는 <code>AppBase::Run</code> 에서 <code>UsageLog::OnFrame()</code> 으로 프레임 시간만 넘깁니다.</li>
+  <li><strong>로그 종류.</strong> 시작 시 <code>PC 사양:</code> 한 줄, 주기마다 <code>사용량:</code> 줄(FPS, 1% low, CPU, GPU, RAM/VRAM), 50 ms 를 넘고 최근 이동 평균의 3배 이상인 프레임에는 즉시 <code>끊김:</code> 줄(주기당 최대 5회), 종료 시 <code>~AppBase</code> 가 <code>m_engine.Shutdown()</code> 전에 <code>UsageLog::Stop()</code> 을 불러 <code>사용량 요약</code> 을 남깁니다.</li>
+  <li><strong>로딩과 창 끌기 분리.</strong> <code>SceneSerializer::LoadFromString</code> 이 <code>UsageLog::LoadingScope</code> 를 열어 씬 로딩과 직후 안정화 프레임(10프레임)을 FPS·1% low·끊김 통계에서 빼고 <code>로딩:</code> 줄로 따로 기록합니다. 창 이동·크기 조절(<code>WM_EXITSIZEMOVE</code>) 뒤에는 <code>UsageLog::SkipFrame()</code> 으로 멈춘 구간을 제외합니다.</li>
+</ul>
 
 <h3 id="c15-9">15.9 AssetManager — 경로에서 CPU 리소스로</h3>
 
@@ -7677,7 +7702,7 @@ EndFrame()        : prev ← cur, m_dx = m_dy = 0, m_wheel = 0</code></pre>
   <li><strong>시간.</strong> Render Settings 창의 Time 줄이 <code>dt</code>·<code>raw</code>·<code>fixed step 16.67 ms</code>·<code>steps last frame</code>·<code>alpha</code> 를 보여 줍니다. dt 와 raw 는 평소 같은 값이고, 긴 정지 직후의 한 프레임만 dt 가 250 ms 로 잘립니다. 10단계 측정에서 고정 스텝은 7.6초 동안 456회(60 Hz)였습니다.</li>
   <li><strong>입력.</strong> 씬 뷰에서 우클릭 드래그 후 커서가 시작점에 다시 나타나는지, 드래그 중 Alt-Tab 을 해도 커서가 보이는지, UI 텍스트 필드에 입력하는 동안 WASD 가 카메라를 움직이지 않는지 확인합니다.</li>
   <li><strong>경로.</strong> 시작 로그의 <code>프로젝트 루트: … (엔진 루트 …)</code> 줄로 프로젝트 루트와 엔진 루트가 의도대로 잡혔는지 봅니다. 작업 디렉터리를 다른 곳으로 두고 exe 를 실행해도 같은 화면이 나와야 합니다.</li>
-  <li><strong>프로파일러.</strong> Stats 창의 CPU 열과 GPU 열이 두 백엔드 모두에서 채워지고, Debug Layer 메시지가 없어야 합니다. GPU 의 <code>Frame</code> 값은 하위 패스들의 합보다 조금 크거나 같아야 합니다.</li>
+  <li><strong>프로파일러.</strong> Stats 창의 <code>GPU passes</code>·<code>CPU scopes</code> 표가 두 백엔드 모두에서 채워지고, Debug Layer 메시지가 없어야 합니다. GPU 의 <code>Frame</code> 값은 하위 패스들의 합보다 조금 크거나 같아야 합니다. <code>Pipeline statistics</code>(또는 <code>--pipeline-stats=1</code>)를 켜면 두 백엔드의 드로우·삼각형 수가 같아야 합니다.</li>
   <li><strong>에셋 캐시.</strong> F11 로 헬멧 → Sponza → 데모 → 헬멧 순으로 전환하면 Assets 줄이 <code>models 2 (loads 2, hits 1)</code> 이 되고, "모델 로드" 로그는 두 번만 찍힙니다.</li>
 </ul>
 
@@ -7694,7 +7719,8 @@ EndFrame()        : prev ← cur, m_dx = m_dy = 0, m_wheel = 0</code></pre>
 <tr><td class="mono">Editor/Editor.h · Editor.cpp</td><td>에디터 UI 전체. 도킹 배치, 메뉴, Scene·Hierarchy·Inspector·Render Settings·Stats 창, 피킹, 기즈모, 드롭 처리</td></tr>
 <tr><td class="mono">Editor/EditorApp.h · EditorApp.cpp</td><td>에디터 실행 파일의 앱 클래스. 씬 구성, 저장·로드, 오브젝트 추가·삭제, 카메라 컨트롤러, 단축키, 자동 검증</td></tr>
 <tr><td class="mono">Editor/ContentBrowser.h · ContentBrowser.cpp</td><td>에셋 폴더 열거, 타일 그리드, 썸네일 캐시, 드래그 페이로드</td></tr>
-<tr><td class="mono">Editor/DebugUI.h · DebugUI.cpp</td><td>조명·재질·렌더 설정·그림자·카메라·엔진·프로파일러 패널과 로그 콘솔 창</td></tr>
+<tr><td class="mono">Editor/DebugUI.h · DebugUI.cpp</td><td>조명·재질·렌더 설정·그림자·카메라·엔진·모델 패널과 로그 콘솔 창</td></tr>
+<tr><td class="mono">Editor/StatsPanel.h · StatsPanel.cpp</td><td>Stats 패널 요약·프레임 그래프·접이식 상세 표(GPU/CPU/파이프라인 통계/렌더 타깃 메모리/드로우·컬링·조명)와 자동 검증 스냅샷(2026-12-24)</td></tr>
 <tr><td class="mono">Scene/SceneSerializer.h · SceneSerializer.cpp</td><td>씬과 JSON 사이의 변환</td></tr>
 <tr><td class="mono">Scene/Scene.h · Scene.cpp</td><td><code>MeshSource</code>, <code>AddModel</code>, <code>RemoveObject</code>, <code>IndexOf</code> 등 에디터가 쓰는 씬 API</td></tr>
 <tr><td class="mono">Graphics/Renderer.h</td><td><code>SetSceneTarget</code>, <code>GetSceneTexture</code>, <code>SetPreviewTarget</code>, <code>InvalidateScene</code>, <code>RenderSettings::debugView</code></td></tr>
@@ -7824,7 +7850,7 @@ ImGui::DockSpaceOverViewport(dockspaceId, viewport);</code></pre>
 <tr><td>Render Settings</td><td class="mono">Editor::DrawRenderSettings</td><td>파이프라인 설정, 디버그 뷰, 그림자, 카메라, 엔진 정보</td></tr>
 <tr><td>Lights</td><td class="mono">DebugUI::DrawEnvironmentPanel<br>DebugUI::DrawLightPanel</td><td>환경(스카이박스·IBL·노출·톤매핑 등), 주변광과 조명 목록</td></tr>
 <tr><td>Materials</td><td class="mono">DebugUI::DrawMaterialPanel</td><td>씬의 모든 재질</td></tr>
-<tr><td>Stats</td><td class="mono">Editor::DrawStats</td><td>FPS, 드로우 통계, 모델 통계, 프로파일러</td></tr>
+<tr><td>Stats</td><td class="mono">Editor::DrawStats</td><td>요약(FPS·1% low·병목 판정·VRAM·프레임 그래프), GPU·CPU·파이프라인 통계·렌더 타깃 메모리·드로우·컬링·조명·Effects 표, 모델 통계</td></tr>
 <tr><td>Console (F12)</td><td class="mono">DebugUI::DrawLogConsole</td><td>로그 기록, 레벨·문자열 필터</td></tr>
 <tr><td>Content Browser</td><td class="mono">Editor::DrawContentBrowser</td><td>에셋 폴더 트리와 타일 그리드</td><td>16.9</td></tr>
 </tbody></table></div>
@@ -8043,14 +8069,15 @@ ImGui::PopID();</code></pre>
 <tbody>
 <tr><td>Lights</td><td class="mono">DrawEnvironmentPanel<br>DrawLightPanel</td><td>환경: 스카이박스(내장 프리셋 콤보), 스카이박스·Irradiance·Specular·BRDF LUT 이름 칸(Enter 로 적용, 콘텐츠 브라우저의 텍스처 드롭 — 큐브 칸은 <code>.dds</code> 면 그 파일, 그 밖의 이미지는 그 폴더), IBL 세기, 노출, ACES 톤매핑(<a href="#c12-14">12.14절</a>).<br>주변광 색, Add point light(<code>MAX_LIGHTS</code> 미만 조건은 2026-11-10 에 없어짐), 조명마다 종류·위치·범위·방향(normalize 버튼)·색·세기·감쇠, 스포트라이트의 안쪽·바깥쪽 원뿔각(도로 편집하고 코사인으로 저장, 바깥쪽이 안쪽보다 좁아지지 않게 보정), Remove(조명이 둘 이상일 때)</td></tr>
 <tr><td>Materials</td><td class="mono">DrawMaterialPanel</td><td>씬의 모든 재질. Inspector 의 재질 필드에 샘플러 프리셋 콤보와 알베도 색공간 표시가 더해짐. 모델의 슬롯 재질은 여기서 편집</td></tr>
-<tr><td rowspan="5">Render Settings</td><td class="mono">DrawRenderSettingsPanel</td><td>백엔드 이름, Wireframe, Cull back faces, sRGB output, Normal maps, VSync, Reload shaders, 샘플러 덮어쓰기, 드로우·패스·배리어·캐시 통계</td></tr>
+<tr><td rowspan="5">Render Settings</td><td class="mono">DrawRenderSettingsPanel</td><td>백엔드 이름, Wireframe, Cull back faces, sRGB output, Normal maps, VSync, Reload shaders, 샘플러 덮어쓰기 (예전 하단 통계 줄은 Stats 패널의 <code>Draws, culling, lights</code> 표로 옮김, 2026-12-24)</td></tr>
 <tr><td>(<code>Editor::DrawRenderSettings</code>)</td><td>Debug view 콤보와 Depth range 슬라이더.<br><b>Freeze culling camera</b> 체크박스(옛 이름 Freeze cascade camera): 켜면 지금 에디터 카메라를 복사해 고정하고(<code>Renderer::SetCullFreeze</code>), 그 아래에 Cascades·Objects·Lights 항목과 고정 시점 통계 한 줄("frozen view: culled draws …")이 나옴.<br>고정 중에는 씬 뷰에 고정 카메라의 흰 프러스텀과 캐스케이드 색 와이어(<code>Editor::DrawFreezeOverlay</code>), 컬링된 조명의 회색 아이콘이 그려짐.<br>씬 교체·재생 시작·재생 정지 때 고정이 풀림(<code>EditorApp::ReleaseCullFreeze</code>, 2026-11-24, <a href="#c20-30">20.30</a>)</td></tr>
 <tr><td class="mono">DrawShadowPanel</td><td>그림자 켜기, bias, strength, normal offset, ortho size, light distance(값은 씬의 <code>environment.shadow</code> 에 저장되어 되돌리기·저장에 포함), 그림자 맵 미리보기(256×256).<br>DebugUI 패널의 슬라이더·드래그 대부분은 라벨 옆에 기본값 리셋 <code>R</code> 버튼이 붙음(<code>DebugUI::SliderFloatR</code>·<code>DragFloatR</code>·<code>DragFloat2R</code>·<code>DragFloat3R</code>).<br>기본값은 구조체 멤버 초기값이고, 값이 기본값이면 R 은 흐려짐. 값 직접 입력은 ImGui 의 Ctrl+클릭</td></tr>
 <tr><td class="mono">DrawCameraPanel</td><td>카메라 위치와 yaw·pitch·roll, 이동 속도 슬라이더</td></tr>
 <tr><td class="mono">DrawEnginePanel</td><td>설정 파일·로그·AssetManager 통계·Time, 설정 값 목록</td></tr>
-<tr><td rowspan="3">Stats</td><td>(<code>Editor::DrawStats</code>)</td><td>FPS, 프레임 시간, 씬 뷰 크기, 드로우·삼각형·PSO 전환·ResourceSet 전환·메시 전환 수, PSO 캐시 크기</td></tr>
+<tr><td rowspan="4">Stats</td><td class="mono">StatsPanel::DrawSummary</td><td>맨 위 고정 요약: 백엔드, 씬 뷰 크기와 TSR 렌더 크기(<code>GetMainRenderWidth</code>/<code>Height</code>), VSync, FPS, 1% low(최근 2000프레임), 병목 판정(CPU·GPU·CPU + GPU·VSync·Other wait, VSync 켠 D3D11 은 <code>UIPass</code> 화면 갱신 대기를 제외), CPU work / wait / GPU, VRAM 사용량·한도와 시스템 메모리(<code>QueryVideoMemory</code>), 240프레임 그래프, <code>Freeze</code>/<code>Resume</code> 와 끊김 자동 고정(기본 50 ms) (2026-12-24)</td></tr>
+<tr><td class="mono">StatsPanel::DrawDetails</td><td>접을 수 있는 표 다섯 개: <code>GPU passes</code>(평균·최대·비중·드로우/간접·PSO·배리어·<code>(other)</code>), <code>CPU scopes</code>(평균·최대·비중), <code>Pipeline statistics</code>(측정 토글, 메인 뷰 <code>ShadowLocal</code>·<code>ShadowCsm</code>·<code>GBuffer</code>·<code>Forward</code> 의 삼각형·VS/PS 호출·PS/픽셀), <code>Render target memory</code>(드라이버 패딩 제외 합계 MB, G-buffer GB0~GB4 텍스처별 포맷·바이트 합 24 B/px — 단일 픽셀 셰이더가 MRT 로 한꺼번에 쓰므로 텍스처별 GPU 시간은 잴 수 없음, <code>All render textures</code>), <code>Draws, culling, lights</code>(예전 Render Settings 하단 통계와 캐시 크기)</td></tr>
+<tr><td>(<code>Editor::DrawStats</code>)</td><td>StatCapture 제어(기록·초기화), 접이식 <code>Effects</code> 트리(파티클·비·궤적·낙뢰·DOF — DOF 는 번개 유무와 무관하게 <code>stats.dof</code> 가 참이면 표시)</td></tr>
 <tr><td class="mono">DrawModelPanel</td><td>씬 이름과 모델 로드 통계</td></tr>
-<tr><td class="mono">DrawProfilerPanel</td><td>CPU 구간과 GPU 타임스탬프 구간(<a href="#c15">15장</a>)</td></tr>
 <tr><td>Console (F12)</td><td class="mono">DrawLogConsole</td><td>로그 기록. 레벨별 표시 체크, 문자열 필터, 자동 스크롤, Clear, 최소 레벨 콤보. 기록은 <code>Log::GetHistoryVersion()</code> 이 바뀔 때만 다시 복사</td></tr>
 </tbody></table></div>
 <h4>디버그 뷰 전환</h4>
@@ -8676,6 +8703,7 @@ SHERLOCK_SCRIPT(PlayerController)</code></pre>
 <li>설정의 <code>game.title</code>(기본 <code>Sherlock Game</code>)로 창 제목을 다시 정합니다.</li>
 <li>시작 씬을 정합니다. 프로젝트 파일의 <code>startScene</code> 이 먼저이고, 비어 있으면 <code>engine.ini</code> 의 <code>[game] startScene</code> 입니다. 둘 다 없으면 오류를 남기고 실패합니다. 상대 경로는 <code>Paths::GetAssetPath(L"Scenes\\…")</code> 로 풉니다.</li>
 <li><code>Renderer::InvalidateScene</code>, <code>SceneSerializer::Load</code>, 그리고 바로 <code>Scene::BeginPlay(&amp;input, &amp;camera)</code> 를 부릅니다.</li>
+<li><code>UsageLog::Start(config.GetFloat("log.usageInterval", 5.0f))</code> 로 게임 실행 사용량 로그를 시작합니다(0 이면 끔; 종료 시 <code>~AppBase</code> 가 <code>UsageLog::Stop()</code> 호출, 2026-12-24).</li>
 </ol>
 <p>그 뒤는 17.5절의 루프 그대로입니다. <code>OnFixedUpdate</code> 가 <code>Scene::FixedUpdate</code> 를, <code>OnUpdate</code> 가 <code>Scene::Update(dt)</code> 를 부르고 ESC 가 눌리면 <code>PostQuitMessage(0)</code> 을 보냅니다. 스냅샷과 Stop, 시간 배율은 없습니다.</p>
 <p>씬에 카메라 오브젝트가 있으면 첫 <code>Update</code> 에서 그 시점이 되고, 없으면 씬 파일의 카메라 값을 씁니다. 게임 실행 파일도 <code>--exit-after</code> · <code>--screenshot</code> · <code>--dump-objects</code> 를 받습니다(<a href="#app-d">부록 D</a>).</p>
@@ -12423,8 +12451,9 @@ m_list-&gt;IASetPrimitiveTopology(pso-&gt;GetTopology());
 <tr><td class="n">10</td><td class="mono">--add-ui=0|1</td><td>Hierarchy "+ UI" 의 Canvas(0)·Image(1)를 선택한 오브젝트 기준으로 추가(<code>AddUIElement</code>)</td></tr>
 <tr><td class="n">5</td><td class="mono">--reload-scripts=1</td><td><code>ReloadScripts</code> — 스크립트 DLL 을 내리고 다시 올림. 결과를 "자동 검증: reload-scripts → 성공|실패" 로 로그(게임 UI 액션 등록 해제·재등록 확인)</td></tr>
 <tr><td class="n">컬링 고정 + 1 (없으면 3)</td><td class="mono">--cam-look=ex,ey,ez;tx,ty,tz</td><td>에디터 카메라를 eye 에서 target 을 보게 옮김. 컬링을 고정한 다음 프레임이라 고정 시점 밖에서 결과를 봄. <code>--event-frame</code> 이 있으면 그 프레임. 명령 예는 <a href="../study/csm-study.html">CSM 학습</a> 5장</td></tr>
+<tr><td class="n">시작</td><td class="mono">--pipeline-stats=1</td><td><code>EditorApp::OnInitialize</code> — 에디터 전용. <code>Profiler::SetPipelineStatsEnabled(true)</code> 로 시작부터 파이프라인 통계 측정을 켬 (2026-12-24)</td></tr>
 <tr><td class="n">종료 전 N</td><td class="mono">--avg-frames=N</td><td><code>EditorApp::RunAutomation</code> — 종료 직전 N 프레임의 Profiler 구간(<code>cpu:</code>·<code>gpu:</code>) 평균을 "구간 평균 ms" 줄로 남김. 한 프레임 값은 흔들려서 측정에 씀 (2026-11-21)</td></tr>
-<tr><td class="n">끝</td><td class="mono">(로그)</td><td>종료 프레임에 "자동 검증: 렌더 통계 path=… draws=… culled=… gbuffer=… clusterRefs=… shadowViews=… offscreenShadowViews=…" 와 "자동 검증: 구간 ms cpu:…/gpu:…" 두 줄 (2026-11-18, <code>culled=</code> 는 2026-11-24)</td></tr>
+<tr><td class="n">끝</td><td class="mono">(로그)</td><td>종료 프레임에 "자동 검증: 렌더 통계 path=… draws=… culled=… gbuffer=… clusterRefs=… shadowViews=… offscreenShadowViews=…", "자동 검증: 구간 ms cpu:…/gpu:…", 그리고 <code>StatsPanel::LogSnapshot</code> 이 "자동 검증: stat …" 줄(병목·타이밍·GPU 패스·VRAM·렌더 타깃·파이프라인 통계)을 남김 (2026-11-18, <code>culled=</code> 2026-11-24, <code>stat</code> 2026-12-24)</td></tr>
 <tr><td class="n">끝−1</td><td class="mono">--screenshot=경로</td><td><code>Engine::RequestScreenshot</code> — 그 프레임의 백버퍼(UI 포함)를 PNG 로 저장</td></tr>
 <tr><td class="n">끝</td><td class="mono">--exit-after=N</td><td><code>PostQuitMessage</code></td></tr>
 </tbody></table></div>
@@ -12450,7 +12479,7 @@ SherlockGame.exe --exit-after=90 --dump-objects=1 --screenshot=C:\shots\game.png
 
 <!-- app-d-2.html -->
 <h3 id="app-d-2">D.2 설정 키</h3>
-<p><code>engine.ini</code> 의 키와 기본값, 읽는 함수는 <a href="#c1-6">1.6절</a>의 표에 있습니다. 요약하면 <code>[engine]</code> 의 <code>backend</code>·<code>width</code>·<code>height</code>·<code>vsync</code>·<code>debuglayer</code>·<code>gpuvalidation</code>·<code>scene</code>·<code>fixedstep</code>, <code>[game]</code> 의 <code>startScene</code>·<code>title</code>, <code>[log]</code> 의 <code>level</code>·<code>file</code>·<code>console</code>·<code>allocConsole</code> 열네 개입니다. 값의 우선순위는 실행 인자, 설정 파일, 코드의 기본값 순입니다. 불리언은 <code>true/false</code>, <code>1/0</code>, <code>yes/no</code>, <code>on/off</code> 를 받습니다.</p>
+<p><code>engine.ini</code> 의 키와 기본값, 읽는 함수는 <a href="#c1-6">1.6절</a>의 표에 있습니다. 요약하면 <code>[engine]</code> 의 <code>backend</code>·<code>width</code>·<code>height</code>·<code>vsync</code>·<code>debuglayer</code>·<code>gpuvalidation</code>·<code>scene</code>·<code>fixedstep</code>, <code>[game]</code> 의 <code>startScene</code>·<code>title</code>, <code>[log]</code> 의 <code>level</code>·<code>file</code>·<code>console</code>·<code>allocConsole</code>·<code>usageInterval</code> 열다섯 개입니다. 값의 우선순위는 실행 인자, 설정 파일, 코드의 기본값 순입니다. 불리언은 <code>true/false</code>, <code>1/0</code>, <code>yes/no</code>, <code>on/off</code> 를 받습니다.</p>
 
 <h3 id="app-d-3">D.3 단축키</h3>
 <p>에디터의 기능 키는 <code>EditorApp::OnUpdate</code> 에 모여 있고, ImGui 텍스트 입력 중(<code>io.WantTextInput</code>)에는 무시됩니다.</p>

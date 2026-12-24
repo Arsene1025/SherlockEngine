@@ -41,7 +41,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
   <h1>디버그 마커 공부 문서</h1>
   <p>디버그 마커는 GPU 캡처 도구가 명령 목록을 "패스 이름"으로 묶어 보여 주도록 하는 호출입니다. D3D11·D3D12 의 마커 API, 이 엔진의 RHI 가 마커를 거는 자리, 한 프레임의 실제 이벤트 트리, 확인하는 방법을 정리합니다.</p>
   <p>2026-12-01 · <a href="../features/rhi-features/rhi-features-plan.html#s1">RHI 기능 추가 계획 1단계</a>를 구현한 뒤 쓴 문서입니다.</p>
-  <p class="foot">기준: 커밋 385a4ad + 작업 트리(2026-12-01, 1단계 구현). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다.</p>
+  <p class="foot">기준: 커밋 385a4ad + 작업 트리(2026-12-01, 1단계 구현). 코드 위치는 파일과 함수·타입 이름으로 적었습니다. 경로는 <code>SherlockEngine/</code> 프로젝트 폴더 기준입니다.<br>2026-12-24: <code>kMaxTimestamps</code> 상수(128 → 256, 구간 128개), 새 GPU 프로파일러 구간이 마커 트리에도 나오는 점, 통계 위치(<code>Editor/StatsPanel.cpp</code>)를 반영했습니다.</p>
   <div class="box"><b>이 문서를 읽는 법.</b><br>1~2장에서는 마커가 무엇이고 타임스탬프와 어떻게 다른지 다룹니다.<br>3장은 두 API, 4장은 우리 RHI 설계, 5장은 실제 이벤트 트리, 6장은 코드 지도입니다.<br>7장은 직접 해 볼 실험, 8장은 함정, 9장은 공부할 개념과 참고 문서입니다.</div>
   <div class="box warn"><b>확인한 범위.</b><br>이 컴퓨터에는 RenderDoc 과 PIX 가 설치되어 있지 않아 <b>캡처 도구 화면에서 트리를 직접 보지는 못했습니다.</b><br>대신 엔진이 마커를 여는 순간을 기록하는 <code>--log-markers=1</code> 로 두 백엔드의 트리가 같은 것을 확인했습니다. <span class="tag ok">확인함</span><br>캡처 도구에서의 표시는 7장 E1 에서 직접 확인하세요.</div>
 </header>
@@ -66,7 +66,7 @@ svg text { fill:var(--ink2); font:12px sans-serif; } svg .ln { stroke:var(--ink3
 <tr><td>목적</td><td>캡처 도구에서 명령을 이름으로 묶어 읽기</td><td>구간의 GPU 시간을 재기 (프로파일러 창, <code>--avg-frames</code>)</td></tr>
 <tr><td>GPU 가 하는 일</td><td>없음</td><td>그 지점에서 GPU 시계 값을 쿼리 힙에 씀 (<code>EndQuery</code> / D3D12 타임스탬프 쿼리)</td></tr>
 <tr><td>결과를 읽는 때</td><td>캡처 도구가 캡처할 때</td><td>몇 프레임 뒤 CPU 가 리드백 (<code>Device::GetTimestampResults</code>)</td></tr>
-<tr><td>개수 제한</td><td>없음</td><td>슬롯 <code>kMaxTimestamps</code> = 128(2026-12-10 에 64 에서 늘림), 구간 64 개. <br>모자라면 <code>BeginGpu</code> 가 구간을 건너뜀</td></tr>
+<tr><td>개수 제한</td><td>없음</td><td>슬롯 <code>kMaxTimestamps</code> = 256(2026-12-24 에 128 에서 늘림), 구간 128 개. <br>모자라면 <code>BeginGpu</code> 가 구간을 건너뜀</td></tr>
 <tr><td>비용</td><td>도구가 없으면 거의 0</td><td>쿼리 쓰기·리졸브·리드백</td></tr>
 </table>
 <p>그래서 이 엔진은 둘을 한 호출에 묶었습니다. <code>GpuProfileScope</code> 를 쓰면 마커도 같이 열립니다. 마커는 제한이 없으므로 타임스탬프 슬롯이 모자라 구간을 건너뛰는 프레임에도 빠지지 않습니다(4장 규칙 3).</p>
@@ -123,7 +123,7 @@ class GpuEventScope { ... };   // RAII: 생성자 BeginEvent, 소멸자 EndEvent
 <li><b>바로 바깥 마커와 이름이 같으면 패스 마커를 열지 않습니다.</b> 톤 패스는 <code>GpuProfileScope(cmd, "TonemapPass")</code> 안에서 같은 이름의 렌더 패스를 엽니다. 그대로 열면 TonemapPass 아래에 TonemapPass 가 한 번 더 생깁니다.</li>
 <li><b>프로파일 구간은 항상 마커를 엽니다.</b> <code>Profiler::BeginGpu</code> 의 첫 줄이 <code>cmd.BeginEvent(name)</code>, <code>EndGpu</code> 의 첫 줄이 <code>cmd.EndEvent()</code> 입니다. 프로파일러가 꺼져 있거나 슬롯이 모자라 구간을 건너뛰어도 마커 짝은 그대로입니다.</li>
 <li><b>짝 검사.</b> 백엔드가 열린 마커 이름을 스택(<code>m_eventNames</code>)으로 기억합니다.<ul><li>열린 것이 없는데 <code>EndEvent</code> 를 부르면 에러 로그를 1회 남기고 무시합니다.</li><li>프레임 끝까지 열린 마커는 <code>Device::EndFrame</code> 이 <code>CloseOpenEvents</code> 로 에러 로그를 1회 남기고 닫습니다.</li><li>D3D12 는 <code>CloseOpenEvents</code> 호출이 리스트 <code>Close</code> 전에 있어야 합니다.</li></ul></li>
-<li><b>통계.</b> <code>CommandList::Stats::events</code> 에 프레임 동안 연 마커 수가 기록되며, 이 값은 에디터 통계 줄(<code>markers</code>)과 자동 검증 로그(<code>markers=</code>)에 나옵니다.</li>
+<li><b>통계.</b> <code>CommandList::Stats::events</code> 에 프레임 동안 연 마커 수가 기록되며, 이 값은 Stats 패널의 <code>Draws, culling, lights</code> 표(<code>markers</code>)와 자동 검증 로그(<code>markers=</code>)에 나옵니다.</li>
 </ol>
 <div class="box"><b>모든 드로우에 마커를 걸지 않은 이유.</b> 마커가 드로우만큼 생기면 트리를 접어 읽는 의미가 없어집니다. 캡처 도구는 드로우마다 PSO·바인딩을 따로 보여 주므로, 마커는 패스와 단계 단위면 충분합니다. 더 잘게 나눌 곳은 <code>GpuEventScope</code> 로 따로 겁니다.</div>
 </section>
@@ -131,7 +131,7 @@ class GpuEventScope { ... };   // RAII: 생성자 BeginEvent, 소멸자 EndEvent
 <section id="tree">
 <h2>5. 한 프레임의 이벤트 트리 <span class="tag ok">확인함</span></h2>
 <p><code>--log-markers=1</code> 은 종료 두 프레임 전의 한 프레임 동안 <code>SetEventLog</code> 로 마커를 모으고, 다음 프레임에 <code>marker|</code> 줄로 로그에 남깁니다.</p>
-<p>아래는 에디터 편집 모드에서 D3D12 로 얻은 트리입니다. Rain 씬은 D3D11 로도 돌려 <code>diff</code> 로 비교했고, 두 트리가 줄 단위로 같았습니다.</p>
+<p>아래는 2026-12-01 에디터 편집 모드에서 D3D12 로 얻은 트리입니다. Rain 씬은 D3D11 로도 돌려 <code>diff</code> 로 비교했고, 두 트리가 줄 단위로 같았습니다.</p>
 <table>
 <tr><th>TaaMotionBlur (TAA + 모션 블러)</th><th>SponzaSsao (SSAO)</th><th>Rain (비)</th></tr>
 <tr><td><pre><code>Frame
@@ -192,10 +192,11 @@ class GpuEventScope { ... };   // RAII: 생성자 BeginEvent, 소멸자 EndEvent
 <p>마커 수는 표에 없는 Sponza 씬(SSAO 를 켜지 않은 씬)이 17, Rain 이 21(<code>passes=8 markers=21</code>)입니다. 트리에서 읽을 수 있는 것:</p>
 <ul>
 <li><b>프레임 순서</b>가 그대로 보입니다.<br>비닝(컴퓨트) → 그림자 → (비 차폐) → 메인(G버퍼 → SSAO → 조명 → 포워드 → 효과) → TAA → 피사계 심도 → 모션 블러 → 톤 → UI.<br><a href="frame-structure-study.html">프레임 구조 공부 문서</a>의 순서와 같습니다.</li>
-<li><b>GpuProfileScope 와 렌더 패스가 섞여 있습니다.</b><br><code>GBuffer</code> 는 프로파일 구간, 그 아래 <code>MainPassGBuffer</code> 는 렌더 패스입니다.<br><code>MainPassForward</code>·<code>MainPassEffects</code> 는 프로파일 구간이 없는 렌더 패스라 바로 <code>MainPass</code> 아래에 있습니다.<br><code>TonemapPass</code> 는 구간과 패스 이름이 같아 한 줄입니다(규칙 2).</li>
+<li><b>GpuProfileScope 와 렌더 패스가 섞여 있습니다.</b><br><code>GBuffer</code> 는 프로파일 구간, 그 아래 <code>MainPassGBuffer</code> 는 렌더 패스입니다.<br>위 2026-12-01 기록에서는 <code>MainPassForward</code>·<code>MainPassEffects</code> 가 프로파일 구간 없는 렌더 패스로 <code>MainPass</code> 바로 아래에 있습니다(2026-12-24 부터 디퍼드 포워드 패스에는 <code>Forward</code> 구간이 붙습니다).<br><code>TonemapPass</code> 는 구간과 패스 이름이 같아 한 줄입니다(규칙 2).</li>
 <li><b>패스 없는 컴퓨트도 보입니다.</b> <code>BinView</code>~<code>BinFill</code> 은 렌더 패스가 아니라 Dispatch 지만, 비닝 단계마다 <code>Profiler::BeginGpu</code> 를 직접 부르므로 마커가 생깁니다.</li>
 <li><b>Rain</b> 은 <code>MainPassEffects</code> 안에 있습니다. <code>MainPassEffects</code> 는 메인 패스에서 장면을 그리는 렌더 패스들이 끝난 뒤 따로 여는 렌더 패스(디퍼드 트리에서는 <code>MainPassForward</code> 다음)로, 파티클·비·디버그 선을 읽기 전용 깊이로 그립니다.</li>
 </ul>
+<div class="box"><b>2026-12-24 이후 트리에 추가된 구간.</b><br><code>GpuProfileScope</code> 는 디버그 마커도 함께 열기 때문에, 2026-12-24 에 추가된 GPU 프로파일러 구간들이 마커 트리에도 나타납니다.<br>• <code>ShadowPass</code> 아래: <code>ShadowLocal</code>(지역광 아틀라스), <code>ShadowCsm</code>(CSM 아틀라스)<br>• <code>MainPass</code> 아래: <code>Forward</code>(디퍼드의 포워드 패스), <code>ParticleDraw</code>(파티클 그리기)<br>• <code>Renderer::DrawItems</code> 안: <code>OpaqueDirect</code>(직접 드로우가 있고 포워드 패스이거나 간접 드로우도 함께 있을 때 — G-buffer 에 직접 드로우만 있으면 나누지 않음), <code>OpaqueIndirect</code>(간접 드로우가 있을 때), <code>Sky</code>(포워드 패스에서 스카이박스가 있을 때), <code>Blended</code>(포워드 패스에서 블렌딩 항목이 있을 때)<br>위 표와 마커 수(17·21)는 2026-12-01 기록을 그대로 둔 것입니다.</div>
 </section>
 
 <section id="code">
@@ -208,7 +209,7 @@ class GpuEventScope { ... };   // RAII: 생성자 BeginEvent, 소멸자 EndEvent
 <tr><td><code>RHI/D3D11/D3D11Device.cpp</code>·<code>RHI/D3D12/D3D12Device.cpp</code><br><code>EndFrame</code></td><td>열린 마커 닫기 (D3D12 는 <code>Close</code> 전)</td></tr>
 <tr><td><code>Core/Profiler.cpp</code><br><code>BeginGpu</code>·<code>EndGpu</code></td><td>구간마다 마커</td></tr>
 <tr><td><code>Editor/EditorAutomation.cpp</code><br><code>--log-markers</code></td><td>트리 로그</td></tr>
-<tr><td><code>Editor/DebugUI.cpp</code>, <code>Graphics/RendererTargets.cpp</code>(<code>EndUIPass</code>)</td><td>통계 줄의 <code>markers</code></td></tr>
+<tr><td><code>Editor/StatsPanel.cpp</code>, <code>Graphics/RendererTargets.cpp</code>(<code>EndUIPass</code>)</td><td>Stats 패널 <code>Draws, culling, lights</code> 표의 <code>markers</code></td></tr>
 </table>
 </section>
 
