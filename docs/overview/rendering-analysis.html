@@ -4557,11 +4557,11 @@ compileFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
   <div class="row">704 ~ 1087</div>
   <div class="m4">probeData[24] — 프로브마다 3 칸, 상자 부피 작은 순 (2026-12-10): (상자 최소 xyz, 섞임 거리), (상자 최대 xyz, 세기), (찍은 자리 xyz, 큐브 번호)</div>
   <div class="row">1088 ~ 1103 · fogColor</div>
-  <div>r: 안개 색</div><div>g</div><div>b</div><div>w: 안개 켬 (1 / 0)</div>
+  <div>r: 안개 색</div><div>g</div><div>b</div><div>a: 기준 높이에서의 밀도 (<code>density</code>, 1/m)</div>
   <div class="row">1104 ~ 1119 · fogParams</div>
-  <div>x: density</div><div>y: heightFalloff</div><div>z: baseHeight</div><div>w: startDistance</div>
+  <div>x: heightFalloff</div><div>y: baseHeight</div><div>z: startDistance</div><div>w: maxOpacity</div>
   <div class="row">1120 ~ 1135 · fogSky</div>
-  <div>x: maxOpacity</div><div>y: skyDistance</div><div class="pad">z: 0</div><div class="pad">w: 0</div>
+  <div>x: skyDistance</div><div>y: 반투명이 스스로 안개를 받음 (<code>UseFog</code>, 1 / 0)</div><div class="pad">z: 0</div><div class="pad">w: 0</div>
 </div>
 <p>채우는 곳은 <code>Renderer::UploadPerFrameConstants</code> 입니다. <code>shadowParams</code> 는 <code>(1 / kShadowAtlasSize, m_shadowSettings.bias, m_shadowSettings.strength, m_shadowViewCount &gt; 0 ? 1 : 0)</code> 이고 <code>debugParams</code> 는 <code>(m_settings.debugView, m_settings.debugDepthRange, 0, 0)</code> 입니다. <code>shadowExtra.x</code> 는 <code>m_shadowSettings.normalOffset</code> 입니다(2026-10-28). <code>m_shadowSettings</code> 는 <code>Renderer::Render</code> 가 맨 앞에서 씬의 <code>environment.shadow</code> 를 복사한 값입니다. 2026-10-08 에 붙은 두 줄(<code>environmentParams</code>·<code>outputParams</code>)은 <code>Renderer::ResolveEnvironment</code> 가 그 프레임에 정한 환경을 옮깁니다(<a href="#c11-6">11.6절</a>, <a href="#c12-14">12.14절</a>).</p><p>현재 셰이더는 <code>view</code>, <code>proj</code>, <code>time</code>, <code>shadowParams.x</code> 를 읽지 않습니다. 변환에는 <code>viewProj</code> 만 쓰고, PCF 의 이웃 텍셀은 정수 오프셋 인자로 지정하기 때문입니다.</p>
 
