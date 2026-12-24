@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "App/AppBase.h"
 #include "Core/Log.h"
+#include "Core/UsageLog.h"
 #include "Core/Paths.h"
 #include "Core/Profiler.h"
 #include <imgui.h>
@@ -39,6 +40,8 @@ AppBase::~AppBase()
 		m_mainWindow = nullptr;
 	}
 	g_appBase = nullptr;
+
+	UsageLog::Stop();   // 엔진 종료에 걸리는 시간이 요약에 섞이지 않게 먼저 끝냄
 
 	// 초기화한 것만 이 순서로 정리함: Engine(Device·ImGui 렌더러) → ImGui Win32 → ImGui 컨텍스트 → Logger.
 	m_engine.Shutdown();
@@ -563,6 +566,7 @@ int AppBase::Run()
 
 		m_engine.Render();
 		m_engine.EndFrame();
+		UsageLog::OnFrame();
 	}
 	return 0;
 }
@@ -616,6 +620,9 @@ LRESULT AppBase::MsgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		}
 		break;
 
+	case WM_EXITSIZEMOVE:
+		UsageLog::SkipFrame();   // 창을 끄는 동안 메인 루프가 멈춘 시간을 끊김으로 세지 않음
+		break;
 	case WM_SIZE:
 		// 엔진 초기화 전(맨 처음 시작할 때)에는 Resize를 호출하지 않음
 		if (m_engine.IsInitialized() && wParam != SIZE_MINIMIZED)

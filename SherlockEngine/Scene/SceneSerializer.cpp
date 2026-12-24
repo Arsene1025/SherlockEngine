@@ -7,6 +7,7 @@
 #include "Graphics/Model.h"
 #include "Core/AssetManager.h"
 #include "Core/Log.h"
+#include "Core/UsageLog.h"
 #include "Core/Paths.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
@@ -1144,6 +1145,7 @@ bool SceneSerializer::Load(Scene& scene, Camera& camera, AssetManager& assets, c
 
 bool SceneSerializer::LoadFromString(Scene& scene, Camera& camera, AssetManager& assets, const std::string& text, const char* label)
 {
+	const UsageLog::LoadingScope loading(label);   // 게임의 사용량 로그에서 로딩을 FPS 통계와 나눔 (에디터에서는 아무것도 안 함)
 	json root;
 	try
 	{

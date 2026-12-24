@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "App/GameApp.h"
 #include "Core/Log.h"
+#include "Core/UsageLog.h"
 #include "Core/Paths.h"
 #include "Scene/SceneSerializer.h"
 #include "Scene/CameraComponent.h"
@@ -17,6 +18,8 @@ bool GameApp::OnInitialize()
 	const std::string title = config.GetString("game.title", "Sherlock Game");
 	m_title = std::wstring(title.begin(), title.end());
 	SetWindowTextW(GetWindow(), m_title.c_str());
+
+	UsageLog::Start(config.GetFloat("log.usageInterval", 5.0f));   // FPS·CPU·GPU·RAM·VRAM 을 주기적으로 로그에 (끝은 ~AppBase)
 
 	// 시작 씬: 프로젝트 파일(.sherlock)의 startScene, 없으면 engine.ini 의 [game] startScene 을 씀.
 	// 값은 Assets\Scenes\ 기준 파일명 또는 절대 경로임.

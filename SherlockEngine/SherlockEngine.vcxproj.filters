@@ -125,6 +125,9 @@
     <ClCompile Include="Core\Profiler.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="Core\UsageLog.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="Core\RenderRevision.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -438,6 +441,9 @@
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="Core\Profiler.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\UsageLog.h">
       <Filter>Core</Filter>
     </ClInclude>
     <ClInclude Include="Core\RenderRevision.h">
