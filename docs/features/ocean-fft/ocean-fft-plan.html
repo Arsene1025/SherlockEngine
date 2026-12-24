@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계획 · FFT 바다 구현 계획 — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+ul.todo { list-style: none; padding-left: 4px; }
+ul.todo > li { margin: 7px 0; padding-left: 26px; position: relative; }
+ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
+.foot { color: var(--ink3); font-size: 13px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#overview">0. 한눈에 보기</a>
+  <a href="#read">1. 구현 전에 읽을 것</a>
+  <a class="sub" href="#read-first">1.1 1단계 전에 읽기</a>
+  <a class="sub" href="#read-fft">1.2 3단계(FFT) 전에 읽기</a>
+  <a class="sub" href="#read-later">1.3 해당 단계에서 읽기</a>
+  <a class="sub" href="#read-check">1.4 읽고 나서 확인할 질문</a>
+  <b>배경</b>
+  <a href="#now">2. 지금 엔진 (코드 확인 결과)</a>
+  <a href="#concept">3. 개념과 손 계산</a>
+  <b>설계</b>
+  <a href="#design">4. 설계 결정</a>
+  <a class="sub" href="#d-table">4.1 결정 표</a>
+  <a class="sub" href="#d-frame">4.2 프레임 안 순서</a>
+  <a class="sub" href="#d-res">4.3 텍스처와 메모리</a>
+  <a class="sub" href="#d-edge">4.4 경계 사례</a>
+  <b>단계</b>
+  <a href="#s1">1단계 · 물 전용 패스와 셰이딩</a>
+  <a href="#s2">2단계 · 물의 화면 공간 반사</a>
+  <a href="#s3">3단계 · FFT 한 장</a>
+  <a href="#s4">4단계 · 캐스케이드 세 장</a>
+  <a href="#s5">5단계 · 거품</a>
+  <a href="#s6">6단계 · 비교 측정과 씬 적용</a>
+  <a href="#s7">7단계 · 선택 과제</a>
+  <b>마무리</b>
+  <a href="#verify">5. 공통 검증</a>
+  <a href="#files">6. 바뀌는 파일</a>
+  <a href="#unknown">7. 미확인 사항</a>
+  <a href="#refs">8. 참고 자료</a>
+</nav>
+<main>
+<header class="top">
+  <h1>FFT 바다 구현 계획</h1>
+  <p>지금의 Gerstner 바다를 FFT 바다로 넓히고, 물 전용 셰이딩(깊이 색, 굴절, 산란, 거품)을 더하는 계획입니다. 여기서 만드는 물 셰이딩은 <a href="../flowing-water/flowing-water-plan.html">흐르는 물 계획</a>도 같이 씁니다.</p>
+  <div class="box"><p><b>진행 방식.</b> 1·2단계는 파도를 그대로 두고 물의 겉모습만 바꿉니다. 3~5단계에서 파도를 FFT로 바꾸고, 6단계에서 Gerstner와 비교합니다. 단계마다 <a href="#verify">5장(공통 검증)</a>을 통과한 뒤 다음으로 갑니다.</p></div>
+  <p>2026-12-24 작성. 기준: 커밋 <code>e4bca23</code>.</p>
+  <p><span class="tag p">제안</span> 표시는 코드에 아직 없는 설계 권고입니다. 이 문서를 쓰는 동안 엔진 코드는 고치지 않았고, 빌드하거나 실행해 확인한 것도 없습니다.</p>
+</header>
+
+<section id="overview">
+<h2>0. 한눈에 보기</h2>
+<table>
+<tr><th>단계</th><th>하는 일</th><th>끝나면 보이는 것</th></tr>
+<tr><td>1</td><td>물을 G-buffer에서 빼고 전용 패스로 그림</td><td>깊이에 따른 색, 비쳐 보이는 바닥, 빛나는 물마루</td></tr>
+<tr><td>2</td><td>물 셰이더 안에서 화면 공간 반사</td><td>배와 부두가 수면에 비침</td></tr>
+<tr><td>3</td><td>FFT 캐스케이드(덮는 크기가 다른 파도 텍스처 묶음) 한 장과 수치 검증</td><td>반복되지만 불규칙한 파도</td></tr>
+<tr><td>4</td><td>캐스케이드 세 장, 밉, 속도 버퍼</td><td>너울부터 잔물결까지, 먼 바다의 물결</td></tr>
+<tr><td>5</td><td>야코비안(수면이 옆으로 밀리며 얼마나 눌렸는지 나타내는 값) 거품</td><td>부서지는 물마루와 남는 거품</td></tr>
+<tr><td>6</td><td>Gerstner와 화질·시간 비교, 씬 적용</td><td>측정표와 비교 화면</td></tr>
+<tr><td>7</td><td>선택 과제</td><td>메시 LOD, 부력, 코스틱</td></tr>
+</table>
+<p>1단계를 먼저 하는 이유는 두 가지입니다. 물 셰이딩은 파도 방식과 상관없이 쓰이고, 흐르는 물도 이 단계를 기다리기 때문입니다.</p>
+</section>
+
+<section id="read">
+<h2>1. 구현 전에 읽을 것</h2>
+<p>책은 Frank Luna의 <b>『DirectX 11을 이용한 3D 게임 프로그래밍 입문』</b>(한빛미디어)입니다. 장·절·쪽 번호는 가지고 있는 PDF의 차례에서 확인했습니다. 쪽은 책에 인쇄된 번호이고, <b>PDF 뷰어에서는 41을 더한 쪽</b>입니다(책 486쪽 = PDF 527쪽).</p>
+<p>위에서부터 차례로 읽으면 됩니다. 체크박스는 표시용이며 저장되지 않습니다.</p>
+
+<h3 id="read-first">1.1 1단계 전에 읽기</h3>
+<table>
+<tr><th>자료</th><th>읽을 부분</th><th>왜 필요한가</th></tr>
+<tr><td>책 9장 혼합</td><td>9.5.4 투명도(402쪽), 9.5.5 혼합과 깊이 버퍼(404쪽)</td><td>물을 알파 블렌딩으로 그릴 때의 한계를 알아야, 장면을 복사해 셰이더에서 합치는 이유가 보입니다</td></tr>
+<tr><td>책 17장 입방체 매핑</td><td>17.4 물체의 주변 환경 반사 구현(632쪽), 17.8 연습문제 3 굴절(645쪽)</td><td>반사 벡터와 스넬의 법칙</td></tr>
+<tr><td>책 22장 주변광 차폐</td><td>22.2.2.1 시야 공간 위치의 재구축(804쪽)</td><td>깊이 버퍼에서 물 밑바닥의 위치를 되찾는 방법</td></tr>
+<tr><td><a href="https://catlikecoding.com/unity/tutorials/flow/looking-through-water/">Catlike Coding, Looking Through Water</a></td><td>전체</td><td>깊이 색과 굴절을 한 셰이더에서 만드는 과정. Unity 예제이지만 순서가 1단계와 거의 같습니다</td></tr>
+<tr><td><a href="https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-19-generic-refraction-simulation">GPU Gems 2, 19장</a></td><td>19.1 Basic Technique, 19.2 Refraction Mask, 19.3.1 Water Simulation</td><td>물 앞에 있는 물체가 굴절에 섞이는 문제와 해결법</td></tr>
+<tr><td>Tessendorf, <a href="https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf">Simulating Ocean Water</a> (2004)</td><td>6.1~6.2절, 7.1절</td><td>프레넬 반사율과 물속 산란의 물리</td></tr>
+</table>
+
+<h3 id="read-fft">1.2 3단계(FFT) 전에 읽기</h3>
+<table>
+<tr><th>자료</th><th>읽을 부분</th><th>왜 필요한가</th></tr>
+<tr><td><a href="https://ch5saeng.tistory.com/177">ch5saeng, FFT 바다</a></td><td>전체</td><td>수식 없이 전체 그림을 잡는 한국어 글. 가장 먼저 읽습니다</td></tr>
+<tr><td>책 24장 사원수</td><td>24.1 복소수 개괄(840쪽), 특히 24.1.3 극좌표 표현과 회전(842쪽)</td><td>e<sup>iωt</sup>를 곱하는 것이 왜 "위상을 돌리는" 일인지 이해하는 데 필요합니다. 사원수 부분은 읽지 않아도 됩니다</td></tr>
+<tr><td>책 12장 계산 셰이더</td><td>12.1(486쪽), 12.3.1~12.3.3(490~493쪽),<br>12.4(503쪽), 12.6 공유 메모리와 동기화(506쪽),<br>12.7.4(519쪽)</td><td>FFT 한 줄을 스레드 그룹 하나가 공유 메모리로 풉니다. 12.6이 핵심입니다</td></tr>
+<tr><td>Tessendorf (2004)</td><td>4.1~4.4절, 4.6 Choppy Waves</td><td>스펙트럼, 시간 진행, 옆으로 미는 변위의 원전</td></tr>
+<tr><td><a href="https://timethy.com/blog/fft-ocean-rendering/">timethy, FFT Ocean Tutorial</a></td><td>Chapter 1 전체</td><td>D3D12 구현 예. 셰이더를 이 엔진에 그대로 옮길 수 없는 이유는 <a href="#now">2장</a>에 있습니다</td></tr>
+<tr><td><a href="https://learn.microsoft.com/en-us/windows/win32/direct3d12/typed-unordered-access-view-loads">Microsoft Learn, Typed UAV Loads</a></td><td>전체</td><td>다중 채널 텍스처를 UAV로 읽을 수 없는 조건</td></tr>
+</table>
+
+<h3 id="read-later">1.3 해당 단계에서 읽기</h3>
+<table>
+<tr><th>단계</th><th>자료</th><th>읽을 부분</th></tr>
+<tr><td>4</td><td>timethy 글</td><td>Chapter 4 Wave Cascades. 4.2의 경계 고르기와 4.4의 "밀리기 전 좌표로 읽기"가 중요합니다</td></tr>
+<tr><td>4</td><td>책 8장 텍스처 적용</td><td>8.4.2 축소(361쪽), 8.4.3 비등방 필터링(364쪽), 8.8 텍스처 좌표 지정 모드(374쪽)</td></tr>
+<tr><td>4</td><td>책 18장 법선 매핑과 변위 매핑</td><td>18.7 변위 매핑(665쪽), 18.10 연습문제 6 변위 매핑 파도(675쪽)</td></tr>
+<tr><td>5</td><td>timethy 글</td><td>Chapter 3 Foam</td></tr>
+<tr><td>4·5</td><td><a href="https://gpuopen.com/gdc-presentations/2019/gdc-2019-agtd6-interactive-water-simulation-in-atlas.pdf">Interactive Water Simulation in Atlas</a> (GDC 2019)</td><td>먼 바다의 기울기 분산, 산란광, 거품 부분. 파일이 약 100 MB입니다</td></tr>
+<tr><td>7</td><td>책 13장, 19장</td><td>13.1~13.5 테셀레이션(533~542쪽), 19.2.3 테셀레이션 계수 계산(695쪽)</td></tr>
+</table>
+<p>스펙트럼을 더 깊이 알고 싶으면 Horvath의 "Empirical Directional Wave Spectra for Computer Graphics"(2015)를 읽습니다. JONSWAP(바람과 바람이 분 거리로 파도 세기를 정하는 스펙트럼 식)과 방향 퍼짐 식의 출처이며, 구현에 꼭 필요하지는 않습니다.</p>
+
+<h3 id="read-check">1.4 읽고 나서 확인할 질문</h3>
+<p>질문 뒤 괄호의 단계별로 나눠 봅니다. 해당 단계의 질문에 답할 수 있으면 그 단계의 구현을 시작해도 됩니다.</p>
+<ul class="todo">
+<li><input type="checkbox" aria-label="확인"> 수면을 똑바로 내려다볼 때와 비스듬히 볼 때 반사율이 왜 다른가? (1단계)</li>
+<li><input type="checkbox" aria-label="확인"> 물이 깊이를 쓰는 동안 같은 깊이 버퍼를 읽을 수 없는 이유는? (1단계)</li>
+<li><input type="checkbox" aria-label="확인"> h₀(시각 0의 파도 세기와 위상을 담은 값)에서 h₀(k)와 h₀*(−k)를 함께 써야 하는 이유는? (3단계)</li>
+<li><input type="checkbox" aria-label="확인"> 2차원 FFT를 가로 한 번, 세로 한 번으로 나눌 수 있는 이유는? (3단계)</li>
+<li><input type="checkbox" aria-label="확인"> 두 캐스케이드가 같은 파장을 담으면 무엇이 잘못되는가? (4단계)</li>
+<li><input type="checkbox" aria-label="확인"> 야코비안이 0보다 작다는 것은 수면이 어떤 상태라는 뜻인가? (5단계)</li>
+</ul>
+</section>
+
+<section id="now">
+<h2>2. 지금 엔진 (코드 확인 결과)</h2>
+<h3>바다</h3>
+<ul>
+<li><b>파도:</b> <code>Scene/Ocean.h</code>의 <code>Ocean</code> 컴포넌트가 Gerstner 파도를 최대 8개 만들고, <code>Shaders/Ocean.hlsli</code>가 정점 변위와 픽셀 노멀을 계산합니다.</li>
+<li><b>그리는 자리:</b> 디퍼드에서는 G-buffer에 일반 불투명 재질로 들어갑니다(<code>Pass_GBufferOcean</code>). 그래서 조명, 그림자, SSR은 받지만 물속 색과 굴절은 없습니다.</li>
+<li><b>먼 바다:</b> <code>fadeStart</code>~<code>fadeEnd</code> 사이에서 파도가 0으로 줄고, <code>OceanBandLimit</code>가 픽셀보다 짧은 파도의 기울기를 뺍니다. 뺀 만큼 거칠기를 올리지는 않습니다.</li>
+<li><b>개수:</b> <code>CollectOcean</code>이 씬의 첫 번째 바다 하나만 씁니다.</li>
+</ul>
+<h3>구현 방식을 정하는 제약</h3>
+<table>
+<tr><th>코드에서 확인한 것</th><th>이 계획에 주는 영향</th></tr>
+<tr><td>셰이더 모델이 <code>cs_5_0</code>이고 D3D11은 기능 수준 11_0만 씀 (<code>RHI/DXBC/ShaderCompiler.cpp</code>, <code>D3D11Device.cpp</code>)</td><td><code>RWTexture2D&lt;float4&gt;</code>에서 읽을 수 없습니다. timethy 글의 FFT 셰이더는 같은 텍스처를 읽고 쓰므로, <b>SRV로 읽고 다른 텍스처의 UAV에 쓰는 방식</b>으로 바꿔야 합니다</td></tr>
+<tr><td><code>TextureDesc::arraySize</code>는 큐브 배열만 지원함 (<code>RHI/ResourceDesc.h</code>)</td><td>캐스케이드를 텍스처 배열로 묶지 못합니다. 캐스케이드마다 텍스처를 따로 만듭니다</td></tr>
+<tr><td><code>CommandList</code>에 텍스처 복사 함수가 없음 (<code>CopyBuffer</code>만 있음)</td><td>장면 색과 깊이는 풀스크린 패스로 복사합니다. 본보기는 <code>Pass_DecalCopy</code>입니다</td></tr>
+<tr><td>안개가 꺼져 있으면 불투명·하늘·블렌딩을 <code>DrawMode::ForwardRest</code> 한 번에 그림 (<code>RenderDeferredScene</code>)</td><td>물이 있는 프레임은 안개가 꺼져 있어도 불투명·하늘 뒤에 물을 그리고, 그다음에 블렌딩을 그려야 합니다</td></tr>
+<tr><td>프레임 셋의 샘플러가 픽셀 셰이더에만 보임 (<code>CreateLayouts</code>)</td><td>정점 셰이더가 변위 텍스처를 읽으려면 물 셋에 반복(Wrap) 샘플러를 따로 넣어야 합니다</td></tr>
+<tr><td>SRV는 t47까지 쓰고 있음</td><td>t48부터 씁니다</td></tr>
+</table>
+</section>
+
+<section id="concept">
+<h2>3. 개념과 손 계산</h2>
+<h3>3.1 FFT 바다의 흐름</h3>
+<ol>
+<li>바람 조건으로 파장·방향마다 파도의 세기를 정합니다(스펙트럼). 바람이 바뀔 때만 다시 계산합니다.</li>
+<li>매 프레임 파도마다 위상을 돌립니다. 긴 파도일수록 빨리 나아갑니다(ω = √(gk)).</li>
+<li>역 FFT로 모든 파도를 한 번에 더해 변위 텍스처와 기울기 텍스처를 만듭니다.</li>
+<li>이 텍스처는 이음매 없이 반복되므로 바다 전체에 이어 깝니다. 크기가 다른 것을 여러 장 겹쳐 반복을 숨깁니다.</li>
+</ol>
+<h3>3.2 물속 색</h3>
+<p>빛은 물속을 지나는 길이 d에 따라 exp(−σd)만큼 남습니다. ch5saeng 글의 소광 계수(빨강 0.29, 초록 0.094, 파랑 0.066 /m)를 넣으면 다음과 같습니다.</p>
+<table>
+<tr><th>지나는 길이</th><th>빨강</th><th>초록</th><th>파랑</th></tr>
+<tr><td>1 m</td><td>75%</td><td>91%</td><td>94%</td></tr>
+<tr><td>3 m</td><td>42%</td><td>75%</td><td>82%</td></tr>
+<tr><td>10 m</td><td>6%</td><td>39%</td><td>52%</td></tr>
+</table>
+<p>이 값은 맑은 계곡물 데모의 값이라, 바다에는 더 큰 값이 필요할 수 있습니다.</p>
+<h3>3.3 반사율</h3>
+<p>물의 굴절률 1.333에서 F0 = (0.333 / 2.333)² ≈ 0.02입니다. 슐릭 근사로는 수직에서 2%, 60°에서 약 5%, 80°에서 약 40%를 반사합니다. 그래서 발밑은 물속이 보이고, 먼 바다는 하늘이 비칩니다.</p>
+<h3>3.4 캐스케이드 크기</h3>
+<p>256 × 256 텍스처 세 장(한 변 400 m, 60 m, 9 m)으로 시작합니다. 경계는 timethy 글의 규칙대로 "다음 장에 여섯 번 들어가는 파장"으로 잡습니다.</p>
+<table>
+<tr><th>장</th><th>한 변</th><th>텍셀 하나</th><th>맡는 파장</th><th>가장 짧은 파도의 텍셀 수</th></tr>
+<tr><td>0</td><td>400 m</td><td>1.56 m</td><td>10~400 m</td><td>6.4</td></tr>
+<tr><td>1</td><td>60 m</td><td>0.23 m</td><td>1.5~10 m</td><td>6.4</td></tr>
+<tr><td>2</td><td>9 m</td><td>3.5 cm</td><td>1.5 m 미만</td><td>해상도 한계(약 2)까지</td></tr>
+</table>
+<p>지금 Nereides 씬의 파장은 4~28 m이므로, 이 구성은 더 긴 너울과 더 짧은 잔물결을 모두 더합니다.</p>
+</section>
+
+<section id="design">
+<h2>4. 설계 결정</h2>
+<h3 id="d-table">4.1 결정 표</h3>
+<table>
+<tr><th>항목</th><th>선택 <span class="tag p">제안</span></th><th>이유와 고르지 않은 것</th></tr>
+<tr><td>컴포넌트</td><td><code>Ocean</code>에 방식(Gerstner / FFT)을 고르는 값을 더하고, 기본은 Gerstner</td><td>기존 씬의 파도가 바뀌지 않고, 6단계에서 같은 씬으로 비교할 수 있습니다</td></tr>
+<tr><td>물을 그리는 자리</td><td>디퍼드 조명 뒤의 전용 패스</td><td>굴절에는 물 뒤의 완성된 색이 필요합니다. G-buffer에 남기면 물 뒤의 색이 없습니다</td></tr>
+<tr><td>합치는 방식</td><td>블렌딩 없이, 셰이더가 복사한 장면 색과 섞어 불투명으로 씀. 깊이와 속도도 씀</td><td>깊이를 써야 안개와 파티클이 수면을 기준으로 동작합니다</td></tr>
+<tr><td>스펙트럼</td><td>JONSWAP, CPU에서 h₀ 생성</td><td>풍속·바람이 분 거리·너울을 따로 조절할 수 있습니다. Phillips는 더 간단하지만 조절할 값이 적습니다. 값이 바뀔 때만 만들므로 CPU로 충분합니다</td></tr>
+<tr><td>FFT</td><td>256², radix-2, 한 줄을 스레드 그룹 하나가 처리</td><td>float4 텍스처 두 장을 같이 풀면 공유 메모리를 16 KB 씁니다. 512²는 32 KB로 한도에 딱 닿습니다</td></tr>
+<tr><td>분산 관계</td><td>h₀ 생성과 시간 진행 모두 심해식 ω = √(gk)</td><td>timethy 글은 두 곳의 식이 달라 가장 긴 파도가 조금 빠르다고 밝힙니다. 두 식이 다르면 파도의 빠르기가 스펙트럼과 어긋나므로 하나로 맞춥니다</td></tr>
+<tr><td>시간</td><td>ω를 2π/500의 정수배로 맞추고, 시간은 CPU에서 500초로 나눈 나머지를 double로 구해 GPU로 전달</td><td>오래 켜 두어도 위상 정밀도가 떨어지지 않습니다</td></tr>
+<tr><td>지난 프레임 위치</td><td>변위 텍스처를 두 벌 두고 번갈아 씀</td><td>TAA·TSR·모션 블러의 속도 버퍼에 필요합니다. 지난 시각으로 FFT를 한 번 더 돌리면 비용이 두 배입니다</td></tr>
+<tr><td>정점 변위</td><td>캐스케이드 0·1만 쓰고, 격자가 성긴 거리에서는 캐스케이드마다 따로 줄임</td><td>9 m 장의 파도는 정점 간격(<code>OceanHorizon.json</code> 원점 부근 1.4 m)보다 짧아 노멀로만 표현합니다</td></tr>
+</table>
+
+<h3 id="d-frame">4.2 프레임 안 순서</h3>
+<pre>FFT 컴퓨트                 위상 → 가로 → 세로 → 정리·거품 → 기울기 밉   <span class="c">// 메인 패스 앞, 프레임에 한 번</span>
+G-buffer → SSAO → 조명 → SSS → SSR                                <span class="c">// 물은 여기서 빠짐</span>
+포워드 불투명 · 하늘
+장면 색 · 깊이 복사                                                <span class="c">// 물이 보이는 뷰만</span>
+물 패스                    hdr · 속도 · 깊이에 씀
+안개 → 블렌딩 → 파티클·비 → TAA/TSR → 나머지 후처리</pre>
+<p>물이 G-buffer에서 빠지면 SSAO도 수면을 보지 않습니다. Gerstner 기록에 남아 있는 "수평선 아래가 어두워지는 문제"가 함께 사라질 것으로 예상하며, 1단계에서 확인합니다.</p>
+
+<h3 id="d-res">4.3 텍스처와 메모리</h3>
+<table>
+<tr><th>텍스처</th><th>포맷 (256²)</th><th>장 수</th><th>크기</th></tr>
+<tr><td>h₀와 켤레</td><td>RGBA32F</td><td>캐스케이드마다 1</td><td>1 MiB</td></tr>
+<tr><td>변위 (이번·지난)</td><td>RGBA16F</td><td>캐스케이드마다 2</td><td>합 1 MiB</td></tr>
+<tr><td>기울기와 야코비안 재료</td><td>RGBA16F + 밉</td><td>캐스케이드마다 1</td><td>0.67 MiB</td></tr>
+<tr><td>거품 (읽기·쓰기)</td><td>RG16F</td><td>캐스케이드마다 2</td><td>합 0.5 MiB</td></tr>
+<tr><td>FFT 중간 결과</td><td>RGBA32F</td><td>4, 캐스케이드가 번갈아 씀</td><td>4 MiB</td></tr>
+</table>
+<p>세 캐스케이드를 합쳐 약 13.5 MiB입니다. 장면 복사본은 1080p에서 색(RGBA16F) 15.8 MiB, 깊이(R32F) 7.9 MiB입니다.</p>
+<p>컴퓨트 호출은 캐스케이드마다 위상, 가로, 세로, 정리로 네 번이라 모두 12번이고, 여기에 기울기 밉 생성이 더해집니다. ch5saeng 글은 256² 세 장에 RTX 5070 Ti로 0.06 ms 남짓 걸렸다고 적었습니다. 구성이 다르므로 참고만 합니다.</p>
+
+<h3 id="d-edge">4.4 경계 사례</h3>
+<ul>
+<li><b>굴절 좌표에 물 앞의 물체가 걸릴 때:</b> 그 자리 깊이가 수면보다 앞이면 굴절로 옮기지 않은 원래 화면 좌표를 씁니다.</li>
+<li><b>물 밑에 아무것도 없을 때:</b> 깊이 1은 "아주 깊음"으로 처리해 산란색만 남깁니다.</li>
+<li><b>미리보기 뷰와 반사 프로브 캡처:</b> 장면 복사본이 없는 뷰는 굴절 없이 산란색만 씁니다.</li>
+<li><b>카메라가 물속에 있을 때:</b> 지원하지 않습니다.</li>
+<li><b>시간 정지·첫 프레임·히스토리 초기화:</b> 지난 변위를 이번 변위와 같게 두어 속도를 0으로 만듭니다. Gerstner의 규칙과 같습니다.</li>
+<li><b>포워드 경로(디버그 뷰 5 등):</b> 불투명 뒤에 같은 물 패스를 그립니다.</li>
+</ul>
+</section>
+
+<section id="s1">
+<h2>1단계 · 물 전용 패스와 셰이딩</h2>
+<p><b>먼저 읽기:</b> <a href="#read-first">1.1절</a>. 파도는 Gerstner를 그대로 씁니다.</p>
+<ul class="todo">
+<li><input type="checkbox" aria-label="완료"> <code>Ocean.json</code>에 깊이 확인용 바닥과 기둥을 먼저 더한 뒤, 기준 화면과 GPU 시간을 저장합니다(<code>Ocean.json</code>, <code>OceanHorizon.json</code>, 바다 없는 씬 하나).</li>
+<li><input type="checkbox" aria-label="완료"> <code>DrawMode</code>에 물을 더하고, 물 드로우를 G-buffer와 포워드 목록에서 뺍니다.</li>
+<li><input type="checkbox" aria-label="완료"> 장면 색과 깊이를 복사하는 풀스크린 패스를 만듭니다. 물이 없는 프레임에는 돌지 않습니다.</li>
+<li><input type="checkbox" aria-label="완료"> 공용 헤더 <code>Water.hlsli</code>에 물 셰이딩을 만듭니다. 흐르는 물도 이 헤더를 씁니다.
+<pre>물속 = 굴절된 장면색 · exp(−σd) + 산란색 · (1 − exp(−σd))
+결과 = (1 − F) · (물속 + 물마루 산란) + 하늘·프로브 반사 + 해 반사</pre></li>
+<li><input type="checkbox" aria-label="완료"> 물 재질 값(소광 계수, 산란색, 굴절 세기)을 컴포넌트에 노출합니다.</li>
+<li><input type="checkbox" aria-label="완료"> 물속 길이 d와 프레넬 F를 보는 디버그 뷰를 만듭니다.</li>
+</ul>
+<div class="box ok"><p><b>통과 기준.</b></p>
+<ul>
+<li>바다 없는 씬은 기준 화면과 차이가 0입니다.</li>
+<li>깊이를 아는 바닥(1 m, 3 m, 10 m)에서 투과율이 <a href="#concept">3.2</a>의 표와 맞습니다.</li>
+<li>물 앞에 세운 기둥의 색이 수면에 번지지 않습니다.</li>
+</ul></div>
+</section>
+
+<section id="s2">
+<h2>2단계 · 물의 화면 공간 반사</h2>
+<p>물이 G-buffer에서 빠지면 지금의 SSR 대상에서도 빠집니다. Nereides의 부두 씬은 SSR을 켜 두었습니다. 반사가 빠진 채로 옮기지 않으려면, 6단계에서 씬에 적용하기 전에 이 단계가 끝나 있어야 합니다.</p>
+<ul class="todo">
+<li><input type="checkbox" aria-label="완료"> <code>SsrTraceComputeShader.hlsl</code>의 광선 진행 부분을 <code>Ssr.hlsli</code>의 함수로 뺍니다.</li>
+<li><input type="checkbox" aria-label="완료"> 물 셰이더가 복사한 색과 깊이로 같은 함수를 부릅니다. 못 맞히면 프로브, 그다음 하늘을 씁니다.</li>
+<li><input type="checkbox" aria-label="완료"> 설정은 기존 SSR 값을 같이 씁니다.</li>
+</ul>
+<div class="box ok"><p><b>통과 기준.</b></p>
+<ul>
+<li>함수로 뺀 뒤 <code>PuddleWater.json</code>의 화면 차이가 0입니다.</li>
+<li>잔잔한 물에 비친 기둥의 위치가 1단계에서 저장한 기준 화면과 2 px 안에서 맞습니다.</li>
+</ul></div>
+</section>
+
+<section id="s3">
+<h2>3단계 · FFT 한 장</h2>
+<p><b>먼저 읽기:</b> <a href="#read-fft">1.2절</a>. 한 변 60 m인 장 하나만 만들어 계산이 맞는지 확인합니다.</p>
+<ul class="todo">
+<li><input type="checkbox" aria-label="완료"> CPU에서 스펙트럼과 h₀를 생성합니다. 난수는 시드로 고정합니다.</li>
+<li><input type="checkbox" aria-label="완료"> 같은 h₀를 numpy <code>ifft2</code>로 푸는 기준 스크립트를 먼저 만듭니다.</li>
+<li><input type="checkbox" aria-label="완료"> 위상 진행, 가로 FFT, 세로 FFT, 정리 셰이더를 만듭니다. 읽는 텍스처와 쓰는 텍스처를 항상 나눕니다.</li>
+<li><input type="checkbox" aria-label="완료"> 변위 값을 버퍼에 써서 <code>ReadStagingBuffer</code>로 읽는 검증 경로를 만듭니다. 텍스처를 직접 읽는 함수는 없습니다.</li>
+<li><input type="checkbox" aria-label="완료"> 정점 변위와 픽셀 노멀을 연결합니다. 픽셀 셰이더는 <b>밀리기 전 좌표</b>로 기울기를 읽습니다.</li>
+</ul>
+<div class="box ok"><p><b>통과 기준.</b></p>
+<ul>
+<li>파도 하나만 넣은 입력이 해석해(사인파)와 맞습니다.</li>
+<li>전체 스펙트럼 결과가 numpy와 맞습니다. 최대 오차가 파고의 0.1% 이하인 것을 목표로 합니다.</li>
+<li>높이의 분산이 스펙트럼의 합과 맞습니다.</li>
+<li>D3D11과 D3D12의 결과가 같은 허용 오차 안에 있습니다.</li>
+</ul></div>
+</section>
+
+<section id="s4">
+<h2>4단계 · 캐스케이드 세 장</h2>
+<p><b>먼저 읽기:</b> <a href="#read-later">1.3절</a>.</p>
+<ul class="todo">
+<li><input type="checkbox" aria-label="완료"> <a href="#concept">3.4</a>의 크기와 경계로 세 장을 만듭니다. 큰 것부터 정렬하고, 파장 대역이 겹치지 않는지 코드로 검사합니다.</li>
+<li><input type="checkbox" aria-label="완료"> 기울기 텍스처의 밉을 만듭니다. 밉마다 UAV로 쓰는 본보기는 <code>ProbePrefilterComputeShader.hlsl</code>입니다.</li>
+<li><input type="checkbox" aria-label="완료"> 멀수록 거칠기를 올립니다. timethy 글의 식(0.08 → 0.3, 300 m 기준)으로 시작합니다.</li>
+<li><input type="checkbox" aria-label="완료"> 지난 변위 텍스처로 속도 버퍼를 채웁니다.</li>
+<li><input type="checkbox" aria-label="완료"> 컬링 경계에 더할 최대 변위를 FFT 결과에 맞게 정합니다.</li>
+<li><input type="checkbox" aria-label="완료"> 캐스케이드를 하나씩 켜고 끄는 디버그 설정을 만듭니다.</li>
+</ul>
+<div class="box ok"><p><b>통과 기준.</b></p>
+<ul>
+<li>세 장을 따로 구한 분산의 합이 전체 스펙트럼의 분산과 맞습니다.</li>
+<li>시간을 고정하고 카메라만 돌렸을 때 속도 오차(디버그 뷰 17)가 0입니다.</li>
+<li><code>OceanHorizon.json</code>에서 두 프레임 사이 깜빡이는 픽셀이 Gerstner의 25개보다 크게 늘지 않습니다(같은 조건, TAA 끔).</li>
+</ul></div>
+</section>
+
+<section id="s5">
+<h2>5단계 · 거품</h2>
+<p><b>먼저 읽기:</b> <a href="#read-later">1.3절</a>.</p>
+<ul class="todo">
+<li><input type="checkbox" aria-label="완료"> 야코비안과 거품 양을 보는 디버그 뷰를 거품보다 먼저 만듭니다.</li>
+<li><input type="checkbox" aria-label="완료"> <b>물마루 거품:</b> 픽셀 셰이더에서 세 장의 미분값을 먼저 더한 뒤 야코비안을 한 번 구합니다. 장마다 따로 구하면 겹쳐서 부서지는 곳을 놓칩니다.</li>
+<li><input type="checkbox" aria-label="완료"> <b>남는 거품:</b> 캐스케이드마다 정리 패스에서 그 장의 야코비안으로 새 거품을 구하고, 지난 거품을 시간에 따라 줄여 따로 누적합니다. 읽는 장과 쓰는 장을 번갈아 쓰며, 픽셀 셰이더에서 세 장을 합칩니다.</li>
+<li><input type="checkbox" aria-label="완료"> <b>물가 거품:</b> 물속 길이가 짧은 곳에 얇게 넣습니다. 배와 부두 둘레에 보입니다.</li>
+<li><input type="checkbox" aria-label="완료"> 거품 무늬 텍스처와 거품 조명(난반사)을 넣습니다.</li>
+</ul>
+<div class="box ok"><p><b>통과 기준.</b></p>
+<ul>
+<li>거품이 물마루 위에 생기고 옆으로 어긋나지 않습니다.</li>
+<li>옆으로 미는 세기를 0으로 하면 물마루 거품이 사라집니다.</li>
+<li>프레임 속도가 30과 120일 때 거품이 남는 시간이 같습니다.</li>
+</ul></div>
+</section>
+
+<section id="s6">
+<h2>6단계 · 비교 측정과 씬 적용</h2>
+<ul class="todo">
+<li><input type="checkbox" aria-label="완료"> 같은 카메라와 비슷한 파고로 Gerstner와 FFT를 비교합니다(가까이, 중간, 수평선).</li>
+<li><input type="checkbox" aria-label="완료"> 1080p에서 컴퓨트, 장면 복사, 물 패스 시간을 따로 잽니다.</li>
+<li><input type="checkbox" aria-label="완료"> 캐스케이드 2·3장, 해상도 128·256을 비교해 기본값을 정합니다.</li>
+<li><input type="checkbox" aria-label="완료"> 잔잔함·보통·거침 프리셋을 만듭니다.</li>
+<li><input type="checkbox" aria-label="완료"> Nereides로 옮긴 뒤 타이틀, 부두, 보스전 씬에 적용합니다. 팀원과 씬 작업 시점을 맞춥니다.</li>
+</ul>
+<p>1080p에서 물 전체 비용 2 ms 이하를 첫 목표로 잡습니다. <span class="tag p">제안</span> 근거가 되는 측정은 아직 없으므로, 1단계의 기준 측정 뒤에 다시 정합니다.</p>
+</section>
+
+<section id="s7">
+<h2>7단계 · 선택 과제</h2>
+<ul>
+<li><b>메시 LOD:</b> 카메라를 따라다니는 고리 모양 격자(클립맵) 또는 테셀레이션. 테셀레이션은 RHI에 덮개·영역 셰이더가 없어 먼저 추가해야 합니다.</li>
+<li><b>부력:</b> CPU가 파도 높이를 알아야 합니다. 옆으로 밀린 만큼 거꾸로 찾아야 하며, ch5saeng 글은 이를 여섯 번 반복합니다.</li>
+<li><b>기울기 분산을 거칠기로 옮기기:</b> Atlas 발표의 방식. 거리 기준 식보다 먼 바다의 해 반사가 정확해집니다.</li>
+<li><b>네 번째 캐스케이드, 코스틱, 배가 지나간 자국.</b></li>
+</ul>
+</section>
+
+<section id="verify">
+<h2>5. 공통 검증</h2>
+<ul>
+<li>D3D11과 D3D12 모두에서 실행하고, 디버그 레이어 메시지가 새로 생기지 않는지 봅니다.</li>
+<li>바다가 없는 씬은 기준 화면과 차이가 0이어야 합니다.</li>
+<li>파도 비교는 <code>--ocean-time=</code>으로 시간을 고정합니다. FFT도 이 인자를 따르게 합니다.</li>
+<li>TAA와 TSR을 켠 상태에서 물마루 뒤에 잔상이 남는지 봅니다.</li>
+<li><code>Ocean</code> 구조체의 메모리 레이아웃이 바뀌므로 스크립트 API 버전을 올리고 테스트 프로젝트의 스크립트 DLL도 다시 빌드합니다.</li>
+<li>테스트 씬은 기존 <code>Ocean.json</code>과 <code>OceanHorizon.json</code>을 씁니다. 깊이 색 확인용 바닥과 기둥은 생성기 <code>make_ocean_test_scenes.py</code>에 더합니다.</li>
+</ul>
+</section>
+
+<section id="files">
+<h2>6. 바뀌는 파일</h2>
+<table>
+<tr><th>파일</th><th>단계</th><th>변경</th></tr>
+<tr><td><code>Shaders/Water.hlsli</code>, 물 VS·PS <span class="tag p">새 파일</span></td><td>1~5</td><td>공용 물 셰이딩</td></tr>
+<tr><td><code>Graphics/RendererWater.cpp</code> <span class="tag p">새 파일</span></td><td>1, 2</td><td>장면 복사와 물 패스</td></tr>
+<tr><td><code>Graphics/RendererOceanFft.cpp</code>, <code>Shaders/OceanFft*.hlsl</code> <span class="tag p">새 파일</span></td><td>3~5</td><td>스펙트럼, FFT, 거품</td></tr>
+<tr><td><code>Graphics/RendererDeferred.cpp</code>, <code>Renderer.h/.cpp</code></td><td>1~5</td><td>패스 순서, 레이아웃, 파이프라인 등록</td></tr>
+<tr><td><code>Graphics/RendererDrawListCache.cpp</code></td><td>1, 3</td><td>바다 비교 항목에 새 값 추가</td></tr>
+<tr><td><code>Scene/Ocean.h/.cpp</code></td><td>1, 3~5</td><td>방식 선택, 물 재질, 스펙트럼, 거품 값</td></tr>
+<tr><td><code>Shaders/Ssr.hlsli</code>, <code>SsrTraceComputeShader.hlsl</code></td><td>2</td><td>광선 진행을 함수로 분리</td></tr>
+</table>
+</section>
+
+<section id="unknown">
+<h2>7. 미확인 사항</h2>
+<ul>
+<li>이 PC에서 FFT, 장면 복사, 물 패스에 걸리는 시간.</li>
+<li>물속이 비치는 픽셀에서 TAA·TSR이 남기는 잔상. 속도 버퍼에는 수면의 움직임만 들어가고 바닥의 움직임은 없습니다.</li>
+<li>TSR의 반응 마스크가 물 패스에도 필요한지.</li>
+<li>Nereides 씬의 바다 밑에 바닥 메시가 있는지. 없으면 굴절보다 산란색이 화면을 정합니다.</li>
+<li>timethy 글의 상수(거품 0.3, 거칠기 0.08~0.3 등)가 이 엔진의 노출과 톤매핑에 맞는지.</li>
+</ul>
+</section>
+
+<section id="refs">
+<h2>8. 참고 자료</h2>
+<ul>
+<li>Frank Luna, 『DirectX 11을 이용한 3D 게임 프로그래밍 입문』, 한빛미디어 — 8, 9, 12, 13, 17, 18, 19, 22, 24장</li>
+<li>Jerry Tessendorf, <a href="https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf">Simulating Ocean Water</a>, SIGGRAPH 강의 노트, 2004</li>
+<li>Timethy Hyman, <a href="https://timethy.com/blog/fft-ocean-rendering/">FFT Ocean Tutorial: Tessendorf Waves in DirectX 12</a>, 2026</li>
+<li>조생(ch5saeng), <a href="https://ch5saeng.tistory.com/177">게임 속 먼바다 물결은 어떻게 만들까 - FFT 바다</a>, 2026</li>
+<li><a href="https://gpuopen.com/gdc-presentations/2019/gdc-2019-agtd6-interactive-water-simulation-in-atlas.pdf">Interactive Water Simulation in Atlas</a>, GDC 2019</li>
+<li>Christopher Horvath, "Empirical Directional Wave Spectra for Computer Graphics", 2015 — 원문 링크는 확인하지 못했습니다</li>
+<li><a href="https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-19-generic-refraction-simulation">GPU Gems 2, 19장 Generic Refraction Simulation</a></li>
+<li><a href="https://catlikecoding.com/unity/tutorials/flow/looking-through-water/">Catlike Coding, Looking Through Water</a></li>
+<li><a href="https://github.com/gasgiant/FFT-Ocean">gasgiant/FFT-Ocean</a> (Unity, MIT 라이선스) — 결과 비교용</li>
+<li>이 엔진: <a href="../ocean-gerstner/ocean-gerstner-record.html">Gerstner 바다 기록</a>, <a href="../puddle-water/puddle-water-record.html">웅덩이 물 기록</a>(SSR), <a href="../../study/compute-uav-study.html">컴퓨트·UAV 공부 문서</a></li>
+</ul>
+</section>
+</main>
+</div>
+</body>
+</html>

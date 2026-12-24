@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계획 · 흐르는 물 구현 계획 — SherlockEngine</title>
+<style>
+:root {
+  --bg: #f6f5f1; --paper: #ffffff; --ink: #1d1f24; --ink2: #4a505c; --ink3: #8a909c;
+  --line: #d9dce3; --fill: #f1f3f7; --accent: #1d5fbf; --accent-bg: #e4ecf8;
+  --ok: #1f7a3d; --ok-bg: #e5f4ea; --warn: #a8620a; --warn-bg: #fdf3e2; --err: #c62828; --err-bg: #fbeaea;
+  --code-bg: #14171c; --code-fg: #e6e9ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101216; --paper: #181b21; --ink: #e8eaee; --ink2: #aab0bb; --ink3: #6f7683;
+    --line: #2b303a; --fill: #1f232b; --accent: #6ea8ff; --accent-bg: #16305a;
+    --ok: #5fcf85; --ok-bg: #12301f; --warn: #f0b14a; --warn-bg: #3a2a10; --err: #ff7070; --err-bg: #3b1620;
+    --code-bg: #0b0d10; --code-fg: #dfe3ea;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.75 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+nav { position: sticky; top: 16px; align-self: start; font-size: 13.5px; line-height: 1.5; max-height: calc(100vh - 32px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; color: var(--ink3); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+nav a { display: block; padding: 3px 8px; color: var(--ink2); text-decoration: none; border-left: 2px solid var(--line); }
+nav a.sub { padding-left: 20px; font-size: 12.5px; }
+nav a:hover { color: var(--accent); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+header.top h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+header.top p { margin: 4px 0; color: var(--ink2); }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 20px; }
+h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { margin: 28px 0 8px; font-size: 17.5px; line-height: 1.4; }
+p { margin: 8px 0; }
+ul, ol { margin: 8px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+code { font: 13.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); color: var(--code-fg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; font: 13px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; margin: 10px 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+pre .c { color: #8b95a7; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; line-height: 1.55; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--fill); white-space: nowrap; }
+.box { border-left: 4px solid var(--accent); background: var(--accent-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+.box.warn { border-left-color: var(--warn); background: var(--warn-bg); }
+.box.ok { border-left-color: var(--ok); background: var(--ok-bg); }
+.box p:first-child { margin-top: 0; } .box p:last-child { margin-bottom: 0; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.tag.v { background: var(--ok-bg); color: var(--ok); }
+.tag.p { background: var(--warn-bg); color: var(--warn); }
+ul.todo { list-style: none; padding-left: 4px; }
+ul.todo > li { margin: 7px 0; padding-left: 26px; position: relative; }
+ul.todo > li > input[type=checkbox] { position: absolute; left: 0; top: 6px; }
+.foot { color: var(--ink3); font-size: 13px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; max-height: none; } section, header.top { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="목차">
+  <b>시작</b>
+  <a href="#overview">0. 한눈에 보기</a>
+  <a href="#read">1. 구현 전에 읽을 것</a>
+  <a class="sub" href="#read-first">1.1 1단계 전에 읽기</a>
+  <a class="sub" href="#read-sim">1.2 2단계 전에 읽기</a>
+  <a class="sub" href="#read-later">1.3 4단계 전에 읽기</a>
+  <a class="sub" href="#read-check">1.4 읽고 나서 확인할 질문</a>
+  <b>배경</b>
+  <a href="#now">2. 지금 엔진 (코드 확인 결과)</a>
+  <a href="#concept">3. 개념과 손 계산</a>
+  <b>설계</b>
+  <a href="#design">4. 설계 결정</a>
+  <a class="sub" href="#d-table">4.1 결정 표</a>
+  <a class="sub" href="#d-react">4.2 반응하는 물: 격자와 입자</a>
+  <a class="sub" href="#d-edge">4.3 경계 사례</a>
+  <b>단계</b>
+  <a href="#s1">1단계 · 플로우 맵으로 흐르는 수면</a>
+  <a href="#s2">2단계 · 플로우 맵 굽기</a>
+  <a href="#s3">3단계 · 계곡 씬과 물거품</a>
+  <a href="#s4">4단계 · 반응하는 물 (선택)</a>
+  <b>마무리</b>
+  <a href="#verify">5. 공통 검증</a>
+  <a href="#files">6. 바뀌는 파일</a>
+  <a href="#unknown">7. 미확인 사항</a>
+  <a href="#refs">8. 참고 자료</a>
+</nav>
+<main>
+<header class="top">
+  <h1>흐르는 물 구현 계획</h1>
+  <p>강과 계곡처럼 한쪽으로 흐르는 물을 플로우 맵으로 만드는 계획입니다. 여유가 있으면 카메라 근처의 물이 물체에 반응하는 단계까지 갑니다.</p>
+  <div class="box"><p><b>먼저 끝나 있어야 하는 것.</b> <a href="../ocean-fft/ocean-fft-plan.html#s1">FFT 바다 계획의 1단계</a>(물 전용 패스와 셰이딩)와 <a href="../ocean-fft/ocean-fft-plan.html#s2">2단계</a>(물의 화면 공간 반사, SSR)입니다. FFT 자체(3~5단계)는 필요하지 않습니다.</p></div>
+  <p>2026-12-24 작성. 기준: 커밋 <code>e4bca23</code>.<br><span class="tag p">제안</span> 표시는 코드에 아직 없는 설계 권고입니다.<br>이 문서를 쓰는 동안 엔진 코드는 고치지 않았고, 빌드하거나 실행해 확인한 것도 없습니다.</p>
+</header>
+
+<section id="overview">
+<h2>0. 한눈에 보기</h2>
+<table>
+<tr><th>단계</th><th>하는 일</th><th>끝나면 보이는 것</th></tr>
+<tr><td>1</td><td>플로우 맵을 읽어 잔물결을 흐르는 방향으로 밀기</td><td>기둥을 돌아 흐르는 수면</td></tr>
+<tr><td>2</td><td>지형에서 물을 미리 시뮬레이션해 플로우 맵 굽기</td><td>손으로 그리지 않은 자연스러운 흐름</td></tr>
+<tr><td>3</td><td>계곡 테스트 씬, 바위 둘레의 거품, 측정</td><td>완성된 계곡 장면</td></tr>
+<tr><td>4 (선택)</td><td>카메라 근처만 실시간 계산</td><td>떨어뜨린 바위를 피해 흐르는 물</td></tr>
+</table>
+<p>3단계까지가 기본 목표입니다. 4단계는 앞 단계가 끝난 뒤 할지 정합니다.</p>
+</section>
+
+<section id="read">
+<h2>1. 구현 전에 읽을 것</h2>
+<p>책은 Frank Luna의 <b>『DirectX 11을 이용한 3D 게임 프로그래밍 입문』</b>(한빛미디어)입니다. 장·절·쪽 번호는 가지고 있는 PDF의 차례에서 확인했습니다. 쪽은 책에 인쇄된 번호이고, <b>PDF 뷰어에서는 41을 더한 쪽</b>입니다(책 652쪽 = PDF 693쪽).</p>
+<p>물의 색, 굴절, 반사에 필요한 자료는 <a href="../ocean-fft/ocean-fft-plan.html#read-first">FFT 바다 계획 1.1절</a>에 있으므로 여기에 다시 적지 않습니다.</p><p>이 문서의 체크박스는 표시용이며 저장되지 않습니다.</p>
+
+<h3 id="read-first">1.1 1단계 전에 읽기</h3>
+<table>
+<tr><th>자료</th><th>읽을 부분</th><th>왜 필요한가</th></tr>
+<tr><td><a href="https://ch5saeng.tistory.com/179">ch5saeng, 게임 속 강과 계곡</a></td><td>전체</td><td>이 계획의 출발점. 플로우 맵과 실시간 계산을 나누는 이유를 한국어로 설명합니다</td></tr>
+<tr><td>책 8장 텍스처 적용</td><td>8.8 텍스처 좌표 지정 모드(374쪽),<br>8.9 텍스처 변환(378쪽),<br>8.10.3 텍스처 애니메이션(381쪽)</td><td>무늬를 밀어 흐르는 것처럼 보이게 하는 가장 단순한 방법. 플로우 맵은 이것을 위치마다 다르게 하는 것입니다</td></tr>
+<tr><td>책 18장 법선 매핑과 변위 매핑</td><td>18.2~18.6 법선 맵과 접공간(652~660쪽)</td><td>잔물결은 노멀 맵으로 그립니다. 노멀 두 장을 섞으려면 접공간을 알아야 합니다</td></tr>
+<tr><td>Alex Vlachos, <a href="https://alex.vlachos.com/graphics/Vlachos-SIGGRAPH10-WaterFlow.pdf">Water Flow in Portal 2</a> (SIGGRAPH 2010)</td><td>전체 슬라이드</td><td>플로우 맵의 원전입니다. 무늬 반복과 맥박처럼 뛰는 문제(화면 전체의 무늬가 같은 박자로 되돌아가 수면이 뛰는 것처럼 보이는 현상)를 그림으로 보여 줍니다</td></tr>
+<tr><td><a href="https://catlikecoding.com/unity/tutorials/flow/texture-distortion/">Catlike Coding, Texture Distortion</a></td><td>전체</td><td>같은 방법을 한 줄씩 만들어 보는 실습. Unity 예제입니다</td></tr>
+</table>
+
+<h3 id="read-sim">1.2 2단계 전에 읽기</h3>
+<table>
+<tr><th>자료</th><th>읽을 부분</th><th>왜 필요한가</th></tr>
+<tr><td><a href="https://ch5saeng.tistory.com/178">ch5saeng, 얕은 물 방정식</a></td><td>전체</td><td>깊이와 수평 속도만으로 물을 계산한다는 생각을 그림으로 설명합니다</td></tr>
+<tr><td>Kellomäki, <a href="https://web.archive.org/web/20240116163108id_/https://trepo.tuni.fi/bitstream/handle/10024/115052/kellomaki_1354.pdf">Large-Scale Water Simulation in Games</a> (박사 논문, 2015)</td><td>3.2.2 Stability, 4.1~4.2 Heightfields·Shallow Water Equations</td><td>시간 간격을 얼마나 작게 잡아야 하는지와 방정식의 뜻</td></tr>
+<tr><td>Chentanez·Müller, <a href="https://matthias-research.github.io/pages/publications/hfFluid.pdf">Real-time Simulation of Large Bodies of Water with Small Scale Details</a> (2010)</td><td>2.1 Height Field Fluid Simulation, 2.2 Overshooting Reduction</td><td>경사진 지형과 마른 땅을 다루는 실제 풀이법입니다. 2단계 도구가 2.1절과 2.2절을 모두 따릅니다</td></tr>
+</table>
+
+<h3 id="read-later">1.3 4단계 전에 읽기</h3>
+<table>
+<tr><th>자료</th><th>읽을 부분</th><th>왜 필요한가</th></tr>
+<tr><td>책 12장 계산 셰이더</td><td>12.1(486쪽),<br>12.3(490쪽),<br>12.4(503쪽),<br>12.10 연습문제 5 GPU 파도(528~529쪽)</td><td>격자 시뮬레이션을 컴퓨트 셰이더로 옮기는 기초</td></tr>
+<tr><td><a href="../puddle-water/puddle-water-record.html">웅덩이 물 구현 기록</a></td><td>파동 시뮬레이션 부분</td><td>카메라를 따라가는 격자를 이미 만들어 본 기록입니다. 격자를 옮길 때 생긴 문제와 해결이 있습니다</td></tr>
+<tr><td>Chentanez·Müller (2010)</td><td>2.3 Two-Way Coupling of the Height Field with Solids</td><td>바위와 캐릭터를 물에 연결하는 방법</td></tr>
+<tr><td>Solenthaler 외, <a href="https://matthias-research.github.io/pages/publications/SPHShallow.pdf">SPH Based Shallow Water Simulation</a> (2011)</td><td>3.1, 4.1, 4.4절</td><td><a href="#d-react">4.2절</a>에서 입자 방식을 고를 때만 읽습니다</td></tr>
+</table>
+
+<h3 id="read-check">1.4 읽고 나서 확인할 질문</h3>
+<p>아래 질문에 답할 수 있으면 해당 단계를 시작해도 됩니다.</p>
+<ul class="todo">
+<li><input type="checkbox" aria-label="확인"> 무늬를 계속 한 방향으로 밀면 왜 찌그러지는가? (1단계)</li>
+<li><input type="checkbox" aria-label="확인"> 두 겹을 반 주기 어긋나게 섞으면 무엇이 숨겨지는가? (1단계)</li>
+<li><input type="checkbox" aria-label="확인"> 플로우 맵 텍스처를 sRGB로 읽으면 안 되는 이유는? (1단계)</li>
+<li><input type="checkbox" aria-label="확인"> 물이 얕다고 가정하면 무엇을 계산하지 않아도 되는가? (2단계)</li>
+<li><input type="checkbox" aria-label="확인"> 칸을 절반으로 줄이면 시간 간격은 어떻게 해야 하는가? (2단계)</li>
+<li><input type="checkbox" aria-label="확인"> 웅덩이의 파동 방정식으로는 왜 강이 흐르지 않는가? (4단계)</li>
+</ul>
+</section>
+
+<section id="now">
+<h2>2. 지금 엔진 (코드 확인 결과)</h2>
+<table>
+<tr><th>있는 것</th><th>흐르는 물에 쓸 수 있는가</th></tr>
+<tr><td><b>웅덩이 파동</b> (<code>RendererRainWaves.cpp</code>, <code>RainWaveSimComputeShader.hlsl</code>)<br>카메라 중심 16 m, 512² 격자, 1/60초 고정 걸음</td><td>격자 이동과 고정 걸음 구조는 4단계에 참고합니다.<br>식은 못 씁니다. 높이만 있고 수평 속도가 없어 물이 흘러가지 않습니다.<br>또 비 컴포넌트의 웅덩이 자리에서만 돕니다</td></tr>
+<tr><td><b>발 접촉점</b> (<code>WaterInteractor</code>)</td><td>4단계에서 캐릭터가 물을 미는 입력으로 씁니다</td></tr>
+<tr><td><b>SSR·반사 프로브</b></td><td>FFT 바다 계획 2단계를 마치면 물 셰이더 안에서 쓸 수 있습니다</td></tr>
+<tr><td><b>텍스처 읽기</b> (<code>TextureLoader.h</code>)</td><td>PNG와 DDS를 읽습니다. 플로우 맵은 8비트 PNG로 시작할 수 있습니다</td></tr>
+<tr><td><b>강 메시·지형</b></td><td>계곡 모델은 없습니다. 테스트용 지형과 수면을 스크립트로 만듭니다</td></tr>
+</table>
+<p>셰이더 모델이 <code>cs_5_0</code>이라 여러 성분의 UAV 텍스처는 읽을 수 없습니다. 4단계의 시뮬레이션에서는 읽는 텍스처와 쓰는 텍스처를 나눕니다.</p>
+</section>
+
+<section id="concept">
+<h2>3. 개념과 손 계산</h2>
+<h3>3.1 두 겹으로 밀기</h3>
+<p>픽셀마다 플로우 맵에서 유속 v를 읽고, 무늬마다 정하는 미는 배율 m을 곱해 무늬를 미는 속도 u를 구합니다. u는 3 m/s를 넘지 않게 자릅니다(ch5saeng 글의 상한).</p><p>무늬는 u로 조금 밀었다가 되돌립니다. 되돌아가는 순간이 보이지 않게 반 주기 어긋난 두 겹을 섞습니다.</p><p>아래 식에서 t는 시각, T는 한 겹이 되돌아오는 주기, x는 월드 xz 좌표입니다.</p>
+<pre>p0 = frac(t / T)          p1 = frac(t / T + 0.5)
+w0 = 1 − |1 − 2·p0|       w1 = 1 − w0              <span class="c">// 되돌아가는 순간 가중치가 0</span>
+겹 i의 좌표 = (x − u·(p_i − 0.5)·T) / 무늬 크기</pre>
+<h3>3.2 주기와 찌그러짐</h3>
+<p>한 겹이 가장 멀리 밀리는 거리는 u·T / 2입니다. Vlachos는 무늬 크기의 1/3까지는 자연스럽다고 설명합니다. 큰 무늬와 작은 무늬 두 종류에 ch5saeng 글의 값을 넣고 물 속도 2 m/s로 계산하면 다음과 같습니다.</p>
+<table>
+<tr><th>무늬 크기</th><th>주기 T</th><th>미는 배율</th><th>최대로 밀리는 거리</th><th>무늬 크기 대비</th></tr>
+<tr><td>2.2 m</td><td>0.6초</td><td>1.25</td><td>0.75 m</td><td>34%</td></tr>
+<tr><td>0.7 m</td><td>0.45초</td><td>1.5</td><td>0.675 m</td><td>96%</td></tr>
+</table>
+<p>작은 무늬는 빠른 물에서 1/3을 크게 넘습니다. 그래서 이 값들은 시작점으로만 쓰고, 빠른 곳에서는 작은 무늬를 약하게 하거나 주기를 줄이는 방법을 1단계에서 비교합니다.</p>
+<h3>3.3 플로우 맵의 정밀도</h3>
+<p>속도 −3~3 m/s를 8비트로 담으면 한 단계가 약 0.024 m/s입니다. 다만 0이 127과 128 사이에 놓여 정확히 표현되지 않습니다. 고인 물이 아주 느리게 흐르지 않도록 128을 0으로 정합니다.</p>
+<h3>3.4 얕은 물 계산의 시간 간격</h3>
+<p>물의 신호는 유속에 파동 속력 √(gh)를 더한 빠르기로 퍼집니다(g는 중력가속도, h는 물 깊이). 이 신호가 한 걸음에 한 칸을 넘으면 계산이 터집니다. 칸 0.25 m, 깊이 1 m, 유속 3 m/s로 계산하면 다음과 같습니다.</p>
+<pre>√(9.81 × 1) + 3 ≈ 6.13 m/s
+1/120초 : 6.13 / 120 / 0.25 ≈ 0.20 칸
+1/60초  : 6.13 / 60  / 0.25 ≈ 0.41 칸</pre>
+<p>둘 다 1보다 작습니다. 풀이법에 따라 한도가 더 낮을 수 있어 2단계와 4단계 모두 1/120초로 시작합니다.</p>
+</section>
+
+<section id="design">
+<h2>4. 설계 결정</h2>
+<h3 id="d-table">4.1 결정 표</h3>
+<table>
+<tr><th>항목</th><th>선택 <span class="tag p">제안</span></th><th>이유와 고르지 않은 것</th></tr>
+<tr><td>컴포넌트</td><td>새 컴포넌트 <code>FlowingWater</code>. 수면 메시를 가진 오브젝트에 붙임</td><td>엔진에 이미 있는 바다 컴포넌트 <code>Ocean</code>은 씬에 하나뿐이고 파도 값이 중심이라 나눕니다</td></tr>
+<tr><td>셰이딩</td><td>FFT 바다 계획의 <code>Water.hlsli</code>와 물 패스를 그대로 씀</td><td>색, 굴절, 반사를 두 번 만들지 않습니다</td></tr>
+<tr><td>플로우 맵 좌표</td><td>월드 xz 사각형(원점과 크기)에 맞춤</td><td>굽는 도구와 4단계의 시뮬레이션이 모두 월드 격자를 씁니다. 메시 UV를 쓰면 강을 따라 늘어난 UV에 맞춰 속도를 바꿔야 합니다</td></tr>
+<tr><td>플로우 맵 내용</td><td>R·G = 속도 x·z, B = 물 깊이, A = 거품 양. 한 칸 0.25 m</td><td>ch5saeng 글의 구성에 거품을 더했습니다. 선형 텍스처로 읽습니다</td></tr>
+<tr><td>잔물결</td><td>큰 무늬와 작은 무늬 두 종류를 각각 두 겹으로</td><td>한 종류만 쓰면 반복이 눈에 띕니다</td></tr>
+<tr><td>맥박처럼 뛰는 현상</td><td>위상에 노이즈를 더하고, 주기마다 무늬 위치를 옮김</td><td>Vlachos의 방법입니다. 노이즈로 모든 픽셀이 같은 순간에 되돌아가지 않게 하고, 위치 이동으로 같은 무늬가 되풀이되어 보이지 않게 합니다</td></tr>
+<tr><td>굽는 곳</td><td>엔진 밖의 Python 스크립트</td><td>한 번만 계산하면 되고, 엔진 없이 검증할 수 있습니다</td></tr>
+</table>
+
+<h3 id="d-react">4.2 반응하는 물: 격자와 입자</h3>
+<p>4단계에서 고를 수 있는 두 방식의 비교입니다. 시간은 모두 ch5saeng 글에 적힌 RTX 5070 Ti의 값이고, 두 데모의 크기와 조건이 달라 정확한 비교는 아닙니다.</p>
+<table>
+<tr><th></th><th>격자 얕은 물</th><th>입자 얕은 물</th></tr>
+<tr><td>글에 적힌 비용</td><td>320 × 192칸, 한 걸음 0.024 ms</td><td>6만여 개, 수면 준비까지 2.0 ms</td></tr>
+<tr><td>수면 만들기</td><td>칸 높이를 바로 씀</td><td>입자를 매끈한 면으로 바꾸는 과정이 필요</td></tr>
+<tr><td>위로 튀는 물</td><td>안 됨. 기존 GPU 파티클로 보충</td><td>관성을 더하면 됨</td></tr>
+<tr><td>이 엔진에 있는 것</td><td>웅덩이 파동의 격자 구조</td><td>GPU 파티클. 이웃 찾기는 없음</td></tr>
+</table>
+<div class="box"><p><b>권장은 격자입니다.</b> 비용이 낮고, 수면을 따로 만들지 않아도 되며, 2단계에서 만든 풀이법을 GPU로 옮기면 됩니다. 물이 크게 튀는 장면이 꼭 필요할 때만 입자를 다시 검토합니다. 최종 선택은 4단계를 시작할 때 합니다.</p></div>
+
+<h3 id="d-edge">4.3 경계 사례</h3>
+<ul>
+<li><b>플로우 맵 밖:</b> 가장자리 값을 쓰지 않고 속도 0으로 봅니다.</li>
+<li><b>폭포와 급경사:</b> 지원하지 않습니다. 월드 xz로는 세로로 떨어지는 물을 표현할 수 없습니다.</li>
+<li><b>속도 버퍼:</b> 1~3단계의 수면은 움직이지 않고 무늬만 흐르므로 화면에서 움직이는 속도는 0입니다. TAA가 잔물결을 뭉개는지 1단계에서 확인합니다.</li>
+<li><b>흐르는 물이 여럿일 때:</b> 상수와 플로우 맵을 오브젝트마다 묶습니다. 하나로 제한하지 않습니다.</li>
+</ul>
+</section>
+
+<section id="s1">
+<h2>1단계 · 플로우 맵으로 흐르는 수면</h2>
+<p><b>먼저 읽기:</b> <a href="#read-first">1.1절</a>. 정답을 아는 흐름으로 시작합니다.</p>
+<ul class="todo">
+<li><input type="checkbox" aria-label="완료"> 원기둥을 돌아 흐르는 이상 유체의 식으로 플로우 맵을 만드는 스크립트를 작성합니다. 기둥 앞은 속도 0, 양옆은 기본 유속의 두 배입니다.</li>
+<li><input type="checkbox" aria-label="완료"> <code>FlowingWater</code> 컴포넌트와 흐르는 물용 파이프라인을 만듭니다.</li>
+<li><input type="checkbox" aria-label="완료"> <a href="#concept">3.1절</a>의 두 겹 섞기로 노멀을 만들어 물 셰이딩에 넘깁니다.</li>
+<li><input type="checkbox" aria-label="완료"> 속도 방향과 빠르기를 색으로 보는 디버그 뷰를 만듭니다.</li>
+<li><input type="checkbox" aria-label="완료"> 시간을 고정하는 실행 인자를 더합니다.</li>
+<li><input type="checkbox" aria-label="완료"> 위상 노이즈를 켠 화면과 끈 화면을 비교합니다.</li>
+<li><input type="checkbox" aria-label="완료"> 빠른 물에서 작은 무늬를 약하게 한 것과 주기를 줄인 것을 비교합니다.</li>
+<li><input type="checkbox" aria-label="완료"> TAA와 TSR(시간적 업스케일)을 켜고 잔물결이 뭉개지는지 확인합니다.</li>
+</ul>
+<div class="box ok"><p><b>통과 기준.</b></p>
+<ul>
+<li>디버그 뷰의 속도가 기둥 앞에서 0, 양옆에서 기본 유속의 두 배입니다. 오차는 8비트 한 단계(0.024 m/s) 안입니다.</li>
+<li>무늬 하나만 켜고 노이즈와 주기마다 무늬를 옮기는 기능을 끈 상태에서, 시간을 그 무늬의 주기 T만큼 옮긴 두 화면이 같습니다.</li>
+<li>무늬가 되돌아가는 순간이 눈에 띄지 않습니다.</li>
+</ul></div>
+</section>
+
+<section id="s2">
+<h2>2단계 · 플로우 맵 굽기</h2>
+<p><b>먼저 읽기:</b> <a href="#read-sim">1.2절</a>.</p>
+<ul class="todo">
+<li><input type="checkbox" aria-label="완료"> 땅 높이 격자를 입력으로 받는 얕은 물 풀이를 Python(numpy)으로 만듭니다.</li>
+<li><input type="checkbox" aria-label="완료"> 상류에서 물을 넣고 하류로 빼며, 흐름이 거의 변하지 않을 때까지 돌립니다.</li>
+<li><input type="checkbox" aria-label="완료"> 흐름이 안정된 뒤의 마지막 몇 초를 평균 내어 속도와 깊이를 플로우 맵으로 저장합니다.</li>
+<li><input type="checkbox" aria-label="완료"> 땅 높이와 깊이로 수면 메시를 만듭니다.</li>
+</ul>
+<div class="box ok"><p><b>통과 기준.</b></p>
+<ul>
+<li>울퉁불퉁한 바닥에 고인 물은 계속 멈춰 있습니다.</li>
+<li>넣고 빼는 물이 없으면 물의 전체 양이 그대로입니다.</li>
+<li>안정된 뒤에는 강의 어느 단면에서나 흐르는 양이 같습니다. 차이 2% 이하를 목표로 합니다.</li>
+</ul></div>
+</section>
+
+<section id="s3">
+<h2>3단계 · 계곡 씬과 물거품</h2>
+<ul class="todo">
+<li><input type="checkbox" aria-label="완료"> 경사, 굽이, 바위가 있는 테스트 씬 하나를 만듭니다. 보는 위치는 <code>--cam-look</code>으로 바꿉니다.</li>
+<li><input type="checkbox" aria-label="완료"> 속도가 갑자기 줄거나 바위에 부딪히는 곳의 거품을 구워 A 채널에 넣습니다.</li>
+<li><input type="checkbox" aria-label="완료"> 거품 무늬도 같은 흐름으로 밉니다.</li>
+<li><input type="checkbox" aria-label="완료"> 물가의 얕은 곳은 투명하게 이어, 메시 경계가 보이지 않게 합니다.</li>
+<li><input type="checkbox" aria-label="완료"> 1080p에서 물 패스 시간을 재고, <code>FlowingWater</code>에서 플로우 맵 읽기만 끈 상태와 비교합니다.</li>
+</ul>
+<div class="box ok"><p><b>통과 기준.</b></p>
+<ul>
+<li>물이 바위를 뚫지 않고 돌아 나가는 것처럼 보입니다.</li>
+<li>TAA를 켠 상태에서 잔물결이 뭉개지거나 끌리지 않습니다.</li>
+<li>플로우 맵이 더하는 시간을 측정해 기록에 남깁니다.</li>
+</ul></div>
+</section>
+
+<section id="s4">
+<h2>4단계 · 반응하는 물 (선택)</h2>
+<p><b>먼저 읽기:</b> <a href="#read-later">1.3절</a>. 아래는 <a href="#d-react">4.2절</a>의 격자 방식 기준입니다.</p>
+<ul class="todo">
+<li><input type="checkbox" aria-label="완료"> 2단계의 풀이를 컴퓨트 셰이더로 옮깁니다. 카메라 주변 한 변 24 m, 한 칸 0.25 m면 96 × 96칸입니다.</li>
+<li><input type="checkbox" aria-label="완료"> 격자가 카메라를 따라 옮겨질 때 값을 함께 옮깁니다. 새로 들어온 칸은 플로우 맵 값으로 채웁니다.</li>
+<li><input type="checkbox" aria-label="완료"> 가장자리 몇 미터는 플로우 맵 쪽으로 끌어당겨 경계를 숨깁니다.</li>
+<li><input type="checkbox" aria-label="완료"> 움직이는 물체를 땅 높이에 더해 물길을 막습니다. 캐릭터는 <code>WaterInteractor</code>를 씁니다.</li>
+<li><input type="checkbox" aria-label="완료"> 계산한 수면 높이로 정점을 움직이고, 이전 프레임의 높이로 속도 버퍼를 채웁니다.</li>
+</ul>
+<div class="box ok"><p><b>통과 기준.</b></p>
+<ul>
+<li>같은 입력에서 Python 결과와 허용 오차 안에서 맞습니다.</li>
+<li>떨어뜨린 바위 앞의 물이 깊어지고 양옆으로 갈라집니다. 바위를 치우면 원래 흐름으로 돌아옵니다.</li>
+<li>카메라를 움직여도 계산 영역의 경계가 보이지 않습니다.</li>
+</ul></div>
+</section>
+
+<section id="verify">
+<h2>5. 공통 검증</h2>
+<ul>
+<li>D3D11과 D3D12 모두에서 실행하고, 디버그 레이어 메시지가 새로 생기지 않는지 봅니다.</li>
+<li>흐르는 물이 없는 씬과 바다 씬은 기준 화면과 차이가 0이어야 합니다.</li>
+<li>화면 비교는 시간을 고정하고 합니다.</li>
+<li>새 컴포넌트를 더하므로 스크립트 API 버전을 확인하고 테스트 프로젝트의 스크립트 DLL도 다시 빌드합니다.</li>
+</ul>
+</section>
+
+<section id="files">
+<h2>6. 바뀌는 파일</h2>
+<table>
+<tr><th>파일</th><th>단계</th><th>변경</th></tr>
+<tr><td><code>Scene/FlowingWater.h/.cpp</code> <span class="tag p">새 파일</span></td><td>1</td><td>컴포넌트</td></tr>
+<tr><td><code>Shaders/FlowingWater*.hlsl</code> <span class="tag p">새 파일</span></td><td>1, 3</td><td>플로우 맵 읽기, 두 겹 섞기, 거품</td></tr>
+<tr><td><code>Graphics/RendererWater.cpp</code> (FFT 바다 계획 1단계에서 생김)</td><td>1</td><td>흐르는 물 그리기와 리소스 셋</td></tr>
+<tr><td><code>Renderer.h/.cpp</code>, <code>RendererDrawListCache.cpp</code></td><td>1</td><td>파이프라인 등록, 그리기 목록 비교 항목</td></tr>
+<tr><td><code>Projects/SherlockTestScenes/Scripts/Tests</code>의 Python 스크립트 <span class="tag p">새 파일</span></td><td>1~3</td><td>플로우 맵 만들기와 굽기, 씬 생성</td></tr>
+<tr><td><code>Graphics/RendererFlowSim.cpp</code>와 컴퓨트 셰이더 <span class="tag p">새 파일</span></td><td>4</td><td>카메라 근처 시뮬레이션</td></tr>
+</table>
+</section>
+
+<section id="unknown">
+<h2>7. 미확인 사항</h2>
+<ul>
+<li>움직이지 않는 수면 위에서 흐르는 노멀을 TAA와 TSR이 어떻게 다루는지 확인해야 합니다. 뭉개지면 물 픽셀의 히스토리 비중을 낮추는 방법을 검토합니다.</li>
+<li>8비트 플로우 맵으로 느린 물이 매끄럽게 흐르는지 확인해야 합니다. 계단이 보이면 16비트 부동소수점 DDS로 바꿉니다.</li>
+<li>잔물결 노멀 맵을 따로 만들지, FFT 바다에서 덮는 크기가 가장 작은(한 변 9 m) 캐스케이드에서 뽑아 쓸지 정해야 합니다.</li>
+<li>이 엔진으로 만드는 게임 Nereides에 흐르는 물을 넣을 장면이 있는지 확인해야 합니다. 지금 계획은 SherlockEngine의 테스트 씬까지입니다.</li>
+</ul>
+</section>
+
+<section id="refs">
+<h2>8. 참고 자료</h2>
+<ul>
+<li>Frank Luna, 『DirectX 11을 이용한 3D 게임 프로그래밍 입문』, 한빛미디어 — 8, 12, 18장</li>
+<li>조생(ch5saeng), <a href="https://ch5saeng.tistory.com/179">게임 속 강과 계곡</a>, <a href="https://ch5saeng.tistory.com/178">게임 속 흐르는 물은 메시 한 장 - 얕은 물 방정식</a>, 2026</li>
+<li>Alex Vlachos, <a href="https://alex.vlachos.com/graphics/Vlachos-SIGGRAPH10-WaterFlow.pdf">Water Flow in Portal 2</a>, SIGGRAPH 2010</li>
+<li><a href="https://catlikecoding.com/unity/tutorials/flow/texture-distortion/">Catlike Coding, Texture Distortion</a>. 이어지는 글 <a href="https://catlikecoding.com/unity/tutorials/flow/directional-flow/">Directional Flow</a>는 방향이 있는 물결 무늬를 쓰고 싶을 때 읽습니다</li>
+<li>Nuttapong Chentanez, Matthias Müller, <a href="https://matthias-research.github.io/pages/publications/hfFluid.pdf">Real-time Simulation of Large Bodies of Water with Small Scale Details</a>, 2010</li>
+<li>Barbara Solenthaler 외, <a href="https://matthias-research.github.io/pages/publications/SPHShallow.pdf">SPH Based Shallow Water Simulation</a>, 2011</li>
+<li>Kellomäki, <a href="https://web.archive.org/web/20240116163108id_/https://trepo.tuni.fi/bitstream/handle/10024/115052/kellomaki_1354.pdf">Large-Scale Water Simulation in Games</a>, 2015</li>
+<li>이 엔진: <a href="../ocean-fft/ocean-fft-plan.html">FFT 바다 구현 계획</a>, <a href="../puddle-water/puddle-water-record.html">웅덩이 물 기록</a>, <a href="../water-contact-points/water-contact-points-record.html">WaterInteractor 접촉점 기록</a></li>
+</ul>
+</section>
+</main>
+</div>
+</body>
+</html>
