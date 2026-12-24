@@ -206,8 +206,27 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 		PipelineStatsScope statsScope(cmd, Profiler::PipelineStats_GBuffer, viewIndex == 0);
 		cmd.BeginRenderPass(pass);
 		cmd.SetStencilRef(kStencilNoDecal);   // 스키닝 PSO 의 Replace 가 쓰는 값 (데칼 제외 비트, 4단계). BeginRenderPass 가 0 으로 되돌리므로 그 뒤에 정함
-		DrawItems(cmd, scene, camera, ObjectCullCamera(camera, viewIndex), DrawMode::GBuffer, viewIndex == 0 && m_gpuCullThisFrame);
+		DrawItems(cmd, scene, camera, ObjectCullCamera(camera, viewIndex), DrawMode::GBuffer, viewIndex == 0 && m_gpuCullThisFrame, viewIndex == 0 && m_occlusionThisFrame);
 		cmd.EndRenderPass();
+		if (viewIndex == 0 && m_occlusionThisFrame)
+		{
+			// 가림 컬링 뒤 패스: 방금 그린 깊이로 다시 검사해, 앞에서 미뤘지만 실제로 보이는 것을 같은 타깃에 이어 그림
+			{
+				GpuProfileScope lateScope(cmd, "OcclusionLate");
+				DispatchOcclusionLate(cmd);
+			}
+			const std::string lateName = base + "GBufferLate";
+			for (uint32_t i = 0; i < pass.colorCount; ++i)
+			{
+				pass.colors[i].load = LoadOp::Load;
+			}
+			pass.depth.load = LoadOp::Load;
+			pass.debugName = lateName.c_str();
+			GpuProfileScope lateScope(cmd, "GBufferLate");
+			cmd.BeginRenderPass(pass);
+			DrawOcclusionBatches(cmd, 1);
+			cmd.EndRenderPass();
+		}
 	}
 
 	// ---- 1a. 디퍼드 데칼 (docs/features/decal/decal-plan.html 4.3, RendererDecal.cpp) ----
@@ -293,20 +312,33 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 	}
 
 	// ---- 5. 포워드: 깊이를 다시 쓰기 상태로 (포워드 불투명이 깊이를 씀). 하늘은 G-buffer 깊이로 가려짐 ----
+	// 안개가 있는 프레임은 불투명·하늘 → 안개 → 블렌딩으로 나눔.
+	// 안개는 깊이로 거리를 구하는데 블렌딩 항목은 깊이를 쓰지 않으므로, 블렌딩 뒤에 안개를 덮으면
+	// 가까운 레이저도 먼 배경의 거리만큼 사라짐. 블렌딩 재질은 PS 에서 자기 거리만큼 안개를 받음 (Shaders/Fog.hlsli).
+	const bool fog = UseFog(view) && GetFogPipeline().IsValid();
 	cmd.Barrier(view.depth, ResourceState::DepthWrite);
+	const auto drawForward = [&](const char* suffix, DrawMode mode)
 	{
-		const std::string name = base + "Forward";
+		const std::string name = base + suffix;
 		const RenderPassDesc pass{
 			.colors = { { .texture = view.hdr, .load = LoadOp::Load }, { .texture = view.velocity, .load = LoadOp::Load } },
 			.colorCount = 2,
 			.depth = { .texture = view.depth, .load = LoadOp::Load },
 			.debugName = name.c_str(),
 		};
-		GpuProfileScope gpuScope(cmd, "Forward");
-		PipelineStatsScope statsScope(cmd, Profiler::PipelineStats_Forward, viewIndex == 0);
+		GpuProfileScope gpuScope(cmd, mode == DrawMode::Blended ? "ForwardBlended" : "Forward");
+		PipelineStatsScope statsScope(cmd, Profiler::PipelineStats_Forward, viewIndex == 0 && mode != DrawMode::Blended);   // 쿼리는 프레임에 한 번
 		cmd.BeginRenderPass(pass);
-		DrawItems(cmd, scene, camera, ObjectCullCamera(camera, viewIndex), DrawMode::ForwardRest, viewIndex == 0 && m_gpuCullThisFrame);   // 셋 1 을 오브젝트 셋으로 되돌려 꽂음 (라이팅이 G-buffer 셋을 꽂았음)
+		DrawItems(cmd, scene, camera, ObjectCullCamera(camera, viewIndex), mode, viewIndex == 0 && m_gpuCullThisFrame);   // 셋 1 을 오브젝트 셋으로 되돌려 꽂음 (라이팅이 G-buffer 셋을 꽂았음)
 		cmd.EndRenderPass();
+	};
+	drawForward("Forward", fog ? DrawMode::ForwardOpaque : DrawMode::ForwardRest);
+
+	// ---- 6. 안개. 파티클·빗줄기·검 궤적 (RenderScenePass 의 두 번째 패스) 은 안개를 받지 않음 ----
+	if (fog)
+	{
+		RenderFog(cmd, view, base);
+		drawForward("Blended", DrawMode::Blended);
 	}
 
 	if (viewIndex == 0)
@@ -315,6 +347,47 @@ void Renderer::RenderDeferredScene(RHI::CommandList& cmd, const Scene& scene, Vi
 		m_stats.ssao = ssao;
 		m_stats.sss = sss && m_settings.debugView != 20;
 	}
+}
+
+bool Renderer::UseFog(const ViewTarget& view) const
+{
+	return m_fogSettings.enabled && m_fogSettings.density > 0.0f && m_settings.debugView == 0 && UseDeferred(view);   // 디버그 뷰는 진단 색이 흐려지지 않게 뺌
+}
+
+void Renderer::RenderFog(RHI::CommandList& cmd, ViewTarget& view, const std::string& base)
+{
+	// 깊이를 SRV 로 읽으므로 잠깐 DepthRead 로 바꿨다가 되돌림 (뒤의 블렌딩 패스와 RenderScenePass 가 DepthWrite 를 기대함)
+	cmd.Barrier(view.depth, ResourceState::DepthRead);
+	{
+		const std::string name = base + "Fog";
+		const RenderPassDesc pass{
+			.colors = { { .texture = view.hdr, .load = LoadOp::Load } },
+			.colorCount = 1,
+			.debugName = name.c_str(),
+		};
+		GpuProfileScope gpuScope(cmd, "Fog");
+		cmd.BeginRenderPass(pass);
+		cmd.SetPipelineState(GetFogPipeline());
+		cmd.SetResourceSet(kSetFrame, m_frameSet);          // b0 (안개 칸 · invViewProj)
+		cmd.SetResourceSet(kSetGBuffer, view.gbufferSet);   // t23 깊이
+		cmd.Draw(3, 0);
+		++m_stats.pipelineSwitches;
+		++m_stats.draws;
+		m_stats.triangles += 1;
+		cmd.EndRenderPass();
+	}
+	cmd.Barrier(view.depth, ResourceState::DepthWrite);
+}
+
+PipelineHandle Renderer::GetFogPipeline()
+{
+	if (m_fogPipeline.IsValid()) return m_fogPipeline;
+	// FP16 view.hdr 에 합성 (BuildPassDescs 의 Pass_Fog 블렌드). 깊이 없음.
+	PipelineStateDesc desc = m_passDesc[Pass_Fog];
+	desc.rtvFormats[0] = Format::R16G16B16A16_FLOAT;
+	desc.rtvCount = 1;
+	m_fogPipeline = m_device->CreatePipeline(desc);
+	return m_fogPipeline;
 }
 
 PipelineHandle Renderer::GetGBufferPipelineFor(const Material& material, VertexFormat vertexFormat, bool mirrored, bool ocean, bool instanced, bool lodFade)

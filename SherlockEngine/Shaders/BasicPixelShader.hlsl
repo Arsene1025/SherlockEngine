@@ -3,6 +3,7 @@
 // 조명 계산은 디퍼드 라이팅 PS(DeferredLightingPixelShader.hlsl)와 같은 함수를 씀.
 #include "MaterialSurface.hlsli"
 #include "Velocity.hlsli"
+#include "Fog.hlsli"
 #ifdef SHERLOCK_HAIR
 #include "Hair.hlsli"   // 머리카락 변형 (BasicHairPixelShader.hlsl)
 #endif
@@ -131,6 +132,11 @@ float4 ShadeForward(VSOutput input, bool isFrontFace)
                 result = float4(finalColor, surface.a);
             }
         }
+    }
+    // 반투명은 안개 패스 뒤에 그리므로 자기 거리만큼 스스로 안개를 받음 (fogSky.y, 디퍼드 프레임만). rgb 는 알파를 미리 곱한 값
+    if (blended > 0.5f && fogSky.y > 0.5f)
+    {
+        result.rgb = ApplyFog(result.rgb, result.a, EvaluateFog(input.worldPosition, false, input.position.xy));
     }
     return result;
 }

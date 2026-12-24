@@ -12,6 +12,7 @@
 #include "Scene/PostProcessSettings.h"
 #include "Scene/ShadowSettings.h"
 #include "Scene/SsaoSettings.h"
+#include "Scene/FogSettings.h"
 
 class Mesh;
 class UISystem;
@@ -99,6 +100,7 @@ struct SceneEnvironment
 	PostProcessSettings post;                                          // 후처리 (PostProcessSettings.h). 환경에 두어 저장·되돌리기가 환경과 함께 됨
 	ShadowSettings shadow;                                             // 그림자 (바이어스·세기·노말 오프셋·직교 크기·거리). 씬 크기에 맞는 값이 씬 파일에 들어감
 	SsaoSettings ssao;                                                 // SSAO (반경·바이어스·세기·샘플 수). 반경이 씬 크기에 달려 씬 파일에 들어감. 디퍼드 프레임에서만 그림
+	FogSettings fog;                                                   // 안개 (색·밀도·높이 감쇠). 디퍼드 프레임에서만 그림
 };
 
 // 씬 = 그릴 대상들의 CPU 쪽 데이터.

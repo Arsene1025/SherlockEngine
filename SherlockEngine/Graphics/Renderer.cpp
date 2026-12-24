@@ -110,6 +110,11 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	// GPU 컬링 (4단계, Shaders/InstanceCull.hlsli)
 	{ L"InstanceCullResetComputeShader.hlsl", "CS_InstanceCullReset", ShaderStage::Compute, "InstanceCullResetCS" },   // 배치마다 간접 인자 초기화
 	{ L"InstanceCullComputeShader.hlsl", "CS_InstanceCull", ShaderStage::Compute, "InstanceCullCS" },                  // 후보마다 절두체 검사 → 스트림·InstanceCount
+	// 가림 컬링 (Graphics/RendererOcclusion.cpp, Shaders/Occlusion.hlsli)
+	{ L"OcclusionResetComputeShader.hlsl", "CS_OcclusionReset", ShaderStage::Compute, "OcclusionResetCS" },
+	{ L"OcclusionEarlyComputeShader.hlsl", "CS_OcclusionEarly", ShaderStage::Compute, "OcclusionEarlyCS" },
+	{ L"OcclusionLateComputeShader.hlsl", "CS_OcclusionLate", ShaderStage::Compute, "OcclusionLateCS" },
+	{ L"HiZBuildComputeShader.hlsl", "CS_HiZBuild", ShaderStage::Compute, "HiZBuildCS" },
 	// 메시 LOD 크로스페이드
 	// (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html 2단계, Shaders/LodFade.hlsli):
 	// 인스턴스 VS·메인/G-buffer PS 에 LOD_FADE
@@ -143,6 +148,7 @@ const Renderer::ShaderInfo Renderer::kShaders[Renderer::Shader_Count] = {
 	// 디퍼드 라이팅·SSS 뒤, 포워드 앞
 	{ L"SsrTraceComputeShader.hlsl", "CS_SsrTrace", ShaderStage::Compute, "SsrTraceCS" },               // 반사 광선 → ssrColor (u0)
 	{ L"SsrCompositePixelShader.hlsl", "PS_SsrComposite", ShaderStage::Pixel, "SsrCompositePS" },       // 큐브맵 반사 → SSR 색 (hdr 가산)
+	{ L"FogPixelShader.hlsl", "PS_Fog", ShaderStage::Pixel, "FogPS" },                                   // 안개 (hdr 에 합성)
 	{ L"RainWaveSimComputeShader.hlsl", "CS_RainWaveSim", ShaderStage::Compute, "RainWaveSimCS" },       // 웅덩이 파동 한 걸음
 	{ L"RainWaveSlopeComputeShader.hlsl", "CS_RainWaveSlope", ShaderStage::Compute, "RainWaveSlopeCS" }, // 웅덩이 파동 기울기 → t43
 	// 로컬 리플렉션 프로브 (docs/features/puddle-water/reflection-probe-plan.html, RendererReflectionProbe.cpp)
@@ -222,6 +228,7 @@ const Renderer::PassInfo Renderer::kPasses[Renderer::Pass_Count] = {
 	{ "DeferredLightSssHair", Shader_ScreenVS, Shader_DeferredLightSssHairPS, { Layout_Frame, Layout_GBuffer }, 2 },
 	// 화면 공간 반사 합성: 디퍼드 라이팅의 두 셋 (IBL·G-buffer) + SSR 셋 (b4, t44)
 	{ "SsrComposite", Shader_ScreenVS, Shader_SsrCompositePS, { Layout_Frame, Layout_GBuffer, Layout_SsrComposite }, 3 },
+	{ "Fog", Shader_ScreenVS, Shader_FogPS, { Layout_Frame, Layout_GBuffer }, 2 },
 	// 디퍼드 데칼: 프레임 셋 (b0·젖음) + 데칼 장면 셋 (뷰마다) + 데칼 셋 (데칼마다)
 	{ "Decal", Shader_DecalVS, Shader_DecalColorPS, { Layout_Frame, Layout_DecalScene, Layout_Decal }, 3 },
 	{ "DecalSurface", Shader_DecalVS, Shader_DecalSurfacePS, { Layout_Frame, Layout_DecalScene, Layout_Decal }, 3 },
@@ -254,6 +261,10 @@ const Renderer::ComputePassInfo Renderer::kComputePasses[Renderer::ComputePass_C
 	{ "ClusterFill", Shader_ClusterFillCS, { Layout_ClusterBin }, 1 },
 	{ "InstanceCullReset", Shader_InstanceCullResetCS, { Layout_InstanceCull }, 1 },   // 두 패스가 같은 셋 하나
 	{ "InstanceCull", Shader_InstanceCullCS, { Layout_InstanceCull }, 1 },
+	{ "OcclusionReset", Shader_OcclusionResetCS, { Layout_OcclusionCull }, 1 },   // 가림 컬링 (RendererOcclusion.cpp)
+	{ "OcclusionEarly", Shader_OcclusionEarlyCS, { Layout_OcclusionCull }, 1 },
+	{ "OcclusionLate", Shader_OcclusionLateCS, { Layout_OcclusionCull }, 1 },
+	{ "HiZBuild", Shader_HiZBuildCS, { Layout_HiZBuild }, 1 },
 	{ "DofFocus", Shader_DofFocusCS, { Layout_DofFocus }, 1 },   // 피사계 심도: 패스마다 레이아웃 하나
 	{ "DofPrepare", Shader_DofPrepareCS, { Layout_DofPrepare }, 1 },
 	{ "DofTile", Shader_DofTileCS, { Layout_DofTile }, 1 },      // 줄이기·넓히기가 같은 레이아웃 (셋 둘)
@@ -315,6 +326,7 @@ namespace
 		{ "Rain", sizeof(RainConstants) },
 		{ "Outline", sizeof(OutlineConstants) },
 		{ "InstanceCull", sizeof(InstanceCullConstants) },
+		{ "OcclusionCull", sizeof(OcclusionCullConstants) },
 		{ "Trail", sizeof(TrailConstants) },
 		{ "Lightning", sizeof(LightningConstants) },
 		{ "DofConstants", sizeof(DofConstants) },
@@ -762,6 +774,24 @@ bool Renderer::CreateLayouts()
 	instanceCullLayout.Add(BindingType::RawBufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotCullArgs);       // u0
 	instanceCullLayout.Add(BindingType::RawBufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotCullStream);     // u1
 
+	// 가림 컬링 셋 둘 (RendererOcclusion.cpp). 피라미드는 두 셋 모두 UAV — 쓰기와 읽기 사이는 UAV 배리어.
+	BindingLayoutDesc& occlusionLayout = m_layoutDescs[Layout_OcclusionCull];
+	occlusionLayout = BindingLayoutDesc{};
+	occlusionLayout.debugName = "Layout_OcclusionCull";
+	occlusionLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotInstanceCull);                // b0
+	occlusionLayout.Add(BindingType::BufferResource, ShaderStageMask_Compute, kSRVSlotCullCandidates);             // t0
+	occlusionLayout.Add(BindingType::BufferResource, ShaderStageMask_Compute, kSRVSlotCullBatches);                // t1
+	occlusionLayout.Add(BindingType::RawBufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotCullArgs);         // u0
+	occlusionLayout.Add(BindingType::RawBufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotCullStream);       // u1
+	occlusionLayout.Add(BindingType::RawBufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotOcclusionFlags);   // u2
+	occlusionLayout.Add(BindingType::RawBufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotOcclusionHiZ);     // u3
+	BindingLayoutDesc& hizLayout = m_layoutDescs[Layout_HiZBuild];
+	hizLayout = BindingLayoutDesc{};
+	hizLayout.debugName = "Layout_HiZBuild";
+	hizLayout.Add(BindingType::ConstantBuffer, ShaderStageMask_Compute, kCBSlotInstanceCull);        // b0
+	hizLayout.Add(BindingType::ShaderResource, ShaderStageMask_Compute, kSRVSlotSceneDepth);         // t23
+	hizLayout.Add(BindingType::RawBufferUnorderedAccess, ShaderStageMask_Compute, kUAVSlotHiZOut);   // u0
+
 	// 검 궤적 셋 (궤적 패스의 셋 1, 궤적마다 하나): b8 TrailConstants (VS 수명·표류, PS 색·노이즈),
 	// t21 단면 배열 (VS). 프레임 셋(b0)·파티클 깊이 셋(t23 소프트 페이드)과 같이 묶임.
 	BindingLayoutDesc& trailLayout = m_layoutDescs[Layout_Trail];
@@ -1072,7 +1102,7 @@ void Renderer::BuildPassDescs()
 	// 아래 목록에서 이 패스들을 빠뜨려 깊이를 끄지 않으면 D3D12 가 깊이 형식 (D24) 과 비어 있는 DSV 가 다르다고
 	// 그릴 때마다 오류를 냄 (D3D11 은 조용히 깊이 검사를 건너뜀).
 	for (PassId id : { Pass_DeferredLight, Pass_Ssao, Pass_SsaoBlur, Pass_DeferredLightSss, Pass_SssBlurH, Pass_SssBlurV,
-					   Pass_DeferredLightHair, Pass_DeferredLightSssHair, Pass_SsrComposite })
+					   Pass_DeferredLightHair, Pass_DeferredLightSssHair, Pass_SsrComposite, Pass_Fog })
 	{
 		PipelineStateDesc& desc = m_passDesc[id];
 		desc.rasterizer.cull = CullMode::None;
@@ -1102,6 +1132,16 @@ void Renderer::BuildPassDescs()
 	// SSR 합성: 라이팅과 같은 가산 (더하는 값이 음수일 수 있음 — 큐브맵 반사를 빼고 SSR 색을 더함).
 	// 디버그 뷰 24 변형은 GetSsrCompositePipeline 이 블렌드를 끔.
 	m_passDesc[Pass_SsrComposite].blend = m_passDesc[Pass_DeferredLight].blend;
+	// 안개: 색 × 투과율 + 더해지는 빛 (PS 의 a = 1 − 투과율). hdr 의 알파는 그대로 둠
+	m_passDesc[Pass_Fog].blend.rt[0] = RenderTargetBlendDesc{
+		.blendEnable = true,
+		.srcColor = BlendFactor::One,
+		.dstColor = BlendFactor::InvSrcAlpha,
+		.colorOp = BlendOp::Add,
+		.srcAlpha = BlendFactor::Zero,
+		.dstAlpha = BlendFactor::One,
+		.alphaOp = BlendOp::Add,
+	};
 
 	// 디퍼드 데칼 (docs/features/decal/decal-plan.html 3.7·4.1).
 	//   컬링         상자의 뒷면만 그림 (앞면 컬링 — 카메라가 상자 안이어도 그려짐)
@@ -1223,6 +1263,7 @@ void Renderer::BuildPassDescs()
 	InvalidateDrawListCache();   // 캐시의 DrawItem 이 옛 PSO 핸들을 들고 있음
 	m_deferredLightPipeline = PipelineHandle{};
 	m_deferredLightHairPipeline = PipelineHandle{};
+	m_fogPipeline = PipelineHandle{};
 	m_ssrCompositePipelines[0] = PipelineHandle{};
 	m_ssrCompositePipelines[1] = PipelineHandle{};
 	for (PipelineHandle& handle : m_decalPipelines)
@@ -1813,6 +1854,7 @@ void Renderer::Shutdown()
 	m_lightCapacity = 0;
 	m_instanceCapacity = m_instanceStreamCapacity = 0;
 	DestroyInstanceCull();
+	DestroyOcclusionCull();
 	m_textures.Shutdown();
 	m_environment = m_boundEnvironment = EnvironmentBinding{};
 	DestroyTsrTargets();   // TSR 셋·출력 뷰가 메인 뷰 텍스처를 가리킴
@@ -2024,6 +2066,7 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	RHI::CommandList& cmd = m_device->GetCommandList();
 
 	m_shadowSettings = scene.environment.shadow;   // 씬 파일에 저장된 그림자 값
+	m_fogSettings = scene.environment.fog;         // 안개 (디퍼드 프레임에서만 그림)
 	m_ssaoSettings = scene.environment.ssao;       // 씬 파일에 저장된 SSAO 값 (디퍼드 프레임에서만 씀)
 	if (m_settings.ssaoOverride >= 0)
 	{
@@ -2163,6 +2206,7 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 	{
 		ProfileScope cpuScope("InstanceCullBuild");
 		ReadInstanceCullVerify();                    // --verify-gpu-culling: 몇 프레임 전 간접 인자 리드백
+		BuildOcclusionCull(camera);                  // 가림 컬링: 메인 뷰 G-buffer 후보·배치를 올림. 켜진 프레임은 아래 GPU 컬링을 쓰지 않음
 		BuildInstanceCull(ObjectCullCamera(camera, 0));   // GPU 컬링 (4단계): 메인 뷰 배치·후보·평면을 올림. 디스패치는 MainPass 앞
 	}
 	UploadRainConstants();                       // b8 비 셋 (비가 있을 때만 — 비 셋은 비 패스만 묶음)
@@ -2224,6 +2268,12 @@ void Renderer::Render(const Scene& scene, const Camera& camera, float totalTime,
 		GpuProfileScope gpuScope(cmd, "RainOcclusion");
 		ProfileScope cpuScope("RainOcclusion");
 		RenderRainOcclusionPass(cmd);
+	}
+	if (m_occlusionThisFrame)
+	{
+		// 가림 컬링 앞 패스 검사 (렌더 패스 밖). 뒤 패스는 RenderDeferredScene 의 G-buffer 패스 사이.
+		GpuProfileScope gpuScope(cmd, "OcclusionEarly");
+		DispatchOcclusionEarly(cmd);
 	}
 	if (m_gpuCullThisFrame)
 	{
@@ -3203,7 +3253,7 @@ void Renderer::RenderScenePass(RHI::CommandList& cmd, const Scene& scene, ViewTa
 	cmd.Barrier(view.velocity, ResourceState::ShaderResource);
 }
 
-void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera& camera, const Camera& cullCamera, DrawMode mode, bool gpuCulled)
+void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera& camera, const Camera& cullCamera, DrawMode mode, bool gpuCulled, bool occlusion)
 {
 	// 그림자 패스에서 t8 바인딩이 해제됐고, 후처리 패스가 셋 인덱스 0 에 후처리 셋을 꽂았을 수 있으므로
 	// 프레임 셋을 다시 바인딩함 (이제 그림자 맵은 SRV 상태). 패스마다 새로 바인딩함.
@@ -3221,6 +3271,17 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 	const GpuMesh* lastMesh = nullptr;
 
 	const bool gbufferPass = mode == DrawMode::GBuffer;
+	const auto isMine = [&](const DrawItem& item)
+	{
+		switch (mode)
+		{
+		case DrawMode::GBuffer:       return item.deferred && !item.blended;
+		case DrawMode::ForwardRest:   return !item.deferred || item.blended;
+		case DrawMode::ForwardOpaque: return !item.deferred && !item.blended;
+		case DrawMode::Blended:       return item.blended;
+		default:                      return true;
+		}
+	};
 	const auto drawItem = [&](const DrawItem& item)
 	{
 		const PipelineHandle pipeline = gbufferPass ? item.gbufferPipeline : item.pipeline;
@@ -3380,7 +3441,7 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 		for (uint32_t k = lead.farFirst; k < lead.farFirst + lead.farCount; ++k)
 		{
 			const DrawItem& farItem = m_farItems[k];
-			const bool mine = mode == DrawMode::All || (gbufferPass ? (farItem.deferred && !farItem.blended) : (!farItem.deferred || farItem.blended));
+			const bool mine = isMine(farItem);
 			if (!mine) continue;
 			if (visible < 0)
 			{
@@ -3416,7 +3477,7 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 		if (m_probeCaptureActive && m_objects[item.object].skinned) continue;
 		// 이 패스가 맡은 항목만 (컬링 통계도 맡은 항목만 세어 디퍼드 프레임에서 두 번 세지 않음).
 		// G-buffer 패스 = deferred 불투명, 디퍼드의 포워드 패스 = 나머지 (deferred 아닌 불투명 + 블렌딩), All = 전부.
-		const bool mine = mode == DrawMode::All || (gbufferPass ? (item.deferred && !item.blended) : (!item.deferred || item.blended));
+		const bool mine = isMine(item);
 		uint32_t nearFadeBits = 0;
 		if (lodActive && item.lod)
 		{
@@ -3476,6 +3537,7 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 			++m_stats.culled;
 			continue;
 		}
+		if (occlusion && IsOcclusionItem(item)) continue;   // BuildOcclusionCull 이 배치에 넣은 항목 (아래에서 간접 드로우로)
 		if (item.blended)
 		{
 			m_blendedScratch.push_back(&item);   // 하늘 뒤에서 따로 그림
@@ -3509,9 +3571,9 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 	// 불투명: 컬링을 통과한 것을 정렬 순서 그대로 배치로 나눠 그림 (인스턴싱을 끄면 모두 하나짜리 배치).
 	// 드로우 통계는 호출 수.
 	PrepareInstanceRuns(cmd, anyFade);
-	// GPU 시간은 CPU 가 제출한 드로우와 GPU 컬링 간접 드로우 둘로만 나눔.
+	// GPU 시간은 CPU 가 제출한 드로우와 GPU 컬링·가림 컬링 간접 드로우 둘로만 나눔.
 	// 배리어 없이 이어지는 드로우는 GPU 에서 겹쳐 실행되므로 더 잘게 나누면 값을 믿기 어려움.
-	const bool hasIndirect = !m_cullDrawScratch.empty();
+	const bool hasIndirect = !m_cullDrawScratch.empty() || occlusion;   // 가림 컬링의 앞 패스도 간접 드로우
 	const bool directScope = !m_instanceRuns.empty() && (!gbufferPass || hasIndirect);   // G-buffer 전체가 한 종류면 부모 구간과 같아 나누지 않음
 	if (directScope)
 	{
@@ -3531,7 +3593,7 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 		{
 			++m_stats.gbufferDraws;
 		}
-		else if (mode == DrawMode::ForwardRest)
+		else if (mode == DrawMode::ForwardRest || mode == DrawMode::ForwardOpaque)
 		{
 			++m_stats.forwardOpaqueDraws;
 		}
@@ -3551,10 +3613,14 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 		{
 			++m_stats.gbufferDraws;
 		}
-		else if (mode == DrawMode::ForwardRest)
+		else if (mode == DrawMode::ForwardRest || mode == DrawMode::ForwardOpaque)
 		{
 			++m_stats.forwardOpaqueDraws;
 		}
+	}
+	if (occlusion)
+	{
+		DrawOcclusionBatches(cmd, 0);
 	}
 	if (hasIndirect)
 	{
@@ -3563,7 +3629,7 @@ void Renderer::DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera
 	if (gbufferPass) return;   // G-buffer 패스에는 하늘·블렌딩이 없음 (블렌딩 항목은 위에서 걸러져 목록이 비어 있음)
 
 	// 불투명 물체를 다 그린 뒤 하늘. 깊이 버퍼가 채워져 있으므로 가려진 픽셀은 깊이 테스트에서 떨어짐.
-	if (!scene.environment.skybox.empty())
+	if (!scene.environment.skybox.empty() && mode != DrawMode::Blended)
 	{
 		GpuProfileScope gpuScope(cmd, "Sky");
 		DrawSkybox(cmd);
@@ -3739,6 +3805,9 @@ void Renderer::UploadPerFrameConstants(const Camera& camera, ViewTarget& target,
 	perFrame.rainRipple = m_frameRain.rainRipple;
 	perFrame.rainShelter = m_frameRain.rainShelter;
 	// 웅덩이 파동: 지금 기울기 텍스처의 격자 (걸음이 없는 프레임도 마지막으로 쓴 텍스처의 위치). 파동이 없으면 0
+	perFrame.fogColor = XMFLOAT4(m_fogSettings.color[0], m_fogSettings.color[1], m_fogSettings.color[2], (std::max)(m_fogSettings.density, 0.0f));
+	perFrame.fogParams = XMFLOAT4((std::max)(m_fogSettings.heightFalloff, 0.0f), m_fogSettings.baseHeight, (std::max)(m_fogSettings.startDistance, 0.0f), std::clamp(m_fogSettings.maxOpacity, 0.0f, 1.0f));
+	perFrame.fogSky = XMFLOAT4((std::max)(m_fogSettings.skyDistance, 0.0f), UseFog(target) ? 1.0f : 0.0f, 0.0f, 0.0f);
 	perFrame.rainWave = m_frameWave.active && m_waveGridSize > 0.0f
 		? DirectX::XMFLOAT4(m_waveGridMinX, m_waveGridMinZ, 1.0f / m_waveGridSize, m_frameWave.strength)
 		: DirectX::XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);

@@ -814,6 +814,16 @@ namespace
 								 { "ssrThickness", env.post.ssrThickness },
 								 { "ssrEdgeFade", env.post.ssrEdgeFade },
 							 } },
+			{ "fog", {
+						 { "enabled", env.fog.enabled },
+						 { "color", json::array({ env.fog.color[0], env.fog.color[1], env.fog.color[2] }) },
+						 { "density", env.fog.density },
+						 { "heightFalloff", env.fog.heightFalloff },
+						 { "baseHeight", env.fog.baseHeight },
+						 { "startDistance", env.fog.startDistance },
+						 { "maxOpacity", env.fog.maxOpacity },
+						 { "skyDistance", env.fog.skyDistance },
+					 } },
 			{ "shadow", {
 							{ "bias", env.shadow.bias },
 							{ "strength", env.shadow.strength },
@@ -911,6 +921,18 @@ namespace
 		e.ssao.power = ssao.value("power", ssaoDefaults.power);
 		e.ssao.sampleCount = ssao.value("sampleCount", ssaoDefaults.sampleCount);
 		e.ssao.multiply = ssao.value("multiply", ssaoDefaults.multiply);
+		// 안개. 키가 없으면(이전 씬 파일) 꺼짐
+		const FogSettings fogDefaults;
+		const json fog = env.value("fog", json::object());
+		e.fog.enabled = fog.value("enabled", fogDefaults.enabled);
+		const json fogColor = fog.value("color", json());
+		for (int i = 0; i < 3; ++i) e.fog.color[i] = fogColor.is_array() && fogColor.size() == 3 ? fogColor[i].get<float>() : fogDefaults.color[i];
+		e.fog.density = fog.value("density", fogDefaults.density);
+		e.fog.heightFalloff = fog.value("heightFalloff", fogDefaults.heightFalloff);
+		e.fog.baseHeight = fog.value("baseHeight", fogDefaults.baseHeight);
+		e.fog.startDistance = fog.value("startDistance", fogDefaults.startDistance);
+		e.fog.maxOpacity = fog.value("maxOpacity", fogDefaults.maxOpacity);
+		e.fog.skyDistance = fog.value("skyDistance", fogDefaults.skyDistance);
 		// 그림자. 키가 없으면(이전 씬 파일) 기본값
 		const ShadowSettings shadowDefaults;
 		const json shadow = env.value("shadow", json::object());

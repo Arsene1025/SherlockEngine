@@ -257,6 +257,9 @@
     <ClCompile Include="Graphics\RendererInstanceCull.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="Graphics\RendererOcclusion.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="Graphics\RendererClusterBin.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
@@ -602,6 +605,9 @@
     <ClInclude Include="Scene\SsaoSettings.h">
       <Filter>Scene</Filter>
     </ClInclude>
+    <ClInclude Include="Scene\FogSettings.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
     <ClInclude Include="Scene\Scene.h">
       <Filter>Scene</Filter>
     </ClInclude>
@@ -844,6 +850,21 @@
     <FxCompile Include="Shaders\InstanceCullResetComputeShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Shaders\OcclusionResetComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\OcclusionEarlyComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\OcclusionLateComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\HiZBuildComputeShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Shaders\FogPixelShader.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
     <FxCompile Include="Shaders\InstanceCullComputeShader.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
@@ -958,6 +979,12 @@
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\InstanceCull.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\Occlusion.hlsli">
+      <Filter>Shaders</Filter>
+    </None>
+    <None Include="Shaders\Fog.hlsli">
       <Filter>Shaders</Filter>
     </None>
     <None Include="Shaders\ClusterBin.hlsli">

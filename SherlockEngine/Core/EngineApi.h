@@ -40,6 +40,7 @@
 // 크기가 그대로인 변경이 이 번호의 몫임.
 //
 // 버전 이력:
+//   11  SceneEnvironment 끝에 FogSettings fog (안개), Renderer 에 가림 컬링 멤버.
 //   10  UISystem 에 텍스처 미리 읽기 (멤버 추가 — 인라인 함수가 읽는 자리가 밀림).
 //   9   DecalLook (Decal 의 모양 필드를 뽑음) · DecalPool
 //       (docs/features/decal/decal-plan.html 6단계).
@@ -55,4 +56,4 @@
 //   3   Transform 바뀜 번호 (멤버 추가),
 //       GameObject 인라인 설정 함수가 구조 번호를 올림 (그리기 목록 캐시).
 //   2   PlayContext::ui, PropertyVisitor::Event, Input 게임패드 (게임 UI 3~6단계).
-#define SHERLOCK_SCRIPT_API_VERSION 10
+#define SHERLOCK_SCRIPT_API_VERSION 11

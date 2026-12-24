@@ -83,6 +83,7 @@ struct EditorAutomation
 	bool freezeParts[3] = { true, true, true };   // --freeze-parts=col 중 고를 글자 (c 캐스케이드, o 오브젝트, l 조명). 없으면 셋 다
 	bool camLook = false;
 	float camFovDegrees = 0.0f;   // --cam-fov=도 (cam-look 과 같은 프레임에 에디터 카메라 fovY. 0 = 그대로, docs/features/dof/dof-plan.html)
+	uint64_t camLookAt = 0;   // --cam-look-at=프레임: --cam-look 을 적용할 프레임
 	DirectX::XMFLOAT3 camEye = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f), camTarget = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);   // --cam-look=ex,ey,ez;tx,ty,tz (고정 다음 프레임, 고정이 없으면 3 프레임째 에디터 카메라 이동)
 	bool newScene = false;                                                                                             // --new-scene=1 (3 프레임째 바닥만 있는 새 씬)
 	int addPrimitive = -1;                                                                                             // --add=0..4 (4 프레임째 오브젝트 추가, 4 는 카메라 오브젝트)

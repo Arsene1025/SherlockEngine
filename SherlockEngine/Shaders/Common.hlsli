@@ -73,6 +73,10 @@ cbuffer PerFrame : register(b0)
     // 로컬 리플렉션 프로브 (ReflectionProbe.hlsli, docs/features/puddle-water/reflection-probe-plan.html)
     float4 probeParams;     // x = 프로브 수 (0 = 없음, t47 을 읽지 않음), y = 최대 밉 (거칠기 1 의 밉)
     float4 probeData[24];   // 프로브마다 셋: (상자 최소, 섞임 거리), (상자 최대, 세기), (찍은 자리, 큐브 번호). 24 = 3 × kMaxReflectionProbes
+    // 안개 (Fog.hlsli, Scene/FogSettings.h). 꺼져 있으면 패스를 그리지 않음
+    float4 fogColor;      // rgb = 안개 색 (선형 HDR), a = 기준 높이에서의 밀도 (1/m)
+    float4 fogParams;     // x = 높이 감쇠 (1/m), y = 기준 높이 (월드 y), z = 시작 거리 (m), w = 덮는 정도 상한
+    float4 fogSky;        // x = 하늘을 이 거리에 있는 것으로 봄 (m), y = 1 이면 반투명 재질이 스스로 안개를 받음
 }
 
 // 깊이 버퍼 값(0..1) → 뷰 공간 z (카메라 앞쪽 거리).

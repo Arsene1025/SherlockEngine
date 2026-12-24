@@ -216,6 +216,7 @@ void DebugUI::DrawRenderSettingsPanel(Renderer& renderer, RHI::Device& device)
 	ImGui::Checkbox("Instancing", &settings.instancing);   // 같은 PSO·재질·메시를 DrawIndexedInstanced 한 번으로 (끄면 하나씩 — 비교용)
 	ImGui::SameLine();
 	ImGui::Checkbox("GPU culling", &settings.gpuCulling);   // 메인 뷰 인스턴스 배치를 컴퓨트가 컬링 → 간접 드로우 (4단계. 인스턴싱이 켜져 있어야 함)
+	ImGui::Checkbox("Occlusion culling", &settings.occlusionCulling);   // 벽 뒤에 가려진 물체를 G-buffer 에서 뺌 (2단계 Hi-Z)
 	SameLineIfFits(CheckboxWidth("Mesh LOD"));
 	ImGui::Checkbox("Mesh LOD", &settings.meshLod);   // 씬의 메시 LOD 연결(farMesh) 대로 먼 오브젝트를 먼 메시로 (끄면 연결 무시 — 비교용)
 	SameLineIfFits(CheckboxWidth("LOD fade"));
@@ -652,6 +653,23 @@ void DebugUI::DrawEnvironmentPanel(Scene& scene, const Renderer& renderer, int s
 			ImGui::SliderInt("Samples", &ssao.sampleCount, 4, 32);   // 32 = kMaxSsaoSamples (ShaderConstants.h)
 			ImGui::Checkbox("Multiply with material AO (off = min)", &ssao.multiply);
 		}
+		ImGui::TreePop();
+	}
+
+	// 안개 (Scene/FogSettings.h). 디퍼드 프레임에서만 그림.
+	if (ImGui::TreeNodeEx("Fog", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		FogSettings& fog = env.fog;
+		const FogSettings& fogDefaults = kEnvironmentDefaults.fog;
+		ImGui::Checkbox("Enabled##fog", &fog.enabled);
+		ImGui::ColorEdit3("Color##fog", fog.color, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
+		SliderFloatR("Density (1/m)", &fog.density, fogDefaults.density, 0.0f, 0.3f, "%.4f", ImGuiSliderFlags_Logarithmic);
+		SliderFloatR("Height falloff (1/m)", &fog.heightFalloff, fogDefaults.heightFalloff, 0.0f, 1.0f, "%.3f");
+		SliderFloatR("Base height (m)", &fog.baseHeight, fogDefaults.baseHeight, -50.0f, 50.0f);
+		SliderFloatR("Start distance (m)", &fog.startDistance, fogDefaults.startDistance, 0.0f, 50.0f);
+		SliderFloatR("Max opacity", &fog.maxOpacity, fogDefaults.maxOpacity, 0.0f, 1.0f);
+		SliderFloatR("Sky distance (m)", &fog.skyDistance, fogDefaults.skyDistance, 0.0f, 2000.0f);
+		ImGui::TextDisabled("deferred path only. particles and rain are not fogged");
 		ImGui::TreePop();
 	}
 }

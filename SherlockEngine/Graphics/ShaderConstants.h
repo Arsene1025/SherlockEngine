@@ -281,6 +281,13 @@ constexpr uint32_t kUAVSlotCullArgs = 0;           // u0 RWByteAddressBuffer 간
 constexpr uint32_t kUAVSlotCullStream = 1;         // u1 RWByteAddressBuffer 인스턴스 스트림 (uint 오브젝트 번호). 그리기 때는 슬롯 1 정점 버퍼
 constexpr uint32_t kInstanceCullGroupSize = 64;    // 두 CS 의 numthreads (Shaders/InstanceCull.hlsli 의 INSTANCE_CULL_GROUP_SIZE)
 constexpr uint32_t kCullArgsStride = 20;           // 배치 하나의 인자 바이트 {IndexCount, InstanceCount, StartIndex, BaseVertex, StartInstance}
+
+// ---- 가림 컬링 (2단계 Hi-Z, Graphics/RendererOcclusion.cpp, Shaders/Occlusion.hlsli) ----
+// 컬링 셋 (Layout_OcclusionCull): b0, t0·t1·u0·u1 은 위 GPU 컬링과 같은 번호, u2 미룬 후보 표시, u3 깊이 피라미드.
+// 피라미드 셋 (Layout_HiZBuild): b0, t23 깊이, u0 피라미드.
+constexpr uint32_t kUAVSlotOcclusionFlags = 2;
+constexpr uint32_t kUAVSlotOcclusionHiZ = 3;
+constexpr uint32_t kUAVSlotHiZOut = 0;
 constexpr uint32_t kSamplerSlotUI = 0;
 constexpr uint32_t kMaxUICanvases = 32;   // Shaders/UI.hlsli 의 MAX_UI_CANVASES, UI/UIDrawList.h 의 kUIMaxCanvases 와 같아야 함
 
@@ -408,6 +415,12 @@ struct alignas(16) PerFrameConstants
 	// 프로브마다 float4 셋 (상자 부피가 작은 순): [3i] = 투영 상자 최소 xyz + 섞임 거리,
 	// [3i+1] = 상자 최대 xyz + 세기, [3i+2] = 찍은 자리 xyz + 배열의 큐브 번호
 	DirectX::XMFLOAT4 probeData[3 * kMaxReflectionProbes];
+	// ---- 안개 (Scene/FogSettings.h, Shaders/Fog.hlsli) ----
+	// fogColor rgb = 색, a = 밀도. fogParams x = 높이 감쇠, y = 기준 높이, z = 시작 거리, w = 상한.
+	// fogSky x = 하늘 거리, y = 반투명이 스스로 안개를 받음
+	DirectX::XMFLOAT4 fogColor;
+	DirectX::XMFLOAT4 fogParams;
+	DirectX::XMFLOAT4 fogSky;
 };
 
 // b4 ProbeConstants — 프로브 복사·프리필터 컴퓨트
@@ -889,7 +902,7 @@ static_assert(IsValidConstantBufferSize(sizeof(ShadowConstants)), "ShadowConstan
 static_assert(sizeof(PostParamsConstants) == 80, "PostParamsConstants: 16 * 5");
 
 // 항목별 크기는 단언 메시지에 적음.
-static_assert(sizeof(PerFrameConstants) == 1088, "PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 7 (비·파동·지붕 밑) + 16 + 16 * 24 (반사 프로브)");
+static_assert(sizeof(PerFrameConstants) == 1136, "PerFrameConstants: 64*3 + 16 * 7 + 64 + 16 * 4 + 64 * 2 + 16 + 16 * 7 (비·파동·지붕 밑) + 16 + 16 * 24 (반사 프로브) + 16 * 3 (안개)");
 static_assert(offsetof(PerFrameConstants, rainParams) == 576, "PerFrameConstants.rainParams");
 static_assert(offsetof(PerFrameConstants, rainSurface) == 624, "PerFrameConstants.rainSurface");
 static_assert(offsetof(PerFrameConstants, rainRipple) == 640, "PerFrameConstants.rainRipple");
@@ -897,6 +910,7 @@ static_assert(offsetof(PerFrameConstants, rainWave) == 656, "PerFrameConstants.r
 static_assert(offsetof(PerFrameConstants, rainShelter) == 672, "PerFrameConstants.rainShelter");
 static_assert(offsetof(PerFrameConstants, probeParams) == 688, "PerFrameConstants.probeParams");
 static_assert(offsetof(PerFrameConstants, probeData) == 704, "PerFrameConstants.probeData");
+static_assert(offsetof(PerFrameConstants, fogColor) == 1088, "PerFrameConstants.fogColor");
 static_assert(sizeof(ProbeConstants) == 32, "ProbeConstants: 16 * 2");
 static_assert(sizeof(RainConstants) == 144, "RainConstants: 16 * 9");
 static_assert(offsetof(RainConstants, splashDropsMin) == 128, "RainConstants.splashDropsMin");
@@ -1023,6 +1037,29 @@ struct CullBatch
 	uint32_t streamBase;
 };
 static_assert(sizeof(CullBatch) == 16, "CullBatch: 16");
+
+// 가림 컬링 (b0, t0 — Layout_OcclusionCull, Shaders/Occlusion.hlsli). 행렬은 전치해서 올림.
+struct alignas(16) OcclusionCullConstants
+{
+	DirectX::XMFLOAT4X4 viewProj;       // 이번 프레임, 지터 없음
+	DirectX::XMFLOAT4X4 prevViewProj;   // 피라미드를 만든 프레임
+	uint32_t batchCount;
+	uint32_t candidateCount;
+	uint32_t prevValid;
+	uint32_t pad;
+	uint32_t viewSize[2];
+	uint32_t groups[2];   // 64 픽셀 칸 수
+};
+static_assert(sizeof(OcclusionCullConstants) == 160, "OcclusionCullConstants: 64*2 + 32");
+
+struct OcclusionCandidate
+{
+	DirectX::XMFLOAT3 center;   // 월드 축 정렬 상자
+	uint32_t object;
+	DirectX::XMFLOAT3 extent;
+	uint32_t batch;
+};
+static_assert(sizeof(OcclusionCandidate) == 32, "OcclusionCandidate: 32");
 
 // UI 캔버스 행렬 (b4, UI 셋). 캔버스 좌표 → 클립. 메인·미리보기 두 뷰의 캔버스를 한 배열에 (전치해서 올림)
 struct alignas(16) UIConstants

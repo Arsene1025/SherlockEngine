@@ -20,6 +20,7 @@
 #include "Graphics/ShaderConstants.h"   // RainConstants (m_frameRain)
 #include "Scene/PostProcessSettings.h"
 #include "Scene/ShadowSettings.h"
+#include "Scene/FogSettings.h"
 #include "Scene/SsaoSettings.h"
 
 struct UIDrawList;
@@ -104,6 +105,10 @@ struct RenderSettings
 	// GPU 컬링 (4단계): 메인 뷰의 인스턴스 배치를 컴퓨트가 컬링하고 간접 드로우로 그림.
 	// 인스턴싱이 켜져 있어야 함. --gpu-culling=1|0.
 	bool gpuCulling = false;
+	// 가림 컬링 (2단계 Hi-Z, Graphics/RendererOcclusion.cpp): 벽 뒤에 완전히 가려진 물체를 메인 뷰 G-buffer 패스에서 뺌.
+	// 디퍼드·인스턴싱이 켜져 있어야 하고, 켜진 프레임은 gpuCulling 을 쓰지 않음.
+	// 화면은 끈 것과 같아야 함. --occlusion-culling=1|0.
+	bool occlusionCulling = true;
 	// 메시 LOD (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html).
 	// 씬의 MeshLod 연결대로 먼 오브젝트를 farMesh 로 그림 (카메라 뷰만, 그림자는 가까운 메시 그대로).
 	// GPU 컬링 패스에는 적용되지 않음.
@@ -386,6 +391,11 @@ public:
 		uint32_t gpuCullDraws = 0;       // 간접 드로우 호출 수 (G-buffer·포워드 합. draws 에도 들어감)
 		uint32_t gpuCullVisible = 0;     // 리드백: GPU 가 보인다고 센 수 (InstanceCount 합)
 		uint32_t gpuCullExpected = 0;    // 리드백과 같은 프레임의 CPU 컬링 수
+		// 가림 컬링 (메인 뷰 G-buffer). 앞·뒤 패스에서 그린 수는 몇 프레임 전 값 (리드백). triangles 에는 그 값으로 더함.
+		uint32_t occlusionBatches = 0;
+		uint32_t occlusionCandidates = 0;   // 절두체 안 후보 수
+		uint32_t occlusionEarly = 0;
+		uint32_t occlusionLate = 0;         // 후보 − 앞 − 뒤 = 가려져서 그리지 않은 수
 		uint32_t lodFarItems = 0;        // 메시 LOD: 카메라 뷰(G-buffer·포워드·미리보기)에서 먼 메시로 그린 항목 수 (경계 구간 포함, 컬링 통과분, 패스마다 셈)
 		uint32_t lodFadeItems = 0;       // 그중 경계 구간이라 가까운 메시와 함께 디더로 그린 먼 항목 수 (가까운 쪽도 같은 수만큼 더 그림)
 		uint32_t drawItems = 0;          // 이번 프레임 드로우 목록 크기 (서브메시 단위, 컬링 전). draws·culled 는 미리보기 뷰와 풀스크린·파티클·UI 드로우까지 세므로 draws + culled 와 같지 않음
@@ -875,6 +885,10 @@ private:
 		Shader_ShadowAlphaInstancedVS,
 		Shader_InstanceCullResetCS,      // GPU 컬링 (4단계, Shaders/InstanceCull.hlsli)
 		Shader_InstanceCullCS,
+		Shader_OcclusionResetCS,         // 가림 컬링 (Shaders/Occlusion.hlsli)
+		Shader_OcclusionEarlyCS,
+		Shader_OcclusionLateCS,
+		Shader_HiZBuildCS,
 		Shader_BasicLodFadeVS,           // 메시 LOD 크로스페이드 (docs/features/foliage-billboard-lod/foliage-billboard-lod-plan.html 2단계, Shaders/LodFade.hlsli)
 		Shader_BasicLodFadePS,
 		Shader_GBufferLodFadePS,
@@ -898,6 +912,7 @@ private:
 		// 화면 공간 반사 (docs/features/puddle-water/puddle-water-plan.html, RendererSsr.cpp, Shaders/Ssr.hlsli)
 		Shader_SsrTraceCS,       // 반사 광선 추적 → ssrColor (색 + 신뢰도)
 		Shader_SsrCompositePS,   // 큐브맵 반사를 SSR 색으로 바꿔치기 (hdr 에 가산)
+		Shader_FogPS,            // 안개 (Scene/FogSettings.h): 깊이로 안개를 구해 hdr 에 합성
 		// 웅덩이 파동 (같은 계획 3.4, RendererRainWaves.cpp): 컴퓨트 둘
 		Shader_RainWaveSimCS,    // 파동 방정식 한 걸음 (h[n−1], h[n] → h[n+1]) + 발이 깎음
 		Shader_RainWaveSlopeCS,  // 최신 높이 → 기울기·높이 (프레임 셋 t43)
@@ -940,6 +955,8 @@ private:
 		Layout_Rain,        // b8 비 상수 (빗줄기·튐 패스의 셋 1)
 		Layout_Outline,     // b4 외곽선 상수 (외곽선 패스의 셋 2)
 		Layout_InstanceCull,   // GPU 컬링 컴퓨트 { b0, t0, t1, u0, u1 } (4단계)
+		Layout_OcclusionCull,  // 가림 컬링 { b0, t0, t1, u0, u1, u2, u3 }
+		Layout_HiZBuild,       // 가림 컬링 깊이 피라미드 { b0, t23, u0 }
 		Layout_Trail,          // 검 궤적 { b8 궤적 상수, t21 단면 배열 } (궤적 패스의 셋 1)
 		Layout_Sss,            // 피부 SSS 블러 { b0, b4, t13, t23, t25, t32 } (docs/features/character-materials/character-materials-plan.html 4.7)
 		// 피사계 심도 (docs/features/dof/dof-plan.html): 패스마다 쓰는 슬롯만
@@ -1020,6 +1037,7 @@ private:
 		Pass_DeferredLightHair,       // ScreenVS + DeferredLightHairPS { 프레임, G-buffer } — Pass_DeferredLight 와 같은 상태, 머리카락 픽셀도 셰이딩 (3.7)
 		Pass_DeferredLightSssHair,    // ScreenVS + DeferredLightSssHairPS — Pass_DeferredLightSss 와 같은 상태 (피부 + 머리카락)
 		Pass_SsrComposite,            // ScreenVS + SsrCompositePS { 프레임, G-buffer, SSR } — hdr 가산, 깊이 없음 (디버그 뷰 24 는 덮어쓰기 변형)
+		Pass_Fog,                     // ScreenVS + FogPS { 프레임, G-buffer } — hdr 에 합성, 깊이 없음. 불투명·하늘 뒤, 반투명 앞
 		Pass_Decal,                   // DecalVS + DecalColorPS { 프레임, 데칼 장면, 데칼 } — 앞면 컬링, 깊이 GreaterEqual·쓰기 끔, RT 별 마스크 블렌딩
 		Pass_DecalSurface,            // DecalVS + DecalSurfacePS — Pass_Decal 과 같은 래스터·깊이, 블렌딩 없음 (GB2 A·GB1 RG 마스크)
 		Pass_DecalCopy,               // ScreenVS + DecalCopyPS { 데칼 복사 } — 깊이 없음, RT 2 장 덮어쓰기
@@ -1062,6 +1080,10 @@ private:
 		ComputePass_ClusterFill,
 		ComputePass_InstanceCullReset,
 		ComputePass_InstanceCull,
+		ComputePass_OcclusionReset,   // 가림 컬링 (RendererOcclusion.cpp)
+		ComputePass_OcclusionEarly,
+		ComputePass_OcclusionLate,
+		ComputePass_HiZBuild,
 		ComputePass_DofFocus,       // 피사계 심도 (RendererDof.cpp)
 		ComputePass_DofPrepare,
 		ComputePass_DofTile,
@@ -1083,6 +1105,7 @@ private:
 	static constexpr uint32_t kSetParticleSortStep = 1;   // 정렬 패스 { 정렬, 단계 }
 	static constexpr uint32_t kSetClusterBin = 0;         // GPU 클러스터 비닝 { 비닝 } (뷰마다 한 벌)
 	static constexpr uint32_t kSetInstanceCull = 0;       // GPU 컬링 { 컬링 } (리셋·컬링 두 패스)
+	static constexpr uint32_t kSetOcclusion = 0;          // 가림 컬링 { 컬링 } 또는 { 피라미드 }
 	static constexpr uint32_t kSetDof = 0;                // 피사계 심도 다섯 패스 { 그 패스의 셋 }
 	static constexpr uint32_t kSetSsrTrace = 0;           // SSR 추적 { 추적 }
 	static constexpr uint32_t kSetRainWave = 0;           // 웅덩이 파동 { 시뮬레이션 또는 기울기 }
@@ -1172,17 +1195,21 @@ private:
 	//   All         포워드 프레임: 불투명 전부 → 하늘 → 블렌딩 (예전 경로)
 	//   GBuffer     디퍼드 G-buffer 패스: deferred 항목만 (G-buffer PSO)
 	//   ForwardRest 디퍼드 프레임의 포워드 패스: deferred 가 아닌 불투명 → 하늘 → 블렌딩
+	//   ForwardOpaque · Blended  안개가 있는 디퍼드 프레임: ForwardRest 를 둘로 나눔 (불투명 → 하늘, 안개 패스, 블렌딩)
 	enum class DrawMode : uint8_t
 	{
 		All,
 		GBuffer,
-		ForwardRest
+		ForwardRest,
+		ForwardOpaque,
+		Blended
 	};
 	// camera = 그리는 카메라 (반투명 정렬의 눈 위치),
 	// cullCamera = 오브젝트 절두체 컬링 카메라 (보통 같음, 고정 중 메인 뷰는 사본).
 	// gpuCulled: 메인 뷰이고 이번 프레임 GPU 컬링을 디스패치했음 —
 	// BuildInstanceCull 의 배치는 CPU 컬링 없이 간접 드로우로 그림.
-	void DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera& camera, const Camera& cullCamera, DrawMode mode, bool gpuCulled = false);
+	// occlusion: 메인 뷰 G-buffer 패스이고 가림 컬링 중 — IsOcclusionItem 항목은 DrawOcclusionBatches 가 간접 드로우로 그림.
+	void DrawItems(RHI::CommandList& cmd, const Scene& scene, const Camera& camera, const Camera& cullCamera, DrawMode mode, bool gpuCulled = false, bool occlusion = false);
 	// ---- GPU 컬링 (4단계, Graphics/RendererInstanceCull.cpp) ----
 	//   BuildInstanceCull     UploadInstanceData 뒤 프레임에 한 번 —
 	//                         정렬된 전체 목록에서 배치(같은 키 2 개 이상)와 후보를 만들어 올림.
@@ -1194,6 +1221,15 @@ private:
 	void ReadInstanceCullVerify();   // --verify-gpu-culling: kFrameCount 프레임 이상 지난 리드백을 읽어 비교 (기다리지 않음)
 	bool EnsureInstanceCullCapacity(uint32_t candidates, uint32_t batches);
 	void DestroyInstanceCull();
+	// ---- 가림 컬링 (순서는 Graphics/RendererOcclusion.cpp 머리말) ----
+	static bool IsOcclusionItem(const DrawItem& item) { return item.deferred && !item.blended && item.instanceable && !item.lod; }
+	void BuildOcclusionCull(const Camera& camera);
+	void DispatchOcclusionEarly(RHI::CommandList& cmd);
+	void DispatchOcclusionLate(RHI::CommandList& cmd);
+	void DrawOcclusionBatches(RHI::CommandList& cmd, uint32_t pass);   // pass 0 = 앞, 1 = 뒤
+	void ReadOcclusionStats();
+	bool EnsureOcclusionResources(uint32_t candidates, uint32_t batches);
+	void DestroyOcclusionCull();
 	// 이 뷰가 오브젝트 컬링에 쓸 카메라: 고정 중이고 objects 항목이 켜져 있으면 메인 뷰(viewIndex 0)만 사본.
 	const Camera& ObjectCullCamera(const Camera& drawCamera, uint32_t viewIndex) const
 	{
@@ -1355,6 +1391,12 @@ private:
 	bool EnsureSsrTargets(ViewTarget& view);
 	void DestroySsrTargets(ViewTarget& view);
 	PipelineHandle GetSsrCompositePipeline(bool debug);
+	// ---- 안개 (RendererDeferred.cpp) ----
+	// 이번 프레임 이 뷰에 안개를 그리는가 (b0 의 fogSky.y 와 그리는 순서가 같은 조건을 봄)
+	bool UseFog(const ViewTarget& view) const;
+	// hdr 에 안개를 합성함. 깊이는 DepthWrite 로 들어와 DepthWrite 로 나감. 볼륨 포그의 격자 계산은 이 앞에 넣음
+	void RenderFog(RHI::CommandList& cmd, ViewTarget& view, const std::string& base);
+	PipelineHandle GetFogPipeline();
 
 	// ---- 웅덩이 파동 (docs/features/puddle-water/puddle-water-plan.html 3.4~3.6·4.3, RendererRainWaves.cpp) ----
 	// PrepareRain 다음 (업로드 구간 안): 격자 중심·이동 칸, 걸음 수, 발 목록 → m_frameWave, b0 rainWave 값. 텍스처도 여기서 맞춤.
@@ -2228,6 +2270,8 @@ private:
 	EnvironmentBinding m_environment;        // 이번 프레임 (ResolveEnvironment)
 	PostProcessSettings m_postSettings;      // 이번 프레임 (ResolveEnvironment 가 씬의 환경에서 복사)
 	ShadowSettings m_shadowSettings;         // 이번 프레임 (Render 가 맨 앞에서 씬의 환경에서 복사. 그림자 행렬과 b0 가 씀)
+	FogSettings m_fogSettings;               // 이번 프레임 (씬 환경에서 복사)
+	PipelineHandle m_fogPipeline;
 	EnvironmentBinding m_boundEnvironment;   // 지금 m_frameSet 에 꽂힌 것. 비우면 다음 UpdateFrameSet 이 셋을 다시 만듦
 
 	// 그림자 맵 (D32_FLOAT, DSV + SRV) 과 비교 샘플러. 상태는 Barrier 로 전이함 (현재 상태는 RHI 가 추적).
@@ -2371,6 +2415,43 @@ private:
 	uint64_t m_cullFrame = 0;
 	uint32_t m_cullVerifyFrames = 0;                 // 검증한 프레임 수 / 그중 배치 수가 하나라도 다른 프레임 수
 	uint32_t m_cullVerifyMismatchFrames = 0;
+	// 가림 컬링 (RendererOcclusion.cpp)
+	struct OcclusionBatch
+	{
+		const DrawItem* item;      // 배치의 첫 항목 (m_drawList 안, 이번 프레임만 유효)
+		PipelineHandle pipeline;   // 인스턴스 G-buffer PSO
+		float distance;            // 카메라에서 가장 가까운 후보까지 (경계 구 겉면)
+	};
+	std::vector<OcclusionBatch> m_occRanges;
+	std::vector<uint32_t> m_occOrder;   // 배치를 그릴 순서 (가까운 것부터)
+	std::vector<OcclusionCandidate> m_occCandidateData;
+	std::vector<CullBatch> m_occBatchData;
+	std::vector<uint32_t> m_occReadScratch;
+	BufferHandle m_occCB;
+	BufferHandle m_occCandidates;
+	BufferHandle m_occBatches;
+	BufferHandle m_occArgs;     // 앞·뒤 패스 두 벌
+	BufferHandle m_occStream;   // 앞·뒤 패스 두 벌. 그리기 때 슬롯 1
+	BufferHandle m_occFlags;
+	BufferHandle m_hizBuffer;   // 깊이 피라미드 (프레임 사이에 남음)
+	ResourceSetHandle m_occSet;
+	ResourceSetHandle m_hizSet;
+	TextureHandle m_hizDepth;   // m_hizSet 이 가리키는 깊이. 메인 뷰를 다시 만들면 달라짐
+	uint32_t m_hizWidth = 0;
+	uint32_t m_hizHeight = 0;
+	uint32_t m_occCandidateCapacity = 0;
+	uint32_t m_occBatchCapacity = 0;
+	DirectX::XMFLOAT4X4 m_hizViewProj = {};   // 피라미드를 만든 프레임의 viewProj (전치)
+	bool m_hizValid = false;
+	bool m_occlusionThisFrame = false;
+	BufferHandle m_occReadback[kCullReadbackSlots];
+	uint64_t m_occCopyFrame[kCullReadbackSlots] = {};
+	uint32_t m_occCopyBatches[kCullReadbackSlots] = {};
+	bool m_occPending[kCullReadbackSlots] = {};
+	uint32_t m_occReadbackCursor = 0;
+	uint64_t m_occFrame = 0;
+	uint32_t m_occVisible[2] = {};
+	uint32_t m_occTriangles = 0;
 	std::vector<ObjectData> m_objects;               // 이번 프레임에 그릴 오브젝트 (DrawItem::object 가 가리킴). BuildDrawList 가 채움
 	// 속도 버퍼의 오브젝트 상태. 월드 행렬은 id 로 찾는 표 한 벌(MotionTable — 할당 없이 덮어씀),
 	// 스키닝 팔레트는 두 벌을 맞바꿈

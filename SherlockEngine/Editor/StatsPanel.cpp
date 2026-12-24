@@ -560,6 +560,10 @@ namespace
 		Pair("triangles", std::format("{} (main, GPU-culled batches not included)", t.triangles));
 		Pair("culling", std::format("items {}   culled main {} / shadow {}", t.drawItems, t.culled, t.shadowCulled));
 		Pair("GPU culling", std::format("{} batches   {} candidates   {} indirect draws", t.gpuCullBatches, t.gpuCullCandidates, t.gpuCullDraws));
+		if (t.occlusionCandidates > 0)
+		{
+			Pair("occlusion", std::format("{} candidates in {} batches   drawn {} + {} late", t.occlusionCandidates, t.occlusionBatches, t.occlusionEarly, t.occlusionLate));
+		}
 		Pair("instancing", std::format("{} batches / {} items   depth {} / {}", t.instancedBatches, t.instancedItems, t.instancedDepthBatches, t.instancedDepthItems));
 		Pair("mesh LOD", std::format("far {} items ({} fading)", t.lodFarItems, t.lodFadeItems));
 		Pair("switches", std::format("PSO {}   resource set {}   mesh {}", t.pipelineSwitches, t.resourceSetSwitches, t.meshSwitches));

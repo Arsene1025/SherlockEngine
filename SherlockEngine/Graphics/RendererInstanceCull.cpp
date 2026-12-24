@@ -149,7 +149,7 @@ void Renderer::BuildInstanceCull(const Camera& cullCamera)
 	m_stats.gpuCullCandidates = 0;
 	++m_cullFrame;
 	// t21 (행렬) 이 있어야 인스턴스 VS 가 그림 — 인스턴싱이 켜져 있고 행렬 버퍼가 모든 오브젝트를 담았을 때만.
-	if (!m_settings.gpuCulling || !m_settings.instancing || m_objects.size() > m_instanceCapacity)
+	if (!m_settings.gpuCulling || m_occlusionThisFrame || !m_settings.instancing || m_objects.size() > m_instanceCapacity)
 	{
 		return;
 	}

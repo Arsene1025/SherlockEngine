@@ -243,6 +243,7 @@
     <ClInclude Include="Scene\PostProcessSettings.h" />
     <ClInclude Include="Scene\ShadowSettings.h" />
     <ClInclude Include="Scene\SsaoSettings.h" />
+    <ClInclude Include="Scene\FogSettings.h" />
     <ClInclude Include="Scene\Scene.h" />
     <ClInclude Include="Scene\Behaviour.h" />
     <ClInclude Include="Scene\CameraComponent.h" />
@@ -340,6 +341,7 @@
     <ClCompile Include="Graphics\RendererClusters.cpp" />
     <ClCompile Include="Graphics\RendererClusterBin.cpp" />
     <ClCompile Include="Graphics\RendererInstanceCull.cpp" />
+    <ClCompile Include="Graphics\RendererOcclusion.cpp" />
     <ClCompile Include="Graphics\RendererDeferred.cpp" />
     <ClCompile Include="Graphics\RendererTargets.cpp" />
     <ClCompile Include="Graphics\TextureCache.cpp" />
@@ -835,6 +837,46 @@
       <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
       <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
     </FxCompile>
+    <FxCompile Include="Shaders\OcclusionResetComputeShader.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>CS_OcclusionReset</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
+    <FxCompile Include="Shaders\OcclusionEarlyComputeShader.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>CS_OcclusionEarly</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
+    <FxCompile Include="Shaders\OcclusionLateComputeShader.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>CS_OcclusionLate</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
+    <FxCompile Include="Shaders\HiZBuildComputeShader.hlsl">
+      <ShaderType>Compute</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>CS_HiZBuild</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
+    <FxCompile Include="Shaders\FogPixelShader.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>PS_Fog</EntryPointName>
+      <ObjectFileOutput>$(OutDir)Shaders\%(Filename).cso</ObjectFileOutput>
+      <EnableDebuggingInformation Condition="'$(Configuration)'=='Debug'">true</EnableDebuggingInformation>
+      <DisableOptimizations Condition="'$(Configuration)'=='Debug'">true</DisableOptimizations>
+    </FxCompile>
     <FxCompile Include="Shaders\InstanceCullResetComputeShader.hlsl">
       <ShaderType>Compute</ShaderType>
       <ShaderModel>5.0</ShaderModel>
@@ -963,6 +1005,8 @@
     <None Include="Shaders\Clusters.hlsli" />
     <None Include="Shaders\ClusterBin.hlsli" />
     <None Include="Shaders\InstanceCull.hlsli" />
+    <None Include="Shaders\Occlusion.hlsli" />
+    <None Include="Shaders\Fog.hlsli" />
     <None Include="Shaders\MaterialSurface.hlsli" />
     <None Include="Shaders\Shading.hlsli" />
     <None Include="Shaders\Lighting.hlsli" />
