@@ -715,6 +715,12 @@ void D3D11CommandList::SetComputeResourceSet(uint32_t setIndex, ResourceSetHandl
 			D3D11Buffer* buffer = m_device->GetBufferMutable(binding.buffer);
 			CheckUavState(buffer);
 			ID3D11UnorderedAccessView* uav = buffer ? buffer->GetUAV(m_device->GetDevice()) : nullptr;
+			// 같은 버퍼가 앞 디스패치의 다른 u 슬롯에 남아 있으면 먼저 풂 (가림 컬링의 피라미드: 검사 CS 는 u3, 만드는 CS 는 u0).
+			// 풀지 않으면 런타임이 그 슬롯을 NULL 로 만들며 매 프레임 경고함. 바로 이 슬롯이면 그대로 둠.
+			if (slot.reg >= kMaxUavRegister || m_csUavBuf[slot.reg] != binding.buffer)
+			{
+				UnbindUavsOf(binding.buffer);
+			}
 			context->CSSetUnorderedAccessViews(slot.reg, 1, &uav, nullptr);
 			if (slot.reg < kMaxUavRegister)
 			{
