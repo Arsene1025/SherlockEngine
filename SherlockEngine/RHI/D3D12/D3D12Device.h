@@ -34,7 +34,7 @@ class D3D12Device final : public RHI::Device
 {
 public:
 	static constexpr uint32_t kBackBufferCount = 3;
-	static constexpr uint64_t kUploadRingSize = 8ull * 1024 * 1024;   // 프레임 슬롯마다
+	static constexpr uint64_t kUploadRingSize = 32ull * 1024 * 1024;   // 프레임 슬롯마다. 넘치면 두 배로 키움
 
 	~D3D12Device() override { ReleaseDevice(); }
 
@@ -197,10 +197,12 @@ private:
 		ComPtr<ID3D12Resource> resource;
 		uint8_t* mapped = nullptr;
 		D3D12_GPU_VIRTUAL_ADDRESS base = 0;
+		uint64_t capacity = 0;
 		uint64_t offset = 0;
 		uint64_t peak = 0;
 	};
 	UploadRing m_rings[kFrameCount];
+	bool CreateUploadRing(UploadRing& ring, uint32_t slot, uint64_t capacity);   // 성공했을 때만 ring 을 바꿈
 
 	// 디스크립터 힙
 	D3D12DescriptorHeap m_rtvHeap;          // CPU

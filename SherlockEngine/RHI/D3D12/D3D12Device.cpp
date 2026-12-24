@@ -322,21 +322,7 @@ bool D3D12Device::InitFrameResources()
 	// Dynamic 버퍼의 UpdateBuffer 가 여기서 조각을 할당받음.
 	for (uint32_t i = 0; i < kFrameCount; ++i)
 	{
-		const D3D12_HEAP_PROPERTIES heap = D3D12Convert::HeapProperties(D3D12_HEAP_TYPE_UPLOAD);
-		const D3D12_RESOURCE_DESC rd = D3D12Convert::BufferDesc(kUploadRingSize);
-		hr = m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(m_rings[i].resource.GetAddressOf()));
-		if (FAILED(hr))
-		{
-			Log::Error("업로드 링 생성 실패. %s", Log::HrToString(hr).c_str());
-			return false;
-		}
-		SetDebugName(m_rings[i].resource.Get(), std::format("UploadRing[{}]", i));
-		const D3D12_RANGE noRead = { 0, 0 };
-		void* mapped = nullptr;
-		if (FAILED(m_rings[i].resource->Map(0, &noRead, &mapped))) return false;
-		m_rings[i].mapped = static_cast<uint8_t*>(mapped);
-		m_rings[i].base = m_rings[i].resource->GetGPUVirtualAddress();
-		m_rings[i].offset = 0;
+		if (!CreateUploadRing(m_rings[i], i, kUploadRingSize)) return false;
 	}
 
 	// 디스크립터 힙
@@ -594,15 +580,47 @@ void D3D12Device::EndResourceUploads()
 	}
 }
 
+bool D3D12Device::CreateUploadRing(UploadRing& ring, uint32_t slot, uint64_t capacity)
+{
+	const D3D12_HEAP_PROPERTIES heap = D3D12Convert::HeapProperties(D3D12_HEAP_TYPE_UPLOAD);
+	const D3D12_RESOURCE_DESC rd = D3D12Convert::BufferDesc(capacity);
+	ComPtr<ID3D12Resource> resource;
+	const HRESULT hr = m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(resource.GetAddressOf()));
+	if (FAILED(hr))
+	{
+		Log::Error("업로드 링 생성 실패 (%llu MB). %s", capacity / (1024 * 1024), Log::HrToString(hr).c_str());
+		return false;
+	}
+	SetDebugName(resource.Get(), std::format("UploadRing[{}]", slot));
+	const D3D12_RANGE noRead = { 0, 0 };
+	void* mapped = nullptr;
+	if (FAILED(resource->Map(0, &noRead, &mapped))) return false;
+	ring.resource = std::move(resource);
+	ring.mapped = static_cast<uint8_t*>(mapped);
+	ring.base = ring.resource->GetGPUVirtualAddress();
+	ring.capacity = capacity;
+	ring.offset = 0;
+	return true;
+}
+
 uint8_t* D3D12Device::AllocateUpload(uint32_t size, D3D12_GPU_VIRTUAL_ADDRESS& outAddress)
 {
-	static bool warnedFull = false;
 	UploadRing& ring = m_rings[m_frameIndex];
-	const uint64_t aligned = (ring.offset + 255) & ~255ull;   // 루트 CBV 는 256 바이트 정렬
-	if (aligned + size > kUploadRingSize)
+	uint64_t aligned = (ring.offset + 255) & ~255ull;   // 루트 CBV 는 256 바이트 정렬
+	if (aligned + size > ring.capacity)
 	{
-		ErrorOnce(warnedFull, "UpdateBuffer : 프레임 업로드 링이 가득 참. kUploadRingSize 를 키울 것.");
-		return nullptr;
+		// 가득 참: 두 배 이상 큰 링으로 바꿈. 갱신을 버리면 셰이더가 낡은 주소를 읽어 GPU 가 멈출 수 있음.
+		// 이번 프레임에 이미 나눠 준 조각은 옛 링을 가리키므로 옛 링은 이 프레임의 펜스가 지난 뒤에 해제함.
+		uint64_t capacity = ring.capacity * 2;
+		while (capacity < size)
+		{
+			capacity *= 2;
+		}
+		const ComPtr<ID3D12Resource> old = ring.resource;
+		if (!CreateUploadRing(ring, m_frameIndex, capacity)) return nullptr;
+		DeferRelease(old);
+		Log::Warn("D3D12 업로드 링 확장 : 슬롯 %u, %llu MB (자주 나오면 kUploadRingSize 를 키울 것)", m_frameIndex, capacity / (1024 * 1024));
+		aligned = 0;
 	}
 	outAddress = ring.base + aligned;
 	ring.offset = aligned + size;
@@ -2239,8 +2257,15 @@ void D3D12Device::FinishBackBufferReadback()
 	m_readbackPending = false;
 	WaitForGpu();
 	void* mapped = nullptr;
-	const D3D12_RANGE range = { 0, static_cast<SIZE_T>(m_readbackFootprint.Footprint.RowPitch) * m_readbackHeight };
-	if (FAILED(m_readbackBuffer->Map(0, &range, &mapped)) || mapped == nullptr) return;
+	// 마지막 행에는 RowPitch 여백이 없음 (GetCopyableFootprints 의 전체 크기). RowPitch × 높이로 잡으면 너비가 64 의 배수가 아닐 때
+	// 버퍼 크기를 넘어 Map 이 실패함.
+	const D3D12_RANGE range = { 0, static_cast<SIZE_T>(m_readbackFootprint.Footprint.RowPitch) * (m_readbackHeight - 1) + static_cast<SIZE_T>(m_readbackWidth) * 4 };
+	const HRESULT hr = m_readbackBuffer->Map(0, &range, &mapped);
+	if (FAILED(hr) || mapped == nullptr)
+	{
+		Log::Error("백버퍼 리드백 Map 실패. %s", Log::HrToString(hr).c_str());
+		return;
+	}
 	m_readbackPixels.resize(static_cast<size_t>(m_readbackWidth) * m_readbackHeight * 4);
 	for (uint32_t y = 0; y < m_readbackHeight; ++y)
 	{
